@@ -97,7 +97,7 @@ public class RaidTrooper extends HumanoidEnemy implements RangedAttackMob {
     @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
-        this.goalSelector.addGoal(2, new RangedBowAttackGoal<>(this, 1.0, 30, 16.0f) {
+        this.goalSelector.addGoal(2, new RangedBowAttackGoal<RaidTrooper>(this, 1.0, 30, 16.0f) {
             @Override
             public boolean canUse() {
                 return archer() && super.canUse();
