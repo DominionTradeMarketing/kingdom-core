@@ -13,6 +13,12 @@
       "weight": 30,
       "minCount": 1,
       "maxCount": 2
+    },
+    {
+      "type": "kingdom_core:cliff_harpy",
+      "weight": 10,
+      "minCount": 1,
+      "maxCount": 3
     }
   ]
 }

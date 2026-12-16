@@ -74,6 +74,9 @@ public final class KingdomClient {
         event.registerEntityRenderer(ModEntities.COMPANION.get(), SkinnedHumanoidRenderer::new);
         event.registerEntityRenderer(ModEntities.NPC.get(), SkinnedHumanoidRenderer::new);
         event.registerEntityRenderer(ModEntities.GUARDIAN.get(), GuardianRenderer::new);
+        event.registerEntityRenderer(ModEntities.RAID_CAPTAIN.get(), CaptainRenderer::new);
+        event.registerEntityRenderer(ModEntities.ROOST_BEAST.get(), BeastRenderer::new);
+        event.registerEntityRenderer(ModEntities.RAID_TROOPER.get(), SkinnedHumanoidRenderer::new);
         EnemyRenderers.register(event);
     }
 
@@ -89,6 +92,7 @@ public final class KingdomClient {
     private static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.getConnection() == null) return;
+        VeilstepDash.tick(mc);
         for (int i = 0; i < ACTION_KEYS.size(); i++) {
             while (ACTION_KEYS.get(i).consumeClick()) {
                 PacketDistributor.sendToServer(new KingdomActionPayload(i));

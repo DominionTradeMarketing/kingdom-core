@@ -83,6 +83,16 @@ public class MossbackTroll extends Monster implements GeoEntity {
         builder.define(SLEEPING, false);
     }
 
+    /** Mossbacks curl up and sleep when idle; the hill and frost trolls don't. */
+    protected boolean naps() {
+        return true;
+    }
+
+    /** Health back every half second (unless burned lately). */
+    protected float regenPerHalfSecond() {
+        return 1.0f;
+    }
+
     public boolean isAsleep() {
         return this.entityData.get(SLEEPING);
     }
@@ -134,13 +144,13 @@ public class MossbackTroll extends Monster implements GeoEntity {
         if (isAsleep()) {
             if (target != null) wake();
         } else if (target == null) {
-            if (++idleTicks > SLEEP_AFTER_IDLE_TICKS && onGround()) setAsleep(true);
+            if (naps() && ++idleTicks > SLEEP_AFTER_IDLE_TICKS && onGround()) setAsleep(true);
         } else {
             idleTicks = 0;
         }
         // Regenerates 1 health every half second unless it's been burned lately.
         if (tickCount % 10 == 0 && getHealth() < getMaxHealth() && tickCount - lastBurned > FIRE_STOPS_REGEN_TICKS) {
-            heal(1.0f);
+            heal(regenPerHalfSecond());
             if (tickCount % 40 == 0 && level() instanceof ServerLevel level) {
                 level.sendParticles(ParticleTypes.HAPPY_VILLAGER, getX(), getY() + 1.5, getZ(), 3, 0.6, 0.6, 0.6, 0);
             }
@@ -180,7 +190,7 @@ public class MossbackTroll extends Monster implements GeoEntity {
     @Nullable
     public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty, MobSpawnType reason, @Nullable SpawnGroupData data) {
         data = super.finalizeSpawn(level, difficulty, reason, data);
-        if (reason != MobSpawnType.SPAWN_EGG && reason != MobSpawnType.COMMAND) setAsleep(true);
+        if (naps() && reason != MobSpawnType.SPAWN_EGG && reason != MobSpawnType.COMMAND) setAsleep(true);
         return data;
     }
 

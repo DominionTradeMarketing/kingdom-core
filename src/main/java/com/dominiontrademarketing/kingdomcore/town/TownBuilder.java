@@ -70,7 +70,7 @@ public final class TownBuilder {
                        List<Label> labels) {}
 
     /** A building name floating at {@code pos}; {@code ground} is where a map waypoint for it goes. */
-    public record Label(String name, BlockPos pos, BlockPos ground) {}
+    public record Label(String name, BlockPos pos, BlockPos ground, @javax.annotation.Nullable BlockPos sign, String signFacing) {}
 
     /** A townsperson, guard or animal to spawn once the town is placed. */
     public record MobSpot(String type, BlockPos pos, String name) {}
@@ -110,7 +110,9 @@ public final class TownBuilder {
             if (o.has("labels")) {
                 for (JsonElement e : o.getAsJsonArray("labels")) {
                     JsonObject l = e.getAsJsonObject();
-                    labels.add(new Label(l.get("name").getAsString(), pos(l.getAsJsonArray("pos")), pos(l.getAsJsonArray("ground"))));
+                    JsonObject sign = l.has("sign") ? l.getAsJsonObject("sign") : null;
+                    labels.add(new Label(l.get("name").getAsString(), pos(l.getAsJsonArray("pos")), pos(l.getAsJsonArray("ground")),
+                            sign == null ? null : pos(sign.getAsJsonArray("pos")), sign == null ? "" : sign.get("facing").getAsString()));
                 }
             }
             return new Meta(size.get(0).getAsInt(), size.get(1).getAsInt(), size.get(2).getAsInt(),

@@ -9,6 +9,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
@@ -178,5 +179,20 @@ public final class ClientState {
     public static ItemStack icon(String itemId) {
         ResourceLocation id = ResourceLocation.tryParse(itemId);
         return id == null ? ItemStack.EMPTY : new ItemStack(BuiltInRegistries.ITEM.get(id));
+    }
+
+    private static final java.util.Map<String, Boolean> SKILL_TEXTURES = new java.util.HashMap<>();
+
+    /** The painted skill icon (textures/gui/skill/<id>.png) at 16x16, or the skill's item icon if it has none. */
+    public static void drawSkillIcon(GuiGraphics g, JsonObject skill, int x, int y) {
+        String id = str(skill, "id");
+        ResourceLocation tex = ResourceLocation.tryBuild(KingdomCore.MODID, "textures/gui/skill/" + id + ".png");
+        boolean painted = tex != null && SKILL_TEXTURES.computeIfAbsent(id,
+                k -> Minecraft.getInstance().getResourceManager().getResource(tex).isPresent());
+        if (painted) {
+            g.blit(tex, x, y, 16, 16, 0, 0, 32, 32, 32, 32);
+        } else {
+            g.renderItem(icon(str(skill, "icon")), x, y);
+        }
     }
 }

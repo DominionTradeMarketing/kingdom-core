@@ -3,7 +3,6 @@ package com.dominiontrademarketing.kingdomcore.client;
 import com.dominiontrademarketing.kingdomcore.KingdomCore;
 import com.dominiontrademarketing.kingdomcore.enemy.MossbackTroll;
 import com.dominiontrademarketing.kingdomcore.enemy.Werewolf;
-import com.dominiontrademarketing.kingdomcore.boss.CountessMirror;
 import com.dominiontrademarketing.kingdomcore.registry.ModBosses;
 import com.dominiontrademarketing.kingdomcore.registry.ModEnemies;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -38,12 +37,41 @@ public final class EnemyRenderers {
         event.registerEntityRenderer(ModEnemies.SHALE_SLIME.get(), KingdomSlimeRenderer::new);
         event.registerEntityRenderer(ModEnemies.MOSSBACK_TROLL.get(), TrollRenderer::new);
         event.registerEntityRenderer(ModEnemies.WEREWOLF.get(), WerewolfRenderer::new);
+        // Batch 2
+        event.registerEntityRenderer(ModEnemies.ROAD_BANDIT.get(), SkinnedHumanoidRenderer::new);
+        event.registerEntityRenderer(ModEnemies.TUNNEL_GOBLIN.get(), SkinnedHumanoidRenderer::new);
+        event.registerEntityRenderer(ModEnemies.CARRION_GHOUL.get(), SkinnedHumanoidRenderer::new);
+        event.registerEntityRenderer(ModEnemies.BOG_CRONE.get(), SkinnedHumanoidRenderer::new);
+        event.registerEntityRenderer(ModEnemies.GRAVE_KNIGHT.get(), SkinnedHumanoidRenderer::new);
+        event.registerEntityRenderer(ModEnemies.BONE_CALLER.get(), SkinnedHumanoidRenderer::new);
+        event.registerEntityRenderer(ModEnemies.SUN_CURSED.get(), SkinnedHumanoidRenderer::new);
+        event.registerEntityRenderer(ModEnemies.WAILING_BANSHEE.get(), SkinnedHumanoidRenderer::new);
+        event.registerEntityRenderer(ModEnemies.BLIZZARD_WRAITH.get(), SkinnedHumanoidRenderer::new);
+        event.registerEntityRenderer(ModEnemies.SAND_SLIME.get(), KingdomSlimeRenderer::new);
+        event.registerEntityRenderer(ModEnemies.HILL_TROLL.get(), c -> scaledGeo(c, "hill_troll", 1.1f, 1.0f));
+        event.registerEntityRenderer(ModEnemies.FROST_TROLL.get(), c -> scaledGeo(c, "frost_troll", 1.2f, 1.1f));
+        event.registerEntityRenderer(ModEnemies.THORNLING.get(), c -> scaledGeo(c, "thornling", 1.0f, 0.42f));
+        event.registerEntityRenderer(ModEnemies.MOSS_WOLF.get(), c -> scaledGeo(c, "moss_wolf", 1.0f, 0.54f));
+        event.registerEntityRenderer(ModEnemies.THORN_BOAR.get(), c -> scaledGeo(c, "thorn_boar", 1.0f, 0.66f));
+        event.registerEntityRenderer(ModEnemies.MARSH_WISP.get(), c -> new GlowGeoRenderer<>(c, "marsh_wisp"));
+        event.registerEntityRenderer(ModEnemies.MIRE_GRABBER.get(), c -> scaledGeo(c, "mire_grabber", 1.0f, 0.60f));
+        event.registerEntityRenderer(ModEnemies.CLIFF_HARPY.get(), c -> scaledGeo(c, "cliff_harpy", 1.0f, 0.42f));
+        event.registerEntityRenderer(ModEnemies.CRYSTAL_GOLEM.get(), c -> scaledGeo(c, "crystal_golem", 1.1f, 0.96f));
+        event.registerEntityRenderer(ModEnemies.DUNE_SCORPION.get(), c -> scaledGeo(c, "dune_scorpion", 1.0f, 0.78f));
+        event.registerEntityRenderer(ModEnemies.DUNE_BURROWER.get(), c -> scaledGeo(c, "dune_burrower", 1.0f, 0.60f));
+        event.registerEntityRenderer(ModEnemies.NIGHT_BAT.get(), c -> scaledGeo(c, "night_bat", 1.0f, 0.30f));
+        event.registerEntityRenderer(ModEnemies.BOULDER.get(), c -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(c, 2.0f, false));
         // Rare bosses
         event.registerEntityRenderer(ModBosses.GRIMTOOTH.get(), c -> scaledGeo(c, "grimtooth", 1.5f, 1.6f));
         event.registerEntityRenderer(ModBosses.PALE_ALPHA.get(), c -> scaledGeo(c, "pale_alpha", 1.35f, 1.0f));
         event.registerEntityRenderer(ModBosses.MOTHER_GLOAM.get(), KingdomSlimeRenderer::new);
         event.registerEntityRenderer(ModBosses.CRIMSON_COUNTESS.get(), SkinnedHumanoidRenderer::new);
         event.registerEntityRenderer(ModBosses.COUNTESS_MIRROR.get(), MirrorRenderer::new);
+        event.registerEntityRenderer(ModBosses.HOLLOW_STAG.get(), c -> new GlowGeoRenderer<>(c, "hollow_stag", 1.0f, 1.0f));
+        event.registerEntityRenderer(ModBosses.SPIRIT_WOLF.get(), c -> new GlowGeoRenderer<>(c, "spirit_wolf"));
+        event.registerEntityRenderer(ModBosses.ILVRAE.get(), SkinnedHumanoidRenderer::new);
+        event.registerEntityRenderer(ModBosses.ILVRAE_SHADE.get(), MirrorRenderer::new);
+        event.registerEntityRenderer(ModBosses.CINDERWING.get(), c -> scaledGeo(c, "cinderwing", 1.3f, 1.4f));
     }
 
     static <T extends net.minecraft.world.entity.Entity & software.bernie.geckolib.animatable.GeoAnimatable> ScaledGeoRenderer<T> scaledGeo(
@@ -61,8 +89,26 @@ public final class EnemyRenderers {
         }
     }
 
-    /** The countess's mirror copies: no shadow (that's the tell). */
-    static class MirrorRenderer extends SkinnedHumanoidRenderer<CountessMirror> {
+    /** Always drawn at full brightness (the marsh wisp glows). */
+    static class GlowGeoRenderer<T extends net.minecraft.world.entity.Entity & software.bernie.geckolib.animatable.GeoAnimatable>
+            extends ScaledGeoRenderer<T> {
+        GlowGeoRenderer(EntityRendererProvider.Context context, String name) {
+            this(context, name, 1.0f, 0.0f);
+        }
+
+        GlowGeoRenderer(EntityRendererProvider.Context context, String name, float scale, float shadow) {
+            super(context, name, scale, shadow);
+        }
+
+        @Override
+        protected int getBlockLightLevel(T entity, net.minecraft.core.BlockPos pos) {
+            return 15;
+        }
+    }
+
+    /** The countess's mirror copies and Ilvrae's shades: no shadow (that's the tell). */
+    static class MirrorRenderer<T extends net.minecraft.world.entity.Mob & com.dominiontrademarketing.kingdomcore.util.Skinned>
+            extends SkinnedHumanoidRenderer<T> {
         MirrorRenderer(EntityRendererProvider.Context context) {
             super(context);
             this.shadowRadius = 0;

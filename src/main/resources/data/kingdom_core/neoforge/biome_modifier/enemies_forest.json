@@ -25,6 +25,24 @@
       "weight": 6,
       "minCount": 1,
       "maxCount": 1
+    },
+    {
+      "type": "kingdom_core:thornling",
+      "weight": 15,
+      "minCount": 2,
+      "maxCount": 4
+    },
+    {
+      "type": "kingdom_core:moss_wolf",
+      "weight": 10,
+      "minCount": 2,
+      "maxCount": 4
+    },
+    {
+      "type": "kingdom_core:thorn_boar",
+      "weight": 8,
+      "minCount": 1,
+      "maxCount": 2
     }
   ]
 }

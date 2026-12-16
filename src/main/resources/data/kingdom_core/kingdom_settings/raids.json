@@ -32,42 +32,41 @@
     "stone": {
       "name": "Bandit Lords",
       "wave": {
-        "minecraft:vindicator": 2,
-        "minecraft:pillager": 3
+        "kingdom_core:raid_trooper": 4,
+        "minecraft:pillager": 1
       },
-      "captain": "kingdom_core:duskblade",
+      "captain": "kingdom_core:raid_captain",
       "loot": {
         "minecraft:emerald": 6,
         "minecraft:iron_ingot": 8
       },
       "captain_name": "Bandit Warlord",
-      "captain_hand": "minecraft:iron_axe",
       "captain_health": 2
     },
     "dread": {
       "name": "Restless Dead",
       "wave": {
-        "minecraft:zombie": 4,
-        "minecraft:skeleton": 2,
+        "kingdom_core:raid_trooper": 4,
+        "minecraft:skeleton": 1,
         "kingdom_core:bloodthrall": 1
       },
-      "captain": "minecraft:wither_skeleton",
+      "captain": "kingdom_core:raid_captain",
       "loot": {
         "minecraft:bone": 16,
         "kingdom_core:tainted_blood": 2
       },
       "captain_name": "Dread Reaver",
-      "captain_hand": "minecraft:netherite_hoe",
       "captain_health": 3
     },
     "sylvan": {
       "name": "Wild Hunt",
       "wave": {
-        "kingdom_core:greenwood_archer": 2,
-        "kingdom_core:greenwood_warden": 1,
-        "kingdom_core:werewolf": 1
+        "kingdom_core:raid_trooper": 2,
+        "kingdom_core:moss_wolf": 1,
+        "kingdom_core:thorn_boar": 1,
+        "kingdom_core:greenwood_warden": 1
       },
-      "captain": "kingdom_core:mossback_troll",
+      "captain": "kingdom_core:raid_captain",
       "loot": {
         "kingdom_core:warden_bark": 2,
         "kingdom_core:elven_fletching": 4
@@ -78,11 +77,11 @@
     "dwarven": {
       "name": "Deep Horde",
       "wave": {
-        "minecraft:husk": 3,
-        "kingdom_core:shale_slime": 2,
-        "minecraft:cave_spider": 2
+        "kingdom_core:raid_trooper": 4,
+        "kingdom_core:shale_slime": 1,
+        "minecraft:cave_spider": 1
       },
-      "captain": "kingdom_core:mossback_troll",
+      "captain": "kingdom_core:raid_captain",
       "loot": {
         "minecraft:iron_ingot": 12,
         "minecraft:gold_ingot": 4
@@ -93,12 +92,11 @@
     "arcane": {
       "name": "Rogue Conjurers",
       "wave": {
+        "kingdom_core:raid_trooper": 3,
         "minecraft:witch": 1,
-        "minecraft:stray": 2,
-        "kingdom_core:gloom_slime": 2,
-        "minecraft:vindicator": 1
+        "kingdom_core:gloom_slime": 1
       },
-      "captain": "minecraft:evoker",
+      "captain": "kingdom_core:raid_captain",
       "loot": {
         "minecraft:lapis_lazuli": 16,
         "minecraft:amethyst_shard": 8

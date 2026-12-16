@@ -244,14 +244,24 @@ public final class Raids {
         for (String id : ids) {
             double a = angle + (level.random.nextDouble() - 0.5) * 0.6;
             double dist = 36 + level.random.nextDouble() * 8;
-            BlockPos at = null;
-            // come from out past the walls, or closer in if that far isn't loaded
-            for (double d = dist; d >= 12 && at == null; d /= 2) {
-                BlockPos p = new BlockPos(clan.heart.getX() + (int) Math.round(Math.cos(a) * d), 0, clan.heart.getZ() + (int) Math.round(Math.sin(a) * d));
-                if (level.isLoaded(p)) at = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p);
+            Entity e = null;
+            // come from out past the walls, or closer in when that ground isn't live; the last try is just outside the
+            // Heart's reach, where clan members are home, so a wave never comes empty and the captain always comes
+            double close = settings().heartReach() + 5;
+            for (double d = dist; e == null; d /= 2) {
+                double step = Math.max(d, close);
+                BlockPos p = new BlockPos(clan.heart.getX() + (int) Math.round(Math.cos(a) * step), 0, clan.heart.getZ() + (int) Math.round(Math.sin(a) * step));
+                if (level.isLoaded(p)) {
+                    Entity tried = spawn(level, id, level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p), clan.id, raid);
+                    // a mob added to a chunk that is loaded but not live never really joins the world
+                    if (tried != null && level.getEntity(tried.getUUID()) != null) e = tried;
+                    else if (tried != null) {
+                        raid.alive.remove(tried.getUUID());
+                        tried.discard();
+                    }
+                }
+                if (step <= close) break;
             }
-            if (at == null) continue;
-            Entity e = spawn(level, id, at, clan.id);
             if (e == null) continue;
             if (withCaptain && id.equals(raid.raiders.captain()) && raid.captain == null) {
                 raid.captain = e.getUUID();
@@ -266,17 +276,23 @@ public final class Raids {
     }
 
     @Nullable
-    static Entity spawn(ServerLevel level, String id, BlockPos at, String clanId) {
+    static Entity spawn(ServerLevel level, String id, BlockPos at, String clanId, Raid raid) {
+        String theme = raid.raiders.theme();
         EntityType<?> type = EntityType.byString(id).orElse(null);
         if (type == null) return null;
         Entity e = type.create(level);
         if (e == null) return null;
+        // the theme's own captain model and troop skins
+        if (e instanceof RaidCaptain captain) captain.setVariant(theme);
+        if (e instanceof RaidTrooper trooper) trooper.setVariant(theme);
         e.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, level.random.nextFloat() * 360f, 0);
         if (e instanceof Mob mob) {
             mob.finalizeSpawn(level, level.getCurrentDifficultyAt(at), MobSpawnType.EVENT, null);
             mob.setPersistenceRequired();
         }
         e.getPersistentData().putString(TAG, clanId);
+        // listed before it joins: onEntityJoin turns away tagged raiders that aren't part of a live raid
+        raid.alive.add(e.getUUID());
         level.addFreshEntity(e);
         return e;
     }
@@ -323,6 +339,26 @@ public final class Raids {
             raid.guardians.add(g.getUUID());
             n++;
         }
+        // each Beast Roost's beast flies out of its nest
+        int beasts = 0;
+        for (Clan.PlacedModule m : clan.modules) {
+            if (!m.module.equals("beast_roost")) continue;
+            BlockPos nest = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, KingdomStations.center(m));
+            if (!level.isLoaded(nest)) continue;
+            RoostBeast b = com.dominiontrademarketing.kingdomcore.registry.ModEntities.ROOST_BEAST.get().create(level);
+            if (b == null) continue;
+            b.setVariant(m.theme);
+            b.setHome(nest);
+            b.moveTo(nest.getX() + 0.5, nest.getY() + 1, nest.getZ() + 0.5, level.random.nextFloat() * 360f, 0);
+            var hp = b.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH);
+            if (hp != null) hp.setBaseValue(30 + 20 * m.level);
+            b.setHealth(b.getMaxHealth());
+            b.setCustomName(Component.literal(RoostBeast.title(m.theme)).withStyle(ChatFormatting.AQUA));
+            level.addFreshEntity(b);
+            raid.guardians.add(b.getUUID());
+            beasts++;
+        }
+        if (beasts > 0) Kingdoms.tell(level.getServer(), clan, Component.literal(beasts == 1 ? "The roost's beast takes wing!" : beasts + " roost beasts take wing!").withStyle(ChatFormatting.AQUA));
         if (n > 0) Kingdoms.tell(level.getServer(), clan, Component.literal(n == 1 ? "A Statue wakes to defend the kingdom!" : n + " Statues wake to defend the kingdom!").withStyle(ChatFormatting.AQUA));
     }
 

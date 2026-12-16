@@ -157,4 +157,19 @@ public abstract class KingdomSlime extends Slime {
             return super.hurt(source, amount);
         }
     }
+
+    /** T1 desert slime: a sandy cube. Getting touched throws sand in your eyes (a moment of blindness). */
+    public static class Sand extends KingdomSlime {
+        public Sand(EntityType<? extends Slime> type, Level level) {
+            super(type, level);
+        }
+
+        @Override
+        public void playerTouch(net.minecraft.world.entity.player.Player player) {
+            super.playerTouch(player);
+            if (isDealsDamage() && !level().isClientSide && random.nextInt(25) == 0) {
+                player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 40), this);
+            }
+        }
+    }
 }

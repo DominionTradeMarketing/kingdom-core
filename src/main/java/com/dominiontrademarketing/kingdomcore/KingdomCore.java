@@ -90,6 +90,7 @@ public class KingdomCore {
         bus.addListener(NpcManager::onLightning);
         bus.addListener(NpcManager::onEntityJoin);
         bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownLabels::onLogin);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownLabels::onEntityJoin);
         bus.addListener(QuestManager::onLivingDeath);
         bus.addListener(Coins::onLivingDeath);
         bus.addListener(Passives::onIncomingDamage);

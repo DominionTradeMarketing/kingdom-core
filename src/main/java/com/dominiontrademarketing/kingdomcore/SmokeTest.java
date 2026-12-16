@@ -218,7 +218,20 @@ public final class SmokeTest {
             java.util.Set<String> shown = new java.util.TreeSet<>();
             for (var e : labelEntities) shown.add(com.dominiontrademarketing.kingdomcore.town.TownLabels.savedText(e));
             boolean textsOk = true;
-            for (var l : m.labels()) textsOk &= shown.stream().anyMatch(t -> t.contains(l.name()));
+            java.util.List<String> labelProblems = new java.util.ArrayList<>();
+            for (var l : m.labels()) {
+                if (shown.stream().noneMatch(t -> t.contains("\"" + l.name() + "\"") || t.contains(":\"" + l.name()))) {
+                    labelProblems.add(l.name() + " text missing");
+                }
+                // in open air, so it is lit and not hidden inside a wall
+                var at = o.offset(l.pos());
+                if (!lvl.getBlockState(at).isAir()) labelProblems.add(l.name() + " inside " + lvl.getBlockState(at).getBlock().getDescriptionId());
+                if (l.sign() != null && !l.name().equals(com.dominiontrademarketing.kingdomcore.town.TownLabels.signText(lvl, o.offset(l.sign())))) {
+                    labelProblems.add(l.name() + " sign text missing");
+                }
+            }
+            if (shown.stream().anyMatch(String::isBlank)) labelProblems.add("a name with empty text");
+            textsOk = labelProblems.isEmpty();
             com.dominiontrademarketing.kingdomcore.town.TownNpcSpots.placeMissing(server);
             com.dominiontrademarketing.kingdomcore.npc.NpcManager.spawn(lvl, o.getX() + 0.5, o.getY() + 10, o.getZ() + 0.5, 0f,
                     com.dominiontrademarketing.kingdomcore.npc.NpcManager.Role.TAVERN);
@@ -231,7 +244,7 @@ public final class SmokeTest {
             boolean labelsOk = labels == m.labels().size() && labels > 0 && textsOk;
             real = (placed.startsWith("OK") && edges.startsWith("OK") && items == 0 && dropped == 0 && once && labelsOk && logged.isEmpty() ? "OK" : "FAIL")
                     + " ground=" + gy + " town=[" + placed + "] edges=[" + edges + "] droppedItems=" + items + " droppedWhileBuilding=" + dropped
-                    + " labels=" + labels + "/" + m.labels().size() + (textsOk ? "" : " texts=" + shown) + " npcsPerRole=" + roles
+                    + " labels=" + labels + "/" + m.labels().size() + (textsOk ? "" : " labelProblems=" + labelProblems + " texts=" + shown) + " npcsPerRole=" + roles
                     + " errorsLogged=" + logged.size() + (logged.isEmpty() ? "" : " e.g. " + logged.subList(0, Math.min(3, logged.size())));
         } catch (RuntimeException e) {
             KingdomCore.LOGGER.error("Real-terrain town build threw", e);
@@ -366,12 +379,12 @@ public final class SmokeTest {
         for (String drop : com.dominiontrademarketing.kingdomcore.registry.ModItems.DROPS) {
             if (KingdomCore.class.getResource("/assets/kingdom_core/textures/item/" + drop + ".png") == null) problems.add("texture " + drop);
         }
-        for (String geo : List.of("mossback_troll", "werewolf_beast")) {
+        for (String geo : List.of("mossback_troll", "werewolf_beast", "hill_troll", "frost_troll", "thornling", "moss_wolf", "thorn_boar", "marsh_wisp", "mire_grabber", "cliff_harpy", "crystal_golem", "dune_scorpion", "dune_burrower", "night_bat")) {
             if (KingdomCore.class.getResource("/assets/kingdom_core/geo/entity/" + geo + ".geo.json") == null) problems.add("model " + geo);
             if (KingdomCore.class.getResource("/assets/kingdom_core/animations/entity/" + geo + ".animation.json") == null) problems.add("animations " + geo);
         }
         var modifiers = server.registryAccess().registryOrThrow(net.neoforged.neoforge.registries.NeoForgeRegistries.Keys.BIOME_MODIFIERS);
-        for (String m : List.of("enemies_forest", "enemies_swamp", "enemies_mountains", "enemies_overworld")) {
+        for (String m : List.of("enemies_forest", "enemies_swamp", "enemies_mountains", "enemies_overworld", "enemies_plains", "enemies_desert", "enemies_snow")) {
             if (!modifiers.containsKey(ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, m))) problems.add("biome modifier " + m);
         }
         // The rings work out the right tier around town.
@@ -411,10 +424,10 @@ public final class SmokeTest {
         for (String item : com.dominiontrademarketing.kingdomcore.registry.ModItems.SECRETS) {
             if (KingdomCore.class.getResource("/assets/kingdom_core/textures/item/" + item + ".png") == null) problems.add("texture " + item);
         }
-        for (String geo : List.of("grimtooth", "pale_alpha")) {
+        for (String geo : List.of("grimtooth", "pale_alpha", "hollow_stag", "spirit_wolf", "cinderwing")) {
             if (KingdomCore.class.getResource("/assets/kingdom_core/geo/entity/" + geo + ".geo.json") == null) problems.add("model " + geo);
         }
-        for (String layer : List.of("gelheart", "moonhide")) {
+        for (String layer : List.of("gelheart", "moonhide", "veilstep")) {
             if (KingdomCore.class.getResource("/assets/kingdom_core/textures/models/armor/" + layer + "_layer_1.png") == null) problems.add("armor " + layer);
         }
         // Leave the timer as a fresh server would have it.

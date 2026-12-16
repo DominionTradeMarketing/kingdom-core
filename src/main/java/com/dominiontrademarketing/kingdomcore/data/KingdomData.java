@@ -70,6 +70,19 @@ public final class KingdomData extends SavedData {
         setDirty();
     }
 
+    /** Goes up each time the town's floating names are put up; older names are removed when their chunk loads. */
+    private int labelGen;
+
+    public int nextLabelGen() {
+        labelGen++;
+        setDirty();
+        return labelGen;
+    }
+
+    public int labelGen() {
+        return labelGen;
+    }
+
     public Map<String, UUID> npcIds() {
         return npcIds;
     }
@@ -105,6 +118,7 @@ public final class KingdomData extends SavedData {
         CompoundTag ids = new CompoundTag();
         npcIds.forEach((role, id) -> ids.putUUID(role, id));
         tag.put("npc_ids", ids);
+        tag.putInt("label_gen", labelGen);
         if (townOrigin != null) tag.putIntArray("town_origin", new int[] {townOrigin.getX(), townOrigin.getY(), townOrigin.getZ()});
         CompoundTag c = new CompoundTag();
         clans.forEach((id, clan) -> c.put(id, clan.save()));
@@ -138,6 +152,7 @@ public final class KingdomData extends SavedData {
         for (String role : ids.getAllKeys()) {
             if (ids.hasUUID(role)) data.npcIds.put(role, ids.getUUID(role));
         }
+        data.labelGen = tag.getInt("label_gen");
         int[] to = tag.getIntArray("town_origin");
         if (to.length == 3) data.townOrigin = new BlockPos(to[0], to[1], to[2]);
         CompoundTag c = tag.getCompound("clans");

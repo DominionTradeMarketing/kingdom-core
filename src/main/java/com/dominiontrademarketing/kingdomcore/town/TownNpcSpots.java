@@ -62,9 +62,13 @@ public final class TownNpcSpots {
             NpcManager.Role role = w.getKey();
             BlockPos p = w.getValue();
             level.getChunk(p); // load the chunk so the NPC can be added and the check below sees what's there
-            boolean there = !level.getEntities((net.minecraft.world.entity.Entity) null, new AABB(p).inflate(3),
+            boolean seen = !level.getEntities((net.minecraft.world.entity.Entity) null, new AABB(p).inflate(3),
                     e -> NpcManager.roleOf(e) == role).isEmpty();
-            if (there) continue;
+            GlobalPos rec = data.npcIds().containsKey(role.id()) ? data.npcs().get(role.id()) : null;
+            int[] registered = rec != null && rec.dimension().equals(level.dimension())
+                    ? new int[] {rec.pos().getX(), rec.pos().getY(), rec.pos().getZ()} : null;
+            if (!com.dominiontrademarketing.kingdomcore.rules.NpcPlacement.needsSpawn(seen, registered,
+                    new int[] {p.getX(), p.getY(), p.getZ()})) continue;
             NpcManager.spawn(level, p.getX() + 0.5, p.getY(), p.getZ() + 0.5, 0f, role);
             placed++;
         }

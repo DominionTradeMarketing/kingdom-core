@@ -62,6 +62,28 @@ public final class EnemySpawns {
         slime(event, ModEnemies.BOG_SLIME.get(), 1, ANYWHERE, false);
         slime(event, ModEnemies.SHALE_SLIME.get(), 2, ANYWHERE, false);
         slime(event, ModEnemies.GLOOM_SLIME.get(), 2, CAVES, true);
+        monster(event, ModEnemies.ROAD_BANDIT.get(), 1, SURFACE, false);
+        monster(event, ModEnemies.TUNNEL_GOBLIN.get(), 1, CAVES, true);
+        monster(event, ModEnemies.CARRION_GHOUL.get(), 2, SURFACE, true);
+        monster(event, ModEnemies.BOG_CRONE.get(), 2, SURFACE, false);
+        monster(event, ModEnemies.SUN_CURSED.get(), 2, SURFACE, false);
+        monster(event, ModEnemies.HILL_TROLL.get(), 2, SURFACE, false);
+        monster(event, ModEnemies.GRAVE_KNIGHT.get(), 3, SURFACE, true);
+        monster(event, ModEnemies.WAILING_BANSHEE.get(), 3, SURFACE, true);
+        monster(event, ModEnemies.BLIZZARD_WRAITH.get(), 3, SURFACE, false);
+        monster(event, ModEnemies.BONE_CALLER.get(), 4, SURFACE, true);
+        monster(event, ModEnemies.FROST_TROLL.get(), 4, SURFACE, false);
+        slime(event, ModEnemies.SAND_SLIME.get(), 1, SURFACE, false);
+        monster(event, ModEnemies.THORNLING.get(), 1, ANYWHERE, false);
+        monster(event, ModEnemies.MOSS_WOLF.get(), 2, SURFACE, false);
+        monster(event, ModEnemies.THORN_BOAR.get(), 2, SURFACE, false);
+        monster(event, ModEnemies.MARSH_WISP.get(), 1, SURFACE, true);
+        monster(event, ModEnemies.MIRE_GRABBER.get(), 2, ANYWHERE, false);
+        monster(event, ModEnemies.CLIFF_HARPY.get(), 2, SURFACE, false);
+        monster(event, ModEnemies.CRYSTAL_GOLEM.get(), 4, CAVES, true);
+        monster(event, ModEnemies.DUNE_SCORPION.get(), 3, SURFACE, false);
+        monster(event, ModEnemies.DUNE_BURROWER.get(), 3, SURFACE, false);
+        monster(event, ModEnemies.NIGHT_BAT.get(), 1, ANYWHERE, true);
     }
 
     /** Monsters: vanilla monster rules (dark enough) when {@code needsDark}, otherwise any light, plus the ring. */

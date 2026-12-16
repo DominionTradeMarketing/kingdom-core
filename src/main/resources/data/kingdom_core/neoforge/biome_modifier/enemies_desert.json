@@ -1,0 +1,36 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": {
+    "type": "neoforge:or",
+    "values": [
+      "#c:is_desert",
+      "#minecraft:is_badlands"
+    ]
+  },
+  "spawners": [
+    {
+      "type": "kingdom_core:sand_slime",
+      "weight": 20,
+      "minCount": 1,
+      "maxCount": 3
+    },
+    {
+      "type": "kingdom_core:sun_cursed",
+      "weight": 15,
+      "minCount": 1,
+      "maxCount": 2
+    },
+    {
+      "type": "kingdom_core:dune_scorpion",
+      "weight": 10,
+      "minCount": 1,
+      "maxCount": 2
+    },
+    {
+      "type": "kingdom_core:dune_burrower",
+      "weight": 5,
+      "minCount": 1,
+      "maxCount": 1
+    }
+  ]
+}
