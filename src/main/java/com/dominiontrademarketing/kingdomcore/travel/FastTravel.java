@@ -282,6 +282,12 @@ public final class FastTravel {
     /** Where a trip to {@code p} puts you: by the town gate, 12 blocks from a boss gate toward town, or beside your Heart. */
     static BlockPos landing(MinecraftServer server, ServerLevel level, Point p) {
         BlockPos target = p.pos().pos();
+        // Heights read from a chunk that isn't loaded come back as the bottom of the world, so load (or generate)
+        // the chunks around the destination first. 3x3 chunks covers the 12-block gate offset and the Heart search.
+        int cx = target.getX() >> 4, cz = target.getZ() >> 4;
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) level.getChunk(cx + dx, cz + dz);
+        }
         return switch (p.kind()) {
             case "town" -> level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, target);
             case "gate" -> ClanNpcs.besideGate(server, level, target);
