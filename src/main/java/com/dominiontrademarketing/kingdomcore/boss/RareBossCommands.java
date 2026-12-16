@@ -48,6 +48,10 @@ public final class RareBossCommands {
                                         })))
                                 .then(Commands.literal("next").executes(c -> {
                                     KingdomData data = KingdomData.get(c.getSource().getServer());
+                                    if (!data.rareBoss.isEmpty()) {
+                                        c.getSource().sendFailure(Component.literal(data.rareBoss + " is still out. Use /kingdom admin rareboss clear first."));
+                                        return 0;
+                                    }
                                     data.rareBossNextAt = c.getSource().getServer().overworld().getGameTime() + 1;
                                     data.setDirty();
                                     c.getSource().sendSuccess(() -> Component.literal("The next rare boss will try to appear within 10 seconds "

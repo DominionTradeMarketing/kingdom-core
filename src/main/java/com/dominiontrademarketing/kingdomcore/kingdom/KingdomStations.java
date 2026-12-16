@@ -49,7 +49,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * Kingdom crafting stations: the Forge (alloys), Apothecary (wards and brews), Enchanter's Altar (runes, and
@@ -162,7 +161,7 @@ public final class KingdomStations {
             player.sendSystemMessage(Chat.error(problem.toString()));
             return;
         }
-        PacketDistributor.sendToPlayer(player, new KingdomPayloads.OpenScreen("station", json(player, clan, m).toString()));
+        KingdomPayloads.send(player, new KingdomPayloads.OpenScreen("station", json(player, clan, m).toString()));
     }
 
     /** Supplies a crafter can draw on: the clan stock plus what they carry. */

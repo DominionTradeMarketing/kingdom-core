@@ -100,6 +100,15 @@ neoForge {
             systemProperty 'kingdom_core.smokeTest', 'true'
         }
 
+        // Starts a real client, lays out every screen the boot check saved (run-smoke/screens.jsonl) at common
+        // window sizes and GUI scales, and quits. Used by CI after the boot check: ./gradlew runLayoutTestClient
+        layoutTestClient {
+            client()
+            gameDirectory = project.file('run-layout')
+            systemProperty 'kingdom_core.layoutTest', project.file('run-smoke/screens.jsonl').absolutePath
+            programArguments.addAll '--width', '1920', '--height', '1080'
+        }
+
         // This run config launches GameTestServer and runs all registered gametests, then exits.
         // By default, the server will crash when no gametests are provided.
         // The gametest system is also enabled by default for other run configs under the /test command.

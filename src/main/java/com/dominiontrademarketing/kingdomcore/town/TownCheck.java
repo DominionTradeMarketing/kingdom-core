@@ -115,7 +115,7 @@ public final class TownCheck {
             } else if (!got.equals(want)) {
                 changed.merge(key + " -> " + got.toString().replace("Block{minecraft:", "").replace("}", ""), 1, Integer::sum);
                 example.putIfAbsent("changed " + key, rel.toShortString());
-            } else if (!got.isAir() && !got.canSurvive(level, at)) {
+            } else if (!got.isAir() && !survives(level, at, got)) {
                 cantSurvive.merge(key, 1, Integer::sum);
                 example.putIfAbsent("survive " + key, rel.toShortString());
             }
@@ -208,5 +208,16 @@ public final class TownCheck {
 
     private static void report(String what, Map<String, Integer> counts) {
         counts.forEach((k, v) -> KingdomCore.LOGGER.info("TOWN_CHECK {}: {} x{}", what, k, v));
+    }
+
+    /**
+     * Whether a block can stay where it is. Crops also need light, and right after a build the light
+     * isn't worked out yet (it is a moment later), so for them only the farmland under them counts.
+     */
+    private static boolean survives(net.minecraft.server.level.ServerLevel level, BlockPos at, net.minecraft.world.level.block.state.BlockState s) {
+        if (s.getBlock() instanceof net.minecraft.world.level.block.CropBlock) {
+            return level.getBlockState(at.below()).is(net.minecraft.world.level.block.Blocks.FARMLAND);
+        }
+        return s.canSurvive(level, at);
     }
 }

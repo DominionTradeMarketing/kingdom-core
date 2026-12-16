@@ -179,7 +179,24 @@ public final class SmokeTest {
             int cx = 300_000, cz = 300_000;
             int gy = com.dominiontrademarketing.kingdomcore.town.TownBuilder.groundFor(lvl, m, cx, cz);
             var o = new net.minecraft.core.BlockPos(cx - m.sizeX() / 2, gy - m.groundY(), cz - m.sizeZ() / 2);
-            com.dominiontrademarketing.kingdomcore.town.TownBuilder.buildNow(lvl, m, o);
+            // any error logged while building (e.g. a bad floating name) fails the check
+            java.util.List<String> logged = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+            var ctx = (org.apache.logging.log4j.core.LoggerContext) org.apache.logging.log4j.LogManager.getContext(false);
+            var catcher = new org.apache.logging.log4j.core.appender.AbstractAppender("kingdom_core_smoke", null, null, true,
+                    org.apache.logging.log4j.core.config.Property.EMPTY_ARRAY) {
+                @Override
+                public void append(org.apache.logging.log4j.core.LogEvent e) {
+                    if (e.getLevel().isMoreSpecificThan(org.apache.logging.log4j.Level.ERROR)) {
+                        logged.add(e.getLoggerName() + ": " + e.getMessage().getFormattedMessage());
+                    }
+                }
+            };
+            catcher.start();
+            ctx.getRootLogger().addAppender(catcher);
+            // an older town 2 blocks higher first, like re-placing the town on the live server: nothing may drop
+            int dropped = com.dominiontrademarketing.kingdomcore.town.TownBuilder.buildNow(lvl, m, o.above(2));
+            dropped += com.dominiontrademarketing.kingdomcore.town.TownBuilder.buildNow(lvl, m, o);
+            ctx.getRootLogger().removeAppender(catcher);
             clearHostiles(server);
             String placed = com.dominiontrademarketing.kingdomcore.town.TownCheck.check(server, o, false);
             String edges = com.dominiontrademarketing.kingdomcore.town.TownCheck.edges(lvl, m, o);
@@ -195,8 +212,26 @@ public final class SmokeTest {
             }
             // building names floating over the town, and each town NPC exactly once even after re-placing them
             var area = new net.minecraft.world.phys.AABB(o).inflate(m.sizeX() + 40, 400, m.sizeZ() + 40);
-            int labels = lvl.getEntities((net.minecraft.world.entity.Entity) null, area,
-                    e -> e.getTags().contains(com.dominiontrademarketing.kingdomcore.town.TownLabels.TAG)).size();
+            var labelEntities = lvl.getEntities((net.minecraft.world.entity.Entity) null, area,
+                    e -> e.getTags().contains(com.dominiontrademarketing.kingdomcore.town.TownLabels.TAG));
+            int labels = labelEntities.size();
+            java.util.Set<String> shown = new java.util.TreeSet<>();
+            for (var e : labelEntities) shown.add(com.dominiontrademarketing.kingdomcore.town.TownLabels.savedText(e));
+            boolean textsOk = true;
+            java.util.List<String> labelProblems = new java.util.ArrayList<>();
+            for (var l : m.labels()) {
+                if (shown.stream().noneMatch(t -> t.contains("\"" + l.name() + "\"") || t.contains(":\"" + l.name()))) {
+                    labelProblems.add(l.name() + " text missing");
+                }
+                // in open air, so it is lit and not hidden inside a wall
+                var at = o.offset(l.pos());
+                if (!lvl.getBlockState(at).isAir()) labelProblems.add(l.name() + " inside " + lvl.getBlockState(at).getBlock().getDescriptionId());
+                if (l.sign() != null && !l.name().equals(com.dominiontrademarketing.kingdomcore.town.TownLabels.signText(lvl, o.offset(l.sign())))) {
+                    labelProblems.add(l.name() + " sign text missing");
+                }
+            }
+            if (shown.stream().anyMatch(String::isBlank)) labelProblems.add("a name with empty text");
+            textsOk = labelProblems.isEmpty();
             com.dominiontrademarketing.kingdomcore.town.TownNpcSpots.placeMissing(server);
             com.dominiontrademarketing.kingdomcore.npc.NpcManager.spawn(lvl, o.getX() + 0.5, o.getY() + 10, o.getZ() + 0.5, 0f,
                     com.dominiontrademarketing.kingdomcore.npc.NpcManager.Role.TAVERN);
@@ -206,10 +241,11 @@ public final class SmokeTest {
                 if (!e.isRemoved()) roles.merge(com.dominiontrademarketing.kingdomcore.npc.NpcManager.roleOf(e).id(), 1, Integer::sum);
             }
             boolean once = !roles.isEmpty() && roles.values().stream().allMatch(c -> c == 1);
-            boolean labelsOk = labels == m.labels().size() && labels > 0;
-            real = (placed.startsWith("OK") && edges.startsWith("OK") && items == 0 && once && labelsOk ? "OK" : "FAIL")
-                    + " ground=" + gy + " town=[" + placed + "] edges=[" + edges + "] droppedItems=" + items
-                    + " labels=" + labels + "/" + m.labels().size() + " npcsPerRole=" + roles;
+            boolean labelsOk = labels == m.labels().size() && labels > 0 && textsOk;
+            real = (placed.startsWith("OK") && edges.startsWith("OK") && items == 0 && dropped == 0 && once && labelsOk && logged.isEmpty() ? "OK" : "FAIL")
+                    + " ground=" + gy + " town=[" + placed + "] edges=[" + edges + "] droppedItems=" + items + " droppedWhileBuilding=" + dropped
+                    + " labels=" + labels + "/" + m.labels().size() + (textsOk ? "" : " labelProblems=" + labelProblems + " texts=" + shown) + " npcsPerRole=" + roles
+                    + " errorsLogged=" + logged.size() + (logged.isEmpty() ? "" : " e.g. " + logged.subList(0, Math.min(3, logged.size())));
         } catch (RuntimeException e) {
             KingdomCore.LOGGER.error("Real-terrain town build threw", e);
             real = "FAIL " + e;
@@ -269,11 +305,29 @@ public final class SmokeTest {
         KingdomCore.LOGGER.info("{}gear: {}", RESULT_PREFIX, gear);
         check(failures, "class weapons and armor", gear.startsWith("OK"));
 
+        // Play the main loops with fake players, then let the server tick so delayed skill effects run.
+        for (GameplaySelfTest.Result r : GameplaySelfTest.run(server)) {
+            KingdomCore.LOGGER.info("{}gameplay {}: {}", RESULT_PREFIX, r.name(), r.detail());
+            check(failures, "gameplay: " + r.name(), r.ok());
+        }
+        pending = failures;
+        finishAt = server.getTickCount() + GameplaySelfTest.SETTLE_TICKS;
+    }
+
+    private static List<String> pending;
+    private static int finishAt;
+
+    /** A few seconds after the checks: if the server is still running (no skill effect crashed it), report and stop. */
+    @SubscribeEvent
+    public static void onServerTick(net.neoforged.neoforge.event.tick.ServerTickEvent.Post event) {
+        if (pending == null || event.getServer().getTickCount() < finishAt) return;
+        List<String> failures = pending;
+        pending = null;
+        KingdomCore.LOGGER.info("{}server ticked {} times after the gameplay checks without a crash", RESULT_PREFIX, GameplaySelfTest.SETTLE_TICKS);
         boolean pass = failures.isEmpty();
         if (!pass) KingdomCore.LOGGER.error("{}failed checks: {}", RESULT_PREFIX, failures);
         KingdomCore.LOGGER.info("{}{}", RESULT_PREFIX, pass ? "PASS" : "FAIL");
-
-        server.halt(false);
+        event.getServer().halt(false);
     }
 
     /** Finds a site for every gate (terrain heights only, no chunks made), then builds one shrine far away and checks it. */
@@ -325,12 +379,12 @@ public final class SmokeTest {
         for (String drop : com.dominiontrademarketing.kingdomcore.registry.ModItems.DROPS) {
             if (KingdomCore.class.getResource("/assets/kingdom_core/textures/item/" + drop + ".png") == null) problems.add("texture " + drop);
         }
-        for (String geo : List.of("mossback_troll", "werewolf_beast")) {
+        for (String geo : List.of("mossback_troll", "werewolf_beast", "hill_troll", "frost_troll")) {
             if (KingdomCore.class.getResource("/assets/kingdom_core/geo/entity/" + geo + ".geo.json") == null) problems.add("model " + geo);
             if (KingdomCore.class.getResource("/assets/kingdom_core/animations/entity/" + geo + ".animation.json") == null) problems.add("animations " + geo);
         }
         var modifiers = server.registryAccess().registryOrThrow(net.neoforged.neoforge.registries.NeoForgeRegistries.Keys.BIOME_MODIFIERS);
-        for (String m : List.of("enemies_forest", "enemies_swamp", "enemies_mountains", "enemies_overworld")) {
+        for (String m : List.of("enemies_forest", "enemies_swamp", "enemies_mountains", "enemies_overworld", "enemies_plains", "enemies_desert", "enemies_snow")) {
             if (!modifiers.containsKey(ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, m))) problems.add("biome modifier " + m);
         }
         // The rings work out the right tier around town.
@@ -378,6 +432,15 @@ public final class SmokeTest {
         }
         // Leave the timer as a fresh server would have it.
         var data = com.dominiontrademarketing.kingdomcore.data.KingdomData.get(server);
+        // A boss left behind where nobody goes never ticks: its slot is freed once its lifetime is long over.
+        long now = level.getGameTime();
+        data.rareBoss = "grimtooth";
+        data.rareBossNextAt = now - com.dominiontrademarketing.kingdomcore.boss.RareBossCore.LIFETIME_TICKS
+                - com.dominiontrademarketing.kingdomcore.boss.RareBosses.LOST_GRACE_TICKS - 1;
+        if (!com.dominiontrademarketing.kingdomcore.boss.RareBosses.checkLost(server, now) || !data.rareBoss.isEmpty()) problems.add("lost boss slot never freed");
+        data.rareBoss = "grimtooth";
+        data.rareBossNextAt = now - 100;
+        if (com.dominiontrademarketing.kingdomcore.boss.RareBosses.checkLost(server, now)) problems.add("fresh boss slot freed too early");
         data.rareBoss = "";
         data.rareBossNextAt = 0;
         data.setDirty();

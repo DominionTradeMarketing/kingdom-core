@@ -90,6 +90,7 @@ public class KingdomCore {
         bus.addListener(NpcManager::onLightning);
         bus.addListener(NpcManager::onEntityJoin);
         bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownLabels::onLogin);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownLabels::onEntityJoin);
         bus.addListener(QuestManager::onLivingDeath);
         bus.addListener(Coins::onLivingDeath);
         bus.addListener(Passives::onIncomingDamage);
@@ -121,6 +122,8 @@ public class KingdomCore {
         bus.addListener(Land::onAttack);
         bus.addListener(Land::onIncomingDamage);
         bus.addListener(Land::onExplosion);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.land.LandGuards::onPiston);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.land.LandGuards::onMobGriefing);
         // Clan kingdoms: blueprints (before land protection so building works), template blocks, watchtowers.
         bus.addListener(EventPriority.HIGH, Blueprints::onRightClickBlock);
         bus.addListener(EventPriority.HIGH, Blueprints::onRightClickItem);

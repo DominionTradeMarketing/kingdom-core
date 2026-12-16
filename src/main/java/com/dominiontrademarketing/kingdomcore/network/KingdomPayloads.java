@@ -58,6 +58,16 @@ public final class KingdomPayloads {
         }
     }
 
+    /** Records what fake players are sent (the CI boot check saves the screens for the client layout check). */
+    @javax.annotation.Nullable
+    public static java.util.function.Consumer<CustomPacketPayload> recorder;
+
+    /** Sends a Kingdom Core packet to one player. Every screen and sync goes through here. */
+    public static void send(net.minecraft.server.level.ServerPlayer player, CustomPacketPayload payload) {
+        if (recorder != null && player instanceof net.neoforged.neoforge.common.util.FakePlayer) recorder.accept(payload);
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, payload);
+    }
+
     public static void register(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar registrar = event.registrar("3");
         KingdomActionPayload.register(registrar);

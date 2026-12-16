@@ -1,0 +1,939 @@
+package com.dominiontrademarketing.kingdomcore;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+import com.dominiontrademarketing.kingdomcore.bestiary.Bestiary;
+import com.dominiontrademarketing.kingdomcore.companion.CompanionManager;
+import com.dominiontrademarketing.kingdomcore.data.Definitions;
+import com.dominiontrademarketing.kingdomcore.data.KingdomData;
+import com.dominiontrademarketing.kingdomcore.data.PlayerRecord;
+import com.dominiontrademarketing.kingdomcore.discord.DiscordBridge;
+import com.dominiontrademarketing.kingdomcore.economy.Coins;
+import com.dominiontrademarketing.kingdomcore.network.ClientSync;
+import com.dominiontrademarketing.kingdomcore.npc.NpcEntity;
+import com.dominiontrademarketing.kingdomcore.npc.NpcManager;
+import com.dominiontrademarketing.kingdomcore.party.PartyManager;
+import com.dominiontrademarketing.kingdomcore.quest.QuestManager;
+import com.dominiontrademarketing.kingdomcore.registry.ModEntities;
+import com.dominiontrademarketing.kingdomcore.rules.ClassDefinition;
+import com.dominiontrademarketing.kingdomcore.rules.QuestDefinition;
+import com.dominiontrademarketing.kingdomcore.rules.ShopDefinition;
+import com.dominiontrademarketing.kingdomcore.rules.SkillTree;
+import com.dominiontrademarketing.kingdomcore.shop.ShopItems;
+import com.dominiontrademarketing.kingdomcore.shop.ShopManager;
+import com.dominiontrademarketing.kingdomcore.skills.Passives;
+import com.dominiontrademarketing.kingdomcore.skills.SkillRegistry;
+import com.dominiontrademarketing.kingdomcore.skills.Skills;
+import com.mojang.authlib.GameProfile;
+
+import net.minecraft.commands.arguments.EntityAnchorArgument;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.damagesource.DamageContainer;
+import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+
+/**
+ * Boot check part 2 (CI only): plays the game's main loops with fake players on a platform over world spawn.
+ * Picks every class and buys and casts every skill, buys every shop item, takes and finishes every quest,
+ * makes a party, calls a companion, opens the bestiary and every screen, and checks coins move the right way.
+ * The server then keeps ticking for a few seconds so delayed skill effects (meteors, arrow rain, bleeds) run too.
+ * Fake players aren't in the player list, so things that look players up by name or UUID (party kill sharing,
+ * companions following you) still need an in-game play test.
+ */
+public final class GameplaySelfTest {
+    /** Ticks to keep the server running after the casts, so delayed skill effects fire. */
+    static final int SETTLE_TICKS = 160;
+
+    private GameplaySelfTest() {}
+
+    /** One feature's result: "OK ..." or "FAIL ...". */
+    public record Result(String name, String detail) {
+        boolean ok() {
+            return detail.startsWith("OK");
+        }
+    }
+
+    /** Runs every part. Each part is caught on its own so one crash doesn't hide the rest. */
+    public static List<Result> run(MinecraftServer server) {
+        ServerLevel level = server.overworld();
+        boolean spawning = server.getGameRules().getBoolean(GameRules.RULE_DOMOBSPAWNING);
+        server.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, server);
+        BlockPos spawn = level.getSharedSpawnPos();
+        int ground = level.getHeight(Heightmap.Types.MOTION_BLOCKING, spawn.getX(), spawn.getZ());
+        BlockPos center = new BlockPos(spawn.getX(), Math.min(ground + 30, level.getMaxBuildHeight() - 20), spawn.getZ());
+        platform(level, center);
+        FakePlayer hero = FakePlayerFactory.get(level, new GameProfile(UUID.fromString("00000000-0000-0000-0000-00000000c1c1"), "SmokeHero"));
+        FakePlayer friend = FakePlayerFactory.get(level, new GameProfile(UUID.fromString("00000000-0000-0000-0000-00000000c1c2"), "SmokeFriend"));
+        home(hero, center);
+        friend.moveTo(center.getX() + 2.5, center.getY(), center.getZ() + 0.5, 0, 0);
+
+        List<Result> out = new ArrayList<>();
+        SCREENS.clear();
+        com.dominiontrademarketing.kingdomcore.network.KingdomPayloads.recorder = GameplaySelfTest::record;
+        out.add(part("classes and skills", () -> classesAndSkills(level, hero, center)));
+        out.add(part("coins", () -> coins(hero)));
+        out.add(part("shops", () -> shops(level, hero, center)));
+        out.add(part("quests and bounties", () -> quests(level, hero, center)));
+        out.add(part("town services: repair, cleanse, royal bounty", () -> townServices(level, hero, center)));
+        out.add(part("party", () -> party(hero, friend)));
+        out.add(part("companions", () -> companions(level, hero, center)));
+        out.add(part("bestiary", () -> bestiary(hero)));
+        out.add(part("screens and HUD data", () -> screens(level, hero, center)));
+        out.add(part("discord bridge off without a config", GameplaySelfTest::discord));
+        out.add(part("pistons and monsters can't grief protected land", () -> landGuards(level, center)));
+        out.add(part("town building names", () -> townLabels(level)));
+        out.add(part("every item, mob and effect has a name, model and icon", GameplaySelfTest::assets));
+        out.add(part("kingdom book and station screens", () -> kingdomScreens(level, hero)));
+        com.dominiontrademarketing.kingdomcore.network.KingdomPayloads.recorder = null;
+        out.add(part("screens saved for the client layout check", () -> saveScreens()));
+        server.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(spawning, server);
+        return out;
+    }
+
+    private interface Part {
+        String run();
+    }
+
+    private static Result part(String name, Part part) {
+        String detail;
+        try {
+            detail = part.run();
+        } catch (RuntimeException | LinkageError e) {
+            KingdomCore.LOGGER.error("Gameplay self test part '{}' threw", name, e);
+            detail = "FAIL threw " + e;
+        }
+        return new Result(name, detail);
+    }
+
+    private static String verdict(List<String> bad, String notes) {
+        return (bad.isEmpty() ? "OK" : "FAIL " + bad.subList(0, Math.min(25, bad.size())) + (bad.size() > 25 ? " +" + (bad.size() - 25) + " more" : ""))
+                + (notes.isEmpty() ? "" : " " + notes);
+    }
+
+    // ------------------------------------------------------------ classes and skills
+
+    private static String classesAndSkills(ServerLevel level, FakePlayer hero, BlockPos center) {
+        List<String> bad = new ArrayList<>();
+        List<String> noEffect = new ArrayList<>();
+        KingdomData data = KingdomData.get(level.getServer());
+        PlayerRecord r = data.player(hero.getUUID());
+        r.coins = 1_000_000;
+        int casts = 0;
+
+        // no Class Master nearby: refused
+        Skills.choose(hero, "warrior");
+        if (!r.classId.isEmpty()) bad.add("class picked away from the Class Master");
+
+        NpcEntity master = npc(level, center, NpcManager.Role.CLASS_MASTER);
+        try {
+            boolean first = true;
+            for (ClassDefinition cls : Definitions.classes().values()) {
+                long before = r.coins;
+                Skills.choose(hero, cls.id());
+                if (!cls.id().equals(r.classId)) {
+                    bad.add(cls.id() + " not picked");
+                    continue;
+                }
+                long switchCost = before - r.coins;
+                long expected = Definitions.economy().classCost(first ? "" : "x", cls.id());
+                if (switchCost != expected) bad.add(cls.id() + " switch cost " + switchCost + " expected " + expected);
+                first = false;
+
+                // buy every skill, lowest tier first
+                List<ClassDefinition.Skill> skills = new ArrayList<>(cls.skills());
+                skills.sort(java.util.Comparator.comparingInt(ClassDefinition.Skill::tier));
+                for (ClassDefinition.Skill s : skills) {
+                    long coinsBefore = r.coins;
+                    int price = SkillTree.cost(cls, r.skillsFor(cls.id()), s.id(), Definitions.economy().tierCosts());
+                    Skills.buy(hero, s.id());
+                    if (!r.skillsFor(cls.id()).contains(s.id())) bad.add(cls.id() + ":" + s.id() + " not learned");
+                    else if (coinsBefore - r.coins != price) bad.add(cls.id() + ":" + s.id() + " cost " + (coinsBefore - r.coins) + " expected " + price);
+                }
+                Passives.refresh(hero);
+                ClientSync.openSkills(hero, true);
+
+                // cast every active at a target dummy right in front
+                for (ClassDefinition.Skill s : skills) {
+                    if (!s.active()) continue;
+                    SkillRegistry.Active active = SkillRegistry.active(s.key(cls.id()));
+                    if (active == null) {
+                        bad.add(s.key(cls.id()) + " has no code");
+                        continue;
+                    }
+                    home(hero, center);
+                    List<Mob> dummies = dummies(level, center);
+                    // an ally beside the player, for skills that link or heal a friend
+                    Entity ally = ModEntities.COMPANION.get().create(level);
+                    if (ally != null) {
+                        ally.moveTo(center.getX() + 2.5, center.getY(), center.getZ() + 0.5, 0, 0);
+                        level.addFreshEntity(ally);
+                    }
+                    hero.lookAt(EntityAnchorArgument.Anchor.EYES, dummies.get(0).getEyePosition());
+                    float healthBefore = dummies.get(0).getHealth();
+                    try {
+                        boolean used = active.use(hero);
+                        casts++;
+                        if (!used) bad.add(s.key(cls.id()) + " refused with a target in front");
+                    } catch (RuntimeException e) {
+                        KingdomCore.LOGGER.error("Skill {} threw", s.key(cls.id()), e);
+                        bad.add(s.key(cls.id()) + " threw " + e);
+                    }
+                    boolean touched = dummies.stream().anyMatch(d -> !d.isAlive() || d.getHealth() < healthBefore || !d.getActiveEffects().isEmpty()
+                            || d.getDeltaMovement().lengthSqr() > 1.0E-4 || d.getRemainingFireTicks() > 0);
+                    if (!touched) noEffect.add(s.key(cls.id()));
+                    // delayed effects (meteor, arrow rain) still run while the server ticks, just on empty ground
+                    dummies.forEach(Entity::discard);
+                    if (ally != null) ally.discard();
+                }
+
+                // the key slots: a skill on Z fires once, then waits for its cooldown
+                String[] slots = r.slotsFor(cls.id());
+                String onZ = slots[0];
+                if (onZ == null || onZ.isEmpty()) {
+                    bad.add(cls.id() + " nothing auto-equipped on Z");
+                } else {
+                    home(hero, center);
+                    List<Mob> dummies = dummies(level, center);
+                    hero.lookAt(EntityAnchorArgument.Anchor.EYES, dummies.get(0).getEyePosition());
+                    Skills.forget(hero.getUUID());
+                    Skills.useSlot(hero, 0);
+                    var cd = Skills.cooldowns(hero.getUUID());
+                    long now = level.getServer().overworld().getGameTime();
+                    if (cd == null || cd.isReady(onZ, now)) bad.add(cls.id() + " Z key started no cooldown for " + onZ);
+                    dummies.forEach(Entity::discard);
+                }
+            }
+            // equipping: only known actives go on keys
+            ClassDefinition cls = Definitions.classes().get(r.classId);
+            if (cls != null) {
+                ClassDefinition.Skill passive = cls.skills().stream().filter(s -> !s.active()).findFirst().orElse(null);
+                if (passive != null) {
+                    Skills.equip(hero, passive.id(), 1);
+                    if (passive.id().equals(r.slotsFor(cls.id())[1])) bad.add("passive " + passive.id() + " went on a key");
+                }
+            }
+            // switching back to an earlier class keeps what was bought
+            String firstClass = Definitions.classes().keySet().iterator().next();
+            Skills.choose(hero, firstClass);
+            if (r.skillsFor(firstClass).size() != Definitions.classes().get(firstClass).skills().size()) bad.add("switching back lost skills");
+        } finally {
+            master.discard();
+            home(hero, center);
+        }
+        String notes = "casts=" + casts + (noEffect.isEmpty() ? "" : " noVisibleEffectOnDummy=" + noEffect);
+        return verdict(bad, notes);
+    }
+
+    /** Three husks (no AI, don't burn) in a row in front of the player. */
+    private static List<Mob> dummies(ServerLevel level, BlockPos center) {
+        List<Mob> out = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            Mob m = EntityType.HUSK.create(level);
+            if (m == null) throw new IllegalStateException("no husk");
+            m.moveTo(center.getX() + 0.5 + (i - 1) * 1.2, center.getY(), center.getZ() + 3.0, 180, 0);
+            m.setNoAi(true);
+            m.setPersistenceRequired();
+            level.addFreshEntity(m);
+            out.add(m);
+        }
+        return out;
+    }
+
+    // ------------------------------------------------------------ coins
+
+    private static String coins(FakePlayer hero) {
+        List<String> bad = new ArrayList<>();
+        PlayerRecord r = KingdomData.get(hero.server).player(hero.getUUID());
+        r.coins = 10;
+        if (Coins.spend(hero, 11)) bad.add("spent more than the balance");
+        if (r.coins != 10) bad.add("failed spend changed the balance");
+        if (!Coins.spend(hero, 10) || r.coins != 0) bad.add("exact spend");
+        Coins.give(hero, 25, null);
+        if (r.coins != 25) bad.add("give");
+        Coins.give(hero, -5, null);
+        if (r.coins != 25) bad.add("negative give changed the balance");
+        r.coins = Long.MAX_VALUE - 1;
+        Coins.give(hero, 1000, null);
+        if (r.coins < 0) bad.add("balance overflowed");
+        r.coins = 0;
+        return verdict(bad, "");
+    }
+
+    // ------------------------------------------------------------ shops
+
+    private static String shops(ServerLevel level, FakePlayer hero, BlockPos center) {
+        List<String> bad = new ArrayList<>();
+        PlayerRecord r = KingdomData.get(level.getServer()).player(hero.getUUID());
+        int bought = 0;
+        for (ShopDefinition shop : Definitions.shops().values()) {
+            NpcManager.Role role = NpcManager.Role.byId(shop.npc());
+            if (role == null) {
+                bad.add(shop.id() + " has no NPC");
+                continue;
+            }
+            // away from the trader: refused, nothing taken
+            r.coins = 1_000_000;
+            ShopManager.buy(hero, shop.id(), 0, 1);
+            if (r.coins != 1_000_000) bad.add(shop.id() + " sold from across the map");
+
+            NpcEntity trader = npc(level, center, role);
+            try {
+                ShopManager.open(hero, shop.id());
+                for (int i = 0; i < shop.entries().size(); i++) {
+                    ShopDefinition.Entry e = shop.entries().get(i);
+                    hero.getInventory().clearContent();
+                    r.coins = 1_000_000;
+                    ShopManager.buy(hero, shop.id(), i, 2);
+                    Item item = ShopItems.stack(e).getItem();
+                    int got = count(hero, item);
+                    if (r.coins != 1_000_000 - 2L * e.price()) bad.add(shop.id() + "#" + i + " " + e.item() + " charged " + (1_000_000 - r.coins));
+                    if (got != 2 * e.count()) bad.add(shop.id() + "#" + i + " " + e.item() + " gave " + got + " expected " + 2 * e.count());
+                    bought++;
+                    // too poor: refused, nothing given
+                    if (e.price() > 0) {
+                        hero.getInventory().clearContent();
+                        r.coins = e.price() - 1;
+                        ShopManager.buy(hero, shop.id(), i, 1);
+                        if (r.coins != e.price() - 1 || count(hero, item) != 0) bad.add(shop.id() + "#" + i + " sold without enough coins");
+                    }
+                }
+                r.coins = 1_000_000;
+                ShopManager.buy(hero, shop.id(), shop.entries().size() + 5, 1);
+                ShopManager.buy(hero, shop.id(), -1, 1);
+                if (r.coins != 1_000_000) bad.add(shop.id() + " charged for an entry that isn't there");
+            } finally {
+                trader.discard();
+                hero.getInventory().clearContent();
+            }
+        }
+        r.coins = 0;
+        return verdict(bad, "bought=" + bought);
+    }
+
+    private static int count(FakePlayer p, Item item) {
+        int n = 0;
+        for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
+            ItemStack s = p.getInventory().getItem(i);
+            if (s.is(item)) n += s.getCount();
+        }
+        return n;
+    }
+
+    // ------------------------------------------------------------ quests
+
+    /** Takes and finishes every quest the real way: accept at its NPC, kill real mobs, carry real items, hand in. */
+    private static String quests(ServerLevel level, FakePlayer hero, BlockPos center) {
+        List<String> bad = new ArrayList<>();
+        KingdomData data = KingdomData.get(level.getServer());
+        PlayerRecord r = data.player(hero.getUUID());
+        int done = 0;
+        int kills = 0;
+        for (QuestDefinition quest : Definitions.quests().values()) {
+            r.activeQuests.clear();
+            r.completedQuests.clear();
+            r.bossClears.clear();
+            r.questReadyAt.clear();
+            hero.getInventory().clearContent();
+            if (!quest.requiresQuest().isEmpty()) {
+                if (!Definitions.quests().containsKey(quest.requiresQuest())) bad.add(quest.id() + " requires missing quest " + quest.requiresQuest());
+                r.completedQuests.add(quest.requiresQuest());
+            }
+            if (!quest.requiresBoss().isEmpty()) {
+                if (Definitions.dungeon(quest.requiresBoss()) == null) bad.add(quest.id() + " requires missing boss " + quest.requiresBoss());
+                r.bossClears.add(quest.requiresBoss());
+            }
+            if (!quest.rewardCompanion().isEmpty() && !Definitions.companions().containsKey(quest.rewardCompanion())) {
+                bad.add(quest.id() + " rewards missing companion " + quest.rewardCompanion());
+            }
+            NpcManager.Role role = NpcManager.Role.byId(quest.giver());
+            if (role == null) {
+                bad.add(quest.id() + " giver " + quest.giver() + " is not an NPC");
+                continue;
+            }
+            home(hero, center);
+            NpcEntity giver = npc(level, center, role);
+            try {
+                QuestManager.talk(hero, role);
+                QuestManager.accept(hero, quest.id());
+                if (!r.activeQuests.containsKey(quest.id())) {
+                    bad.add(quest.id() + " could not be accepted");
+                    continue;
+                }
+                for (QuestDefinition.Objective o : quest.objectives()) {
+                    switch (o.type()) {
+                        case KILL -> {
+                            var type = EntityType.byString(o.target());
+                            if (type.isEmpty()) {
+                                bad.add(quest.id() + " kill target " + o.target() + " doesn't exist");
+                                break;
+                            }
+                            for (int i = 0; i < o.count(); i++) {
+                                if (!killOne(level, hero, type.get(), center)) {
+                                    bad.add(quest.id() + " couldn't kill a " + o.target());
+                                    break;
+                                }
+                                kills++;
+                            }
+                        }
+                        case DELIVER -> {
+                            Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(o.target()));
+                            if (item == Items.AIR) bad.add(quest.id() + " deliver item " + o.target() + " doesn't exist");
+                            else hero.getInventory().placeItemBackInInventory(new ItemStack(item, o.count()));
+                        }
+                        case BOSS -> {
+                            if (Definitions.dungeon(o.target()) == null) bad.add(quest.id() + " boss " + o.target() + " doesn't exist");
+                            r.bossClears.add(o.target());
+                        }
+                    }
+                }
+                r.coins = 0;
+                QuestManager.talk(hero, role);
+                QuestManager.turnIn(hero, quest.id());
+                if (r.activeQuests.containsKey(quest.id())) {
+                    bad.add(quest.id() + " not finished after doing every objective " + java.util.Arrays.toString(r.activeQuests.get(quest.id())));
+                    continue;
+                }
+                if (r.coins != quest.rewardCoins()) bad.add(quest.id() + " paid " + r.coins + " expected " + quest.rewardCoins());
+                if (!quest.rewardCompanion().isEmpty() && !r.companions.contains(quest.rewardCompanion())) bad.add(quest.id() + " companion not given");
+                for (QuestDefinition.Objective o : quest.objectives()) {
+                    if (o.type() == QuestDefinition.ObjectiveType.DELIVER && QuestManager.countItem(hero, o.target()) != 0) bad.add(quest.id() + " items not taken");
+                }
+                var after = QuestManager.status(hero, r, quest);
+                var want = quest.repeatable() && quest.cooldownMinutes() > 0 ? QuestDefinition.Status.COOLDOWN
+                        : quest.repeatable() ? QuestDefinition.Status.AVAILABLE : QuestDefinition.Status.DONE;
+                if (after != want) bad.add(quest.id() + " status after turn in " + after + " expected " + want);
+                // can't hand the same quest in twice
+                long coins = r.coins;
+                QuestManager.turnIn(hero, quest.id());
+                if (r.coins != coins) bad.add(quest.id() + " paid twice");
+                done++;
+            } finally {
+                giver.discard();
+            }
+        }
+        // bounty limit
+        r.activeQuests.clear();
+        r.questReadyAt.clear();
+        NpcEntity board = npc(level, center, NpcManager.Role.QUEST_BOARD);
+        try {
+            int held = 0;
+            for (QuestDefinition q : Definitions.quests().values()) {
+                if (!q.repeatable() || !q.giver().equals("quest_board") || !q.requiresBoss().isEmpty() || !q.requiresQuest().isEmpty()) continue;
+                QuestManager.accept(hero, q.id());
+                if (r.activeQuests.containsKey(q.id())) held++;
+            }
+            ClientSync.sync(hero, true);
+            snapshot("questlog", "bounties held");
+            if (held != Math.min(QuestManager.MAX_BOUNTIES, held)) bad.add("held " + held + " bounties");
+            if (held > QuestManager.MAX_BOUNTIES) bad.add("bounty limit not kept: " + held);
+        } finally {
+            board.discard();
+        }
+        // a locked story step can't be taken early
+        r.activeQuests.clear();
+        r.completedQuests.clear();
+        r.bossClears.clear();
+        for (QuestDefinition q : Definitions.quests().values()) {
+            if (q.requiresQuest().isEmpty() && q.requiresBoss().isEmpty()) continue;
+            NpcManager.Role role = NpcManager.Role.byId(q.giver());
+            if (role == null) continue;
+            NpcEntity giver = npc(level, center, role);
+            try {
+                QuestManager.accept(hero, q.id());
+                if (r.activeQuests.containsKey(q.id())) bad.add(q.id() + " taken while locked");
+            } finally {
+                giver.discard();
+            }
+            r.activeQuests.clear();
+        }
+        r.activeQuests.clear();
+        r.completedQuests.clear();
+        r.coins = 0;
+        hero.getInventory().clearContent();
+        return verdict(bad, "quests=" + done + "/" + Definitions.quests().size() + " kills=" + kills);
+    }
+
+    /** Spawns one mob and kills it with a player hit, so the real death events run. */
+    private static boolean killOne(ServerLevel level, FakePlayer hero, EntityType<?> type, BlockPos center) {
+        Entity e = type.create(level);
+        if (!(e instanceof LivingEntity living)) {
+            if (e != null) e.discard();
+            return false;
+        }
+        living.moveTo(center.getX() + 0.5, center.getY(), center.getZ() + 3.5, 0, 0);
+        if (living instanceof Mob mob) mob.setNoAi(true);
+        level.addFreshEntity(living);
+        for (int i = 0; i < 5 && living.isAlive(); i++) {
+            living.invulnerableTime = 0;
+            living.hurt(hero.damageSources().playerAttack(hero), Math.max(1000f, living.getMaxHealth() * 2));
+        }
+        boolean dead = !living.isAlive();
+        if (!living.isRemoved()) living.discard();
+        // slimes split: clear the little ones
+        level.getEntities((Entity) null, new AABB(center).inflate(8), x -> x.getType() == type).forEach(Entity::discard);
+        return dead;
+    }
+
+    // ------------------------------------------------------------ town services
+
+    private static String townServices(ServerLevel level, FakePlayer hero, BlockPos center) {
+        List<String> bad = new ArrayList<>();
+        PlayerRecord r = KingdomData.get(level.getServer()).player(hero.getUUID());
+        home(hero, center);
+
+        // Blacksmith: a half-broken sword comes back whole for coins
+        NpcEntity smith = npc(level, center, NpcManager.Role.BLACKSMITH);
+        try {
+            ItemStack sword = new ItemStack(Items.IRON_SWORD);
+            sword.setDamageValue(sword.getMaxDamage() / 2);
+            hero.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, sword);
+            r.coins = 100_000;
+            com.dominiontrademarketing.kingdomcore.npc.TownNpcs.repair(hero, false);
+            if (hero.getMainHandItem().getDamageValue() != 0) bad.add("sword not repaired");
+            if (r.coins >= 100_000) bad.add("repair was free");
+            long coins = r.coins;
+            com.dominiontrademarketing.kingdomcore.npc.TownNpcs.repair(hero, false);
+            if (r.coins != coins) bad.add("charged to repair a whole sword");
+            hero.getMainHandItem().setDamageValue(100);
+            r.coins = 0;
+            com.dominiontrademarketing.kingdomcore.npc.TownNpcs.repair(hero, false);
+            if (hero.getMainHandItem().getDamageValue() == 0) bad.add("repaired with no coins");
+        } finally {
+            smith.discard();
+            hero.getInventory().clearContent();
+        }
+
+        // Alchemist: poison and slowness removed for coins, good effects kept
+        NpcEntity alchemist = npc(level, center, NpcManager.Role.ALCHEMIST);
+        try {
+            hero.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.POISON, 600));
+            hero.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN, 600));
+            hero.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.REGENERATION, 600));
+            r.coins = 100_000;
+            com.dominiontrademarketing.kingdomcore.npc.TownNpcs.cleanse(hero);
+            if (hero.hasEffect(net.minecraft.world.effect.MobEffects.POISON) || hero.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN)) bad.add("not cleansed");
+            if (!hero.hasEffect(net.minecraft.world.effect.MobEffects.REGENERATION)) bad.add("cleanse took a good effect");
+            if (r.coins != 100_000 - Definitions.town().cleanseCost()) bad.add("cleanse cost " + (100_000 - r.coins));
+        } finally {
+            alchemist.discard();
+            hero.removeAllEffects();
+        }
+
+        // King: one royal bounty per beaten boss, paid once
+        NpcEntity king = npc(level, center, NpcManager.Role.KING);
+        int claimed = 0;
+        try {
+            r.bossClears.clear();
+            for (var e : Definitions.bestiary().values()) {
+                if (e.kingBounty() <= 0) continue;
+                r.coins = 0;
+                com.dominiontrademarketing.kingdomcore.npc.TownNpcs.claimBounty(hero, e.id());
+                if (r.coins != 0) bad.add(e.id() + " bounty paid before the boss was beaten");
+                r.bossClears.add(e.dungeon());
+                com.dominiontrademarketing.kingdomcore.npc.TownNpcs.claimBounty(hero, e.id());
+                if (r.coins != e.kingBounty()) bad.add(e.id() + " bounty paid " + r.coins + " expected " + e.kingBounty());
+                com.dominiontrademarketing.kingdomcore.npc.TownNpcs.claimBounty(hero, e.id());
+                if (r.coins != e.kingBounty()) bad.add(e.id() + " bounty paid twice");
+                claimed++;
+            }
+        } finally {
+            king.discard();
+            r.bossClears.clear();
+            r.coins = 0;
+        }
+        return verdict(bad, "royalBounties=" + claimed);
+    }
+
+    // ------------------------------------------------------------ party
+
+    private static String party(FakePlayer a, FakePlayer b) {
+        List<String> bad = new ArrayList<>();
+        PartyManager.invite(a, b);
+        if (PartyManager.sameParty(a.getUUID(), b.getUUID())) bad.add("in a party before accepting");
+        if (!a.getUUID().equals(PartyManager.pendingInviteFrom(b))) bad.add("invite not pending");
+        PartyManager.accept(b);
+        if (!PartyManager.sameParty(a.getUUID(), b.getUUID())) bad.add("accept did not join");
+        if (!PartyManager.isLeader(a)) bad.add("inviter is not leader");
+        if (PartyManager.members(a.getUUID()).size() != 2) bad.add("members " + PartyManager.members(a.getUUID()).size());
+        PartyManager.invite(a, a);
+        PartyManager.hud(a);
+        PartyManager.openScreen(a, "Party", "minecraft:writable_book", List.of());
+
+        // no friendly fire, from a hit or a skill projectile
+        var hit = new LivingIncomingDamageEvent(b, new DamageContainer(a.damageSources().playerAttack(a), 4f));
+        NeoForge.EVENT_BUS.post(hit);
+        if (!hit.isCanceled()) bad.add("party member could hurt a friend");
+
+        PartyManager.leave(b);
+        if (PartyManager.sameParty(a.getUUID(), b.getUUID())) bad.add("still in party after leaving");
+        if (PartyManager.inParty(a)) bad.add("party of one left behind");
+        var after = new LivingIncomingDamageEvent(b, new DamageContainer(a.damageSources().playerAttack(a), 4f));
+        NeoForge.EVENT_BUS.post(after);
+        String notes = "friendlyFireAfterLeaving=" + (after.isCanceled() ? "blocked" : "allowed");
+
+        // kick (by name: the name comes from the server's list of players who have joined)
+        if (a.server.getProfileCache() != null) a.server.getProfileCache().add(b.getGameProfile());
+        PartyManager.invite(a, b);
+        PartyManager.accept(b);
+        PartyManager.kick(a, "SmokeFriend");
+        if (PartyManager.sameParty(a.getUUID(), b.getUUID())) bad.add("kick did not remove");
+        PartyManager.decline(b);
+        return verdict(bad, notes);
+    }
+
+    // ------------------------------------------------------------ companions
+
+    private static String companions(ServerLevel level, FakePlayer hero, BlockPos center) {
+        List<String> bad = new ArrayList<>();
+        PlayerRecord r = KingdomData.get(level.getServer()).player(hero.getUUID());
+        home(hero, center);
+        r.companions.clear();
+        r.activeCompanion = "";
+        if (!CompanionManager.summon(hero, "").getString().toLowerCase().contains("companion")) bad.add("summon without a companion");
+        int count = 0;
+        for (String id : Definitions.companions().keySet()) {
+            CompanionManager.unlock(hero, id);
+            if (!r.companions.contains(id)) bad.add(id + " not unlocked");
+            r.companionReadyAt = 0;
+            CompanionManager.summon(hero, id);
+            List<Entity> out = level.getEntities((Entity) null, hero.getBoundingBox().inflate(6), e -> e.getType() == ModEntities.COMPANION.get());
+            if (out.size() != 1) bad.add(id + " summoned " + out.size());
+            CompanionManager.dismiss(hero);
+            List<Entity> left = level.getEntities((Entity) null, hero.getBoundingBox().inflate(6), e -> e.getType() == ModEntities.COMPANION.get() && e.isAlive());
+            if (!left.isEmpty()) bad.add(id + " still out after dismiss");
+            count++;
+        }
+        return verdict(bad, "companions=" + count);
+    }
+
+    // ------------------------------------------------------------ bestiary
+
+    private static String bestiary(FakePlayer hero) {
+        List<String> bad = new ArrayList<>();
+        PlayerRecord r = KingdomData.get(hero.server).player(hero.getUUID());
+        r.bossClears.clear();
+        for (var e : Definitions.bestiary().values()) {
+            if (Bestiary.status(hero, e) == Bestiary.Status.BEATEN) bad.add(e.id() + " beaten before fighting");
+            r.bossClears.add(e.dungeon());
+            if (Bestiary.status(hero, e) != Bestiary.Status.BEATEN) bad.add(e.id() + " not beaten after clear");
+        }
+        Bestiary.open(hero);
+        r.bossClears.clear();
+        return verdict(bad, "entries=" + Definitions.bestiary().size());
+    }
+
+    // ------------------------------------------------------------ screens
+
+    /** Builds every screen's data on the server (the client draws it), with and without a class. */
+    private static String screens(ServerLevel level, FakePlayer hero, BlockPos center) {
+        PlayerRecord r = KingdomData.get(level.getServer()).player(hero.getUUID());
+        String cls = r.classId;
+        r.classId = "";
+        ClientSync.sync(hero, true);
+        ClientSync.openSkills(hero, false);
+        ClientSync.openGuide(hero);
+        r.classId = cls;
+        ClientSync.sync(hero, true);
+        ClientSync.openSkills(hero, true);
+        int talked = 0;
+        for (NpcManager.Role role : NpcManager.Role.values()) {
+            NpcEntity npc = npc(level, center, role);
+            try {
+                var event = new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.EntityInteract(hero,
+                        net.minecraft.world.InteractionHand.MAIN_HAND, npc);
+                NeoForge.EVENT_BUS.post(event);
+                talked++;
+            } finally {
+                npc.discard();
+            }
+        }
+        String json = ClientSync.json(hero);
+        boolean ok = json.length() < (1 << 18) && json.startsWith("{");
+        return (ok ? "OK" : "FAIL") + " npcsTalkedTo=" + talked + " syncBytes=" + json.length();
+    }
+
+    // ------------------------------------------------------------ discord
+
+    private static String discord() {
+        if (DiscordBridge.isEnabled()) return "FAIL enabled with no webhook set";
+        DiscordBridge.announce("smoke test");
+        return "OK";
+    }
+
+    // ------------------------------------------------------------ land guards
+
+    private static String landGuards(ServerLevel level, BlockPos center) {
+        List<String> bad = new ArrayList<>();
+        KingdomData data = KingdomData.get(level.getServer());
+        data.zones().put("smoke_guard", com.dominiontrademarketing.kingdomcore.rules.Area.box(
+                com.dominiontrademarketing.kingdomcore.rules.Area.OVERWORLD, 410_000, 410_000, 410_100, 410_100));
+        try {
+            // a piston just outside the zone pushing a block over the border: stopped
+            BlockPos piston = new BlockPos(409_998, 80, 410_050);
+            level.setBlock(piston, Blocks.PISTON.defaultBlockState().setValue(net.minecraft.world.level.block.piston.PistonBaseBlock.FACING,
+                    net.minecraft.core.Direction.EAST), 2);
+            level.setBlock(piston.east(), Blocks.COBBLESTONE.defaultBlockState(), 2);
+            level.setBlock(piston.east(2), Blocks.AIR.defaultBlockState(), 2);
+            var into = new net.neoforged.neoforge.event.level.PistonEvent.Pre(level, piston, net.minecraft.core.Direction.EAST,
+                    net.neoforged.neoforge.event.level.PistonEvent.PistonMoveType.EXTEND);
+            NeoForge.EVENT_BUS.post(into);
+            if (!into.isCanceled()) bad.add("piston pushed a block into a protected zone");
+            // the same piston further out, all in the wild: works
+            BlockPos wild = new BlockPos(409_980, 80, 410_050);
+            level.setBlock(wild, Blocks.PISTON.defaultBlockState().setValue(net.minecraft.world.level.block.piston.PistonBaseBlock.FACING,
+                    net.minecraft.core.Direction.EAST), 2);
+            level.setBlock(wild.east(), Blocks.COBBLESTONE.defaultBlockState(), 2);
+            level.setBlock(wild.east(2), Blocks.AIR.defaultBlockState(), 2);
+            var free = new net.neoforged.neoforge.event.level.PistonEvent.Pre(level, wild, net.minecraft.core.Direction.EAST,
+                    net.neoforged.neoforge.event.level.PistonEvent.PistonMoveType.EXTEND);
+            NeoForge.EVENT_BUS.post(free);
+            if (free.isCanceled()) bad.add("piston stopped in the wild");
+        } finally {
+            data.zones().remove("smoke_guard");
+        }
+        // an enderman at spawn can't take blocks; one in the wild can; a villager at spawn still farms
+        Entity enderman = EntityType.ENDERMAN.create(level);
+        Entity villager = EntityType.VILLAGER.create(level);
+        if (enderman == null || villager == null) return "FAIL no enderman or villager";
+        enderman.moveTo(center.getX() + 0.5, center.getY(), center.getZ() + 0.5);
+        villager.moveTo(center.getX() + 0.5, center.getY(), center.getZ() + 0.5);
+        boolean rule = level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING);
+        var e1 = new net.neoforged.neoforge.event.entity.EntityMobGriefingEvent(level, enderman);
+        NeoForge.EVENT_BUS.post(e1);
+        if (e1.canGrief()) bad.add("enderman can take blocks at spawn");
+        var v1 = new net.neoforged.neoforge.event.entity.EntityMobGriefingEvent(level, villager);
+        NeoForge.EVENT_BUS.post(v1);
+        if (v1.canGrief() != rule) bad.add("villager farming changed at spawn");
+        enderman.moveTo(520_000.5, 80, 520_000.5);
+        var e2 = new net.neoforged.neoforge.event.entity.EntityMobGriefingEvent(level, enderman);
+        NeoForge.EVENT_BUS.post(e2);
+        if (e2.canGrief() != rule) bad.add("enderman griefing changed in the wild");
+        enderman.discard();
+        villager.discard();
+        return verdict(bad, "mobGriefing=" + rule);
+    }
+
+    // ------------------------------------------------------------ town labels
+
+    /** The floating building names over the town the boot check built: they load with their text and size. */
+    private static String townLabels(ServerLevel level) {
+        List<String> bad = new ArrayList<>();
+        AABB box = new AABB(299_000, level.getMinBuildHeight(), 299_000, 301_000, level.getMaxBuildHeight(), 301_000);
+        List<Entity> labels = level.getEntities((Entity) null, box, e -> e.getTags().contains(com.dominiontrademarketing.kingdomcore.town.TownLabels.TAG));
+        if (labels.isEmpty()) return "OK none near the boot-check town (not built here)";
+        int i = 0;
+        for (Entity e : labels) {
+            var tag = e.saveWithoutId(new net.minecraft.nbt.CompoundTag());
+            String text = tag.getString("text");
+            if (i++ == 0) KingdomCore.LOGGER.info("{}town label saved as {}", SmokeTest.RESULT_PREFIX, tag);
+            if (text.isEmpty() || text.equals("\"\"") || text.contains("\"text\":\"\"")) bad.add("label with no text at " + e.blockPosition().toShortString());
+            var tr = tag.getCompound("transformation");
+            var scale = tr.getList("scale", net.minecraft.nbt.Tag.TAG_FLOAT);
+            if (scale.size() != 3 || scale.getFloat(0) < 2f) bad.add("label not scaled up at " + e.blockPosition().toShortString() + " " + tr);
+        }
+        return verdict(bad, "labels=" + labels.size());
+    }
+
+    // ------------------------------------------------------------ screens for the client layout check
+
+    /** Every screen a fake player was sent, with the HUD state it was sent with (one JSON object per line). */
+    private static final List<String> SCREENS = new ArrayList<>();
+    private static String lastSync = "{}";
+
+    private static void record(net.minecraft.network.protocol.common.custom.CustomPacketPayload payload) {
+        if (payload instanceof com.dominiontrademarketing.kingdomcore.network.KingdomPayloads.Sync sync) {
+            lastSync = sync.json();
+        } else if (payload instanceof com.dominiontrademarketing.kingdomcore.network.KingdomPayloads.OpenScreen open) {
+            String name = "";
+            try {
+                var o = com.google.gson.JsonParser.parseString(open.json()).getAsJsonObject();
+                name = o.has("title") ? o.get("title").getAsString() : o.has("tab") ? o.get("tab").getAsString() : "";
+            } catch (RuntimeException ignored) {
+                // not an object: keep it unnamed
+            }
+            add(open.screen(), name, open.json());
+        }
+    }
+
+    private static void snapshot(String screen, String name) {
+        add(screen, name, "{}");
+    }
+
+    private static void add(String screen, String name, String json) {
+        com.google.gson.JsonObject rec = new com.google.gson.JsonObject();
+        rec.addProperty("screen", screen);
+        rec.addProperty("name", name);
+        rec.addProperty("json", json);
+        rec.addProperty("sync", lastSync);
+        SCREENS.add(rec.toString());
+    }
+
+    private static String saveScreens() {
+        java.nio.file.Path file = net.neoforged.fml.loading.FMLPaths.GAMEDIR.get().resolve("screens.jsonl");
+        try {
+            java.nio.file.Files.write(file, SCREENS, java.nio.charset.StandardCharsets.UTF_8);
+        } catch (java.io.IOException e) {
+            return "FAIL " + e;
+        }
+        java.util.Map<String, Integer> kinds = new java.util.TreeMap<>();
+        for (String line : SCREENS) {
+            kinds.merge(com.google.gson.JsonParser.parseString(line).getAsJsonObject().get("screen").getAsString(), 1, Integer::sum);
+        }
+        boolean ok = kinds.keySet().containsAll(List.of("dialog", "shop", "skills", "bestiary", "questlog", "kingdom"));
+        return (ok ? "OK" : "FAIL missing kinds") + " " + kinds + " -> " + file;
+    }
+
+    /** A small kingdom for the fake player, so the Blueprint book and a crafting station get opened (and saved) too. */
+    private static String kingdomScreens(ServerLevel level, FakePlayer hero) {
+        KingdomData data = KingdomData.get(level.getServer());
+        var clan = new com.dominiontrademarketing.kingdomcore.data.Clan("smokescreens", "SmokeScreens", hero.getUUID());
+        int baseX = (730_000 >> 4) * 16;
+        int baseZ = (730_000 >> 4) * 16;
+        int y = 120;
+        List<String> notes = new ArrayList<>();
+        try {
+            for (int x = baseX - 32; x < baseX + 48; x++) {
+                for (int z = baseZ - 32; z < baseZ + 48; z++) level.setBlock(new BlockPos(x, y, z), Blocks.GRASS_BLOCK.defaultBlockState(), 2);
+            }
+            clan.heart = new BlockPos(baseX + 8, y + 1, baseZ + 8);
+            clan.heartDim = level.dimension().location().toString();
+            level.setBlock(clan.heart, Blocks.LODESTONE.defaultBlockState(), 2);
+            clan.tier = 5;
+            clan.bank = 1_000_000;
+            data.clans().put(clan.id, clan);
+            PlayerRecord r = data.player(hero.getUUID());
+            r.bossClears.add("naga");
+            for (var e : BuiltInRegistries.ITEM.entrySet()) {
+                if (e.getKey().location().getNamespace().equals("minecraft") || e.getKey().location().getNamespace().equals(KingdomCore.MODID)) {
+                    clan.stock.put(e.getKey().location().toString(), 5_000);
+                }
+            }
+            hero.moveTo(baseX + 8.5, y + 1, baseZ + 8.5, 0, 0);
+            com.dominiontrademarketing.kingdomcore.kingdom.Kingdoms.unlockTheme(hero, "stone");
+            String[] mods = {"keep", "forge", "apothecary", "storehouse", "watchtower"};
+            int[][] at = {{3, 3}, {16 + 4, 4}, {-16 + 4, 4}, {4, 16 + 4}, {4, -16 + 4}};
+            for (int i = 0; i < mods.length; i++) {
+                var placed = com.dominiontrademarketing.kingdomcore.kingdom.Kingdoms.placeResult(hero, mods[i], "stone",
+                        new BlockPos(baseX + at[i][0], y, baseZ + at[i][1]), 0, 0);
+                com.dominiontrademarketing.kingdomcore.kingdom.ModuleBuilder.finishAll();
+                if (!placed.ok()) notes.add(mods[i] + ": " + placed.message().getString());
+            }
+            for (String tab : List.of("build", "buildings", "treasury", "kingdom")) {
+                com.dominiontrademarketing.kingdomcore.kingdom.KingdomBook.open(hero, tab);
+            }
+            for (String station : List.of("forge", "apothecary")) {
+                var m = clan.firstOf(station);
+                if (m == null) continue;
+                var def = Definitions.modules().get(m.module);
+                double cx = m.origin.getX() + com.dominiontrademarketing.kingdomcore.rules.ModuleShape.width(def.sizeX(), def.sizeZ(), m.rot) / 2.0;
+                double cz = m.origin.getZ() + com.dominiontrademarketing.kingdomcore.rules.ModuleShape.depth(def.sizeX(), def.sizeZ(), m.rot) / 2.0;
+                hero.moveTo(cx, y + 1, cz, 0, 0);
+                com.dominiontrademarketing.kingdomcore.kingdom.KingdomStations.open(hero, m.uid);
+            }
+        } finally {
+            data.clans().remove(clan.id);
+            data.player(hero.getUUID()).bossClears.clear();
+        }
+        return "OK modules=" + clan.modules.size() + (notes.isEmpty() ? "" : " notes=" + notes);
+    }
+
+    // ------------------------------------------------------------ assets
+
+    /**
+     * Every kingdom_core item, mob and effect has an English name (no raw "item.kingdom_core.x" in game),
+     * every item has a model whose kingdom_core textures are in the jar, and every effect has an icon.
+     */
+    private static String assets() {
+        List<String> bad = new ArrayList<>();
+        com.google.gson.JsonObject lang;
+        try (var in = KingdomCore.class.getResourceAsStream("/assets/kingdom_core/lang/en_us.json")) {
+            if (in == null) return "FAIL no en_us.json";
+            lang = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+        } catch (java.io.IOException e) {
+            return "FAIL " + e;
+        }
+        int items = 0;
+        for (var e : BuiltInRegistries.ITEM.entrySet()) {
+            ResourceLocation id = e.getKey().location();
+            if (!id.getNamespace().equals(KingdomCore.MODID)) continue;
+            items++;
+            if (!lang.has(e.getValue().getDescriptionId())) bad.add("name " + e.getValue().getDescriptionId());
+            String model = "/assets/kingdom_core/models/item/" + id.getPath() + ".json";
+            try (var in = KingdomCore.class.getResourceAsStream(model)) {
+                if (in == null) {
+                    bad.add("model " + id.getPath());
+                    continue;
+                }
+                var json = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+                if (json.has("textures")) {
+                    for (var t : json.getAsJsonObject("textures").entrySet()) {
+                        String tex = t.getValue().getAsString();
+                        if (tex.startsWith(KingdomCore.MODID + ":")
+                                && KingdomCore.class.getResource("/assets/kingdom_core/textures/" + tex.substring(KingdomCore.MODID.length() + 1) + ".png") == null) {
+                            bad.add("texture " + tex);
+                        }
+                    }
+                }
+            } catch (java.io.IOException | RuntimeException ex) {
+                bad.add("model " + id.getPath() + " " + ex.getMessage());
+            }
+        }
+        int mobs = 0;
+        for (var e : BuiltInRegistries.ENTITY_TYPE.entrySet()) {
+            if (!e.getKey().location().getNamespace().equals(KingdomCore.MODID)) continue;
+            mobs++;
+            if (!lang.has(e.getValue().getDescriptionId())) bad.add("name " + e.getValue().getDescriptionId());
+        }
+        int effects = 0;
+        for (var e : BuiltInRegistries.MOB_EFFECT.entrySet()) {
+            ResourceLocation id = e.getKey().location();
+            if (!id.getNamespace().equals(KingdomCore.MODID)) continue;
+            effects++;
+            if (!lang.has(e.getValue().getDescriptionId())) bad.add("name " + e.getValue().getDescriptionId());
+            if (KingdomCore.class.getResource("/assets/kingdom_core/textures/mob_effect/" + id.getPath() + ".png") == null) bad.add("icon " + id.getPath());
+        }
+        return verdict(bad, "items=" + items + " mobs=" + mobs + " effects=" + effects);
+    }
+
+    // ------------------------------------------------------------ helpers
+
+    private static void platform(ServerLevel level, BlockPos center) {
+        for (int x = -10; x <= 10; x++) {
+            for (int z = -6; z <= 14; z++) {
+                level.setBlock(center.offset(x, -1, z), Blocks.SMOOTH_STONE.defaultBlockState(), 2);
+                for (int y = 0; y < 6; y++) level.setBlock(center.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            }
+        }
+    }
+
+    private static void home(FakePlayer p, BlockPos center) {
+        p.moveTo(center.getX() + 0.5, center.getY(), center.getZ() + 0.5, 0, 0);
+        p.setHealth(p.getMaxHealth());
+        p.setDeltaMovement(0, 0, 0);
+        p.removeAllEffects();
+    }
+
+    /** An NPC standing two blocks from the player, so "talk to the NPC" checks pass. */
+    private static NpcEntity npc(ServerLevel level, BlockPos center, NpcManager.Role role) {
+        return NpcManager.spawn(level, center.getX() - 1.5, center.getY(), center.getZ() + 0.5, 0f, role);
+    }
+}

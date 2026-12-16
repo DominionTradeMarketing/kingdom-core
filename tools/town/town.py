@@ -2146,23 +2146,65 @@ LABEL_NAMES = {
 }
 
 
+def _sky(x, y, z):
+    return all(get(x, yy, z) == "minecraft:air" or "light" in get(x, yy, z) for yy in range(y, HEIGHT))
+
+
+def _door_near(x, y, z, r=24):
+    """Nearest door (lower half) to an NPC spot, as (x, y, z, facing)."""
+    best = None
+    for xx in range(max(0, x - r), min(SIZE, x + r + 1)):
+        for zz in range(max(0, z - r), min(SIZE, z + r + 1)):
+            for yy in range(max(0, y - 2), min(HEIGHT, y + 3)):
+                b = get(xx, yy, zz)
+                if b.endswith("_door") or ("_door[" in b and "half=lower" in b):
+                    d = (xx - x) ** 2 + (zz - z) ** 2 + 4 * (yy - y) ** 2
+                    if best is None or d < best[0]:
+                        best = (d, xx, yy, zz, b.split("facing=")[1].split(",")[0])
+    return best[1:] if best else None
+
+
 def labels():
-    """Building names that float above each building: just over its highest block near the NPC."""
+    """Building names: a floating name just above each building's front door, on the street side, and a
+    hanging sign beside the door. Buildings without a door (market, main gate) get the name over the NPC."""
     out = []
     for spot, label in LABEL_NAMES.items():
         if spot not in NPCS:
             continue
         x, y, z = NPCS[spot]
-        top = y
-        r = 9 if spot == "king" else 5
-        for xx in range(max(0, x - r), min(SIZE, x + r + 1)):
-            for zz in range(max(0, z - r), min(SIZE, z + r + 1)):
-                for yy in range(HEIGHT - 1, top, -1):
-                    b = get(xx, yy, zz)
-                    if b != "minecraft:air" and "light" not in b:
-                        top = yy
-                        break
-        out.append({"name": label, "pos": [x, min(top + 3, HEIGHT + 6), z], "ground": [x, y, z]})
+        entry = {"name": label, "ground": [x, y, z]}
+        door = None if spot in ("market_trader", "gate_guard") else _door_near(x, y, z)
+        if door:
+            dx_, dy_, dz_, facing = door
+            ax, az = DXZ[facing]
+            # the NPC is inside, so the street is the side of the door away from it
+            sides = [(dx_ + ax * sgn, dz_ + az * sgn) for sgn in (1, -1)]
+            ox, oz = max(sides, key=lambda p: (p[0] - x) ** 2 + (p[1] - z) ** 2)
+            ux, uz = ox - dx_, oz - dz_
+            free = lambda px, py, pz: get(px, py, pz) == "minecraft:air" and get(px, py + 1, pz) == "minecraft:air"
+            lx, ly, lz = ox, dy_ + 4, oz
+            # an upper storey or porch sticking out over the door: float a little further out, else higher
+            for k in range(0, 3):
+                if free(ox + ux * k, dy_ + 4, oz + uz * k):
+                    lx, lz = ox + ux * k, oz + uz * k
+                    break
+            else:
+                while ly < dy_ + 12 and not free(lx, ly, lz):
+                    ly += 1
+            entry["pos"] = [lx, ly, lz]
+            entry["ground"] = [ox, dy_, oz]
+            # hanging sign beside the door: on the street side, hung from the wall next to the doorway
+            sx, sz = az, ax  # along the wall
+            for side in (1, -1):
+                px, pz = ox + sx * side, oz + sz * side
+                wall = get(dx_ + sx * side, dy_ + 2, dz_ + sz * side)
+                if get(px, dy_ + 2, pz) == "minecraft:air" and wall != "minecraft:air" and "pane" not in wall:
+                    away = {(1, 0): "east", (-1, 0): "west", (0, 1): "south", (0, -1): "north"}[(sx * side, sz * side)]
+                    entry["sign"] = {"pos": [px, dy_ + 2, pz], "facing": away}
+                    break
+        else:
+            entry["pos"] = [x, y + 4, z]
+        out.append(entry)
     return out
 
 

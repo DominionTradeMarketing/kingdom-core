@@ -16,7 +16,6 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * The Blueprint book: the clan kingdom screen. Tabs: Build (blueprints), Buildings (upgrade, move, re-theme,
@@ -32,7 +31,7 @@ public final class KingdomBook {
             return;
         }
         ClientSync.sync(player, true);
-        PacketDistributor.sendToPlayer(player, new KingdomPayloads.OpenScreen("kingdom", json(player, clan, tab).toString()));
+        KingdomPayloads.send(player, new KingdomPayloads.OpenScreen("kingdom", json(player, clan, tab).toString()));
     }
 
     static JsonObject json(ServerPlayer player, Clan clan, String tab) {

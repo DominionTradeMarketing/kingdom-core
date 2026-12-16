@@ -16,7 +16,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * Coin shops run by town NPCs (Market Trader, Alchemist). What they sell and the prices are in
@@ -56,7 +55,7 @@ public final class ShopManager {
             items.add(j);
         }
         o.add("items", items);
-        PacketDistributor.sendToPlayer(player, new KingdomPayloads.OpenScreen("shop", o.toString()));
+        KingdomPayloads.send(player, new KingdomPayloads.OpenScreen("shop", o.toString()));
     }
 
     public static Component open(ServerPlayer player, String shopId) {

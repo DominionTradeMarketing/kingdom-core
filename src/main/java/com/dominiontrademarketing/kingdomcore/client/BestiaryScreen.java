@@ -16,7 +16,7 @@ import net.minecraft.util.FormattedCharSequence;
  * Client only: the boss bestiary. Left: every boss with its status (beaten, gate open, locked, coming soon).
  * Right: the selected boss's story, where to find it, tips, drops and rewards. Opened with B or at the Dungeon Scout.
  */
-public class BestiaryScreen extends Screen {
+public class BestiaryScreen extends Screen implements LayoutCheck {
     private static final int ROW = 22;
     private static final int LIST_W = 128;
 
@@ -179,5 +179,10 @@ public class BestiaryScreen extends Screen {
     @Override
     public boolean isPauseScreen() {
         return false;
+    }
+
+    @Override
+    public int[] layoutPanel() {
+        return new int[] {left, top, panelW, panelH};
     }
 }

@@ -46,9 +46,18 @@ public final class Coins {
         return true;
     }
 
+    /** True for mobs made by a monster spawner or trial spawner. */
+    public static boolean fromSpawner(net.minecraft.world.entity.Entity entity) {
+        if (!(entity instanceof net.minecraft.world.entity.Mob mob)) return false;
+        var type = mob.getSpawnType();
+        return type == net.minecraft.world.entity.MobSpawnType.SPAWNER || type == net.minecraft.world.entity.MobSpawnType.TRIAL_SPAWNER;
+    }
+
     /** Hostile mobs killed by a player (or their companion) pay a little. */
     public static void onLivingDeath(LivingDeathEvent event) {
         if (!(event.getEntity() instanceof Enemy)) return;
+        // Draft: mobs from spawners (mob farms) pay nothing, so coins can't be farmed while AFK.
+        if (fromSpawner(event.getEntity())) return;
         ServerPlayer player = null;
         if (event.getSource().getEntity() instanceof ServerPlayer p) player = p;
         else if (event.getSource().getEntity() instanceof CompanionEntity c) player = c.owner();

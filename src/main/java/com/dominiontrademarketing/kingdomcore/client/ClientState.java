@@ -9,6 +9,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
@@ -49,16 +50,24 @@ public final class ClientState {
             KingdomCore.LOGGER.warn("Bad Kingdom Core screen from server", e);
             return;
         }
-        Minecraft mc = Minecraft.getInstance();
-        switch (screen) {
-            case "skills" -> mc.setScreen(new SkillScreen(bool(o, "master")));
-            case "dialog" -> mc.setScreen(new DialogScreen(o));
-            case "shop" -> mc.setScreen(new ShopScreen(o));
-            case "bestiary" -> mc.setScreen(new BestiaryScreen(o));
-            case "kingdom" -> mc.setScreen(new KingdomScreen(o));
-            case "station" -> mc.setScreen(new StationScreen(o));
-            default -> KingdomCore.LOGGER.warn("Unknown Kingdom Core screen {}", screen);
-        }
+        net.minecraft.client.gui.screens.Screen s = create(screen, o);
+        if (s != null) Minecraft.getInstance().setScreen(s);
+        else KingdomCore.LOGGER.warn("Unknown Kingdom Core screen {}", screen);
+    }
+
+    /** The screen the server asked for, or null if this client doesn't know it. */
+    @javax.annotation.Nullable
+    static net.minecraft.client.gui.screens.Screen create(String screen, JsonObject o) {
+        return switch (screen) {
+            case "skills" -> new SkillScreen(bool(o, "master"));
+            case "dialog" -> new DialogScreen(o);
+            case "shop" -> new ShopScreen(o);
+            case "bestiary" -> new BestiaryScreen(o);
+            case "kingdom" -> new KingdomScreen(o);
+            case "station" -> new StationScreen(o);
+            case "questlog" -> new QuestLogScreen();
+            default -> null;
+        };
     }
 
     public static void clear() {
@@ -170,5 +179,20 @@ public final class ClientState {
     public static ItemStack icon(String itemId) {
         ResourceLocation id = ResourceLocation.tryParse(itemId);
         return id == null ? ItemStack.EMPTY : new ItemStack(BuiltInRegistries.ITEM.get(id));
+    }
+
+    private static final java.util.Map<String, Boolean> SKILL_TEXTURES = new java.util.HashMap<>();
+
+    /** The painted skill icon (textures/gui/skill/<id>.png) at 16x16, or the skill's item icon if it has none. */
+    public static void drawSkillIcon(GuiGraphics g, JsonObject skill, int x, int y) {
+        String id = str(skill, "id");
+        ResourceLocation tex = ResourceLocation.tryBuild(KingdomCore.MODID, "textures/gui/skill/" + id + ".png");
+        boolean painted = tex != null && SKILL_TEXTURES.computeIfAbsent(id,
+                k -> Minecraft.getInstance().getResourceManager().getResource(tex).isPresent());
+        if (painted) {
+            g.blit(tex, x, y, 16, 16, 0, 0, 32, 32, 32, 32);
+        } else {
+            g.renderItem(icon(str(skill, "icon")), x, y);
+        }
     }
 }

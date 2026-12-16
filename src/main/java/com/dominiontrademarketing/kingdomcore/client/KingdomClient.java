@@ -47,6 +47,7 @@ public final class KingdomClient {
         modBus.addListener(KingdomClient::onRegisterGuiLayers);
         TownClient.init(modBus);
         KingdomPreview.init(modBus);
+        LayoutTest.register();
         NeoForge.EVENT_BUS.addListener(KingdomClient::onClientTick);
         NeoForge.EVENT_BUS.addListener(KingdomClient::onLoggingOut);
     }

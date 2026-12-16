@@ -25,7 +25,8 @@ public final class ModItems {
     /** Drop ids. Textures: textures/item/&lt;id&gt;.png (tools/enemies/make_enemies.py). */
     public static final List<String> DROPS = List.of(
             "elven_fletching", "warden_bark", "troll_hide", "troll_tooth", "bog_jelly", "shale_gel", "gloom_gel",
-            "tainted_blood", "manor_key", "blood_vial", "nobles_signet", "wolf_pelt", "moonfang", "dusk_silk");
+            "tainted_blood", "manor_key", "blood_vial", "nobles_signet", "wolf_pelt", "moonfang", "dusk_silk",
+            "crone_brew", "grave_iron", "necrotic_bone", "cursed_wrap", "banshee_veil", "frost_shard", "sand_gel", "goblin_trinket");
 
     /** Secret items from the rare bosses (not craftable, not in the creative tabs). */
     public static final List<String> SECRETS = List.of("tollbreaker_maul", "gelheart_chestplate", "crimson_kiss", "moonhide_hood");
@@ -45,6 +46,18 @@ public final class ModItems {
         egg("vampire_noble", ModEnemies.VAMPIRE_NOBLE, 0x8a1a22, 0xece4e0);
         egg("bloodthrall", ModEnemies.BLOODTHRALL, 0x7a7a72, 0xd02020);
         egg("werewolf", ModEnemies.WEREWOLF, 0x6a4a2a, 0x7a7a7a);
+        egg("road_bandit", ModEnemies.ROAD_BANDIT, 0x6a4a2a, 0xa02020);
+        egg("tunnel_goblin", ModEnemies.TUNNEL_GOBLIN, 0x6a9a3a, 0xfff080);
+        egg("carrion_ghoul", ModEnemies.CARRION_GHOUL, 0x8a8a86, 0xf8f8f8);
+        egg("bog_crone", ModEnemies.BOG_CRONE, 0x4a6a3a, 0x8c3cbe);
+        egg("grave_knight", ModEnemies.GRAVE_KNIGHT, 0xd8d4c4, 0x8a6a4a);
+        egg("bone_caller", ModEnemies.BONE_CALLER, 0x1a1a1e, 0x60f060);
+        egg("sun_cursed", ModEnemies.SUN_CURSED, 0xd8ccaa, 0xf08020);
+        egg("wailing_banshee", ModEnemies.WAILING_BANSHEE, 0xe8eef0, 0x202830);
+        egg("blizzard_wraith", ModEnemies.BLIZZARD_WRAITH, 0xf0f4f8, 0x60c0f8);
+        egg("sand_slime", ModEnemies.SAND_SLIME, 0xd8c078, 0x5a4a2a);
+        egg("hill_troll", ModEnemies.HILL_TROLL, 0xc8a070, 0x6a4a2a);
+        egg("frost_troll", ModEnemies.FROST_TROLL, 0xa8c8e0, 0xf4faff);
         egg("grimtooth", ModBosses.GRIMTOOTH, 0x5a6a50, 0x8a6a3a);
         egg("mother_gloam", ModBosses.MOTHER_GLOAM, 0x4a6a2a, 0x9ad060);
         egg("crimson_countess", ModBosses.CRIMSON_COUNTESS, 0x6a0a14, 0xf0e8e0);
