@@ -35,20 +35,7 @@ public final class PlayerRecord {
     public ReturnPoint returnPoint;
 
     public record ReturnPoint(String dimension, double x, double y, double z, float yaw, float pitch) {
-        public Set<String> skillsFor(String classId) {
-        return skills.computeIfAbsent(classId, k -> new LinkedHashSet<>());
-    }
-
-    public String[] slotsFor(String classId) {
-        return slots.computeIfAbsent(classId, k -> new String[] {"", "", "", ""});
-    }
-
-    /** True if the player's current class has this skill bought. */
-    public boolean has(String classId, String skillId) {
-        return classId.equals(this.classId) && skills.getOrDefault(classId, Set.of()).contains(skillId);
-    }
-
-    CompoundTag save() {
+        CompoundTag save() {
             CompoundTag t = new CompoundTag();
             t.putString("dim", dimension);
             t.putDouble("x", x);
