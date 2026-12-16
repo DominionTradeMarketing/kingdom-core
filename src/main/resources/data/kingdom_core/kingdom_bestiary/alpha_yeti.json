@@ -1,0 +1,19 @@
+{
+  "_comment": "Bestiary entry. Text is Draft. dungeon links to kingdom_dungeons; king_bounty is the King's one-time reward.",
+  "name": "Alpha Yeti",
+  "entity": "twilightforest:alpha_yeti",
+  "icon": "twilightforest:alpha_yeti_trophy",
+  "order": 7,
+  "dungeon": "alpha_yeti",
+  "where": "Not open yet.",
+  "description": "The great white beast of the snow caves. It throws ice and shakes the ground until the ceiling falls.",
+  "tips": [
+    "Watch the ceiling: falling ice hurts.",
+    "Get it tired, then strike."
+  ],
+  "drops": [
+    "Alpha Yeti fur",
+    "Alpha Yeti trophy"
+  ],
+  "king_bounty": 125
+}

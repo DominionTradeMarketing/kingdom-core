@@ -1,0 +1,20 @@
+{
+  "_comment": "Bestiary entry. Text is Draft. dungeon links to kingdom_dungeons; king_bounty is the King's one-time reward.",
+  "name": "Naga",
+  "entity": "twilightforest:naga",
+  "icon": "twilightforest:naga_trophy",
+  "order": 1,
+  "dungeon": "naga",
+  "where": "Boss gate near town (the Dungeon Scout can point the way). Fought in its own arena.",
+  "description": "A huge serpent coiled in the courtyard of the Twilight hedges. The first test of anyone who wants to be called a hero.",
+  "tips": [
+    "It charges in straight lines: step sideways at the last moment.",
+    "Hit the head; the body segments soak up damage.",
+    "Bring a shield and a few healing potions."
+  ],
+  "drops": [
+    "Naga scales (for Naga armor)",
+    "Naga trophy"
+  ],
+  "king_bounty": 50
+}

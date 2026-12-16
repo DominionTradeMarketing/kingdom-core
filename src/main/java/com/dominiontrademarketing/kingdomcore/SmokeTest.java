@@ -67,6 +67,36 @@ public final class SmokeTest {
         }
         KingdomCore.LOGGER.info("{}skills without code: {}", RESULT_PREFIX, missing);
         check(failures, "every skill has code", missing.isEmpty());
+        // Shops, bestiary and town NPC spots: every item, potion and icon must exist.
+        check(failures, "market and alchemist shops", Definitions.shops().containsKey("market") && Definitions.shops().containsKey("alchemist"));
+        List<String> badShop = new ArrayList<>();
+        for (var shop : Definitions.shops().values()) {
+            if (com.dominiontrademarketing.kingdomcore.npc.NpcManager.Role.byId(shop.npc()) == null) badShop.add(shop.id() + " npc " + shop.npc());
+            for (var e : shop.entries()) {
+                var stack = com.dominiontrademarketing.kingdomcore.shop.ShopItems.stack(e);
+                if (stack.isEmpty()) badShop.add(shop.id() + " " + e.item());
+                if (!e.potion().isEmpty() && net.minecraft.core.registries.BuiltInRegistries.POTION.getHolder(ResourceLocation.parse(e.potion())).isEmpty()) {
+                    badShop.add(shop.id() + " " + e.potion());
+                }
+            }
+        }
+        KingdomCore.LOGGER.info("{}bad shop entries: {}", RESULT_PREFIX, badShop);
+        check(failures, "every shop item exists", badShop.isEmpty());
+        List<String> badBoss = new ArrayList<>();
+        for (var b : Definitions.bestiary().values()) {
+            if (!net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(ResourceLocation.parse(b.icon()))) badBoss.add(b.id() + " icon " + b.icon());
+            if (!net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.containsKey(ResourceLocation.parse(b.entity()))) badBoss.add(b.id() + " entity " + b.entity());
+        }
+        KingdomCore.LOGGER.info("{}bad bestiary entries: {}", RESULT_PREFIX, badBoss);
+        check(failures, "8 bestiary bosses with real icons and entities", Definitions.bestiary().size() == 8 && badBoss.isEmpty());
+        var spots = TownBuilder.loadMeta(server);
+        List<String> noRole = new ArrayList<>();
+        if (spots != null) {
+            for (String spot : spots.npcs().keySet()) {
+                if (com.dominiontrademarketing.kingdomcore.town.TownNpcSpots.roleForSpot(spot) == null) noRole.add(spot);
+            }
+        }
+        check(failures, "every town NPC spot has a role " + noRole, spots != null && noRole.isEmpty());
         check(failures, "npc entity", ModEntities.NPC.get().create(server.overworld()) != null);
         check(failures, "companion entity", ModEntities.COMPANION.get().create(server.overworld()) != null);
         check(failures, "progress_naga advancement", server.getAdvancements().get(ResourceLocation.parse("twilightforest:progress_naga")) != null);

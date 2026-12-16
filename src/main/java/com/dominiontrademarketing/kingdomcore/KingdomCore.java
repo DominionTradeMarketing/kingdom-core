@@ -4,6 +4,7 @@ import org.slf4j.Logger;
 
 import com.dominiontrademarketing.kingdomcore.client.KingdomClient;
 import com.dominiontrademarketing.kingdomcore.command.KingdomCommand;
+import com.dominiontrademarketing.kingdomcore.command.TownCommands;
 import com.dominiontrademarketing.kingdomcore.companion.CompanionManager;
 import com.dominiontrademarketing.kingdomcore.data.Definitions;
 import com.dominiontrademarketing.kingdomcore.dungeon.DungeonManager;
@@ -11,6 +12,8 @@ import com.dominiontrademarketing.kingdomcore.economy.Coins;
 import com.dominiontrademarketing.kingdomcore.network.ClientSync;
 import com.dominiontrademarketing.kingdomcore.network.KingdomPayloads;
 import com.dominiontrademarketing.kingdomcore.npc.NpcManager;
+import com.dominiontrademarketing.kingdomcore.npc.Waypoints;
+import com.dominiontrademarketing.kingdomcore.party.PartyManager;
 import com.dominiontrademarketing.kingdomcore.quest.QuestManager;
 import com.dominiontrademarketing.kingdomcore.registry.ModEntities;
 import com.dominiontrademarketing.kingdomcore.town.TownBuilder;
@@ -55,6 +58,9 @@ public class KingdomCore {
         IEventBus bus = NeoForge.EVENT_BUS;
         bus.addListener(Definitions::onAddReloadListeners);
         bus.addListener(KingdomCommand::register);
+        bus.addListener(TownCommands::register);
+        bus.addListener(PartyManager::onIncomingDamage);
+        bus.addListener(PartyManager::onLivingDeath);
         bus.addListener(NpcManager::onInteract);
         bus.addListener(NpcManager::onLightning);
         bus.addListener(NpcManager::onEntityJoin);
@@ -98,12 +104,15 @@ public class KingdomCore {
             CompanionManager.onLogout(player);
             Skills.forget(player.getUUID());
             ClientSync.forget(player.getUUID());
+            Waypoints.forget(player.getUUID());
+            PartyManager.onLogout(player);
         }
     }
 
     private static void onServerStopped(ServerStoppedEvent event) {
         DungeonManager.reset();
         TownBuilder.reset();
+        PartyManager.reset();
         Abilities.reset();
         Abilities.Timers.reset();
     }

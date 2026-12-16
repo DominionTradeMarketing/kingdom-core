@@ -1,0 +1,19 @@
+{
+  "_comment": "Bestiary entry. Text is Draft. dungeon links to kingdom_dungeons; king_bounty is the King's one-time reward.",
+  "name": "Knight Phantoms",
+  "entity": "twilightforest:knight_phantom",
+  "icon": "twilightforest:knight_phantom_trophy",
+  "order": 5,
+  "dungeon": "knight_phantom",
+  "where": "Not open yet.",
+  "description": "Six ghostly knights who never left their stronghold. They fight together, in waves, with swords, axes and pickaxes.",
+  "tips": [
+    "Fight back to back with your party.",
+    "They come in waves: save your big skills for the last ones."
+  ],
+  "drops": [
+    "Phantom armor pieces",
+    "Knight Phantom trophy"
+  ],
+  "king_bounty": 100
+}

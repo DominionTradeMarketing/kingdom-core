@@ -1,0 +1,28 @@
+{
+  "_comment": "Market Trader shop. Prices are Draft. item = item id, count = how many per purchase, potion = potion id for potions, category = tab.",
+  "title": "Market Trader",
+  "npc": "market_trader",
+  "greeting": "Fine steel, fresh bread, honest prices. Mostly honest.",
+  "items": [
+    {"item": "minecraft:iron_sword", "price": 30, "category": "Weapons"},
+    {"item": "minecraft:iron_axe", "price": 30, "category": "Weapons"},
+    {"item": "minecraft:bow", "price": 20, "category": "Weapons"},
+    {"item": "minecraft:crossbow", "price": 30, "category": "Weapons"},
+    {"item": "minecraft:arrow", "count": 16, "price": 8, "category": "Weapons"},
+    {"item": "minecraft:shield", "price": 15, "category": "Weapons"},
+    {"item": "minecraft:iron_helmet", "price": 25, "category": "Armor"},
+    {"item": "minecraft:iron_chestplate", "price": 40, "category": "Armor"},
+    {"item": "minecraft:iron_leggings", "price": 35, "category": "Armor"},
+    {"item": "minecraft:iron_boots", "price": 20, "category": "Armor"},
+    {"item": "minecraft:potion", "potion": "minecraft:healing", "price": 15, "category": "Potions"},
+    {"item": "minecraft:potion", "potion": "minecraft:swiftness", "price": 15, "category": "Potions"},
+    {"item": "minecraft:golden_apple", "price": 40, "category": "Potions"},
+    {"item": "minecraft:bread", "count": 8, "price": 6, "category": "Supplies"},
+    {"item": "minecraft:cooked_beef", "count": 8, "price": 10, "category": "Supplies"},
+    {"item": "minecraft:torch", "count": 16, "price": 4, "category": "Supplies"},
+    {"item": "minecraft:iron_pickaxe", "price": 25, "category": "Supplies"},
+    {"item": "minecraft:ender_pearl", "count": 2, "price": 25, "category": "Supplies"},
+    {"item": "minecraft:saddle", "price": 30, "category": "Supplies"},
+    {"item": "minecraft:name_tag", "price": 20, "category": "Supplies"}
+  ]
+}
