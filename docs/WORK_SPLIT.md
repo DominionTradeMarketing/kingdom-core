@@ -34,4 +34,4 @@ Questions, handoffs and requests that cross areas go in issue **#30 "Agent coord
 
 - Any class can wear any gear. Set bonuses and staff power only work for the matching class.
 - Normal enemies drop materials, not finished gear. Only certain bosses and rare enemies drop finished gear pieces.
-- Better gear needs clan kingdom stations, and Altar runes socket into gear. Tier 2 recipes use `kingdom_core:naga_steel`, and the tier 3 smithing upgrade uses `kingdom_core:hydrafire_bronze` (Draft, see #30).
+- Better gear needs clan kingdom stations, and Altar runes socket into gear. Tier 2 recipes use `kingdom_core:naga_steel`, and the tier 3 smithing upgrade uses `kingdom_core:hydrafire_bronze` as the material and the class drop (Moonfang, Dusk Silk, Warden Bark, Noble's Signet, Blood Vial) as the template (decided by the owner, see #30).
