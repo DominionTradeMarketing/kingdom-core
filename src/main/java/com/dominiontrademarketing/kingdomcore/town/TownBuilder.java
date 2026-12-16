@@ -60,7 +60,7 @@ public final class TownBuilder {
 
     /** Parsed town.json. */
     public record Meta(int sizeX, int height, int sizeZ, int groundY, List<Tile> tiles,
-                       Map<String, BlockPos> npcs, BlockPos spawn, List<MobSpot> mobs) {}
+                       Map<String, BlockPos> npcs, BlockPos spawn, List<MobSpot> mobs, Map<String, BlockPos> places) {}
 
     /** A townsperson, guard or animal to spawn once the town is placed. */
     public record MobSpot(String type, BlockPos pos, String name) {}
@@ -82,6 +82,12 @@ public final class TownBuilder {
             for (Map.Entry<String, JsonElement> e : o.getAsJsonObject("npcs").entrySet()) {
                 npcs.put(e.getKey(), pos(e.getValue().getAsJsonArray()));
             }
+            Map<String, BlockPos> places = new LinkedHashMap<>();
+            if (o.has("places")) {
+                for (Map.Entry<String, JsonElement> e : o.getAsJsonObject("places").entrySet()) {
+                    places.put(e.getKey(), pos(e.getValue().getAsJsonArray()));
+                }
+            }
             List<MobSpot> mobs = new ArrayList<>();
             if (o.has("mobs")) {
                 for (JsonElement e : o.getAsJsonArray("mobs")) {
@@ -91,7 +97,7 @@ public final class TownBuilder {
                 }
             }
             return new Meta(size.get(0).getAsInt(), size.get(1).getAsInt(), size.get(2).getAsInt(),
-                    o.get("ground_y").getAsInt(), tiles, npcs, pos(o.getAsJsonArray("spawn")), mobs);
+                    o.get("ground_y").getAsInt(), tiles, npcs, pos(o.getAsJsonArray("spawn")), mobs, places);
         } catch (Exception e) {
             KingdomCore.LOGGER.error("Could not read town.json", e);
             return null;

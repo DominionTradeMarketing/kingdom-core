@@ -95,14 +95,14 @@
    "x": 100,
    "z": 0,
    "height": 66,
-   "blocks": 38276
+   "blocks": 38367
   },
   {
    "name": "tile_2_1",
    "x": 100,
    "z": 50,
    "height": 52,
-   "blocks": 29225
+   "blocks": 29429
   },
   {
    "name": "tile_2_2",
@@ -137,14 +137,14 @@
    "x": 150,
    "z": 0,
    "height": 68,
-   "blocks": 38613
+   "blocks": 38690
   },
   {
    "name": "tile_3_1",
    "x": 150,
    "z": 50,
    "height": 52,
-   "blocks": 29376
+   "blocks": 29604
   },
   {
    "name": "tile_3_2",
@@ -937,6 +937,43 @@
    ]
   }
  ],
+ "places": {
+  "wall walk by tower 114,22": [
+   121,
+   27,
+   21
+  ],
+  "wall walk by tower 186,22": [
+   179,
+   27,
+   21
+  ],
+  "wall walk by tower 114,68": [
+   121,
+   27,
+   69
+  ],
+  "wall walk by tower 186,68": [
+   179,
+   27,
+   69
+  ],
+  "keep second floor": [
+   142,
+   27,
+   35
+  ],
+  "keep top floor": [
+   142,
+   35,
+   35
+  ],
+  "castle gate": [
+   150,
+   18,
+   70
+  ]
+ },
  "spawn": [
   150,
   4,
