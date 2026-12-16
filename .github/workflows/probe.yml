@@ -10,8 +10,8 @@ jobs:
             curl -sL -o m.jar "$url"
           done
           mkdir x && cd x && unzip -q ../m.jar
-          find . -iname '*categor*' | head -40
-          find . -name '*.json' | grep -v lang | head -40
-          for f in $(find . -iname '*.json' -path '*categor*' -o -iname '*default*.json' | head -10); do echo "== $f"; head -c 3000 $f; echo; done
-          strings -n 6 $(grep -rl "entity-category" --include=*.class . | head -5) 2>/dev/null | grep -iE 'categor|\.json|config|hostile|friendly|passive|living|exclude|include' | sort -u | head -150
-          grep -rl "entity-category\|entity_category\|EntityRadarCategory" --include=*.class . | head -20
+          cd xaero/hud/minimap/radar/category
+          for c in EntityRadarDefaultCategories EntityRadarCategoryFileIO EntityRadarCategoryConfigIO EntityRadarCategoryConstants setting/EntityRadarCategorySettings serialization/EntityRadarCategorySerializationHandler serialization/data/EntityRadarCategoryData; do echo "=== $c"; strings -n 3 $c.class | grep -vE '^(L|\(|\[)' | head -80; done
+          cd ../../../../..
+          echo "=== hud category"; for c in xaero/hud/category/ObjectCategory xaero/hud/category/FilterObjectCategory xaero/hud/category/util/CategoryConstants; do echo "== $c"; strings -n 3 $c.class | head -60; done
+          ls xaero/hud/category/serialization 2>/dev/null; find . -path '*category*serializ*' -name '*.class' | head
