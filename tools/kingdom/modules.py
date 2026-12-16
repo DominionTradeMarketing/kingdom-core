@@ -1167,9 +1167,11 @@ def costs(mid, m):
             mat = boss_mat.get(min(5, t))
             if mat and t > 0 and m["snap"] == "cell":
                 mats[mat] = (2 if not big else 4) * lvl
+        if m.get("theme_only") and lvl == 3:
+            mats["COMPONENT"] = 4  # the theme workshop's component (kingdom_recipes/workshops.json)
         if mid == "wonder":
             mats.update({"twilightforest:naga_scale": 8, "twilightforest:fiery_ingot": 8, "twilightforest:carminite": 8,
-                         "twilightforest:arctic_fur": 8})
+                         "twilightforest:arctic_fur": 8, "COMPONENT": 16})
         out.append({"coins": coins, "materials": mats})
     return out
 

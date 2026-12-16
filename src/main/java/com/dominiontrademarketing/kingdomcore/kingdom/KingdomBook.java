@@ -117,6 +117,9 @@ public final class KingdomBook {
             j.addProperty("core", def.isCore());
             j.addProperty("decor", def.isDecor());
             j.addProperty("signature", !def.themeOnly().isEmpty());
+            j.addProperty("station", KingdomStations.isStation(m.module));
+            String makes = Production.describe(clan, m);
+            if (!makes.isEmpty()) j.addProperty("makes", makes);
             if (!def.isCore() && m.level < def.maxLevel()) {
                 int next = m.level + 1;
                 int need = k.tierForLevel(next);
@@ -139,6 +142,7 @@ public final class KingdomBook {
             stock.add(j);
         }
         o.add("stock", stock);
+        o.addProperty("stockCap", Definitions.production().cap(clan.levelOf("storehouse")));
 
         if (clan.tier < KingdomTiers.MAX_TIER) {
             int next = clan.tier + 1;

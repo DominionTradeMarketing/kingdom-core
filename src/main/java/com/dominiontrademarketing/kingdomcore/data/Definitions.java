@@ -13,6 +13,9 @@ import com.dominiontrademarketing.kingdomcore.rules.ClassDefinition;
 import com.dominiontrademarketing.kingdomcore.rules.CompanionDefinition;
 import com.dominiontrademarketing.kingdomcore.rules.DungeonDefinition;
 import com.dominiontrademarketing.kingdomcore.rules.EconomySettings;
+import com.dominiontrademarketing.kingdomcore.rules.GearMagicSettings;
+import com.dominiontrademarketing.kingdomcore.rules.ProductionSettings;
+import com.dominiontrademarketing.kingdomcore.rules.StationRecipe;
 import com.dominiontrademarketing.kingdomcore.rules.KingdomSettings;
 import com.dominiontrademarketing.kingdomcore.rules.ModuleDefinition;
 import com.dominiontrademarketing.kingdomcore.rules.ThemeDefinition;
@@ -46,6 +49,9 @@ public final class Definitions {
     private static KingdomSettings kingdom = KingdomSettings.DEFAULTS;
     private static Map<String, ModuleDefinition> modules = Map.of();
     private static Map<String, ThemeDefinition> themes = Map.of();
+    private static Map<String, StationRecipe> recipes = Map.of();
+    private static ProductionSettings production = ProductionSettings.DEFAULTS;
+    private static GearMagicSettings gearMagic = GearMagicSettings.DEFAULTS;
 
     private Definitions() {}
 
@@ -70,6 +76,12 @@ public final class Definitions {
     public static Map<String, ModuleDefinition> modules() { return modules; }
     /** Clan kingdom themes (kingdom_themes), in display order. */
     public static Map<String, ThemeDefinition> themes() { return themes; }
+    /** Kingdom station recipes (kingdom_recipes), by id, in file order. */
+    public static Map<String, StationRecipe> recipes() { return recipes; }
+    /** What kingdom buildings produce, from kingdom_settings/production.json. */
+    public static ProductionSettings production() { return production; }
+    /** Rune and ward numbers, from kingdom_settings/gear_magic.json. */
+    public static GearMagicSettings gearMagic() { return gearMagic; }
 
     /** Dungeon whose boss is {@code bossId} (a dungeon id like "naga"), if any. */
     public static DungeonDefinition dungeon(String id) { return dungeons.get(id); }
@@ -87,11 +99,20 @@ public final class Definitions {
             case "economy" -> EconomySettings.fromJson(id, json);
             case "town" -> TownSettings.fromJson(id, json);
             case "kingdom" -> KingdomSettings.fromJson(id, json);
+            case "production" -> ProductionSettings.fromJson(id, json);
+            case "gear_magic" -> GearMagicSettings.fromJson(id, json);
             default -> null;
         }, m -> {
             economy = m.get("economy") instanceof EconomySettings e ? e : EconomySettings.DEFAULTS;
             town = m.get("town") instanceof TownSettings t ? t : TownSettings.DEFAULTS;
             kingdom = m.get("kingdom") instanceof KingdomSettings k ? k : KingdomSettings.DEFAULTS;
+            production = m.get("production") instanceof ProductionSettings p ? p : ProductionSettings.DEFAULTS;
+            gearMagic = m.get("gear_magic") instanceof GearMagicSettings g ? g : GearMagicSettings.DEFAULTS;
+        }));
+        event.addListener(new Loader<>("kingdom_recipes", StationRecipe::listFromJson, m -> {
+            Map<String, StationRecipe> all = new LinkedHashMap<>();
+            m.keySet().stream().sorted().forEach(file -> m.get(file).forEach(r -> all.put(r.id(), r)));
+            recipes = Collections.unmodifiableMap(all);
         }));
         event.addListener(new Loader<>("kingdom_modules", ModuleDefinition::fromJson, m -> {
             Map<String, ModuleDefinition> sorted = new LinkedHashMap<>();

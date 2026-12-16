@@ -201,9 +201,12 @@ public final class SmokeTest {
         String kingdomData = com.dominiontrademarketing.kingdomcore.kingdom.KingdomSelfTest.dataCheck();
         KingdomCore.LOGGER.info("{}kingdom modules: {}", RESULT_PREFIX, kingdomData);
         check(failures, "every kingdom module has real blocks in every theme", kingdomData.startsWith("OK"));
+        String craftData = com.dominiontrademarketing.kingdomcore.kingdom.KingdomSelfTest.craftDataCheck();
+        KingdomCore.LOGGER.info("{}kingdom crafting data: {}", RESULT_PREFIX, craftData);
+        check(failures, "every kingdom recipe, rune and ward is real", craftData.startsWith("OK"));
         String kingdomBuild = com.dominiontrademarketing.kingdomcore.kingdom.KingdomSelfTest.buildCheck(server);
         KingdomCore.LOGGER.info("{}kingdom build: {}", RESULT_PREFIX, kingdomBuild);
-        check(failures, "kingdom modules build, upgrade, re-theme, move and demolish", kingdomBuild.startsWith("OK"));
+        check(failures, "kingdom modules build, upgrade, re-theme, move, demolish, craft and produce", kingdomBuild.startsWith("OK"));
         String enemies;
         try {
             enemies = enemySelfTest(server);

@@ -10,6 +10,7 @@ import com.dominiontrademarketing.kingdomcore.dungeon.BossGates;
 import com.dominiontrademarketing.kingdomcore.dungeon.DungeonManager;
 import com.dominiontrademarketing.kingdomcore.kingdom.Blueprints;
 import com.dominiontrademarketing.kingdomcore.kingdom.KingdomBook;
+import com.dominiontrademarketing.kingdomcore.kingdom.KingdomStations;
 import com.dominiontrademarketing.kingdomcore.kingdom.Kingdoms;
 import com.dominiontrademarketing.kingdomcore.land.Clans;
 import com.dominiontrademarketing.kingdomcore.land.Land;
@@ -178,7 +179,19 @@ public final class KingdomCommand {
                 .then(Commands.literal("demolish").then(Commands.literal("confirm")
                         .executes(c -> reply(c, p -> Kingdoms.demolish(p, IntegerArgumentType.getInteger(c, "uid"))))))
                 .then(Commands.literal("theme").then(Commands.argument("theme", StringArgumentType.word()).suggests(THEMES)
-                        .executes(c -> reply(c, p -> Kingdoms.retheme(p, IntegerArgumentType.getInteger(c, "uid"), StringArgumentType.getString(c, "theme")))))));
+                        .executes(c -> reply(c, p -> Kingdoms.retheme(p, IntegerArgumentType.getInteger(c, "uid"), StringArgumentType.getString(c, "theme"))))))
+                // crafting stations
+                .then(Commands.literal("use").executes(c -> reply(c, p -> {
+                    KingdomStations.open(p, IntegerArgumentType.getInteger(c, "uid"));
+                    return Component.empty();
+                })))
+                .then(Commands.literal("craft").then(Commands.argument("recipe", StringArgumentType.word())
+                        .executes(c -> reply(c, p -> KingdomStations.craft(p, IntegerArgumentType.getInteger(c, "uid"), StringArgumentType.getString(c, "recipe"), 1)))
+                        .then(Commands.argument("times", IntegerArgumentType.integer(1, 64))
+                                .executes(c -> reply(c, p -> KingdomStations.craft(p, IntegerArgumentType.getInteger(c, "uid"),
+                                        StringArgumentType.getString(c, "recipe"), IntegerArgumentType.getInteger(c, "times")))))))
+                .then(Commands.literal("socket").then(Commands.argument("rune", StringArgumentType.word())
+                        .executes(c -> reply(c, p -> KingdomStations.socket(p, IntegerArgumentType.getInteger(c, "uid"), StringArgumentType.getString(c, "rune")))))));
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> stockCommand() {
