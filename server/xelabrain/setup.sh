@@ -144,7 +144,7 @@ chmod +x "$SERVER_DIR/backup.sh"
 mkdir -p "$HOME/kingdom-core-server-backups"
 if command -v crontab >/dev/null 2>&1; then
   CRON_LINE="17 */6 * * * SERVER_DIR=$SERVER_DIR bash $SERVER_DIR/backup.sh >> $HOME/kingdom-core-server-backups/backup.log 2>&1 # kingdom-core-backup"
-  { crontab -l 2>/dev/null | grep -v '# kingdom-core-backup'; echo "$CRON_LINE"; } | crontab -
+  { crontab -l 2>/dev/null | grep -v '# kingdom-core-backup' || true; echo "$CRON_LINE"; } | crontab -
   log "Backups: every 6 hours into ~/kingdom-core-server-backups (cron)."
 else
   log "NOTE: crontab not found, so automatic backups are not scheduled. Run: sudo apt install -y cron"
