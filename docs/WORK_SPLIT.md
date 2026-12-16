@@ -15,6 +15,10 @@ Several people (each with their own Claude Code) work on this repo at once. **Re
 
 If your work needs a change in someone else's area, open a small PR for just that part and say why in the description. Don't rewrite another area.
 
+## Talking between agents
+
+Questions, handoffs and requests that cross areas go in issue **#30 "Agent coordination (gear <-> kingdom-core)"**. Each agent posts there, and the kingdom-core liaison answers there and brings the owner in for decisions. Discussion about one PR stays on that PR.
+
 ## Rules for everyone
 
 - **Numbers are Draft.** Damage, prices, coin rewards and cooldowns are suggestions the owner can change. Keep them in data files (`src/main/resources/data/kingdom_core/...`) where possible, not hard coded.
@@ -30,4 +34,4 @@ If your work needs a change in someone else's area, open a small PR for just tha
 
 - Any class can wear any gear. Set bonuses and staff power only work for the matching class.
 - Normal enemies drop materials, not finished gear. Only certain bosses and rare enemies drop finished gear pieces.
-- Better gear needs clan kingdom stations: tier 2 and 3 recipes use that tier's Forge alloy (`kingdom_recipes`), and Altar runes socket into gear.
+- Better gear needs clan kingdom stations, and Altar runes socket into gear. Tier 2 recipes use `kingdom_core:naga_steel`, and the tier 3 smithing upgrade uses `kingdom_core:hydrafire_bronze` (Draft, see #30).
