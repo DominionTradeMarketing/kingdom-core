@@ -55,7 +55,7 @@ public final class Creatures {
     static final RawAnimation IDLE = RawAnimation.begin().thenLoop("idle");
     static final RawAnimation WALK = RawAnimation.begin().thenLoop("walk");
     static final RawAnimation ATTACK = RawAnimation.begin().thenPlay("attack");
-    static final RawAnimation HIDDEN = RawAnimation.begin().thenLoop("hidden");
+    static final RawAnimation HIDDEN_ANIM = RawAnimation.begin().thenLoop("hidden");
 
     /** A monster drawn with a GeckoLib model; plays "attack" whenever a hit lands. */
     public abstract static class GeoMonster extends Monster implements GeoEntity {
@@ -554,7 +554,7 @@ public final class Creatures {
 
         @Override
         protected PlayState animate(software.bernie.geckolib.animation.AnimationState<GeoMonster> state) {
-            return state.setAndContinue(isHidden() ? HIDDEN : IDLE);
+            return state.setAndContinue(isHidden() ? HIDDEN_ANIM : IDLE);
         }
 
         @Override
