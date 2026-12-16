@@ -276,7 +276,7 @@ public final class DungeonManager {
         } else {
             sendHome(player);
         }
-        afterChange(player.server, ar);
+        afterChange(player.server, ar, true);
         return Chat.info("You left the " + ar.def.name() + " fight.");
     }
 
@@ -464,9 +464,16 @@ public final class DungeonManager {
 
     /** Ends a run if its rules say it's over, sends people home and clears the arena. */
     private static void afterChange(MinecraftServer server, ActiveRun ar) {
+        afterChange(server, ar, false);
+    }
+
+    /** @param byLeaving the last fighter left with /kingdom dungeon leave (nobody actually fell) */
+    private static void afterChange(MinecraftServer server, ActiveRun ar, boolean byLeaving) {
         if (ar.run.phase() != DungeonRun.Phase.ENDED) return;
         switch (ar.run.result()) {
-            case WIPE -> tellFought(server, ar, Chat.error("Everyone fell. The " + ar.def.name() + " run is over and the arena resets. No items were lost."));
+            case WIPE -> tellFought(server, ar, byLeaving
+                    ? Chat.info("Nobody is left fighting, so the " + ar.def.name() + " run is over and the arena resets.")
+                    : Chat.error("Everyone fell. The " + ar.def.name() + " run is over and the arena resets. No items were lost."));
             case CANCELLED -> server.getPlayerList().broadcastSystemMessage(Chat.info("The " + ar.def.name() + " challenge was called off."), false);
             case ABORTED -> tellFought(server, ar, Chat.error("The " + ar.def.name() + " run was stopped."));
             default -> { }

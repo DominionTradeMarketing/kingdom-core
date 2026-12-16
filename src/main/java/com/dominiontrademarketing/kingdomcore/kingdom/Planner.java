@@ -135,6 +135,7 @@ public final class Planner {
             if (md != null) old = footprint(moving, md, dim);
         }
         int blocked = 0;
+        java.util.Map<String, Integer> kinds = new java.util.TreeMap<>();
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
         int top = plan.origin().getY() + plan.height();
         for (int x = here.minX(); x <= here.maxX(); x++) {
@@ -145,11 +146,20 @@ public final class Planner {
                     if (old != null && old.contains(dim, x, z)) continue;
                     if (inAny(overwrite, dim, x, z)) continue;
                     BlockState s = level.getBlockState(p);
-                    if (!ModuleBuilder.natural(s)) blocked++;
+                    if (!ModuleBuilder.natural(s)) {
+                        blocked++;
+                        kinds.merge(s.getBlock().getName().getString(), 1, Integer::sum);
+                    }
                 }
             }
         }
-        if (blocked > 0) return blocked + " of your own blocks are in the way.";
+        if (blocked > 0) {
+            // say which, so players know what to clear (and we spot natural blocks the list misses)
+            StringBuilder which = new StringBuilder();
+            kinds.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(3)
+                    .forEach(e -> which.append(which.length() == 0 ? "" : ", ").append(e.getValue()).append(" ").append(e.getKey()));
+            return blocked + " of your own blocks are in the way (" + which + ").";
+        }
         return null;
     }
 }

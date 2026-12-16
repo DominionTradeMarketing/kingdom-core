@@ -4,6 +4,12 @@ import net.minecraft.client.gui.GuiGraphics;
 
 /** Client only: shared drawing for Kingdom Core screens. */
 final class Panels {
+    /** {@code text} cut to {@code width} pixels, ending in "..." when it had to be cut. */
+    static String fit(net.minecraft.client.gui.Font font, String text, int width) {
+        if (font.width(text) <= width) return text;
+        return font.plainSubstrByWidth(text, Math.max(0, width - font.width("..."))) + "...";
+    }
+
     private Panels() {}
 
     /** A dark panel with a gold edge. */

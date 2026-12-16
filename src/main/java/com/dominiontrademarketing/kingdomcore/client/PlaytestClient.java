@@ -1,0 +1,950 @@
+package com.dominiontrademarketing.kingdomcore.client;
+
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
+
+import javax.annotation.Nullable;
+
+import com.dominiontrademarketing.kingdomcore.KingdomCore;
+import com.dominiontrademarketing.kingdomcore.boss.RareBosses;
+import com.dominiontrademarketing.kingdomcore.npc.NpcEntity;
+import com.dominiontrademarketing.kingdomcore.npc.NpcManager;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.screens.ConfirmScreen;
+import net.minecraft.client.gui.screens.DisconnectedScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.client.event.ClientChatReceivedEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.common.NeoForge;
+
+/**
+ * CI agent play test, client half. A real client (started with -Dkingdom_core.playtestClient=&lt;world file&gt; under a
+ * virtual screen) joins the real server, waits for the server half to write where everything is, then plays the beta
+ * checklist like a player: talks to every town NPC and opens their shops, opens every key screen, picks each class at
+ * the Class Master, learns skills and casts them, enters the Naga gate, summons every enemy and rare boss, founds a
+ * clan, plants the Heart, builds the Keep from a blueprint, talks to the Steward and starts a raid. Every live screen
+ * gets the same layout check as the boot check's screens, and screenshots go to screenshots/. Writes
+ * playtest-report.md and .json, logs KINGDOM_CORE_PLAYTEST: PASS or FAIL, then quits.
+ */
+public final class PlaytestClient {
+    public static final String PREFIX = "KINGDOM_CORE_PLAYTEST: ";
+    private static final int MAX_TICKS = 20 * 60 * 30;
+
+    /** One thing the script does. {@code t} counts ticks since the step started; return true when it is done. */
+    private interface Step {
+        boolean tick(Minecraft mc, int t);
+    }
+
+    private static Path worldFile;
+    private static JsonObject world;
+    private static final List<Step> STEPS = new ArrayList<>();
+    private static int index;
+    private static int stepTicks;
+    private static int totalTicks;
+    private static boolean finished;
+    private static String section = "start";
+    private static final Map<String, List<String>> PROBLEMS = new LinkedHashMap<>();
+    private static final Map<String, List<String>> NOTES = new LinkedHashMap<>();
+    private static final Map<String, List<String>> CHAT_BY_SECTION = new LinkedHashMap<>();
+    private static final List<String> SHOTS = new ArrayList<>();
+    private static final List<String> CHAT = new ArrayList<>();
+    private static int chatMark;
+    private static int shotCount;
+    private static long coinsBefore;
+    private static int castMark;
+
+    private PlaytestClient() {}
+
+    public static void register() {
+        String file = System.getProperty("kingdom_core.playtestClient");
+        if (file == null || file.isBlank()) return;
+        worldFile = Path.of(file);
+        NeoForge.EVENT_BUS.addListener(PlaytestClient::onTick);
+        NeoForge.EVENT_BUS.addListener(PlaytestClient::onChat);
+        script();
+    }
+
+    // ------------------------------------------------------------ the beta checklist
+
+    private static void script() {
+        List<Step> s = STEPS;
+        section(s, "Join the server");
+        s.add(PlaytestClient::joinTick);
+        waitFor(s, "the server to finish the town and boss gates", () -> loadWorld(), 20 * 60 * 12);
+        waitTicks(s, 20);
+        later(s, PlaytestClient::firstJoin);
+
+        section(s, "Setup (admin commands)");
+        for (String c : List.of("gamerule doDaylightCycle false", "time set noon", "gamerule doWeatherCycle false", "weather clear",
+                "gamerule doMobSpawning false", "gamemode survival", "effect give @s minecraft:resistance infinite 4 true",
+                "effect give @s minecraft:saturation infinite 0 true", "effect give @s minecraft:regeneration infinite 2 true",
+                "kingdom admin coins 500000")) {
+            cmd(s, c);
+        }
+        waitFor(s, "coins to reach the client", () -> ClientState.coins() >= 500000, 200);
+
+        section(s, "Town, HUD and building names");
+        later(s, x -> {
+            int[] sp = pos("spawn");
+            int[] c = pos("center");
+            tp(x, sp[0] + 0.5, sp[1], sp[2] + 0.5, c[0], c[1] + 4, c[2]);
+            shot(x, "town-main-gate");
+            cmd(x, "gamemode spectator"); // hang in the air for the overview
+            tp(x, c[0] + 0.5, c[1] + 45, c[2] + 70.5, c[0], c[1], c[2]);
+            shot(x, "town-from-above");
+            cmd(x, "gamemode survival");
+            tp(x, c[0] + 0.5, c[1] + 2, c[2] + 0.5, c[0], c[1] + 2, c[2] - 20);
+            shot(x, "town-center-hud");
+            run(x, () -> {
+                int labels = 0;
+                for (Entity e : Minecraft.getInstance().level.entitiesForRendering()) {
+                    if (e instanceof net.minecraft.world.entity.Display.TextDisplay) labels++;
+                }
+                note("building name labels in view range: " + labels);
+            });
+        });
+
+        section(s, "Town NPCs: dialogs, shops, Blacksmith repair");
+        later(s, PlaytestClient::townNpcs);
+
+        section(s, "Key screens (J quest log, N bestiary, K skills, O party, H guide, I kingdom book)");
+        for (String[] k : new String[][] {{"key.kingdom_core.quests", "QuestLogScreen", "quest-log"},
+                {"key.kingdom_core.open_bestiary", "BestiaryScreen", "bestiary"},
+                {"key.kingdom_core.skills", "SkillScreen", "skills-no-class"},
+                {"key.kingdom_core.party", "", "party"},
+                {"key.kingdom_core.guide", "DialogScreen", "guide"}}) {
+            keyScreen(s, k[0], k[1], k[2]);
+        }
+        run(s, () -> chatMark = CHAT.size());
+        press(s, "key.kingdom_core.open_kingdom_book");
+        waitTicks(s, 30);
+        run(s, () -> note("I without a clan: " + (Minecraft.getInstance().screen == null ? "no screen, chat: " + chatSince() : screenName())));
+        shot(s, "kingdom-book-no-clan");
+        close(s);
+
+        section(s, "Classes and skills (Class Master)");
+        later(s, PlaytestClient::classes);
+
+        section(s, "Party");
+        cmd(s, "kingdom party");
+        waitTicks(s, 20);
+        run(s, () -> note("Party with one real player only: inviting needs a second client. The boot check covers parties with two fake players. Chat: " + chatSince()));
+        shot(s, "party-chat");
+        close(s);
+
+        section(s, "Naga gate and arena");
+        later(s, PlaytestClient::nagaGate);
+
+        section(s, "World enemies");
+        later(s, PlaytestClient::enemies);
+
+        section(s, "Rare bosses");
+        later(s, PlaytestClient::rareBosses);
+
+        section(s, "Clan: Heart, Keep, Steward and raid");
+        later(s, PlaytestClient::clan);
+
+        section(s, "Finish");
+        waitTicks(s, 60);
+        s.add((mc, t) -> {
+            finish(mc);
+            return true;
+        });
+    }
+
+    private static boolean joinTick(Minecraft mc, int t) {
+        if (mc.screen instanceof DisconnectedScreen) {
+            problem("disconnected: " + mc.screen.getTitle().getString() + " " + widgetsText(mc.screen));
+            finish(mc);
+            return true;
+        }
+        if (mc.player != null && mc.level != null && mc.getOverlay() == null && t > 40) return true;
+        if (t > 20 * 60 * 6) {
+            problem("never got into the world (screen " + screenName() + ")");
+            return true;
+        }
+        return false;
+    }
+
+    private static void firstJoin(List<Step> s) {
+        waitFor(s, "the first-join guide", () -> Minecraft.getInstance().screen instanceof DialogScreen, 200);
+        layout(s, "first-join guide");
+        shot(s, "first-join-guide");
+        close(s);
+        waitTicks(s, 20);
+        shot(s, "hud-after-join");
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            if (!ClientState.hasData()) problem("no Kingdom Core data reached the client");
+            note("joined as " + mc.player.getGameProfile().getName() + " at " + mc.player.blockPosition().toShortString()
+                    + ", " + modsLoaded());
+        });
+    }
+
+    private static void townNpcs(List<Step> s) {
+        JsonObject npcs = world.getAsJsonObject("npcs");
+        if (npcs.size() == 0) problem("the server saved no town NPCs");
+        for (NpcManager.Role role : NpcManager.Role.values()) {
+            if (!npcs.has(role.id())) {
+                problem("no " + role.title() + " in town");
+                continue;
+            }
+            int[] p = arr(npcs.getAsJsonArray(role.id()));
+            if (role == NpcManager.Role.BLACKSMITH) {
+                cmd(s, "give @s minecraft:iron_sword[minecraft:damage=200] 1");
+                cmd(s, "item replace entity @s weapon.mainhand with minecraft:iron_sword[minecraft:damage=200] 1");
+            }
+            talkTo(s, role.title(), p);
+            layout(s, role.title() + " dialog");
+            shot(s, "npc-" + role.id());
+            if (role == NpcManager.Role.BLACKSMITH) {
+                click(s, "Repair", l -> l.startsWith("Repair ") && !l.contains("armor"));
+                waitTicks(s, 30);
+                check(s, () -> {
+                    ItemStack held = Minecraft.getInstance().player.getMainHandItem();
+                    return held.isDamaged() ? "Blacksmith didn't repair the sword (damage " + held.getDamageValue() + "), chat: " + chatSince() : null;
+                });
+                close(s);
+                talkTo(s, role.title(), p);
+            }
+            // shops: the button that opens one, or the NPC opens it straight away
+            s.add((mc, t) -> {
+                if (mc.screen instanceof ShopScreen) return true;
+                AbstractWidget b = widget(mc.screen, l -> l.matches("(?i)^(buy |browse|shop|trade|see (the )?wares).*"));
+                if (b != null) {
+                    note(role.title() + ": opening the shop with '" + b.getMessage().getString() + "'");
+                    clickWidget(b);
+                }
+                return true;
+            });
+            waitTicks(s, 25);
+            s.add((mc, t) -> {
+                if (mc.screen instanceof ShopScreen) {
+                    List<Step> more = new ArrayList<>();
+                    layout(more, role.title() + " shop");
+                    shot(more, "shop-" + role.id());
+                    run(more, () -> {
+                        coinsBefore = ClientState.coins();
+                        chatMark = CHAT.size();
+                        // buy the first thing on the shelf, the way a player clicks it
+                        ShopScreen sc = (ShopScreen) Minecraft.getInstance().screen;
+                        double[] at = sc.firstItemCenter();
+                        sc.mouseClicked(at[0], at[1], 0);
+                    });
+                    waitTicks(more, 30);
+                    check(more, () -> ClientState.coins() < coinsBefore ? null
+                            : role.title() + " shop: clicking the first item didn't buy it (chat: " + chatSince() + ")");
+                    insert(more);
+                }
+                return true;
+            });
+            close(s);
+        }
+    }
+
+    private static void classes(List<Step> s) {
+        JsonObject npcs = world.getAsJsonObject("npcs");
+        int[] p = npcs.has("class_master") ? arr(npcs.getAsJsonArray("class_master")) : pos("center");
+        talkTo(s, NpcManager.Role.CLASS_MASTER.title(), p);
+        shot(s, "class-master");
+        close(s);
+        later(s, x -> {
+            JsonArray classes = ClientState.classes();
+            if (classes.isEmpty()) problem("no classes reached the client");
+            for (JsonElement e : classes) {
+                String id = ClientState.str(e.getAsJsonObject(), "id");
+                // skills like Shadow Step move you, so walk back to the Class Master first
+                talkTo(x, NpcManager.Role.CLASS_MASTER.title(), p);
+                close(x);
+                cmd(x, "kingdom class choose " + id);
+                waitFor(x, "class " + id + " to be chosen", () -> id.equals(ClientState.classId()), 100);
+                later(x, y -> learnAndCast(y, id));
+            }
+        });
+    }
+
+    private static void learnAndCast(List<Step> s, String classId) {
+        JsonObject cls = ClientState.classDef(classId);
+        if (cls == null) {
+            problem("class " + classId + " missing on the client");
+            return;
+        }
+        List<JsonObject> skills = new ArrayList<>();
+        for (JsonElement e : cls.getAsJsonArray("skills")) skills.add(e.getAsJsonObject());
+        skills.sort(Comparator.comparingInt(o -> ClientState.integer(o, "tier")));
+        for (JsonObject k : skills) {
+            if (!ClientState.bool(k, "owned")) cmd(s, "kingdom skills buy " + ClientState.str(k, "id"));
+        }
+        waitTicks(s, 20);
+        List<String> actives = new ArrayList<>();
+        for (JsonObject k : skills) if (ClientState.bool(k, "active")) actives.add(ClientState.str(k, "id"));
+        for (int i = 0; i < Math.min(4, actives.size()); i++) cmd(s, "kingdom skills equip " + actives.get(i) + " " + (i + 1));
+        waitTicks(s, 20);
+        check(s, () -> {
+            JsonObject now = ClientState.classDef(classId);
+            long owned = 0;
+            for (JsonElement e : now.getAsJsonArray("skills")) if (ClientState.bool(e.getAsJsonObject(), "owned")) owned++;
+            note(classId + ": learned " + owned + "/" + now.getAsJsonArray("skills").size() + " skills");
+            return owned == now.getAsJsonArray("skills").size() ? null : classId + ": only " + owned + " skills learned (chat: " + chatSince() + ")";
+        });
+        keyScreen(s, "key.kingdom_core.skills", "SkillScreen", "skills-" + classId);
+        // a practice dummy in front, then every skill key
+        cmd(s, "summon minecraft:husk ^ ^ ^3 {NoAI:1b,PersistenceRequired:1b,Tags:[\"pt_dummy\"],Health:200f,Attributes:[{id:\"minecraft:generic.max_health\",base:200}]}");
+        waitTicks(s, 20);
+        run(s, () -> castMark = CHAT.size());
+        for (int i = 1; i <= 4; i++) {
+            press(s, "key.kingdom_core.ability_" + i);
+            waitTicks(s, i == 2 ? 4 : 25);
+            if (i == 2) shot(s, "cast-" + classId);
+        }
+        check(s, () -> {
+            // a key worked if its skill went on cooldown or announced itself ("Fireball!"); "No target" style
+            // answers are fine too (Blink can move you away from the dummy), as long as most keys fired
+            List<String> fired = new ArrayList<>();
+            List<String> quiet = new ArrayList<>();
+            JsonObject now = ClientState.classDef(classId);
+            String chat = String.join("\n", CHAT.subList(Math.min(castMark, CHAT.size()), CHAT.size()));
+            for (JsonElement sl : now.getAsJsonArray("slots")) {
+                String id = sl.getAsString();
+                if (id.isEmpty()) continue;
+                JsonObject sk = ClientState.skill(now, id);
+                String name = sk == null ? id : ClientState.str(sk, "name");
+                if (ClientState.cooldown(id) != null || chat.contains(name + "!")) fired.add(name);
+                else quiet.add(name);
+            }
+            note(classId + ": skill keys that fired: " + fired + (quiet.isEmpty() ? "" : ", didn't: " + quiet));
+            return fired.size() * 2 < fired.size() + quiet.size()
+                    ? classId + ": most skill keys did nothing (fired " + fired + ", chat: " + chatSince() + ")" : null;
+        });
+        shot(s, "hud-cooldowns-" + classId);
+        cmd(s, "kill @e[tag=pt_dummy]");
+    }
+
+    private static void nagaGate(List<Step> s) {
+        JsonObject gates = world.getAsJsonObject("gates");
+        if (!gates.has("naga")) {
+            problem("the Naga gate wasn't built");
+            return;
+        }
+        int[] g = arr(gates.getAsJsonArray("naga"));
+        tp(s, g[0] + 0.5, g[1] + 1, g[2] + 6.5, g[0], g[1] + 2, g[2]);
+        shot(s, "naga-gate");
+        cmd(s, "kingdom dungeon enter naga private");
+        waitFor(s, "the Naga arena", () -> Minecraft.getInstance().level.dimension().location().toString().equals("kingdom_core:dungeons"), 400);
+        waitTicks(s, 60);
+        shot(s, "naga-arena-lobby");
+        waitTicks(s, 200);
+        check(s, () -> {
+            int bosses = 0;
+            for (Entity e : Minecraft.getInstance().level.entitiesForRendering()) {
+                if (BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString().equals("twilightforest:naga")) bosses++;
+            }
+            note("Naga in view: " + bosses);
+            return bosses == 0 ? "no Naga in the arena (chat: " + chatSince() + ")" : null;
+        });
+        shot(s, "naga-arena-fight");
+        cmd(s, "kingdom dungeon leave");
+        waitFor(s, "back in the overworld", () -> Minecraft.getInstance().level.dimension().location().toString().equals("minecraft:overworld"), 400);
+        waitTicks(s, 40);
+    }
+
+    private static void enemies(List<Step> s) {
+        int[] w = wild();
+        tp(s, w[0] + 0.5, w[1] + 1, w[2] + 0.5, w[0], w[1] + 1, w[2] - 12);
+        List<String> ids = new ArrayList<>();
+        for (EntityType<?> type : BuiltInRegistries.ENTITY_TYPE) {
+            var key = BuiltInRegistries.ENTITY_TYPE.getKey(type);
+            if (!key.getNamespace().equals(KingdomCore.MODID) || type.getCategory() == MobCategory.MISC) continue;
+            if (RareBosses.BOSSES.stream().anyMatch(b -> b.type().get() == type)) continue;
+            if (key.getPath().endsWith("_mirror")) continue; // the Countess's mirror copies only live next to her
+            ids.add(key.toString());
+        }
+        note("summoning " + ids.size() + " enemy types: " + ids);
+        // a flat, open stone yard in front, so nobody spawns inside a hill. The yard is force-loaded first and the
+        // fill is retried, because /fill refuses unloaded chunks ("That position is not loaded") and big slimes then
+        // suffocate in the hillside.
+        int depth = 10 + 5 * ((ids.size() - 1) / 7) + 4;
+        int x1 = w[0] - 12, x2 = w[0] + 12, z1 = w[2] - depth, z2 = w[2] - 3;
+        cmd(s, "forceload add " + x1 + " " + z1 + " " + x2 + " " + z2);
+        waitTicks(s, 60);
+        // the wild spot's y is the first air block above the ground, so the floor goes one below it
+        fillYard(s, x1, x2, w[1] - 1, z1, z2, 1);
+        for (int i = 0; i < ids.size(); i++) {
+            int col = i % 7, row = i / 7;
+            cmd(s, "summon " + ids.get(i) + " " + (w[0] + col * 3 - 9) + " " + w[1] + " " + (w[2] - 8 - row * 5)
+                    + " {NoAI:1b,PersistenceRequired:1b,Tags:[\"pt_enemy\"],Rotation:[0f,0f]}");
+        }
+        waitTicks(s, 60);
+        shot(s, "enemies-day");
+        cmd(s, "time set midnight");
+        waitTicks(s, 60);
+        shot(s, "enemies-night");
+        check(s, () -> {
+            Map<String, Integer> seen = new java.util.TreeMap<>();
+            for (Entity e : Minecraft.getInstance().level.entitiesForRendering()) {
+                String id = BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString();
+                if (ids.contains(id)) seen.merge(id, 1, Integer::sum);
+            }
+            List<String> missing = new ArrayList<>(ids);
+            missing.removeAll(seen.keySet());
+            note("enemies on screen: " + seen.size() + "/" + ids.size());
+            return missing.isEmpty() ? null : "these enemies never showed up: " + missing + " (chat: " + chatSince() + ")";
+        });
+        cmd(s, "kill @e[tag=pt_enemy]");
+        // slimes split when they die, and the small ones aren't tagged; clear everything but players around the yard
+        cmd(s, "kill @e[type=!minecraft:player,distance=..64]");
+        cmd(s, "time set noon");
+        cmd(s, "forceload remove " + x1 + " " + z1 + " " + x2 + " " + z2);
+    }
+
+    /** Stone floor at y, air above it; retried while the server says the area isn't loaded yet. */
+    private static void fillYard(List<Step> s, int x1, int x2, int y, int z1, int z2, int attempt) {
+        run(s, () -> {
+            int mark = CHAT.size();
+            var conn = Minecraft.getInstance().player.connection;
+            conn.sendCommand("fill " + x1 + " " + y + " " + z1 + " " + x2 + " " + y + " " + z2 + " minecraft:stone");
+            conn.sendCommand("fill " + x1 + " " + (y + 1) + " " + z1 + " " + x2 + " " + (y + 11) + " " + z2 + " minecraft:air");
+            chatMark = mark;
+        });
+        waitFor(s, "the yard fill replies", () -> CHAT.size() - chatMark >= 2, 400);
+        later(s, x -> {
+            String reply = chatSince();
+            if (!reply.contains("not loaded")) return;
+            if (attempt >= 6) {
+                problem("could not clear the enemy yard (chat: " + reply + ")");
+                return;
+            }
+            note("yard not loaded yet (attempt " + attempt + "), retrying");
+            waitTicks(x, 100);
+            fillYard(x, x1, x2, y, z1, z2, attempt + 1);
+        });
+    }
+
+    private static void rareBosses(List<Step> s) {
+        for (RareBosses.Boss boss : RareBosses.BOSSES) {
+            if (boss.nightOnly()) cmd(s, "time set midnight");
+            cmd(s, "kingdom admin rareboss spawn " + boss.id());
+            waitTicks(s, 80);
+            check(s, () -> {
+                boolean seen = false;
+                for (Entity e : Minecraft.getInstance().level.entitiesForRendering()) {
+                    if (e.getType() == boss.type().get()) seen = true;
+                }
+                return seen ? null : boss.name() + " didn't appear (chat: " + chatSince() + ")";
+            });
+            shot(s, "rareboss-" + boss.id());
+            cmd(s, "kingdom admin rareboss clear");
+            cmd(s, "time set noon");
+            waitTicks(s, 20);
+        }
+    }
+
+    private static void clan(List<Step> s) {
+        int[] w = wild();
+        cmd(s, "kingdom admin grantclear naga");
+        cmd(s, "kingdom clan create Playtesters");
+        cmd(s, "kingdom admin clan bank playtesters 500000");
+        cmd(s, "kingdom admin clan settier playtesters 2");
+        tp(s, w[0] + 0.5, w[1], w[2] + 0.5, w[0], w[1], w[2] - 10);
+        cmd(s, "kingdom clan heart");
+        waitFor(s, "the Heart to be planted", () -> chatSince().contains("is planted"), 100);
+        // the Heart goes where the player stood when the command ran; in snow they may have slid a little first
+        waitFor(s, "the Heart block", () -> {
+            var mc = Minecraft.getInstance();
+            var at = mc.player.blockPosition();
+            for (var p : net.minecraft.core.BlockPos.betweenClosed(at.offset(-10, -4, -10), at.offset(10, 4, 10))) {
+                if (mc.level.getBlockState(p).is(net.minecraft.world.level.block.Blocks.LODESTONE)) {
+                    w[0] = p.getX();
+                    w[1] = p.getY();
+                    w[2] = p.getZ();
+                    return true;
+                }
+            }
+            return false;
+        }, 100);
+        shot(s, "clan-heart");
+        // build the Keep from a blueprint, looking at the ground next to the Heart
+        cmd(s, "kingdom clan theme stone");
+        cmd(s, "kingdom clan blueprint keep stone");
+        waitTicks(s, 20);
+        run(s, () -> {
+            var inv = Minecraft.getInstance().player.getInventory();
+            for (int i = 0; i < 9; i++) {
+                if (inv.getItem(i).getHoverName().getString().toLowerCase(Locale.ROOT).contains("keep")) {
+                    inv.selected = i;
+                    return;
+                }
+            }
+            problem("no Keep blueprint in the hotbar");
+        });
+        later(s, x -> {
+            Minecraft mc = Minecraft.getInstance();
+            // stand on the Heart and look straight down at it: the aim can't slip into a neighbouring cell
+            // clear powder snow and plants above it first: in a snowy spot the player sank and slid off the Heart
+            cmd(x, "fill " + (w[0] - 2) + " " + (w[1] + 1) + " " + (w[2] - 2) + " " + (w[0] + 2) + " " + (w[1] + 4) + " " + (w[2] + 2) + " minecraft:air");
+            tp(x, w[0] + 0.5, w[1] + 1, w[2] + 0.5, w[0] + 0.5, w[1] - 5, w[2] + 0.5);
+            x.add((m, t) -> {
+                double dx = m.player.getX() - (w[0] + 0.5), dz = m.player.getZ() - (w[2] + 0.5);
+                if (dx * dx + dz * dz > 0.1 && t % 10 == 0) {
+                    m.player.connection.sendCommand(String.format(Locale.ROOT, "tp @s %.1f %d %.1f", w[0] + 0.5, w[1] + 1, w[2] + 0.5));
+                }
+                m.player.setXRot(90f);
+                if (t >= 200) {
+                    problem("could not stay on the Kingdom Heart (at " + m.player.blockPosition().toShortString() + ")");
+                    return true;
+                }
+                return t >= 20 && dx * dx + dz * dz <= 0.1;
+            });
+        });
+        shot(s, "keep-blueprint-preview");
+        run(s, () -> {
+            chatMark = CHAT.size();
+            Minecraft mc = Minecraft.getInstance();
+            mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+        });
+        waitFor(s, "the Keep to start building", () -> chatSince().contains("Building the Keep"), 100);
+        waitTicks(s, 400);
+        // the player stood inside the Keep's footprint while it went up: they must not end up walled in
+        check(s, () -> Minecraft.getInstance().player.isInWall() ? "the Keep walled the player in" : null);
+        later(s, x -> {
+            Minecraft mc = Minecraft.getInstance();
+            int gy = mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, w[0], w[2] + 30);
+            tp(x, w[0] + 0.5, gy + 8, w[2] + 30.5, w[0] + 0.5, w[1] + 4, w[2] + 0.5);
+        });
+        shot(s, "keep-built");
+        check(s, () -> chatSince().isEmpty() ? null : (chatSince().toLowerCase(Locale.ROOT).contains("can't") ? "Keep: " + chatSince() : null));
+        cmd(s, "kingdom clan npc hire steward");
+        waitTicks(s, 100);
+        s.add((mc, t) -> {
+            NpcEntity steward = nearestNpc(mc, "Steward", 64);
+            if (steward == null && t < 300) return false;
+            if (steward == null) {
+                problem("no Steward appeared at the Keep (chat: " + chatSince() + ")");
+                return true;
+            }
+            List<Step> more = new ArrayList<>();
+            var sp = steward.blockPosition();
+            tp(more, sp.getX() + 2.5, sp.getY(), sp.getZ() + 0.5, sp.getX() + 0.5, sp.getY() + 1.5, sp.getZ() + 0.5);
+            more.add((m, u) -> {
+                NpcEntity st = nearestNpc(m, "Steward", 8);
+                if (st != null) m.gameMode.interact(m.player, st, InteractionHand.MAIN_HAND);
+                else problem("lost the Steward");
+                return true;
+            });
+            waitFor(more, "a screen from the Steward", () -> Minecraft.getInstance().screen != null, 100);
+            layout(more, "Steward");
+            shot(more, "steward");
+            close(more);
+            insert(more);
+            return true;
+        });
+        keyScreen(s, "key.kingdom_core.open_kingdom_book", "KingdomScreen", "kingdom-book");
+        cmd(s, "kingdom admin raid playtesters");
+        waitFor(s, "the raid to start", () -> chatSince().toLowerCase(Locale.ROOT).contains("raid"), 100);
+        // the admin raid keeps the players' warning (120 seconds by default) before the first wave
+        waitFor(s, "raiders to arrive", () -> {
+            for (Entity e : Minecraft.getInstance().level.entitiesForRendering()) {
+                if (e instanceof net.minecraft.world.entity.monster.Enemy) return true;
+            }
+            return false;
+        }, 20 * 200);
+        waitTicks(s, 100);
+        shot(s, "raid");
+        check(s, () -> {
+            int raiders = 0;
+            for (Entity e : Minecraft.getInstance().level.entitiesForRendering()) {
+                if (e instanceof net.minecraft.world.entity.monster.Enemy) raiders++;
+            }
+            note("hostiles in view during the raid: " + raiders);
+            return raiders == 0 ? "no raiders showed up (chat: " + chatSince() + ")" : null;
+        });
+    }
+
+    // ------------------------------------------------------------ building blocks
+
+    private static void section(List<Step> s, String name) {
+        s.add((mc, t) -> {
+            section = name;
+            PROBLEMS.computeIfAbsent(name, k -> new ArrayList<>());
+            chatMark = CHAT.size();
+            KingdomCore.LOGGER.info("{}== {}", PREFIX, name);
+            return true;
+        });
+    }
+
+    private static void later(List<Step> s, Consumer<List<Step>> build) {
+        s.add((mc, t) -> {
+            List<Step> more = new ArrayList<>();
+            build.accept(more);
+            insert(more);
+            return true;
+        });
+    }
+
+    private static void insert(List<Step> more) {
+        STEPS.addAll(index + 1, more);
+    }
+
+    private static void run(List<Step> s, Runnable r) {
+        s.add((mc, t) -> {
+            r.run();
+            return true;
+        });
+    }
+
+    private static void check(List<Step> s, java.util.function.Supplier<String> problemOrNull) {
+        run(s, () -> {
+            String p = problemOrNull.get();
+            if (p != null) problem(p);
+        });
+    }
+
+    private static void waitTicks(List<Step> s, int ticks) {
+        s.add((mc, t) -> t >= ticks);
+    }
+
+    private static void waitFor(List<Step> s, String what, BooleanSupplier cond, int timeout) {
+        s.add((mc, t) -> {
+            if (cond.getAsBoolean()) return true;
+            if (t >= timeout) {
+                problem("timed out waiting for " + what + " (screen " + screenName() + ", chat: " + chatSince() + ")");
+                return true;
+            }
+            return false;
+        });
+    }
+
+    private static void cmd(List<Step> s, String command) {
+        run(s, () -> {
+            chatMark = CHAT.size();
+            KingdomCore.LOGGER.info("{}/{}", PREFIX, command);
+            Minecraft.getInstance().player.connection.sendCommand(command);
+        });
+        waitTicks(s, 6);
+    }
+
+    private static void tp(List<Step> s, double x, double y, double z, double fx, double fy, double fz) {
+        cmd(s, String.format(Locale.ROOT, "tp @s %.1f %.1f %.1f facing %.1f %.1f %.1f", x, y, z, fx, fy, fz));
+        waitFor(s, "chunks at " + (int) x + " " + (int) z, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            double dx = mc.player.getX() - x, dz = mc.player.getZ() - z;
+            return dx * dx + dz * dz < 4 && mc.level.hasChunk(((int) Math.floor(x)) >> 4, ((int) Math.floor(z)) >> 4);
+        }, 600);
+        waitTicks(s, 60);
+    }
+
+    private static void talkTo(List<Step> s, String title, int[] p) {
+        tp(s, p[0] + 2.5, p[1], p[2] + 0.5, p[0] + 0.5, p[1] + 1.5, p[2] + 0.5);
+        s.add((mc, t) -> {
+            NpcEntity npc = nearestNpc(mc, title, 10);
+            if (npc == null && t < 200) return false;
+            chatMark = CHAT.size();
+            if (npc == null) {
+                problem("couldn't find the " + title + " near " + p[0] + " " + p[1] + " " + p[2]);
+                return true;
+            }
+            if (mc.player.distanceTo(npc) > 2.8) {
+                mc.player.connection.sendCommand(String.format(Locale.ROOT, "tp @s %.1f %.1f %.1f facing entity %s eyes",
+                        npc.getX() + 1.5, npc.getY(), npc.getZ(), npc.getStringUUID()));
+                return false;
+            }
+            mc.gameMode.interact(mc.player, npc, InteractionHand.MAIN_HAND);
+            return true;
+        });
+        waitFor(s, "the " + title + "'s screen", () -> Minecraft.getInstance().screen != null, 100);
+    }
+
+    @Nullable
+    private static NpcEntity nearestNpc(Minecraft mc, String title, double range) {
+        NpcEntity best = null;
+        for (Entity e : mc.level.entitiesForRendering()) {
+            if (e instanceof NpcEntity n && n.getCustomName() != null && n.getCustomName().getString().equals(title)
+                    && e.distanceTo(mc.player) <= range && (best == null || e.distanceTo(mc.player) < best.distanceTo(mc.player))) {
+                best = n;
+            }
+        }
+        return best;
+    }
+
+    private static void keyScreen(List<Step> s, String key, String expect, String shotName) {
+        close(s);
+        run(s, () -> chatMark = CHAT.size());
+        press(s, key);
+        waitFor(s, "a screen from " + key, () -> Minecraft.getInstance().screen != null, 60);
+        check(s, () -> expect.isEmpty() || screenName().equals(expect) ? null : key + " opened " + screenName() + ", expected " + expect);
+        layout(s, shotName);
+        shot(s, shotName);
+        close(s);
+    }
+
+    private static void press(List<Step> s, String name) {
+        run(s, () -> {
+            for (KeyMapping k : Minecraft.getInstance().options.keyMappings) {
+                if (k.getName().equals(name)) {
+                    KeyMapping.click(k.getKey());
+                    return;
+                }
+            }
+            problem("no key mapping " + name);
+        });
+    }
+
+    private static void click(List<Step> s, String what, Predicate<String> label) {
+        run(s, () -> {
+            chatMark = CHAT.size();
+            AbstractWidget b = widget(Minecraft.getInstance().screen, label);
+            if (b == null) problem("no '" + what + "' button on " + screenName() + " (buttons: " + widgetsText(Minecraft.getInstance().screen) + ")");
+            else clickWidget(b);
+        });
+    }
+
+    @Nullable
+    private static AbstractWidget widget(@Nullable Screen screen, Predicate<String> label) {
+        if (screen == null) return null;
+        for (GuiEventListener c : screen.children()) {
+            if (c instanceof AbstractWidget w && w.visible && w.active && label.test(w.getMessage().getString())) return w;
+        }
+        return null;
+    }
+
+    private static void clickWidget(AbstractWidget w) {
+        Screen screen = Minecraft.getInstance().screen;
+        double x = w.getX() + w.getWidth() / 2.0, y = w.getY() + w.getHeight() / 2.0;
+        if (screen != null) screen.mouseClicked(x, y, 0);
+        else w.mouseClicked(x, y, 0);
+    }
+
+    private static String widgetsText(@Nullable Screen screen) {
+        if (screen == null) return "none";
+        List<String> out = new ArrayList<>();
+        for (GuiEventListener c : screen.children()) {
+            if (c instanceof AbstractWidget w) out.add(w.getMessage().getString());
+        }
+        return String.join(" | ", out);
+    }
+
+    /** The same layout check the boot check runs, on the live screen, at every common size; then back to the real size. */
+    private static void layout(List<Step> s, String label) {
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            Screen screen = mc.screen;
+            if (screen == null) {
+                problem(label + ": no screen open to check");
+                return;
+            }
+            List<String> problems = new ArrayList<>();
+            try {
+                for (int[] size : LayoutTest.SIZES) {
+                    screen.init(mc, size[0], size[1]);
+                    LayoutTest.check(screen, label, size[0], size[1], problems);
+                }
+            } catch (RuntimeException e) {
+                KingdomCore.LOGGER.error("{}layout of {} threw", PREFIX, label, e);
+                problems.add(label + " layout threw " + e);
+            }
+            screen.init(mc, mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
+            LayoutTest.check(screen, label, mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight(), problems);
+            problems.forEach(PlaytestClient::problem);
+        });
+    }
+
+    private static void close(List<Step> s) {
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.screen instanceof AbstractContainerScreen<?>) mc.player.closeContainer();
+            else if (mc.screen != null) mc.setScreen(null);
+        });
+        waitTicks(s, 8);
+    }
+
+    private static void shot(List<Step> s, String name) {
+        waitTicks(s, 12);
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            String file = String.format(Locale.ROOT, "%02d-%s.png", ++shotCount, name);
+            Screenshot.grab(mc.gameDirectory, file, mc.getMainRenderTarget(), msg -> {});
+            SHOTS.add(section + "|" + file);
+        });
+    }
+
+    // ------------------------------------------------------------ bookkeeping
+
+    private static void onTick(ClientTickEvent.Post event) {
+        if (finished) return;
+        Minecraft mc = Minecraft.getInstance();
+        totalTicks++;
+        // the server offers its texture pack: say yes, like players are told to
+        if (mc.screen instanceof ConfirmScreen cs && cs.getTitle().getString().toLowerCase(Locale.ROOT).contains("pack")) {
+            AbstractWidget yes = widget(cs, l -> l.equalsIgnoreCase("Yes") || l.equalsIgnoreCase("Proceed"));
+            if (yes != null) {
+                note("accepted the server texture pack prompt");
+                clickWidget(yes);
+            }
+            return;
+        }
+        if (totalTicks > MAX_TICKS) {
+            problem("the play test ran out of time at step " + index);
+            finish(mc);
+            return;
+        }
+        if (index >= STEPS.size()) {
+            finish(mc);
+            return;
+        }
+        boolean done;
+        try {
+            done = STEPS.get(index).tick(mc, stepTicks++);
+        } catch (RuntimeException e) {
+            KingdomCore.LOGGER.error("{}step {} in '{}' threw", PREFIX, index, section, e);
+            problem("step threw " + e);
+            done = true;
+        }
+        if (done) {
+            index++;
+            stepTicks = 0;
+        }
+    }
+
+    private static void onChat(ClientChatReceivedEvent event) {
+        String text = event.getMessage().getString().replace('\n', ' ').trim();
+        if (text.isEmpty()) return;
+        CHAT.add(text);
+        CHAT_BY_SECTION.computeIfAbsent(section, k -> new ArrayList<>()).add(text);
+        KingdomCore.LOGGER.info("{}chat: {}", PREFIX, text);
+    }
+
+    private static String chatSince() {
+        return chatMark >= CHAT.size() ? "" : String.join(" / ", CHAT.subList(Math.max(chatMark, CHAT.size() - 6), CHAT.size()));
+    }
+
+    private static void problem(String p) {
+        PROBLEMS.computeIfAbsent(section, k -> new ArrayList<>()).add(p);
+        KingdomCore.LOGGER.error("{}FAIL in '{}': {}", PREFIX, section, p);
+    }
+
+    private static void note(String n) {
+        NOTES.computeIfAbsent(section, k -> new ArrayList<>()).add(n);
+        KingdomCore.LOGGER.info("{}note: {}", PREFIX, n);
+    }
+
+    private static String screenName() {
+        Screen s = Minecraft.getInstance().screen;
+        return s == null ? "none" : s.getClass().getSimpleName();
+    }
+
+    private static boolean loadWorld() {
+        try {
+            if (!Files.exists(worldFile)) return false;
+            world = JsonParser.parseString(Files.readString(worldFile, StandardCharsets.UTF_8)).getAsJsonObject();
+            note("server ready: " + world);
+            if (!world.has("allGates") || !world.get("allGates").getAsBoolean()) problem("not every boss gate was built: " + world.get("gates"));
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static int[] pos(String key) {
+        return arr(world.getAsJsonArray(key));
+    }
+
+    private static int[] wild() {
+        if (world.has("wild")) return pos("wild");
+        int[] c = pos("center");
+        problem("the server found no wild spot for a clan; using 1200 blocks east of town");
+        return new int[] {c[0] + 1200, c[1], c[2]};
+    }
+
+    private static int[] arr(JsonArray a) {
+        return new int[] {a.get(0).getAsInt(), a.get(1).getAsInt(), a.get(2).getAsInt()};
+    }
+
+    private static String modsLoaded() {
+        List<String> ids = new ArrayList<>();
+        for (String id : List.of("sodium", "xaerominimap", "xaeroworldmap", "twilightforest", "geckolib", "regions_unexplored", "lithostitched")) {
+            ids.add(id + (net.neoforged.fml.ModList.get().isLoaded(id) ? "" : " (MISSING)"));
+        }
+        return "client mods: " + String.join(", ", ids);
+    }
+
+    private static void finish(Minecraft mc) {
+        if (finished) return;
+        finished = true;
+        boolean pass = true;
+        StringBuilder md = new StringBuilder("# Kingdom Core agent play test\n\n");
+        JsonObject json = new JsonObject();
+        JsonArray secs = new JsonArray();
+        for (Map.Entry<String, List<String>> e : PROBLEMS.entrySet()) {
+            boolean ok = e.getValue().isEmpty();
+            pass &= ok;
+            md.append("## ").append(ok ? "PASS" : "FAIL").append(" — ").append(e.getKey()).append("\n\n");
+            for (String p : e.getValue()) md.append("- **Problem:** ").append(p).append('\n');
+            for (String n : NOTES.getOrDefault(e.getKey(), List.of())) md.append("- ").append(n).append('\n');
+            for (String sh : SHOTS) {
+                if (sh.startsWith(e.getKey() + "|")) md.append("- screenshot `").append(sh.substring(e.getKey().length() + 1)).append("`\n");
+            }
+            List<String> chat = CHAT_BY_SECTION.getOrDefault(e.getKey(), List.of());
+            if (!chat.isEmpty()) {
+                md.append("\n<details><summary>chat (").append(chat.size()).append(")</summary>\n\n");
+                for (String c : chat) md.append("    ").append(c).append('\n');
+                md.append("\n</details>\n");
+            }
+            md.append('\n');
+            JsonObject so = new JsonObject();
+            so.addProperty("name", e.getKey());
+            so.addProperty("pass", ok);
+            JsonArray probs = new JsonArray();
+            e.getValue().forEach(probs::add);
+            so.add("problems", probs);
+            JsonArray notes = new JsonArray();
+            NOTES.getOrDefault(e.getKey(), List.of()).forEach(notes::add);
+            so.add("notes", notes);
+            secs.add(so);
+            KingdomCore.LOGGER.info("{}{} {}", PREFIX, ok ? "PASS" : "FAIL", e.getKey());
+        }
+        json.addProperty("pass", pass);
+        json.add("sections", secs);
+        JsonArray shots = new JsonArray();
+        SHOTS.forEach(shots::add);
+        json.add("screenshots", shots);
+        try {
+            File dir = mc.gameDirectory;
+            Files.writeString(dir.toPath().resolve("playtest-report.md"), md.toString(), StandardCharsets.UTF_8);
+            Files.writeString(dir.toPath().resolve("playtest-report.json"), new GsonBuilder().setPrettyPrinting().create().toJson(json), StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            KingdomCore.LOGGER.error("{}couldn't write the report", PREFIX, e);
+            pass = false;
+        }
+        KingdomCore.LOGGER.info("{}{}", PREFIX, pass ? "PASS" : "FAIL");
+        if (mc.level != null) mc.level.disconnect();
+        mc.stop();
+    }
+}

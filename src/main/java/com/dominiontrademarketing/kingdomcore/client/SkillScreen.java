@@ -240,7 +240,7 @@ public class SkillScreen extends Screen implements LayoutCheck {
             g.renderItem(ClientState.icon(ClientState.str(c, "icon")), left + 9, y + 3);
             g.drawString(font, ClientState.str(c, "name"), left + 28, y + 3, mine ? 0xFF7CFC7C : 0xFFFFFFFF, true);
             String sub = mine ? "Your class" : ClientState.str(c, "role");
-            g.drawString(font, font.plainSubstrByWidth(sub, 88), left + 28, y + 13, mine ? 0xFF7CFC7C : 0xFF9A9A9A, false);
+            g.drawString(font, Panels.fit(font, sub, 88), left + 28, y + 13, mine ? 0xFF7CFC7C : 0xFF9A9A9A, false);
         }
         if (ClientState.classId().isEmpty()) {
             int y = treeY + classes.size() * CLASS_ROW + 4;
@@ -287,7 +287,7 @@ public class SkillScreen extends Screen implements LayoutCheck {
             int keyIndex = -1;
             for (int k = 0; k < slots.size(); k++) if (own && id.equals(slots.get(k).getAsString())) keyIndex = k;
             int nameColor = owned ? 0xFFFFFFFF : open ? 0xFFB0B0B0 : 0xFF6A6A6A;
-            g.drawString(font, font.plainSubstrByWidth(ClientState.str(s, "name"), cellW - TILE - 8), x + TILE + 4, y + 1, nameColor, false);
+            g.drawString(font, Panels.fit(font, ClientState.str(s, "name"), cellW - TILE - 8), x + TILE + 4, y + 1, nameColor, false);
             String sub;
             int subColor;
             if (owned) {
@@ -297,7 +297,7 @@ public class SkillScreen extends Screen implements LayoutCheck {
                 sub = (cost == 0 ? "Free" : cost + "c") + (ClientState.bool(s, "active") ? "" : " · passive");
                 subColor = buyable ? 0xFFFFD84A : 0xFF7A7A7A;
             }
-            g.drawString(font, font.plainSubstrByWidth(sub, cellW - TILE - 8), x + TILE + 4, y + 11, subColor, false);
+            g.drawString(font, Panels.fit(font, sub, cellW - TILE - 8), x + TILE + 4, y + 11, subColor, false);
             if (inside(mouseX, mouseY, x - 1, y - 1, cellW - 4, TILE + 2)) hovered = id;
         }
         return hovered;

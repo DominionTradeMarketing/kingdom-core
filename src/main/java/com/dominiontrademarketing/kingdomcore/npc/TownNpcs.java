@@ -298,8 +298,8 @@ public final class TownNpcs {
         List<String> intro = new ArrayList<>();
         intro.add(greeting(NpcManager.Role.CLAN_REGISTRAR, player));
         intro.add("");
-        intro.add("\"Clans and their kingdoms are signed here. Plant your Heart, then open the");
-        intro.add("Blueprint book (I, or click your Heart) to build. I can also put you in a party.\"");
+        intro.add("\"Clans and their kingdoms are signed here. Plant your Heart, then open the "
+                + "Blueprint book (I, or click your Heart) to build. I can also put you in a party.\"");
         intro.add("");
         intro.add(r.bossClears.contains("naga")
                 ? "§aYou've beaten the Naga, so you'll be able to found a clan kingdom."

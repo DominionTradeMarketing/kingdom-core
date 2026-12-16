@@ -220,8 +220,8 @@ public final class PartyManager {
         Party party = partyOf(player.getUUID());
         int max = Definitions.town().partySize();
         if (party == null || party.members.size() < 2) {
-            d.line("You aren't in a party. A party sees each other's health, shares quest kills when");
-            d.line("close together, and can't hurt each other. Up to " + max + " players.");
+            d.line("You aren't in a party. A party sees each other's health, shares quest kills when close together, "
+                    + "and can't hurt each other. Up to " + max + " players.");
         } else {
             d.line("§6Your party§r (" + party.members.size() + "/" + max + "):");
             for (UUID id : party.members) {

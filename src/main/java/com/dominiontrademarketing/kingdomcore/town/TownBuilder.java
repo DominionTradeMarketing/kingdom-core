@@ -209,6 +209,11 @@ public final class TownBuilder {
         }
     }
 
+    /** True while a town build started with place/placeat is still running. */
+    public static boolean building() {
+        return job != null;
+    }
+
     public static void reset() {
         job = null;
         SWEEPS.clear();

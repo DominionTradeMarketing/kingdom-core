@@ -354,15 +354,28 @@ public class KingdomScreen extends Screen implements LayoutCheck {
         Line hovered = null;
         for (Line l : lines) {
             if (!l.icon().isEmpty()) g.renderItem(l.icon(), l.x() - 20, l.y() - 4);
-            g.drawString(font, font.plainSubstrByWidth(l.text(), panelW - 20 - (l.x() - left) - 150), l.x(), l.y(), l.color(), true);
-            if (!l.tip().isEmpty() && mouseX >= l.x() && mouseX < l.x() + 220 && mouseY >= l.y() - 1 && mouseY < l.y() + 9) hovered = l;
+            // text runs up to the first button on its row, or the panel edge; cut text ends in "..." and shows whole on hover
+            int room = left + panelW - 10 - l.x();
+            for (var child : children()) {
+                if (child instanceof net.minecraft.client.gui.components.AbstractWidget w && w.visible && w.getX() > l.x()
+                        && w.getY() < l.y() + 9 && w.getY() + w.getHeight() > l.y() - 1) {
+                    room = Math.min(room, w.getX() - 6 - l.x());
+                }
+            }
+            String shown = l.text();
+            boolean cut = font.width(shown) > room;
+            if (cut) shown = font.plainSubstrByWidth(shown, Math.max(0, room - font.width("..."))) + "...";
+            g.drawString(font, shown, l.x(), l.y(), l.color(), true);
+            boolean over = mouseX >= l.x() && mouseX < l.x() + Math.max(room, 40) && mouseY >= l.y() - 1 && mouseY < l.y() + 9;
+            if (over && !l.tip().isEmpty()) hovered = l;
+            else if (over && cut) hovered = new Line(l.x(), l.y(), l.text(), l.color(), l.text(), l.icon());
         }
         if (hovered != null) {
             List<Component> tip = new ArrayList<>();
             for (String part : hovered.tip().split("\n")) tip.add(Component.literal(part));
             g.renderTooltip(font, tip, Optional.empty(), mouseX, mouseY);
         }
-        g.drawString(font, "Scroll for more  ·  U opens this book", left + 10, top + panelH - 18, 0xFF707070, true);
+        g.drawString(font, "Scroll for more  ·  " + KingdomPreview.bookKeyName() + " opens this book", left + 10, top + panelH - 18, 0xFF707070, true);
     }
 
     @Override
