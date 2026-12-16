@@ -7,6 +7,11 @@ import com.dominiontrademarketing.kingdomcore.data.Definitions;
 import com.dominiontrademarketing.kingdomcore.data.KingdomData;
 import com.dominiontrademarketing.kingdomcore.data.PlayerRecord;
 import com.dominiontrademarketing.kingdomcore.dungeon.DungeonManager;
+import com.dominiontrademarketing.kingdomcore.land.Clans;
+import com.dominiontrademarketing.kingdomcore.land.Land;
+import com.dominiontrademarketing.kingdomcore.land.ZoneAdmin;
+import com.dominiontrademarketing.kingdomcore.rules.Area;
+import com.dominiontrademarketing.kingdomcore.rules.KingdomTiers;
 import com.dominiontrademarketing.kingdomcore.network.ClientSync;
 import com.dominiontrademarketing.kingdomcore.npc.NpcManager;
 import com.dominiontrademarketing.kingdomcore.quest.QuestManager;
@@ -26,6 +31,8 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
@@ -47,6 +54,10 @@ public final class KingdomCommand {
         ClassDefinition def = p != null ? Skills.classOf(p) : null;
         return SharedSuggestionProvider.suggest(def == null ? java.util.List.of() : def.skills().stream().map(ClassDefinition.Skill::id).toList(), b);
     };
+    private static final SuggestionProvider<CommandSourceStack> CLANS =
+            (c, b) -> SharedSuggestionProvider.suggest(KingdomData.get(c.getSource().getServer()).clans().keySet(), b);
+    private static final SuggestionProvider<CommandSourceStack> ZONES =
+            (c, b) -> SharedSuggestionProvider.suggest(KingdomData.get(c.getSource().getServer()).zones().keySet(), b);
     private static final SuggestionProvider<CommandSourceStack> COMPANIONS =
             (c, b) -> SharedSuggestionProvider.suggest(Definitions.companions().keySet(), b);
 
@@ -68,6 +79,8 @@ public final class KingdomCommand {
                                         .executes(c -> reply(c, p -> Skills.equip(p, StringArgumentType.getString(c, "skill"), IntegerArgumentType.getInteger(c, "key") - 1)))))))
                 .then(Commands.literal("guide").executes(c -> reply(c, p -> { ClientSync.openGuide(p); return Component.empty(); })))
                 .then(dungeon())
+                .then(clan())
+                .then(Commands.literal("land").executes(c -> reply(c, ZoneAdmin::here)))
                 .then(Commands.literal("quest")
                         .then(Commands.literal("accept").then(Commands.argument("id", StringArgumentType.word()).suggests(QUESTS)
                                 .executes(c -> reply(c, p -> QuestManager.accept(p, StringArgumentType.getString(c, "id"))))))
@@ -108,8 +121,68 @@ public final class KingdomCommand {
                 .then(Commands.literal("leave").executes(c -> reply(c, DungeonManager::leave)));
     }
 
+    private static LiteralArgumentBuilder<CommandSourceStack> clan() {
+        return Commands.literal("clan")
+                .executes(c -> reply(c, Clans::info))
+                .then(Commands.literal("list").executes(c -> server(c, Clans::list)))
+                .then(Commands.literal("create").then(Commands.argument("name", StringArgumentType.word())
+                        .executes(c -> reply(c, p -> Clans.create(p, StringArgumentType.getString(c, "name"))))))
+                .then(Commands.literal("invite").then(Commands.argument("player", EntityArgument.player())
+                        .executes(c -> {
+                            ServerPlayer target = EntityArgument.getPlayer(c, "player");
+                            return reply(c, p -> Clans.invite(p, target));
+                        })))
+                .then(Commands.literal("join").then(Commands.argument("clan", StringArgumentType.word()).suggests(CLANS)
+                        .executes(c -> reply(c, p -> Clans.join(p, StringArgumentType.getString(c, "clan"))))))
+                .then(Commands.literal("leave").executes(c -> reply(c, Clans::leave)))
+                .then(Commands.literal("kick").then(Commands.argument("name", StringArgumentType.word())
+                        .executes(c -> reply(c, p -> Clans.kick(p, StringArgumentType.getString(c, "name"))))))
+                .then(Commands.literal("disband").then(Commands.literal("confirm").executes(c -> reply(c, Clans::disband))))
+                .then(Commands.literal("heart")
+                        .executes(c -> reply(c, Clans::plantHeart))
+                        .then(Commands.literal("pickup").then(Commands.literal("confirm").executes(c -> reply(c, Clans::removeHeart)))));
+    }
+
+    /** /kingdom admin protect: protected zones nobody can build in or claim. */
+    private static LiteralArgumentBuilder<CommandSourceStack> protect() {
+        return Commands.literal("protect")
+                .executes(c -> server(c, ZoneAdmin::list))
+                .then(Commands.literal("list").executes(c -> server(c, ZoneAdmin::list)))
+                .then(Commands.literal("here").executes(c -> reply(c, ZoneAdmin::here)))
+                .then(Commands.literal("bypass").executes(c -> reply(c, p -> Land.toggleBypass(p)
+                        ? Component.literal("Bypass ON: you can edit protected land and kingdoms. Run it again to turn it off.").withStyle(ChatFormatting.YELLOW)
+                        : Chat.info("Bypass off."))))
+                // Centers on x z like /kingdom admin town placeat.
+                .then(Commands.literal("town").then(Commands.argument("x", IntegerArgumentType.integer())
+                        .then(Commands.argument("z", IntegerArgumentType.integer()).executes(c -> server(c, s ->
+                                ZoneAdmin.town(s, IntegerArgumentType.getInteger(c, "x"), IntegerArgumentType.getInteger(c, "z")))))))
+                .then(Commands.literal("add").then(Commands.argument("name", StringArgumentType.word())
+                        .then(Commands.literal("radius").then(Commands.argument("blocks", IntegerArgumentType.integer(1, 2000))
+                                .executes(c -> {
+                                    var src = c.getSource();
+                                    var pos = net.minecraft.core.BlockPos.containing(src.getPosition());
+                                    String dim = src.getLevel().dimension().location().toString();
+                                    Area area = Area.around(dim, pos.getX(), pos.getZ(), IntegerArgumentType.getInteger(c, "blocks"));
+                                    return server(c, s -> ZoneAdmin.add(s, dim, StringArgumentType.getString(c, "name"), area));
+                                })))
+                        .then(Commands.argument("x1", IntegerArgumentType.integer()).then(Commands.argument("z1", IntegerArgumentType.integer())
+                                .then(Commands.argument("x2", IntegerArgumentType.integer()).then(Commands.argument("z2", IntegerArgumentType.integer())
+                                        .executes(c -> {
+                                            String dim = c.getSource().getLevel().dimension().location().toString();
+                                            Area area = Area.box(dim, IntegerArgumentType.getInteger(c, "x1"), IntegerArgumentType.getInteger(c, "z1"),
+                                                    IntegerArgumentType.getInteger(c, "x2"), IntegerArgumentType.getInteger(c, "z2"));
+                                            return server(c, s -> ZoneAdmin.add(s, dim, StringArgumentType.getString(c, "name"), area));
+                                        })))))))
+                .then(Commands.literal("remove").then(Commands.argument("name", StringArgumentType.word()).suggests(ZONES)
+                        .executes(c -> server(c, s -> ZoneAdmin.remove(s, StringArgumentType.getString(c, "name"))))));
+    }
+
     private static LiteralArgumentBuilder<CommandSourceStack> admin() {
         return Commands.literal("admin").requires(s -> s.hasPermission(2))
+                .then(protect())
+                .then(Commands.literal("clan").then(Commands.literal("settier").then(Commands.argument("clan", StringArgumentType.word()).suggests(CLANS)
+                        .then(Commands.argument("tier", IntegerArgumentType.integer(0, KingdomTiers.MAX_TIER))
+                                .executes(c -> server(c, s -> Clans.setTier(s, StringArgumentType.getString(c, "clan"), IntegerArgumentType.getInteger(c, "tier"))))))))
                 .then(Commands.literal("town")
                         .then(Commands.literal("place")
                                 .executes(c -> reply(c, TownBuilder::preview))
@@ -179,6 +252,13 @@ public final class KingdomCommand {
                 + (r.activeCompanion.isEmpty() ? "" : " (active: " + r.activeCompanion + (r.companionOut ? ", out" : "") + ")") + "\n"));
         msg.append(Chat.info("Quests: " + (r.activeQuests.isEmpty() ? "none active" : String.join(", ", r.activeQuests.keySet()))));
         return msg;
+    }
+
+    /** Runs {@code action} for any sender, the server console included, and shows its message. */
+    private static int server(CommandContext<CommandSourceStack> c, Function<MinecraftServer, Component> action) {
+        Component msg = action.apply(c.getSource().getServer());
+        if (msg != null && !msg.getString().isEmpty()) c.getSource().sendSuccess(() -> msg, false);
+        return 1;
     }
 
     /** Runs {@code action} for the player who sent the command and shows its message. */

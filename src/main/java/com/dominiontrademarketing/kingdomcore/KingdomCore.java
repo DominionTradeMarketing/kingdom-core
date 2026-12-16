@@ -10,6 +10,8 @@ import com.dominiontrademarketing.kingdomcore.data.Definitions;
 import com.dominiontrademarketing.kingdomcore.discord.DiscordBridge;
 import com.dominiontrademarketing.kingdomcore.dungeon.DungeonManager;
 import com.dominiontrademarketing.kingdomcore.economy.Coins;
+import com.dominiontrademarketing.kingdomcore.land.Clans;
+import com.dominiontrademarketing.kingdomcore.land.Land;
 import com.dominiontrademarketing.kingdomcore.network.ClientSync;
 import com.dominiontrademarketing.kingdomcore.network.KingdomPayloads;
 import com.dominiontrademarketing.kingdomcore.npc.NpcManager;
@@ -80,6 +82,17 @@ public class KingdomCore {
         bus.addListener(DungeonManager::onLogin);
         bus.addListener(DungeonManager::onIncomingDamage);
         bus.addListener(DungeonManager::onEntityJoin);
+        // Land protection: town, spawn, boss gates, dungeons and clan kingdoms.
+        bus.addListener(Land::onBreak);
+        bus.addListener(Land::onPlace);
+        bus.addListener(Land::onTrample);
+        bus.addListener(Land::onRightClickBlock);
+        bus.addListener(Land::onRightClickItem);
+        bus.addListener(Land::onEntityInteract);
+        bus.addListener(Land::onEntityInteractSpecific);
+        bus.addListener(Land::onAttack);
+        bus.addListener(Land::onIncomingDamage);
+        bus.addListener(Land::onExplosion);
         bus.addListener(KingdomCore::onLogout);
         bus.addListener(KingdomCore::onServerTick);
         bus.addListener(KingdomCore::onServerStopped);
@@ -97,6 +110,7 @@ public class KingdomCore {
         DungeonManager.tick(event.getServer());
         CompanionManager.tick(event.getServer());
         TownBuilder.tick(event.getServer());
+        Land.tick(event.getServer());
         ClientSync.tick(event.getServer());
     }
 
@@ -106,6 +120,7 @@ public class KingdomCore {
             CompanionManager.onLogout(player);
             Skills.forget(player.getUUID());
             ClientSync.forget(player.getUUID());
+            Land.forget(player.getUUID());
             Waypoints.forget(player.getUUID());
             PartyManager.onLogout(player);
         }
@@ -114,6 +129,8 @@ public class KingdomCore {
     private static void onServerStopped(ServerStoppedEvent event) {
         DungeonManager.reset();
         TownBuilder.reset();
+        Land.reset();
+        Clans.reset();
         PartyManager.reset();
         Abilities.reset();
         Abilities.Timers.reset();

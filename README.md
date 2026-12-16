@@ -34,6 +34,20 @@ The server and every player need the same mods.
 3. Start the server once, accept the EULA in `eula.txt`, start again.
 4. Players install NeoForge 21.1.268 client with the same jars, except Tectonic (server only).
 
+## Land protection and clan kingdoms
+
+- **Protected zones** (nobody can build, break, open chests, use buckets or fire, or hurt townsfolk and animals; explosions don't break blocks):
+  the town (saved when it is placed), 32 blocks around world spawn, 16 blocks around every boss gate, the whole dungeon dimension
+  (players can still open the boss loot chest there), plus any zone an admin adds.
+- **Claims**: the only way to claim land is a clan's **Kingdom Heart**. Its land is a square of chunks around the Heart
+  (3 x 3 at Camp, growing to 13 x 13 at Crown). Only clan members can change it. Hearts must be at least 64 blocks
+  (at full Crown size) from every protected zone and 16 from other kingdoms, and a member must have beaten the Naga.
+- Players: `/kingdom land`, `/kingdom clan`, `/kingdom clan create <name>`, `invite <player>`, `join <clan>`, `leave`,
+  `kick <name>`, `disband confirm`, `heart` (plant where you stand), `heart pickup confirm`, `list`.
+- Admins: `/kingdom admin protect` (list), `protect town <x> <z>` (town centered on x z, same as `town placeat`),
+  `protect add <name> <x1> <z1> <x2> <z2>`, `protect add <name> radius <blocks>`, `protect remove <name>`,
+  `protect here`, `protect bypass` (toggle editing protected land), `clan settier <clan> <0-5>` (testing).
+
 ## Home server (xelabrain)
 
 Start script and one-time setup guide: [`server/xelabrain/SETUP.md`](server/xelabrain/SETUP.md).

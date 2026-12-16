@@ -1,10 +1,14 @@
 package com.dominiontrademarketing.kingdomcore.data;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
+import javax.annotation.Nullable;
+
 import com.dominiontrademarketing.kingdomcore.KingdomCore;
+import com.dominiontrademarketing.kingdomcore.rules.Area;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
@@ -29,6 +33,10 @@ public final class KingdomData extends SavedData {
     private final Map<String, GlobalPos> gates = new HashMap<>();
     /** NPC role id to where that NPC stands, for the HUD's "go here" arrow. */
     private final Map<String, GlobalPos> npcs = new HashMap<>();
+    /** Clan id (lower case name) to clan. */
+    private final Map<String, Clan> clans = new LinkedHashMap<>();
+    /** Protected zones nobody can build in or claim: "town" plus any an admin adds. */
+    private final Map<String, Area> zones = new LinkedHashMap<>();
 
     public static KingdomData get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(
@@ -47,6 +55,23 @@ public final class KingdomData extends SavedData {
         return npcs;
     }
 
+    public Map<String, Clan> clans() {
+        return clans;
+    }
+
+    public Map<String, Area> zones() {
+        return zones;
+    }
+
+    /** The clan this player belongs to, or null. */
+    @Nullable
+    public Clan clanOf(UUID player) {
+        for (Clan c : clans.values()) {
+            if (c.members.contains(player)) return c;
+        }
+        return null;
+    }
+
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         CompoundTag p = new CompoundTag();
@@ -54,6 +79,17 @@ public final class KingdomData extends SavedData {
         tag.put("players", p);
         tag.put("gates", writePlaces(gates));
         tag.put("npcs", writePlaces(npcs));
+        CompoundTag c = new CompoundTag();
+        clans.forEach((id, clan) -> c.put(id, clan.save()));
+        tag.put("clans", c);
+        CompoundTag z = new CompoundTag();
+        zones.forEach((id, area) -> {
+            CompoundTag t = new CompoundTag();
+            t.putString("dim", area.dim());
+            t.putIntArray("box", new int[] {area.minX(), area.minZ(), area.maxX(), area.maxZ()});
+            z.put(id, t);
+        });
+        tag.put("zones", z);
         return tag;
     }
 
@@ -69,6 +105,20 @@ public final class KingdomData extends SavedData {
         }
         readPlaces(tag.getCompound("gates"), data.gates);
         readPlaces(tag.getCompound("npcs"), data.npcs);
+        CompoundTag c = tag.getCompound("clans");
+        for (String id : c.getAllKeys()) {
+            try {
+                data.clans.put(id, Clan.load(id, c.getCompound(id)));
+            } catch (RuntimeException e) {
+                KingdomCore.LOGGER.warn("Skipping bad clan entry {} in kingdom_core.dat", id);
+            }
+        }
+        CompoundTag z = tag.getCompound("zones");
+        for (String id : z.getAllKeys()) {
+            CompoundTag t = z.getCompound(id);
+            int[] b = t.getIntArray("box");
+            if (b.length == 4) data.zones.put(id, new Area(t.getString("dim"), b[0], b[1], b[2], b[3]));
+        }
         return data;
     }
 

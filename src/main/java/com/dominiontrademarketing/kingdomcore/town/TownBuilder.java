@@ -158,6 +158,12 @@ public final class TownBuilder {
             return Chat.error("Too high or too low here. Try nearer sea level.");
         }
         job = new Job(level, meta, origin, source);
+        // The town becomes a protected zone as soon as it starts building.
+        if (level.dimension().equals(net.minecraft.world.level.Level.OVERWORLD)) {
+            com.dominiontrademarketing.kingdomcore.data.KingdomData data = com.dominiontrademarketing.kingdomcore.data.KingdomData.get(level.getServer());
+            data.zones().put("town", com.dominiontrademarketing.kingdomcore.land.ZoneAdmin.townArea(origin.getX(), origin.getZ(), meta));
+            data.setDirty();
+        }
         KingdomCore.LOGGER.info("Town build started at {} by {}", origin, source.getTextName());
         BlockPos gate = origin.offset(meta.spawn());
         return Chat.info("Building the town from " + origin.getX() + " " + origin.getY() + " " + origin.getZ()
