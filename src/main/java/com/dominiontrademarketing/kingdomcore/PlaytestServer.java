@@ -50,6 +50,8 @@ public final class PlaytestServer {
         bus.addListener(PlaytestServer::onStarted);
         bus.addListener(PlaytestServer::onTick);
         bus.addListener(PlaytestServer::onLogin);
+        bus.addListener(PlaytestServer::onDeath);
+        bus.addListener(PlaytestServer::onLeave);
     }
 
     private static void onStarted(ServerStartedEvent event) {
@@ -85,6 +87,21 @@ public final class PlaytestServer {
     private static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer p && !p.server.getPlayerList().isOp(p.getGameProfile())) {
             p.server.getPlayerList().op(p.getGameProfile());
+        }
+    }
+
+    /** Says how the play test's summoned enemies die or vanish, so a missing one can be traced. */
+    private static void onDeath(net.neoforged.neoforge.event.entity.living.LivingDeathEvent event) {
+        if (event.getEntity().getTags().contains("pt_enemy")) {
+            KingdomCore.LOGGER.info("{}{} died: {} at {}", PREFIX, event.getEntity().getType().getDescriptionId(),
+                    event.getSource().getMsgId(), event.getEntity().blockPosition().toShortString());
+        }
+    }
+
+    private static void onLeave(net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent event) {
+        if (!event.getLevel().isClientSide() && event.getEntity().getTags().contains("pt_enemy")) {
+            KingdomCore.LOGGER.info("{}{} left the world ({}) at {}", PREFIX, event.getEntity().getType().getDescriptionId(),
+                    event.getEntity().getRemovalReason(), event.getEntity().blockPosition().toShortString());
         }
     }
 

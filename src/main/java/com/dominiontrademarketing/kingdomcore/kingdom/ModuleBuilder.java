@@ -163,8 +163,8 @@ public final class ModuleBuilder {
                 || s.is(Blocks.MUSHROOM_STEM) || s.is(Blocks.BAMBOO) || s.is(Blocks.CACTUS) || s.is(Blocks.SUGAR_CANE)
                 || s.is(Blocks.POINTED_DRIPSTONE) || s.is(Blocks.DRIPSTONE_BLOCK) || s.is(Blocks.CALCITE)
                 || s.is(Blocks.TUFF) || s.is(Blocks.AMETHYST_BLOCK) || s.is(Blocks.OBSIDIAN) || s.is(Blocks.MAGMA_BLOCK)
-                // world features: forest boulders (the agent play test hit one), pumpkin and melon patches, bee nests
-                || s.is(Blocks.MOSSY_COBBLESTONE) || s.is(Blocks.PUMPKIN) || s.is(Blocks.MELON) || s.is(Blocks.BEE_NEST)
+                // world features: boulders (Regions Unexplored makes cobblestone ones; the agent play test hit one), pumpkin and melon patches, bee nests
+                || s.is(Blocks.MOSSY_COBBLESTONE) || s.is(Blocks.COBBLESTONE) || s.is(Blocks.PUMPKIN) || s.is(Blocks.MELON) || s.is(Blocks.BEE_NEST)
                 || s.is(Blocks.SWEET_BERRY_BUSH) || s.is(Blocks.MUD) || s.is(Blocks.PACKED_MUD) || s.is(Blocks.SCULK);
     }
 
