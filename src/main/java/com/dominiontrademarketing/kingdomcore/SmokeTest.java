@@ -241,8 +241,24 @@ public final class SmokeTest {
                 if (!e.isRemoved()) roles.merge(com.dominiontrademarketing.kingdomcore.npc.NpcManager.roleOf(e).id(), 1, Integer::sum);
             }
             boolean once = !roles.isEmpty() && roles.values().stream().allMatch(c -> c == 1);
+            // town mobs: one full set from the latest placement, none left from the first build, none added
+            // again by "town npcs" (which brings back only the ones that died)
+            int mobsNow = com.dominiontrademarketing.kingdomcore.town.TownMobs.countCurrent(lvl, area);
+            int mobsStale = com.dominiontrademarketing.kingdomcore.town.TownMobs.countStale(lvl, area);
+            int mobsRefilled = com.dominiontrademarketing.kingdomcore.town.TownMobs.refill(lvl, m, o);
+            boolean mobsOk = mobsNow == m.mobs().size() && mobsStale == 0 && mobsRefilled == 0;
+            // every signpost and notice sign has its words
+            java.util.List<String> blankSigns = new java.util.ArrayList<>();
+            for (var sg : m.signs()) {
+                String text = com.dominiontrademarketing.kingdomcore.town.TownLabels.allSignText(lvl, o.offset(sg.pos()));
+                if (text.replace("|", "").isBlank()) blankSigns.add(sg.pos().toShortString());
+            }
+            boolean signsOk = blankSigns.isEmpty() && !m.signs().isEmpty();
             boolean labelsOk = labels == m.labels().size() && labels > 0 && textsOk;
-            real = (placed.startsWith("OK") && edges.startsWith("OK") && items == 0 && dropped == 0 && once && labelsOk && logged.isEmpty() ? "OK" : "FAIL")
+            real = (placed.startsWith("OK") && edges.startsWith("OK") && items == 0 && dropped == 0 && once && labelsOk && logged.isEmpty()
+                    && mobsOk && signsOk ? "OK" : "FAIL")
+                    + " townMobs=" + mobsNow + "/" + m.mobs().size() + " staleMobs=" + mobsStale + " refilledRightAway=" + mobsRefilled
+                    + " signs=" + m.signs().size() + (blankSigns.isEmpty() ? "" : " blankSigns=" + blankSigns)
                     + " ground=" + gy + " town=[" + placed + "] edges=[" + edges + "] droppedItems=" + items + " droppedWhileBuilding=" + dropped
                     + " labels=" + labels + "/" + m.labels().size() + (textsOk ? "" : " labelProblems=" + labelProblems + " texts=" + shown) + " npcsPerRole=" + roles
                     + " errorsLogged=" + logged.size() + (logged.isEmpty() ? "" : " e.g. " + logged.subList(0, Math.min(3, logged.size())));

@@ -8,7 +8,7 @@ The town is generated in code, not hand-built.
 
 ```bash
 python3 tools/town/town.py                                   # regenerate the tiles
-python3 tools/town/render.py previews/ src/main/resources/data/kingdom_core/structure/town/town.json
+python3 tools/town/render.py previews/ src/main/resources/data/kingdom_core/structure/town/town.json   # also updates the in-game town map picture
 ```
 
 Needs Python 3 with numpy and Pillow. Same seed, same town.

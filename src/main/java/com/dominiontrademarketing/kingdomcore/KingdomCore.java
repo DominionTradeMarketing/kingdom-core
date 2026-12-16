@@ -91,6 +91,9 @@ public class KingdomCore {
         bus.addListener(NpcManager::onEntityJoin);
         bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownLabels::onLogin);
         bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownLabels::onEntityJoin);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownMobs::onEntityJoin);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownMobs::onLivingDeath);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownMobs::onFinalizeSpawn);
         bus.addListener(QuestManager::onLivingDeath);
         bus.addListener(Coins::onLivingDeath);
         bus.addListener(Passives::onIncomingDamage);
@@ -161,6 +164,7 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.dungeon.BossGates.tick(event.getServer());
         CompanionManager.tick(event.getServer());
         TownBuilder.tick(event.getServer());
+        com.dominiontrademarketing.kingdomcore.town.TownMobs.tick(event.getServer());
         ModuleBuilder.tick(event.getServer());
         Blueprints.tick(event.getServer());
         Production.tick(event.getServer());
