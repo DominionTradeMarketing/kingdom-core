@@ -366,7 +366,8 @@ public final class PlaytestClient {
             return;
         }
         int[] g = arr(gates.getAsJsonArray("naga"));
-        tp(s, g[0] + 0.5, g[1] + 1, g[2] + 6.5, g[0], g[1] + 2, g[2]);
+        // Stand 3 blocks from the gate stone: inside the enter range (6), clear of the shrine's posts, stumps and frame.
+        tp(s, g[0] + 0.5, g[1], g[2] + 3.5, g[0], g[1] + 2, g[2]);
         shot(s, "naga-gate");
         cmd(s, "kingdom dungeon enter naga private");
         waitFor(s, "the Naga arena", () -> Minecraft.getInstance().level.dimension().location().toString().equals("kingdom_core:dungeons"), 400);

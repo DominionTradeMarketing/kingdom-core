@@ -129,6 +129,23 @@ public final class BossGates {
         return Component.literal(d.name() + " gate built here.").withStyle(ChatFormatting.GREEN);
     }
 
+    /** Rebuilds a gate's shrine in its current look, where the gate already is (after the shrine design changes). */
+    public static Component restyle(MinecraftServer server, String dungeonId) {
+        DungeonDefinition d = Definitions.dungeon(dungeonId);
+        if (d == null) return Chat.error("No dungeon called " + dungeonId + ".");
+        GlobalPos g = KingdomData.get(server).gates().get(d.id());
+        if (g == null) return Chat.error(d.name() + " has no gate yet. Use /kingdom admin gates build.");
+        ServerLevel level = server.getLevel(g.dimension());
+        if (level == null) return Chat.error("That gate's dimension isn't loaded.");
+        BlockPos p = g.pos();
+        for (int cx = (p.getX() - 24) >> 4; cx <= (p.getX() + 24) >> 4; cx++) {
+            for (int cz = (p.getZ() - 24) >> 4; cz <= (p.getZ() + 24) >> 4; cz++) level.getChunk(cx, cz);
+        }
+        BlockPos gate = GateBuilder.build(level, p.getX(), p.getY() - 1, p.getZ(), d.theme(), townDirection(server, p));
+        save(server, d, GlobalPos.of(level.dimension(), gate));
+        return Component.literal(d.name() + " gate shrine rebuilt at " + gate.getX() + " " + gate.getY() + " " + gate.getZ() + ".").withStyle(ChatFormatting.GREEN);
+    }
+
     private static boolean queued(String id) {
         return QUEUE.stream().anyMatch(j -> j.dungeonId().equals(id));
     }
