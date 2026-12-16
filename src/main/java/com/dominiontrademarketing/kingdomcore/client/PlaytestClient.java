@@ -493,19 +493,20 @@ public final class PlaytestClient {
         });
         later(s, x -> {
             Minecraft mc = Minecraft.getInstance();
-            // stand on the ground a few blocks away and look at the Heart; hovering in the air made the player fall
-            // during the wait, which swung the look (and the blueprint) off the Heart's cell
-            // the Heart was planted where the player stood: the wild spot (the player may have been pushed since)
-            int gy = mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, w[0], w[2] + 5);
-            tp(x, w[0] + 0.5, gy, w[2] + 5.5, w[0] + 0.5, w[1] - 0.5, w[2] + 0.5);
+            // stand on the Heart and look straight down at it: the aim can't slip into a neighbouring cell
+            tp(x, w[0] + 0.5, w[1] + 1, w[2] + 0.5, w[0] + 0.5, w[1] - 5, w[2] + 0.5);
+            x.add((m, t) -> {
+                m.player.setXRot(90f);
+                return t >= 20;
+            });
         });
-        waitTicks(s, 40);
         shot(s, "keep-blueprint-preview");
         run(s, () -> {
             chatMark = CHAT.size();
             Minecraft mc = Minecraft.getInstance();
             mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
         });
+        waitFor(s, "the Keep to start building", () -> chatSince().contains("Building the Keep"), 100);
         waitTicks(s, 400);
         // the player stood inside the Keep's footprint while it went up: they must not end up walled in
         check(s, () -> Minecraft.getInstance().player.isInWall() ? "the Keep walled the player in" : null);
