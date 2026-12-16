@@ -1,0 +1,11 @@
+{
+  "name": "The Deep Ledger",
+  "intro": "Every dwarven hold keeps a ledger of what it has dug, forged and defended. Start yours.",
+  "steps": [
+    {"name": "Fires Lit", "text": "Build a Forge in Dwarven Forge style.", "type": "build", "target": "forge", "reward": {"coins": 100}},
+    {"name": "First Ore", "text": "Hand in 32 Iron Ingots from the clan stock.", "type": "stock", "target": "minecraft:iron_ingot", "count": 32, "reward": {"coins": 150, "stock": {"kingdom_core:brass_gear": 1}}},
+    {"name": "Into the Deep", "text": "Sink a Mine Shaft.", "type": "build", "target": "mine_shaft", "reward": {"coins": 300, "stock": {"kingdom_core:brass_gear": 2}}},
+    {"name": "Hold the Gate", "text": "Beat back two raids on the kingdom.", "type": "raids", "count": 2, "reward": {"coins": 300}},
+    {"name": "The Grand Forge", "text": "Raise the Forge to level III.", "type": "build", "target": "forge", "level": 3, "reward": {"coins": 600, "stock": {"kingdom_core:brass_gear": 4}}}
+  ]
+}

@@ -58,6 +58,7 @@ public final class TownCommands {
                                                 .executes(c -> reply(c, p -> ShopManager.buy(p, StringArgumentType.getString(c, "shop"),
                                                         IntegerArgumentType.getInteger(c, "item"), IntegerArgumentType.getInteger(c, "times")))))))))
                 .then(Commands.literal("town")
+                        .then(Commands.literal("map").executes(c -> reply(c, com.dominiontrademarketing.kingdomcore.town.TownLabels::shareWaypoints)))
                         .then(Commands.literal("cleanse").executes(c -> reply(c, TownNpcs::cleanse)))
                         .then(Commands.literal("repair")
                                 .then(Commands.literal("hand").executes(c -> reply(c, p -> TownNpcs.repair(p, false))))

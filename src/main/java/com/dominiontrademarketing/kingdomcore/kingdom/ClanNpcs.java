@@ -1,0 +1,822 @@
+package com.dominiontrademarketing.kingdomcore.kingdom;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import javax.annotation.Nullable;
+
+import com.dominiontrademarketing.kingdomcore.data.Clan;
+import com.dominiontrademarketing.kingdomcore.data.Definitions;
+import com.dominiontrademarketing.kingdomcore.data.KingdomData;
+import com.dominiontrademarketing.kingdomcore.data.PlayerRecord;
+import com.dominiontrademarketing.kingdomcore.dungeon.BossGates;
+import com.dominiontrademarketing.kingdomcore.economy.Coins;
+import com.dominiontrademarketing.kingdomcore.network.ClientSync;
+import com.dominiontrademarketing.kingdomcore.npc.NpcEntity;
+import com.dominiontrademarketing.kingdomcore.registry.ModEntities;
+import com.dominiontrademarketing.kingdomcore.rules.ClanNpcSettings;
+import com.dominiontrademarketing.kingdomcore.rules.CompanionDefinition;
+import com.dominiontrademarketing.kingdomcore.rules.ModuleDefinition;
+import com.dominiontrademarketing.kingdomcore.util.Chat;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+
+/**
+ * Clan NPCs: the Steward who comes with the Keep, and the NPCs a King hires with clan coins. Each stands in its
+ * building and gives the clan something real: double production, free repairs, an extra brew, a loot buyer,
+ * a boss blessing, teleports, faster companion training and expeditions for Guards.
+ * Wages come out of the clan bank every Monday; weeks nobody played are free; if the bank can't pay, the NPCs
+ * stop working until it can (nothing is lost). Numbers: kingdom_settings/clan_npcs.json.
+ */
+public final class ClanNpcs {
+    /** Persistent tag on the entity: "clanId/role/index". */
+    public static final String TAG = "kingdom_core_clan_npc";
+    public static final String STEWARD = "steward";
+    private static final double TALK_RANGE = 6.0;
+    private static final int SYNC_TICKS = 200;
+    private static final int MINUTE_TICKS = 1200;
+    /** Live NPC entity per key, so they aren't spawned twice. */
+    private static final Map<String, UUID> SPAWNED = new HashMap<>();
+    /** Real time (ms) each player can be blessed again. */
+    private static final Map<UUID, Long> BLESSED = new HashMap<>();
+    private static final int[][] OFFSETS = {{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}};
+
+    private ClanNpcs() {}
+
+    static ClanNpcSettings settings() {
+        return Definitions.clanNpcs();
+    }
+
+    // ------------------------------------------------------------ rules
+
+    static boolean hasBuilding(Clan clan, String roleId) {
+        ClanNpcSettings.Role r = settings().roles().get(roleId);
+        return r != null && clan.levelOf(r.building()) >= r.level();
+    }
+
+    /** True when this NPC is doing its job: paid, home and its building stands. */
+    public static boolean working(Clan clan, Clan.Hire h) {
+        return !clan.unpaid && !h.away() && hasBuilding(clan, h.role);
+    }
+
+    /** True if the clan has a working NPC of this role (the Steward works whenever the Keep stands). */
+    public static boolean hasWorking(Clan clan, String roleId) {
+        if (roleId.equals(STEWARD)) return clan.has("keep");
+        for (Clan.Hire h : clan.hires) if (h.role.equals(roleId) && working(clan, h)) return true;
+        return false;
+    }
+
+    public static int slotsUsed(Clan clan) {
+        int n = 0;
+        for (Clan.Hire h : clan.hires) {
+            ClanNpcSettings.Role r = settings().roles().get(h.role);
+            if (r == null || r.slot()) n++;
+        }
+        return n;
+    }
+
+    /** Wages due a week: every hired NPC whose building still stands. */
+    public static long wages(Clan clan) {
+        long total = 0;
+        for (Clan.Hire h : clan.hires) {
+            ClanNpcSettings.Role r = settings().roles().get(h.role);
+            if (r != null && hasBuilding(clan, h.role)) total += r.wage();
+        }
+        return total;
+    }
+
+    /** Production multiplier for a module: 2 when a working NPC boosts it. */
+    public static double boost(Clan clan, String module) {
+        for (Clan.Hire h : clan.hires) {
+            ClanNpcSettings.Role r = settings().roles().get(h.role);
+            if (r != null && module.equals(r.boosts()) && working(clan, h)) return 2.0;
+        }
+        return 1.0;
+    }
+
+    @Nullable
+    public static String hireProblem(Clan clan, String roleId) {
+        ClanNpcSettings.Role r = settings().roles().get(roleId);
+        return settings().hireProblem(roleId, r == null ? 0 : clan.levelOf(r.building()), clan.hired(roleId), slotsUsed(clan),
+                Definitions.kingdom().npcSlots(clan.tier), clan.bank, ClanNpcs::buildingName);
+    }
+
+    static String buildingName(String module) {
+        ModuleDefinition def = Definitions.modules().get(module);
+        return def == null ? module.replace('_', ' ') : def.name();
+    }
+
+    static String roleName(String roleId) {
+        ClanNpcSettings.Role r = settings().roles().get(roleId);
+        return r == null ? roleId : r.name();
+    }
+
+    // ------------------------------------------------------------ hiring
+
+    public static Component hire(ServerPlayer player, String roleId) {
+        Clan clan = Kingdoms.clanOf(player);
+        if (clan == null) return Chat.error("You're not in a clan.");
+        if (!Kingdoms.isKing(clan, player)) return Chat.error("Only the King can hire NPCs.");
+        String problem = hire(player.server, clan, roleId);
+        if (problem != null) return Chat.error(problem);
+        ClanNpcSettings.Role r = settings().roles().get(roleId);
+        Kingdoms.tell(player.server, clan, Component.literal(player.getGameProfile().getName() + " hired a " + r.name() + " for "
+                + r.hire() + " clan coins (wage " + r.wage() + " a week). " + r.job()).withStyle(ChatFormatting.GREEN));
+        return Component.empty();
+    }
+
+    /** Hires without a player (King checks done). Returns why it failed, or null. */
+    @Nullable
+    public static String hire(MinecraftServer server, Clan clan, String roleId) {
+        String problem = hireProblem(clan, roleId);
+        if (problem != null) return problem;
+        ClanNpcSettings.Role r = settings().roles().get(roleId);
+        clan.bank -= r.hire();
+        clan.hires.add(new Clan.Hire(roleId, System.currentTimeMillis()));
+        KingdomData.get(server).setDirty();
+        sync(server, clan);
+        return null;
+    }
+
+    public static Component fire(ServerPlayer player, String roleId) {
+        Clan clan = Kingdoms.clanOf(player);
+        if (clan == null) return Chat.error("You're not in a clan.");
+        if (!Kingdoms.isKing(clan, player)) return Chat.error("Only the King can let NPCs go.");
+        Clan.Hire pick = null;
+        for (Clan.Hire h : clan.hires) {
+            if (!h.role.equals(roleId)) continue;
+            if (pick == null || pick.away() && !h.away()) pick = h;
+        }
+        if (pick == null) return Chat.error("You have no " + roleName(roleId) + ".");
+        if (pick.away()) return Chat.error("Your " + roleName(roleId) + " is away on an expedition. Wait until they're back.");
+        clan.hires.remove(pick);
+        KingdomData.get(player.server).setDirty();
+        sync(player.server, clan);
+        return Component.literal("The " + roleName(roleId) + " has left your service. Hire fees aren't refunded.").withStyle(ChatFormatting.YELLOW);
+    }
+
+    /** Every role, what it does and whether the clan can hire it, in chat. */
+    public static Component list(ServerPlayer player) {
+        Clan clan = Kingdoms.clanOf(player);
+        if (clan == null) return Chat.error("You're not in a clan.");
+        var out = Component.literal("Clan NPCs: " + slotsUsed(clan) + "/" + Definitions.kingdom().npcSlots(clan.tier) + " slots, wages "
+                + wages(clan) + " a week, bank " + clan.bank + (clan.unpaid ? ". §cUnpaid: NPCs are not working." : ".")).withStyle(ChatFormatting.GOLD);
+        for (ClanNpcSettings.Role r : settings().roles().values()) {
+            int n = r.id().equals(STEWARD) ? (clan.has("keep") ? 1 : 0) : clan.hired(r.id());
+            String problem = hireProblem(clan, r.id());
+            out.append(Component.literal("\n " + r.name() + (n > 0 ? " §a×" + n : "") + "§7 (" + buildingName(r.building())
+                    + (r.slot() ? ", " + r.hire() + " to hire, " + r.wage() + "/week" : "") + "): §f" + r.job()).withStyle(ChatFormatting.GRAY));
+            if (problem == null && Kingdoms.isKing(clan, player)) {
+                out.append(" ").append(Chat.button("[Hire]", "/kingdom clan npc hire " + r.id(), r.job(), ChatFormatting.GREEN));
+            }
+        }
+        return out;
+    }
+
+    // ------------------------------------------------------------ ticking
+
+    public static void tick(MinecraftServer server) {
+        int t = server.getTickCount();
+        if (t % SYNC_TICKS != 0) return;
+        KingdomData data = KingdomData.get(server);
+        long now = System.currentTimeMillis();
+        boolean minute = t % MINUTE_TICKS == 0;
+        for (Clan clan : data.clans().values()) {
+            for (UUID m : clan.members) {
+                if (server.getPlayerList().getPlayer(m) != null && !clan.activeWeek) {
+                    clan.activeWeek = true;
+                    data.setDirty();
+                }
+            }
+            if (minute) {
+                if (wagesFor(server, clan, now)) data.setDirty();
+                if (returns(server, clan, now)) data.setDirty();
+            }
+            sync(server, clan);
+        }
+        if (minute) {
+            for (ServerPlayer p : server.getPlayerList().getPlayers()) finishTraining(p, now);
+        }
+        // NPCs of clans that are gone
+        for (Iterator<Map.Entry<String, UUID>> it = SPAWNED.entrySet().iterator(); it.hasNext(); ) {
+            Map.Entry<String, UUID> e = it.next();
+            if (data.clans().containsKey(e.getKey().split("/")[0])) continue;
+            Entity ent = server.overworld().getEntity(e.getValue());
+            if (ent != null) ent.discard();
+            it.remove();
+        }
+    }
+
+    /** Pays wages on a new week, or once the bank can pay again. Returns true if anything changed. */
+    public static boolean wagesFor(MinecraftServer server, Clan clan, long now) {
+        long week = ClanNpcSettings.weekOf(now);
+        long wages = wages(clan);
+        if (clan.lastWageWeek == 0) {
+            clan.lastWageWeek = week;
+            return true;
+        }
+        if (week > clan.lastWageWeek) {
+            long due = ClanNpcSettings.wageDue(clan.bank, wages, clan.activeWeek);
+            if (due > 0) {
+                clan.bank -= due;
+                clan.unpaid = false;
+                Kingdoms.tell(server, clan, Component.literal("Wage day: paid " + due + " clan coins to your NPCs.").withStyle(ChatFormatting.GOLD));
+            } else if (due < 0) {
+                clan.unpaid = true;
+                Kingdoms.tell(server, clan, Component.literal("Wage day: the bank can't pay " + wages + " coins. Your NPCs stop working until it can. Deposit with /kingdom clan bank deposit.").withStyle(ChatFormatting.RED));
+            }
+            clan.lastWageWeek = week;
+            clan.activeWeek = false;
+            return true;
+        }
+        if (clan.unpaid && clan.bank >= wages) {
+            clan.bank -= wages;
+            clan.unpaid = false;
+            Kingdoms.tell(server, clan, Component.literal("Wages paid (" + wages + " coins). Your NPCs are back at work.").withStyle(ChatFormatting.GREEN));
+            return true;
+        }
+        return false;
+    }
+
+    // ------------------------------------------------------------ expeditions
+
+    public static Component expedition(ServerPlayer player, String boss) {
+        Clan clan = Kingdoms.clanOf(player);
+        if (clan == null) return Chat.error("You're not in a clan.");
+        String problem = expedition(player.server, clan, boss, System.currentTimeMillis());
+        if (problem != null) return Chat.error(problem);
+        ClanNpcSettings.Expedition e = settings().expedition(boss);
+        Kingdoms.tell(player.server, clan, Component.literal("A Guard set out for the " + e.name() + ". Back in " + hours(e.hours())
+                + " with loot for the clan stock.").withStyle(ChatFormatting.GREEN));
+        return Component.empty();
+    }
+
+    /** Sends a Guard. Returns why it can't, or null. */
+    @Nullable
+    public static String expedition(MinecraftServer server, Clan clan, String boss, long now) {
+        ClanNpcSettings.Expedition e = settings().expedition(boss);
+        if (e == null) return "There's no expedition to " + boss + ".";
+        if (!Kingdoms.bossBeaten(server, clan, boss)) return "A clan member must beat the " + Kingdoms.bossName(boss) + " first.";
+        if (clan.unpaid) return "Your NPCs won't work until wages are paid.";
+        for (Clan.Hire h : clan.hires) if (h.away() && h.trip.equals(boss)) return "A Guard is already on the way to the " + e.name() + ".";
+        Clan.Hire guard = null;
+        boolean any = false;
+        for (Clan.Hire h : clan.hires) {
+            if (!h.role.equals("guard")) continue;
+            any = true;
+            if (working(clan, h)) {
+                guard = h;
+                break;
+            }
+        }
+        if (guard == null) return any ? "Every Guard is away or the Watchtower is gone." : "Hire a Guard at the Watchtower first.";
+        guard.trip = boss;
+        guard.awayUntil = now + (long) (e.hours() * 3_600_000L);
+        KingdomData.get(server).setDirty();
+        sync(server, clan);
+        return null;
+    }
+
+    /** Guards back from expeditions put their loot in the stock. Returns true if any came back. */
+    public static boolean returns(MinecraftServer server, Clan clan, long now) {
+        boolean changed = false;
+        int cap = Definitions.production().cap(clan.levelOf("storehouse"));
+        for (Clan.Hire h : clan.hires) {
+            if (!h.away() || now < h.awayUntil) continue;
+            ClanNpcSettings.Expedition e = settings().expedition(h.trip);
+            StringBuilder got = new StringBuilder();
+            if (e != null) {
+                for (Map.Entry<String, Integer> l : e.loot().entrySet()) {
+                    int have = clan.stock.getOrDefault(l.getKey(), 0);
+                    int add = Math.max(0, Math.min(l.getValue(), cap - have));
+                    if (add <= 0) continue;
+                    clan.stock.put(l.getKey(), have + add);
+                    if (got.length() > 0) got.append(", ");
+                    got.append(add).append(' ').append(ModuleBlocks.itemName(l.getKey()));
+                }
+            }
+            Kingdoms.tell(server, clan, Component.literal("A Guard is back from the " + (e == null ? h.trip : e.name()) + (got.length() > 0
+                    ? " with " + got + " for the clan stock." : ". The stock was full, so they brought nothing.")).withStyle(ChatFormatting.GOLD));
+            h.trip = "";
+            h.awayUntil = 0;
+            changed = true;
+        }
+        if (changed) sync(server, clan);
+        return changed;
+    }
+
+    static String hours(double h) {
+        if (h < 1) return Math.round(h * 60) + " minutes";
+        return (h == Math.floor(h) ? String.valueOf((int) h) : String.format(java.util.Locale.ROOT, "%.1f", h)) + (h == 1 ? " hour" : " hours");
+    }
+
+    // ------------------------------------------------------------ perks
+
+    public static Component repair(ServerPlayer player) {
+        Clan clan = Kingdoms.clanOf(player);
+        String problem = perkProblem(player, clan, "blacksmith");
+        if (problem != null) return Chat.error(problem);
+        ItemStack stack = player.getMainHandItem();
+        if (!stack.isDamageableItem() || !stack.isDamaged()) return Chat.error("Hold the damaged gear you want repaired.");
+        stack.setDamageValue(0);
+        player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.ANVIL_USE, SoundSource.NEUTRAL, 0.8f, 1.1f);
+        return Component.literal("Your " + stack.getHoverName().getString() + " is good as new.").withStyle(ChatFormatting.GREEN);
+    }
+
+    public static Component sell(ServerPlayer player) {
+        Clan clan = Kingdoms.clanOf(player);
+        String problem = perkProblem(player, clan, "merchant");
+        if (problem != null) return Chat.error(problem);
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        var inv = player.getInventory();
+        for (int i = 0; i < inv.items.size(); i++) {
+            ItemStack s = inv.items.get(i);
+            if (s.isEmpty()) continue;
+            String id = BuiltInRegistries.ITEM.getKey(s.getItem()).toString();
+            if (settings().merchantPrices().containsKey(id)) counts.merge(id, s.getCount(), Integer::sum);
+        }
+        long coins = 0;
+        Map<String, Integer> sold = new LinkedHashMap<>();
+        for (Map.Entry<String, Integer> e : counts.entrySet()) {
+            long v = settings().sellValue(e.getKey(), e.getValue());
+            if (v <= 0) continue;
+            coins += v;
+            sold.put(e.getKey(), e.getValue());
+        }
+        if (coins <= 0) return Chat.error("You carry nothing the Merchant buys (or too little of it).");
+        Kingdoms.takeFromInventory(player, sold);
+        clan.bank += coins;
+        KingdomData.get(player.server).setDirty();
+        return Component.literal("Sold " + Kingdoms.describe(sold) + " for " + coins + " coins, paid into the clan bank.").withStyle(ChatFormatting.GREEN);
+    }
+
+    public static Component bless(ServerPlayer player) {
+        Clan clan = Kingdoms.clanOf(player);
+        String problem = perkProblem(player, clan, "priest");
+        if (problem != null) return Chat.error(problem);
+        long now = System.currentTimeMillis();
+        long ready = BLESSED.getOrDefault(player.getUUID(), 0L);
+        if (now < ready) return Chat.error("The Priest can bless you again in " + Math.max(1, (ready - now) / 60_000) + " min.");
+        int ticks = settings().blessingMinutes() * 1200;
+        player.addEffect(new MobEffectInstance(MobEffects.HEALTH_BOOST, ticks, 1));
+        player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, ticks, 0));
+        player.heal(player.getMaxHealth());
+        BLESSED.put(player.getUUID(), now + settings().blessingCooldownMinutes() * 60_000L);
+        player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.NEUTRAL, 0.8f, 1.3f);
+        return Component.literal("Blessed: +4 hearts and less damage for " + settings().blessingMinutes() + " minutes.").withStyle(ChatFormatting.GREEN);
+    }
+
+    /** Waykeeper teleports: "town" or a boss gate the player has beaten. */
+    public static Component travel(ServerPlayer player, String where) {
+        Clan clan = Kingdoms.clanOf(player);
+        String problem = perkProblem(player, clan, "waykeeper");
+        if (problem != null) return Chat.error(problem);
+        MinecraftServer server = player.server;
+        if (where.equals("town")) {
+            ServerLevel level = server.overworld();
+            BlockPos spawn = level.getSharedSpawnPos();
+            BlockPos at = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, spawn);
+            player.teleportTo(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, player.getYRot(), player.getXRot());
+            return Component.literal("The Waykeeper sends you to town.").withStyle(ChatFormatting.AQUA);
+        }
+        PlayerRecord r = KingdomData.get(server).player(player.getUUID());
+        if (!r.bossClears.contains(where)) return Chat.error("You can only travel to gates of bosses you've beaten.");
+        GlobalPos gate = KingdomData.get(server).gates().get(where);
+        ServerLevel level = gate == null ? null : server.getLevel(gate.dimension());
+        if (level == null) return Chat.error("That gate isn't built yet.");
+        BlockPos at = besideGate(server, level, gate.pos());
+        player.teleportTo(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, player.getYRot(), player.getXRot());
+        return Component.literal("The Waykeeper sends you to the " + Kingdoms.bossName(where) + " gate.").withStyle(ChatFormatting.AQUA);
+    }
+
+    /** A spot 12 blocks from a gate toward town, on the ground, so travelling doesn't walk you into the fight. */
+    static BlockPos besideGate(MinecraftServer server, ServerLevel level, BlockPos gate) {
+        int[] town = BossGates.townCenter(server);
+        double dx = town[0] - gate.getX(), dz = town[1] - gate.getZ();
+        double len = Math.max(1, Math.sqrt(dx * dx + dz * dz));
+        BlockPos side = new BlockPos(gate.getX() + (int) Math.round(dx / len * 12), gate.getY(), gate.getZ() + (int) Math.round(dz / len * 12));
+        return level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, side);
+    }
+
+    /** Why a perk can't be used: not in a clan, no working NPC, or not standing by it. */
+    @Nullable
+    static String perkProblem(ServerPlayer player, @Nullable Clan clan, String roleId) {
+        if (clan == null) return "You're not in a clan.";
+        if (!hasWorking(clan, roleId)) {
+            if (clan.hired(roleId) > 0 && clan.unpaid) return "Your " + roleName(roleId) + " won't work until wages are paid.";
+            return "Your clan has no " + roleName(roleId) + " at work.";
+        }
+        if (!near(player, clan, roleId)) return "Talk to your " + roleName(roleId) + " to do that.";
+        return null;
+    }
+
+    static boolean near(ServerPlayer player, Clan clan, String roleId) {
+        String prefix = clan.id + "/" + roleId + "/";
+        return !player.serverLevel().getEntities(player, player.getBoundingBox().inflate(TALK_RANGE),
+                e -> e.getPersistentData().getString(TAG).startsWith(prefix)).isEmpty();
+    }
+
+    // ------------------------------------------------------------ companion training
+
+    /** Barracks or Training Grounds the player is at, or null. */
+    @Nullable
+    static Clan.PlacedModule trainingYard(ServerPlayer player, Clan clan) {
+        if (!player.level().dimension().location().toString().equals(clan.heartDim)) return null;
+        for (Clan.PlacedModule m : clan.modules) {
+            if (!m.module.equals("barracks") && !m.module.equals("training_grounds")) continue;
+            BlockPos c = KingdomStations.center(m);
+            double dx = player.getX() - c.getX(), dz = player.getZ() - c.getZ();
+            if (dx * dx + dz * dz <= 24 * 24) return m;
+        }
+        return null;
+    }
+
+    public static Component train(ServerPlayer player, String companionId) {
+        Clan clan = Kingdoms.clanOf(player);
+        if (clan == null) return Chat.error("You're not in a clan.");
+        Clan.PlacedModule yard = trainingYard(player, clan);
+        if (yard == null) return Chat.error("Go to your kingdom's Barracks or Training Grounds to train companions.");
+        PlayerRecord r = KingdomData.get(player.server).player(player.getUUID());
+        long now = System.currentTimeMillis();
+        finishTraining(player, now);
+        CompanionDefinition def = Definitions.companions().get(companionId);
+        if (def == null || !r.companions.contains(companionId)) return Chat.error("You don't have that companion.");
+        if (!r.training.isEmpty()) return Chat.error("Your " + companionName(r.training) + " is still training ("
+                + Math.max(1, (r.trainingDoneAt - now) / 60_000) + " min left).");
+        ClanNpcSettings.Training t = settings().training();
+        int level = r.companionLevel(companionId);
+        if (level >= t.maxLevel()) return Chat.error("Your " + def.name() + " is fully trained.");
+        boolean grounds = clan.has("training_grounds");
+        boolean trainer = hasWorking(clan, "trainer");
+        long cost = t.coins(level);
+        if (!Coins.spend(player, cost)) return Chat.error("Training to level " + (level + 1) + " costs " + cost + " coins.");
+        int minutes = t.minutes(level, grounds, trainer);
+        r.training = companionId;
+        r.trainingDoneAt = now + minutes * 60_000L;
+        KingdomData.get(player.server).setDirty();
+        return Component.literal("Your " + def.name() + " is training for level " + (level + 1) + ". Ready in " + minutes + " min"
+                + (level + 1 == t.empoweredLevel() ? ", with its stronger ability." : ".")).withStyle(ChatFormatting.GREEN);
+    }
+
+    /** Finishes a player's companion training once its time is up. */
+    public static void finishTraining(ServerPlayer player, long now) {
+        PlayerRecord r = KingdomData.get(player.server).player(player.getUUID());
+        if (r.training.isEmpty() || now < r.trainingDoneAt) return;
+        int level = Math.min(settings().training().maxLevel(), r.companionLevel(r.training) + 1);
+        r.companionLevels.put(r.training, level);
+        player.sendSystemMessage(Component.literal("Your " + companionName(r.training) + " finished training: level " + level
+                + (level == settings().training().empoweredLevel() ? ". Its ability is stronger now!" : ".")
+                + " Call it again to see it.").withStyle(ChatFormatting.GOLD));
+        r.training = "";
+        r.trainingDoneAt = 0;
+        KingdomData.get(player.server).setDirty();
+    }
+
+    static String companionName(String id) {
+        CompanionDefinition def = Definitions.companions().get(id);
+        return def == null ? id : def.name();
+    }
+
+    public static void openTraining(ServerPlayer player) {
+        Clan clan = Kingdoms.clanOf(player);
+        if (clan == null) return;
+        PlayerRecord r = KingdomData.get(player.server).player(player.getUUID());
+        finishTraining(player, System.currentTimeMillis());
+        ClanNpcSettings.Training t = settings().training();
+        boolean grounds = clan.has("training_grounds");
+        boolean trainer = hasWorking(clan, "trainer");
+        ClientSync.Dialog d = new ClientSync.Dialog("Companion Training", "minecraft:iron_sword");
+        d.line("Trained companions have more health and a stronger ability. At level " + t.empoweredLevel() + " the ability grows.");
+        d.line("§7" + (grounds ? "Training Grounds: " + (int) t.groundsSpeed() + "x faster." : "Build Training Grounds to train faster.")
+                + (trainer ? " Trainer: 2x faster." : ""));
+        if (!r.training.isEmpty()) {
+            d.line("§eTraining " + companionName(r.training) + ": " + Math.max(1, (r.trainingDoneAt - System.currentTimeMillis()) / 60_000) + " min left.");
+        }
+        if (r.companions.isEmpty()) d.line("You have no companions yet. The Tavern Keeper's quests unlock them.");
+        int buttons = 0;
+        for (String id : r.companions) {
+            int level = r.companionLevel(id);
+            d.line(companionName(id) + ": level " + level + (level >= t.maxLevel() ? " (max)" : ""));
+            if (level < t.maxLevel() && r.training.isEmpty() && buttons < 5) {
+                d.button("Train " + companionName(id) + " to " + (level + 1) + " (" + t.coins(level) + " coins, " + t.minutes(level, grounds, trainer) + " min)",
+                        "kingdom clan train " + id, "");
+                buttons++;
+            }
+        }
+        d.close("Close");
+        ClientSync.openDialog(player, d);
+    }
+
+    // ------------------------------------------------------------ talking
+
+    public static void onInteract(PlayerInteractEvent.EntityInteract event) {
+        String tag = event.getTarget().getPersistentData().getString(TAG);
+        if (tag.isEmpty()) return;
+        event.setCanceled(true);
+        event.setCancellationResult(InteractionResult.SUCCESS);
+        if (event.getHand() != InteractionHand.MAIN_HAND || !(event.getEntity() instanceof ServerPlayer player)) return;
+        String[] parts = tag.split("/");
+        if (parts.length < 2) return;
+        KingdomData data = KingdomData.get(player.server);
+        Clan clan = data.clans().get(parts[0]);
+        if (clan == null) return;
+        if (!clan.members.contains(player.getUUID())) {
+            player.sendSystemMessage(Chat.npc(roleName(parts[1]), "I serve the " + clan.name + " clan. Good day to you."));
+            return;
+        }
+        talk(player, clan, parts[1]);
+    }
+
+    static void talk(ServerPlayer player, Clan clan, String roleId) {
+        ClanNpcSettings.Role role = settings().roles().get(roleId);
+        if (role == null) return;
+        ClientSync.Dialog d = new ClientSync.Dialog(role.name(), role.hand());
+        boolean king = Kingdoms.isKing(clan, player);
+        if (!roleId.equals(STEWARD) && clan.unpaid) {
+            d.line("§cWe haven't been paid. Nobody works until the clan bank can pay " + wages(clan) + " coins.");
+            d.line("Deposit coins with §e/kingdom clan bank deposit <amount>§r.");
+            d.close("Close");
+            ClientSync.openDialog(player, d);
+            return;
+        }
+        switch (roleId) {
+            case STEWARD -> steward(d, clan, king);
+            case "guard" -> {
+                int home = 0, away = 0;
+                for (Clan.Hire h : clan.hires) if (h.role.equals("guard")) { if (h.away()) away++; else home++; }
+                d.line("Guards at home: " + home + ", away: " + away + ". Guards at home fight raiders.");
+                for (Clan.Hire h : clan.hires) {
+                    if (!h.role.equals("guard") || !h.away()) continue;
+                    ClanNpcSettings.Expedition e = settings().expedition(h.trip);
+                    d.line("§7Away at the " + (e == null ? h.trip : e.name()) + ", back in " + Math.max(1, (h.awayUntil - System.currentTimeMillis()) / 60_000) + " min.");
+                }
+                int buttons = 0;
+                for (ClanNpcSettings.Expedition e : settings().expeditions()) {
+                    if (!Kingdoms.bossBeaten(player.server, clan, e.boss())) continue;
+                    if (buttons++ >= 5) break;
+                    d.button("Expedition: " + e.name() + " (" + hours(e.hours()) + ")", "kingdom clan expedition " + e.boss(), lootText(e));
+                }
+                if (buttons == 0) d.line("Beat a boss and I can lead expeditions to its lands for loot.");
+            }
+            case "blacksmith" -> {
+                d.line("Bring me your gear. I'll mend whatever is in your hand, free for the clan.");
+                d.button("Repair what I'm holding", "kingdom clan npc repair", "");
+            }
+            case "merchant" -> {
+                d.line("I buy spare mob loot. The coins go straight into the clan bank.");
+                d.button("Sell my loot", "kingdom clan npc sell", "Sells every item I buy from your inventory.");
+            }
+            case "priest" -> {
+                d.line("Facing a boss? Let me bless you: more health and less damage for " + settings().blessingMinutes() + " minutes.");
+                d.button("Bless me", "kingdom clan npc bless", "");
+            }
+            case "waykeeper" -> {
+                d.line("I can send you to town, or to the gate of any boss you've beaten.");
+                d.button("Travel to town", "kingdom clan npc travel town", "");
+                PlayerRecord r = KingdomData.get(player.server).player(player.getUUID());
+                int buttons = 1;
+                for (String boss : KingdomData.get(player.server).gates().keySet()) {
+                    if (!r.bossClears.contains(boss) || buttons++ >= 6) continue;
+                    d.button("Travel to the " + Kingdoms.bossName(boss) + " gate", "kingdom clan npc travel " + boss, "");
+                }
+            }
+            case "trainer" -> {
+                openTraining(player);
+                return;
+            }
+            default -> {
+                d.line(role.job());
+                if (!role.boosts().isEmpty()) {
+                    Clan.PlacedModule m = clan.firstOf(role.boosts());
+                    if (m != null) d.line("§7" + Production.describe(clan, m) + " (with me).");
+                }
+                if (roleId.equals("alchemist")) d.line("§7Use the Apothecary as usual: every brew makes one more.");
+            }
+        }
+        if (king && !roleId.equals(STEWARD)) d.button("Let the " + role.name() + " go", "kingdom clan npc fire " + roleId, "No refund.");
+        d.close("Goodbye");
+        ClientSync.openDialog(player, d);
+    }
+
+    static String lootText(ClanNpcSettings.Expedition e) {
+        StringBuilder sb = new StringBuilder("Brings back ");
+        boolean first = true;
+        for (Map.Entry<String, Integer> l : e.loot().entrySet()) {
+            if (!first) sb.append(", ");
+            sb.append(l.getValue()).append(' ').append(ModuleBlocks.itemName(l.getKey()));
+            first = false;
+        }
+        return sb.toString();
+    }
+
+    private static void steward(ClientSync.Dialog d, Clan clan, boolean king) {
+        int slots = Definitions.kingdom().npcSlots(clan.tier);
+        d.line("Clan bank: §e" + clan.bank + "§r coins. Wages: §e" + wages(clan) + "§r a week, paid on Mondays (free in weeks nobody plays).");
+        if (clan.unpaid) d.line("§cWages are unpaid: the NPCs stopped working. They go back to work once the bank can pay.");
+        d.line("NPC slots: " + slotsUsed(clan) + " of " + slots + ".");
+        Map<String, Integer> staff = new LinkedHashMap<>();
+        for (Clan.Hire h : clan.hires) staff.merge(h.role, 1, Integer::sum);
+        if (!staff.isEmpty()) {
+            StringBuilder sb = new StringBuilder("Staff: ");
+            boolean first = true;
+            for (Map.Entry<String, Integer> e : staff.entrySet()) {
+                if (!first) sb.append(", ");
+                sb.append(roleName(e.getKey())).append(e.getValue() > 1 ? " x" + e.getValue() : "");
+                first = false;
+            }
+            d.line(sb.toString());
+        }
+        if (king) {
+            int buttons = 0;
+            List<String> more = new ArrayList<>();
+            for (ClanNpcSettings.Role r : settings().roles().values()) {
+                if (hireProblem(clan, r.id()) != null) continue;
+                if (buttons < 5) {
+                    d.button("Hire a " + r.name() + " (" + r.hire() + ", " + r.wage() + "/week)", "kingdom clan npc hire " + r.id(), r.job());
+                    buttons++;
+                } else {
+                    more.add(r.name());
+                }
+            }
+            if (buttons == 0) d.line("§7Nobody to hire right now. Build more (Farm, Forge, Chapel...) or raise the tier for more slots.");
+            if (!more.isEmpty()) d.line("§7Also for hire: " + String.join(", ", more) + ".");
+        }
+        d.button("Kingdom chronicles", "kingdom clan chronicle", "Story chains for each theme you've unlocked.");
+        d.button("All NPCs and what they do", "kingdom clan npc", "");
+        d.button("Open the Blueprint book", "kingdom clan book", "");
+    }
+
+    // ------------------------------------------------------------ entities
+
+    private record Spot(String role, BlockPos pos) {}
+
+    /** Where each clan NPC should stand right now, by key "clanId/role/index". */
+    static Map<String, Spot> desired(Clan clan) {
+        Map<String, Spot> out = new LinkedHashMap<>();
+        if (!clan.hasHeart()) return out;
+        Clan.PlacedModule keep = clan.firstOf("keep");
+        if (keep != null) {
+            BlockPos p = mark(keep, STEWARD);
+            if (p != null) out.put(clan.id + "/" + STEWARD + "/0", new Spot(STEWARD, p));
+        }
+        Map<String, Integer> index = new HashMap<>();
+        for (Clan.Hire h : clan.hires) {
+            if (h.away() || !hasBuilding(clan, h.role)) continue;
+            ClanNpcSettings.Role r = settings().roles().get(h.role);
+            int i = index.merge(h.role, 1, Integer::sum) - 1;
+            List<Clan.PlacedModule> homes = new ArrayList<>();
+            for (Clan.PlacedModule m : clan.modules) if (m.module.equals(r.building())) homes.add(m);
+            if (homes.isEmpty()) continue;
+            Clan.PlacedModule home = homes.get(i % homes.size());
+            BlockPos p = mark(home, "worker");
+            if (p == null) continue;
+            int[] o = OFFSETS[(i / homes.size()) % OFFSETS.length];
+            out.put(clan.id + "/" + h.role + "/" + i, new Spot(h.role, p.offset(o[0], 0, o[1])));
+        }
+        return out;
+    }
+
+    /** World position of an NPC mark in a module, or the module's middle if it has none. */
+    @Nullable
+    static BlockPos mark(Clan.PlacedModule m, String name) {
+        ModuleDefinition def = Definitions.modules().get(m.module);
+        if (def == null) return null;
+        int[] at = def.level(m.level).npcs().get(name);
+        if (at == null) at = def.level(m.level).npcs().get("worker");
+        if (at == null) return KingdomStations.center(m);
+        return ModuleBlocks.toWorld(def, m.origin, m.rot, at[0], at[1], at[2]);
+    }
+
+    /** Spawns, moves and removes a clan's NPC entities to match its hires. Only touches loaded spots. */
+    public static void sync(MinecraftServer server, Clan clan) {
+        sync(server, clan, false);
+    }
+
+    /** @param anyLoaded also spawn in loaded chunks that aren't ticking (the self test's far-away kingdom) */
+    static void sync(MinecraftServer server, Clan clan, boolean anyLoaded) {
+        if (ModuleBuilder.busy()) return;
+        ServerLevel level = server.overworld();
+        if (!level.dimension().location().toString().equals(clan.heartDim)) return;
+        Map<String, Spot> want = desired(clan);
+        String prefix = clan.id + "/";
+        for (Iterator<Map.Entry<String, UUID>> it = SPAWNED.entrySet().iterator(); it.hasNext(); ) {
+            Map.Entry<String, UUID> e = it.next();
+            if (!e.getKey().startsWith(prefix) || want.containsKey(e.getKey())) continue;
+            Entity ent = level.getEntity(e.getValue());
+            if (ent != null) ent.discard();
+            it.remove();
+        }
+        for (Map.Entry<String, Spot> w : want.entrySet()) {
+            BlockPos p = w.getValue().pos();
+            UUID id = SPAWNED.get(w.getKey());
+            Entity ent = id == null ? null : level.getEntity(id);
+            if (ent != null && ent.isAlive()) {
+                if (ent.blockPosition().distSqr(p) > 2) ent.teleportTo(p.getX() + 0.5, p.getY(), p.getZ() + 0.5);
+                continue;
+            }
+            if (anyLoaded ? !level.isLoaded(p) : !level.isPositionEntityTicking(p)) continue;
+            NpcEntity npc = spawn(level, w.getKey(), w.getValue());
+            if (npc != null) SPAWNED.put(w.getKey(), npc.getUUID());
+        }
+    }
+
+    @Nullable
+    private static NpcEntity spawn(ServerLevel level, String key, Spot spot) {
+        ClanNpcSettings.Role role = settings().roles().get(spot.role());
+        if (role == null) return null;
+        NpcEntity npc = ModEntities.NPC.get().create(level);
+        if (npc == null) return null;
+        npc.moveTo(spot.pos().getX() + 0.5, spot.pos().getY(), spot.pos().getZ() + 0.5, level.random.nextFloat() * 360f, 0);
+        npc.setCustomName(Component.literal(role.name()).withStyle(ChatFormatting.AQUA));
+        npc.setCustomNameVisible(true);
+        npc.setSkin(role.skin());
+        var hand = BuiltInRegistries.ITEM.get(ResourceLocation.parse(role.hand()));
+        npc.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(hand));
+        for (EquipmentSlot slot : EquipmentSlot.values()) npc.setDropChance(slot, 0f);
+        npc.setInvulnerable(true);
+        npc.setSilent(true);
+        npc.getPersistentData().putString(TAG, key);
+        level.addFreshEntity(npc);
+        return npc;
+    }
+
+    /** Keeps one entity per NPC: drops copies and NPCs no longer hired as they load. */
+    public static void onEntityJoin(EntityJoinLevelEvent event) {
+        if (event.getLevel().isClientSide() || !(event.getLevel() instanceof ServerLevel level)) return;
+        String key = event.getEntity().getPersistentData().getString(TAG);
+        if (key.isEmpty()) return;
+        Clan clan = KingdomData.get(level.getServer()).clans().get(key.split("/")[0]);
+        if (clan == null || !desired(clan).containsKey(key)) {
+            event.setCanceled(true);
+            return;
+        }
+        UUID have = SPAWNED.get(key);
+        if (have != null && !have.equals(event.getEntity().getUUID())) {
+            Entity other = level.getEntity(have);
+            if (other != null && other.isAlive()) {
+                event.setCanceled(true);
+                return;
+            }
+        }
+        SPAWNED.put(key, event.getEntity().getUUID());
+    }
+
+    /** How many clan NPC entities stand near a spot (for the self test). */
+    static int entitiesNear(ServerLevel level, BlockPos pos, String clanId) {
+        return level.getEntities((Entity) null, new net.minecraft.world.phys.AABB(pos).inflate(64),
+                e -> e.getPersistentData().getString(TAG).startsWith(clanId + "/")).size();
+    }
+
+    /** The live NPC entities of one role in a clan (loaded ones only). */
+    static List<Entity> entities(ServerLevel level, Clan clan, String roleId) {
+        List<Entity> out = new ArrayList<>();
+        String prefix = clan.id + "/" + roleId + "/";
+        for (Map.Entry<String, UUID> e : SPAWNED.entrySet()) {
+            if (!e.getKey().startsWith(prefix)) continue;
+            Entity ent = level.getEntity(e.getValue());
+            if (ent != null && ent.isAlive()) out.add(ent);
+        }
+        return out;
+    }
+
+    /** Removes every NPC entity of a clan (self test clean-up). */
+    static void removeAll(MinecraftServer server, String clanId) {
+        for (Iterator<Map.Entry<String, UUID>> it = SPAWNED.entrySet().iterator(); it.hasNext(); ) {
+            Map.Entry<String, UUID> e = it.next();
+            if (!e.getKey().startsWith(clanId + "/")) continue;
+            Entity ent = server.overworld().getEntity(e.getValue());
+            if (ent != null) ent.discard();
+            it.remove();
+        }
+    }
+
+    public static void reset() {
+        SPAWNED.clear();
+        BLESSED.clear();
+    }
+}

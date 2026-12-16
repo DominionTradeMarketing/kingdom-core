@@ -33,6 +33,11 @@ public final class KingdomData extends SavedData {
     private final Map<String, GlobalPos> gates = new HashMap<>();
     /** NPC role id to where that NPC stands, for the HUD's "go here" arrow. */
     private final Map<String, GlobalPos> npcs = new HashMap<>();
+    /** NPC role id to the one NPC that plays it. Any other NPC with that role is a leftover copy and is removed. */
+    private final Map<String, UUID> npcIds = new HashMap<>();
+    /** Corner of the main town in the overworld (template y 0), or null before it's placed. */
+    @Nullable
+    private BlockPos townOrigin;
     /** Clan id (lower case name) to clan. */
     private final Map<String, Clan> clans = new LinkedHashMap<>();
     /** Protected zones nobody can build in or claim: "town" plus any an admin adds. */
@@ -53,6 +58,20 @@ public final class KingdomData extends SavedData {
 
     public Map<String, GlobalPos> npcs() {
         return npcs;
+    }
+
+    @Nullable
+    public BlockPos townOrigin() {
+        return townOrigin;
+    }
+
+    public void setTownOrigin(BlockPos origin) {
+        townOrigin = origin;
+        setDirty();
+    }
+
+    public Map<String, UUID> npcIds() {
+        return npcIds;
     }
 
     public Map<String, Clan> clans() {
@@ -83,6 +102,10 @@ public final class KingdomData extends SavedData {
         tag.put("players", p);
         tag.put("gates", writePlaces(gates));
         tag.put("npcs", writePlaces(npcs));
+        CompoundTag ids = new CompoundTag();
+        npcIds.forEach((role, id) -> ids.putUUID(role, id));
+        tag.put("npc_ids", ids);
+        if (townOrigin != null) tag.putIntArray("town_origin", new int[] {townOrigin.getX(), townOrigin.getY(), townOrigin.getZ()});
         CompoundTag c = new CompoundTag();
         clans.forEach((id, clan) -> c.put(id, clan.save()));
         tag.put("clans", c);
@@ -111,6 +134,12 @@ public final class KingdomData extends SavedData {
         }
         readPlaces(tag.getCompound("gates"), data.gates);
         readPlaces(tag.getCompound("npcs"), data.npcs);
+        CompoundTag ids = tag.getCompound("npc_ids");
+        for (String role : ids.getAllKeys()) {
+            if (ids.hasUUID(role)) data.npcIds.put(role, ids.getUUID(role));
+        }
+        int[] to = tag.getIntArray("town_origin");
+        if (to.length == 3) data.townOrigin = new BlockPos(to[0], to[1], to[2]);
         CompoundTag c = tag.getCompound("clans");
         for (String id : c.getAllKeys()) {
             try {

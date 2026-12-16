@@ -50,7 +50,9 @@ public final class Production {
             }
             double hours = Math.min(p.maxHours(), (now - m.lastProduced) / 3_600_000.0);
             m.lastProduced = now;
-            for (int n : ProductionSettings.produce(rates, hours, bonus, m.carry, clan.stock, cap).values()) total += n;
+            // a working Farmer, Forester, Miner or Beastkeeper doubles their building's output
+            double b = (1 + bonus) * ClanNpcs.boost(clan, m.module) - 1;
+            for (int n : ProductionSettings.produce(rates, hours, b, m.carry, clan.stock, cap).values()) total += n;
         }
         return total;
     }
@@ -64,8 +66,8 @@ public final class Production {
     /** What a module makes per hour right now (with the pylon bonus), for the Blueprint book. */
     public static Map<String, Double> perHour(Clan clan, Clan.PlacedModule m) {
         Map<String, Double> out = new LinkedHashMap<>();
-        double bonus = Definitions.production().bonus(pylons(clan));
-        Definitions.production().rates(m.module, m.level).forEach((k, v) -> out.put(k, v * (1 + bonus)));
+        double mult = (1 + Definitions.production().bonus(pylons(clan))) * ClanNpcs.boost(clan, m.module);
+        Definitions.production().rates(m.module, m.level).forEach((k, v) -> out.put(k, v * mult));
         return out;
     }
 

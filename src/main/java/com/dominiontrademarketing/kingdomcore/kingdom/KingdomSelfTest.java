@@ -220,6 +220,10 @@ public final class KingdomSelfTest {
 
             // crafting stations, wards, runes and production
             craftCheck(server, king, clan, bad, notes, baseX, baseZ);
+            // clan NPCs: hiring, wages, perks, expeditions, training and their entities
+            npcCheck(server, king, clan, bad, notes);
+            // monster raids and theme chronicles
+            raidCheck(server, clan, bad, notes);
 
             // the book builds
             String book = KingdomBook.json(king, clan, "build").toString();
@@ -229,6 +233,7 @@ public final class KingdomSelfTest {
             KingdomCore.LOGGER.error("Kingdom build check threw", e);
             bad.add("threw " + e);
         } finally {
+            ClanNpcs.removeAll(server, clan.id);
             data.clans().remove(clan.id);
             data.player(king.getUUID()).bossClears.clear();
         }
@@ -353,5 +358,257 @@ public final class KingdomSelfTest {
             notes.add("produced=" + madeItems);
         }
         king.getInventory().clearContent();
+    }
+
+    /** Every clan NPC role points at real buildings, items, bosses and loot. */
+    public static String npcDataCheck() {
+        List<String> bad = new ArrayList<>();
+        var s = Definitions.clanNpcs();
+        if (!s.roles().containsKey(ClanNpcs.STEWARD)) bad.add("no steward");
+        for (var r : s.roles().values()) {
+            if (!Definitions.modules().containsKey(r.building())) bad.add(r.id() + " building " + r.building());
+            if (ModuleBlocks.itemOf(r.hand()) == null) bad.add(r.id() + " hand " + r.hand());
+            if (!r.boosts().isEmpty() && Definitions.production().rates(r.boosts(), 1).isEmpty()) bad.add(r.id() + " boosts " + r.boosts());
+        }
+        for (String item : s.merchantPrices().keySet()) if (ModuleBlocks.itemOf(item) == null) bad.add("merchant buys " + item);
+        for (var e : s.expeditions()) {
+            if (Definitions.dungeon(e.boss()) == null) bad.add("expedition boss " + e.boss());
+            for (String item : e.loot().keySet()) if (ModuleBlocks.itemOf(item) == null) bad.add("expedition loot " + item);
+        }
+        var keep = Definitions.modules().get("keep");
+        if (keep == null || keep.level(1).npcs().get("steward") == null) bad.add("keep has no steward mark");
+        boolean ok = bad.isEmpty() && s.roles().size() >= 10 && !s.expeditions().isEmpty();
+        return (ok ? "OK" : "FAIL " + bad.subList(0, Math.min(20, bad.size()))) + " roles=" + s.roles().size() + " expeditions=" + s.expeditions().size();
+    }
+
+    private static void npcCheck(MinecraftServer server, FakePlayer king, Clan clan, List<String> bad, List<String> notes) {
+        ServerLevel level = server.overworld();
+        KingdomData data = KingdomData.get(server);
+        int tier = clan.tier;
+        clan.tier = 5;
+        clan.bank = 100_000;
+        clan.hires.clear();
+        clan.unpaid = false;
+        long now = System.currentTimeMillis();
+
+        // hiring
+        if (ClanNpcs.hire(server, clan, ClanNpcs.STEWARD) == null) bad.add("steward hired as a paid NPC");
+        String p = ClanNpcs.hire(server, clan, "farmer");
+        if (p != null) bad.add("hire farmer: " + p);
+        if (clan.bank != 100_000 - Definitions.clanNpcs().roles().get("farmer").hire()) bad.add("farmer hire cost bank=" + clan.bank);
+        if (ClanNpcs.hire(server, clan, "farmer") == null) bad.add("second farmer allowed");
+        if (ClanNpcs.hire(server, clan, "priest") == null) bad.add("priest hired without a chapel");
+
+        // a working Farmer doubles the farm
+        Clan.PlacedModule farm = clan.firstOf("farm");
+        if (farm != null) {
+            clan.stock.remove("minecraft:wheat");
+            farm.lastProduced = now - 2 * 3_600_000L;
+            Production.run(clan, now);
+            int wheat = clan.stock.getOrDefault("minecraft:wheat", 0);
+            double expect = Definitions.production().rates("farm", farm.level).getOrDefault("minecraft:wheat", 0.0) * 2
+                    * (1 + Definitions.production().bonus(Production.pylons(clan))) * 2;
+            int want = Math.min((int) Math.floor(expect), Definitions.production().cap(clan.levelOf("storehouse")));
+            if (wheat != want) bad.add("farm with farmer made " + wheat + " wheat, expected " + want);
+        } else {
+            bad.add("no farm for the farmer");
+        }
+
+        // wages: paid, paused in a quiet week, unpaid stops work, paid back later
+        long week = com.dominiontrademarketing.kingdomcore.rules.ClanNpcSettings.weekOf(now);
+        long wages = ClanNpcs.wages(clan);
+        clan.bank = 1000;
+        clan.lastWageWeek = week - 1;
+        clan.activeWeek = true;
+        ClanNpcs.wagesFor(server, clan, now);
+        if (clan.bank != 1000 - wages || clan.unpaid || wages <= 0) bad.add("wage day bank=" + clan.bank + " wages=" + wages);
+        clan.lastWageWeek = week - 1;
+        clan.activeWeek = false;
+        ClanNpcs.wagesFor(server, clan, now);
+        if (clan.bank != 1000 - wages) bad.add("wages taken in a quiet week");
+        clan.bank = 1;
+        clan.lastWageWeek = week - 1;
+        clan.activeWeek = true;
+        ClanNpcs.wagesFor(server, clan, now);
+        if (!clan.unpaid || ClanNpcs.boost(clan, "farm") != 1.0) bad.add("unpaid farmer still working");
+        clan.bank = 1000;
+        ClanNpcs.wagesFor(server, clan, now);
+        if (clan.unpaid || clan.bank != 1000 - wages) bad.add("back pay bank=" + clan.bank);
+
+        // the Alchemist brews one extra
+        clan.bank = 100_000;
+        if ((p = ClanNpcs.hire(server, clan, "alchemist")) != null) bad.add("hire alchemist: " + p);
+        Clan.PlacedModule apothecary = clan.firstOf("apothecary");
+        if (apothecary != null) {
+            BlockPos at = KingdomStations.center(apothecary);
+            king.setPos(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+            king.getInventory().clearContent();
+            king.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GLASS_BOTTLE, 16));
+            king.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SPIDER_EYE, 16));
+            clan.stock.put("twilightforest:liveroot", 10);
+            var made = KingdomStations.craft(king, apothecary.uid, "poison_ward", 1);
+            int wards = Kingdoms.carried(king).getOrDefault("kingdom_core:poison_ward", 0);
+            int base = Definitions.recipes().get("poison_ward").count();
+            if (wards != base + 1) bad.add("alchemist brew: " + made.getString() + " carried=" + wards);
+            king.getInventory().clearContent();
+        }
+
+        // a Guard's expedition brings loot back
+        if ((p = ClanNpcs.hire(server, clan, "guard")) != null) bad.add("hire guard: " + p);
+        clan.stock.remove("twilightforest:naga_scale");
+        if ((p = ClanNpcs.expedition(server, clan, "naga", now)) != null) bad.add("expedition: " + p);
+        if (ClanNpcs.expedition(server, clan, "snow_queen", now) == null) bad.add("expedition to an unbeaten boss allowed");
+        ClanNpcs.returns(server, clan, now + 1000);
+        if (clan.stock.containsKey("twilightforest:naga_scale")) bad.add("guard came back early");
+        ClanNpcs.returns(server, clan, now + 24 * 3_600_000L);
+        int scales = clan.stock.getOrDefault("twilightforest:naga_scale", 0);
+        if (scales != Definitions.clanNpcs().expedition("naga").loot().getOrDefault("twilightforest:naga_scale", 0)) bad.add("expedition loot scales=" + scales);
+
+        // companion training at the Barracks
+        Clan.PlacedModule barracks = clan.firstOf("barracks");
+        String companion = Definitions.companions().keySet().stream().findFirst().orElse(null);
+        if (barracks != null && companion != null) {
+            var rec = data.player(king.getUUID());
+            rec.companions.add(companion);
+            rec.coins = 10_000;
+            BlockPos at = KingdomStations.center(barracks);
+            king.setPos(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+            var msg = ClanNpcs.train(king, companion);
+            if (rec.training.isEmpty()) bad.add("training didn't start: " + msg.getString());
+            ClanNpcs.finishTraining(king, now + 24 * 3_600_000L);
+            if (rec.companionLevel(companion) != 2) bad.add("training level=" + rec.companionLevel(companion));
+            rec.companions.remove(companion);
+            rec.companionLevels.clear();
+            rec.coins = 0;
+        } else {
+            notes.add("training skipped (barracks=" + (barracks != null) + " companion=" + companion + ")");
+        }
+
+        // entities stand in their buildings and leave when let go
+        ClanNpcs.sync(server, clan, true);
+        BlockPos keepAt = clan.firstOf("keep") == null ? clan.heart : KingdomStations.center(clan.firstOf("keep"));
+        int standing = ClanNpcs.entitiesNear(level, keepAt, clan.id);
+        // steward, farmer, alchemist and the guard (back home)
+        if (standing < 4) bad.add("clan NPC entities=" + standing + " expected 4");
+        clan.hires.removeIf(h -> h.role.equals("farmer"));
+        ClanNpcs.sync(server, clan, true);
+        int after = ClanNpcs.entitiesNear(level, keepAt, clan.id);
+        if (after != standing - 1) bad.add("farmer entity not removed: " + standing + " -> " + after);
+        notes.add("npcs=" + standing);
+        clan.tier = tier;
+    }
+
+    /** Every raider is a real mob, every theme has raiders and a chronicle, and chronicle steps point at real things. */
+    public static String raidDataCheck() {
+        List<String> bad = new ArrayList<>();
+        var s = Definitions.raids();
+        for (String theme : Definitions.themes().keySet()) {
+            var r = s.raiders().get(theme);
+            if (r == null) { bad.add("no raiders for " + theme); continue; }
+            for (String id : r.wave().keySet()) if (net.minecraft.world.entity.EntityType.byString(id).isEmpty()) bad.add(theme + " raider " + id);
+            if (!r.captain().isEmpty() && net.minecraft.world.entity.EntityType.byString(r.captain()).isEmpty()) bad.add(theme + " captain " + r.captain());
+            for (String item : r.loot().keySet()) if (ModuleBlocks.itemOf(item) == null) bad.add(theme + " loot " + item);
+            if (!r.captainHand().isEmpty() && ModuleBlocks.itemOf(r.captainHand()) == null) bad.add(theme + " captain hand " + r.captainHand());
+            if (!s.guardians().containsKey(theme)) bad.add("no guardian name for " + theme);
+            var c = Definitions.chronicles().get(theme);
+            if (c == null) { bad.add("no chronicle for " + theme); continue; }
+            for (var step : c.steps()) {
+                switch (step.type()) {
+                    case BUILD -> {
+                        var def = Definitions.modules().get(step.target());
+                        if (def == null) bad.add(theme + " chronicle builds " + step.target());
+                        else if (!def.themeOnly().isEmpty() && !def.themeOnly().equals(theme)) bad.add(theme + " chronicle needs " + step.target() + " which is " + def.themeOnly() + " only");
+                    }
+                    case STOCK -> { if (ModuleBlocks.itemOf(step.target()) == null) bad.add(theme + " chronicle stock " + step.target()); }
+                    default -> { }
+                }
+                for (String item : step.stock().keySet()) if (ModuleBlocks.itemOf(item) == null) bad.add(theme + " chronicle reward " + item);
+            }
+        }
+        boolean ok = bad.isEmpty() && !s.raiders().isEmpty();
+        return (ok ? "OK" : "FAIL " + bad.subList(0, Math.min(20, bad.size()))) + " raiders=" + s.raiders().size() + " chronicles=" + Definitions.chronicles().size();
+    }
+
+    private static void raidCheck(MinecraftServer server, Clan clan, List<String> bad, List<String> notes) {
+        ServerLevel level = server.overworld();
+        int tier = clan.tier;
+        clan.tier = 3;
+        clan.raidsWon = 0;
+        clan.raidsLost = 0;
+        try {
+            // a raid won: every wave beaten, with a Statue woken as a guardian
+            long bank = clan.bank;
+            Clan.PlacedModule statue = new Clan.PlacedModule(9999, "statue", "dwarven", 1, clan.heart.offset(-6, -1, 4), 0, 0);
+            clan.modules.add(statue);
+            String p = Raids.start(server, clan, true);
+            if (p != null) { bad.add("raid start: " + p); return; }
+            long t = server.getTickCount();
+            int firstWave = -1;
+            int waves = 0;
+            for (int i = 0; i < 40 && Raids.active(clan.id) != null; i++) {
+                Raids.Raid r = Raids.active(clan.id);
+                if (r.nextWaveAt > t) t = r.nextWaveAt;
+                t = (t + 9) / 10 * 10;
+                Raids.step(server, r, t);
+                if (Raids.active(clan.id) == null) break;
+                if (i == 0) {
+                    if (r.guardians.size() != 1) bad.add("statue guardian not woken: " + r.guardians.size());
+                    for (java.util.UUID g : r.guardians) {
+                        if (!(level.getEntity(g) instanceof KingdomGuardian kg) || !kg.theme().equals("dwarven")) bad.add("guardian theme");
+                    }
+                }
+                if (firstWave < 0 && r.wave == 1) firstWave = r.waveSize;
+                waves = r.wave;
+                for (java.util.UUID id : List.copyOf(r.alive)) {
+                    var e = level.getEntity(id);
+                    if (e != null) {
+                        if (!e.getPersistentData().getString(Raids.TAG).equals(clan.id)) bad.add("raider not tagged");
+                        e.kill();
+                    }
+                }
+                t += 10;
+            }
+            clan.modules.remove(statue);
+            if (firstWave <= 0) bad.add("no raiders spawned in wave 1");
+            if (Raids.active(clan.id) != null) bad.add("raid didn't end after every wave was beaten (wave " + waves + ")");
+            if (clan.raidsWon != 1) bad.add("raid win not counted: won=" + clan.raidsWon + " lost=" + clan.raidsLost);
+            if (clan.bank != bank + Definitions.raids().winCoins(3)) bad.add("raid win coins bank=" + clan.bank + " was " + bank);
+            notes.add("raid waves=" + waves + " firstWave=" + firstWave);
+
+            // a raid lost: time runs out, the raiders take a share of the stock and leave
+            clan.stock.put("minecraft:iron_ingot", 100);
+            Raids.start(server, clan, true);
+            Raids.Raid r = Raids.active(clan.id);
+            if (r != null) {
+                t = (server.getTickCount() + 9) / 10 * 10 + 1000;
+                Raids.step(server, r, t);
+                java.util.List<java.util.UUID> left = List.copyOf(r.alive);
+                r.deadline = t + 10;
+                Raids.step(server, r, t + 10);
+                if (Raids.active(clan.id) != null) bad.add("raid didn't end at the time limit");
+                int iron = clan.stock.getOrDefault("minecraft:iron_ingot", 0);
+                if (iron != 100 - (int) Math.floor(100 * Definitions.raids().lossShare())) bad.add("raid loss iron=" + iron);
+                for (java.util.UUID id : left) {
+                    var e = level.getEntity(id);
+                    if (e != null && e.isAlive()) bad.add("raider left behind after the raid");
+                }
+                if (clan.raidsLost != 1) bad.add("raid loss not counted");
+            }
+
+            // theme chronicles: hand in stock, count raids, refuse what isn't done
+            clan.themes.add("stone");
+            clan.chronicles.put("stone", 1);
+            clan.stock.put("minecraft:wheat", 100);
+            long before = clan.bank;
+            String c1 = Chronicles.complete(server, clan, "stone");
+            if (c1 != null || clan.stock.getOrDefault("minecraft:wheat", 0) != 36 || clan.bank != before + 150
+                    || clan.chronicles.getOrDefault("stone", 0) != 2) bad.add("chronicle stock step: " + c1 + " wheat=" + clan.stock.get("minecraft:wheat"));
+            String c2 = Chronicles.complete(server, clan, "stone");
+            if (c2 != null || clan.chronicles.getOrDefault("stone", 0) != 3) bad.add("chronicle raid step: " + c2);
+            if (Chronicles.complete(server, clan, "stone") == null) bad.add("chronicle step done without the Jousting Lists");
+        } finally {
+            Raids.reset();
+            clan.tier = tier;
+        }
     }
 }

@@ -48,6 +48,26 @@ public final class TownCheck {
         Map<String, Integer> cosmetic = new TreeMap<>();
         int total = 0;
         List<Object[]> placed = new ArrayList<>();
+        if (place) {
+            // The world is new each run: high land (Tectonic peaks) can reach into the box. Empty it first so the
+            // result doesn't depend on the seed.
+            BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+            var air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+            int cleared = 0;
+            for (int x = 0; x < meta.sizeX(); x++) {
+                for (int z = 0; z < meta.sizeZ(); z++) {
+                    int top = Math.min(level.getMaxBuildHeight() - 1, origin.getY() + meta.height() + 8);
+                    for (int y = origin.getY(); y <= top; y++) {
+                        m.set(origin.getX() + x, y, origin.getZ() + z);
+                        if (!level.getBlockState(m).isAir()) {
+                            level.setBlock(m, air, net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+                            cleared++;
+                        }
+                    }
+                }
+            }
+            KingdomCore.LOGGER.info("TOWN_CHECK cleared {} world blocks from the test box first", cleared);
+        }
         for (TownBuilder.Tile t : meta.tiles()) {
             CompoundTag nbt;
             ResourceLocation id = ResourceLocation.fromNamespaceAndPath(TownBuilder.NAMESPACE, "structure/town/" + t.name() + ".nbt");
@@ -145,7 +165,9 @@ public final class TownCheck {
                 n++;
                 if (Math.abs(top - ground) > 3) {
                     bad++;
-                    if (example.isEmpty()) example = " e.g. " + x + "," + z + " top=" + top + " ground=" + ground;
+                    if (example.isEmpty()) example = " e.g. " + x + "," + z + " top=" + top + " ground=" + ground
+                            + " block=" + level.getBlockState(new BlockPos(x, top, z)).getBlock().getDescriptionId()
+                            + " under=" + level.getBlockState(new BlockPos(x, top - 1, z)).getBlock().getDescriptionId();
                 }
             }
         }

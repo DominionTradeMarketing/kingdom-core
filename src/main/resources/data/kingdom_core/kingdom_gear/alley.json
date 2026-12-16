@@ -1,0 +1,29 @@
+{
+  "_comment": "Draft numbers. Item stats are read when the game starts; set_bonus.amount also reloads with /reload. damage and speed are what the tooltip shows.",
+  "name": "Alley",
+  "class": "assassin",
+  "tier": 1,
+  "armor": {
+    "helmet": 2,
+    "chestplate": 4,
+    "leggings": 3,
+    "boots": 2,
+    "toughness": 0,
+    "durability": 12,
+    "enchantability": 12,
+    "sound": "leather",
+    "repair": "minecraft:leather"
+  },
+  "weapon": {
+    "id": "alley_knife",
+    "type": "dagger",
+    "damage": 4,
+    "speed": 2.4,
+    "durability": 400
+  },
+  "set_bonus": {
+    "type": "speed",
+    "amount": 0.05,
+    "text": "5% faster movement"
+  }
+}

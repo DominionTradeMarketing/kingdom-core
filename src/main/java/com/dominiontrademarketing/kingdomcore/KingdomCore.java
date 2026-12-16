@@ -72,6 +72,7 @@ public class KingdomCore {
         ModBosses.register(modEventBus);
         ModEffects.register(modEventBus);
         ModItems.register(modEventBus);
+        com.dominiontrademarketing.kingdomcore.gear.Gear.register(modEventBus);
         KingdomItems.register(modEventBus);
         SkillRegistry.init();
         modEventBus.addListener(KingdomPayloads::register);
@@ -88,6 +89,7 @@ public class KingdomCore {
         bus.addListener(NpcManager::onInteract);
         bus.addListener(NpcManager::onLightning);
         bus.addListener(NpcManager::onEntityJoin);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownLabels::onLogin);
         bus.addListener(QuestManager::onLivingDeath);
         bus.addListener(Coins::onLivingDeath);
         bus.addListener(Passives::onIncomingDamage);
@@ -126,6 +128,9 @@ public class KingdomCore {
         bus.addListener(KingdomEvents::onFinalizeSpawn);
         bus.addListener(KingdomStations::onRightClickBlock);
         bus.addListener(KingdomStations::onEffectApplicable);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.kingdom.ClanNpcs::onInteract);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.kingdom.ClanNpcs::onEntityJoin);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.kingdom.Raids::onEntityJoin);
         bus.addListener(KingdomCore::onLogout);
         bus.addListener(KingdomCore::onServerTick);
         bus.addListener(KingdomCore::onServerStopped);
@@ -147,6 +152,8 @@ public class KingdomCore {
         ModuleBuilder.tick(event.getServer());
         Blueprints.tick(event.getServer());
         Production.tick(event.getServer());
+        com.dominiontrademarketing.kingdomcore.kingdom.ClanNpcs.tick(event.getServer());
+        com.dominiontrademarketing.kingdomcore.kingdom.Raids.tick(event.getServer());
         Land.tick(event.getServer());
         ClientSync.tick(event.getServer());
         EnemySpawns.tick(event.getServer());
@@ -176,6 +183,8 @@ public class KingdomCore {
         ModuleBuilder.reset();
         Land.reset();
         Clans.reset();
+        com.dominiontrademarketing.kingdomcore.kingdom.ClanNpcs.reset();
+        com.dominiontrademarketing.kingdomcore.kingdom.Raids.reset();
         PartyManager.reset();
         Abilities.reset();
         Abilities.Timers.reset();

@@ -1,0 +1,119 @@
+{
+  "_comment": "PvE monster raids on clan kingdoms. Nothing is destroyed: raiders can't break blocks and explosions don't hurt kingdom land. Win = every wave beaten before time runs out. Lose = time runs out or a raider reaches the Kingdom Heart; the raiders carry off a share of the clan stock. All Draft numbers. Each Statue in the kingdom wakes as a guardian of its theme while a raid is on (max_guardians).",
+  "per_week": 2,
+  "min_online": 2,
+  "min_tier": 1,
+  "warning_seconds": 120,
+  "time_limit_minutes": 10,
+  "wave_gap_seconds": 15,
+  "heart_reach": 3,
+  "loss_share": 0.1,
+  "guard_damage": 4,
+  "guard_range": 32,
+  "guard_interval_ticks": 30,
+  "win_coins": [
+    0,
+    150,
+    250,
+    400,
+    600,
+    800
+  ],
+  "waves": [
+    0,
+    2,
+    2,
+    3,
+    3,
+    4
+  ],
+  "scale_per_tier": 0.5,
+  "raiders": {
+    "stone": {
+      "name": "Bandit Lords",
+      "wave": {
+        "minecraft:vindicator": 2,
+        "minecraft:pillager": 3
+      },
+      "captain": "kingdom_core:duskblade",
+      "loot": {
+        "minecraft:emerald": 6,
+        "minecraft:iron_ingot": 8
+      },
+      "captain_name": "Bandit Warlord",
+      "captain_hand": "minecraft:iron_axe",
+      "captain_health": 2
+    },
+    "dread": {
+      "name": "Restless Dead",
+      "wave": {
+        "minecraft:zombie": 4,
+        "minecraft:skeleton": 2,
+        "kingdom_core:bloodthrall": 1
+      },
+      "captain": "minecraft:wither_skeleton",
+      "loot": {
+        "minecraft:bone": 16,
+        "kingdom_core:tainted_blood": 2
+      },
+      "captain_name": "Dread Reaver",
+      "captain_hand": "minecraft:netherite_hoe",
+      "captain_health": 3
+    },
+    "sylvan": {
+      "name": "Wild Hunt",
+      "wave": {
+        "kingdom_core:greenwood_archer": 2,
+        "kingdom_core:greenwood_warden": 1,
+        "kingdom_core:werewolf": 1
+      },
+      "captain": "kingdom_core:mossback_troll",
+      "loot": {
+        "kingdom_core:warden_bark": 2,
+        "kingdom_core:elven_fletching": 4
+      },
+      "captain_name": "Mossback Elder",
+      "captain_health": 2
+    },
+    "dwarven": {
+      "name": "Deep Horde",
+      "wave": {
+        "minecraft:husk": 3,
+        "kingdom_core:shale_slime": 2,
+        "minecraft:cave_spider": 2
+      },
+      "captain": "kingdom_core:mossback_troll",
+      "loot": {
+        "minecraft:iron_ingot": 12,
+        "minecraft:gold_ingot": 4
+      },
+      "captain_name": "Deep Troll",
+      "captain_health": 2
+    },
+    "arcane": {
+      "name": "Rogue Conjurers",
+      "wave": {
+        "minecraft:witch": 1,
+        "minecraft:stray": 2,
+        "kingdom_core:gloom_slime": 2,
+        "minecraft:vindicator": 1
+      },
+      "captain": "minecraft:evoker",
+      "loot": {
+        "minecraft:lapis_lazuli": 16,
+        "minecraft:amethyst_shard": 8
+      },
+      "captain_name": "Archconjurer",
+      "captain_health": 2
+    }
+  },
+  "guardian_health": 100,
+  "max_guardians": 4,
+  "guardians": {
+    "stone": "Stone Guardian",
+    "dread": "Bone Colossus",
+    "sylvan": "Treant Warden",
+    "dwarven": "Forge Golem",
+    "arcane": "Crystal Sentinel"
+  }
+}

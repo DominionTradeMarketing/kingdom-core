@@ -2,7 +2,7 @@
  "name": "Stone Castle",
  "order": 0,
  "roof": "gable",
- "about": "Classic medieval, matches the town.",
+ "about": "Classic grey castle with slate spires and blue and gold banners, like the town.",
  "icon": "minecraft:stone_bricks",
  "roles": {
   "AIR": "minecraft:air",
@@ -13,7 +13,7 @@
   "FOUNDATION": "minecraft:cobblestone",
   "FLOOR": "minecraft:spruce_planks",
   "WALL": "minecraft:stone_bricks",
-  "WALL2": "minecraft:calcite",
+  "WALL2": "minecraft:mossy_stone_bricks",
   "BEAM": "minecraft:dark_oak_log",
   "TRIM": "minecraft:polished_andesite",
   "TRIM_STAIRS": "minecraft:stone_brick_stairs",

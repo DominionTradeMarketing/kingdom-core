@@ -158,6 +158,10 @@ public final class SmokeTest {
                 .filter(t -> net.minecraft.world.entity.EntityType.byString(t).isEmpty()).distinct().toList();
         KingdomCore.LOGGER.info("{}town mobs={} unknown types={}", RESULT_PREFIX, townMeta == null ? 0 : townMeta.mobs().size(), badMobs);
         check(failures, "town townsfolk and animals", townMeta != null && townMeta.mobs().size() > 40 && badMobs.isEmpty());
+        // no mobs during the town checks: hostiles (a Gloom Slime eats lanterns) would change blocks mid-check
+        boolean spawning = server.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING);
+        server.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING).set(false, server);
+        clearHostiles(server);
         String full;
         try {
             full = com.dominiontrademarketing.kingdomcore.town.TownCheck.run(server, new net.minecraft.core.BlockPos(-300_000, 230, -300_000));
@@ -176,15 +180,41 @@ public final class SmokeTest {
             int gy = com.dominiontrademarketing.kingdomcore.town.TownBuilder.groundFor(lvl, m, cx, cz);
             var o = new net.minecraft.core.BlockPos(cx - m.sizeX() / 2, gy - m.groundY(), cz - m.sizeZ() / 2);
             com.dominiontrademarketing.kingdomcore.town.TownBuilder.buildNow(lvl, m, o);
+            clearHostiles(server);
             String placed = com.dominiontrademarketing.kingdomcore.town.TownCheck.check(server, o, false);
             String edges = com.dominiontrademarketing.kingdomcore.town.TownCheck.edges(lvl, m, o);
             int items = com.dominiontrademarketing.kingdomcore.town.TownBuilder.itemsAround(lvl, m, o);
-            real = (placed.startsWith("OK") && edges.startsWith("OK") && items == 0 ? "OK" : "FAIL")
-                    + " ground=" + gy + " town=[" + placed + "] edges=[" + edges + "] droppedItems=" + items;
+            if (items > 0) {
+                var box = new net.minecraft.world.phys.AABB(o).inflate(400);
+                java.util.Map<String, Integer> kinds = new java.util.TreeMap<>();
+                for (var it : lvl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, box)) {
+                    kinds.merge(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(it.getItem().getItem()).getPath()
+                            + "@" + it.blockPosition().subtract(o).toShortString(), 1, Integer::sum);
+                }
+                KingdomCore.LOGGER.info("{}dropped items near the real-terrain town: {}", RESULT_PREFIX, kinds);
+            }
+            // building names floating over the town, and each town NPC exactly once even after re-placing them
+            var area = new net.minecraft.world.phys.AABB(o).inflate(m.sizeX() + 40, 400, m.sizeZ() + 40);
+            int labels = lvl.getEntities((net.minecraft.world.entity.Entity) null, area,
+                    e -> e.getTags().contains(com.dominiontrademarketing.kingdomcore.town.TownLabels.TAG)).size();
+            com.dominiontrademarketing.kingdomcore.town.TownNpcSpots.placeMissing(server);
+            com.dominiontrademarketing.kingdomcore.npc.NpcManager.spawn(lvl, o.getX() + 0.5, o.getY() + 10, o.getZ() + 0.5, 0f,
+                    com.dominiontrademarketing.kingdomcore.npc.NpcManager.Role.TAVERN);
+            java.util.Map<String, Integer> roles = new java.util.TreeMap<>();
+            for (var e : lvl.getEntities((net.minecraft.world.entity.Entity) null, area,
+                    e -> com.dominiontrademarketing.kingdomcore.npc.NpcManager.isNpc(e))) {
+                if (!e.isRemoved()) roles.merge(com.dominiontrademarketing.kingdomcore.npc.NpcManager.roleOf(e).id(), 1, Integer::sum);
+            }
+            boolean once = !roles.isEmpty() && roles.values().stream().allMatch(c -> c == 1);
+            boolean labelsOk = labels == m.labels().size() && labels > 0;
+            real = (placed.startsWith("OK") && edges.startsWith("OK") && items == 0 && once && labelsOk ? "OK" : "FAIL")
+                    + " ground=" + gy + " town=[" + placed + "] edges=[" + edges + "] droppedItems=" + items
+                    + " labels=" + labels + "/" + m.labels().size() + " npcsPerRole=" + roles;
         } catch (RuntimeException e) {
             KingdomCore.LOGGER.error("Real-terrain town build threw", e);
             real = "FAIL " + e;
         }
+        server.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING).set(spawning, server);
         KingdomCore.LOGGER.info("{}town on real terrain: {}", RESULT_PREFIX, real);
         check(failures, "town built on real terrain fits in", real.startsWith("OK"));
 
@@ -204,9 +234,15 @@ public final class SmokeTest {
         String craftData = com.dominiontrademarketing.kingdomcore.kingdom.KingdomSelfTest.craftDataCheck();
         KingdomCore.LOGGER.info("{}kingdom crafting data: {}", RESULT_PREFIX, craftData);
         check(failures, "every kingdom recipe, rune and ward is real", craftData.startsWith("OK"));
+        String npcData = com.dominiontrademarketing.kingdomcore.kingdom.KingdomSelfTest.npcDataCheck();
+        KingdomCore.LOGGER.info("{}clan npc data: {}", RESULT_PREFIX, npcData);
+        check(failures, "every clan NPC role, price and expedition is real", npcData.startsWith("OK"));
+        String raidData = com.dominiontrademarketing.kingdomcore.kingdom.KingdomSelfTest.raidDataCheck();
+        KingdomCore.LOGGER.info("{}kingdom raid data: {}", RESULT_PREFIX, raidData);
+        check(failures, "every raider is a real mob and every theme has a chronicle", raidData.startsWith("OK"));
         String kingdomBuild = com.dominiontrademarketing.kingdomcore.kingdom.KingdomSelfTest.buildCheck(server);
         KingdomCore.LOGGER.info("{}kingdom build: {}", RESULT_PREFIX, kingdomBuild);
-        check(failures, "kingdom modules build, upgrade, re-theme, move, demolish, craft and produce", kingdomBuild.startsWith("OK"));
+        check(failures, "kingdom modules build, upgrade, re-theme, move, demolish, craft, produce, hire NPCs, raids and chronicles", kingdomBuild.startsWith("OK"));
         String enemies;
         try {
             enemies = enemySelfTest(server);
@@ -228,6 +264,10 @@ public final class SmokeTest {
         }
         KingdomCore.LOGGER.info("{}rare bosses: {}", RESULT_PREFIX, bosses);
         check(failures, "rare bosses spawn, die cleanly and have their secret items", bosses.startsWith("OK"));
+
+        String gear = com.dominiontrademarketing.kingdomcore.gear.GearSelfTest.run(server);
+        KingdomCore.LOGGER.info("{}gear: {}", RESULT_PREFIX, gear);
+        check(failures, "class weapons and armor", gear.startsWith("OK"));
 
         boolean pass = failures.isEmpty();
         if (!pass) KingdomCore.LOGGER.error("{}failed checks: {}", RESULT_PREFIX, failures);
@@ -436,5 +476,16 @@ public final class SmokeTest {
     private static void check(List<String> failures, String name, boolean ok) {
         KingdomCore.LOGGER.info("{}{}={}", RESULT_PREFIX, name, ok);
         if (!ok) failures.add(name);
+    }
+
+    /** Removes every hostile mob in the overworld (boot check only), so none can change town blocks during a check. */
+    private static void clearHostiles(net.minecraft.server.MinecraftServer server) {
+        java.util.List<net.minecraft.world.entity.Entity> hostile = new java.util.ArrayList<>();
+        for (net.minecraft.world.entity.Entity e : server.overworld().getAllEntities()) {
+            if (e instanceof net.minecraft.world.entity.monster.Enemy) hostile.add(e);
+        }
+        hostile.forEach(net.minecraft.world.entity.Entity::discard);
+        int n = hostile.size();
+        if (n > 0) KingdomCore.LOGGER.info("{}cleared {} hostile mobs before the town check", RESULT_PREFIX, n);
     }
 }

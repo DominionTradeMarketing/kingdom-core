@@ -27,6 +27,12 @@ public final class PlayerRecord {
     public boolean companionOut = false;
     /** Game time when a knocked-out companion can be called again. */
     public long companionReadyAt = 0;
+    /** Companion training level per companion id (missing = level 1). */
+    public final Map<String, Integer> companionLevels = new LinkedHashMap<>();
+    /** Companion being trained at a clan Barracks or Training Grounds, or empty. */
+    public String training = "";
+    /** Real time (ms) the training ends. */
+    public long trainingDoneAt = 0;
     /** Active quests: quest id to per-objective counts. */
     public final Map<String, int[]> activeQuests = new LinkedHashMap<>();
     public final Set<String> completedQuests = new LinkedHashSet<>();
@@ -34,6 +40,8 @@ public final class PlayerRecord {
     public final Map<String, Long> questReadyAt = new LinkedHashMap<>();
     /** True once the welcome guide has been shown. */
     public boolean guideSeen = false;
+    /** True once the town's map waypoints were sent to this player. */
+    public boolean mapShared = false;
     /** Where to send the player back to after a dungeon. Kept until they are home, so a disconnect or restart still returns them. */
     @Nullable
     public ReturnPoint returnPoint;
@@ -57,6 +65,11 @@ public final class PlayerRecord {
 
     public Set<String> skillsFor(String classId) {
         return skills.computeIfAbsent(classId, k -> new LinkedHashSet<>());
+    }
+
+    /** A companion's training level, 1 if never trained. */
+    public int companionLevel(String id) {
+        return Math.max(1, companionLevels.getOrDefault(id, 1));
     }
 
     public String[] slotsFor(String classId) {
@@ -87,12 +100,18 @@ public final class PlayerRecord {
         t.putString("activeCompanion", activeCompanion);
         t.putBoolean("companionOut", companionOut);
         t.putLong("companionReadyAt", companionReadyAt);
+        CompoundTag cl = new CompoundTag();
+        companionLevels.forEach(cl::putInt);
+        t.put("companionLevels", cl);
+        t.putString("training", training);
+        t.putLong("trainingDoneAt", trainingDoneAt);
         CompoundTag quests = new CompoundTag();
         activeQuests.forEach((id, counts) -> quests.putIntArray(id, counts));
         t.put("activeQuests", quests);
         t.put("completedQuests", strings(completedQuests));
         if (returnPoint != null) t.put("return", returnPoint.save());
         t.putBoolean("guideSeen", guideSeen);
+        t.putBoolean("mapShared", mapShared);
         CompoundTag ready = new CompoundTag();
         questReadyAt.forEach(ready::putLong);
         t.put("questReadyAt", ready);
@@ -116,11 +135,16 @@ public final class PlayerRecord {
         r.activeCompanion = t.getString("activeCompanion");
         r.companionOut = t.getBoolean("companionOut");
         r.companionReadyAt = t.getLong("companionReadyAt");
+        CompoundTag cl = t.getCompound("companionLevels");
+        for (String id : cl.getAllKeys()) r.companionLevels.put(id, cl.getInt(id));
+        r.training = t.getString("training");
+        r.trainingDoneAt = t.getLong("trainingDoneAt");
         CompoundTag quests = t.getCompound("activeQuests");
         for (String id : quests.getAllKeys()) r.activeQuests.put(id, quests.getIntArray(id));
         readStrings(t.getList("completedQuests", Tag.TAG_STRING), r.completedQuests);
         if (t.contains("return", Tag.TAG_COMPOUND)) r.returnPoint = ReturnPoint.load(t.getCompound("return"));
         r.guideSeen = t.getBoolean("guideSeen");
+        r.mapShared = t.getBoolean("mapShared");
         CompoundTag ready = t.getCompound("questReadyAt");
         for (String id : ready.getAllKeys()) r.questReadyAt.put(id, ready.getLong(id));
         return r;

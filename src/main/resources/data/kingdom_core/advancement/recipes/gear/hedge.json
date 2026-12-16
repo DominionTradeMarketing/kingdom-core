@@ -1,0 +1,29 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_material": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "minecraft:leather"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_material"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "kingdom_core:hedge_helmet",
+      "kingdom_core:hedge_chestplate",
+      "kingdom_core:hedge_leggings",
+      "kingdom_core:hedge_boots",
+      "kingdom_core:hedge_wand"
+    ]
+  }
+}

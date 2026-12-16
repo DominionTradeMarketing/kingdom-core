@@ -1,0 +1,29 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_material": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "minecraft:leather"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_material"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "kingdom_core:alley_helmet",
+      "kingdom_core:alley_chestplate",
+      "kingdom_core:alley_leggings",
+      "kingdom_core:alley_boots",
+      "kingdom_core:alley_knife"
+    ]
+  }
+}
