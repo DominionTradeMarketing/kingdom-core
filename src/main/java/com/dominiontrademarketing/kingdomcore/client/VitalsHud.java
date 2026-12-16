@@ -29,12 +29,14 @@ public final class VitalsHud {
             VanillaGuiLayers.PLAYER_HEALTH, VanillaGuiLayers.FOOD_LEVEL, VanillaGuiLayers.ARMOR_LEVEL,
             VanillaGuiLayers.AIR_LEVEL, VanillaGuiLayers.EXPERIENCE_BAR, VanillaGuiLayers.EXPERIENCE_LEVEL);
 
-    private static final int HALF = 89;
-    private static final int BAR_H = 9;
-    private static final int FRAME = 0xFF1A1410;
+    /** Bar size on screen; the art is 192x36 (health, food) and 256x32 (XP). */
+    private static final int BAR_W = 91;
+    private static final int BAR_H = 17;
+    private static final int XP_H = 9;
+    /** Where the fill sits in the health and food art, as fractions of its width (from tools/hud/cut_hud.py). */
+    private static final float FILL_FROM = 0.141f, FILL_TO = 0.958f;
+    private static final float XP_FILL_FROM = 0.05f, XP_FILL_TO = 0.95f;
     private static final int TRIM = 0xFF8A6A3A;
-    private static final net.minecraft.world.item.ItemStack FOOD_ICON = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COOKED_BEEF);
-    private static final net.minecraft.world.item.ItemStack ARMOR_ICON = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_CHESTPLATE);
 
     /** Health eased toward the real value, so damage shows as a fading strip. */
     private static float shownHealth = -1;
@@ -72,88 +74,89 @@ public final class VitalsHud {
         int w = g.guiWidth();
         int h = g.guiHeight();
         int left = w / 2 - 91;
-        int right = w / 2 + 1;
+        int right = w / 2;
 
-        // XP: a thin bar right above the hotbar with the level in the middle.
-        int xpY = h - 28;
-        frame(g, left, xpY, 182, 4);
-        g.fill(left, xpY, left + Math.round(182 * Mth.clamp(p.experienceProgress, 0, 1)), xpY + 4, 0xFF5FD35F);
-        g.fill(left, xpY, left + Math.round(182 * Mth.clamp(p.experienceProgress, 0, 1)), xpY + 1, 0xFF9CF09C);
+        // XP: the painted gem bar right above the hotbar, level number on the gem.
+        int xpY = h - 31;
+        HudArt.draw(g, "xp_empty", left, xpY, 182, XP_H, 256, 32);
+        float xp = Mth.clamp(p.experienceProgress, 0, 1);
+        HudArt.part(g, "xp_full", left, xpY, 182, XP_H, 256, 32, XP_FILL_FROM + xp * (XP_FILL_TO - XP_FILL_FROM));
         if (p.experienceLevel > 0) {
             String lvl = String.valueOf(p.experienceLevel);
             int lx = w / 2 - font.width(lvl) / 2;
             g.pose().pushPose();
             g.pose().translate(0, 0, 50);
-            outlined(g, font, lvl, lx, xpY - 5, 0xFF80FF20);
+            outlined(g, font, lvl, lx, xpY + 1, 0xFF80FF20);
             g.pose().popPose();
         }
 
-        // Health.
-        int barY = h - 40;
+        // Health: painted frame with the heart; the red fill is the "full" art cut at the right place.
+        int barY = xpY - BAR_H - 1;
         float max = Math.max(1, p.getMaxHealth());
         float hp = Mth.clamp(p.getHealth(), 0, max);
         float absorb = p.getAbsorptionAmount();
         if (shownHealth < 0 || shownHealth < hp) shownHealth = hp;
         else shownHealth = Math.max(hp, shownHealth - max * 0.01f);
-        int hpColor = p.hasEffect(MobEffects.WITHER) ? 0xFF3A3A3A : p.hasEffect(MobEffects.POISON) ? 0xFF6E9A2A
-                : p.isFullyFrozen() ? 0xFF7FB8E0 : 0xFFC8282D;
-        frame(g, left, barY, HALF, BAR_H);
-        g.fill(left, barY, left + Math.round(HALF * shownHealth / max), barY + BAR_H, 0xFFE8D8B0);
-        fillBar(g, left, barY, Math.round(HALF * hp / max), hpColor);
+        HudArt.draw(g, "health_empty", left, barY, BAR_W, BAR_H, 192, 36);
+        // Recent damage: a pale copy of the fill that fades down to the real value.
+        HudArt.tint(1f, 0.85f, 0.7f, 0.55f);
+        HudArt.part(g, "health_full", left, barY, BAR_W, BAR_H, 192, 36, fill(shownHealth / max));
+        boolean wither = p.hasEffect(MobEffects.WITHER), poison = p.hasEffect(MobEffects.POISON), frozen = p.isFullyFrozen();
+        if (wither) HudArt.tint(0.35f, 0.3f, 0.4f, 1f);
+        else if (poison) HudArt.tint(0.55f, 1f, 0.35f, 1f);
+        else if (frozen) HudArt.tint(0.6f, 0.85f, 1.3f, 1f);
+        else HudArt.tint(1f, 1f, 1f, 1f);
+        HudArt.part(g, "health_full", left, barY, BAR_W, BAR_H, 192, 36, fill(hp / max));
+        HudArt.tint(1f, 1f, 1f, 1f);
+        int innerTop = barY + Math.round(BAR_H * 0.28f);
+        int innerBottom = barY + Math.round(BAR_H * 0.75f);
         if (absorb > 0) {
-            int aw = Math.round(HALF * Math.min(1, absorb / max));
-            g.fill(left, barY + BAR_H - 3, left + aw, barY + BAR_H, 0xFFF0C030);
+            int x0 = left + Math.round(BAR_W * FILL_FROM);
+            int aw = Math.round(BAR_W * (FILL_TO - FILL_FROM) * Math.min(1, absorb / max));
+            g.fill(x0, innerBottom - 2, x0 + aw, innerBottom, 0xFFF0C030);
+            HudArt.icon(g, "heart_absorb", left + BAR_W - 9, barY - 4, 8);
         }
+        if (wither) HudArt.icon(g, "wither", left - 1, barY + 1, BAR_H - 2);
+        else if (poison) HudArt.icon(g, "poison", left, barY + 1, BAR_H - 2);
         String hpText = fmt(hp) + (absorb > 0 ? "+" + fmt(absorb) : "") + " / " + fmt(max);
-        outlined(g, font, "♥", left + 2, barY + 1, 0xFFFFB0B0);
-        outlined(g, font, hpText, left + HALF - 2 - font.width(hpText), barY + 1, 0xFFFFFFFF);
+        int textY = (innerTop + innerBottom) / 2 - 4;
+        outlined(g, font, hpText, left + Math.round(BAR_W * FILL_TO) - 2 - font.width(hpText), textY, 0xFFFFFFFF);
 
         // Food.
         int food = p.getFoodData().getFoodLevel();
         float sat = p.getFoodData().getSaturationLevel();
-        int foodColor = p.hasEffect(MobEffects.HUNGER) ? 0xFF7A8A30 : 0xFFD9822B;
-        frame(g, right, barY, HALF, BAR_H);
-        fillBar(g, right, barY, Math.round(HALF * food / 20f), foodColor);
-        if (sat > 0) g.fill(right, barY + BAR_H - 2, right + Math.round(HALF * Math.min(1, sat / 20f)), barY + BAR_H, 0xFFFFE08A);
+        HudArt.draw(g, "food_empty", right, barY, BAR_W, BAR_H, 192, 36);
+        if (p.hasEffect(MobEffects.HUNGER)) HudArt.tint(0.6f, 0.8f, 0.35f, 1f);
+        HudArt.part(g, "food_full", right, barY, BAR_W, BAR_H, 192, 36, fill(food / 20f));
+        HudArt.tint(1f, 1f, 1f, 1f);
+        if (sat > 0) {
+            int x0 = right + Math.round(BAR_W * FILL_FROM);
+            g.fill(x0, innerBottom - 1, x0 + Math.round(BAR_W * (FILL_TO - FILL_FROM) * Math.min(1, sat / 20f)), innerBottom, 0xFFFFE08A);
+        }
         String foodText = food + " / 20";
-        smallItem(g, FOOD_ICON, right + 1, barY);
-        outlined(g, font, foodText, right + HALF - 2 - font.width(foodText), barY + 1, 0xFFFFFFFF);
+        outlined(g, font, foodText, right + Math.round(BAR_W * FILL_TO) - 2 - font.width(foodText), textY, 0xFFFFFFFF);
 
         // Chips above the bars: armor on the left, air on the right (only while it's running out).
         int chipY = barY - 11;
         int armor = p.getArmorValue();
         if (armor > 0) {
             chip(g, font, "   " + armor, left, chipY, 0xFFD0D8E0);
-            smallItem(g, ARMOR_ICON, left + 2, chipY + 1);
+            HudArt.icon(g, "armor", left + 1, chipY + 1, 8);
         }
         int air = p.getAirSupply();
         int maxAir = p.getMaxAirSupply();
         if (p.isEyeInFluid(net.minecraft.tags.FluidTags.WATER) || air < maxAir) {
-            String text = "Air " + Math.max(0, Math.round(100f * air / maxAir)) + "%";
-            chip(g, font, text, right + HALF - font.width(text) - 6, chipY, air < maxAir / 4 ? 0xFFFF6060 : 0xFF8FD8FF);
+            String text = "   " + Math.max(0, Math.round(100f * air / maxAir)) + "%";
+            int cx = right + BAR_W - font.width(text) - 6;
+            chip(g, font, text, cx, chipY, air < maxAir / 4 ? 0xFFFF6060 : 0xFF8FD8FF);
+            HudArt.icon(g, "air", cx + 1, chipY + 1, 8);
         }
     }
 
-    /** An item icon at half size (8x8), drawn above the bars. */
-    private static void smallItem(GuiGraphics g, net.minecraft.world.item.ItemStack stack, int x, int y) {
-        g.pose().pushPose();
-        g.pose().translate(x, y, 100);
-        g.pose().scale(0.5f, 0.5f, 1);
-        g.renderItem(stack, 0, 0);
-        g.pose().popPose();
-    }
-
-    private static void frame(GuiGraphics g, int x, int y, int w, int h) {
-        g.fill(x - 2, y - 2, x + w + 2, y + h + 2, TRIM);
-        g.fill(x - 1, y - 1, x + w + 1, y + h + 1, FRAME);
-    }
-
-    /** A bar fill with a lighter top line and darker bottom, so it reads as a rounded bar. */
-    private static void fillBar(GuiGraphics g, int x, int y, int width, int color) {
-        if (width <= 0) return;
-        g.fill(x, y, x + width, y + BAR_H, color);
-        g.fill(x, y, x + width, y + 2, lighten(color));
-        g.fill(x, y + BAR_H - 2, x + width, y + BAR_H, darken(color));
+    /** Fraction of the bar texture to show for a fill of {@code f} (the fill starts after the icon). */
+    private static float fill(float f) {
+        f = Mth.clamp(f, 0, 1);
+        return f <= 0 ? 0 : FILL_FROM + f * (FILL_TO - FILL_FROM);
     }
 
     private static void chip(GuiGraphics g, Font font, String text, int x, int y, int color) {
@@ -172,13 +175,4 @@ public final class VitalsHud {
         return v == Math.floor(v) ? String.valueOf((int) v) : String.format(java.util.Locale.ROOT, "%.1f", v);
     }
 
-    private static int lighten(int c) {
-        int r = Math.min(255, ((c >> 16) & 0xFF) + 50), gg = Math.min(255, ((c >> 8) & 0xFF) + 50), b = Math.min(255, (c & 0xFF) + 50);
-        return 0xFF000000 | r << 16 | gg << 8 | b;
-    }
-
-    private static int darken(int c) {
-        int r = ((c >> 16) & 0xFF) * 3 / 4, gg = ((c >> 8) & 0xFF) * 3 / 4, b = (c & 0xFF) * 3 / 4;
-        return 0xFF000000 | r << 16 | gg << 8 | b;
-    }
 }

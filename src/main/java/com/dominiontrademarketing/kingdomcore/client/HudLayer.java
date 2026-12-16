@@ -52,7 +52,7 @@ public final class HudLayer {
         if (x0 + barWidth > w - 2) {
             // Narrow window: sit above the hotbar on the right instead.
             x0 = w - barWidth - 4;
-            y0 = h - SLOT - 52;
+            y0 = h - SLOT - 64;
         }
         Font font = mc.font;
         JsonArray slots = cls.getAsJsonArray("slots");
@@ -61,9 +61,10 @@ public final class HudLayer {
             String skillId = i < slots.size() ? slots.get(i).getAsString() : "";
             JsonObject skill = ClientState.skill(cls, skillId);
             long[] cd = skill == null ? null : ClientState.cooldown(skillId);
-            int border = skill == null ? 0xFF3A3A3A : cd == null ? 0xFFE0B040 : 0xFF6A6A6A;
-            g.fill(x - 1, y0 - 1, x + SLOT + 1, y0 + SLOT + 1, border);
-            g.fill(x, y0, x + SLOT, y0 + SLOT, 0xCC101018);
+            // Painted slot: gold-lit when the skill is ready, plain when empty or cooling down.
+            if (skill == null) HudArt.tint(0.6f, 0.6f, 0.6f, 1f);
+            HudArt.draw(g, skill != null && cd == null ? "slot_ready" : "slot", x - 2, y0 - 2, SLOT + 4, SLOT + 4, 32, 32);
+            HudArt.tint(1f, 1f, 1f, 1f);
             if (skill != null) {
                 ClientState.drawSkillIcon(g, skill, x + 2, y0 + 2);
                 if (cd != null) {
@@ -106,11 +107,7 @@ public final class HudLayer {
         String clsName = cls == null ? "No class" : ClientState.str(cls, "name");
         int coinY = cy[0];
         draw.add(() -> {
-            g.pose().pushPose();
-            g.pose().translate(x + 3, coinY - 1, 0);
-            g.pose().scale(0.625f, 0.625f, 1);
-            g.renderItem(COIN, 0, 0);
-            g.pose().popPose();
+            HudArt.icon(g, "coin", x + 3, coinY - 1, 10);
             g.drawString(font, coins, x + 15, coinY, 0xFFFFD84A, true);
             g.drawString(font, clsName, x + TRACKER_WIDTH - 4 - font.width(clsName), coinY, 0xFFB0B0B0, true);
         });
@@ -120,11 +117,13 @@ public final class HudLayer {
         JsonObject state = ClientState.get();
         if (state.has("clan")) {
             JsonObject clan = state.getAsJsonObject("clan");
-            String left = (ClientState.bool(clan, "king") ? "♛ " : "⚑ ") + ClientState.str(clan, "name");
+            boolean king = ClientState.bool(clan, "king");
+            String left = ClientState.str(clan, "name");
             String tier = ClientState.str(clan, "tier");
             int clanY = cy[0];
             draw.add(() -> {
-                g.drawString(font, font.plainSubstrByWidth(left, inner - font.width(tier) - 6), x + 4, clanY, 0xFFE0B0FF, true);
+                HudArt.icon(g, king ? "crown" : "banner", x + 3, clanY - 1, 10);
+                g.drawString(font, font.plainSubstrByWidth(left, inner - font.width(tier) - 18), x + 15, clanY, 0xFFE0B0FF, true);
                 g.drawString(font, tier, x + TRACKER_WIDTH - 4 - font.width(tier), clanY, 0xFF909090, true);
             });
             cy[0] += 11;

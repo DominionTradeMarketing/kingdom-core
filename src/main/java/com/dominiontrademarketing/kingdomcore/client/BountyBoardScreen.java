@@ -12,8 +12,6 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 
 /**
  * Client only: the Bounty Master's board. Bounties are parchment notices pinned to a wooden board, two
@@ -21,14 +19,11 @@ import net.minecraft.world.item.Items;
  * bottom: Accept, Turn in, or why it can't be taken right now. Ready-to-hand-in notices come first.
  */
 public class BountyBoardScreen extends Screen implements LayoutCheck {
-    private static final int CARD_H = 104;
+    private static final int CARD_H = 112;
     private static final int GAP = 6;
-    private static final int HEADER = 30;
-    private static final int PAPER = 0xFFE9DCB8;
-    private static final int PAPER_DARK = 0xFFC9B68A;
+    private static final int HEADER = 20;
     private static final int INK = 0xFF3A2A1A;
     private static final int INK_SOFT = 0xFF6E5A40;
-    private static final ItemStack COIN = new ItemStack(Items.GOLD_NUGGET);
 
     private final JsonObject data;
     private final List<JsonObject> cards = new ArrayList<>();
@@ -47,7 +42,8 @@ public class BountyBoardScreen extends Screen implements LayoutCheck {
     @Override
     protected void init() {
         panelW = Math.min(400, width - 16);
-        panelH = Math.min(260, height - 16);
+        // The painted board (header plaque on top, frame around) needs room above and below the cards.
+        panelH = Math.min(240, Math.round((height - 12) * 0.68f));
         left = (width - panelW) / 2;
         top = (height - panelH) / 2;
         cols = panelW >= 300 ? 2 : 1;
@@ -76,20 +72,22 @@ public class BountyBoardScreen extends Screen implements LayoutCheck {
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
         Font font = this.font;
-        // Wooden board.
-        g.fill(left - 3, top - 3, left + panelW + 3, top + panelH + 3, 0xFF2A1A0E);
-        g.fill(left - 2, top - 2, left + panelW + 2, top + panelH + 2, 0xFF7A5230);
-        g.fill(left, top, left + panelW, top + panelH, 0xFF5A3A20);
-        for (int y = top + 6; y < top + panelH; y += 12) g.fill(left, y, left + panelW, y + 1, 0x30000000);
+        // Painted wooden board: the plaque sits above the panel, the frame around it.
+        int bh = Math.round(panelH / 0.68f);
+        int bw = panelW + 40;
+        int bx = left - 20;
+        int by = top - Math.round(bh * 0.245f);
+        HudArt.draw(g, "board", bx, by, bw, bh, 320, 256);
 
-        // Header: title, how many bounties are held, help.
-        g.renderItem(new ItemStack(Items.WRITABLE_BOOK), left + 6, top + 6);
-        g.drawString(font, "Bounty Board", left + 26, top + 6, 0xFFFFD84A, true);
+        // Header: title on the plaque, then how many bounties are held and a short help line.
+        String title = "Bounty Board";
+        int plaqueY = by + Math.round(bh * 0.13f) - 4;
+        g.drawString(font, title, left + (panelW - font.width(title)) / 2, plaqueY, 0xFFFFE6A0, true);
         long held = data.has("held") ? data.get("held").getAsLong() : 0;
         long max = data.has("max") ? data.get("max").getAsLong() : 3;
         String heldText = "Bounties held: " + held + " / " + max;
         g.drawString(font, heldText, left + panelW - 8 - font.width(heldText), top + 6, held >= max ? 0xFFFF8060 : 0xFFE0E0E0, true);
-        g.drawString(font, "Pick a job, do it, come back here for your coins.", left + 26, top + 17, 0xFFC8B090, false);
+        g.drawString(font, "Pick a job, do it, come back for coins.", left + 8, top + 6, 0xFFE0C898, true);
 
         actions.clear();
         int viewTop = top + HEADER;
@@ -119,22 +117,14 @@ public class BountyBoardScreen extends Screen implements LayoutCheck {
     private void drawCard(GuiGraphics g, Font font, JsonObject c, int index, int x, int y, int mouseX, int mouseY, int viewTop, int viewBottom) {
         String state = ClientState.str(c, "state");
         boolean dim = state.equals("resting") || state.equals("locked");
-        // Paper with a shadow and a pin.
-        g.fill(x + 2, y + 2, x + cardW + 2, y + CARD_H + 2, 0x60000000);
-        g.fill(x, y, x + cardW, y + CARD_H, dim ? PAPER_DARK : PAPER);
-        g.fill(x, y, x + cardW, y + 1, 0xFFFFF4D8);
-        int stripe = switch (state) {
-            case "ready" -> 0xFF3C9A3C;
-            case "active" -> 0xFF3C78C8;
-            case "open", "full" -> 0xFFB08A2A;
-            default -> 0xFF8A7A60;
-        };
-        g.fill(x, y, x + 3, y + CARD_H, stripe);
-        g.fill(x + cardW / 2 - 2, y - 2, x + cardW / 2 + 2, y + 2, 0xFFB02020);
-
-        int tx = x + 8;
-        int inner = cardW - 14;
-        int ty = y + 6;
+        // Painted parchment with a wax seal: green ribbons while active, gold when ready to hand in.
+        if (dim) HudArt.tint(0.78f, 0.74f, 0.68f, 1f);
+        HudArt.draw(g, state.equals("ready") ? "card_ready" : state.equals("active") ? "card_active" : "card", x, y, cardW, CARD_H, 128, 80);
+        HudArt.tint(1f, 1f, 1f, 1f);
+        // Text sits inside the paper: below the wax seal and clear of the ragged edges and ribbons.
+        int tx = x + 14;
+        int inner = cardW - 28;
+        int ty = y + 17;
         g.drawString(font, Panels.fit(font, ClientState.str(c, "name"), inner), tx, ty, 0xFF7A1E10, false);
         ty += 11;
         String desc = ClientState.str(c, "description");
@@ -156,24 +146,20 @@ public class BountyBoardScreen extends Screen implements LayoutCheck {
                 String line = (done ? "✔ " : "• ") + ClientState.str(o, "text") + (showProgress ? "  " + have + "/" + count : count > 1 ? "  x" + count : "");
                 g.drawString(font, Panels.fit(font, line, inner), tx, ty, done ? 0xFF2E7A2E : INK, false);
                 ty += 10;
-                if (ty > y + CARD_H - 34) break;
+                if (ty > y + CARD_H - 46) break;
             }
         }
 
         // Reward line.
-        int rewardY = y + CARD_H - 30;
-        g.pose().pushPose();
-        g.pose().translate(tx - 1, rewardY - 2, 0);
-        g.pose().scale(0.625f, 0.625f, 1);
-        g.renderItem(COIN, 0, 0);
-        g.pose().popPose();
+        int rewardY = y + CARD_H - 36;
+        HudArt.icon(g, "coin", tx - 1, rewardY - 1, 10);
         String reward = ClientState.integer(c, "coins") + " coins" + (c.has("companion") ? " + " + ClientState.str(c, "companion") : "");
         g.drawString(font, Panels.fit(font, reward, inner - 12), tx + 11, rewardY, 0xFF8A6A00, false);
 
         // One action.
-        int bx = x + 8;
-        int by = y + CARD_H - 18;
-        int bw = cardW - 16;
+        int bx = x + 14;
+        int by = y + CARD_H - 24;
+        int bw = cardW - 28;
         int bh = 13;
         String label;
         int color;
