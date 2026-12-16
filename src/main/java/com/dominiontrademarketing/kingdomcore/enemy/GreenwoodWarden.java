@@ -143,7 +143,7 @@ public class GreenwoodWarden extends HumanoidEnemy implements Grove.Elf {
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         anger.load(tag);
-        // Wardens saved before the glaive existed still hold the old gold-sword stand-in.
-        if (getMainHandItem().is(Items.GOLDEN_SWORD)) populateDefaultEquipmentSlots(getRandom(), null);
+        // Wardens saved before the glaive existed (and ones summoned with extra NBT, which skips the spawn setup) still hold the old gold-sword stand-in.
+        if (getMainHandItem().isEmpty() || getMainHandItem().is(Items.GOLDEN_SWORD)) populateDefaultEquipmentSlots(getRandom(), null);
     }
 }

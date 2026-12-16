@@ -119,8 +119,8 @@ public class Duskblade extends HumanoidEnemy {
     @Override
     public void readAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
         super.readAdditionalSaveData(tag);
-        // Duskblades saved before the daggers existed still hold the old iron-sword stand-ins.
-        if (getMainHandItem().is(Items.IRON_SWORD) || getOffhandItem().is(Items.IRON_SWORD)) populateDefaultEquipmentSlots(getRandom(), null);
+        // Duskblades saved before the daggers existed (and ones summoned with extra NBT, which skips the spawn setup) still hold the old iron-sword stand-ins.
+        if (getMainHandItem().isEmpty() || getMainHandItem().is(Items.IRON_SWORD) || getOffhandItem().is(Items.IRON_SWORD)) populateDefaultEquipmentSlots(getRandom(), null);
     }
 
     @Override
