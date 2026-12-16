@@ -22,7 +22,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Client only: the Kingdom Core HUD. A skill bar with cooldowns next to the hotbar, and a tracker in the
- * top left with coins, the next step (with an arrow pointing the way) and active quests.
+ * right edge with coins, the next step (with an arrow pointing the way) and the tracked quest.
  */
 public final class HudLayer {
     private static final int SLOT = 20;
@@ -86,111 +86,110 @@ public final class HudLayer {
 
     // ------------------------------------------------------------ tracker
 
+    /**
+     * The tracker, on the right edge below the potion icons (the top left is the minimap's).
+     * Coins and class, the next step with an arrow, and ONE quest: the tracked one, or the newest.
+     * Everything else lives in the quest log (J). Drawn at 80% size so it stays small.
+     */
     private static void renderTracker(GuiGraphics g, Minecraft mc) {
         Font font = mc.font;
-        int x = 4;
-        int y = 4;
+        float scale = 0.8f;
+        int screenW = (int) (g.guiWidth() / scale);
+        int x = screenW - TRACKER_WIDTH - 4;
+        int y = (int) (56 / scale);
         int inner = TRACKER_WIDTH - 8;
         List<Runnable> draw = new ArrayList<>();
         int[] cy = {y + 4};
 
-        // Coins and class
         JsonObject cls = ClientState.currentClass();
         String coins = ClientState.coins() + " coins";
         String clsName = cls == null ? "No class" : ClientState.str(cls, "name");
         int coinY = cy[0];
         draw.add(() -> {
             g.pose().pushPose();
-            g.pose().translate(x + 4, coinY - 1, 0);
+            g.pose().translate(x + 3, coinY - 1, 0);
             g.pose().scale(0.625f, 0.625f, 1);
             g.renderItem(COIN, 0, 0);
             g.pose().popPose();
-            g.drawString(font, coins, x + 16, coinY, 0xFFFFD84A, true);
+            g.drawString(font, coins, x + 15, coinY, 0xFFFFD84A, true);
             g.drawString(font, clsName, x + TRACKER_WIDTH - 4 - font.width(clsName), coinY, 0xFFB0B0B0, true);
         });
-        cy[0] += 12;
+        cy[0] += 11;
 
-        // Next step
+        // Next step: arrow, text, distance.
         JsonObject goal = ClientState.goal();
         if (goal != null) {
-            int headY = cy[0];
-            draw.add(() -> g.drawString(font, "NEXT STEP", x + 4, headY, 0xFF7FD4FF, true));
-            cy[0] += 10;
             boolean hasTarget = goal.has("x");
-            List<FormattedCharSequence> lines = font.split(Component.literal(ClientState.str(goal, "text")), inner - (hasTarget ? 14 : 0));
+            List<FormattedCharSequence> lines = font.split(Component.literal(ClientState.str(goal, "text")), inner - 14);
             int textY = cy[0];
-            for (int i = 0; i < lines.size(); i++) {
+            for (int i = 0; i < lines.size() && i < 2; i++) {
                 FormattedCharSequence line = lines.get(i);
                 int ly = textY + i * 10;
-                draw.add(() -> g.drawString(font, line, x + 4 + (hasTarget ? 14 : 0), ly, 0xFFFFFFFF, true));
+                draw.add(() -> g.drawString(font, line, x + 18, ly, 0xFF7FD4FF, true));
             }
-            cy[0] += lines.size() * 10;
+            cy[0] += Math.min(2, lines.size()) * 10;
             if (hasTarget) {
-                Vec3 target = new Vec3(goal.get("x").getAsDouble(), goal.get("y").getAsDouble(), goal.get("z").getAsDouble());
                 Vec3 me = mc.player.position();
-                double dx = target.x - me.x;
-                double dz = target.z - me.z;
+                double dx = goal.get("x").getAsDouble() - me.x;
+                double dz = goal.get("z").getAsDouble() - me.z;
                 int dist = (int) Math.sqrt(dx * dx + dz * dz);
-                float targetYaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
-                float rel = Mth.wrapDegrees(targetYaw - mc.player.getYRot());
+                float rel = Mth.wrapDegrees((float) Math.toDegrees(Math.atan2(-dx, dz)) - mc.player.getYRot());
                 String distText = dist < 4 ? "You're here" : dist + " m";
-                int ay = textY + 3;
                 int dy = cy[0];
-                draw.add(() -> drawArrow(g, x + 9, ay + 2, rel, dist < 4 ? 0xFF7CFC7C : 0xFFFFD84A));
-                draw.add(() -> g.drawString(font, distText, x + 18, dy, 0xFFB0B0B0, true));
+                draw.add(() -> drawArrow(g, x + 9, textY + 5, rel, dist < 4 ? 0xFF7CFC7C : 0xFFFFD84A));
+                draw.add(() -> g.drawString(font, distText, x + 18, dy, 0xFF909090, true));
                 cy[0] += 10;
-            } else if (ClientState.bool(goal, "elsewhere")) {
-                int dy = cy[0];
-                draw.add(() -> g.drawString(font, "(in another world)", x + 4, dy, 0xFFB0B0B0, true));
-                cy[0] += 10;
+            } else {
+                draw.add(() -> g.drawString(font, "»", x + 6, textY, 0xFF7FD4FF, true));
             }
         }
 
-        // Quests
-        List<JsonObject> quests = new ArrayList<>(ClientState.activeQuests());
-        String tracked = ClientState.tracked();
-        if (quests.stream().anyMatch(q -> ClientState.str(q, "id").equals(tracked))) {
-            quests.removeIf(q -> !ClientState.str(q, "id").equals(tracked));
-        }
-        if (!quests.isEmpty()) {
+        // One quest only.
+        List<JsonObject> active = ClientState.activeQuests();
+        JsonObject q = ClientState.shownQuest();
+        if (q != null) {
             cy[0] += 3;
-            int headY = cy[0];
-            draw.add(() -> g.drawString(font, "QUESTS", x + 4, headY, 0xFF7FD4FF, true));
-            draw.add(() -> g.drawString(font, "J: log", x + TRACKER_WIDTH - 4 - font.width("J: log"), headY, 0xFF707070, false));
+            int sepY = cy[0] - 2;
+            draw.add(() -> g.fill(x + 4, sepY, x + TRACKER_WIDTH - 4, sepY + 1, 0x40FFFFFF));
+            boolean ready = ClientState.bool(q, "ready");
+            String name = font.plainSubstrByWidth(ClientState.str(q, "name"), inner);
+            int ny = cy[0];
+            draw.add(() -> g.drawString(font, name, x + 4, ny, ready ? 0xFF7CFC7C : 0xFFFFE080, true));
             cy[0] += 10;
-            for (JsonObject q : quests) {
-                boolean ready = ClientState.bool(q, "ready");
-                String name = ClientState.str(q, "name");
-                int ny = cy[0];
-                draw.add(() -> g.drawString(font, name, x + 4, ny, ready ? 0xFF7CFC7C : 0xFFFFE080, true));
+            if (ready) {
+                String back = font.plainSubstrByWidth("Return to the " + ClientState.str(q, "giver"), inner - 6);
+                int ly = cy[0];
+                draw.add(() -> g.drawString(font, back, x + 8, ly, 0xFF7CFC7C, true));
                 cy[0] += 10;
-                if (ready) {
-                    for (FormattedCharSequence line : font.split(Component.literal("Return to the " + ClientState.str(q, "giver")), inner - 6)) {
-                        int ly = cy[0];
-                        draw.add(() -> g.drawString(font, line, x + 10, ly, 0xFF7CFC7C, true));
-                        cy[0] += 10;
-                    }
-                    continue;
-                }
+            } else {
                 for (JsonElement oe : q.getAsJsonArray("objectives")) {
                     JsonObject o = oe.getAsJsonObject();
                     int have = ClientState.integer(o, "have");
                     int count = ClientState.integer(o, "count");
                     boolean done = have >= count;
-                    String text = (done ? "✔ " : "• ") + ClientState.str(o, "text") + " " + have + "/" + count;
-                    for (FormattedCharSequence line : font.split(Component.literal(text), inner - 6)) {
-                        int ly = cy[0];
-                        draw.add(() -> g.drawString(font, line, x + 10, ly, done ? 0xFF7CFC7C : 0xFFE0E0E0, true));
-                        cy[0] += 10;
-                    }
+                    String text = font.plainSubstrByWidth((done ? "✔ " : "• ") + ClientState.str(o, "text")
+                            + (count > 1 ? " " + have + "/" + count : ""), inner - 6);
+                    int ly = cy[0];
+                    draw.add(() -> g.drawString(font, text, x + 8, ly, done ? 0xFF7CFC7C : 0xFFE0E0E0, true));
+                    cy[0] += 10;
                 }
             }
         }
+        String more = active.size() > 1 ? "+" + (active.size() - 1) + " more quests · " + KingdomClient.questKeyName() + ": log"
+                : active.isEmpty() ? "" : KingdomClient.questKeyName() + ": quest log";
+        if (!more.isEmpty()) {
+            int my = cy[0];
+            draw.add(() -> g.drawString(font, more, x + TRACKER_WIDTH - 4 - font.width(more), my, 0xFF707070, false));
+            cy[0] += 10;
+        }
 
-        int bottom = cy[0] + 2;
-        g.fill(x, y, x + TRACKER_WIDTH, bottom, 0x90000000);
+        int bottom = cy[0] + 1;
+        g.pose().pushPose();
+        g.pose().scale(scale, scale, 1);
+        g.fill(x, y, x + TRACKER_WIDTH, bottom, 0x70000000);
         g.fill(x, y, x + TRACKER_WIDTH, y + 1, 0xFFE0B040);
         draw.forEach(Runnable::run);
+        g.pose().popPose();
     }
 
     /** A small arrow pointing {@code degrees} clockwise from straight up (up = the way the player faces). */

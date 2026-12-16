@@ -55,6 +55,11 @@ public final class KingdomClient {
         return ACTION_KEYS.get(slot).getTranslatedKeyMessage().getString();
     }
 
+    /** The key bound to the quest log, like "J". */
+    public static String questKeyName() {
+        return QUESTS_KEY.getTranslatedKeyMessage().getString();
+    }
+
     private static void onRegisterKeys(RegisterKeyMappingsEvent event) {
         ACTION_KEYS.forEach(event::register);
         event.register(SKILLS_KEY);
