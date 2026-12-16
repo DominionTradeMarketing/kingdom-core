@@ -88,6 +88,15 @@ public final class SmokeTest {
         }
         KingdomCore.LOGGER.info("{}town: {}", RESULT_PREFIX, town);
         check(failures, "town tiles load and place", town.startsWith("OK"));
+        String full;
+        try {
+            full = com.dominiontrademarketing.kingdomcore.town.TownCheck.run(server, new net.minecraft.core.BlockPos(-300_000, 100, -300_000));
+        } catch (RuntimeException e) {
+            KingdomCore.LOGGER.error("Town check threw", e);
+            full = "FAIL " + e;
+        }
+        KingdomCore.LOGGER.info("{}town check: {}", RESULT_PREFIX, full);
+        check(failures, "every town block placed and supported", full.startsWith("OK"));
 
         boolean pass = failures.isEmpty();
         if (!pass) KingdomCore.LOGGER.error("{}failed checks: {}", RESULT_PREFIX, failures);

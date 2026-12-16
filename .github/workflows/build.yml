@@ -42,6 +42,8 @@ jobs:
         run: |
           mkdir -p run-smoke
           echo "eula=true" > run-smoke/eula.txt
+          # the boot check places the whole town in one go, so don't let the watchdog stop it
+          echo "max-tick-time=-1" > run-smoke/server.properties
           ./gradlew runSmokeTestServer 2>&1 | tee smoke.log
           if grep -q "KINGDOM_CORE_SMOKE_TEST: PASS" smoke.log; then
             echo "Server booted with Twilight Forest."
