@@ -1,0 +1,19 @@
+{
+  "_comment": "What kingdom runes and wards do. One rune per piece of gear, socketed at an Enchanter's Altar. Wards are drunk before a boss. Draft numbers.",
+  "runes": {
+    "rune_of_vigor":     {"attribute": "minecraft:generic.max_health", "amount": 2, "operation": "add_value", "gear": "armor", "about": "+1 heart"},
+    "rune_of_warding":   {"attribute": "minecraft:generic.armor", "amount": 1, "operation": "add_value", "gear": "armor", "about": "+1 armor"},
+    "rune_of_swiftness": {"attribute": "minecraft:generic.movement_speed", "amount": 0.04, "operation": "add_multiplied_base", "gear": "armor", "about": "+4% speed"},
+    "rune_of_might":     {"attribute": "minecraft:generic.attack_damage", "amount": 1, "operation": "add_value", "gear": "weapon", "about": "+1 attack damage"},
+    "rune_of_reach":     {"attribute": "minecraft:player.entity_interaction_range", "amount": 0.5, "operation": "add_value", "gear": "weapon", "about": "+0.5 reach"},
+    "rune_of_fortune":   {"attribute": "minecraft:generic.luck", "amount": 1, "operation": "add_value", "gear": "weapon", "about": "+1 luck (better loot)"}
+  },
+  "wards": {
+    "poison_ward": {"minutes": 8, "blocks": ["minecraft:poison"], "about": "Blocks poison"},
+    "blight_ward": {"minutes": 8, "blocks": ["minecraft:wither"], "about": "Blocks wither"},
+    "shadow_ward": {"minutes": 8, "blocks": ["minecraft:blindness", "minecraft:darkness"], "about": "Blocks blindness and darkness"},
+    "blood_ward":  {"minutes": 8, "blocks": ["kingdom_core:bleeding"], "about": "Blocks bleeding"},
+    "fire_ward":   {"minutes": 8, "blocks": [], "fire": true, "about": "Fire resistance"},
+    "frost_ward":  {"minutes": 8, "blocks": ["minecraft:slowness", "minecraft:mining_fatigue"], "thaw": true, "about": "Blocks slowness and freezing"}
+  }
+}

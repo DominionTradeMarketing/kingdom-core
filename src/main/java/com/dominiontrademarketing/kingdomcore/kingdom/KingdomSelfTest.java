@@ -218,6 +218,9 @@ public final class KingdomSelfTest {
             ModuleBuilder.finishAll();
             if (clan.tier != 1) bad.add("tier up failed: " + Kingdoms.tierUpProblem(server, clan));
 
+            // crafting stations, wards, runes and production
+            craftCheck(server, king, clan, bad, notes, baseX, baseZ);
+
             // the book builds
             String book = KingdomBook.json(king, clan, "build").toString();
             if (book.length() < 1000) bad.add("book json too small");
@@ -256,5 +259,99 @@ public final class KingdomSelfTest {
             }
         }
         if (total == 0 || wrong > total / 100) bad.add(m.module + "/" + m.theme + " L" + m.level + " rot" + m.rot + ": " + wrong + "/" + total + " wrong, e.g. " + example);
+    }
+
+    /** Every recipe, rune and ward resolves to real items, attributes and effects. */
+    public static String craftDataCheck() {
+        List<String> bad = new ArrayList<>();
+        for (com.dominiontrademarketing.kingdomcore.rules.StationRecipe r : Definitions.recipes().values()) {
+            if (com.dominiontrademarketing.kingdomcore.shop.ShopItems.stack(r.output(), 1, r.potion()).isEmpty()) bad.add(r.id() + " output " + r.output());
+            for (String in : r.inputs().keySet()) if (ModuleBlocks.itemOf(in) == null) bad.add(r.id() + " input " + in);
+            for (String st : r.stations()) if (!Definitions.modules().containsKey(st)) bad.add(r.id() + " station " + st);
+        }
+        for (String rune : KingdomItems.RUNES) {
+            var r = Definitions.gearMagic().runes().get(rune);
+            if (r == null) { bad.add("rune " + rune + " not in gear_magic.json"); continue; }
+            var id = net.minecraft.resources.ResourceLocation.tryParse(r.attribute());
+            if (id == null || net.minecraft.core.registries.BuiltInRegistries.ATTRIBUTE.getHolder(id).isEmpty()) bad.add("rune " + rune + " attribute " + r.attribute());
+        }
+        for (String ward : KingdomItems.WARDS) {
+            var w = Definitions.gearMagic().wards().get(ward);
+            if (w == null) { bad.add("ward " + ward + " not in gear_magic.json"); continue; }
+            for (String e : w.blocks()) {
+                var id = net.minecraft.resources.ResourceLocation.tryParse(e);
+                if (id == null || net.minecraft.core.registries.BuiltInRegistries.MOB_EFFECT.getHolder(id).isEmpty()) bad.add("ward " + ward + " blocks " + e);
+            }
+        }
+        for (String mod : Definitions.production().modules().keySet()) {
+            if (!Definitions.modules().containsKey(mod)) bad.add("production module " + mod);
+            for (Map<String, Double> lv : Definitions.production().modules().get(mod)) {
+                for (String item : lv.keySet()) if (ModuleBlocks.itemOf(item) == null) bad.add("production " + mod + " " + item);
+            }
+        }
+        for (String id : KingdomItems.ids()) if (ModuleBlocks.itemOf(id) == null) bad.add("item " + id);
+        boolean ok = bad.isEmpty() && Definitions.recipes().size() >= 25;
+        return (ok ? "OK" : "FAIL " + bad.subList(0, Math.min(20, bad.size()))) + " recipes=" + Definitions.recipes().size()
+                + " items=" + KingdomItems.ids().size();
+    }
+
+    private static void craftCheck(MinecraftServer server, FakePlayer king, Clan clan, List<String> bad, List<String> notes, int baseX, int baseZ) {
+        Clan.PlacedModule apothecary = clan.firstOf("apothecary");
+        if (apothecary == null) {
+            bad.add("no apothecary to craft at");
+            return;
+        }
+        BlockPos at = KingdomStations.center(apothecary);
+        king.setPos(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+        king.getInventory().clearContent();
+        king.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GLASS_BOTTLE, 16));
+        king.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SPIDER_EYE, 16));
+        clan.stock.put("twilightforest:liveroot", 10);
+        var made = KingdomStations.craft(king, apothecary.uid, "poison_ward", 2);
+        int wards = Kingdoms.carried(king).getOrDefault("kingdom_core:poison_ward", 0);
+        if (wards != 4) bad.add("craft poison_ward: " + made.getString() + " carried=" + wards);
+        if (clan.stock.getOrDefault("twilightforest:liveroot", 0) != 8) bad.add("craft didn't take liveroot from the stock");
+        var locked = KingdomStations.craft(king, apothecary.uid, "frost_ward", 1);
+        if (Kingdoms.carried(king).containsKey("kingdom_core:frost_ward")) bad.add("level II recipe made at level I: " + locked.getString());
+        String json = KingdomStations.json(king, clan, apothecary).toString();
+        if (!json.contains("poison_ward")) bad.add("station json");
+
+        // a poison ward stops poison
+        KingdomItems.drink(king, "poison_ward");
+        king.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.POISON, 200));
+        if (king.hasEffect(net.minecraft.world.effect.MobEffects.POISON)) bad.add("poison ward let poison through");
+        king.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.REGENERATION, 200));
+        if (!king.hasEffect(net.minecraft.world.effect.MobEffects.REGENERATION)) bad.add("ward blocked the wrong effect");
+        king.removeAllEffects();
+
+        // a rune adds its attribute and keeps the sword's own damage
+        net.minecraft.world.item.ItemStack sword = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_SWORD);
+        String err = KingdomStations.applyRune(sword, "rune_of_might");
+        var mods = sword.get(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS);
+        int damageMods = 0;
+        if (mods != null) {
+            for (var e : mods.modifiers()) if (e.attribute().value() == net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE.value()) damageMods++;
+        }
+        if (err != null || damageMods != 2) bad.add("rune of might: " + err + " damage modifiers=" + damageMods);
+        if (KingdomStations.socketProblem(sword, "rune_of_might") == null) bad.add("second rune allowed");
+        if (KingdomStations.socketProblem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_SWORD), "rune_of_vigor") == null) bad.add("armor rune allowed on a sword");
+
+        // production: a farm two hours after it last ran
+        Kingdoms.Placed farm = Kingdoms.placeResult(king, "farm", "stone", new BlockPos(baseX + 32 + 4, Y, baseZ + 4), 0, 0);
+        ModuleBuilder.finishAll();
+        Clan.PlacedModule f = clan.firstOf("farm");
+        if (!farm.ok() || f == null) {
+            bad.add("farm: " + farm.message().getString());
+        } else {
+            clan.stock.remove("minecraft:wheat");
+            long now = System.currentTimeMillis();
+            f.lastProduced = now - 2 * 3_600_000L;
+            int madeItems = Production.run(clan, now);
+            int wheat = clan.stock.getOrDefault("minecraft:wheat", 0);
+            double expect = Definitions.production().rates("farm", 1).getOrDefault("minecraft:wheat", 0.0) * 2 * (1 + Definitions.production().bonus(Production.pylons(clan)));
+            if (wheat != (int) Math.floor(expect)) bad.add("farm made " + wheat + " wheat, expected " + expect);
+            notes.add("produced=" + madeItems);
+        }
+        king.getInventory().clearContent();
     }
 }
