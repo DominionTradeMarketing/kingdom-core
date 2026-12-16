@@ -13,6 +13,13 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 COLORS = [
+    ("cherry_leaves", (232, 150, 200)), ("warped_wart", (40, 170, 160)), ("amethyst", (160, 100, 220)),
+    ("purple_stained", (130, 60, 200)), ("light_blue_stained", (100, 180, 230)), ("blue_stained", (50, 70, 200)),
+    ("purple_terracotta", (110, 60, 120)),
+    ("shroomlight", (245, 160, 70)), ("sea_lantern", (210, 235, 235)), ("end_rod", (245, 240, 230)),
+    ("cave_vines", (240, 170, 60)), ("soul_lantern", (90, 220, 230)), ("red_mushroom", (190, 40, 40)),
+    ("brown_mushroom", (150, 110, 80)), ("mushroom_stem", (215, 210, 200)), ("dark_oak_wood", (60, 45, 30)),
+    ("lily_of_the_valley", (240, 240, 240)),
     # (substring, rgb) - first match wins
     ("water", (52, 98, 196)), ("lava", (230, 110, 20)),
     ("grass_block", (98, 150, 62)), ("short_grass", (90, 145, 55)), ("fern", (80, 130, 50)),

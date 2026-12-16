@@ -22,7 +22,7 @@ import sys
 import numpy as np
 
 SIZE = 300
-HEIGHT = 72
+HEIGHT = 96
 GROUND = 3          # y of the grass surface; buildings start at GROUND + 1
 SEED = 1216
 
@@ -419,7 +419,7 @@ def lantern_post(x, z):
         put(x, y + i, z, "dark_oak_fence")
     put(x, y + 3, z, "dark_oak_fence")
     put(x + 1, y + 3, z, "dark_oak_fence")
-    put(x + 1, y + 2, z, "lantern[hanging=true]")
+    put(x + 1, y + 2, z, "soul_lantern[hanging=true]" if rng.random() < 0.4 else "lantern[hanging=true]")
 
 
 def tree(x, z, kind=None):
@@ -700,9 +700,15 @@ def alchemist_tower(cx, cz):
                     else:
                         put(cx + dx, y, cz + dz, "air")
     for dx, dz in ((r - 1, 0), (-r + 1, 0), (0, r - 1), (0, -r + 1)):
-        put(cx + dx, y0 + 17, cz + dz, "light_blue_stained_glass")
-        put(cx + dx, y0 + 18, cz + dz, "light_blue_stained_glass")
-    steep_spire(cx, cz, r - 1, y0 + 21, "deepslate_tiles", "gold_block")
+        put(cx + dx, y0 + 17, cz + dz, "purple_stained_glass")
+        put(cx + dx, y0 + 18, cz + dz, "purple_stained_glass")
+    for dx, dz in ((r + 1, r + 1), (-r - 1, r + 1), (r + 1, -r - 1), (-r - 1, -r - 1)):
+        put(cx + dx, y0 + 15, cz + dz, "amethyst_block")
+        put(cx + dx, y0 + 16, cz + dz, "amethyst_cluster[facing=up]")
+    for dy in (3, 7, 11):
+        put(cx + r + 3, y0 + dy + 8, cz - 3 + dy // 2, "amethyst_block")
+    t = steep_spire(cx, cz, r - 1, y0 + 21, "purple_terracotta", "amethyst_block")
+    put(cx, t + 1, cz, "end_rod[facing=up]")
     # door + purple accents
     door(cx + r, y0, cz, "east")
     for dz in (-2, 2):
@@ -1398,6 +1404,219 @@ def place_houses():
     return placed
 
 
+
+# ---------------------------------------------------------------- fantasy touches
+
+def crystal(x, z, h=None, y=None):
+    """Glowing amethyst crystal cluster sticking out of the ground."""
+    y = surface(x, z) + 1 if y is None else y
+    h = h or rng.randint(4, 8)
+    put(x, y - 1, z, "sea_lantern")
+    for i in range(h):
+        put(x, y + i, z, "amethyst_block" if i < h - 2 else "purple_stained_glass")
+    put(x, y + h, z, "amethyst_cluster[facing=up]")
+    for dx, dz in rng.sample([(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1)], 3):
+        hh = rng.randint(1, max(2, h // 2))
+        for i in range(hh):
+            put(x + dx, y + i, z + dz, "amethyst_block")
+        put(x + dx, y + hh, z + dz, mix(("amethyst_cluster[facing=up]", 2), ("large_amethyst_bud[facing=up]", 1)))
+    mark(x - 1, z - 1, x + 1, z + 1)
+
+
+def magic_tree(x, z, kind=None):
+    """Big round canopy in pink or teal with glowing bits and hanging glow berries."""
+    y = surface(x, z) + 1
+    if get(x, y - 1, z) != "minecraft:grass_block":
+        return
+    kind = kind or mix(("cherry_leaves[persistent=true]", 3), ("warped_wart_block", 2),
+                       ("flowering_azalea_leaves[persistent=true]", 1))
+    h = rng.randint(5, 8)
+    for i in range(h):
+        put(x, y + i, z, "dark_oak_log[axis=y]")
+    for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        put(x + dx, y, z + dz, "dark_oak_wood") if rng.random() < .6 else None
+    r = rng.randint(3, 4)
+    cy = y + h
+    for dx in range(-r, r + 1):
+        for dz in range(-r, r + 1):
+            for dy in range(-2, r):
+                d = dx * dx + dz * dz + (dy * 1.6) ** 2
+                if d <= r * r + 1 and rng.random() > 0.06 and get(x + dx, cy + dy, z + dz) == "minecraft:air":
+                    put(x + dx, cy + dy, z + dz, "shroomlight" if rng.random() < 0.04 else kind)
+    for _ in range(6):
+        dx, dz = rng.randint(-r + 1, r - 1), rng.randint(-r + 1, r - 1)
+        yy = cy - 2
+        while yy > y + 1 and get(x + dx, yy - 1, z + dz) != "minecraft:air":
+            yy -= 1
+        if get(x + dx, yy - 1, z + dz) == "minecraft:air" and get(x + dx, yy, z + dz) != "minecraft:air":
+            for k in range(rng.randint(1, 3)):
+                if get(x + dx, yy - 1 - k, z + dz) == "minecraft:air" and yy - 1 - k > y + 1:
+                    put(x + dx, yy - 1 - k, z + dz, "cave_vines_plant[berries=true]" if False else "cave_vines[berries=true,age=25]")
+                    if k > 0:
+                        put(x + dx, yy - k, z + dz, "cave_vines_plant[berries=true]")
+
+
+def giant_mushroom(x, z):
+    y = surface(x, z) + 1
+    if get(x, y - 1, z) != "minecraft:grass_block":
+        return
+    red = rng.random() < 0.6
+    h = rng.randint(5, 8)
+    for i in range(h):
+        put(x, y + i, z, "mushroom_stem")
+    if red:
+        for dy, r in ((0, 3), (1, 3), (2, 2), (3, 1)):
+            for dx in range(-r, r + 1):
+                for dz in range(-r, r + 1):
+                    if dx * dx + dz * dz <= r * r + 1 and (dy > 0 or dx * dx + dz * dz > (r - 1) ** 2):
+                        put(x + dx, y + h - 1 + dy, z + dz, "red_mushroom_block")
+    else:
+        for dx in range(-4, 5):
+            for dz in range(-4, 5):
+                if dx * dx + dz * dz <= 17:
+                    put(x + dx, y + h, z + dz, "brown_mushroom_block")
+    put(x, y + h - 1, z, "shroomlight")
+    mark(x - 2, z - 2, x + 2, z + 2)
+
+
+def floating_island(cx, cy, cz, r):
+    """Floating rock island with grass, a magic tree and crystals hanging underneath."""
+    for dx in range(-r - 2, r + 3):
+        for dz in range(-r - 2, r + 3):
+            ang = math.atan2(dz, dx)
+            rr = r + math.sin(ang * 3 + cx) * 1.3 + math.cos(ang * 5 + cz) * 0.8
+            d = math.hypot(dx, dz)
+            if d > rr:
+                continue
+            depth = int((rr - d) * 1.6 + 2 + (math.sin(dx * 1.7 + dz * 2.3) + 1))
+            x, z = cx + dx, cz + dz
+            put(x, cy, z, "grass_block")
+            put(x, cy - 1, z, "dirt")
+            put(x, cy - 2, z, "dirt")
+            for k in range(3, depth):
+                put(x, cy - k, z, mix(("stone", 4), ("andesite", 2), ("cobblestone", 1), ("mossy_cobblestone", 1),
+                                      ("amethyst_block", 0.25)))
+            if depth > 6 and rng.random() < 0.15:
+                put(x, cy - depth, z, "amethyst_cluster[facing=down]")
+            if d < rr - 1 and rng.random() < 0.2:
+                put(x, cy + 1, z, mix(("short_grass", 4), ("allium", 1), ("cornflower", 1), ("lily_of_the_valley", 1)))
+    # tree + crystal on top
+    tx, tz = cx - r // 3, cz
+    y = cy + 1
+    h = 5
+    kind = mix(("cherry_leaves[persistent=true]", 2), ("warped_wart_block", 1))
+    for i in range(h):
+        put(tx, y + i, tz, "dark_oak_log[axis=y]")
+    for dx in range(-3, 4):
+        for dz in range(-3, 4):
+            for dy in range(-1, 3):
+                if dx * dx + dz * dz + (dy * 1.5) ** 2 <= 10 and get(tx + dx, y + h + dy, tz + dz) == "minecraft:air":
+                    put(tx + dx, y + h + dy, tz + dz, "shroomlight" if rng.random() < .05 else kind)
+    crystal(cx + r // 2, cz + 1, rng.randint(4, 6), y=cy + 1)
+
+
+def magic_spire(cx, cz, h=28, r=4, color="purple"):
+    """Slender wizard tower with a spiral stair band, glowing windows and a crystal crown."""
+    y0 = surface(cx, cz) + 1
+    round_tower(cx, cz, r, y0, h, roof=False)
+    # spiral band of stairs around the outside
+    steps = h * 3
+    for i in range(steps):
+        a = i / 12 * 2 * math.pi
+        y = y0 + i // 3
+        x = cx + int(round(math.cos(a) * (r + 1)))
+        z = cz + int(round(math.sin(a) * (r + 1)))
+        if get(x, y, z) == "minecraft:air":
+            put(x, y, z, "dark_oak_slab[type=top]")
+    for y in range(y0 + 4, y0 + h - 2, 4):
+        for dx, dz in ((r, 0), (-r, 0), (0, r), (0, -r)):
+            put(cx + dx, y, cz + dz, f"{color}_stained_glass")
+            put(cx + dx, y + 1, cz + dz, f"{color}_stained_glass")
+    for dx in range(-r + 1, r):
+        for dz in range(-r + 1, r):
+            if dx * dx + dz * dz <= (r - 1) ** 2:
+                put(cx + dx, y0 + h - 2, cz + dz, "sea_lantern")
+    # top: ring of crystals + tall dark spire + floating orbs
+    top = steep_spire(cx, cz, r, y0 + h, "deepslate_tiles", "amethyst_block")
+    put(cx, top + 1, cz, "end_rod[facing=up]")
+    for dx, dz in ((r + 1, 0), (-r - 1, 0), (0, r + 1), (0, -r - 1)):
+        put(cx + dx, y0 + h, cz + dz, "amethyst_block")
+        put(cx + dx, y0 + h + 1, cz + dz, "amethyst_cluster[facing=up]")
+    for k, (dx, dz) in enumerate(((r + 3, r + 3), (-r - 3, r + 2), (r + 2, -r - 3), (-r - 3, -r - 3))):
+        oy = y0 + h - 6 + k * 3
+        put(cx + dx, oy, cz + dz, "amethyst_block")
+        put(cx + dx, oy - 1, cz + dz, "amethyst_cluster[facing=down]")
+        put(cx + dx, oy + 1, cz + dz, "amethyst_cluster[facing=up]")
+    for dz in (-2, 2):
+        put(cx + r + 1, y0 + 10, cz + dz, f"{color}_wall_banner[facing=east]")
+    mark(cx - r - 4, cz - r - 4, cx + r + 4, cz + r + 4)
+
+
+def keep_spire():
+    """Tall central spire on top of the castle keep with a gold tip."""
+    cx, cz = 150, 36
+    y = HEIGHT - 1
+    while y > 0 and W[cx, y, cz] == 0:
+        y -= 1
+    base = y - 6
+    for dx in range(-2, 3):
+        for dz in range(-2, 3):
+            edge = abs(dx) == 2 or abs(dz) == 2
+            for yy in range(base, base + 10):
+                put(cx + dx, yy, cz + dz, stone_wall_block() if edge else "air")
+    for dx, dz, f in ((0, -2, "north"), (0, 2, "south"), (2, 0, "east"), (-2, 0, "west")):
+        put(cx + dx, base + 6, cz + dz, "blue_stained_glass")
+        put(cx + dx, base + 7, cz + dz, "blue_stained_glass")
+    put(cx, base + 9, cz, "sea_lantern")
+    top = base + 10
+    for k, rr in enumerate([3, 3, 2, 2, 2, 1, 1, 1, 1, 0, 0]):
+        for dx in range(-rr, rr + 1):
+            for dz in range(-rr, rr + 1):
+                if max(abs(dx), abs(dz)) == rr:
+                    put(cx + dx, top + k, cz + dz, "deepslate_tiles")
+    put(cx, top + 11, cz, "gold_block")
+    put(cx, top + 12, cz, "end_rod[facing=up]")
+    # banners down the keep spire
+    put(cx, base + 3, cz + 3, "blue_wall_banner[facing=south]")
+
+
+def fantasy_touches():
+    # glowing crystal in the middle of the fountain
+    cx, cz = SQUARE_C
+    put(cx, GROUND + 6, cz, "amethyst_block")
+    put(cx, GROUND + 7, cz, "amethyst_cluster[facing=up]")
+    put(cx, GROUND + 5, cz, "sea_lantern")
+    for dx, dz in ((3, 0), (-3, 0), (0, 3), (0, -3)):
+        put(cx + dx, GROUND - 1, cz + dz, "sea_lantern")
+    # spires and islands
+    magic_spire(258, 40, 30, 4, "purple")       # Class Master's arcane spire
+    magic_spire(30, 120, 22, 3, "light_blue")   # beside the river, west
+    keep_spire()
+    floating_island(100, 50, 24, 9)
+    floating_island(212, 46, 22, 7)
+    floating_island(64, 44, 140, 5)
+    floating_island(248, 42, 182, 5)
+    # crystals along the roads and around the square
+    placed = 0
+    for _ in range(4000):
+        if placed >= 30:
+            break
+        x, z = rng.randint(12, SIZE - 13), rng.randint(12, SIZE - 13)
+        if USED[max(x - 2, 0):x + 3, max(z - 2, 0):z + 3].any() or HMAP[x, z] < GROUND:
+            continue
+        near_road = ROAD_MASK[max(x - 4, 0):x + 5, max(z - 4, 0):z + 5].any()
+        if near_road or rng.random() < 0.15:
+            crystal(x, z)
+            placed += 1
+    # giant mushrooms in the quieter corners
+    for x, z in ((30, 90), (268, 110), (22, 210), (282, 230), (110, 70), (196, 108), (34, 34), (270, 276)):
+        for _ in range(30):
+            tx, tz = x + rng.randint(-8, 8), z + rng.randint(-8, 8)
+            if 8 < tx < SIZE - 8 and 8 < tz < SIZE - 8 and not USED[tx - 2:tx + 3, tz - 2:tz + 3].any():
+                giant_mushroom(tx, tz)
+                break
+
+
 def decorate():
     # lantern posts along roads
     for x in range(8, SIZE - 8, 3):
@@ -1417,7 +1636,10 @@ def decorate():
         if r > 0.55:
             continue
         if r < 0.12 and not USED[max(x - 3, 0):x + 4, max(z - 3, 0):z + 4].any():
-            tree(x, z)
+            if rng.random() < 0.45:
+                magic_tree(x, z)
+            else:
+                tree(x, z)
             mark(x - 1, z - 1, x + 1, z + 1)
         elif r < 0.2:
             put(x, surface(x, z) + 1, z, mix(("oak_leaves[persistent=true]", 2), ("azalea_leaves[persistent=true]", 1),
@@ -1444,6 +1666,7 @@ def build():
     windmill(92, 62)
     for (x, z, w, d) in ((22, 236, 13, 11), (264, 196, 13, 13), (100, 252, 15, 9), (200, 262, 15, 9), (24, 60, 13, 15)):
         farm(x, z, w, d)
+    fantasy_touches()
     n = place_houses()
     decorate()
     connect_shapes()
