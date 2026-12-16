@@ -306,7 +306,9 @@ public final class Curses {
     // ------------------------------------------------------------------ helpers
 
     static boolean isNight(Level level) {
-        return level.dimensionType().hasSkyLight() && !level.dimensionType().hasFixedTime() && level.isNight();
+        if (!level.dimensionType().hasSkyLight() || level.dimensionType().hasFixedTime()) return false;
+        long t = level.getDayTime() % 24_000L; // from the clock, so it's right the moment the time changes
+        return t >= 13_000L && t < 23_000L;
     }
 
     static boolean fullMoon(Level level) {
@@ -315,7 +317,7 @@ public final class Curses {
 
     private static boolean inSunlight(ServerPlayer player) {
         Level level = player.level();
-        if (!level.isDay() || level.isRaining() || !level.dimensionType().hasSkyLight() || level.dimensionType().hasFixedTime()) return false;
+        if (isNight(level) || level.isRaining() || !level.dimensionType().hasSkyLight() || level.dimensionType().hasFixedTime()) return false;
         if (player.isInWaterOrRain() || player.isInPowderSnow) return false;
         BlockPos head = BlockPos.containing(player.getX(), player.getEyeY(), player.getZ());
         return level.canSeeSky(head);
