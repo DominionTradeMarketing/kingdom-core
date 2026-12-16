@@ -588,6 +588,10 @@ def windows(x0, z0, x1, z1, y, step=4):
 RUGS = ("red", "brown", "green", "blue", "cyan", "orange")
 
 
+NO_TOP_CENTER = ("chest", "trapped_chest", "composter", "lectern", "cauldron", "water_cauldron", "hopper",
+                 "brewing_stand", "anvil", "grindstone", "bell", "enchanting_table", "stonecutter")
+
+
 def interior(x0, z0, x1, z1, y, kind="house"):
     """Furnish a room (inside of the walls x0..x1, z0..z1, floor at y): furniture in the corners with a
     lantern on each, a rug, a table with chairs, a shelf wall. Only fills empty air, so doors, beds and
@@ -608,7 +612,9 @@ def interior(x0, z0, x1, z1, y, kind="house"):
     for (x, z), it in zip(cand, items):
         if free(x, z, 3):
             put(x, y, z, it)
-            put(x, y + 1, z, "lantern[hanging=false]")
+            # a lantern needs a full top under it (not a chest, composter or lectern)
+            if it.split("[")[0] not in NO_TOP_CENTER:
+                put(x, y + 1, z, "lantern[hanging=false]")
     w, d = x1 - x0 - 1, z1 - z0 - 1
     if w < 3 or d < 3:
         return
@@ -2806,7 +2812,8 @@ def check_floating():
     kinds = {i: _stand_kind(n, PALETTE[i]) for i, n in enumerate(names)}
     for x, y, z in np.argwhere(np.isin(W, [i for i, k in kinds.items() if k in ("stand",)])):
         below = names[W[x, y - 1, z]]
-        if below in ("air", "light", "water"):
+        if below in ("air", "light", "water") or (names[W[x, y, z]] in ("lantern", "soul_lantern", "torch", "soul_torch")
+                                                   and below in NO_TOP_CENTER):
             problems.append(f"{names[W[x, y, z]]} standing on {below} at {x} {y} {z}")
     print(f"check_floating: {len(loose)} floating blocks, {len(problems) - min(len(loose), 20)} unsupported decor")
     for p in problems[:40]:

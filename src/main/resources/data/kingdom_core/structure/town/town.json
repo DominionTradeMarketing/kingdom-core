@@ -74,14 +74,14 @@
    "x": 50,
    "z": 150,
    "height": 20,
-   "blocks": 11751
+   "blocks": 11748
   },
   {
    "name": "tile_1_4",
    "x": 50,
    "z": 200,
    "height": 24,
-   "blocks": 12743
+   "blocks": 12741
   },
   {
    "name": "tile_1_5",
@@ -109,21 +109,21 @@
    "x": 100,
    "z": 100,
    "height": 19,
-   "blocks": 11960
+   "blocks": 11957
   },
   {
    "name": "tile_2_3",
    "x": 100,
    "z": 150,
    "height": 19,
-   "blocks": 10961
+   "blocks": 10959
   },
   {
    "name": "tile_2_4",
    "x": 100,
    "z": 200,
    "height": 19,
-   "blocks": 11507
+   "blocks": 11505
   },
   {
    "name": "tile_2_5",
@@ -151,21 +151,21 @@
    "x": 150,
    "z": 100,
    "height": 20,
-   "blocks": 11717
+   "blocks": 11715
   },
   {
    "name": "tile_3_3",
    "x": 150,
    "z": 150,
    "height": 20,
-   "blocks": 11225
+   "blocks": 11224
   },
   {
    "name": "tile_3_4",
    "x": 150,
    "z": 200,
    "height": 19,
-   "blocks": 12181
+   "blocks": 12179
   },
   {
    "name": "tile_3_5",
@@ -186,14 +186,14 @@
    "x": 200,
    "z": 50,
    "height": 25,
-   "blocks": 14814
+   "blocks": 14812
   },
   {
    "name": "tile_4_2",
    "x": 200,
    "z": 100,
    "height": 24,
-   "blocks": 12402
+   "blocks": 12401
   },
   {
    "name": "tile_4_3",
@@ -214,7 +214,7 @@
    "x": 200,
    "z": 250,
    "height": 23,
-   "blocks": 13677
+   "blocks": 13673
   },
   {
    "name": "tile_5_0",
@@ -235,7 +235,7 @@
    "x": 250,
    "z": 100,
    "height": 26,
-   "blocks": 13827
+   "blocks": 13826
   },
   {
    "name": "tile_5_3",

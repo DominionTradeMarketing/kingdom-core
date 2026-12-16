@@ -187,7 +187,7 @@ public final class TownLand {
         BlockState t = level.getBlockState(m.set(x, top, z));
         if (t.is(BlockTags.LEAVES) || t.is(BlockTags.LOGS)) {
             tree = 1;
-            for (int y = top; y > Math.max(ground, top - 24); y--) {
+            for (int y = top; y >= Math.max(ground, top - 24); y--) {
                 BlockState s = level.getBlockState(m.set(x, y, z));
                 if (s.is(BlockTags.LOGS)) {
                     logs.merge(s.getBlock(), 1, Integer::sum);
