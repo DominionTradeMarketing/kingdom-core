@@ -9,7 +9,9 @@ import com.dominiontrademarketing.kingdomcore.data.PlayerRecord;
 import com.dominiontrademarketing.kingdomcore.dungeon.BossGates;
 import com.dominiontrademarketing.kingdomcore.dungeon.DungeonManager;
 import com.dominiontrademarketing.kingdomcore.kingdom.Blueprints;
+import com.dominiontrademarketing.kingdomcore.kingdom.Chronicles;
 import com.dominiontrademarketing.kingdomcore.kingdom.ClanNpcs;
+import com.dominiontrademarketing.kingdomcore.kingdom.Raids;
 import com.dominiontrademarketing.kingdomcore.kingdom.KingdomBook;
 import com.dominiontrademarketing.kingdomcore.kingdom.KingdomStations;
 import com.dominiontrademarketing.kingdomcore.kingdom.Kingdoms;
@@ -168,6 +170,11 @@ public final class KingdomCommand {
                         .executes(c -> reply(c, p -> Kingdoms.unlockTheme(p, StringArgumentType.getString(c, "theme"))))))
                 .then(Commands.literal("tierup").executes(c -> reply(c, Kingdoms::tierUp)))
                 .then(npcCommand())
+                .then(Commands.literal("raid").executes(c -> reply(c, Raids::info)))
+                .then(Commands.literal("chronicle")
+                        .executes(c -> reply(c, p -> { Chronicles.open(p); return Component.empty(); }))
+                        .then(Commands.argument("theme", StringArgumentType.word()).suggests(THEMES)
+                                .executes(c -> reply(c, p -> Chronicles.complete(p, StringArgumentType.getString(c, "theme"))))))
                 .then(Commands.literal("expedition").then(Commands.argument("boss", StringArgumentType.word()).suggests(DUNGEONS)
                         .executes(c -> reply(c, p -> ClanNpcs.expedition(p, StringArgumentType.getString(c, "boss"))))))
                 .then(Commands.literal("train")
@@ -286,6 +293,8 @@ public final class KingdomCommand {
                 .then(Commands.literal("clan").then(Commands.literal("settier").then(Commands.argument("clan", StringArgumentType.word()).suggests(CLANS)
                         .then(Commands.argument("tier", IntegerArgumentType.integer(0, KingdomTiers.MAX_TIER))
                                 .executes(c -> server(c, s -> Clans.setTier(s, StringArgumentType.getString(c, "clan"), IntegerArgumentType.getInteger(c, "tier"))))))))
+                .then(Commands.literal("raid").then(Commands.argument("clan", StringArgumentType.word()).suggests(CLANS)
+                        .executes(c -> server(c, s -> Raids.adminStart(s, StringArgumentType.getString(c, "clan"))))))
                 .then(Commands.literal("town")
                         .then(Commands.literal("place")
                                 .executes(c -> reply(c, TownBuilder::preview))

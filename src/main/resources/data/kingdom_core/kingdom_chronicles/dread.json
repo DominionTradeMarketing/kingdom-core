@@ -1,0 +1,11 @@
+{
+  "name": "The Hollow Crown",
+  "intro": "Something under your kingdom remembers an older, darker throne. Feed it, and it will serve.",
+  "steps": [
+    {"name": "Lanterns for the Dead", "text": "Light the way: build a Lamp Post in Dread style.", "type": "build", "target": "lamp_post", "reward": {"coins": 100}},
+    {"name": "A Tithe of Bone", "text": "Hand in 48 Bones from the clan stock.", "type": "stock", "target": "minecraft:bone", "count": 48, "reward": {"coins": 150, "stock": {"kingdom_core:soul_ash": 1}}},
+    {"name": "The Crypt Wakes", "text": "Build a Bone Crypt.", "type": "build", "target": "bone_crypt", "reward": {"coins": 300, "stock": {"kingdom_core:soul_ash": 2}}},
+    {"name": "Blood on the Walls", "text": "Beat back two raids on the kingdom.", "type": "raids", "count": 2, "reward": {"coins": 300}},
+    {"name": "The Hollow Throne", "text": "Build a level II Great Hall in Dread style.", "type": "build", "target": "great_hall", "level": 2, "reward": {"coins": 600, "stock": {"kingdom_core:soul_ash": 4}}}
+  ]
+}
