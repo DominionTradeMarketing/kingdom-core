@@ -43,6 +43,14 @@ jobs:
           VER=$(sed -n 's/^mod_version=//p' gradle.properties)+${GITHUB_RUN_NUMBER}
           python3 tools/clientpack/build_pack.py "$JAR" "$VER"
 
+      # Same pins, as the auto-updating packwiz pack (published per deploy by publish-pack.yml).
+      # Checks every link and checksum now, so a bad pin fails here and not on a friend's PC.
+      - name: Check auto-updating pack
+        run: |
+          JAR=$(ls build/libs/kingdom_core-*.jar | grep -v -- '-sources' | head -1)
+          python3 tools/clientpack/build_packwiz.py tools/clientpack/pack.json "$JAR" "$GITHUB_SHA" packwiz-check
+          python3 -c "import tomllib,glob; [tomllib.load(open(p,'rb')) for p in glob.glob('packwiz-check/**/*.toml', recursive=True)]; print('pack files OK')"
+
       - name: Upload client pack
         uses: actions/upload-artifact@v4
         with:

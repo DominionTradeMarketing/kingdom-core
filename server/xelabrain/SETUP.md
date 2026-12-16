@@ -154,17 +154,23 @@ and bring Discord messages into the game. No extra mod or bot program.
 Typing `!online` in the channel lists who is playing. Nobody gets pinged by in-game chat (@everyone is blocked).
 Keep this file private: anyone with the webhook URL or bot token can post as it.
 
-## 10. Friends' client pack
+## 10. Friends' client pack (auto-updating)
 
-Every build makes a `client-pack` artifact (Actions tab, latest green **Build** on `main`):
+Friends install once and then always match the server. Guide to send them:
+[`tools/clientpack/SETUP-FRIENDS.md`](../../tools/clientpack/SETUP-FRIENDS.md).
 
-- `KingdomCore-<version>.mrpack`: friends drag it onto **Prism Launcher** and get NeoForge, every mod,
-  shaders and the server entry in one step. Send it with `tools/clientpack/SETUP-FRIENDS.md`.
-- `KingdomCore-client-files.zip`: the same files for the normal Minecraft launcher (unzip into the game folder).
-
-Mod versions are pinned in `tools/clientpack/pack.json`; the server address is in
-`tools/clientpack/server-address.txt`. Share the pack privately (Discord, Drive), not publicly:
-it contains the Twilight Forest jar.
+- They import `https://github.com/DominionTradeMarketing/kingdom-core/raw/pack/KingdomCore-Prism.zip`
+  into **Prism Launcher**. Every Play runs packwiz-installer, which syncs their mods with the
+  `pack` branch before the game starts.
+- The `pack` branch is written by the **Publish client pack** workflow for the commit the
+  server runs. `setup.sh` starts it after it installs the jar (needs `gh` signed in on xelabrain).
+  If it couldn't, run it by hand: Actions, **Publish client pack**, **Run workflow**, `sha` = deployed commit, or
+  `gh workflow run publish-pack.yml -R DominionTradeMarketing/kingdom-core -f sha=<commit>`.
+- Twilight Forest and GeckoLib download from their official sites; only our jar is on the branch.
+- Mod versions are pinned in `tools/clientpack/pack.json`; the server address is in
+  `tools/clientpack/server-address.txt`. Every Build checks all links and checksums.
+- Every Build still makes a `client-pack` artifact (a `.mrpack` and a plain zip for the normal
+  launcher). Those don't update themselves; share them privately since they contain the Twilight Forest jar.
 
 ## Settings
 
