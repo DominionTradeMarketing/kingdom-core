@@ -158,6 +158,10 @@ public final class SmokeTest {
                 .filter(t -> net.minecraft.world.entity.EntityType.byString(t).isEmpty()).distinct().toList();
         KingdomCore.LOGGER.info("{}town mobs={} unknown types={}", RESULT_PREFIX, townMeta == null ? 0 : townMeta.mobs().size(), badMobs);
         check(failures, "town townsfolk and animals", townMeta != null && townMeta.mobs().size() > 40 && badMobs.isEmpty());
+        // no mobs during the town checks: hostiles (a Gloom Slime eats lanterns) would change blocks mid-check
+        boolean spawning = server.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING);
+        server.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING).set(false, server);
+        clearHostiles(server);
         String full;
         try {
             full = com.dominiontrademarketing.kingdomcore.town.TownCheck.run(server, new net.minecraft.core.BlockPos(-300_000, 230, -300_000));
@@ -176,15 +180,26 @@ public final class SmokeTest {
             int gy = com.dominiontrademarketing.kingdomcore.town.TownBuilder.groundFor(lvl, m, cx, cz);
             var o = new net.minecraft.core.BlockPos(cx - m.sizeX() / 2, gy - m.groundY(), cz - m.sizeZ() / 2);
             com.dominiontrademarketing.kingdomcore.town.TownBuilder.buildNow(lvl, m, o);
+            clearHostiles(server);
             String placed = com.dominiontrademarketing.kingdomcore.town.TownCheck.check(server, o, false);
             String edges = com.dominiontrademarketing.kingdomcore.town.TownCheck.edges(lvl, m, o);
             int items = com.dominiontrademarketing.kingdomcore.town.TownBuilder.itemsAround(lvl, m, o);
+            if (items > 0) {
+                var box = new net.minecraft.world.phys.AABB(o).inflate(400);
+                java.util.Map<String, Integer> kinds = new java.util.TreeMap<>();
+                for (var it : lvl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, box)) {
+                    kinds.merge(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(it.getItem().getItem()).getPath()
+                            + "@" + it.blockPosition().subtract(o).toShortString(), 1, Integer::sum);
+                }
+                KingdomCore.LOGGER.info("{}dropped items near the real-terrain town: {}", RESULT_PREFIX, kinds);
+            }
             real = (placed.startsWith("OK") && edges.startsWith("OK") && items == 0 ? "OK" : "FAIL")
                     + " ground=" + gy + " town=[" + placed + "] edges=[" + edges + "] droppedItems=" + items;
         } catch (RuntimeException e) {
             KingdomCore.LOGGER.error("Real-terrain town build threw", e);
             real = "FAIL " + e;
         }
+        server.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING).set(spawning, server);
         KingdomCore.LOGGER.info("{}town on real terrain: {}", RESULT_PREFIX, real);
         check(failures, "town built on real terrain fits in", real.startsWith("OK"));
 
@@ -384,5 +399,16 @@ public final class SmokeTest {
     private static void check(List<String> failures, String name, boolean ok) {
         KingdomCore.LOGGER.info("{}{}={}", RESULT_PREFIX, name, ok);
         if (!ok) failures.add(name);
+    }
+
+    /** Removes every hostile mob in the overworld (boot check only), so none can change town blocks during a check. */
+    private static void clearHostiles(net.minecraft.server.MinecraftServer server) {
+        java.util.List<net.minecraft.world.entity.Entity> hostile = new java.util.ArrayList<>();
+        for (net.minecraft.world.entity.Entity e : server.overworld().getAllEntities()) {
+            if (e instanceof net.minecraft.world.entity.monster.Enemy) hostile.add(e);
+        }
+        hostile.forEach(net.minecraft.world.entity.Entity::discard);
+        int n = hostile.size();
+        if (n > 0) KingdomCore.LOGGER.info("{}cleared {} hostile mobs before the town check", RESULT_PREFIX, n);
     }
 }
