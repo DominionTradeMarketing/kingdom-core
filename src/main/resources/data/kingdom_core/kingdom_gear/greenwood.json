@@ -1,0 +1,28 @@
+{
+  "_comment": "Draft numbers. Item stats are read when the game starts; set_bonus.amount also reloads with /reload. damage and speed are what the tooltip shows.",
+  "name": "Greenwood",
+  "class": "archer",
+  "tier": 2,
+  "armor": {
+    "helmet": 2,
+    "chestplate": 6,
+    "leggings": 5,
+    "boots": 2,
+    "toughness": 0,
+    "durability": 24,
+    "enchantability": 14,
+    "sound": "leather",
+    "repair": "kingdom_core:elven_fletching"
+  },
+  "weapon": {
+    "id": "greenwood_longbow",
+    "type": "bow",
+    "durability": 900,
+    "arrow_bonus": 0.15
+  },
+  "set_bonus": {
+    "type": "arrow_slow",
+    "amount": 0.15,
+    "text": "15% chance for arrows to slow the target for 2s"
+  }
+}

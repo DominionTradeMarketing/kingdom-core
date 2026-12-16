@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "G": {
+      "item": "kingdom_core:gloom_gel"
+    },
+    "B": {
+      "item": "kingdom_core:tainted_blood"
+    },
+    "S": {
+      "item": "minecraft:stick"
+    },
+    "N": {
+      "item": "kingdom_core:naga_steel"
+    }
+  },
+  "pattern": [
+    " NG",
+    " BN",
+    "S  "
+  ],
+  "result": {
+    "id": "kingdom_core:gloomspun_staff",
+    "count": 1
+  }
+}

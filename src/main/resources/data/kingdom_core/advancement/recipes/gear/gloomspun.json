@@ -1,0 +1,29 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_material": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "kingdom_core:gloom_gel"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_material"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "kingdom_core:gloomspun_helmet",
+      "kingdom_core:gloomspun_chestplate",
+      "kingdom_core:gloomspun_leggings",
+      "kingdom_core:gloomspun_boots",
+      "kingdom_core:gloomspun_staff"
+    ]
+  }
+}

@@ -3,6 +3,8 @@ package com.dominiontrademarketing.kingdomcore.client;
 import com.dominiontrademarketing.kingdomcore.KingdomCore;
 import com.dominiontrademarketing.kingdomcore.enemy.MossbackTroll;
 import com.dominiontrademarketing.kingdomcore.enemy.Werewolf;
+import com.dominiontrademarketing.kingdomcore.boss.CountessMirror;
+import com.dominiontrademarketing.kingdomcore.registry.ModBosses;
 import com.dominiontrademarketing.kingdomcore.registry.ModEnemies;
 import com.mojang.blaze3d.vertex.PoseStack;
 
@@ -36,6 +38,35 @@ public final class EnemyRenderers {
         event.registerEntityRenderer(ModEnemies.SHALE_SLIME.get(), KingdomSlimeRenderer::new);
         event.registerEntityRenderer(ModEnemies.MOSSBACK_TROLL.get(), TrollRenderer::new);
         event.registerEntityRenderer(ModEnemies.WEREWOLF.get(), WerewolfRenderer::new);
+        // Rare bosses
+        event.registerEntityRenderer(ModBosses.GRIMTOOTH.get(), c -> scaledGeo(c, "grimtooth", 1.5f, 1.6f));
+        event.registerEntityRenderer(ModBosses.PALE_ALPHA.get(), c -> scaledGeo(c, "pale_alpha", 1.35f, 1.0f));
+        event.registerEntityRenderer(ModBosses.MOTHER_GLOAM.get(), KingdomSlimeRenderer::new);
+        event.registerEntityRenderer(ModBosses.CRIMSON_COUNTESS.get(), SkinnedHumanoidRenderer::new);
+        event.registerEntityRenderer(ModBosses.COUNTESS_MIRROR.get(), MirrorRenderer::new);
+    }
+
+    static <T extends net.minecraft.world.entity.Entity & software.bernie.geckolib.animatable.GeoAnimatable> ScaledGeoRenderer<T> scaledGeo(
+            EntityRendererProvider.Context context, String name, float scale, float shadow) {
+        return new ScaledGeoRenderer<>(context, name, scale, shadow);
+    }
+
+    /** A GeckoLib model (geo/entity/&lt;name&gt;.geo.json) drawn bigger than it was modelled. */
+    static class ScaledGeoRenderer<T extends net.minecraft.world.entity.Entity & software.bernie.geckolib.animatable.GeoAnimatable>
+            extends GeoEntityRenderer<T> {
+        ScaledGeoRenderer(EntityRendererProvider.Context context, String name, float scale, float shadow) {
+            super(context, new DefaultedEntityGeoModel<>(id(name), true));
+            withScale(scale);
+            this.shadowRadius = shadow;
+        }
+    }
+
+    /** The countess's mirror copies: no shadow (that's the tell). */
+    static class MirrorRenderer extends SkinnedHumanoidRenderer<CountessMirror> {
+        MirrorRenderer(EntityRendererProvider.Context context) {
+            super(context);
+            this.shadowRadius = 0;
+        }
     }
 
     /** Vanilla slime model with our own skin per slime type. */

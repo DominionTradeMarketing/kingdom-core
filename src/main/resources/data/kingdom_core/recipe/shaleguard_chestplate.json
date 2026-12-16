@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "M": {
+      "item": "kingdom_core:shale_gel"
+    },
+    "F": {
+      "item": "minecraft:iron_ingot"
+    },
+    "N": {
+      "item": "kingdom_core:naga_steel"
+    }
+  },
+  "pattern": [
+    "M M",
+    "FNF",
+    "FMF"
+  ],
+  "result": {
+    "id": "kingdom_core:shaleguard_chestplate",
+    "count": 1
+  }
+}

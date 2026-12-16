@@ -45,7 +45,19 @@ public final class GearBonuses {
     /** Set bonuses by set id as of the last /reload. */
     private static Map<String, GearDefinition.SetBonus> bonuses = Map.of();
 
+    /** True while a staff bolt lands: its damage is the staff's own number, so the skill bonus must not be added again. */
+    private static boolean bolt;
+
     private GearBonuses() {}
+
+    static void boltHit(ServerPlayer player, LivingEntity target, float damage) {
+        bolt = true;
+        try {
+            Abilities.hit(player, target, damage);
+        } finally {
+            bolt = false;
+        }
+    }
 
     static void register(IEventBus bus) {
         bus.addListener(GearBonuses::onAddReloadListeners);
@@ -95,8 +107,10 @@ public final class GearBonuses {
             AttributeModifier.Operation op) {
         AttributeInstance inst = p.getAttribute(attribute);
         if (inst == null) return;
-        if (b != null && b.type() == type) inst.addOrUpdateTransientModifier(new AttributeModifier(MODIFIER, b.amount(), op));
-        else if (inst.hasModifier(MODIFIER)) inst.removeModifier(MODIFIER);
+        if (b != null && b.type() == type) {
+            // Saved with the player, so logging out doesn't cost a Bastion their extra hearts. refresh() removes it when the set comes off.
+            inst.addOrReplacePermanentModifier(new AttributeModifier(MODIFIER, b.amount(), op));
+        } else if (inst.hasModifier(MODIFIER)) inst.removeModifier(MODIFIER);
     }
 
     private static void onIncomingDamage(LivingIncomingDamageEvent event) {
@@ -116,7 +130,7 @@ public final class GearBonuses {
                     victim.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 0), p);
                 }
             }
-            if (Abilities.isSkillHit()) {
+            if (Abilities.isSkillHit() && !bolt) {
                 GearDefinition held = Gear.of(p.getMainHandItem());
                 GearDefinition.Weapon w = Gear.weapon(p.getMainHandItem());
                 if (w != null && w.skillBonus() > 0 && isClass(p, held)) amount *= 1 + w.skillBonus();

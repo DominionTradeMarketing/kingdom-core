@@ -1,0 +1,29 @@
+{
+  "_comment": "Draft numbers. Item stats are read when the game starts; set_bonus.amount also reloads with /reload. damage and speed are what the tooltip shows.",
+  "name": "Duskwoven",
+  "class": "assassin",
+  "tier": 3,
+  "armor": {
+    "helmet": 3,
+    "chestplate": 6,
+    "leggings": 5,
+    "boots": 2,
+    "toughness": 1,
+    "durability": 35,
+    "enchantability": 15,
+    "sound": "leather",
+    "repair": "kingdom_core:dusk_silk"
+  },
+  "weapon": {
+    "id": "duskwoven_dagger",
+    "type": "dagger",
+    "damage": 6,
+    "speed": 2.4,
+    "durability": 1600
+  },
+  "set_bonus": {
+    "type": "speed",
+    "amount": 0.12,
+    "text": "12% faster movement"
+  }
+}

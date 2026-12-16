@@ -4,11 +4,16 @@ import java.util.List;
 import java.util.Locale;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.RecipeType;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.common.NeoForge;
@@ -51,7 +56,26 @@ final class GearClient {
             if (w.skillBonus() > 0) lines.add(Component.literal("+" + percent(w.skillBonus()) + " skill damage (" + cls + " only)").withStyle(ChatFormatting.GRAY));
             if (w.arrowBonus() > 0) lines.add(Component.literal("+" + percent(w.arrowBonus()) + " arrow damage").withStyle(ChatFormatting.GRAY));
         }
+        upgradeHint(event.getItemStack(), lines);
         event.getToolTip().addAll(Math.min(1, event.getToolTip().size()), lines);
+    }
+
+    /** Smithing upgrades aren't in the recipe book, so the item itself says what it can become. */
+    private static void upgradeHint(ItemStack stack, List<Component> lines) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null) return;
+        for (var holder : level.getRecipeManager().getAllRecipesFor(RecipeType.SMITHING)) {
+            if (!(holder.value() instanceof GearUpgradeRecipe r) || !r.base().test(stack)) continue;
+            lines.add(Component.literal("Upgrade at a smithing table:").withStyle(ChatFormatting.GRAY));
+            lines.add(Component.literal(" ").append(name(r.template())).append(" + ").append(name(r.addition()))
+                    .append(" = ").append(r.result().getHoverName()).withStyle(ChatFormatting.DARK_GRAY));
+            return;
+        }
+    }
+
+    private static Component name(Ingredient ingredient) {
+        ItemStack[] items = ingredient.getItems();
+        return items.length == 0 ? Component.literal("?") : items[0].getHoverName();
     }
 
     private static String percent(float share) {

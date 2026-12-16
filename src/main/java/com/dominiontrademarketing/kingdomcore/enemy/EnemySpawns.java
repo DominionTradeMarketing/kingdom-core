@@ -111,6 +111,12 @@ public final class EnemySpawns {
         }
     }
 
+    /** The town centre used for the rings (y is 0). */
+    public static BlockPos center(MinecraftServer server) {
+        refreshCenter(server);
+        return new BlockPos(centerX, 0, centerZ);
+    }
+
     public static int tierAt(MinecraftServer server, BlockPos pos) {
         refreshCenter(server);
         return EnemyRings.tierAt(EnemyRings.distance(pos.getX(), pos.getZ(), centerX, centerZ));

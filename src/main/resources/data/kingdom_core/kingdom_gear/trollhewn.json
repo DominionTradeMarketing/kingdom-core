@@ -1,0 +1,29 @@
+{
+  "_comment": "Draft numbers. Item stats are read when the game starts; set_bonus.amount also reloads with /reload. damage and speed are what the tooltip shows.",
+  "name": "Trollhewn",
+  "class": "warrior",
+  "tier": 2,
+  "armor": {
+    "helmet": 2,
+    "chestplate": 7,
+    "leggings": 6,
+    "boots": 3,
+    "toughness": 1,
+    "durability": 24,
+    "enchantability": 11,
+    "sound": "iron",
+    "repair": "kingdom_core:troll_hide"
+  },
+  "weapon": {
+    "id": "trollhewn_cleaver",
+    "type": "longsword",
+    "damage": 7.5,
+    "speed": 1.6,
+    "durability": 900
+  },
+  "set_bonus": {
+    "type": "kill_heal",
+    "amount": 3,
+    "text": "Kills heal 1.5 hearts"
+  }
+}

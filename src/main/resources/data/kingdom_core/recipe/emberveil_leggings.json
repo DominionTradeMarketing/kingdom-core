@@ -1,0 +1,16 @@
+{
+  "type": "kingdom_core:gear_upgrade",
+  "template": {
+    "item": "kingdom_core:blood_vial"
+  },
+  "base": {
+    "item": "kingdom_core:gloomspun_leggings"
+  },
+  "addition": {
+    "item": "kingdom_core:hydrafire_bronze"
+  },
+  "result": {
+    "id": "kingdom_core:emberveil_leggings",
+    "count": 1
+  }
+}

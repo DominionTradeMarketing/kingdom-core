@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "F": {
+      "item": "kingdom_core:elven_fletching"
+    },
+    "S": {
+      "item": "minecraft:stick"
+    },
+    "T": {
+      "item": "minecraft:string"
+    },
+    "N": {
+      "item": "kingdom_core:naga_steel"
+    }
+  },
+  "pattern": [
+    " NT",
+    "SFT",
+    " NT"
+  ],
+  "result": {
+    "id": "kingdom_core:greenwood_longbow",
+    "count": 1
+  }
+}
