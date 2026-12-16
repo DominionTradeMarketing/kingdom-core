@@ -1,4 +1,5 @@
 {
+  "_comment": "Draft numbers. theme = arena + gate look. gate_distance (blocks from town), gate_bearing (compass degrees, 0 = north) and gate_biome (biome tag, optional) are used by /kingdom admin gates build.",
   "name": "Naga",
   "boss": "twilightforest:naga",
   "tier": 1,
@@ -8,5 +9,9 @@
   "loot_seconds": 45,
   "max_players": 6,
   "advancement": "twilightforest:progress_naga",
-  "coin_reward": 100
+  "coin_reward": 100,
+  "theme": "naga",
+  "gate_distance": 400,
+  "gate_bearing": 300,
+  "gate_biome": "minecraft:is_forest"
 }

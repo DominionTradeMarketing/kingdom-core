@@ -4,6 +4,10 @@ import com.google.gson.JsonObject;
 
 /**
  * A boss dungeon loaded from data/<namespace>/kingdom_dungeons/<id>.json.
+ * {@code theme} picks the arena look (see ArenaTheme). {@code bossCount} spawns that many of the boss
+ * (the Knight Phantoms come as six); the fight is won when all of them are dead.
+ * {@code gateDistance}, {@code gateBearing} (compass degrees, 0 = north) and {@code gateBiome}
+ * (a biome tag such as "c:is_swamp", or empty) say where /kingdom admin gates build puts its overworld gate.
  */
 public record DungeonDefinition(
         String id,
@@ -16,7 +20,12 @@ public record DungeonDefinition(
         int lootSeconds,
         int maxPlayers,
         String advancement,
-        int coinReward) {
+        int coinReward,
+        String theme,
+        int bossCount,
+        int gateDistance,
+        int gateBearing,
+        String gateBiome) {
 
     public static DungeonDefinition fromJson(String id, JsonObject json) {
         DungeonDefinition def = new DungeonDefinition(
@@ -30,9 +39,16 @@ public record DungeonDefinition(
                 json.has("loot_seconds") ? json.get("loot_seconds").getAsInt() : 45,
                 json.has("max_players") ? json.get("max_players").getAsInt() : 6,
                 QuestDefinition.string(json, "advancement", ""),
-                json.has("coin_reward") ? Math.max(0, json.get("coin_reward").getAsInt()) : 0);
+                json.has("coin_reward") ? Math.max(0, json.get("coin_reward").getAsInt()) : 0,
+                QuestDefinition.string(json, "theme", "naga"),
+                json.has("boss_count") ? json.get("boss_count").getAsInt() : 1,
+                json.has("gate_distance") ? json.get("gate_distance").getAsInt() : 0,
+                json.has("gate_bearing") ? json.get("gate_bearing").getAsInt() : 0,
+                QuestDefinition.string(json, "gate_biome", ""));
         if (def.arenaRadius < 8 || def.arenaRadius > 60) throw new IllegalArgumentException("Dungeon " + id + ": arena_radius must be 8 to 60");
         if (def.maxPlayers < 1) throw new IllegalArgumentException("Dungeon " + id + ": max_players must be at least 1");
+        if (def.bossCount < 1 || def.bossCount > 8) throw new IllegalArgumentException("Dungeon " + id + ": boss_count must be 1 to 8");
+        if (def.gateDistance < 0 || def.gateDistance > 10_000) throw new IllegalArgumentException("Dungeon " + id + ": gate_distance must be 0 to 10000");
         return def;
     }
 }

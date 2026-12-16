@@ -128,6 +128,7 @@ public class KingdomCore {
         Abilities.tick(event.getServer());
         Passives.tick(event.getServer());
         DungeonManager.tick(event.getServer());
+        com.dominiontrademarketing.kingdomcore.dungeon.BossGates.tick(event.getServer());
         CompanionManager.tick(event.getServer());
         TownBuilder.tick(event.getServer());
         ModuleBuilder.tick(event.getServer());
@@ -154,6 +155,7 @@ public class KingdomCore {
 
     private static void onServerStopped(ServerStoppedEvent event) {
         DungeonManager.reset();
+        com.dominiontrademarketing.kingdomcore.dungeon.BossGates.reset();
         TownBuilder.reset();
         ModuleBuilder.reset();
         Land.reset();
