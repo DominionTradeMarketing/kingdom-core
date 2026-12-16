@@ -1,0 +1,490 @@
+package com.dominiontrademarketing.kingdomcore.kingdom;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import javax.annotation.Nullable;
+
+import com.dominiontrademarketing.kingdomcore.KingdomCore;
+import com.dominiontrademarketing.kingdomcore.data.Clan;
+import com.dominiontrademarketing.kingdomcore.data.Definitions;
+import com.dominiontrademarketing.kingdomcore.data.KingdomData;
+import com.dominiontrademarketing.kingdomcore.economy.Coins;
+import com.dominiontrademarketing.kingdomcore.rules.KingdomCosts;
+import com.dominiontrademarketing.kingdomcore.rules.KingdomSettings;
+import com.dominiontrademarketing.kingdomcore.rules.KingdomTiers;
+import com.dominiontrademarketing.kingdomcore.rules.ModuleDefinition;
+import com.dominiontrademarketing.kingdomcore.rules.ModuleShape;
+import com.dominiontrademarketing.kingdomcore.rules.ThemeDefinition;
+import com.dominiontrademarketing.kingdomcore.util.Chat;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+
+/**
+ * Clan kingdom building: blueprints, placing, upgrading, moving, demolishing and re-theming modules,
+ * the clan bank and material stock, themes and tier upgrades. Everything here runs on the server.
+ */
+public final class Kingdoms {
+    private Kingdoms() {}
+
+    // ------------------------------------------------------------ lookups
+
+    @Nullable
+    static Clan clanOf(ServerPlayer player) {
+        return KingdomData.get(player.server).clanOf(player.getUUID());
+    }
+
+    static boolean isKing(Clan clan, ServerPlayer player) {
+        return clan.king.equals(player.getUUID());
+    }
+
+    /** Why this clan can't build this module in this theme at this level yet, or null. */
+    @Nullable
+    public static String lockedReason(Clan clan, ModuleDefinition def, String theme, int level) {
+        if (def.tier() > clan.tier) return "Unlocks at " + KingdomTiers.name(def.tier()) + ".";
+        int needTier = def.isCore() ? 0 : Definitions.kingdom().tierForLevel(level);
+        if (needTier > clan.tier) return "Level " + roman(level) + " unlocks at " + KingdomTiers.name(needTier) + ".";
+        if (!def.themeOnly().isEmpty() && !def.themeOnly().equals(theme)) {
+            ThemeDefinition t = Definitions.themes().get(def.themeOnly());
+            return "Only in the " + (t == null ? def.themeOnly() : t.name()) + " theme.";
+        }
+        if (!clan.themes.contains(theme)) return "Your clan hasn't unlocked that theme.";
+        if (def.isCore() && clan.has(def.id())) return "Your kingdom already has its " + def.name() + ".";
+        if (def.id().equals("wonder") && clan.has("wonder")) return "Only one Wonder per kingdom.";
+        return null;
+    }
+
+    public static String roman(int level) {
+        return switch (level) {
+            case 1 -> "I";
+            case 2 -> "II";
+            case 3 -> "III";
+            default -> String.valueOf(level);
+        };
+    }
+
+    // ------------------------------------------------------------ paying
+
+    /** Counts of item ids in the player's main inventory. */
+    static Map<String, Integer> carried(ServerPlayer player) {
+        Map<String, Integer> out = new HashMap<>();
+        for (ItemStack s : player.getInventory().items) {
+            if (s.isEmpty() || s.isDamaged()) continue;
+            out.merge(BuiltInRegistries.ITEM.getKey(s.getItem()).toString(), s.getCount(), Integer::sum);
+        }
+        return out;
+    }
+
+    static void takeFromInventory(ServerPlayer player, Map<String, Integer> take) {
+        for (Map.Entry<String, Integer> e : take.entrySet()) {
+            int left = e.getValue();
+            for (ItemStack s : player.getInventory().items) {
+                if (left <= 0) break;
+                if (s.isEmpty() || s.isDamaged() || !BuiltInRegistries.ITEM.getKey(s.getItem()).toString().equals(e.getKey())) continue;
+                int n = Math.min(left, s.getCount());
+                s.shrink(n);
+                left -= n;
+            }
+        }
+        player.getInventory().setChanged();
+    }
+
+    /** A readable list like "64 Stone Bricks, 4 Naga Scale". */
+    public static String describe(Map<String, Integer> mats) {
+        List<String> parts = new ArrayList<>();
+        mats.forEach((k, v) -> parts.add(v + " " + ModuleBlocks.itemName(k)));
+        return String.join(", ", parts);
+    }
+
+    /**
+     * Tries to pay coins from the clan bank and materials from the stock, then the player's inventory.
+     * Returns null when paid, or what is missing.
+     */
+    @Nullable
+    static String pay(ServerPlayer player, Clan clan, long coins, Map<String, Integer> materials) {
+        if (clan.bank < coins) return "The clan bank needs " + coins + " coins (it has " + clan.bank + "). Deposit with the Blueprint book or /kingdom clan bank deposit.";
+        Map<String, Integer> missing = KingdomCosts.missing(materials, clan.stock, carried(player));
+        if (!missing.isEmpty()) return "Still needed: " + describe(missing) + ". Bring them or put them in the clan stock.";
+        clan.bank -= coins;
+        takeFromInventory(player, KingdomCosts.take(materials, clan.stock));
+        KingdomData.get(player.server).setDirty();
+        return null;
+    }
+
+    // ------------------------------------------------------------ bank and stock
+
+    public static Component deposit(ServerPlayer player, long amount) {
+        Clan clan = clanOf(player);
+        if (clan == null) return Chat.error("You're not in a clan.");
+        if (amount <= 0) return Chat.error("Deposit at least 1 coin.");
+        if (!Coins.spend(player, amount)) return Chat.error("You don't have " + amount + " coins.");
+        clan.bank += amount;
+        KingdomData.get(player.server).setDirty();
+        tell(player.server, clan, Chat.info(player.getGameProfile().getName() + " put " + amount + " coins in the clan bank. Bank: " + clan.bank + "."));
+        return Component.empty();
+    }
+
+    /** Every item a kingdom cost can ask for, in the clan's themes. */
+    static Set<String> materialIds(Clan clan) {
+        Set<String> out = new LinkedHashSet<>();
+        Set<String> themes = clan.themes.isEmpty() ? Definitions.themes().keySet() : clan.themes;
+        for (ModuleDefinition def : Definitions.modules().values()) {
+            for (ModuleDefinition.Cost c : def.costs()) {
+                for (String t : themes) out.addAll(ModuleBlocks.materials(c.materials(), Definitions.themes().get(t)).keySet());
+            }
+        }
+        for (Map<String, Integer> m : Definitions.kingdom().tierMaterials()) out.addAll(ModuleBlocks.materials(m, null).keySet());
+        return out;
+    }
+
+    /** Moves every building material in the player's inventory into the clan stock. */
+    public static Component depositMaterials(ServerPlayer player) {
+        Clan clan = clanOf(player);
+        if (clan == null) return Chat.error("You're not in a clan.");
+        Set<String> wanted = materialIds(clan);
+        Map<String, Integer> moved = new LinkedHashMap<>();
+        for (ItemStack s : player.getInventory().items) {
+            if (s.isEmpty() || s.isDamaged()) continue;
+            String id = BuiltInRegistries.ITEM.getKey(s.getItem()).toString();
+            if (!wanted.contains(id)) continue;
+            moved.merge(id, s.getCount(), Integer::sum);
+            s.setCount(0);
+        }
+        if (moved.isEmpty()) return Chat.info("You aren't carrying any building materials.");
+        moved.forEach((k, v) -> clan.stock.merge(k, v, Integer::sum));
+        player.getInventory().setChanged();
+        KingdomData.get(player.server).setDirty();
+        return Component.literal("Put in the clan stock: " + describe(moved) + ".").withStyle(ChatFormatting.GREEN);
+    }
+
+    /** Takes items back out of the clan stock. */
+    public static Component takeMaterials(ServerPlayer player, String itemId, int count) {
+        Clan clan = clanOf(player);
+        if (clan == null) return Chat.error("You're not in a clan.");
+        int have = clan.stock.getOrDefault(itemId, 0);
+        int n = Math.min(have, Math.max(1, count));
+        Item item = ModuleBlocks.itemOf(itemId);
+        if (n <= 0 || item == null) return Chat.error("The clan stock has no " + ModuleBlocks.itemName(itemId) + ".");
+        if (have - n == 0) clan.stock.remove(itemId);
+        else clan.stock.put(itemId, have - n);
+        int left = n;
+        while (left > 0) {
+            int stack = Math.min(left, item.getDefaultMaxStackSize());
+            ItemStack s = new ItemStack(item, stack);
+            if (!player.getInventory().add(s)) player.drop(s, false);
+            left -= stack;
+        }
+        KingdomData.get(player.server).setDirty();
+        return Chat.info("Took " + n + " " + ModuleBlocks.itemName(itemId) + " from the clan stock.");
+    }
+
+    // ------------------------------------------------------------ themes and tiers
+
+    public static Component unlockTheme(ServerPlayer player, String themeId) {
+        Clan clan = clanOf(player);
+        if (clan == null) return Chat.error("You're not in a clan.");
+        if (!isKing(clan, player)) return Chat.error("Only the King can pick themes.");
+        ThemeDefinition theme = Definitions.themes().get(themeId);
+        if (theme == null) return Chat.error("No theme called " + themeId + ".");
+        if (clan.themes.contains(themeId)) return Chat.info("Your clan already builds in " + theme.name() + ".");
+        KingdomSettings k = Definitions.kingdom();
+        if (!clan.themes.isEmpty()) {
+            if (clan.tier < k.themeUnlockTier()) return Chat.error("More themes unlock at " + KingdomTiers.name(k.themeUnlockTier()) + ".");
+            if (clan.bank < k.themeCost()) return Chat.error(theme.name() + " costs " + k.themeCost() + " clan coins. The bank has " + clan.bank + ".");
+            clan.bank -= k.themeCost();
+        }
+        boolean free = clan.themes.isEmpty();
+        clan.themes.add(themeId);
+        KingdomData.get(player.server).setDirty();
+        tell(player.server, clan, Component.literal("Clan " + clan.name + " can now build in the " + theme.name() + " theme"
+                + (free ? " (your free starting theme)." : ".")).withStyle(ChatFormatting.GREEN));
+        return Component.empty();
+    }
+
+    /** Why the clan can't rise to the next tier, or null if it can. */
+    @Nullable
+    public static String tierUpProblem(MinecraftServer server, Clan clan) {
+        if (clan.tier >= KingdomTiers.MAX_TIER) return "Your kingdom is already a Crown.";
+        if (!clan.hasHeart()) return "Plant the Kingdom Heart first.";
+        int next = clan.tier + 1;
+        KingdomSettings k = Definitions.kingdom();
+        String boss = k.bossFor(next);
+        if (!boss.isEmpty() && !bossBeaten(server, clan, boss)) return "A clan member must beat the " + bossName(boss) + " first.";
+        if (!clan.has("keep")) return "Build your Keep first.";
+        return null;
+    }
+
+    public static boolean bossBeaten(MinecraftServer server, Clan clan, String boss) {
+        KingdomData data = KingdomData.get(server);
+        for (UUID m : clan.members) if (data.player(m).bossClears.contains(boss)) return true;
+        return false;
+    }
+
+    public static String bossName(String boss) {
+        var b = Definitions.bestiary().get(boss);
+        if (b != null) return b.name();
+        var d = Definitions.dungeon(boss);
+        if (d != null) return d.name();
+        if (boss.equals("final_boss")) return "final boss";
+        return boss.replace('_', ' ');
+    }
+
+    public static Component tierUp(ServerPlayer player) {
+        Clan clan = clanOf(player);
+        if (clan == null) return Chat.error("You're not in a clan.");
+        if (!isKing(clan, player)) return Chat.error("Only the King can raise the kingdom's tier.");
+        String problem = tierUpProblem(player.server, clan);
+        if (problem != null) return Chat.error(problem);
+        int next = clan.tier + 1;
+        KingdomSettings k = Definitions.kingdom();
+        Map<String, Integer> mats = ModuleBlocks.materials(k.materialsFor(next), null);
+        String unpaid = pay(player, clan, k.coinsFor(next), mats);
+        if (unpaid != null) return Chat.error(unpaid);
+        clan.tier = next;
+        KingdomData.get(player.server).setDirty();
+        tell(player.server, clan, Component.literal("The kingdom of " + clan.name + " is now a " + KingdomTiers.name(next) + "! ").withStyle(ChatFormatting.GOLD)
+                .append(Chat.info("Its land grows to " + clan.territory().describe() + ".")));
+        KingdomCore.LOGGER.info("Clan {} rose to tier {}", clan.name, next);
+        growKeep(player.server, clan);
+        return Component.empty();
+    }
+
+    /** The Keep's level follows the kingdom's tier. */
+    static void growKeep(MinecraftServer server, Clan clan) {
+        Clan.PlacedModule keep = clan.firstOf("keep");
+        if (keep == null) return;
+        int want = Definitions.kingdom().keepLevel(clan.tier);
+        if (keep.level >= want) return;
+        ServerLevel level = server.overworld();
+        Map<BlockPos, BlockState> before = ModuleBlocks.blocks(keep);
+        keep.level = want;
+        Map<BlockPos, BlockState> after = ModuleBlocks.blocks(keep);
+        int[] kept = {0};
+        ModuleBuilder.queue(level, ModuleBuilder.changeOps(level, before, after, kept), () -> afterBuild(server, clan, keep));
+        KingdomData.get(server).setDirty();
+    }
+
+    // ------------------------------------------------------------ placing
+
+    /**
+     * Places (or moves) a module where the plan says. Takes the cost, records it and queues the build.
+     *
+     * @param moveUid a module being moved, or 0 to build a new one
+     */
+    /** What happened when placing: ok is true once the build is queued and paid for. */
+    public record Placed(boolean ok, Component message) {}
+
+    public static Component place(ServerPlayer player, String moduleId, String themeId, BlockPos target, int rot, int moveUid) {
+        return placeResult(player, moduleId, themeId, target, rot, moveUid).message();
+    }
+
+    public static Placed placeResult(ServerPlayer player, String moduleId, String themeId, BlockPos target, int rot, int moveUid) {
+        Component msg = placeInner(player, moduleId, themeId, target, rot, moveUid);
+        return new Placed(msg.getStyle().getColor() != null && msg.getStyle().getColor().equals(net.minecraft.network.chat.TextColor.fromLegacyFormat(ChatFormatting.GREEN)), msg);
+    }
+
+    private static Component placeInner(ServerPlayer player, String moduleId, String themeId, BlockPos target, int rot, int moveUid) {
+        Clan clan = clanOf(player);
+        if (clan == null) return Chat.error("You're not in a clan.");
+        ModuleDefinition def = Definitions.modules().get(moduleId);
+        ThemeDefinition theme = Definitions.themes().get(themeId);
+        if (def == null || theme == null) return Chat.error("That blueprint is out of date.");
+        if (!player.level().dimension().equals(Level.OVERWORLD)) return Chat.error("Kingdoms are in the overworld.");
+        ServerLevel level = player.serverLevel();
+        Clan.PlacedModule moving = moveUid > 0 ? clan.module(moveUid) : null;
+        if (moveUid > 0 && moving == null) return Chat.error("That building isn't in your kingdom any more.");
+        if (moving != null && !isKing(clan, player)) return Chat.error("Only the King can move buildings.");
+        int buildLevel = moving != null ? moving.level : (def.isCore() ? Definitions.kingdom().keepLevel(clan.tier) : 1);
+        if (moving == null) {
+            String locked = lockedReason(clan, def, themeId, 1);
+            if (locked != null) return Chat.error(locked);
+        }
+        if (ModuleBuilder.busy()) return Chat.error("Builders are busy with another building. Try again in a few seconds.");
+        Planner.Plan plan = Planner.plan(level, clan, def, buildLevel, target, rot, moving);
+        if (!plan.ok()) return Chat.error(plan.problem());
+
+        Clan.PlacedModule placed;
+        if (moving != null) {
+            // take the old one down first (kept player blocks stay), then build at the new spot
+            Map<BlockPos, BlockState> old = ModuleBlocks.blocks(moving);
+            ModuleBuilder.queue(level, ModuleBuilder.removeOps(level, old, moving.origin.getY()), null);
+            moving.origin = plan.origin();
+            moving.rot = plan.rot();
+            placed = moving;
+        } else {
+            ModuleDefinition.Cost cost = def.cost(1);
+            Map<String, Integer> mats = ModuleBlocks.materials(cost.materials(), theme);
+            String unpaid = pay(player, clan, cost.coins(), mats);
+            if (unpaid != null) return Chat.error(unpaid);
+            placed = new Clan.PlacedModule(clan.nextModuleId++, def.id(), themeId, buildLevel, plan.origin(), plan.rot(), level.getGameTime());
+            placed.paidCoins = cost.coins();
+            mats.forEach((k, v) -> placed.paidMaterials.merge(k, v, Integer::sum));
+            clan.modules.add(placed);
+        }
+        KingdomData.get(player.server).setDirty();
+        Map<BlockPos, BlockState> blocks = ModuleBlocks.blocks(placed);
+        BlockState foundation = ModuleBlocks.state(theme, "FOUNDATION", 0);
+        boolean pad = def.snap() != ModuleDefinition.Snap.FREE;
+        List<ModuleBuilder.Op> ops = ModuleBuilder.placeOps(level, blocks, plan.origin(), plan.width(), plan.depth(), plan.height(), pad,
+                foundation, Definitions.kingdom().maxFoundation());
+        ModuleBuilder.queue(level, ops, () -> afterBuild(player.server, clan, placed));
+        KingdomCore.LOGGER.info("Clan {} {} {} ({}) at {}", clan.name, moving != null ? "moved" : "placed", def.id(), themeId, plan.origin());
+        String verb = moving != null ? "Moving" : "Building";
+        return Component.literal(verb + " the " + def.nameIn(themeId) + "...").withStyle(ChatFormatting.GREEN);
+    }
+
+    /** Runs after a module's blocks are all set: the Keep takes the Heart in. */
+    static void afterBuild(MinecraftServer server, Clan clan, Clan.PlacedModule m) {
+        if (!m.module.equals("keep")) return;
+        ModuleDefinition def = Definitions.modules().get("keep");
+        int[] h = def == null ? null : def.level(m.level).marks().get("heart");
+        if (h == null || clan.heart == null) return;
+        BlockPos heart = ModuleBlocks.toWorld(def, m.origin, m.rot, h[0], h[1], h[2]);
+        if (heart.equals(clan.heart)) return;
+        ServerLevel level = server.overworld();
+        if (level.getBlockState(clan.heart).is(net.minecraft.world.level.block.Blocks.LODESTONE)) {
+            level.setBlockAndUpdate(clan.heart, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        }
+        clan.heart = heart;
+        KingdomData.get(server).setDirty();
+    }
+
+    public static Component upgrade(ServerPlayer player, int uid) {
+        Clan clan = clanOf(player);
+        if (clan == null) return Chat.error("You're not in a clan.");
+        Clan.PlacedModule m = clan.module(uid);
+        if (m == null) return Chat.error("That building isn't in your kingdom.");
+        ModuleDefinition def = Definitions.modules().get(m.module);
+        ThemeDefinition theme = Definitions.themes().get(m.theme);
+        if (def == null || theme == null) return Chat.error("That building's files are missing.");
+        if (def.isCore()) return Chat.error("The Keep grows by itself when the kingdom's tier rises.");
+        if (m.level >= def.maxLevel()) return Chat.error("It's already at level " + roman(def.maxLevel()) + ".");
+        int next = m.level + 1;
+        int needTier = Definitions.kingdom().tierForLevel(next);
+        if (clan.tier < needTier) return Chat.error("Level " + roman(next) + " unlocks at " + KingdomTiers.name(needTier) + ".");
+        if (ModuleBuilder.busy()) return Chat.error("Builders are busy. Try again in a few seconds.");
+        ModuleDefinition.Cost cost = def.cost(next);
+        Map<String, Integer> mats = ModuleBlocks.materials(cost.materials(), theme);
+        String unpaid = pay(player, clan, cost.coins(), mats);
+        if (unpaid != null) return Chat.error(unpaid);
+        m.paidCoins += cost.coins();
+        mats.forEach((k, v) -> m.paidMaterials.merge(k, v, Integer::sum));
+        ServerLevel level = player.server.overworld();
+        Map<BlockPos, BlockState> before = ModuleBlocks.blocks(m);
+        m.level = next;
+        Map<BlockPos, BlockState> after = ModuleBlocks.blocks(m);
+        int[] kept = {0};
+        List<ModuleBuilder.Op> ops = ModuleBuilder.changeOps(level, before, after, kept);
+        // new top floors may rise over trees: clear natural blocks in the way
+        KingdomData.get(player.server).setDirty();
+        ModuleBuilder.queue(level, ops, () -> afterBuild(player.server, clan, m));
+        return Component.literal("Upgrading the " + def.nameIn(m.theme) + " to level " + roman(next) + "."
+                + (kept[0] > 0 ? " " + kept[0] + " of your own blocks are kept." : "")).withStyle(ChatFormatting.GREEN);
+    }
+
+    public static Component retheme(ServerPlayer player, int uid, String themeId) {
+        Clan clan = clanOf(player);
+        if (clan == null) return Chat.error("You're not in a clan.");
+        Clan.PlacedModule m = clan.module(uid);
+        if (m == null) return Chat.error("That building isn't in your kingdom.");
+        ModuleDefinition def = Definitions.modules().get(m.module);
+        ThemeDefinition theme = Definitions.themes().get(themeId);
+        if (def == null || theme == null) return Chat.error("Unknown building or theme.");
+        if (m.theme.equals(themeId)) return Chat.info("It's already " + theme.name() + ".");
+        if (!clan.themes.contains(themeId)) return Chat.error("Your clan hasn't unlocked " + theme.name() + ".");
+        if (!def.themeOnly().isEmpty()) return Chat.error("A signature building keeps its own theme.");
+        if (ModuleBuilder.busy()) return Chat.error("Builders are busy. Try again in a few seconds.");
+        double share = Definitions.kingdom().rethemeShare();
+        long coins = (long) Math.ceil(m.paidCoins * share);
+        if (clan.bank < coins) return Chat.error("Re-theming costs " + coins + " clan coins. The bank has " + clan.bank + ".");
+        clan.bank -= coins;
+        ServerLevel level = player.server.overworld();
+        Map<BlockPos, BlockState> before = ModuleBlocks.blocks(m);
+        m.theme = themeId;
+        Map<BlockPos, BlockState> after = ModuleBlocks.blocks(m);
+        int[] kept = {0};
+        ModuleBuilder.queue(level, ModuleBuilder.changeOps(level, before, after, kept), () -> afterBuild(player.server, clan, m));
+        KingdomData.get(player.server).setDirty();
+        return Component.literal("Turning the " + def.name() + " into a " + def.nameIn(themeId) + " for " + coins + " coins.").withStyle(ChatFormatting.GREEN);
+    }
+
+    public static Component demolish(ServerPlayer player, int uid) {
+        Clan clan = clanOf(player);
+        if (clan == null) return Chat.error("You're not in a clan.");
+        if (!isKing(clan, player)) return Chat.error("Only the King can demolish buildings.");
+        Clan.PlacedModule m = clan.module(uid);
+        if (m == null) return Chat.error("That building isn't in your kingdom.");
+        ModuleDefinition def = Definitions.modules().get(m.module);
+        if (def != null && def.isCore()) return Chat.error("The Keep holds the Heart and can't be demolished.");
+        if (ModuleBuilder.busy()) return Chat.error("Builders are busy. Try again in a few seconds.");
+        ServerLevel level = player.server.overworld();
+        long minutes = (level.getGameTime() - m.placedAt) / 1200L;
+        double share = Definitions.kingdom().refundShare(minutes);
+        long coins = (long) Math.floor(m.paidCoins * share);
+        clan.bank += coins;
+        KingdomCosts.refund(m.paidMaterials, clan.stock, share);
+        Map<BlockPos, BlockState> blocks = ModuleBlocks.blocks(m);
+        clan.modules.remove(m);
+        KingdomData.get(player.server).setDirty();
+        ModuleBuilder.queue(level, ModuleBuilder.removeOps(level, blocks, m.origin.getY()), null);
+        String name = def == null ? m.module : def.nameIn(m.theme);
+        return Component.literal("Demolishing the " + name + ". Refunded " + (int) Math.round(share * 100) + "%: "
+                + coins + " coins" + (m.paidMaterials.isEmpty() ? "" : " and materials to the clan stock") + ".").withStyle(ChatFormatting.YELLOW);
+    }
+
+    // ------------------------------------------------------------ template blocks
+
+    /** The placed module whose template owns this block (unchanged since it was placed), or null. */
+    @Nullable
+    public static Clan.PlacedModule templateOwner(Clan clan, ServerLevel level, BlockPos pos) {
+        for (Clan.PlacedModule m : clan.modules) {
+            ModuleDefinition def = Definitions.modules().get(m.module);
+            if (def == null) continue;
+            if (!Planner.footprint(m, def, clan.heartDim).contains(clan.heartDim, pos.getX(), pos.getZ())) continue;
+            BlockState t = ModuleBlocks.templateAt(m, pos);
+            if (t != null && !t.isAir() && level.getBlockState(pos) == t) return m;
+        }
+        return null;
+    }
+
+    /** True if a module of this kind is built anywhere in the clan's kingdom. */
+    public static boolean built(Clan clan, String moduleId) {
+        return clan.has(moduleId);
+    }
+
+    // ------------------------------------------------------------ helpers
+
+    static void tell(MinecraftServer server, Clan clan, Component msg) {
+        for (UUID m : clan.members) {
+            ServerPlayer p = server.getPlayerList().getPlayer(m);
+            if (p != null) p.sendSystemMessage(msg);
+        }
+    }
+
+    public static MutableComponent costText(long coins, Map<String, Integer> mats) {
+        String m = describe(mats);
+        return Component.literal(coins + " clan coins" + (m.isEmpty() ? "" : " + " + m));
+    }
+
+    /** Footprint size in blocks after rotation, as "16x16". */
+    public static String sizeText(ModuleDefinition def) {
+        return ModuleShape.width(def.sizeX(), def.sizeZ(), 0) + "x" + ModuleShape.depth(def.sizeX(), def.sizeZ(), 0);
+    }
+}

@@ -10,6 +10,9 @@ import com.dominiontrademarketing.kingdomcore.data.Definitions;
 import com.dominiontrademarketing.kingdomcore.discord.DiscordBridge;
 import com.dominiontrademarketing.kingdomcore.dungeon.DungeonManager;
 import com.dominiontrademarketing.kingdomcore.economy.Coins;
+import com.dominiontrademarketing.kingdomcore.kingdom.Blueprints;
+import com.dominiontrademarketing.kingdomcore.kingdom.KingdomEvents;
+import com.dominiontrademarketing.kingdomcore.kingdom.ModuleBuilder;
 import com.dominiontrademarketing.kingdomcore.land.Clans;
 import com.dominiontrademarketing.kingdomcore.land.Land;
 import com.dominiontrademarketing.kingdomcore.network.ClientSync;
@@ -104,6 +107,11 @@ public class KingdomCore {
         bus.addListener(Land::onAttack);
         bus.addListener(Land::onIncomingDamage);
         bus.addListener(Land::onExplosion);
+        // Clan kingdoms: blueprints (before land protection so building works), template blocks, watchtowers.
+        bus.addListener(EventPriority.HIGH, Blueprints::onRightClickBlock);
+        bus.addListener(EventPriority.HIGH, Blueprints::onRightClickItem);
+        bus.addListener(EventPriority.LOW, KingdomEvents::onBreak);
+        bus.addListener(KingdomEvents::onFinalizeSpawn);
         bus.addListener(KingdomCore::onLogout);
         bus.addListener(KingdomCore::onServerTick);
         bus.addListener(KingdomCore::onServerStopped);
@@ -121,6 +129,8 @@ public class KingdomCore {
         DungeonManager.tick(event.getServer());
         CompanionManager.tick(event.getServer());
         TownBuilder.tick(event.getServer());
+        ModuleBuilder.tick(event.getServer());
+        Blueprints.tick(event.getServer());
         Land.tick(event.getServer());
         ClientSync.tick(event.getServer());
         EnemySpawns.tick(event.getServer());
@@ -136,6 +146,7 @@ public class KingdomCore {
             Land.forget(player.getUUID());
             Waypoints.forget(player.getUUID());
             PartyManager.onLogout(player);
+            Blueprints.forget(player.getUUID());
             EnemySpawns.forget(player.getUUID());
         }
     }
@@ -143,6 +154,7 @@ public class KingdomCore {
     private static void onServerStopped(ServerStoppedEvent event) {
         DungeonManager.reset();
         TownBuilder.reset();
+        ModuleBuilder.reset();
         Land.reset();
         Clans.reset();
         PartyManager.reset();

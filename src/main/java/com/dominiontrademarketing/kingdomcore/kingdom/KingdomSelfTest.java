@@ -1,0 +1,254 @@
+package com.dominiontrademarketing.kingdomcore.kingdom;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import com.dominiontrademarketing.kingdomcore.KingdomCore;
+import com.dominiontrademarketing.kingdomcore.data.Clan;
+import com.dominiontrademarketing.kingdomcore.data.Definitions;
+import com.dominiontrademarketing.kingdomcore.data.KingdomData;
+import com.dominiontrademarketing.kingdomcore.rules.ModuleDefinition;
+import com.dominiontrademarketing.kingdomcore.rules.ThemeDefinition;
+import com.mojang.authlib.GameProfile;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.neoforged.neoforge.event.level.BlockEvent;
+
+/**
+ * Boot check for clan kingdoms (CI only): every module's blocks exist in every theme, then a fake King builds,
+ * upgrades, re-themes, moves and demolishes real modules on a test platform far away in the overworld.
+ * This is not an in-game play test.
+ */
+public final class KingdomSelfTest {
+    private static final int Y = 200;
+
+    private KingdomSelfTest() {}
+
+    /** Checks every module, level, roof style and theme resolves to real blocks and items. */
+    public static String dataCheck() {
+        List<String> bad = new ArrayList<>();
+        int tokens = 0;
+        for (ModuleDefinition def : Definitions.modules().values()) {
+            for (int l = 1; l <= def.maxLevel(); l++) {
+                for (ThemeDefinition t : Definitions.themes().values()) {
+                    for (String token : def.level(l).shape(t.roof()).palette()) {
+                        tokens++;
+                        String resolved = t.resolve(token);
+                        if (resolved == null || ModuleBlocks.parse(resolved) == null) bad.add(def.id() + "/" + t.id() + ":" + token);
+                    }
+                    Map<String, Integer> cost = def.cost(l).materials();
+                    if (ModuleBlocks.materials(cost, t).size() != cost.size()) bad.add(def.id() + " L" + l + " materials in " + t.id() + " " + cost.keySet());
+                }
+            }
+        }
+        for (int tier = 0; tier < Definitions.kingdom().tierMaterials().size(); tier++) {
+            Map<String, Integer> m = Definitions.kingdom().tierMaterials().get(tier);
+            if (ModuleBlocks.materials(m, null).size() != m.size()) bad.add("tier " + tier + " materials " + m.keySet());
+        }
+        boolean ok = bad.isEmpty() && Definitions.modules().size() >= 40 && Definitions.themes().size() == 5;
+        return (ok ? "OK" : "FAIL " + bad.subList(0, Math.min(20, bad.size()))) + " modules=" + Definitions.modules().size()
+                + " themes=" + Definitions.themes().keySet() + " tokens=" + tokens;
+    }
+
+    /** Builds real modules with a fake King and checks the blocks. */
+    public static String buildCheck(MinecraftServer server) {
+        ServerLevel level = server.overworld();
+        KingdomData data = KingdomData.get(server);
+        FakePlayer king = FakePlayerFactory.get(level, new GameProfile(UUID.fromString("00000000-0000-0000-0000-00000000c1b1"), "SmokeBuilder"));
+        Clan clan = new Clan("smokebuild", "SmokeBuild", king.getUUID());
+        int cx = 700_000 >> 4;
+        int cz = 700_000 >> 4;
+        int baseX = cx * 16;
+        int baseZ = cz * 16;
+        List<String> bad = new ArrayList<>();
+        List<String> notes = new ArrayList<>();
+        try {
+            // a flat grass platform 5 x 5 cells around the Heart's cell, high in the sky
+            for (int x = baseX - 32; x < baseX + 48; x++) {
+                for (int z = baseZ - 32; z < baseZ + 48; z++) {
+                    level.setBlock(new BlockPos(x, Y, z), Blocks.GRASS_BLOCK.defaultBlockState(), 2);
+                }
+            }
+            clan.heart = new BlockPos(baseX + 8, Y + 1, baseZ + 8);
+            clan.heartDim = level.dimension().location().toString();
+            level.setBlock(clan.heart, Blocks.LODESTONE.defaultBlockState(), 2);
+            clan.tier = 5;
+            clan.bank = 1_000_000;
+            data.clans().put(clan.id, clan);
+            data.player(king.getUUID()).bossClears.add("naga");
+            for (String id : Kingdoms.materialIds(clan)) clan.stock.put(id, 100_000);
+
+            // themes: the first is free, the rest cost coins
+            long before = clan.bank;
+            Kingdoms.unlockTheme(king, "stone");
+            if (clan.bank != before) bad.add("first theme not free");
+            for (String t : Definitions.themes().keySet()) Kingdoms.unlockTheme(king, t);
+            if (clan.themes.size() != Definitions.themes().size()) bad.add("themes not all unlocked " + clan.themes);
+            if (clan.bank != before - 1000L * (Definitions.themes().size() - 1)) notes.add("theme cost bank=" + clan.bank);
+
+            // Keep on the Heart's cell takes the Heart in
+            Kingdoms.Placed keep = Kingdoms.placeResult(king, "keep", "stone", new BlockPos(baseX + 3, Y, baseZ + 3), 0, 0);
+            ModuleBuilder.finishAll();
+            if (!keep.ok()) bad.add("keep: " + keep.message().getString());
+            else {
+                if (!level.getBlockState(clan.heart).is(Blocks.LODESTONE)) bad.add("heart not in keep at " + clan.heart);
+                if (!clan.heart.equals(new BlockPos(baseX + 8, Y + 1, baseZ + 8)) && clan.heart.getX() >> 4 != cx) bad.add("heart left its cell");
+                check(level, clan.firstOf("keep"), bad);
+            }
+
+            // one building per theme in the cells around, turned every way
+            String[] themes = Definitions.themes().keySet().toArray(new String[0]);
+            int[][] cells = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}};
+            String[] mods = {"forge", "watchtower", "barracks", "apothecary", "storehouse"};
+            for (int i = 0; i < mods.length; i++) {
+                BlockPos target = new BlockPos(baseX + cells[i][0] * 16 + 4, Y, baseZ + cells[i][1] * 16 + 4);
+                Kingdoms.Placed p = Kingdoms.placeResult(king, mods[i], themes[i % themes.length], target, i % 4, 0);
+                ModuleBuilder.finishAll();
+                if (!p.ok()) bad.add(mods[i] + ": " + p.message().getString());
+                else check(level, clan.firstOf(mods[i]), bad);
+            }
+            // a wall along the north side of an empty cell, and a tower in its far corner
+            Kingdoms.Placed wall = Kingdoms.placeResult(king, "wall", "dread", new BlockPos(baseX - 16 + 8, Y, baseZ - 16 + 1), 0, 0);
+            ModuleBuilder.finishAll();
+            if (!wall.ok()) bad.add("wall: " + wall.message().getString());
+            else check(level, clan.firstOf("wall"), bad);
+            Kingdoms.Placed tower = Kingdoms.placeResult(king, "tower", "sylvan", new BlockPos(baseX - 16 + 14, Y, baseZ - 16 + 14), 0, 0);
+            ModuleBuilder.finishAll();
+            if (!tower.ok()) bad.add("tower: " + tower.message().getString());
+            else check(level, clan.firstOf("tower"), bad);
+            // a wall can't cut through a building
+            Kingdoms.Placed cut = Kingdoms.placeResult(king, "wall", "stone", new BlockPos(baseX + 16 + 8, Y, baseZ + 1), 0, 0);
+            if (cut.ok()) bad.add("wall allowed through a building");
+            Kingdoms.Placed lamp = Kingdoms.placeResult(king, "lamp_post", "arcane", new BlockPos(baseX - 16 - 16 + 3, Y, baseZ - 16 - 16 + 3), 0, 0);
+            ModuleBuilder.finishAll();
+            if (!lamp.ok()) bad.add("lamp: " + lamp.message().getString());
+
+            // overlapping is refused
+            Kingdoms.Placed overlap = Kingdoms.placeResult(king, "farm", "stone", new BlockPos(baseX + 16 + 4, Y, baseZ + 4), 0, 0);
+            if (overlap.ok()) bad.add("overlap allowed");
+
+            Clan.PlacedModule forge = clan.firstOf("forge");
+            if (forge != null) {
+                // a player block inside the forge survives the upgrade
+                Map<BlockPos, BlockState> l1 = ModuleBlocks.blocks(forge);
+                Clan.PlacedModule probe = new Clan.PlacedModule(0, forge.module, forge.theme, 2, forge.origin, forge.rot, 0);
+                Map<BlockPos, BlockState> l2 = ModuleBlocks.blocks(probe);
+                BlockPos mine = null;
+                for (Map.Entry<BlockPos, BlockState> e : l1.entrySet()) {
+                    BlockState next = l2.get(e.getKey());
+                    if (!e.getValue().isAir() && next != null && next != e.getValue() && e.getKey().getY() > Y + 1) {
+                        mine = e.getKey();
+                        break;
+                    }
+                }
+                if (mine == null) {
+                    for (Map.Entry<BlockPos, BlockState> e : l1.entrySet()) {
+                        if (!e.getValue().isAir() && e.getKey().getY() > Y + 1) { mine = e.getKey(); break; }
+                    }
+                }
+                if (mine != null) level.setBlock(mine, Blocks.DIAMOND_BLOCK.defaultBlockState(), 2);
+                long bank = clan.bank;
+                var msg = Kingdoms.upgrade(king, forge.uid);
+                ModuleBuilder.finishAll();
+                if (forge.level != 2) bad.add("upgrade: " + msg.getString());
+                if (clan.bank >= bank) bad.add("upgrade was free");
+                if (mine != null && !level.getBlockState(mine).is(Blocks.DIAMOND_BLOCK)) bad.add("player block lost in upgrade");
+                check(level, forge, bad, mine);
+                // re-theme
+                String to = forge.theme.equals("dread") ? "arcane" : "dread";
+                Kingdoms.retheme(king, forge.uid, to);
+                ModuleBuilder.finishAll();
+                if (!forge.theme.equals(to)) bad.add("retheme");
+                check(level, forge, bad, mine);
+                // template blocks drop nothing when broken
+                BlockPos wallBlock = null;
+                for (Map.Entry<BlockPos, BlockState> e : ModuleBlocks.blocks(forge).entrySet()) {
+                    if (!e.getValue().isAir() && e.getKey().getY() > Y + 1 && !e.getKey().equals(mine)
+                            && level.getBlockState(e.getKey()) == e.getValue()) { wallBlock = e.getKey(); break; }
+                }
+                if (wallBlock != null) {
+                    BlockEvent.BreakEvent ev = new BlockEvent.BreakEvent(level, wallBlock, level.getBlockState(wallBlock), king);
+                    NeoForge.EVENT_BUS.post(ev);
+                    if (!ev.isCanceled() || !level.getBlockState(wallBlock).isAir()) bad.add("template block break not handled");
+                }
+                // demolish refunds everything when it's quick
+                long bankBefore = clan.bank;
+                Kingdoms.demolish(king, forge.uid);
+                ModuleBuilder.finishAll();
+                if (clan.module(forge.uid) != null) bad.add("demolish kept the module");
+                if (clan.bank <= bankBefore) bad.add("no refund");
+                if (mine != null && !level.getBlockState(mine).is(Blocks.DIAMOND_BLOCK)) bad.add("player block lost in demolish");
+                int left = 0;
+                for (Map.Entry<BlockPos, BlockState> e : ModuleBlocks.blocks(forge).entrySet()) {
+                    if (e.getKey().getY() > Y && !e.getValue().isAir() && level.getBlockState(e.getKey()) == e.getValue()) left++;
+                }
+                if (left > 0) bad.add("demolish left " + left + " blocks");
+            }
+
+            // moving the lamp post
+            Clan.PlacedModule lampM = clan.firstOf("lamp_post");
+            if (lampM != null) {
+                BlockPos from = lampM.origin;
+                Kingdoms.Placed moved = Kingdoms.placeResult(king, "lamp_post", lampM.theme, new BlockPos(baseX - 16 - 16 + 9, Y, baseZ - 16 - 16 + 9), 0, lampM.uid);
+                ModuleBuilder.finishAll();
+                if (!moved.ok() || lampM.origin.equals(from)) bad.add("move: " + moved.message().getString());
+                else check(level, lampM, bad);
+            }
+
+            // tier up needs the boss
+            clan.tier = 0;
+            if (Kingdoms.tierUpProblem(server, clan) == null) bad.add("tier up without the Lich");
+            data.player(king.getUUID()).bossClears.add("lich");
+            Kingdoms.tierUp(king);
+            ModuleBuilder.finishAll();
+            if (clan.tier != 1) bad.add("tier up failed: " + Kingdoms.tierUpProblem(server, clan));
+
+            // the book builds
+            String book = KingdomBook.json(king, clan, "build").toString();
+            if (book.length() < 1000) bad.add("book json too small");
+            notes.add("modules=" + clan.modules.size() + " book=" + book.length() + "B");
+        } catch (RuntimeException e) {
+            KingdomCore.LOGGER.error("Kingdom build check threw", e);
+            bad.add("threw " + e);
+        } finally {
+            data.clans().remove(clan.id);
+            data.player(king.getUUID()).bossClears.clear();
+        }
+        return (bad.isEmpty() ? "OK" : "FAIL " + bad) + " " + notes;
+    }
+
+    private static void check(ServerLevel level, Clan.PlacedModule m, List<String> bad) {
+        check(level, m, bad, null);
+    }
+
+    /** Every template block of the module should be in the world (except ones a player changed). */
+    private static void check(ServerLevel level, Clan.PlacedModule m, List<String> bad, BlockPos skip) {
+        if (m == null) {
+            bad.add("module missing");
+            return;
+        }
+        int total = 0;
+        int wrong = 0;
+        String example = "";
+        for (Map.Entry<BlockPos, BlockState> e : ModuleBlocks.blocks(m).entrySet()) {
+            if (e.getKey().equals(skip)) continue;
+            total++;
+            BlockState world = level.getBlockState(e.getKey());
+            // fences, panes and walls change shape to join neighbours; compare the block only
+            if (world.getBlock() != e.getValue().getBlock()) {
+                wrong++;
+                if (example.isEmpty()) example = e.getKey() + " has " + world + " not " + e.getValue();
+            }
+        }
+        if (total == 0 || wrong > total / 100) bad.add(m.module + "/" + m.theme + " L" + m.level + " rot" + m.rot + ": " + wrong + "/" + total + " wrong, e.g. " + example);
+    }
+}

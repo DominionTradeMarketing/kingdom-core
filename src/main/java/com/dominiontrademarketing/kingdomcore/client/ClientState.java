@@ -55,6 +55,7 @@ public final class ClientState {
             case "dialog" -> mc.setScreen(new DialogScreen(o));
             case "shop" -> mc.setScreen(new ShopScreen(o));
             case "bestiary" -> mc.setScreen(new BestiaryScreen(o));
+            case "kingdom" -> mc.setScreen(new KingdomScreen(o));
             default -> KingdomCore.LOGGER.warn("Unknown Kingdom Core screen {}", screen);
         }
     }

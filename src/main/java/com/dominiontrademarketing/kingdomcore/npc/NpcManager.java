@@ -50,7 +50,7 @@ public final class NpcManager {
                 "minecraft:textures/entity/player/wide/alex.png", 0x8A6D1E, Items.EMERALD, Items.LEATHER_BOOTS),
         KING("The King", "Royal bounties for beaten bosses",
                 "kingdom_core:textures/entity/npc/king.png", 0x4A1A5B, Items.STICK, Items.GOLDEN_BOOTS),
-        CLAN_REGISTRAR("Clan Registrar", "Parties now, clan kingdoms later",
+        CLAN_REGISTRAR("Clan Registrar", "Parties and clan kingdoms",
                 "kingdom_core:textures/entity/npc/clan_registrar.png", 0x2A4A7A, Items.WRITABLE_BOOK, Items.LEATHER_BOOTS),
         DUNGEON_SCOUT("Dungeon Scout", "Boss gates and the bestiary",
                 "kingdom_core:textures/entity/npc/dungeon_scout.png", 0x3B5323, Items.SPYGLASS, Items.CHAINMAIL_BOOTS),
