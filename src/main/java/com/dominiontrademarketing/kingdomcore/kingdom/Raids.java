@@ -246,9 +246,12 @@ public final class Raids {
             double dist = 36 + level.random.nextDouble() * 8;
             BlockPos at = null;
             // come from out past the walls, or closer in if that far isn't loaded
-            for (double d = dist; d >= 12 && at == null; d /= 2) {
-                BlockPos p = new BlockPos(clan.heart.getX() + (int) Math.round(Math.cos(a) * d), 0, clan.heart.getZ() + (int) Math.round(Math.sin(a) * d));
+            // (the last try is just outside the Heart's reach, so a wave never comes empty and the captain always comes)
+            for (double d = dist; at == null; d /= 2) {
+                double step = Math.max(d, settings().heartReach() + 5);
+                BlockPos p = new BlockPos(clan.heart.getX() + (int) Math.round(Math.cos(a) * step), 0, clan.heart.getZ() + (int) Math.round(Math.sin(a) * step));
                 if (level.isLoaded(p)) at = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p);
+                if (step <= settings().heartReach() + 5) break;
             }
             if (at == null) continue;
             Entity e = spawn(level, id, at, clan.id, raid.raiders.theme());

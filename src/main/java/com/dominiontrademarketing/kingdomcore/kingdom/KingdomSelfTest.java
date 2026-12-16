@@ -546,11 +546,17 @@ public final class KingdomSelfTest {
             int firstWave = -1;
             int waves = 0;
             boolean[] sawCaptain = {false};
+            List<Integer> sizes = new ArrayList<>();
             for (int i = 0; i < 40 && Raids.active(clan.id) != null; i++) {
                 Raids.Raid r = Raids.active(clan.id);
                 if (r.nextWaveAt > t) t = r.nextWaveAt;
                 t = (t + 9) / 10 * 10;
+                int before = r.wave;
                 Raids.step(server, r, t);
+                if (r.wave > before) {
+                    sizes.add(r.waveSize);
+                    if (r.waveSize <= 0) bad.add("wave " + r.wave + " came empty");
+                }
                 if (Raids.active(clan.id) == null) break;
                 if (i == 0) {
                     if (r.guardians.size() != 1) bad.add("statue guardian not woken: " + r.guardians.size());
@@ -581,7 +587,7 @@ public final class KingdomSelfTest {
             if (Raids.active(clan.id) != null) bad.add("raid didn't end after every wave was beaten (wave " + waves + ")");
             if (clan.raidsWon != 1) bad.add("raid win not counted: won=" + clan.raidsWon + " lost=" + clan.raidsLost);
             if (clan.bank != bank + Definitions.raids().winCoins(3)) bad.add("raid win coins bank=" + clan.bank + " was " + bank);
-            notes.add("raid waves=" + waves + " firstWave=" + firstWave);
+            notes.add("raid waves=" + waves + " firstWave=" + firstWave + " sizes=" + sizes);
 
             // a raid lost: time runs out, the raiders take a share of the stock and leave
             clan.stock.put("minecraft:iron_ingot", 100);
