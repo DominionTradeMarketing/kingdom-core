@@ -1,0 +1,18 @@
+{
+  "name": "Bounty: Knives in the Dark",
+  "giver": "quest_board",
+  "repeatable": true,
+  "cooldown_minutes": 60,
+  "description": "Duskblades, the dark elves of the deep caves, have been ambushing miners. Watch your back: they blink behind you.",
+  "objectives": [
+    {
+      "type": "kill",
+      "target": "kingdom_core:duskblade",
+      "count": 2,
+      "text": "Duskblades slain"
+    }
+  ],
+  "rewards": {
+    "coins": 100
+  }
+}

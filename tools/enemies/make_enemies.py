@@ -1,0 +1,669 @@
+"""Paints the world enemy assets from the concept art (project files enemies/concept/).
+
+Run: python3 tools/enemies/make_enemies.py [preview.png]   (needs Pillow)
+
+Writes into src/main/resources/assets/kingdom_core/:
+  textures/entity/enemy/<id>.png        player-model skins (elves, Duskblade, vampires, werewolf by day)
+                                        and 64x32 slime skins (bog, gloom, shale)
+  geo/entity/<id>.geo.json              GeckoLib models (Mossback Troll, werewolf beast)
+  animations/entity/<id>.animation.json their animations (idle, walk, attack, sleep)
+  textures/entity/<id>.png              their textures
+  textures/item/<id>.png                drop icons
+  textures/mob_effect/bleeding.png      the Bleeding effect icon
+Everything is a small spec below: tweak colours and re-run.
+"""
+import json
+import math
+import os
+import random
+import sys
+
+from PIL import Image, ImageDraw
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "skins"))
+import make_skins  # noqa: E402  (player skin painter shared with the town NPCs)
+from make_skins import hexc, shade  # noqa: E402
+
+ASSETS = os.path.join(HERE, "..", "..", "src", "main", "resources", "assets", "kingdom_core")
+
+
+def out(*parts):
+    p = os.path.join(ASSETS, *parts)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    return p
+
+
+# --------------------------------------------------------------------------- humanoid skins
+SKINS = {
+    # Blond elf in a green hood and leather with a wooden longbow.
+    "greenwood_archer": dict(name="elf_archer", skin="f0c8a0", hair="e8d070", eyes="3a7a3a", hood="3f6a2a", cape="3f6a2a",
+                             top="4a7a34", strap="6a4528", sleeve="4a7a34", legs="6a4a2a", boots="5a3a22",
+                             gloves="6a4528", cuffs=False, long_hair=True, fringe=1),
+    # Elf in bark-and-gold armour with a vine-wrapped glaive.
+    "greenwood_warden": dict(name="elf_warden", skin="f0c8a0", hair="e8d070", eyes="3a7a3a", long_hair=True, fringe=1,
+                             top="6a4a2a", trim="c8a040", chain="3f7a2a", sleeve="6a4a2a", pauldrons="c8a040",
+                             legs="5a3a22", boots="4a3020", gloves="4a3020", cuffs=True),
+    # Grey-skinned, white-haired dark elf in violet wraps.
+    "duskblade": dict(name="duskblade", skin="9a9aa4", hair="ececf0", eyes="7af07a", long_hair=True, fringe=2,
+                      top="4a2a5e", strap="2a1a36", sleeve="5a3470", legs="3a2248", boots="24162e", gloves="24162e",
+                      cape="2a1a36", cuffs=False),
+    # Pale, black-haired noble in a crimson high-collar coat.
+    "vampire_noble": dict(name="vampire", skin="ece4e0", hair="141418", eyes="c01818", fringe=2,
+                          top="8a1a22", trim="1a1a1a", sleeve="8a1a22", legs="1a1a1e", boots="101014", cape="5a0e14",
+                          collar_skin=False, cuffs=True),
+    # Grey, hunched servant with red eyes and a ring of keys.
+    "bloodthrall": dict(name="thrall", skin="7a7a72", hair="3a3a36", eyes="d02020", bald_top=True, fringe=1,
+                        top="5a4a3a", strap="8a7a50", sleeve="4a3e30", legs="4a3e30", boots="2e261e", cuffs=False,
+                        stubble=True),
+    # By day: a scruffy traveller in a patched brown cloak.
+    "werewolf": dict(name="traveler", skin="d8a07a", hair="6a4024", eyes="7a5a20", stubble=True, hood="6a4a2a", cape="6a4a2a",
+                     top="5a6a3a", strap="3a2a1e", sleeve="5a6a3a", legs="5a4a30", boots="3a2a1e", gloves="4a3020",
+                     cuffs=False),
+}
+
+
+def extra_skin_details(role, img):
+    s = make_skins.Skin(role + "x")
+    s.img = img
+    f = s.faces(*make_skins.HEAD)
+    fx, fy = f["front"][0], f["front"][1]
+    if role == "vampire_noble":
+        # widow's peak, fangs and a white cravat over a black vest
+        s.px(fx + 3, fy + 2, hexc("141418"), 0)
+        s.px(fx + 4, fy + 2, hexc("141418"), 0)
+        s.px(fx + 3, fy + 7, hexc("f8f8f8"), 0)
+        s.px(fx + 4, fy + 7, hexc("f8f8f8"), 0)
+        bx, by, bw, bh = s.faces(*make_skins.BODY)["front"]
+        s.rect(bx + 2, by, 4, 6, hexc("1a1a1e"))
+        s.rect(bx + 3, by, 2, 3, hexc("f0f0f0"), 0)
+        # high collar in the hat layer
+        hf = s.faces(*make_skins.HAT)
+        for name in ("right", "left", "back"):
+            x, y, w, h = hf[name]
+            s.rect(x, y + 6, w, 2, hexc("6a0e14"))
+    if role == "bloodthrall":
+        # ring of keys on the belt
+        bx, by, bw, bh = s.faces(*make_skins.BODY)["front"]
+        s.px(bx + 6, by + 8, hexc("c8a040"), 0)
+        s.px(bx + 6, by + 9, hexc("a08030"), 0)
+        s.px(bx + 7, by + 9, hexc("c8a040"), 0)
+        # ragged hem
+        for i in range(0, 8, 2):
+            s.px(bx + i, by + 11, (0, 0, 0, 0), 0)
+    if role == "duskblade":
+        # glowing green eyes and a violet face wrap
+        s.rect(fx, fy + 5, 8, 3, hexc("3a2050"))
+    if role in ("greenwood_archer", "greenwood_warden"):
+        # pointed ears poke out of the hair at the sides of the head
+        for name in ("right", "left"):
+            x, y, w, h = f[name]
+            s.px(x + 3, y + 3, hexc("f0c8a0"), 0)
+            s.px(x + 3, y + 2, hexc("e8b890"), 0)
+        if role == "greenwood_warden":
+            bx, by, bw, bh = s.faces(*make_skins.BODY)["front"]
+            for i in range(8):  # vine across the chest
+                s.px(bx + i, by + 4 + (i % 3), hexc("3f8a2a"), 0)
+    if role == "werewolf":
+        # patches on the cloak
+        jf = s.faces(*make_skins.JACKET)
+        x, y, w, h = jf["back"]
+        s.rect(x + 1, y + 3, 3, 3, hexc("8a6a3a"))
+        s.rect(x + 5, y + 8, 2, 2, hexc("4a5a30"))
+    return img
+
+
+def paint_skins():
+    done = {}
+    for role, spec in SKINS.items():
+        img = make_skins.paint(spec)
+        img = extra_skin_details(role, img)
+        img.save(out("textures", "entity", "enemy", role + ".png"))
+        done[role] = img
+    return done
+
+
+# --------------------------------------------------------------------------- slime skins (vanilla slime model, 64x32)
+def faces(u, v, w, h, d):
+    return {
+        "top": (u + d, v, w, d), "bottom": (u + d + w, v, w, d),
+        "east": (u, v + d, d, h), "north": (u + d, v + d, w, h),
+        "west": (u + d + w, v + d, d, h), "south": (u + 2 * d + w, v + d, w, h),
+    }
+
+
+def noise_rect(img, rnd, x, y, w, h, c, jitter=0.1, alpha=None):
+    for yy in range(y, y + h):
+        for xx in range(x, x + w):
+            f = 1 + rnd.uniform(-jitter, jitter)
+            col = shade(c, f)
+            if alpha is not None:
+                col = col[:3] + (alpha,)
+            img.putpixel((xx, yy), col)
+
+
+def paint_slime(name, outer, inner, eye, mouth, outer_alpha, seed, cracks=None, bubbles=None):
+    rnd = random.Random(seed)
+    img = Image.new("RGBA", (64, 32), (0, 0, 0, 0))
+    for fc in faces(0, 0, 8, 8, 8).values():  # outer body
+        noise_rect(img, rnd, *fc, outer, 0.12, outer_alpha)
+        if cracks:
+            x, y, w, h = fc
+            for _ in range(5):
+                cx, cy = rnd.randrange(x, x + w), rnd.randrange(y, y + h)
+                img.putpixel((cx, cy), cracks)
+        if bubbles:
+            x, y, w, h = fc
+            for _ in range(2):
+                img.putpixel((rnd.randrange(x, x + w), rnd.randrange(y, y + h)), bubbles)
+    for fc in faces(0, 16, 6, 6, 6).values():  # inner body
+        noise_rect(img, rnd, *fc, inner, 0.1)
+    for fc in faces(32, 0, 2, 2, 2).values():  # right eye
+        noise_rect(img, rnd, *fc, eye, 0)
+    for fc in faces(32, 4, 2, 2, 2).values():  # left eye
+        noise_rect(img, rnd, *fc, eye, 0)
+    for fc in faces(32, 8, 1, 1, 1).values():  # mouth
+        noise_rect(img, rnd, *fc, mouth, 0)
+    img.save(out("textures", "entity", "enemy", name + ".png"))
+    return img
+
+
+def paint_slimes():
+    return {
+        # Murky see-through green cube with bubbles.
+        "bog_slime": paint_slime("bog_slime", hexc("5a7a2a"), hexc("3e5a1c"), hexc("22300e"), hexc("22300e"), 170, 1,
+                                 bubbles=(150, 190, 90, 200)),
+        # Pitch black cube with glowing purple eyes.
+        "gloom_slime": paint_slime("gloom_slime", hexc("141018"), hexc("0a080e"), hexc("b040f0"), hexc("2a1a3a"), 235, 2,
+                                   bubbles=(60, 30, 80, 235)),
+        # Looks like a cobblestone block, rock chips falling off.
+        "shale_slime": paint_slime("shale_slime", hexc("8a8a8a"), hexc("5a5a5a"), hexc("2a2a2a"), hexc("2a2a2a"), 255, 3,
+                                   cracks=(70, 70, 70, 255)),
+    }
+
+
+# --------------------------------------------------------------------------- GeckoLib models
+class Geo:
+    """Builds a Bedrock/GeckoLib model with box UV and paints its texture.
+    Model units are pixels (16 = one block). The front of the model faces north (-z)."""
+
+    def __init__(self, name, tw, th, seed):
+        self.name = name
+        self.tw, self.th = tw, th
+        self.bones = []
+        self.by_name = {}
+        self.img = Image.new("RGBA", (tw, th), (0, 0, 0, 0))
+        self.rnd = random.Random(seed)
+        self.cur_x, self.cur_y, self.row_h = 0, 0, 0
+
+    def bone(self, name, pivot, parent=None, rotation=None):
+        b = {"name": name, "pivot": list(pivot), "cubes": []}
+        if parent:
+            b["parent"] = parent
+        if rotation:
+            b["rotation"] = list(rotation)
+        self.bones.append(b)
+        self.by_name[name] = b
+        return name
+
+    def _alloc(self, w, h, d):
+        bw, bh = 2 * (w + d), h + d
+        if self.cur_x + bw > self.tw:
+            self.cur_x, self.cur_y, self.row_h = 0, self.cur_y + self.row_h, 0
+        if self.cur_y + bh > self.th:
+            raise SystemExit(f"{self.name}: texture too small")
+        u, v = self.cur_x, self.cur_y
+        self.cur_x += bw
+        self.row_h = max(self.row_h, bh)
+        return u, v
+
+    def cube(self, bone, origin, size, paint, inflate=0):
+        w, h, d = size
+        u, v = self._alloc(w, h, d)
+        c = {"origin": list(origin), "size": list(size), "uv": [u, v]}
+        if inflate:
+            c["inflate"] = inflate
+        self.by_name[bone]["cubes"].append(c)
+        paint(self, faces(u, v, w, h, d))
+
+    def fill(self, rect, c, jitter=0.1):
+        noise_rect(self.img, self.rnd, *rect, c, jitter)
+
+    def speckle(self, rect, c, n):
+        x, y, w, h = rect
+        for _ in range(n):
+            self.img.putpixel((self.rnd.randrange(x, x + w), self.rnd.randrange(y, y + h)), shade(c, 1 + self.rnd.uniform(-0.1, 0.1)))
+
+    def write(self, anims):
+        geo = {
+            "format_version": "1.12.0",
+            "minecraft:geometry": [{
+                "description": {
+                    "identifier": "geometry." + self.name,
+                    "texture_width": self.tw, "texture_height": self.th,
+                    "visible_bounds_width": 4, "visible_bounds_height": 4, "visible_bounds_offset": [0, 1.5, 0],
+                },
+                "bones": self.bones,
+            }],
+        }
+        with open(out("geo", "entity", self.name + ".geo.json"), "w") as f:
+            json.dump(geo, f, indent=1)
+        with open(out("animations", "entity", self.name + ".animation.json"), "w") as f:
+            json.dump({"format_version": "1.8.0", "animations": anims}, f, indent=1)
+        self.img.save(out("textures", "entity", self.name + ".png"))
+
+
+def keyframes(length, steps, fn):
+    """Samples fn(t) -> [x, y, z] into keyframes over one loop."""
+    return {f"{length * i / steps:.4f}": [round(v, 2) for v in fn(length * i / steps)] for i in range(steps + 1)}
+
+
+def swing(length, amp, phase=0.0, axis=0, base=(0, 0, 0)):
+    def fn(t):
+        a = amp * math.sin(2 * math.pi * t / length + phase)
+        r = list(base)
+        r[axis] += a
+        return r
+    return keyframes(length, 8, fn)
+
+
+def make_troll():
+    """Mossback Troll: grey stone-skinned troll, tusks, amber eyes, moss and red mushrooms on its back."""
+    g = Geo("mossback_troll", 128, 128, 11)
+    STONE = hexc("7a8070")
+    STONE_D = hexc("5a6052")
+    MOSS = hexc("4a7a2a")
+    MOSS_L = hexc("6a9a3a")
+
+    def stone(geo, f):
+        for name, r in f.items():
+            geo.fill(r, STONE if name != "bottom" else STONE_D, 0.12)
+            geo.speckle(r, STONE_D, r[2] * r[3] // 6)
+            geo.speckle(r, MOSS, r[2] * r[3] // 14)
+
+    def mossy(geo, f):
+        for name, r in f.items():
+            geo.fill(r, MOSS if name != "bottom" else STONE_D, 0.15)
+            geo.speckle(r, MOSS_L, r[2] * r[3] // 4)
+            geo.speckle(r, hexc("3a5a1e"), r[2] * r[3] // 6)
+
+    def torso(geo, f):
+        stone(geo, f)
+        x, y, w, h = f["top"]
+        geo.fill(f["top"], MOSS, 0.15)
+        geo.speckle(f["top"], MOSS_L, w * h // 3)
+        for name in ("south", "east", "west"):  # moss creeping down the back and sides
+            x, y, w, h = f[name]
+            geo.fill((x, y, w, max(2, h // 3)), MOSS, 0.15)
+            geo.speckle((x, y, w, max(2, h // 2)), MOSS_L, w * h // 8)
+        x, y, w, h = f["north"]  # lighter belly
+        geo.fill((x + 3, y + 3, w - 6, h - 5), hexc("8a8e7a"), 0.1)
+
+    def head_p(geo, f):
+        stone(geo, f)
+        x, y, w, h = f["north"]
+        geo.fill((x, y, w, 2), STONE_D, 0.05)                 # heavy brow
+        for ex in (x + 2, x + w - 4):                          # amber eyes
+            geo.fill((ex, y + 3, 2, 1), hexc("f0a020"), 0)
+            geo.img.putpixel((ex + 1, y + 3), hexc("4a2a08"))
+        geo.fill((x + w // 2 - 1, y + 4, 2, 2), hexc("6a705e"), 0.05)  # nose
+        geo.fill(f["top"], MOSS, 0.15)
+
+    def jaw(geo, f):
+        stone(geo, f)
+        x, y, w, h = f["north"]
+        geo.fill((x + 1, y, w - 2, 1), hexc("3a2a22"), 0)
+
+    def tusk(geo, f):
+        for r in f.values():
+            geo.fill(r, hexc("e8e0c8"), 0.05)
+
+    def cap(geo, f):
+        for r in f.values():
+            geo.fill(r, hexc("c02020"), 0.08)
+        geo.speckle(f["top"], hexc("f4f4f4"), 2)
+        for name in ("north", "south", "east", "west"):
+            geo.speckle(f[name], hexc("f4f4f4"), 1)
+
+    def stem(geo, f):
+        for r in f.values():
+            geo.fill(r, hexc("e8dcc0"), 0.05)
+
+    def grass(geo, f):
+        for name, r in f.items():
+            geo.fill(r, MOSS_L if name == "top" else MOSS, 0.2)
+
+    root = g.bone("root", (0, 0, 0))
+    body = g.bone("body", (0, 14, 0), root)
+    g.cube(body, (-10, 13, -6), (20, 19, 13), torso)
+    g.cube(body, (-9, 31, -3), (18, 4, 11), mossy)                    # mossy hump
+    g.cube(body, (-6, 35, -1), (5, 2, 6), grass)                       # grass tufts
+    g.cube(body, (2, 35, 1), (4, 1, 5), grass)
+    g.cube(body, (-4, 35, 3), (1, 2, 1), stem)                         # mushrooms
+    g.cube(body, (-5, 37, 2), (3, 1, 3), cap)
+    g.cube(body, (4, 36, -1), (1, 2, 1), stem)
+    g.cube(body, (3, 38, -2), (3, 1, 3), cap)
+    g.cube(body, (-8, 32, 6), (1, 2, 1), stem)
+    g.cube(body, (-9, 34, 5), (3, 1, 3), cap)
+    head = g.bone("head", (0, 28, -6), body)
+    g.cube(head, (-5, 24, -15), (10, 9, 9), head_p)
+    g.cube(head, (-5, 21, -15), (10, 3, 8), jaw)
+    g.cube(head, (-4, 23, -16), (1, 4, 1), tusk)
+    g.cube(head, (3, 23, -16), (1, 4, 1), tusk)
+    rarm = g.bone("right_arm", (-10, 30, -1), body)
+    g.cube(rarm, (-16, 7, -4), (6, 24, 7), stone)
+    g.cube(rarm, (-16, 26, -4), (6, 5, 7), mossy, 0.3)
+    larm = g.bone("left_arm", (10, 30, -1), body)
+    g.cube(larm, (10, 7, -4), (6, 24, 7), stone)
+    g.cube(larm, (10, 26, -4), (6, 5, 7), mossy, 0.3)
+    rleg = g.bone("right_leg", (-5, 14, 0), root)
+    g.cube(rleg, (-9, 0, -4), (7, 14, 8), stone)
+    lleg = g.bone("left_leg", (5, 14, 0), root)
+    g.cube(lleg, (2, 0, -4), (7, 14, 8), stone)
+
+    anims = {
+        "idle": {"loop": True, "animation_length": 3.0, "bones": {
+            "body": {"rotation": swing(3.0, 2, 0, 0, (6, 0, 0))},
+            "right_arm": {"rotation": swing(3.0, 3, 0.5, 2, (0, 0, 4))},
+            "left_arm": {"rotation": swing(3.0, -3, 0.5, 2, (0, 0, -4))},
+        }},
+        "walk": {"loop": True, "animation_length": 1.6, "bones": {
+            "body": {"rotation": swing(1.6, 4, 0, 2, (10, 0, 0))},
+            "right_leg": {"rotation": swing(1.6, 28)},
+            "left_leg": {"rotation": swing(1.6, -28)},
+            "right_arm": {"rotation": swing(1.6, -24)},
+            "left_arm": {"rotation": swing(1.6, 24)},
+        }},
+        "attack": {"loop": False, "animation_length": 0.7, "bones": {
+            "right_arm": {"rotation": {"0.0": [0, 0, 0], "0.25": [-150, 10, 0], "0.45": [-20, 0, 0], "0.7": [0, 0, 0]}},
+            "left_arm": {"rotation": {"0.0": [0, 0, 0], "0.25": [-150, -10, 0], "0.45": [-20, 0, 0], "0.7": [0, 0, 0]}},
+            "body": {"rotation": {"0.0": [6, 0, 0], "0.25": [-10, 0, 0], "0.45": [25, 0, 0], "0.7": [6, 0, 0]}},
+        }},
+        # curled up into a mossy mound
+        "sleep": {"loop": True, "animation_length": 4.0, "bones": {
+            "root": {"position": {"0.0": [0, -12, 0]}},
+            "body": {"rotation": swing(4.0, 2, 0, 0, (62, 0, 0))},
+            "head": {"rotation": {"0.0": [-30, 0, 0]}},
+            "right_arm": {"rotation": {"0.0": [-20, 0, 25]}},
+            "left_arm": {"rotation": {"0.0": [-20, 0, -25]}},
+            "right_leg": {"rotation": {"0.0": [-85, 15, 0]}},
+            "left_leg": {"rotation": {"0.0": [-85, -15, 0]}},
+        }},
+    }
+    g.write(anims)
+    return g.img
+
+
+def make_werewolf():
+    """Werewolf at night: grey, yellow-eyed wolf-beast in cloak scraps."""
+    g = Geo("werewolf_beast", 128, 64, 21)
+    FUR = hexc("7a7a7a")
+    FUR_D = hexc("4e4e50")
+    FUR_L = hexc("a8a8a4")
+    CLOAK = hexc("6a4a2a")
+
+    def fur(geo, f):
+        for name, r in f.items():
+            geo.fill(r, FUR if name not in ("bottom",) else FUR_D, 0.15)
+            geo.speckle(r, FUR_D, r[2] * r[3] // 4)
+            geo.speckle(r, FUR_L, r[2] * r[3] // 8)
+
+    def chest(geo, f):
+        fur(geo, f)
+        x, y, w, h = f["north"]
+        geo.fill((x + 2, y + 1, w - 4, h - 4), FUR_L, 0.12)
+        for name in ("south",):  # cloak scraps on the back
+            x, y, w, h = f[name]
+            geo.fill((x, y, w, h - 3), CLOAK, 0.12)
+            for i in range(0, w, 3):
+                geo.fill((x + i, y + h - 3, 2, 2), CLOAK, 0.1)
+        x, y, w, h = f["north"]  # strap across the chest
+        for i in range(min(w, h)):
+            geo.img.putpixel((x + i, y + i), hexc("3a2a1e"))
+
+    def head_p(geo, f):
+        fur(geo, f)
+        x, y, w, h = f["north"]
+        for ex in (x + 1, x + w - 3):
+            geo.fill((ex, y + 2, 2, 1), hexc("f0d020"), 0)
+            geo.img.putpixel((ex + (1 if ex == x + 1 else 0), y + 2), hexc("3a2a08"))
+        geo.fill((x, y + 1, w, 1), FUR_D, 0.05)
+
+    def snout(geo, f):
+        fur(geo, f)
+        x, y, w, h = f["north"]
+        geo.fill((x + 1, y, w - 2, 1), hexc("1a1a1a"), 0)          # nose
+        geo.fill((x, y + h - 1, w, 1), hexc("f0f0e0"), 0)          # teeth
+        geo.fill(f["bottom"], hexc("8a2a2a"), 0.1)
+
+    def ear(geo, f):
+        fur(geo, f)
+        geo.fill(f["north"], hexc("a06a6a"), 0.1)
+
+    def claw(geo, f):
+        for r in f.values():
+            geo.fill(r, hexc("2a2a2a"), 0.05)
+
+    root = g.bone("root", (0, 0, 0))
+    body = g.bone("body", (0, 17, 0), root, rotation=(18, 0, 0))
+    g.cube(body, (-5, 17, -3), (10, 13, 6), chest)
+    g.cube(body, (-6, 25, -4), (12, 6, 8), fur, 0.1)                # shaggy shoulders
+    head = g.bone("head", (0, 30, -2), body)
+    g.cube(head, (-4, 29, -8), (8, 7, 7), head_p)
+    g.cube(head, (-2, 29, -12), (4, 4, 4), snout)
+    g.cube(head, (-4, 35, -4), (2, 3, 1), ear)
+    g.cube(head, (2, 35, -4), (2, 3, 1), ear)
+    rarm = g.bone("right_arm", (-5, 28, 0), body)
+    g.cube(rarm, (-9, 13, -2), (4, 15, 4), fur)
+    g.cube(rarm, (-9, 11, -3), (4, 2, 1), claw)
+    larm = g.bone("left_arm", (5, 28, 0), body)
+    g.cube(larm, (5, 13, -2), (4, 15, 4), fur)
+    g.cube(larm, (5, 11, -3), (4, 2, 1), claw)
+    rleg = g.bone("right_leg", (-2.5, 17, 0), root)
+    g.cube(rleg, (-5, 0, -2), (4, 17, 4), fur)
+    g.cube(rleg, (-5, 0, -4), (4, 2, 2), claw)
+    lleg = g.bone("left_leg", (2.5, 17, 0), root)
+    g.cube(lleg, (1, 0, -2), (4, 17, 4), fur)
+    g.cube(lleg, (1, 0, -4), (4, 2, 2), claw)
+    tail = g.bone("tail", (0, 17, 3), root, rotation=(-35, 0, 0))
+    g.cube(tail, (-1, 16, 3), (3, 3, 10), fur)
+
+    anims = {
+        "idle": {"loop": True, "animation_length": 2.0, "bones": {
+            "body": {"rotation": swing(2.0, 2)},
+            "tail": {"rotation": swing(2.0, 12, 0, 1)},
+            "right_arm": {"rotation": swing(2.0, 4, 0.7)},
+            "left_arm": {"rotation": swing(2.0, -4, 0.7)},
+        }},
+        "walk": {"loop": True, "animation_length": 0.8, "bones": {
+            "right_leg": {"rotation": swing(0.8, 35)},
+            "left_leg": {"rotation": swing(0.8, -35)},
+            "right_arm": {"rotation": swing(0.8, -30)},
+            "left_arm": {"rotation": swing(0.8, 30)},
+            "tail": {"rotation": swing(0.8, 15, 0, 1)},
+            "body": {"rotation": swing(0.8, 3, 0, 2)},
+        }},
+        "attack": {"loop": False, "animation_length": 0.5, "bones": {
+            "right_arm": {"rotation": {"0.0": [0, 0, 0], "0.15": [-120, 0, 20], "0.3": [-30, 0, -10], "0.5": [0, 0, 0]}},
+            "left_arm": {"rotation": {"0.0": [0, 0, 0], "0.2": [-120, 0, -20], "0.35": [-30, 0, 10], "0.5": [0, 0, 0]}},
+            "head": {"rotation": {"0.0": [0, 0, 0], "0.2": [-20, 0, 0], "0.5": [0, 0, 0]}},
+        }},
+    }
+    g.write(anims)
+    return g.img
+
+
+# --------------------------------------------------------------------------- item icons (16x16)
+def icon(name, draw_fn, seed):
+    rnd = random.Random(seed)
+    img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    draw_fn(img, d, rnd)
+    img.save(out("textures", "item", name + ".png"))
+    return img
+
+
+def outline(img, c=(30, 24, 20, 255)):
+    """Adds a dark 1px outline around the shape, like vanilla items."""
+    src = img.copy()
+    w, h = src.size
+    for y in range(h):
+        for x in range(w):
+            if src.getpixel((x, y))[3] == 0:
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    nx, ny = x + dx, y + dy
+                    if 0 <= nx < w and 0 <= ny < h and src.getpixel((nx, ny))[3] > 0:
+                        img.putpixel((x, y), c)
+                        break
+
+
+def speck(img, rnd, c, n, box=(2, 2, 14, 14)):
+    for _ in range(n):
+        x, y = rnd.randrange(box[0], box[2]), rnd.randrange(box[1], box[3])
+        if img.getpixel((x, y))[3] > 0:
+            img.putpixel((x, y), c)
+
+
+def blob(color, hi, lo, n=10):
+    def fn(img, d, rnd):
+        d.ellipse((3, 5, 12, 13), fill=color)
+        d.ellipse((5, 3, 10, 8), fill=color)
+        speck(img, rnd, lo, n)
+        d.point([(5, 5), (6, 5), (5, 6)], fill=hi)
+        outline(img)
+    return fn
+
+
+def vial(liquid, glass=(200, 220, 230, 255)):
+    def fn(img, d, rnd):
+        d.rectangle((6, 2, 9, 3), fill=(120, 80, 50, 255))           # cork
+        d.rectangle((6, 4, 9, 6), fill=glass)                        # neck
+        d.ellipse((3, 6, 12, 14), fill=glass)
+        d.ellipse((4, 8, 11, 13), fill=liquid)
+        d.point([(5, 8), (5, 9)], fill=(255, 255, 255, 255))
+        outline(img)
+    return fn
+
+
+def hide(color, spots):
+    def fn(img, d, rnd):
+        d.polygon([(2, 4), (6, 2), (10, 3), (14, 2), (13, 8), (14, 13), (9, 12), (5, 14), (2, 12), (3, 8)], fill=color)
+        speck(img, rnd, spots, 14)
+        outline(img)
+    return fn
+
+
+def fang(color, tip):
+    def fn(img, d, rnd):
+        d.polygon([(5, 2), (11, 2), (10, 7), (8, 14), (6, 8)], fill=color)
+        d.line([(8, 11), (8, 14)], fill=tip)
+        d.line([(6, 3), (6, 6)], fill=(255, 255, 255, 255))
+        outline(img)
+    return fn
+
+
+def key(img, d, rnd):
+    gold, dark = (220, 180, 60, 255), (150, 110, 30, 255)
+    d.ellipse((2, 2, 7, 7), outline=gold, width=2)
+    d.line([(6, 6), (13, 13)], fill=gold, width=2)
+    d.line([(11, 13), (11, 10)], fill=dark)
+    d.line([(13, 11), (10, 11)], fill=dark)
+    outline(img)
+
+
+def signet(img, d, rnd):
+    d.ellipse((3, 5, 12, 14), outline=(200, 200, 210, 255), width=2)
+    d.rectangle((6, 2, 9, 6), fill=(200, 200, 210, 255))
+    d.rectangle((7, 3, 8, 5), fill=(190, 20, 30, 255))
+    outline(img)
+
+
+def feather(img, d, rnd):
+    d.line([(3, 13), (12, 3)], fill=(220, 210, 180, 255))
+    d.polygon([(5, 9), (11, 2), (13, 4), (7, 11)], fill=(70, 130, 50, 255))
+    d.line([(4, 12), (12, 3)], fill=(230, 220, 190, 255))
+    speck(img, rnd, (110, 170, 70, 255), 6)
+    outline(img)
+
+
+def bark(img, d, rnd):
+    d.rectangle((3, 2, 12, 13), fill=(110, 75, 40, 255))
+    for x in (5, 8, 11):
+        d.line([(x, 2), (x - 1, 13)], fill=(80, 52, 28, 255))
+    d.line([(3, 7), (12, 6)], fill=(210, 170, 60, 255))
+    speck(img, rnd, (80, 140, 50, 255), 5)
+    outline(img)
+
+
+def silk(img, d, rnd):
+    d.polygon([(2, 4), (13, 2), (14, 10), (4, 14)], fill=(90, 50, 120, 255))
+    for i in range(3):
+        d.line([(3 + i * 3, 5), (6 + i * 3, 13)], fill=(120, 80, 160, 255))
+    outline(img)
+
+
+def make_icons():
+    return {
+        "elven_fletching": icon("elven_fletching", feather, 1),
+        "warden_bark": icon("warden_bark", bark, 2),
+        "troll_hide": icon("troll_hide", hide((110, 120, 100, 255), (70, 110, 40, 255)), 3),
+        "troll_tooth": icon("troll_tooth", fang((232, 224, 200, 255), (180, 170, 140, 255)), 4),
+        "bog_jelly": icon("bog_jelly", blob((90, 130, 40, 220), (170, 210, 110, 255), (60, 90, 25, 230)), 5),
+        "shale_gel": icon("shale_gel", blob((130, 130, 130, 255), (200, 200, 200, 255), (80, 80, 80, 255)), 6),
+        "gloom_gel": icon("gloom_gel", blob((26, 20, 32, 255), (176, 64, 240, 255), (60, 30, 80, 255), 4), 7),
+        "tainted_blood": icon("tainted_blood", vial((90, 20, 30, 255)), 8),
+        "manor_key": icon("manor_key", key, 9),
+        "blood_vial": icon("blood_vial", vial((200, 20, 30, 255)), 10),
+        "nobles_signet": icon("nobles_signet", signet, 11),
+        "wolf_pelt": icon("wolf_pelt", hide((122, 122, 122, 255), (80, 80, 82, 255)), 12),
+        "moonfang": icon("moonfang", fang((220, 230, 245, 255), (120, 160, 230, 255)), 13),
+        "dusk_silk": icon("dusk_silk", silk, 14),
+    }
+
+
+def make_bleeding_icon():
+    img = Image.new("RGBA", (18, 18), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.polygon([(9, 2), (14, 10), (12, 15), (6, 15), (4, 10)], fill=(170, 10, 20, 255))
+    d.point([(7, 10), (7, 11), (8, 9)], fill=(255, 120, 120, 255))
+    outline(img)
+    img.save(out("textures", "mob_effect", "bleeding.png"))
+    return img
+
+
+def preview(skins, slimes, models, icons, path):
+    scale = 6
+    sheet = Image.new("RGBA", (1100, 560), (40, 40, 48, 255))
+    x = 10
+    for name, img in skins.items():
+        fig = Image.new("RGBA", (16, 32), (0, 0, 0, 0))
+        crop = img.crop
+        fig.alpha_composite(crop((8, 8, 16, 16)), (4, 0))
+        fig.alpha_composite(crop((40, 8, 48, 16)), (4, 0))
+        fig.alpha_composite(crop((20, 20, 28, 32)), (4, 8))
+        fig.alpha_composite(crop((44, 20, 48, 32)), (0, 8))
+        fig.alpha_composite(crop((36, 52, 40, 64)), (12, 8))
+        fig.alpha_composite(crop((4, 20, 8, 32)), (4, 20))
+        fig.alpha_composite(crop((20, 52, 24, 64)), (8, 20))
+        sheet.alpha_composite(fig.resize((16 * scale, 32 * scale), Image.NEAREST), (x, 10))
+        x += 17 * scale
+    x = 10
+    for img in list(slimes.values()) + list(models.values()):
+        big = img.resize((img.width * 2, img.height * 2), Image.NEAREST)
+        sheet.alpha_composite(big, (x, 220))
+        x += big.width + 10
+    x = 10
+    for img in icons.values():
+        sheet.alpha_composite(img.resize((48, 48), Image.NEAREST), (x, 500))
+        x += 54
+    sheet.save(path)
+
+
+if __name__ == "__main__":
+    skins = paint_skins()
+    slimes = paint_slimes()
+    models = {"mossback_troll": make_troll(), "werewolf_beast": make_werewolf()}
+    icons = make_icons()
+    icons["bleeding"] = make_bleeding_icon()
+    preview(skins, slimes, models, icons, sys.argv[1] if len(sys.argv) > 1 else "/tmp/enemy-preview.png")
+    print("wrote", len(skins), "skins,", len(slimes), "slimes,", len(models), "models,", len(icons), "icons")

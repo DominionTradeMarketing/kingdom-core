@@ -35,6 +35,14 @@ repositories {
             includeGroup 'team-twilight'
         }
     }
+    // GeckoLib (animated enemy models). Needed on the server and every client.
+    maven {
+        name = 'GeckoLib'
+        url = 'https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/'
+        content {
+            includeGroup 'software.bernie.geckolib'
+        }
+    }
     // Modrinth's maven, for Regions Unexplored and its libraries.
     exclusiveContent {
         forRepository {
@@ -154,6 +162,9 @@ dependencies {
     localRuntime "maven.modrinth:lithostitched:${lithostitched_version}"
     // Tectonic: terrain shape (mountains, valleys, rivers). Server side only.
     localRuntime "maven.modrinth:tectonic:${tectonic_version}"
+
+    // GeckoLib: we compile against it (animated enemies), so it's a real dependency.
+    implementation "software.bernie.geckolib:geckolib-neoforge-${minecraft_version}:${geckolib_version}"
 
     // Unit tests for the game rules (no Minecraft needed).
     testImplementation platform('org.junit:junit-bom:5.10.2')

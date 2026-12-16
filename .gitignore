@@ -40,3 +40,4 @@ run-smoke/
 repo/
 !**/src/**/repo/
 dist/
+__pycache__/

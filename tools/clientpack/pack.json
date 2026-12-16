@@ -49,6 +49,10 @@
     {
       "url": "https://maven.tamaized.com/releases/team-twilight/twilightforest/4.8.3344/twilightforest-4.8.3344-universal.jar",
       "path": "mods/twilightforest-4.8.3344-universal.jar"
+    },
+    {
+      "url": "https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/software/bernie/geckolib/geckolib-neoforge-1.21.1/4.7.1/geckolib-neoforge-1.21.1-4.7.1.jar",
+      "path": "mods/geckolib-neoforge-1.21.1-4.7.1.jar"
     }
   ]
 }

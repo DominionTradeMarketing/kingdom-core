@@ -56,6 +56,11 @@ public final class KingdomClient {
         return ACTION_KEYS.get(slot).getTranslatedKeyMessage().getString();
     }
 
+    /** The key bound to the quest log, like "J". */
+    public static String questKeyName() {
+        return QUESTS_KEY.getTranslatedKeyMessage().getString();
+    }
+
     private static void onRegisterKeys(RegisterKeyMappingsEvent event) {
         ACTION_KEYS.forEach(event::register);
         event.register(SKILLS_KEY);
@@ -66,6 +71,7 @@ public final class KingdomClient {
     private static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ModEntities.COMPANION.get(), SkinnedHumanoidRenderer::new);
         event.registerEntityRenderer(ModEntities.NPC.get(), SkinnedHumanoidRenderer::new);
+        EnemyRenderers.register(event);
     }
 
     private static void onRegisterGuiLayers(RegisterGuiLayersEvent event) {

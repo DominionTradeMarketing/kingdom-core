@@ -92,7 +92,7 @@ public final class ClientSync {
         d.line("§64. Visit the Tavern Keeper§r for quests that unlock companions (call them with §eG§r), and the §eBounty Master§r for repeatable bounties.");
         d.line("§65. Beat the bosses.§r Walk into a boss gate to start a fight, alone or with friends.");
         d.line("");
-        d.line("The box at the top right always shows your §enext step§r, with an arrow pointing the way.");
+        d.line("The box on the right always shows your §enext step§r, with an arrow pointing the way.");
         d.line("Press §eK§r for skills, §eJ§r for your quest log, §eM§r for the map and §eH§r for this guide.");
         d.close("Let's go");
         openDialog(player, d);

@@ -1,0 +1,30 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": {
+    "type": "neoforge:or",
+    "values": [
+      "#minecraft:is_forest",
+      "#c:is_forest"
+    ]
+  },
+  "spawners": [
+    {
+      "type": "kingdom_core:greenwood_archer",
+      "weight": 12,
+      "minCount": 2,
+      "maxCount": 3
+    },
+    {
+      "type": "kingdom_core:greenwood_warden",
+      "weight": 4,
+      "minCount": 1,
+      "maxCount": 1
+    },
+    {
+      "type": "kingdom_core:mossback_troll",
+      "weight": 6,
+      "minCount": 1,
+      "maxCount": 1
+    }
+  ]
+}
