@@ -18,7 +18,7 @@ If your work needs a change in someone else's area, open a small PR for just tha
 ## Rules for everyone
 
 - **Numbers are Draft.** Damage, prices, coin rewards and cooldowns are suggestions the owner can change. Keep them in data files (`src/main/resources/data/kingdom_core/...`) where possible, not hard coded.
-- **No new mods** without the owner's approval. The current list is NeoForge 1.21.1, Twilight Forest, Regions Unexplored (+ Lithostitched), Tectonic, GeckoLib and our `kingdom_core` mod. Xaero's maps and shaders are client side only.
+- **No new mods** without the owner's approval. The current list is NeoForge 1.21.1, Twilight Forest, Regions Unexplored (+ Lithostitched), Tectonic, our `kingdom_core` mod, and GeckoLib (approved for animated enemies). Xaero's maps and shaders are client side only.
 - **Work through PRs to `main`.** Never push straight to `main`. One topic per PR.
 - **CI must be green** before merging: `./gradlew build` (unit tests) and the server boot check (`KINGDOM_CORE_SMOKE_TEST: PASS`). If you add content, add a check for it in `SmokeTest.java`.
 - **Check open PRs before editing shared files** such as `registry/` classes, `KingdomCore.java`, `KingdomCommand.java`, `ClientSync.java`, `KingdomClient.java` and `assets/kingdom_core/lang/en_us.json`. Keep edits there small and additive (append, don't reorder), and merge `main` into your branch before you merge.
