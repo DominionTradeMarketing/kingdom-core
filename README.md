@@ -29,8 +29,9 @@ The server and every player need the same mods.
 2. Put these in the server's `mods/` folder:
    - `kingdom_core-<version>.jar` from the Actions artifact
    - `twilightforest-1.21.1-4.8.3344-universal.jar` (CurseForge or Modrinth)
+   - `regions-unexplored-0.6-neoforge-21.1.jar` and `lithostitched-1.8.1-neoforge-21.1.jar` (Modrinth): fantasy world generation
 3. Start the server once, accept the EULA in `eula.txt`, start again.
-4. Players install NeoForge 21.1.268 client with the same two jars.
+4. Players install NeoForge 21.1.268 client with the same four jars.
 
 ## Home server (xelabrain)
 
@@ -38,4 +39,4 @@ Start script and one-time setup guide: [`server/xelabrain/SETUP.md`](server/xela
 
 ## Versions
 
-Twilight Forest's version is set in `gradle.properties` (`twilightforest_version`). Keep the server's Twilight Forest jar on the same version.
+Twilight Forest's version is set in `gradle.properties` (`twilightforest_version`). Regions Unexplored and Lithostitched are `regions_unexplored_version` and `lithostitched_version`. Keep the server's and players' jars on the same versions.

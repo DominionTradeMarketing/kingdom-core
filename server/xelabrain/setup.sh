@@ -11,6 +11,8 @@ set -euo pipefail
 
 NEOFORGE_VERSION="21.1.268"
 TF_VERSION="4.8.3344"
+RU_VERSION="0.6-neoforge-21.1"
+LITHO_VERSION="1.8.1-neoforge-21.1"
 REPO="DominionTradeMarketing/kingdom-core"
 SERVER_DIR="${1:-$HOME/kingdom-core-server}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -48,6 +50,21 @@ if [ ! -f "$TF_JAR" ]; then
 else
   log "Twilight Forest ${TF_VERSION} already present."
 fi
+
+# 2b. Regions Unexplored + Lithostitched (same versions as gradle.properties / CI)
+MODRINTH="https://api.modrinth.com/maven/maven/modrinth"
+get_modrinth() { # slug version
+  local jar="mods/$1-$2.jar"
+  if [ ! -f "$jar" ]; then
+    log "Downloading $1 $2..."
+    rm -f "mods/$1-"*.jar
+    curl -fL -o "$jar" "$MODRINTH/$1/$2/$1-$2.jar"
+  else
+    log "$1 $2 already present."
+  fi
+}
+get_modrinth regions-unexplored "$RU_VERSION"
+get_modrinth lithostitched "$LITHO_VERSION"
 
 # 3. Kingdom Core jar: latest green build of main, via the GitHub CLI if it is signed in
 if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then

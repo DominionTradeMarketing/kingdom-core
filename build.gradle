@@ -151,6 +151,7 @@ dependencies {
     // Regions Unexplored: fantasy overworld generation. Present in dev runs only,
     // so the boot check proves it loads next to our mod and Twilight Forest.
     localRuntime "maven.modrinth:regions-unexplored:${regions_unexplored_version}"
+    localRuntime "maven.modrinth:lithostitched:${lithostitched_version}"
 
     // Unit tests for the game rules (no Minecraft needed).
     testImplementation platform('org.junit:junit-bom:5.10.2')
