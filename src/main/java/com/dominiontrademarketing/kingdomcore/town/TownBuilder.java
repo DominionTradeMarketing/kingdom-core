@@ -61,7 +61,11 @@ public final class TownBuilder {
 
     /** Parsed town.json. */
     public record Meta(int sizeX, int height, int sizeZ, int groundY, List<Tile> tiles,
-                       Map<String, BlockPos> npcs, BlockPos spawn, List<MobSpot> mobs, Map<String, BlockPos> places) {}
+                       Map<String, BlockPos> npcs, BlockPos spawn, List<MobSpot> mobs, Map<String, BlockPos> places,
+                       List<Label> labels) {}
+
+    /** A building name floating at {@code pos}; {@code ground} is where a map waypoint for it goes. */
+    public record Label(String name, BlockPos pos, BlockPos ground) {}
 
     /** A townsperson, guard or animal to spawn once the town is placed. */
     public record MobSpot(String type, BlockPos pos, String name) {}
@@ -97,8 +101,15 @@ public final class TownBuilder {
                             m.has("name") ? m.get("name").getAsString() : null));
                 }
             }
+            List<Label> labels = new ArrayList<>();
+            if (o.has("labels")) {
+                for (JsonElement e : o.getAsJsonArray("labels")) {
+                    JsonObject l = e.getAsJsonObject();
+                    labels.add(new Label(l.get("name").getAsString(), pos(l.getAsJsonArray("pos")), pos(l.getAsJsonArray("ground"))));
+                }
+            }
             return new Meta(size.get(0).getAsInt(), size.get(1).getAsInt(), size.get(2).getAsInt(),
-                    o.get("ground_y").getAsInt(), tiles, npcs, pos(o.getAsJsonArray("spawn")), mobs, places);
+                    o.get("ground_y").getAsInt(), tiles, npcs, pos(o.getAsJsonArray("spawn")), mobs, places, labels);
         } catch (Exception e) {
             KingdomCore.LOGGER.error("Could not read town.json", e);
             return null;
@@ -537,6 +548,7 @@ public final class TownBuilder {
                     if (role != null) spawnNpc(spot, role);
                 }
                 spawnNpc("market_trader", NpcManager.Role.QUEST_BOARD, 4, 0);
+                TownLabels.place(level, meta, origin);
                 SWEEPS.add(new Sweep(level, area(BLEND + 8), level.getGameTime() + 20 * 60 * 5));
                 return true;
             }

@@ -127,9 +127,25 @@ public final class NpcManager {
         npc.setInvulnerable(true);
         npc.setSilent(true);
         npc.getPersistentData().putString(ROLE_TAG, role.id());
+        // this NPC now plays the role: an older copy still saved in some chunk is removed when it loads
+        KingdomData data = KingdomData.get(level.getServer());
+        data.npcIds().put(role.id(), npc.getUUID());
+        data.setDirty();
+        retireOthers(level, npc, role);
         level.addFreshEntity(npc);
         remember(level, npc, role);
         return npc;
+    }
+
+    /** Removes other NPCs with this role that are loaded right now (unloaded ones go when they load). */
+    private static void retireOthers(ServerLevel level, NpcEntity keep, Role role) {
+        for (ServerLevel l : level.getServer().getAllLevels()) {
+            List<Entity> old = new ArrayList<>();
+            for (Entity e : l.getAllEntities()) {
+                if (e != keep && roleOf(e) == role) old.add(e);
+            }
+            old.forEach(Entity::discard);
+        }
     }
 
     /** True for roles drawn with a painted Kingdom Core skin, whose clothes are part of the skin. */
@@ -223,6 +239,18 @@ public final class NpcManager {
         } else if (event.getEntity() instanceof NpcEntity npc && event.getLevel() instanceof ServerLevel level) {
             Role role = roleOf(npc);
             if (role != null) {
+                KingdomData data = KingdomData.get(level.getServer());
+                java.util.UUID owner = data.npcIds().get(role.id());
+                if (owner == null) {
+                    // an NPC from before roles were tracked: the first one seen keeps the role
+                    data.npcIds().put(role.id(), npc.getUUID());
+                    data.setDirty();
+                } else if (!owner.equals(npc.getUUID())) {
+                    // a leftover copy (its chunk wasn't loaded when the town was rebuilt or the NPC re-placed)
+                    com.dominiontrademarketing.kingdomcore.KingdomCore.LOGGER.info("Removed duplicate {} at {}", role.title(), npc.blockPosition().toShortString());
+                    event.setCanceled(true);
+                    return;
+                }
                 remember(level, npc, role);
                 if (!role.skin.equals(npc.skin())) dress(npc, role);
             }

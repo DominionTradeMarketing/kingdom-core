@@ -956,8 +956,11 @@ def stone_hall(x0, z0, w, d, front, npc=None, courtyard=True, colors=("blue", "y
         for x in (x0, x1):
             for y in range(y0 + 2, y0 + 6):
                 put(x, y, z, "glass_pane")
+    fdx, fdz = front_door_pos(x0, z0, x1, z1, front)
     for x in range(x0, x1 + 1, 4):
         for z, oz in ((z0 - 1, z0), (z1 + 1, z1)):
+            if oz == fdz and abs(x - fdx) <= 1:
+                continue  # never block the front door
             for y in range(y0, y0 + 6):
                 put(x, y, z, "stone_bricks" if y < y0 + 5 else "stone_brick_stairs[facing=" + ("south" if z < z0 else "north") + "]")
     fill(x0, y0 + h, z0, x1, y0 + h, z1, "stone_bricks")
@@ -969,7 +972,8 @@ def stone_hall(x0, z0, w, d, front, npc=None, courtyard=True, colors=("blue", "y
     for i in (-1, 0, 1):
         sx, sz = (dx + i, dz) if front in ("north", "south") else (dx, dz + i)
         for y in range(y0, y0 + 4):
-            put(sx, y, sz, "air")
+            # only the door itself is open: the wall stays whole around it
+            put(sx, y, sz, "air" if i == 0 and y < y0 + 2 else "stone_bricks")
     door(dx, y0, dz, OPP[front])
     for i in (-3, 3):
         bx, bz = (dx + i, dz + oz) if front in ("north", "south") else (dx + ox, dz + i)
@@ -2135,6 +2139,33 @@ def write_nbt(path, x0, z0, w, d):
 TILE = 50
 
 
+LABEL_NAMES = {
+    "king": "Castle", "gate_guard": "Main Gate", "market_trader": "Market",
+    "tavern_keeper": "Tavern", "blacksmith": "Blacksmith", "alchemist": "Alchemist",
+    "dungeon_scout": "Scout Lodge", "class_master": "Class Hall", "clan_registrar": "Clan Hall",
+}
+
+
+def labels():
+    """Building names that float above each building: just over its highest block near the NPC."""
+    out = []
+    for spot, label in LABEL_NAMES.items():
+        if spot not in NPCS:
+            continue
+        x, y, z = NPCS[spot]
+        top = y
+        r = 9 if spot == "king" else 5
+        for xx in range(max(0, x - r), min(SIZE, x + r + 1)):
+            for zz in range(max(0, z - r), min(SIZE, z + r + 1)):
+                for yy in range(HEIGHT - 1, top, -1):
+                    b = get(xx, yy, zz)
+                    if b != "minecraft:air" and "light" not in b:
+                        top = yy
+                        break
+        out.append({"name": label, "pos": [x, min(top + 3, HEIGHT + 6), z], "ground": [x, y, z]})
+    return out
+
+
 def export(out_dir):
     import os
     os.makedirs(out_dir, exist_ok=True)
@@ -2151,6 +2182,7 @@ def export(out_dir):
         "npcs": NPCS,
         "mobs": MOBS,
         "places": PLACES,
+        "labels": labels(),
         "spawn": [GATE_X, GROUND + 1, SIZE - 20],
     }
     with open(os.path.join(out_dir, "town.json"), "w") as f:
