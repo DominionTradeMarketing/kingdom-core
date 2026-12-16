@@ -459,7 +459,7 @@ public final class Kingdoms {
             if (def == null) continue;
             if (!Planner.footprint(m, def, clan.heartDim).contains(clan.heartDim, pos.getX(), pos.getZ())) continue;
             BlockState t = ModuleBlocks.templateAt(m, pos);
-            if (t != null && !t.isAir() && level.getBlockState(pos) == t) return m;
+            if (t != null && !t.isAir() && ModuleBuilder.same(level.getBlockState(pos), t)) return m;
         }
         return null;
     }
