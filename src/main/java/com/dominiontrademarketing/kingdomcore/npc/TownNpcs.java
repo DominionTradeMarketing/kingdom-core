@@ -264,8 +264,11 @@ public final class TownNpcs {
             any = true;
             DungeonDefinition dungeon = Definitions.dungeon(e.dungeon());
             String extra = status == Bestiary.Status.LOCKED ? " §7(beat the " + Bestiary.requiresText(dungeon.requires()) + " first)" : "";
-            d.line("• " + e.name() + ": " + (status == Bestiary.Status.BEATEN ? "§abeaten" : status == Bestiary.Status.OPEN ? "§egate open" : "§7locked") + extra);
-            if (data.gates().containsKey(dungeon.id())) {
+            var gate = data.gates().get(dungeon.id());
+            String away = gate == null ? "" : com.dominiontrademarketing.kingdomcore.dungeon.BossGates.describe(player.server, gate);
+            d.line("• " + e.name() + ": " + (status == Bestiary.Status.BEATEN ? "§abeaten" : status == Bestiary.Status.OPEN ? "§egate open" : "§7locked") + extra
+                    + (away.isEmpty() ? "" : " §7- " + away));
+            if (gate != null) {
                 d.button("Show me the " + e.name() + " gate", "kingdom town track gate " + dungeon.id(), "The arrow on the right will point there");
             }
         }

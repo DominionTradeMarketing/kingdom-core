@@ -1,0 +1,17 @@
+{
+  "_comment": "Draft numbers. theme = arena + gate look. gate_distance (blocks from town), gate_bearing (compass degrees, 0 = north) and gate_biome (biome tag, optional) are used by /kingdom admin gates build.",
+  "name": "Snow Queen",
+  "boss": "twilightforest:snow_queen",
+  "tier": 8,
+  "requires": "alpha_yeti",
+  "arena_radius": 40,
+  "lobby_seconds": 60,
+  "loot_seconds": 45,
+  "max_players": 6,
+  "advancement": "twilightforest:progress_glacier",
+  "coin_reward": 500,
+  "theme": "snow_queen",
+  "gate_distance": 2500,
+  "gate_bearing": 10,
+  "gate_biome": "c:is_snowy"
+}
