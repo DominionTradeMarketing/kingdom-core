@@ -44,19 +44,39 @@ LOOKS = {
     "greenwood": dict(head="hood", base="#2f6b45", trim="#e3c766", blade="#b07c44", grip="#2f6b45", gem="#f3efdc", pattern="leaf"),
     "shaleguard": dict(head="great", base="#5d6168", trim="#b9c2c9", blade="#6d727a", grip="#3d3a3a", gem="#b9c2c9", pattern="plates"),
     "gloomspun": dict(head="hood", base="#2a2036", trim="#b65cf0", blade="#3a2c3c", grip="#3a2c3c", gem="#c86cff", pattern="scales", big=True),
+    # tier 3: grand = its own, richer shapes (icons, weapons and worn detail)
+    "kingsward": dict(head="crown", base="#a9b4c6", trim="#e8b93c", blade="#dfe9f5", grip="#7a1f2b", gem="#d8303c", pattern="tabard", grand=True),
+    "duskwoven": dict(head="circlet", base="#232339", trim="#8fa8ff", blade="#8e9be0", grip="#16162a", gem="#c9d4ff", pattern="weave", grand=True),
+    "starfall": dict(head="circlet", base="#24406e", trim="#ffe9a0", blade="#dfe3ee", grip="#24406e", gem="#9fe8ff", pattern="stars", grand=True),
+    "dawnwall": dict(head="winged", base="#d9cfb6", trim="#f0a830", blade="#f0e6c8", grip="#6a3b1e", gem="#ffcf5a", pattern="sun", grand=True),
+    "emberveil": dict(head="circlet", base="#5a1620", trim="#ff9a3c", blade="#2d1a18", grip="#2d1a18", gem="#ff6a2a", pattern="embers", grand=True),
 }
 
 # Left half of each 16x16 icon; the right half is its mirror.
-# o outline, b base, h highlight, d dark, t trim, x deep shadow
+# o outline, b base, h highlight, d dark, t trim, x deep shadow, g gem
 HALF = {
     "helm": (3, ["....oooo", "...ohhbt", "..ohhbbt", "..ohbbbt", "..obbbbt", "..tttttt", "..obdoot",
                  "..obdo.o", "..obdo..", "..oddo..", "...oo..."]),
     "horned": (2, [".t......", ".tt.oooo", ".ttohhbb", "..thhbbb", "..ohbbbb", "..obbbbb", "..tttttt", "..obdoot",
                    "..obdo.t", "..obdo..", "..oddo..", "...oo..."]),
+    "crown": (2, ["..t....t", "..tt..tt", "..tttttt", "..ohhbbt", "..ohbbbt", "..obbbbt", "..tttttt", "..obdoot",
+                  "..obdo.t", "..obdo..", "..oddo..", "...oo..."]),
     "great": (2, ["...ooooo", "..ohhhbt", "..ohbbbt", "..obbbbt", "..oxxxxt", "..obbbbt", "..obxbxt",
                   "..obbbbt", "..obxbxt", "..oddddt", "...ooooo"]),
     "hood": (2, ["......oo", "....oohh", "...ohhbb", "..ohbbbb", "..ohbbtt", "..obbtxx", "..obbtxx",
                  "..obbtxx", "..obbbtx", "..obbbbt", "..otbbbb", "..oootbb", ".....ooo"]),
+    "circlet": (1, ["......oo", ".....ohh", "....ohhb", "..oohhbb", "..ohbbtg", "..obbttt", "..obttxx", "..obtxxx",
+                    "..obtxxx", "..obbtxx", "..otbbtx", "..ottbbt", "...ootbb", ".....ooo"]),
+    "winged": (1, ["t.......", "tt.....t", "ttoooott", "ottohhbt", "otohbbbt", ".oobbbbg", "..oxxxxt", "..obbbbt",
+                   "..obxbxt", "..obbbbt", "..obxbxt", "..oddddt", "...ooooo"]),
+    "grand_plate": (2, ["ooooo...", "otttto..", "ohhhbtoo", "ohbbbttt", "odbbbbht", "otttobhg", ".ooodbbt", "...obbbt",
+                        "...otttt", "...obhbt", "..obbddt", "..oooooo"]),
+    "grand_robe": (1, ["..ooo...", ".otttoo.", "ohhbbttt", "ohbbbbtg", "obbdbbbt", "obbdobbt", "ottoobbt", ".oo.obbt",
+                       "...otttt", "...obbbt", "..ohbbbt", "..obbbdt", "..ottttt", "..oooooo"]),
+    "grand_leggings": (2, ["...ooooo", "..ottttg", "..ohbbht", "..ohbbbd", "..obbbdo", "..otttdo", "..ohgtdo", "..otttdo",
+                           "..obbdo.", "..obbdo.", "..odddo.", "...ooo.."]),
+    "grand_boots": (4, ["..oooo..", ".otttto.", "..ogtto.", "..ohbdo.", "..ohbdo.", ".otttdo.", ".ohbbdo.", "ohbbbdo.",
+                        "ottttto.", "ooooooo."]),
     "chestplate": (2, [".oooo...", "ohhbo...", "ohbbtooo", "obbbbttt", "obdbbbbt", "oooobbbt", "...obbbt",
                        "...obbbt", "...otttt", "...obbbb", "...obbdd", "....oooo"]),
     "leggings": (2, ["...ooooo", "..ottttt", "..ohbbbb", "..ohbbbd", "..obbbdo", "..obbdo.", "..obbdo.",
@@ -68,7 +88,8 @@ HALF = {
 
 def palette(look):
     b = hexc(look["base"])
-    return {"o": shade(b, 0.3), "b": b, "h": shade(b, 1.3), "d": shade(b, 0.7), "t": hexc(look["trim"]), "x": (18, 16, 22, 255)}
+    return {"o": shade(b, 0.3), "b": b, "h": shade(b, 1.3), "d": shade(b, 0.7), "t": hexc(look["trim"]), "x": (18, 16, 22, 255),
+            "g": hexc(look["gem"])}
 
 
 def new(w=16, h=16):
@@ -84,7 +105,10 @@ def jitter(img, rnd, amount=0.05):
 
 
 def armor_icon(look, slot, rnd):
-    top, rows = HALF[look["head"] if slot == "helmet" else slot]
+    shape = look["head"] if slot == "helmet" else slot
+    if look.get("grand") and slot != "helmet":
+        shape = "grand_" + (slot if slot != "chestplate" else "robe" if look["head"] == "circlet" else "plate")
+    top, rows = HALF[shape]
     pal, img = palette(look), new()
     for y, row in enumerate(rows):
         for x, ch in enumerate(row):
@@ -111,8 +135,53 @@ def dots(img, points, c):
             img.putpixel((x, y), c)
 
 
+def grand_weapon(img, look, kind):
+    """Tier 3 weapon shapes; bottom left is the hand, top right the business end."""
+    blade, grip, trim, gem = (hexc(look[k]) for k in ("blade", "grip", "trim", "gem"))
+    hi, lo = shade(blade, 1.2), shade(blade, 0.7)
+    if kind == "longsword":
+        dots(img, [(6 + i, 9 - i) for i in range(9)], blade)
+        dots(img, [(6 + i, 8 - i) for i in range(8)], hi)
+        dots(img, [(7 + i, 9 - i) for i in range(8)], lo)
+        dots(img, [(6, 9), (8, 7), (10, 5)], gem)
+        dots(img, [(2, 7), (3, 7), (4, 8), (5, 9), (6, 10), (7, 11), (8, 12), (8, 13), (5, 10)], trim)
+        dots(img, [(4, 11), (3, 12)], grip)
+        dots(img, [(2, 13), (1, 13), (2, 14)], trim)
+        dots(img, [(5, 10)], gem)
+    elif kind == "dagger":
+        dots(img, [(7 + i, 8 - i) for i in range(7)], hi)
+        dots(img, [(8 + i, 8 - i) for i in range(5)], lo)
+        dots(img, [(4, 7), (5, 7), (6, 8), (7, 9), (8, 10), (8, 11)], trim)
+        dots(img, [(6, 9)], gem)
+        dots(img, [(5, 10), (4, 11), (3, 12)], grip)
+        dots(img, [(2, 13), (1, 13), (2, 14)], trim)
+    elif kind == "hammer":
+        dots(img, [(1 + i, 14 - i) for i in range(9)], grip)
+        dots(img, [(2 + i, 14 - i) for i in range(7)], shade(grip, 0.75))
+        dots(img, [(1, 14), (4, 11), (5, 11)], trim)
+        for y in range(1, 13):
+            for x in range(4, 15):
+                along, across = x - y, x + y        # along the handle, along the head
+                if 1 <= along <= 6 and 9 <= across <= 21:
+                    edge = across in (9, 10, 20, 21)
+                    dots(img, [(x, y)], trim if edge else hi if along >= 5 else lo if along <= 2 else blade)
+        dots(img, [(9, 6), (9, 5), (10, 6), (10, 5)], gem)
+    elif kind == "staff":
+        dots(img, [(1 + i, 14 - i) for i in range(9)], grip)
+        dots(img, [(2 + i, 14 - i) for i in range(8)], shade(grip, 0.75))
+        dots(img, [(1, 14), (4, 11), (5, 11)], trim)
+        dots(img, [(8, 7), (7, 6), (7, 5), (7, 4), (8, 3), (9, 2), (9, 8), (10, 8), (11, 8), (12, 7), (13, 6)], trim)
+        dots(img, [(10, 5), (11, 5), (10, 4), (11, 4), (12, 4), (11, 3), (12, 3), (12, 5), (13, 3), (12, 2), (13, 2)], gem)
+        dots(img, [(11, 4), (12, 3)], shade(gem, 1.5))
+
+
 def weapon_icon(look, kind, rnd):
     img = new()
+    if look.get("grand"):
+        grand_weapon(img, look, kind)
+        jitter(img, rnd)
+        outline(img)
+        return img
     blade, grip, trim, gem = (hexc(look[k]) for k in ("blade", "grip", "trim", "gem"))
     hi, lo = shade(blade, 1.25), shade(blade, 0.72)
     if kind in ("longsword", "dagger"):
@@ -160,6 +229,10 @@ def bow_icon(look, pull, rnd):
     dots(img, limb, wood)
     dots(img, [(9, 5), (10, 6), (8, 6), (9, 7)], grip)
     dots(img, [(3, 2), (4, 2), (13, 11), (13, 12)], trim)
+    if look.get("grand"):  # curled tips and a banded grip
+        dots(img, [(2, 1), (3, 1), (14, 12), (14, 13), (7, 3), (12, 8)], trim)
+        dots(img, [(8, 4), (11, 7)], trim)
+        dots(img, [(9, 5), (10, 6)], string)
     jitter(img, rnd)
     outline(img)
     nock = (8 - 2 * pull, 7 + 2 * pull)
@@ -202,8 +275,13 @@ def head(style):
         if face == "bottom":
             return None
         if face == "top":
-            return "t" if mid and style != "hood" else "h" if style != "hood" else "b"
-        if style == "great":
+            cloth = style in ("hood", "circlet")
+            return "t" if mid and not cloth else "b" if cloth else "h"
+        if style == "winged" and face in ("right", "left") and (x + y in (6, 7) or (y == 2 and x > 3)):
+            return "t"
+        if style in ("great", "winged"):
+            if style == "winged" and face == "front" and y == 1 and mid:
+                return "g"
             if face == "front":
                 if y == 3 and x not in (0, 7):
                     return "x"
@@ -212,7 +290,9 @@ def head(style):
                 if y in (5, 6) and x in (1, 2, 5, 6):
                     return "x" if (x + y) % 2 else "b"
             return "t" if y == 7 else "h" if y == 0 else "b"
-        if style in ("helm", "horned"):
+        if style == "crown" and y == 0:
+            return "t"
+        if style in ("helm", "horned", "crown"):
             if face == "front":
                 if y <= 1:
                     return "t" if mid else "b"
@@ -227,10 +307,12 @@ def head(style):
             if y == 0:
                 return "b"
             if y == 1:
-                return "t"
+                return "g" if mid and style == "circlet" else "t"
             if x in (0, 7):
                 return "t"
             return None
+        if style == "circlet" and y == 1:
+            return "t"
         return "d" if y == 7 or (face == "back" and x in (0, 7)) else "b"
     return fn
 
@@ -245,6 +327,19 @@ def patterned(pattern, face, x, y):
         return "h" if (x + (y // 2) * 2) % 4 == 0 and y % 2 == 0 else "d" if y % 2 else "b"
     if pattern == "leaf":
         return "t" if face == "front" and abs(x - 3.5) + 0.5 == 8 - y else "h" if (x + y) % 4 == 0 else "b"
+    if pattern == "tabard":
+        return ("t" if x in (2, 5) else "h" if x in (3, 4) else "d" if y % 3 == 2 else "b") if face == "front" else None
+    if pattern == "weave":
+        return "t" if x % 4 == y % 4 == 1 else "h" if (x + y) % 4 == 0 or (x - y) % 4 == 0 else "b"
+    if pattern == "stars":
+        return "t" if (x * 3 + y * 5) % 13 == 0 else "h" if (x * 3 + y * 5) % 13 in (3, 10) else "b"
+    if pattern == "sun":
+        if face != "front":
+            return None
+        r = abs(x - 3.5) + abs(y - 4)
+        return "t" if r < 2 or (r > 2.5 and (x in (3, 4) or y == 4)) else "b"
+    if pattern == "embers":
+        return "t" if y > 3 and (x * 5 + y * 3) % 11 < (y - 2) // 2 else "d" if (x + y) % 5 == 0 else "b"
     if pattern == "plates":
         return "x" if y in (3, 6) else "t" if y in (1, 4, 7) and x in (1, 6) else "h" if y in (0, 4, 7) else "b"
     return None
@@ -260,9 +355,9 @@ def body(style, pattern=None):
         if y == 9:
             return "t"
         if y > 9:
-            return "d" if style == "hood" or face in ("front", "back") else None
+            return "d" if style in ("hood", "circlet") or face in ("front", "back") else None
         if face == "front":
-            if style == "hood":
+            if style in ("hood", "circlet"):
                 return "t" if x == y // 2 + 1 else "d" if x in (3, 4) else "b"
             if x in (3, 4):
                 return "t" if y > 1 else "h"
@@ -271,16 +366,37 @@ def body(style, pattern=None):
     return fn
 
 
-def arm(style):
+def arm(style, grand=False):
     def fn(face, x, y, w):
         if face == "bottom":
             return None
+        if grand:  # layered shoulder guard, then a sleeve with a cuff
+            if face == "top":
+                return "t" if x in (0, 3) else "h"
+            return {0: "h", 1: "g" if face in ("right", "left") and x in (1, 2) else "b", 2: "t", 3: "b", 4: "t", 8: "t", 9: "b"}.get(
+                y, "d" if y < 8 else None)
         if face == "top":
             return "h"
-        if style == "hood":
+        if style in ("hood", "circlet"):
             return "t" if y == 5 else "b" if y < 5 else None
         return "t" if y == 3 else "h" if y == 0 else "b" if y < 3 else ("d" if 4 <= y < 6 else None)
     return fn
+
+
+def grand_boot(face, x, y, w):
+    if face in ("top", "bottom"):
+        return "d" if face == "bottom" else None
+    if y < 6:
+        return None
+    return "g" if y == 8 and face == "front" and x in (1, 2) else "t" if y in (6, 10) else "d" if y == 11 else "b"
+
+
+def grand_leg(face, x, y, w):
+    if face in ("top", "bottom") or y > 9:
+        return None
+    if face == "front" and x in (1, 2) and 3 <= y <= 5:
+        return "g" if y == 4 else "t"
+    return "t" if x == 0 and face != "front" else "d" if y in (3, 6, 9) else "b"
 
 
 def boot(face, x, y, w):
@@ -312,11 +428,12 @@ def worn(set_id, look):
     one = Layer(look, set_id + "1")
     one.box(0, 0, 8, 8, 8, head(style))
     one.box(16, 16, 8, 12, 4, body(style, look.get("pattern")))
-    one.box(40, 16, 4, 12, 4, arm(style))
-    one.box(0, 16, 4, 12, 4, boot)
+    grand = look.get("grand")
+    one.box(40, 16, 4, 12, 4, arm(style, grand))
+    one.box(0, 16, 4, 12, 4, grand_boot if grand else boot)
     two = Layer(look, set_id + "2")
     two.box(16, 16, 8, 12, 4, waist)
-    two.box(0, 16, 4, 12, 4, leg)
+    two.box(0, 16, 4, 12, 4, grand_leg if grand else leg)
     return one.img, two.img
 
 

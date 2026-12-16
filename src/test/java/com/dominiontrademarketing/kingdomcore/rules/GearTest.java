@@ -41,7 +41,7 @@ class GearTest {
             assertTrue(weapons.add(g.weapon().id()), "weapon id used twice: " + g.weapon().id());
         }
         for (String c : CLASSES) {
-            for (int tier = 1; tier <= 2; tier++) assertTrue(seen.contains(c + tier), c + " tier " + tier);
+            for (int tier = 1; tier <= 3; tier++) assertTrue(seen.contains(c + tier), c + " tier " + tier);
         }
     }
 
@@ -71,7 +71,9 @@ class GearTest {
     @Test
     void higherTiersAreBetter() throws IOException {
         for (String[] pair : new String[][] {{"levy", "trollhewn"}, {"alley", "mirefang"}, {"fletcher", "greenwood"},
-                {"gatekeeper", "shaleguard"}, {"hedge", "gloomspun"}}) {
+                {"gatekeeper", "shaleguard"}, {"hedge", "gloomspun"},
+                {"trollhewn", "kingsward"}, {"mirefang", "duskwoven"}, {"greenwood", "starfall"},
+                {"shaleguard", "dawnwall"}, {"gloomspun", "emberveil"}}) {
             GearDefinition low = GearDefinition.fromJson(pair[0], json(pair[0]));
             GearDefinition high = GearDefinition.fromJson(pair[1], json(pair[1]));
             assertEquals(low.classId(), high.classId());

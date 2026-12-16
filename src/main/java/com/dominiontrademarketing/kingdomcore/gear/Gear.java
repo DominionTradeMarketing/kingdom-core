@@ -46,7 +46,8 @@ public final class Gear {
     /** Set ids, in display order. Items are registered before data packs load, so the list lives here. */
     public static final List<String> SETS = List.of(
             "levy", "alley", "fletcher", "gatekeeper", "hedge",
-            "trollhewn", "mirefang", "greenwood", "shaleguard", "gloomspun");
+            "trollhewn", "mirefang", "greenwood", "shaleguard", "gloomspun",
+            "kingsward", "duskwoven", "starfall", "dawnwall", "emberveil");
     public static final EquipmentSlot[] ARMOR_SLOTS = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(KingdomCore.MODID);
@@ -67,6 +68,7 @@ public final class Gear {
     public static void register(IEventBus modBus) {
         MATERIALS.register(modBus);
         ITEMS.register(modBus);
+        GearUpgradeRecipe.register(modBus);
         modBus.addListener(Gear::onCreativeTabs);
         GearBonuses.register(NeoForge.EVENT_BUS);
         if (FMLEnvironment.dist == Dist.CLIENT) GearClient.init(modBus);

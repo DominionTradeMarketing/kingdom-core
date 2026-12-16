@@ -116,7 +116,7 @@ final class GearWeapons {
             Vec3 from = p.getEyePosition().subtract(0, 0.2, 0);
             Vec3 to = target != null ? target.position().add(0, target.getBbHeight() / 2, 0) : Abilities.lookPoint(p, BOLT_RANGE);
             Abilities.line(p.serverLevel(), ParticleTypes.ENCHANTED_HIT, from, to, 0.5);
-            if (target != null) Abilities.hit(p, target, def.weapon().boltDamage());
+            if (target != null) GearBonuses.boltHit(p, target, def.weapon().boltDamage());
             p.serverLevel().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1f, 1.4f);
         }
 

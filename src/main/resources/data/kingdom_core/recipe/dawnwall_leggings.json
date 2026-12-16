@@ -1,0 +1,16 @@
+{
+  "type": "kingdom_core:gear_upgrade",
+  "template": {
+    "item": "kingdom_core:nobles_signet"
+  },
+  "base": {
+    "item": "kingdom_core:shaleguard_leggings"
+  },
+  "addition": {
+    "item": "kingdom_core:hydrafire_bronze"
+  },
+  "result": {
+    "id": "kingdom_core:dawnwall_leggings",
+    "count": 1
+  }
+}

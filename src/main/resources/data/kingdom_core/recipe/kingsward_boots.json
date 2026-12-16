@@ -1,0 +1,16 @@
+{
+  "type": "kingdom_core:gear_upgrade",
+  "template": {
+    "item": "kingdom_core:moonfang"
+  },
+  "base": {
+    "item": "kingdom_core:trollhewn_boots"
+  },
+  "addition": {
+    "item": "kingdom_core:hydrafire_bronze"
+  },
+  "result": {
+    "id": "kingdom_core:kingsward_boots",
+    "count": 1
+  }
+}
