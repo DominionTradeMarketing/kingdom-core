@@ -1,0 +1,17 @@
+{
+  "_comment": "Draft numbers. theme = arena + gate look. gate_distance (blocks from town), gate_bearing (compass degrees, 0 = north) and gate_biome (biome tag, optional) are used by /kingdom admin gates build.",
+  "name": "Alpha Yeti",
+  "boss": "twilightforest:alpha_yeti",
+  "tier": 7,
+  "requires": "ur_ghast",
+  "arena_radius": 36,
+  "lobby_seconds": 60,
+  "loot_seconds": 45,
+  "max_players": 6,
+  "advancement": "twilightforest:progress_yeti",
+  "coin_reward": 400,
+  "theme": "alpha_yeti",
+  "gate_distance": 2200,
+  "gate_bearing": 350,
+  "gate_biome": "c:is_snowy"
+}

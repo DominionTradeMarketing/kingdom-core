@@ -6,6 +6,7 @@ import com.dominiontrademarketing.kingdomcore.companion.CompanionManager;
 import com.dominiontrademarketing.kingdomcore.data.Definitions;
 import com.dominiontrademarketing.kingdomcore.data.KingdomData;
 import com.dominiontrademarketing.kingdomcore.data.PlayerRecord;
+import com.dominiontrademarketing.kingdomcore.dungeon.BossGates;
 import com.dominiontrademarketing.kingdomcore.dungeon.DungeonManager;
 import com.dominiontrademarketing.kingdomcore.land.Clans;
 import com.dominiontrademarketing.kingdomcore.land.Land;
@@ -195,6 +196,15 @@ public final class KingdomCommand {
                                     c.getSource().sendSuccess(() -> msg, true);
                                     return 1;
                                 })))))
+                // Boss gate sites: build all missing ones (works from the console), move one, or build one where you stand.
+                .then(Commands.literal("gates")
+                        .executes(c -> server(c, BossGates::list))
+                        .then(Commands.literal("list").executes(c -> server(c, BossGates::list)))
+                        .then(Commands.literal("build").executes(c -> server(c, s -> BossGates.buildMissing(s, c.getSource().getPlayer()))))
+                        .then(Commands.literal("rebuild").then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)
+                                .executes(c -> server(c, s -> BossGates.rebuild(s, StringArgumentType.getString(c, "id"), c.getSource().getPlayer())))))
+                        .then(Commands.literal("here").then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)
+                                .executes(c -> reply(c, p -> BossGates.buildHere(p, StringArgumentType.getString(c, "id")))))))
                 .then(Commands.literal("setgate").then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)
                         .executes(c -> reply(c, p -> DungeonManager.setGate(p, StringArgumentType.getString(c, "id"))))))
                 .then(Commands.literal("removegate").then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)

@@ -47,6 +47,7 @@ import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
@@ -83,7 +84,8 @@ public final class DungeonManager {
         final String token = UUID.randomUUID().toString();
         int slot = -1;
         BlockPos center;
-        @Nullable UUID bossId;
+        /** Every boss still alive in this run (the Knight Phantoms come as six). */
+        final Set<UUID> bossIds = new HashSet<>();
         int bossMissingSeconds;
 
         ActiveRun(DungeonRun run, DungeonDefinition def) {
@@ -186,7 +188,7 @@ public final class DungeonManager {
             LAST_GATE_PROMPT.put(player.getUUID(), at);
             DungeonDefinition def = Definitions.dungeon(at);
             if (def == null) continue;
-            player.sendSystemMessage(Component.literal("The " + def.name() + "'s lair. ").withStyle(ChatFormatting.DARK_PURPLE)
+            player.sendSystemMessage(Component.literal("The " + ArenaTheme.get(def.theme()).lairName + ". ").withStyle(ChatFormatting.DARK_PURPLE)
                     .append(Chat.button("Enter: Public", "/kingdom dungeon enter " + at + " public", "Post a JOIN button in chat. 60 second lobby.", ChatFormatting.GREEN))
                     .append(" ")
                     .append(Chat.button("Enter: Private", "/kingdom dungeon enter " + at + " private", "Just you. Starts right away.", ChatFormatting.YELLOW)));
@@ -311,16 +313,16 @@ public final class DungeonManager {
         }
         ar.slot = freeSlot();
         ar.center = new BlockPos(SLOT_SPACING / 2 + ar.slot * SLOT_SPACING, ArenaBuilder.FLOOR_Y, SLOT_SPACING / 2);
-        ArenaBuilder.build(level, ar.center, ar.def.arenaRadius());
+        ArenaBuilder.build(level, ar.center, ar.def.arenaRadius(), ar.def.theme());
 
-        Entity boss = spawnBoss(level, ar.def, ar.center, ar.token);
-        if (boss == null) {
+        List<Entity> bosses = spawnBosses(level, ar.def, ar.center, ar.token);
+        if (bosses.isEmpty()) {
             ar.run.end(DungeonRun.Result.ABORTED);
             tellMembers(server, ar, Chat.error("The " + ar.def.name() + " couldn't be spawned. Check the server log."));
             afterChange(server, ar);
             return;
         }
-        ar.bossId = boss.getUUID();
+        for (Entity boss : bosses) ar.bossIds.add(boss.getUUID());
         ar.run.start();
 
         KingdomData data = KingdomData.get(server);
@@ -343,9 +345,24 @@ public final class DungeonManager {
         tellMembers(server, ar, Component.literal("Fight! Defeat the " + ar.def.name() + ".").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
     }
 
-    /** Spawns the boss by id, with its home point at the arena center so it stays in the arena. */
+    /** Spawns the dungeon's boss (or bosses, in a small circle around the center). Empty if none could be spawned. */
+    public static List<Entity> spawnBosses(ServerLevel level, DungeonDefinition def, BlockPos center, String token) {
+        List<Entity> out = new ArrayList<>();
+        for (int i = 0; i < def.bossCount(); i++) {
+            Entity boss = spawnBoss(level, def, center, token, i);
+            if (boss != null) out.add(boss);
+        }
+        if (out.size() < def.bossCount()) {
+            KingdomCore.LOGGER.error("Dungeon {}: only {} of {} bosses spawned", def.id(), out.size(), def.bossCount());
+            out.forEach(Entity::discard);
+            out.clear();
+        }
+        return out;
+    }
+
+    /** Spawns one boss by id, with its home point at the arena center so it stays in the arena. */
     @Nullable
-    public static Entity spawnBoss(ServerLevel level, DungeonDefinition def, BlockPos center, String token) {
+    private static Entity spawnBoss(ServerLevel level, DungeonDefinition def, BlockPos center, String token, int number) {
         Optional<EntityType<?>> type = EntityType.byString(def.boss());
         if (type.isEmpty()) {
             KingdomCore.LOGGER.error("Dungeon {}: unknown boss {}", def.id(), def.boss());
@@ -353,14 +370,24 @@ public final class DungeonManager {
         }
         Entity boss = type.get().create(level);
         if (boss == null) return null;
-        boss.moveTo(center.getX() + 0.5, center.getY(), center.getZ() + 0.5, 0f, 0f);
+        double x = center.getX() + 0.5;
+        double z = center.getZ() + 0.5;
+        if (def.bossCount() > 1) {
+            // Same circle the Twilight Forest spawner uses for the Knight Phantoms.
+            double angle = Math.toRadians(360.0 / def.bossCount() * number);
+            x += Math.cos(angle) * 4;
+            z += Math.sin(angle) * 4;
+        }
+        boss.moveTo(x, center.getY(), z, 0f, 0f);
         // Twilight Forest bosses read their home point from "HomePos" (a GlobalPos). Their loot chest goes one block below it.
         CompoundTag tag = new CompoundTag();
         boss.saveWithoutId(tag);
         GlobalPos home = GlobalPos.of(level.dimension(), center);
         GlobalPos.CODEC.encodeStart(NbtOps.INSTANCE, home).result().ifPresent(t -> tag.put("HomePos", t));
+        // Knight Phantoms each need their own number (0 to 5) to pick their place in the formation.
+        if (def.bossCount() > 1) tag.putInt("MyNumber", number);
         boss.load(tag);
-        boss.moveTo(center.getX() + 0.5, center.getY(), center.getZ() + 0.5, 0f, 0f);
+        boss.moveTo(x, center.getY(), z, 0f, 0f);
         if (boss instanceof Mob mob) {
             EventHooks.finalizeMobSpawn(mob, level, level.getCurrentDifficultyAt(center), MobSpawnType.EVENT, null);
             mob.setPersistenceRequired();
@@ -458,8 +485,8 @@ public final class DungeonManager {
         for (Entity e : level.getEntitiesOfClass(Entity.class, ArenaBuilder.bounds(ar.center, ar.def.arenaRadius()), e -> !(e instanceof Player))) {
             e.discard();
         }
-        if (ar.bossId != null) {
-            Entity boss = level.getEntity(ar.bossId);
+        for (UUID id : ar.bossIds) {
+            Entity boss = level.getEntity(id);
             if (boss != null) boss.discard();
         }
     }
@@ -531,14 +558,19 @@ public final class DungeonManager {
                             data.setDirty();
                         }
                     }
-                    Entity boss = dungeons != null && ar.bossId != null ? dungeons.getEntity(ar.bossId) : null;
-                    if (boss == null) {
+                    int present = 0;
+                    if (dungeons != null) {
+                        for (UUID id : ar.bossIds) if (dungeons.getEntity(id) != null) present++;
+                    }
+                    if (present == 0) {
                         if (++ar.bossMissingSeconds >= BOSS_MISSING_LIMIT_SECONDS) {
                             KingdomCore.LOGGER.warn("Dungeon run {}: boss went missing, ending run", run.id());
                             run.end(DungeonRun.Result.ABORTED);
                         }
                     } else {
                         ar.bossMissingSeconds = 0;
+                        // A boss that vanished while the others are still here (same arena, so its chunk is loaded) is gone for good.
+                        if (present < ar.bossIds.size()) ar.bossIds.removeIf(id -> dungeons.getEntity(id) == null);
                     }
                 }
                 case LOOT -> {
@@ -569,7 +601,13 @@ public final class DungeonManager {
 
         if (dead.getTags().contains(RUN_TAG)) {
             ActiveRun ar = runByToken(dead);
-            if (ar != null && ar.bossId != null && ar.bossId.equals(dead.getUUID())) onBossKilled(server, ar);
+            if (ar != null && ar.run.phase() == DungeonRun.Phase.FIGHT && ar.bossIds.remove(dead.getUUID())) {
+                if (ar.bossIds.isEmpty()) {
+                    onBossKilled(server, ar);
+                } else {
+                    tellMembers(server, ar, Component.literal(ar.bossIds.size() + " left!").withStyle(ChatFormatting.GOLD));
+                }
+            }
             return;
         }
 
@@ -656,24 +694,33 @@ public final class DungeonManager {
         }
     }
 
-    /** For the CI boot check: build an arena and spawn a boss, then report what happened. */
-    public static String selfTest(MinecraftServer server, String dungeonId) {
+    /**
+     * For the CI boot check: build a dungeon's arena (each in its own far-off slot) and spawn its bosses,
+     * then report what happened. Every boss must spawn and keep the home point that holds it in the arena.
+     */
+    public static String selfTest(MinecraftServer server, String dungeonId, int slot) {
         DungeonDefinition def = Definitions.dungeon(dungeonId);
-        if (def == null) return "no dungeon definition '" + dungeonId + "'";
+        if (def == null) return "FAIL no dungeon definition '" + dungeonId + "'";
         ServerLevel level = server.getLevel(DUNGEON_DIMENSION);
-        if (level == null) return "dungeon dimension missing";
-        BlockPos center = new BlockPos(SLOT_SPACING / 2 + 99 * SLOT_SPACING, ArenaBuilder.FLOOR_Y, SLOT_SPACING / 2);
-        ArenaBuilder.build(level, center, def.arenaRadius());
+        if (level == null) return "FAIL dungeon dimension missing";
+        BlockPos center = new BlockPos(SLOT_SPACING / 2 + (90 + slot) * SLOT_SPACING, ArenaBuilder.FLOOR_Y, SLOT_SPACING / 2);
+        ArenaBuilder.build(level, center, def.arenaRadius(), def.theme());
         String token = UUID.randomUUID().toString();
-        Entity boss = spawnBoss(level, def, center, token);
-        if (boss == null) return "boss " + def.boss() + " did not spawn";
-        CompoundTag saved = new CompoundTag();
-        boss.saveWithoutId(saved);
-        boolean hasHome = saved.contains("HomePos");
-        String result = "boss=" + EntityType.getKey(boss.getType()) + " homePos=" + (hasHome ? saved.get("HomePos") : "MISSING")
-                + " floor=" + level.getBlockState(center.below()).getBlock();
-        boss.discard();
-        return (hasHome ? "OK " : "FAIL ") + result;
+        List<Entity> bosses = spawnBosses(level, def, center, token);
+        if (bosses.isEmpty()) return "FAIL boss " + def.boss() + " did not spawn";
+        boolean allHome = true;
+        for (Entity boss : bosses) {
+            CompoundTag saved = new CompoundTag();
+            boss.saveWithoutId(saved);
+            allHome &= saved.contains("HomePos");
+        }
+        BlockState floor = level.getBlockState(center.below());
+        BlockState barrier = level.getBlockState(center.offset(def.arenaRadius() + 3, 2, 0));
+        String result = "boss=" + EntityType.getKey(bosses.get(0).getType()) + " x" + bosses.size() + " homePos=" + allHome
+                + " floor=" + floor.getBlock() + " barrier=" + barrier.getBlock();
+        bosses.forEach(Entity::discard);
+        boolean ok = allHome && !floor.isAir() && barrier.is(net.minecraft.world.level.block.Blocks.BARRIER) && bosses.size() == def.bossCount();
+        return (ok ? "OK " : "FAIL ") + result;
     }
 
     /** Clears all runs, for server stop. Players are returned on their next login. */
