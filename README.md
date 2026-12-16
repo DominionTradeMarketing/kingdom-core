@@ -32,6 +32,10 @@ The server and every player need the same mods.
 3. Start the server once, accept the EULA in `eula.txt`, start again.
 4. Players install NeoForge 21.1.268 client with the same two jars.
 
+## Home server (xelabrain)
+
+Start script and one-time setup guide: [`server/xelabrain/SETUP.md`](server/xelabrain/SETUP.md).
+
 ## Versions
 
 Twilight Forest's version is set in `gradle.properties` (`twilightforest_version`). Keep the server's Twilight Forest jar on the same version.
