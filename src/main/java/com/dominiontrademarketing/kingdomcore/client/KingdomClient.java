@@ -70,6 +70,7 @@ public final class KingdomClient {
     private static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ModEntities.COMPANION.get(), SkinnedHumanoidRenderer::new);
         event.registerEntityRenderer(ModEntities.NPC.get(), SkinnedHumanoidRenderer::new);
+        EnemyRenderers.register(event);
     }
 
     private static void onRegisterGuiLayers(RegisterGuiLayersEvent event) {

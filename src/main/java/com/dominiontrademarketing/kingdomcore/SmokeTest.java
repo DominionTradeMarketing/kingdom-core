@@ -177,11 +177,66 @@ public final class SmokeTest {
         KingdomCore.LOGGER.info("{}land: {}", RESULT_PREFIX, land);
         check(failures, "land protection and kingdom claims", land.startsWith("OK"));
 
+        String enemies;
+        try {
+            enemies = enemySelfTest(server);
+        } catch (RuntimeException e) {
+            KingdomCore.LOGGER.error("Enemy self test threw", e);
+            enemies = "FAIL " + e;
+        }
+        KingdomCore.LOGGER.info("{}enemies: {}", RESULT_PREFIX, enemies);
+        check(failures, "world enemies spawn, drop loot and have spawn rules", enemies.startsWith("OK"));
+        check(failures, "geckolib loaded", ModList.get().isLoaded("geckolib"));
+        check(failures, "enemy bounties", Definitions.quests().containsKey("troll_trouble")
+                && Definitions.quests().containsKey("wolf_at_the_door") && Definitions.quests().containsKey("knives_in_the_dark"));
+
         boolean pass = failures.isEmpty();
         if (!pass) KingdomCore.LOGGER.error("{}failed checks: {}", RESULT_PREFIX, failures);
         KingdomCore.LOGGER.info("{}{}", RESULT_PREFIX, pass ? "PASS" : "FAIL");
 
         server.halt(false);
+    }
+
+    /**
+     * Spawns every world enemy next to world spawn (then removes it), and checks its loot table, the biome
+     * spawn files, drop item textures and the GeckoLib model files are all in place.
+     */
+    private static String enemySelfTest(MinecraftServer server) {
+        var level = server.overworld();
+        List<String> problems = new ArrayList<>();
+        net.minecraft.core.BlockPos at = level.getSharedSpawnPos().above(2);
+        int spawned = 0;
+        for (var holder : com.dominiontrademarketing.kingdomcore.registry.ModEnemies.all()) {
+            var type = holder.get();
+            String id = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(type).getPath();
+            var mob = type.spawn(level, at, net.minecraft.world.entity.MobSpawnType.COMMAND);
+            if (mob == null || !mob.isAlive()) {
+                problems.add(id + " did not spawn");
+            } else {
+                spawned++;
+                mob.tick();
+                mob.discard();
+            }
+            var table = server.reloadableRegistries().getLootTable(type.getDefaultLootTable());
+            if (table == net.minecraft.world.level.storage.loot.LootTable.EMPTY) problems.add(id + " loot table");
+            if (!net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, id + "_spawn_egg"))) {
+                problems.add(id + " spawn egg");
+            }
+        }
+        for (String drop : com.dominiontrademarketing.kingdomcore.registry.ModItems.DROPS) {
+            if (KingdomCore.class.getResource("/assets/kingdom_core/textures/item/" + drop + ".png") == null) problems.add("texture " + drop);
+        }
+        for (String geo : List.of("mossback_troll", "werewolf_beast")) {
+            if (KingdomCore.class.getResource("/assets/kingdom_core/geo/entity/" + geo + ".geo.json") == null) problems.add("model " + geo);
+            if (KingdomCore.class.getResource("/assets/kingdom_core/animations/entity/" + geo + ".animation.json") == null) problems.add("animations " + geo);
+        }
+        var modifiers = server.registryAccess().registryOrThrow(net.neoforged.neoforge.registries.NeoForgeRegistries.Keys.BIOME_MODIFIERS);
+        for (String m : List.of("enemies_forest", "enemies_swamp", "enemies_mountains", "enemies_overworld")) {
+            if (!modifiers.containsKey(ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, m))) problems.add("biome modifier " + m);
+        }
+        // The rings work out the right tier around town.
+        int tierNear = com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns.tierAt(server, level.getSharedSpawnPos());
+        return (problems.isEmpty() ? "OK" : "FAIL " + problems) + " spawned=" + spawned + " tierAtSpawn=" + tierNear;
     }
 
     /** Loads every town tile and places the gate tile far away in the overworld, then looks for its blocks. */
