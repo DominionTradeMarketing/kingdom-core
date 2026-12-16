@@ -1,7 +1,7 @@
 package com.dominiontrademarketing.kingdomcore.network;
 
 import com.dominiontrademarketing.kingdomcore.KingdomCore;
-import com.dominiontrademarketing.kingdomcore.classes.ClassManager;
+import com.dominiontrademarketing.kingdomcore.skills.Skills;
 import com.dominiontrademarketing.kingdomcore.companion.CompanionManager;
 
 import io.netty.buffer.ByteBuf;
@@ -37,7 +37,7 @@ public record KingdomActionPayload(int action) implements CustomPacketPayload {
         context.enqueueWork(() -> {
             if (!(context.player() instanceof ServerPlayer player)) return;
             if (payload.action() >= 0 && payload.action() < COMPANION) {
-                ClassManager.useAbility(player, payload.action());
+                Skills.useSlot(player, payload.action());
             } else if (payload.action() == COMPANION) {
                 player.sendSystemMessage(CompanionManager.toggle(player));
             }

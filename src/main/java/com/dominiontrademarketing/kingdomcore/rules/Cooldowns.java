@@ -31,6 +31,11 @@ public final class Cooldowns {
         return true;
     }
 
+    /** Makes {@code key} ready right away. */
+    public void reset(String key) {
+        readyAt.remove(key);
+    }
+
     public void clear() {
         readyAt.clear();
     }

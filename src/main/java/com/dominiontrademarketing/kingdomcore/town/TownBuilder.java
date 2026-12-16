@@ -183,6 +183,13 @@ public final class TownBuilder {
             };
         }
 
+        private void spawnNpc(String spot, NpcManager.Role role) {
+            BlockPos at = meta.npcs().get(spot);
+            if (at == null) return;
+            BlockPos p = origin.offset(at);
+            NpcManager.spawn(level, p.getX() + 0.5, p.getY(), p.getZ() + 0.5, 0f, role);
+        }
+
         /** Returns true when finished. */
         boolean step(long deadline) {
             BlockState air = Blocks.AIR.defaultBlockState();
@@ -221,11 +228,8 @@ public final class TownBuilder {
             if (phase == 2) {
                 BlockPos spawn = origin.offset(meta.spawn());
                 level.setDefaultSpawnPos(spawn, 180f);
-                BlockPos tavern = meta.npcs().get("tavern_keeper");
-                if (tavern != null) {
-                    BlockPos p = origin.offset(tavern);
-                    NpcManager.spawn(level, p.getX() + 0.5, p.getY(), p.getZ() + 0.5, 0f, NpcManager.Role.TAVERN);
-                }
+                spawnNpc("tavern_keeper", NpcManager.Role.TAVERN);
+                spawnNpc("class_master", NpcManager.Role.CLASS_MASTER);
                 return true;
             }
             return false;

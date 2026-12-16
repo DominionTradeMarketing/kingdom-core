@@ -16,4 +16,4 @@ Needs Python 3 with numpy and Pillow. Same seed, same town.
 In game (operator): stand on flat ground where the market square should go and run
 `/kingdom admin town place`, then click the confirm button. It clears a 300x300 area centered on you,
 fills any dip underneath, places the tiles over a minute or two, sets world spawn at the main gate
-and puts the Tavern Keeper in the tavern. Other NPC spots are in `town.json` for when those NPCs exist.
+and puts the Tavern Keeper and Class Master in their buildings. Other NPC spots are in `town.json` for when those NPCs exist.

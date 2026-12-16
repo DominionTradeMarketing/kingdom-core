@@ -7,6 +7,8 @@ import com.dominiontrademarketing.kingdomcore.data.Definitions;
 import com.dominiontrademarketing.kingdomcore.dungeon.DungeonManager;
 import com.dominiontrademarketing.kingdomcore.registry.ModEntities;
 import com.dominiontrademarketing.kingdomcore.town.TownBuilder;
+import com.dominiontrademarketing.kingdomcore.skills.Passives;
+import com.dominiontrademarketing.kingdomcore.skills.SkillRegistry;
 
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -52,6 +54,18 @@ public final class SmokeTest {
         check(failures, "naga dungeon file", Definitions.dungeon("naga") != null);
         check(failures, "cleric quest file", Definitions.quests().containsKey("cleric"));
         check(failures, "cleric companion file", Definitions.companions().containsKey("cleric"));
+        check(failures, "5 classes", Definitions.classes().size() == 5);
+        List<String> missing = new ArrayList<>();
+        for (var cls : Definitions.classes().values()) {
+            for (var skill : cls.skills()) {
+                String key = skill.key(cls.id());
+                boolean known = skill.active() ? SkillRegistry.active(key) != null : Passives.KNOWN.contains(key);
+                if (!known) missing.add(key);
+            }
+        }
+        KingdomCore.LOGGER.info("{}skills without code: {}", RESULT_PREFIX, missing);
+        check(failures, "every skill has code", missing.isEmpty());
+        check(failures, "npc entity", ModEntities.NPC.get().create(server.overworld()) != null);
         check(failures, "companion entity", ModEntities.COMPANION.get().create(server.overworld()) != null);
         check(failures, "progress_naga advancement", server.getAdvancements().get(ResourceLocation.parse("twilightforest:progress_naga")) != null);
 

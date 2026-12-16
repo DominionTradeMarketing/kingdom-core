@@ -1,0 +1,91 @@
+{
+  "name": "Bastion",
+  "role": "Tank, support",
+  "order": 4,
+  "skills": [
+    {
+      "id": "taunt",
+      "name": "Taunt",
+      "tier": 1,
+      "type": "active",
+      "cooldown": 12,
+      "description": "Enemies within 12 blocks attack you. You get Resistance I for 4s."
+    },
+    {
+      "id": "shield_wall",
+      "name": "Shield Wall",
+      "tier": 1,
+      "type": "active",
+      "cooldown": 25,
+      "description": "Resistance III for 5s. Allies within 6 blocks get Resistance I."
+    },
+    {
+      "id": "guardian_link",
+      "name": "Guardian Link",
+      "tier": 2,
+      "type": "active",
+      "cooldown": 30,
+      "description": "Link to the nearest ally for 10s. You take half of the damage they would take."
+    },
+    {
+      "id": "shield_bash",
+      "name": "Shield Bash",
+      "tier": 2,
+      "type": "active",
+      "cooldown": 12,
+      "description": "Stun the enemy in front of you for 2s."
+    },
+    {
+      "id": "fortitude",
+      "name": "Fortitude",
+      "tier": 2,
+      "type": "passive",
+      "description": "+3 hearts."
+    },
+    {
+      "id": "holy_ground",
+      "name": "Holy Ground",
+      "tier": 3,
+      "type": "active",
+      "cooldown": 35,
+      "description": "Healing zone around you for 8s."
+    },
+    {
+      "id": "rallying_banner",
+      "name": "Rallying Banner",
+      "tier": 3,
+      "type": "active",
+      "cooldown": 40,
+      "description": "Rally point for 10s: allies within 6 blocks get Regeneration and Resistance."
+    },
+    {
+      "id": "thorns",
+      "name": "Thorns",
+      "tier": 3,
+      "type": "passive",
+      "description": "Attackers take 20% of the damage back."
+    },
+    {
+      "id": "divine_shield",
+      "name": "Divine Shield",
+      "tier": 4,
+      "type": "active",
+      "cooldown": 45,
+      "description": "You and allies within 8 blocks gain 6 absorption hearts."
+    },
+    {
+      "id": "bulwark",
+      "name": "Bulwark",
+      "tier": 4,
+      "type": "passive",
+      "description": "Immune to knockback."
+    },
+    {
+      "id": "second_wind",
+      "name": "Second Wind",
+      "tier": 4,
+      "type": "passive",
+      "description": "Healing you receive is 25% stronger."
+    }
+  ]
+}

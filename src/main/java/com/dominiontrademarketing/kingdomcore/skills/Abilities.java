@@ -1,0 +1,237 @@
+package com.dominiontrademarketing.kingdomcore.skills;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import javax.annotation.Nullable;
+
+import com.dominiontrademarketing.kingdomcore.companion.CompanionEntity;
+import com.dominiontrademarketing.kingdomcore.data.KingdomData;
+import com.dominiontrademarketing.kingdomcore.data.PlayerRecord;
+import com.dominiontrademarketing.kingdomcore.npc.NpcManager;
+
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.entity.PartEntity;
+
+/** Shared helpers for skills: who counts as an enemy, aiming, damage, and delayed effects. */
+public final class Abilities {
+    /** Tag on projectiles made by skills, so they never hurt players, companions or NPCs. */
+    public static final String SKILL_PROJECTILE = "kingdom_core_skill";
+
+    private static final List<Task> TASKS = new ArrayList<>();
+    /** Set while a skill is dealing damage, so damage passives can tell skill hits from normal hits. */
+    private static int skillHitDepth = 0;
+
+    private record Task(long runAt, Runnable run) {}
+
+    private Abilities() {}
+
+    // ------------------------------------------------------------ who
+
+    /** Hostile or neutral mobs. Never players, tame pets, companions or NPCs. */
+    public static boolean isEnemy(Entity target, Player attacker) {
+        if (target instanceof PartEntity<?> part) target = part.getParent();
+        if (!(target instanceof LivingEntity living) || target == attacker || !living.isAlive() || target instanceof Player) return false;
+        if (target instanceof CompanionEntity) return false;
+        if (target instanceof TamableAnimal pet && pet.isTame()) return false;
+        if (NpcManager.isNpc(target)) return false;
+        return target instanceof Mob;
+    }
+
+    /** Players (not spectators) and companions. */
+    public static boolean isAlly(Entity e) {
+        return e.isAlive() && (e instanceof Player p && !p.isSpectator() || e instanceof CompanionEntity);
+    }
+
+    public static List<LivingEntity> enemiesNear(ServerPlayer player, Vec3 center, double radius) {
+        AABB box = new AABB(center, center).inflate(radius);
+        return player.serverLevel().getEntitiesOfClass(LivingEntity.class, box,
+                e -> isEnemy(e, player) && e.position().distanceTo(center) <= radius + e.getBbWidth() / 2);
+    }
+
+    public static List<LivingEntity> alliesNear(ServerPlayer player, Vec3 center, double radius) {
+        AABB box = new AABB(center, center).inflate(radius);
+        return player.serverLevel().getEntitiesOfClass(LivingEntity.class, box,
+                e -> isAlly(e) && e.position().distanceTo(center) <= radius);
+    }
+
+    /** Enemies within {@code range} in front of the player (within about 70 degrees of where they look). */
+    public static List<LivingEntity> enemiesInFront(ServerPlayer player, double range, double minDot) {
+        Vec3 look = flatLook(player);
+        List<LivingEntity> out = new ArrayList<>();
+        for (LivingEntity e : enemiesNear(player, player.position(), range)) {
+            Vec3 to = e.position().subtract(player.position());
+            Vec3 flat = new Vec3(to.x, 0, to.z);
+            if (flat.lengthSqr() < 0.25 || flat.normalize().dot(look) >= minDot) out.add(e);
+        }
+        return out;
+    }
+
+    // ------------------------------------------------------------ aim
+
+    public static Vec3 flatLook(Player player) {
+        Vec3 look = player.getLookAngle();
+        Vec3 flat = new Vec3(look.x, 0, look.z);
+        if (flat.lengthSqr() < 1.0E-4) flat = Vec3.directionFromRotation(0, player.getYRot());
+        return flat.normalize();
+    }
+
+    /** The enemy the player is looking at, within range and not behind a wall. */
+    @Nullable
+    public static LivingEntity lookTarget(ServerPlayer player, double range) {
+        Vec3 eye = player.getEyePosition();
+        Vec3 dir = player.getViewVector(1f);
+        Vec3 end = eye.add(dir.scale(range));
+        BlockHitResult block = player.level().clip(new ClipContext(eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+        if (block.getType() != HitResult.Type.MISS) end = block.getLocation();
+        AABB box = player.getBoundingBox().expandTowards(dir.scale(range)).inflate(1.5);
+        EntityHitResult hit = ProjectileUtil.getEntityHitResult(player, eye, end, box,
+                e -> isEnemy(e, player), eye.distanceToSqr(end));
+        if (hit == null) return null;
+        Entity e = hit.getEntity();
+        if (e instanceof PartEntity<?> part) e = part.getParent();
+        return e instanceof LivingEntity living ? living : null;
+    }
+
+    /** The point the player is looking at: the first block hit, or the end of the range. */
+    public static Vec3 lookPoint(ServerPlayer player, double range) {
+        Vec3 eye = player.getEyePosition();
+        Vec3 end = eye.add(player.getViewVector(1f).scale(range));
+        BlockHitResult block = player.level().clip(new ClipContext(eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+        return block.getType() != HitResult.Type.MISS ? block.getLocation() : end;
+    }
+
+    /** True if {@code attacker} is behind {@code target} (relative to where the target faces). */
+    public static boolean isBehind(Entity attacker, LivingEntity target) {
+        Vec3 facing = Vec3.directionFromRotation(0, target.getYHeadRot());
+        Vec3 toAttacker = attacker.position().subtract(target.position());
+        Vec3 flat = new Vec3(toAttacker.x, 0, toAttacker.z);
+        return flat.lengthSqr() > 1.0E-4 && flat.normalize().dot(facing) < -0.3;
+    }
+
+    // ------------------------------------------------------------ effects
+
+    /** Damages an enemy as a skill hit, so skill passives (Bloodlust, Arcane Mastery and so on) apply. */
+    public static boolean hit(ServerPlayer player, LivingEntity target, float amount) {
+        skillHitDepth++;
+        try {
+            return target.hurt(player.damageSources().playerAttack(player), amount);
+        } finally {
+            skillHitDepth--;
+        }
+    }
+
+    public static boolean isSkillHit() {
+        return skillHitDepth > 0;
+    }
+
+    public static void particles(ServerLevel level, ParticleOptions type, Vec3 at, int count, double spread, double speed) {
+        level.sendParticles(type, at.x, at.y, at.z, count, spread, spread, spread, speed);
+    }
+
+    /** Particles along a line, for beams and trails. */
+    public static void line(ServerLevel level, ParticleOptions type, Vec3 from, Vec3 to, double step) {
+        Vec3 d = to.subtract(from);
+        double len = d.length();
+        if (len < 1.0E-3) return;
+        Vec3 unit = d.scale(1 / len);
+        for (double t = 0; t <= len; t += step) {
+            Vec3 p = from.add(unit.scale(t));
+            level.sendParticles(type, p.x, p.y, p.z, 1, 0, 0, 0, 0);
+        }
+    }
+
+    /** Particles around a flat circle. */
+    public static void ring(ServerLevel level, ParticleOptions type, Vec3 center, double radius, int points) {
+        for (int i = 0; i < points; i++) {
+            double a = i * 2 * Math.PI / points;
+            level.sendParticles(type, center.x + Math.cos(a) * radius, center.y + 0.2, center.z + Math.sin(a) * radius, 1, 0, 0, 0, 0);
+        }
+    }
+
+    public static boolean hasPassive(ServerPlayer player, String classId, String skillId) {
+        PlayerRecord r = KingdomData.get(player.server).player(player.getUUID());
+        return r.has(classId, skillId);
+    }
+
+    // ------------------------------------------------------------ timing
+
+    /** Runs {@code run} after {@code ticks} server ticks. */
+    public static void later(MinecraftServer server, int ticks, Runnable run) {
+        TASKS.add(new Task(server.getTickCount() + ticks, run));
+    }
+
+    /** Runs {@code run} {@code times} times, {@code every} ticks apart, starting now. */
+    public static void repeat(MinecraftServer server, int times, int every, Runnable run) {
+        for (int i = 0; i < times; i++) later(server, i * every, run);
+    }
+
+    public static void tick(MinecraftServer server) {
+        if (TASKS.isEmpty()) return;
+        long now = server.getTickCount();
+        List<Task> due = new ArrayList<>();
+        Iterator<Task> it = TASKS.iterator();
+        while (it.hasNext()) {
+            Task t = it.next();
+            if (t.runAt() <= now) {
+                due.add(t);
+                it.remove();
+            }
+        }
+        for (Task t : due) {
+            try {
+                t.run().run();
+            } catch (RuntimeException e) {
+                com.dominiontrademarketing.kingdomcore.KingdomCore.LOGGER.error("Skill effect failed", e);
+            }
+        }
+    }
+
+    public static void reset() {
+        TASKS.clear();
+    }
+
+    /** Small per-player timers for skills that last a while (marks, links, buffs). Keyed by name then player. */
+    public static final class Timers {
+        private static final Map<String, Map<UUID, Long>> UNTIL = new HashMap<>();
+
+        private Timers() {}
+
+        public static void set(String name, UUID id, long until) {
+            UNTIL.computeIfAbsent(name, k -> new HashMap<>()).put(id, until);
+        }
+
+        public static boolean active(String name, UUID id, long now) {
+            Long until = UNTIL.getOrDefault(name, Map.of()).get(id);
+            return until != null && now < until;
+        }
+
+        public static void clear(String name, UUID id) {
+            Map<UUID, Long> m = UNTIL.get(name);
+            if (m != null) m.remove(id);
+        }
+
+        public static void reset() {
+            UNTIL.clear();
+        }
+    }
+}

@@ -1,0 +1,91 @@
+{
+  "name": "Assassin",
+  "role": "Burst, mobility",
+  "order": 2,
+  "skills": [
+    {
+      "id": "backstab",
+      "name": "Backstab",
+      "tier": 1,
+      "type": "active",
+      "cooldown": 6,
+      "description": "Heavy strike on the enemy in front. Much stronger from behind."
+    },
+    {
+      "id": "shadow_step",
+      "name": "Shadow Step",
+      "tier": 1,
+      "type": "active",
+      "cooldown": 10,
+      "description": "Teleport behind the enemy you are looking at (16 blocks)."
+    },
+    {
+      "id": "smoke_bomb",
+      "name": "Smoke Bomb",
+      "tier": 2,
+      "type": "active",
+      "cooldown": 20,
+      "description": "Go invisible for 5s. Nearby enemies are blinded, slowed and lose track of you."
+    },
+    {
+      "id": "poison_blade",
+      "name": "Poison Blade",
+      "tier": 2,
+      "type": "active",
+      "cooldown": 18,
+      "description": "Your next 5 melee hits poison."
+    },
+    {
+      "id": "light_feet",
+      "name": "Light Feet",
+      "tier": 2,
+      "type": "passive",
+      "description": "Permanent Speed I."
+    },
+    {
+      "id": "execute",
+      "name": "Execute",
+      "tier": 3,
+      "type": "active",
+      "cooldown": 25,
+      "description": "Big hit. Huge against enemies under 30% health."
+    },
+    {
+      "id": "fan_of_knives",
+      "name": "Fan of Knives",
+      "tier": 3,
+      "type": "active",
+      "cooldown": 12,
+      "description": "Throw knives in a cone 8 blocks ahead."
+    },
+    {
+      "id": "evasion",
+      "name": "Evasion",
+      "tier": 3,
+      "type": "passive",
+      "description": "15% chance to dodge a hit."
+    },
+    {
+      "id": "death_mark",
+      "name": "Death Mark",
+      "tier": 4,
+      "type": "active",
+      "cooldown": 30,
+      "description": "Marked target takes 50% more damage from you for 8s."
+    },
+    {
+      "id": "vanish",
+      "name": "Vanish",
+      "tier": 4,
+      "type": "passive",
+      "description": "Kills reset Shadow Step."
+    },
+    {
+      "id": "assassins_focus",
+      "name": "Assassin's Focus",
+      "tier": 4,
+      "type": "passive",
+      "description": "+25% damage when hitting from behind."
+    }
+  ]
+}

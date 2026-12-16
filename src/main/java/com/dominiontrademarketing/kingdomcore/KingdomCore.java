@@ -2,18 +2,21 @@ package com.dominiontrademarketing.kingdomcore;
 
 import org.slf4j.Logger;
 
-import com.dominiontrademarketing.kingdomcore.classes.ClassManager;
-import com.dominiontrademarketing.kingdomcore.classes.WarriorAbilities;
 import com.dominiontrademarketing.kingdomcore.client.KingdomClient;
 import com.dominiontrademarketing.kingdomcore.command.KingdomCommand;
 import com.dominiontrademarketing.kingdomcore.companion.CompanionManager;
 import com.dominiontrademarketing.kingdomcore.data.Definitions;
 import com.dominiontrademarketing.kingdomcore.dungeon.DungeonManager;
+import com.dominiontrademarketing.kingdomcore.economy.Coins;
 import com.dominiontrademarketing.kingdomcore.network.KingdomActionPayload;
 import com.dominiontrademarketing.kingdomcore.npc.NpcManager;
 import com.dominiontrademarketing.kingdomcore.quest.QuestManager;
 import com.dominiontrademarketing.kingdomcore.registry.ModEntities;
 import com.dominiontrademarketing.kingdomcore.town.TownBuilder;
+import com.dominiontrademarketing.kingdomcore.skills.Abilities;
+import com.dominiontrademarketing.kingdomcore.skills.Passives;
+import com.dominiontrademarketing.kingdomcore.skills.SkillRegistry;
+import com.dominiontrademarketing.kingdomcore.skills.Skills;
 import com.mojang.logging.LogUtils;
 
 import net.minecraft.server.level.ServerPlayer;
@@ -31,7 +34,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 /**
  * Kingdom Core: the one custom mod for the Kingdom Core server.
- * Step 2 (first playable loop): Warrior class, Naga dungeon, Cleric companion quest, Tavern Keeper NPC.
+ * Classes with skill trees, coins, the Naga dungeon, companions and town NPCs.
  */
 @Mod(KingdomCore.MODID)
 public class KingdomCore {
@@ -42,6 +45,7 @@ public class KingdomCore {
         LOGGER.info("Kingdom Core loading");
 
         ModEntities.register(modEventBus);
+        SkillRegistry.init();
         modEventBus.addListener(KingdomActionPayload::register);
         if (FMLEnvironment.dist == Dist.CLIENT) {
             KingdomClient.init(modEventBus);
@@ -54,6 +58,12 @@ public class KingdomCore {
         bus.addListener(NpcManager::onLightning);
         bus.addListener(NpcManager::onEntityJoin);
         bus.addListener(QuestManager::onLivingDeath);
+        bus.addListener(Coins::onLivingDeath);
+        bus.addListener(Passives::onIncomingDamage);
+        bus.addListener(Passives::onHeal);
+        bus.addListener(Passives::onDeath);
+        bus.addListener(Passives::onProjectileImpact);
+        bus.addListener(Passives::onEntityJoin);
         // Lowest priority so the inventory is only kept if nothing else cancelled the death (like a totem).
         bus.addListener(EventPriority.LOWEST, DungeonManager::onLivingDeath);
         bus.addListener(DungeonManager::onExperienceDrop);
@@ -73,7 +83,8 @@ public class KingdomCore {
 
     private static void onServerTick(ServerTickEvent.Post event) {
         NpcManager.tick(event.getServer());
-        WarriorAbilities.tick(event.getServer());
+        Abilities.tick(event.getServer());
+        Passives.tick(event.getServer());
         DungeonManager.tick(event.getServer());
         CompanionManager.tick(event.getServer());
         TownBuilder.tick(event.getServer());
@@ -83,12 +94,14 @@ public class KingdomCore {
         DungeonManager.onLogout(event);
         if (event.getEntity() instanceof ServerPlayer player) {
             CompanionManager.onLogout(player);
-            ClassManager.forget(player.getUUID());
+            Skills.forget(player.getUUID());
         }
     }
 
     private static void onServerStopped(ServerStoppedEvent event) {
         DungeonManager.reset();
         TownBuilder.reset();
+        Abilities.reset();
+        Abilities.Timers.reset();
     }
 }

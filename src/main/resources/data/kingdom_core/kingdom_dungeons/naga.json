@@ -7,5 +7,6 @@
   "lobby_seconds": 60,
   "loot_seconds": 45,
   "max_players": 6,
-  "advancement": "twilightforest:progress_naga"
+  "advancement": "twilightforest:progress_naga",
+  "coin_reward": 100
 }

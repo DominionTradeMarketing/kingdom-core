@@ -1,0 +1,91 @@
+{
+  "name": "Archer",
+  "role": "Ranged",
+  "order": 3,
+  "skills": [
+    {
+      "id": "triple_shot",
+      "name": "Triple Shot",
+      "tier": 1,
+      "type": "active",
+      "cooldown": 5,
+      "description": "Fire 3 arrows in a spread. No arrows needed."
+    },
+    {
+      "id": "roll",
+      "name": "Roll",
+      "tier": 1,
+      "type": "active",
+      "cooldown": 6,
+      "description": "Quick dodge backwards with a moment of protection."
+    },
+    {
+      "id": "snare_arrow",
+      "name": "Snare Arrow",
+      "tier": 2,
+      "type": "active",
+      "cooldown": 12,
+      "description": "Arrow that roots the target for 3s."
+    },
+    {
+      "id": "explosive_arrow",
+      "name": "Explosive Arrow",
+      "tier": 2,
+      "type": "active",
+      "cooldown": 14,
+      "description": "Arrow that bursts on impact for area damage. No block damage."
+    },
+    {
+      "id": "eagle_eye",
+      "name": "Eagle Eye",
+      "tier": 2,
+      "type": "passive",
+      "description": "+20% arrow damage."
+    },
+    {
+      "id": "arrow_rain",
+      "name": "Arrow Rain",
+      "tier": 3,
+      "type": "active",
+      "cooldown": 30,
+      "description": "Rain arrows on the spot you look at for 3s."
+    },
+    {
+      "id": "piercing_shot",
+      "name": "Piercing Shot",
+      "tier": 3,
+      "type": "active",
+      "cooldown": 15,
+      "description": "A shot that passes through every enemy in a 30 block line."
+    },
+    {
+      "id": "full_quiver",
+      "name": "Full Quiver",
+      "tier": 3,
+      "type": "passive",
+      "description": "30% chance for a bow shot to not use an arrow."
+    },
+    {
+      "id": "barrage",
+      "name": "Barrage",
+      "tier": 4,
+      "type": "active",
+      "cooldown": 35,
+      "description": "Fire 10 arrows rapidly."
+    },
+    {
+      "id": "wind_step",
+      "name": "Wind Step",
+      "tier": 4,
+      "type": "passive",
+      "description": "Roll also gives Speed II for 3s."
+    },
+    {
+      "id": "hunters_instinct",
+      "name": "Hunter's Instinct",
+      "tier": 4,
+      "type": "passive",
+      "description": "Your arrow hits make the target glow for 6s."
+    }
+  ]
+}

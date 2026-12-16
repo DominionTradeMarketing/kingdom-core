@@ -1,0 +1,12 @@
+{
+  "mob_kill_coins": 1,
+  "class_switch_cost": 100,
+  "first_class_free": true,
+  "skill_tier_costs": [
+    25,
+    75,
+    150,
+    300
+  ],
+  "skills_to_open_next_tier": 2
+}
