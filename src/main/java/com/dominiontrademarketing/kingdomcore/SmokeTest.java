@@ -256,11 +256,29 @@ public final class SmokeTest {
         check(failures, "enemy bounties", Definitions.quests().containsKey("troll_trouble")
                 && Definitions.quests().containsKey("wolf_at_the_door") && Definitions.quests().containsKey("knives_in_the_dark"));
 
+        // Play the main loops with fake players, then let the server tick so delayed skill effects run.
+        for (GameplaySelfTest.Result r : GameplaySelfTest.run(server)) {
+            KingdomCore.LOGGER.info("{}gameplay {}: {}", RESULT_PREFIX, r.name(), r.detail());
+            check(failures, "gameplay: " + r.name(), r.ok());
+        }
+        pending = failures;
+        finishAt = server.getTickCount() + GameplaySelfTest.SETTLE_TICKS;
+    }
+
+    private static List<String> pending;
+    private static int finishAt;
+
+    /** A few seconds after the checks: if the server is still running (no skill effect crashed it), report and stop. */
+    @SubscribeEvent
+    public static void onServerTick(net.neoforged.neoforge.event.tick.ServerTickEvent.Post event) {
+        if (pending == null || event.getServer().getTickCount() < finishAt) return;
+        List<String> failures = pending;
+        pending = null;
+        KingdomCore.LOGGER.info("{}server ticked {} times after the gameplay checks without a crash", RESULT_PREFIX, GameplaySelfTest.SETTLE_TICKS);
         boolean pass = failures.isEmpty();
         if (!pass) KingdomCore.LOGGER.error("{}failed checks: {}", RESULT_PREFIX, failures);
         KingdomCore.LOGGER.info("{}{}", RESULT_PREFIX, pass ? "PASS" : "FAIL");
-
-        server.halt(false);
+        event.getServer().halt(false);
     }
 
     /** Finds a site for every gate (terrain heights only, no chunks made), then builds one shrine far away and checks it. */
