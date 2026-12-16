@@ -167,9 +167,9 @@ public class CompanionEntity extends PathfinderMob implements com.dominiontradem
         ServerPlayer owner = owner();
         LivingEntity best = null;
         for (LivingEntity e : level().getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(def.radius() * reach),
-                e -> e.isAlive() && e instanceof net.minecraft.world.entity.monster.Enemy && !(e instanceof CompanionEntity)
-                        && (e instanceof Mob m && (m.getTarget() instanceof Player || m.getTarget() instanceof CompanionEntity)
-                            || owner != null && (owner.getLastHurtMob() == e || owner.getLastHurtByMob() == e)))) {
+                x -> x.isAlive() && x instanceof net.minecraft.world.entity.monster.Enemy && !(x instanceof CompanionEntity)
+                        && (x instanceof Mob m && (m.getTarget() instanceof Player || m.getTarget() instanceof CompanionEntity)
+                            || owner != null && (owner.getLastHurtMob() == x || owner.getLastHurtByMob() == x)))) {
             if (best == null || distanceToSqr(e) < distanceToSqr(best)) best = e;
         }
         return best;

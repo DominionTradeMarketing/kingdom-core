@@ -126,13 +126,6 @@ public class GreenwoodWarden extends HumanoidEnemy implements Grove.Elf {
     }
 
     @Override
-    public void readAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
-        super.readAdditionalSaveData(tag);
-        // Wardens saved before the glaive existed still hold the old gold-sword stand-in.
-        if (getMainHandItem().is(Items.GOLDEN_SWORD)) populateDefaultEquipmentSlots(getRandom(), null);
-    }
-
-    @Override
     @Nullable
     public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty, MobSpawnType reason, @Nullable SpawnGroupData data) {
         data = super.finalizeSpawn(level, difficulty, reason, data);
@@ -150,5 +143,7 @@ public class GreenwoodWarden extends HumanoidEnemy implements Grove.Elf {
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         anger.load(tag);
+        // Wardens saved before the glaive existed still hold the old gold-sword stand-in.
+        if (getMainHandItem().is(Items.GOLDEN_SWORD)) populateDefaultEquipmentSlots(getRandom(), null);
     }
 }
