@@ -94,6 +94,7 @@ public final class GameplaySelfTest {
         out.add(part("shops", () -> shops(level, hero, center)));
         out.add(part("quests and bounties", () -> quests(level, hero, center)));
         out.add(part("town services: repair, cleanse, royal bounty", () -> townServices(level, hero, center)));
+        out.add(part("werewolf and vampire curses, Alchemist cure", () -> curses(level, hero, center)));
         out.add(part("party", () -> party(hero, friend)));
         out.add(part("companions", () -> companions(level, hero, center)));
         out.add(part("bestiary", () -> bestiary(hero)));
@@ -933,6 +934,71 @@ public final class GameplaySelfTest {
     }
 
     /** An NPC standing two blocks from the player, so "talk to the NPC" checks pass. */
+    private static String curses(ServerLevel level, FakePlayer hero, BlockPos center) {
+        List<String> bad = new ArrayList<>();
+        long time = level.getDayTime();
+        var r = com.dominiontrademarketing.kingdomcore.data.KingdomData.get(level.getServer()).player(hero.getUUID());
+        NpcEntity alchemist = npc(level, center, NpcManager.Role.ALCHEMIST);
+        net.minecraft.world.entity.monster.Zombie dummy = EntityType.ZOMBIE.create(level);
+        try {
+            home(hero, center);
+            dummy.moveTo(center.getX() + 0.5, center.getY(), center.getZ() + 2.5, 0, 0);
+            dummy.setNoAi(true);
+            dummy.setInvulnerable(false);
+            dummy.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1000);
+            dummy.setHealth(1000);
+            level.addFreshEntity(dummy);
+
+            // Werewolf: by day nothing happens; at night (not a full moon) Y turns you
+            level.setDayTime(24_000L * 3 + 6_000); // noon, day 3
+            com.dominiontrademarketing.kingdomcore.curse.Curses.set(hero, com.dominiontrademarketing.kingdomcore.curse.Curses.WEREWOLF);
+            com.dominiontrademarketing.kingdomcore.curse.Curses.usePower(hero);
+            if (com.dominiontrademarketing.kingdomcore.curse.Curses.inWolfForm(hero)) bad.add("wolf form by day");
+            level.setDayTime(24_000L * 3 + 18_000); // midnight, moon phase 3
+            com.dominiontrademarketing.kingdomcore.curse.Curses.usePower(hero);
+            if (!com.dominiontrademarketing.kingdomcore.curse.Curses.inWolfForm(hero)) bad.add("no wolf form at night");
+            if (!hero.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED)) bad.add("wolf has no speed");
+            hero.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
+            float before = dummy.getHealth();
+            dummy.invulnerableTime = 0;
+            dummy.hurt(level.damageSources().playerAttack(hero), 5);
+            if (dummy.getHealth() < before) bad.add("wolf hit with a sword");
+            hero.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            dummy.invulnerableTime = 0;
+            dummy.hurt(level.damageSources().playerAttack(hero), 5);
+            if (dummy.getHealth() >= before) bad.add("wolf claws did no damage");
+            if (!dummy.hasEffect(com.dominiontrademarketing.kingdomcore.registry.ModEffects.BLEEDING)) bad.add("claws didn't cause bleeding");
+            com.dominiontrademarketing.kingdomcore.curse.Curses.usePower(hero);
+            if (com.dominiontrademarketing.kingdomcore.curse.Curses.inWolfForm(hero)) bad.add("Y didn't turn the wolf back");
+
+            // Vampire: melee hits heal
+            com.dominiontrademarketing.kingdomcore.curse.Curses.set(hero, com.dominiontrademarketing.kingdomcore.curse.Curses.VAMPIRE);
+            hero.setHealth(10);
+            dummy.invulnerableTime = 0;
+            dummy.hurt(level.damageSources().playerAttack(hero), 10);
+            if (hero.getHealth() <= 10) bad.add("vampire hit didn't heal");
+
+            // Alchemist lifts it for coins
+            r.coins = 100_000;
+            com.dominiontrademarketing.kingdomcore.npc.TownNpcs.cureCurse(hero);
+            if (!r.curse.isEmpty()) bad.add("curse not lifted");
+            if (r.coins != 100_000 - com.dominiontrademarketing.kingdomcore.curse.Curses.CURE_COST) bad.add("cure cost " + (100_000 - r.coins));
+            r.coins = 0;
+            com.dominiontrademarketing.kingdomcore.curse.Curses.set(hero, com.dominiontrademarketing.kingdomcore.curse.Curses.VAMPIRE);
+            com.dominiontrademarketing.kingdomcore.npc.TownNpcs.cureCurse(hero);
+            if (r.curse.isEmpty()) bad.add("cured with no coins");
+        } finally {
+            com.dominiontrademarketing.kingdomcore.curse.Curses.set(hero, "");
+            level.setDayTime(time);
+            alchemist.discard();
+            dummy.discard();
+            hero.removeAllEffects();
+            hero.setHealth(hero.getMaxHealth());
+            hero.getInventory().clearContent();
+        }
+        return verdict(bad, "");
+    }
+
     private static NpcEntity npc(ServerLevel level, BlockPos center, NpcManager.Role role) {
         return NpcManager.spawn(level, center.getX() - 1.5, center.getY(), center.getZ() + 0.5, 0f, role);
     }

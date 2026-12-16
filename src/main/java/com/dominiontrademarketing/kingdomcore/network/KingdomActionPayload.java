@@ -21,6 +21,8 @@ public record KingdomActionPayload(int action) implements CustomPacketPayload {
     public static final int COMPANION = 4;
     /** Turns the held blueprint a quarter. */
     public static final int ROTATE = 5;
+    /** The curse key: werewolf turns, vampire bat dash. */
+    public static final int CURSE = 6;
 
     public static final Type<KingdomActionPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "action"));
     public static final StreamCodec<ByteBuf, KingdomActionPayload> STREAM_CODEC =
@@ -44,6 +46,8 @@ public record KingdomActionPayload(int action) implements CustomPacketPayload {
                 player.sendSystemMessage(CompanionManager.toggle(player));
             } else if (payload.action() == ROTATE) {
                 com.dominiontrademarketing.kingdomcore.kingdom.Blueprints.rotate(player);
+            } else if (payload.action() == CURSE) {
+                com.dominiontrademarketing.kingdomcore.curse.Curses.usePower(player);
             }
         });
     }

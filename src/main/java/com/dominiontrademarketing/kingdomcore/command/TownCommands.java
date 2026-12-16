@@ -60,6 +60,7 @@ public final class TownCommands {
                 .then(Commands.literal("town")
                         .then(Commands.literal("map").executes(c -> reply(c, com.dominiontrademarketing.kingdomcore.town.TownLabels::shareWaypoints)))
                         .then(Commands.literal("cleanse").executes(c -> reply(c, TownNpcs::cleanse)))
+                        .then(Commands.literal("curecurse").executes(c -> reply(c, TownNpcs::cureCurse)))
                         .then(Commands.literal("repair")
                                 .then(Commands.literal("hand").executes(c -> reply(c, p -> TownNpcs.repair(p, false))))
                                 .then(Commands.literal("armor").executes(c -> reply(c, p -> TownNpcs.repair(p, true)))))
