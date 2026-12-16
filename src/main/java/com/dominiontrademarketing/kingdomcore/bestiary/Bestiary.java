@@ -75,7 +75,8 @@ public final class Bestiary {
                 if (!dungeon.requires().isEmpty()) j.addProperty("requires", requiresText(dungeon.requires()));
                 GlobalPos gate = data.gates().get(dungeon.id());
                 if (gate != null) {
-                    j.addProperty("gate", gate.pos().getX() + ", " + gate.pos().getY() + ", " + gate.pos().getZ());
+                    String away = com.dominiontrademarketing.kingdomcore.dungeon.BossGates.describe(player.server, gate);
+                    j.addProperty("gate", gate.pos().getX() + ", " + gate.pos().getY() + ", " + gate.pos().getZ() + (away.isEmpty() ? "" : ", " + away));
                 }
             }
             list.add(j);

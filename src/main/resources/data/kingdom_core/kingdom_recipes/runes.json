@@ -1,0 +1,20 @@
+{
+  "_comment": "Enchanter's Altar (and the Arcane Rune Circle): ley crystals and alloys become runes. Socket one rune into a piece of gear at the altar. Draft.",
+  "recipes": [
+    {"output": "kingdom_core:ley_crystal", "count": 1, "stations": ["enchanters_altar", "rune_circle"], "category": "Crystals", "level": 1, "tier": 0,
+     "inputs": {"minecraft:amethyst_shard": 4, "minecraft:lapis_lazuli": 2},
+     "about": "Pylons and the Mine Shaft make these for free."},
+    {"output": "kingdom_core:rune_of_vigor", "stations": ["enchanters_altar", "rune_circle"], "category": "Runes", "level": 1, "tier": 0,
+     "inputs": {"kingdom_core:ley_crystal": 2, "kingdom_core:naga_steel": 1, "minecraft:golden_apple": 1}},
+    {"output": "kingdom_core:rune_of_swiftness", "stations": ["enchanters_altar", "rune_circle"], "category": "Runes", "level": 1, "tier": 1,
+     "inputs": {"kingdom_core:ley_crystal": 2, "kingdom_core:lichbound_silver": 1, "minecraft:sugar": 4}},
+    {"output": "kingdom_core:rune_of_warding", "stations": ["enchanters_altar", "rune_circle"], "category": "Runes", "level": 1, "tier": 1,
+     "inputs": {"kingdom_core:ley_crystal": 2, "kingdom_core:lichbound_silver": 1, "minecraft:iron_ingot": 2}},
+    {"output": "kingdom_core:rune_of_might", "stations": ["enchanters_altar", "rune_circle"], "category": "Runes", "level": 2, "tier": 2,
+     "inputs": {"kingdom_core:ley_crystal": 2, "kingdom_core:hydrafire_bronze": 1, "minecraft:blaze_rod": 1}},
+    {"output": "kingdom_core:rune_of_reach", "stations": ["enchanters_altar", "rune_circle"], "category": "Runes", "level": 2, "tier": 3,
+     "inputs": {"kingdom_core:ley_crystal": 3, "kingdom_core:ghastglass_steel": 1, "minecraft:ender_pearl": 1}},
+    {"output": "kingdom_core:rune_of_fortune", "stations": ["enchanters_altar", "rune_circle"], "category": "Runes", "level": 3, "tier": 4,
+     "inputs": {"kingdom_core:ley_crystal": 4, "kingdom_core:frostforged_steel": 1, "minecraft:rabbit_foot": 1, "minecraft:emerald": 2}}
+  ]
+}

@@ -173,7 +173,7 @@ public final class KingdomSelfTest {
                 BlockPos wallBlock = null;
                 for (Map.Entry<BlockPos, BlockState> e : ModuleBlocks.blocks(forge).entrySet()) {
                     if (!e.getValue().isAir() && e.getKey().getY() > Y + 1 && !e.getKey().equals(mine)
-                            && level.getBlockState(e.getKey()) == e.getValue()) { wallBlock = e.getKey(); break; }
+                            && ModuleBuilder.same(level.getBlockState(e.getKey()), e.getValue())) { wallBlock = e.getKey(); break; }
                 }
                 if (wallBlock != null) {
                     BlockEvent.BreakEvent ev = new BlockEvent.BreakEvent(level, wallBlock, level.getBlockState(wallBlock), king);
@@ -188,10 +188,16 @@ public final class KingdomSelfTest {
                 if (clan.bank <= bankBefore) bad.add("no refund");
                 if (mine != null && !level.getBlockState(mine).is(Blocks.DIAMOND_BLOCK)) bad.add("player block lost in demolish");
                 int left = 0;
+                String leftExample = "";
                 for (Map.Entry<BlockPos, BlockState> e : ModuleBlocks.blocks(forge).entrySet()) {
-                    if (e.getKey().getY() > Y && !e.getValue().isAir() && level.getBlockState(e.getKey()) == e.getValue()) left++;
+                    // the ground layer turns to grass on purpose, so only count what stood above it
+                    if (e.getKey().getY() > forge.origin.getY() && !e.getValue().isAir()
+                            && ModuleBuilder.same(level.getBlockState(e.getKey()), e.getValue())) {
+                        left++;
+                        if (leftExample.isEmpty()) leftExample = " e.g. " + e.getKey().toShortString() + " " + e.getValue();
+                    }
                 }
-                if (left > 0) bad.add("demolish left " + left + " blocks");
+                if (left > 0) bad.add("demolish left " + left + " blocks" + leftExample);
             }
 
             // moving the lamp post
@@ -212,6 +218,11 @@ public final class KingdomSelfTest {
             ModuleBuilder.finishAll();
             if (clan.tier != 1) bad.add("tier up failed: " + Kingdoms.tierUpProblem(server, clan));
 
+            // crafting stations, wards, runes and production
+            craftCheck(server, king, clan, bad, notes, baseX, baseZ);
+            // clan NPCs: hiring, wages, perks, expeditions, training and their entities
+            npcCheck(server, king, clan, bad, notes);
+
             // the book builds
             String book = KingdomBook.json(king, clan, "build").toString();
             if (book.length() < 1000) bad.add("book json too small");
@@ -220,6 +231,7 @@ public final class KingdomSelfTest {
             KingdomCore.LOGGER.error("Kingdom build check threw", e);
             bad.add("threw " + e);
         } finally {
+            ClanNpcs.removeAll(server, clan.id);
             data.clans().remove(clan.id);
             data.player(king.getUUID()).bossClears.clear();
         }
@@ -250,5 +262,237 @@ public final class KingdomSelfTest {
             }
         }
         if (total == 0 || wrong > total / 100) bad.add(m.module + "/" + m.theme + " L" + m.level + " rot" + m.rot + ": " + wrong + "/" + total + " wrong, e.g. " + example);
+    }
+
+    /** Every recipe, rune and ward resolves to real items, attributes and effects. */
+    public static String craftDataCheck() {
+        List<String> bad = new ArrayList<>();
+        for (com.dominiontrademarketing.kingdomcore.rules.StationRecipe r : Definitions.recipes().values()) {
+            if (com.dominiontrademarketing.kingdomcore.shop.ShopItems.stack(r.output(), 1, r.potion()).isEmpty()) bad.add(r.id() + " output " + r.output());
+            for (String in : r.inputs().keySet()) if (ModuleBlocks.itemOf(in) == null) bad.add(r.id() + " input " + in);
+            for (String st : r.stations()) if (!Definitions.modules().containsKey(st)) bad.add(r.id() + " station " + st);
+        }
+        for (String rune : KingdomItems.RUNES) {
+            var r = Definitions.gearMagic().runes().get(rune);
+            if (r == null) { bad.add("rune " + rune + " not in gear_magic.json"); continue; }
+            var id = net.minecraft.resources.ResourceLocation.tryParse(r.attribute());
+            if (id == null || net.minecraft.core.registries.BuiltInRegistries.ATTRIBUTE.getHolder(id).isEmpty()) bad.add("rune " + rune + " attribute " + r.attribute());
+        }
+        for (String ward : KingdomItems.WARDS) {
+            var w = Definitions.gearMagic().wards().get(ward);
+            if (w == null) { bad.add("ward " + ward + " not in gear_magic.json"); continue; }
+            for (String e : w.blocks()) {
+                var id = net.minecraft.resources.ResourceLocation.tryParse(e);
+                if (id == null || net.minecraft.core.registries.BuiltInRegistries.MOB_EFFECT.getHolder(id).isEmpty()) bad.add("ward " + ward + " blocks " + e);
+            }
+        }
+        for (String mod : Definitions.production().modules().keySet()) {
+            if (!Definitions.modules().containsKey(mod)) bad.add("production module " + mod);
+            for (Map<String, Double> lv : Definitions.production().modules().get(mod)) {
+                for (String item : lv.keySet()) if (ModuleBlocks.itemOf(item) == null) bad.add("production " + mod + " " + item);
+            }
+        }
+        for (String id : KingdomItems.ids()) if (ModuleBlocks.itemOf(id) == null) bad.add("item " + id);
+        boolean ok = bad.isEmpty() && Definitions.recipes().size() >= 25;
+        return (ok ? "OK" : "FAIL " + bad.subList(0, Math.min(20, bad.size()))) + " recipes=" + Definitions.recipes().size()
+                + " items=" + KingdomItems.ids().size();
+    }
+
+    private static void craftCheck(MinecraftServer server, FakePlayer king, Clan clan, List<String> bad, List<String> notes, int baseX, int baseZ) {
+        Clan.PlacedModule apothecary = clan.firstOf("apothecary");
+        if (apothecary == null) {
+            bad.add("no apothecary to craft at");
+            return;
+        }
+        BlockPos at = KingdomStations.center(apothecary);
+        king.setPos(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+        king.getInventory().clearContent();
+        king.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GLASS_BOTTLE, 16));
+        king.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SPIDER_EYE, 16));
+        clan.stock.put("twilightforest:liveroot", 10);
+        var made = KingdomStations.craft(king, apothecary.uid, "poison_ward", 2);
+        int wards = Kingdoms.carried(king).getOrDefault("kingdom_core:poison_ward", 0);
+        if (wards != 4) bad.add("craft poison_ward: " + made.getString() + " carried=" + wards);
+        if (clan.stock.getOrDefault("twilightforest:liveroot", 0) != 8) bad.add("craft didn't take liveroot from the stock");
+        var locked = KingdomStations.craft(king, apothecary.uid, "frost_ward", 1);
+        if (Kingdoms.carried(king).containsKey("kingdom_core:frost_ward")) bad.add("level II recipe made at level I: " + locked.getString());
+        String json = KingdomStations.json(king, clan, apothecary).toString();
+        if (!json.contains("poison_ward")) bad.add("station json");
+
+        // a poison ward stops poison
+        KingdomItems.drink(king, "poison_ward");
+        king.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.POISON, 200));
+        if (king.hasEffect(net.minecraft.world.effect.MobEffects.POISON)) bad.add("poison ward let poison through");
+        king.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.REGENERATION, 200));
+        if (!king.hasEffect(net.minecraft.world.effect.MobEffects.REGENERATION)) bad.add("ward blocked the wrong effect");
+        king.removeAllEffects();
+
+        // a rune adds its attribute and keeps the sword's own damage
+        net.minecraft.world.item.ItemStack sword = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_SWORD);
+        String err = KingdomStations.applyRune(sword, "rune_of_might");
+        var mods = sword.get(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS);
+        int damageMods = 0;
+        if (mods != null) {
+            for (var e : mods.modifiers()) if (e.attribute().value() == net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE.value()) damageMods++;
+        }
+        if (err != null || damageMods != 2) bad.add("rune of might: " + err + " damage modifiers=" + damageMods);
+        if (KingdomStations.socketProblem(sword, "rune_of_might") == null) bad.add("second rune allowed");
+        if (KingdomStations.socketProblem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_SWORD), "rune_of_vigor") == null) bad.add("armor rune allowed on a sword");
+
+        // production: a farm two hours after it last ran
+        Kingdoms.Placed farm = Kingdoms.placeResult(king, "farm", "stone", new BlockPos(baseX + 32 + 4, Y, baseZ + 4), 0, 0);
+        ModuleBuilder.finishAll();
+        Clan.PlacedModule f = clan.firstOf("farm");
+        if (!farm.ok() || f == null) {
+            bad.add("farm: " + farm.message().getString());
+        } else {
+            clan.stock.remove("minecraft:wheat");
+            long now = System.currentTimeMillis();
+            f.lastProduced = now - 2 * 3_600_000L;
+            int madeItems = Production.run(clan, now);
+            int wheat = clan.stock.getOrDefault("minecraft:wheat", 0);
+            double expect = Definitions.production().rates("farm", 1).getOrDefault("minecraft:wheat", 0.0) * 2 * (1 + Definitions.production().bonus(Production.pylons(clan)));
+            if (wheat != (int) Math.floor(expect)) bad.add("farm made " + wheat + " wheat, expected " + expect);
+            notes.add("produced=" + madeItems);
+        }
+        king.getInventory().clearContent();
+    }
+
+    /** Every clan NPC role points at real buildings, items, bosses and loot. */
+    public static String npcDataCheck() {
+        List<String> bad = new ArrayList<>();
+        var s = Definitions.clanNpcs();
+        if (!s.roles().containsKey(ClanNpcs.STEWARD)) bad.add("no steward");
+        for (var r : s.roles().values()) {
+            if (!Definitions.modules().containsKey(r.building())) bad.add(r.id() + " building " + r.building());
+            if (ModuleBlocks.itemOf(r.hand()) == null) bad.add(r.id() + " hand " + r.hand());
+            if (!r.boosts().isEmpty() && Definitions.production().rates(r.boosts(), 1).isEmpty()) bad.add(r.id() + " boosts " + r.boosts());
+        }
+        for (String item : s.merchantPrices().keySet()) if (ModuleBlocks.itemOf(item) == null) bad.add("merchant buys " + item);
+        for (var e : s.expeditions()) {
+            if (Definitions.dungeon(e.boss()) == null) bad.add("expedition boss " + e.boss());
+            for (String item : e.loot().keySet()) if (ModuleBlocks.itemOf(item) == null) bad.add("expedition loot " + item);
+        }
+        var keep = Definitions.modules().get("keep");
+        if (keep == null || keep.level(1).npcs().get("steward") == null) bad.add("keep has no steward mark");
+        boolean ok = bad.isEmpty() && s.roles().size() >= 10 && !s.expeditions().isEmpty();
+        return (ok ? "OK" : "FAIL " + bad.subList(0, Math.min(20, bad.size()))) + " roles=" + s.roles().size() + " expeditions=" + s.expeditions().size();
+    }
+
+    private static void npcCheck(MinecraftServer server, FakePlayer king, Clan clan, List<String> bad, List<String> notes) {
+        ServerLevel level = server.overworld();
+        KingdomData data = KingdomData.get(server);
+        int tier = clan.tier;
+        clan.tier = 5;
+        clan.bank = 100_000;
+        clan.hires.clear();
+        clan.unpaid = false;
+        long now = System.currentTimeMillis();
+
+        // hiring
+        if (ClanNpcs.hire(server, clan, ClanNpcs.STEWARD) == null) bad.add("steward hired as a paid NPC");
+        String p = ClanNpcs.hire(server, clan, "farmer");
+        if (p != null) bad.add("hire farmer: " + p);
+        if (clan.bank != 100_000 - Definitions.clanNpcs().roles().get("farmer").hire()) bad.add("farmer hire cost bank=" + clan.bank);
+        if (ClanNpcs.hire(server, clan, "farmer") == null) bad.add("second farmer allowed");
+        if (ClanNpcs.hire(server, clan, "priest") == null) bad.add("priest hired without a chapel");
+
+        // a working Farmer doubles the farm
+        Clan.PlacedModule farm = clan.firstOf("farm");
+        if (farm != null) {
+            clan.stock.remove("minecraft:wheat");
+            farm.lastProduced = now - 2 * 3_600_000L;
+            Production.run(clan, now);
+            int wheat = clan.stock.getOrDefault("minecraft:wheat", 0);
+            double expect = Definitions.production().rates("farm", farm.level).getOrDefault("minecraft:wheat", 0.0) * 2
+                    * (1 + Definitions.production().bonus(Production.pylons(clan))) * 2;
+            int want = Math.min((int) Math.floor(expect), Definitions.production().cap(clan.levelOf("storehouse")));
+            if (wheat != want) bad.add("farm with farmer made " + wheat + " wheat, expected " + want);
+        } else {
+            bad.add("no farm for the farmer");
+        }
+
+        // wages: paid, paused in a quiet week, unpaid stops work, paid back later
+        long week = com.dominiontrademarketing.kingdomcore.rules.ClanNpcSettings.weekOf(now);
+        long wages = ClanNpcs.wages(clan);
+        clan.bank = 1000;
+        clan.lastWageWeek = week - 1;
+        clan.activeWeek = true;
+        ClanNpcs.wagesFor(server, clan, now);
+        if (clan.bank != 1000 - wages || clan.unpaid || wages <= 0) bad.add("wage day bank=" + clan.bank + " wages=" + wages);
+        clan.lastWageWeek = week - 1;
+        clan.activeWeek = false;
+        ClanNpcs.wagesFor(server, clan, now);
+        if (clan.bank != 1000 - wages) bad.add("wages taken in a quiet week");
+        clan.bank = 1;
+        clan.lastWageWeek = week - 1;
+        clan.activeWeek = true;
+        ClanNpcs.wagesFor(server, clan, now);
+        if (!clan.unpaid || ClanNpcs.boost(clan, "farm") != 1.0) bad.add("unpaid farmer still working");
+        clan.bank = 1000;
+        ClanNpcs.wagesFor(server, clan, now);
+        if (clan.unpaid || clan.bank != 1000 - wages) bad.add("back pay bank=" + clan.bank);
+
+        // the Alchemist brews one extra
+        clan.bank = 100_000;
+        if ((p = ClanNpcs.hire(server, clan, "alchemist")) != null) bad.add("hire alchemist: " + p);
+        Clan.PlacedModule apothecary = clan.firstOf("apothecary");
+        if (apothecary != null) {
+            BlockPos at = KingdomStations.center(apothecary);
+            king.setPos(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+            king.getInventory().clearContent();
+            king.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GLASS_BOTTLE, 16));
+            king.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SPIDER_EYE, 16));
+            clan.stock.put("twilightforest:liveroot", 10);
+            var made = KingdomStations.craft(king, apothecary.uid, "poison_ward", 1);
+            int wards = Kingdoms.carried(king).getOrDefault("kingdom_core:poison_ward", 0);
+            int base = Definitions.recipes().get("poison_ward").count();
+            if (wards != base + 1) bad.add("alchemist brew: " + made.getString() + " carried=" + wards);
+            king.getInventory().clearContent();
+        }
+
+        // a Guard's expedition brings loot back
+        if ((p = ClanNpcs.hire(server, clan, "guard")) != null) bad.add("hire guard: " + p);
+        clan.stock.remove("twilightforest:naga_scale");
+        if ((p = ClanNpcs.expedition(server, clan, "naga", now)) != null) bad.add("expedition: " + p);
+        if (ClanNpcs.expedition(server, clan, "snow_queen", now) == null) bad.add("expedition to an unbeaten boss allowed");
+        ClanNpcs.returns(server, clan, now + 1000);
+        if (clan.stock.containsKey("twilightforest:naga_scale")) bad.add("guard came back early");
+        ClanNpcs.returns(server, clan, now + 24 * 3_600_000L);
+        int scales = clan.stock.getOrDefault("twilightforest:naga_scale", 0);
+        if (scales != Definitions.clanNpcs().expedition("naga").loot().getOrDefault("twilightforest:naga_scale", 0)) bad.add("expedition loot scales=" + scales);
+
+        // companion training at the Barracks
+        Clan.PlacedModule barracks = clan.firstOf("barracks");
+        String companion = Definitions.companions().keySet().stream().findFirst().orElse(null);
+        if (barracks != null && companion != null) {
+            var rec = data.player(king.getUUID());
+            rec.companions.add(companion);
+            rec.coins = 10_000;
+            BlockPos at = KingdomStations.center(barracks);
+            king.setPos(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+            var msg = ClanNpcs.train(king, companion);
+            if (rec.training.isEmpty()) bad.add("training didn't start: " + msg.getString());
+            ClanNpcs.finishTraining(king, now + 24 * 3_600_000L);
+            if (rec.companionLevel(companion) != 2) bad.add("training level=" + rec.companionLevel(companion));
+            rec.companions.remove(companion);
+            rec.companionLevels.clear();
+            rec.coins = 0;
+        } else {
+            notes.add("training skipped (barracks=" + (barracks != null) + " companion=" + companion + ")");
+        }
+
+        // entities stand in their buildings and leave when let go
+        ClanNpcs.sync(server, clan, true);
+        BlockPos keepAt = clan.firstOf("keep") == null ? clan.heart : KingdomStations.center(clan.firstOf("keep"));
+        int standing = ClanNpcs.entitiesNear(level, keepAt, clan.id);
+        // steward, farmer, alchemist and the guard (back home)
+        if (standing < 4) bad.add("clan NPC entities=" + standing + " expected 4");
+        clan.hires.removeIf(h -> h.role.equals("farmer"));
+        ClanNpcs.sync(server, clan, true);
+        int after = ClanNpcs.entitiesNear(level, keepAt, clan.id);
+        if (after != standing - 1) bad.add("farmer entity not removed: " + standing + " -> " + after);
+        notes.add("npcs=" + standing);
+        clan.tier = tier;
     }
 }

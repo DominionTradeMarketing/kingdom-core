@@ -75,10 +75,21 @@ public class CompanionEntity extends PathfinderMob implements com.dominiontradem
         this.entityData.set(SKIN, def.skin());
         this.setCustomName(net.minecraft.network.chat.Component.literal(owner.getGameProfile().getName() + "'s " + def.name()));
         this.setCustomNameVisible(true);
-        this.getAttribute(Attributes.MAX_HEALTH).setBaseValue(def.maxHealth());
-        this.setHealth(def.maxHealth());
+        // clan training: more health and a stronger ability per level, a wider one once empowered
+        int trained = com.dominiontrademarketing.kingdomcore.data.KingdomData.get(owner.server).player(owner.getUUID()).companionLevel(def.id());
+        var training = Definitions.clanNpcs().training();
+        this.power = (float) training.power(trained);
+        this.reach = trained >= training.empoweredLevel() ? 1.5 : 1.0;
+        if (trained > 1) this.setCustomName(net.minecraft.network.chat.Component.literal(owner.getGameProfile().getName() + "'s " + def.name() + " (Lv " + trained + ")"));
+        float health = (float) (def.maxHealth() * training.health(trained));
+        this.getAttribute(Attributes.MAX_HEALTH).setBaseValue(health);
+        this.setHealth(health);
         this.abilityCooldown = def.intervalSeconds() * 20;
     }
+
+    /** Ability strength and reach from clan training (1 = untrained). */
+    private float power = 1f;
+    private double reach = 1.0;
 
     public String companionId() {
         return this.entityData.get(COMPANION_ID);
@@ -124,11 +135,11 @@ public class CompanionEntity extends PathfinderMob implements com.dominiontradem
     private void useAbility(CompanionDefinition def, ServerPlayer owner) {
         if (!"heal".equals(def.ability())) return;
         ServerLevel level = (ServerLevel) level();
-        List<LivingEntity> allies = level.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(def.radius()),
+        List<LivingEntity> allies = level.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(def.radius() * reach),
                 e -> e.isAlive() && (e instanceof Player p && !p.isSpectator() || e instanceof CompanionEntity) && e.getHealth() < e.getMaxHealth());
         if (allies.isEmpty()) return;
         for (LivingEntity ally : allies) {
-            ally.heal(def.amount());
+            ally.heal(def.amount() * power);
             level.sendParticles(ParticleTypes.HEART, ally.getX(), ally.getY(1.0) + 0.3, ally.getZ(), 2, 0.3, 0.2, 0.3, 0);
         }
         level.sendParticles(ParticleTypes.HAPPY_VILLAGER, getX(), getY(0.5), getZ(), 8, 0.5, 0.5, 0.5, 0);

@@ -44,6 +44,7 @@
   "TREE_LEAVES": "minecraft:flowering_azalea_leaves[persistent=true]",
   "BEAM_LIFT": "minecraft:white_stained_glass",
   "PATH": "minecraft:moss_block",
-  "ROAD_EDGE": "minecraft:mossy_cobblestone"
+  "ROAD_EDGE": "minecraft:mossy_cobblestone",
+  "COMPONENT": "kingdom_core:moonpetal"
  }
 }

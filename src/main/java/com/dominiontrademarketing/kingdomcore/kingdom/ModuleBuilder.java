@@ -121,6 +121,37 @@ public final class ModuleBuilder {
         }
     }
 
+    /**
+     * True if a block in the world is still the template's block. Properties that change on their own when
+     * neighbours change (pane, fence, bar and wall connections, stair corners, waterlogging, snowy grass,
+     * leaf distance) are ignored, so a pane that joined up with its neighbour still counts as untouched.
+     */
+    public static boolean same(BlockState world, BlockState template) {
+        if (world == template) return true;
+        if (world.getBlock() != template.getBlock()) return false;
+        for (net.minecraft.world.level.block.state.properties.Property<?> p : template.getProperties()) {
+            if (SHAPE_PROPERTIES.contains(p)) continue;
+            if (!world.hasProperty(p) || !world.getValue(p).equals(template.getValue(p))) return false;
+        }
+        return true;
+    }
+
+    private static final java.util.Set<net.minecraft.world.level.block.state.properties.Property<?>> SHAPE_PROPERTIES = java.util.Set.of(
+            net.minecraft.world.level.block.state.properties.BlockStateProperties.NORTH,
+            net.minecraft.world.level.block.state.properties.BlockStateProperties.EAST,
+            net.minecraft.world.level.block.state.properties.BlockStateProperties.SOUTH,
+            net.minecraft.world.level.block.state.properties.BlockStateProperties.WEST,
+            net.minecraft.world.level.block.state.properties.BlockStateProperties.UP,
+            net.minecraft.world.level.block.state.properties.BlockStateProperties.NORTH_WALL,
+            net.minecraft.world.level.block.state.properties.BlockStateProperties.EAST_WALL,
+            net.minecraft.world.level.block.state.properties.BlockStateProperties.SOUTH_WALL,
+            net.minecraft.world.level.block.state.properties.BlockStateProperties.WEST_WALL,
+            net.minecraft.world.level.block.state.properties.BlockStateProperties.STAIRS_SHAPE,
+            net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED,
+            net.minecraft.world.level.block.state.properties.BlockStateProperties.SNOWY,
+            net.minecraft.world.level.block.state.properties.BlockStateProperties.DISTANCE,
+            net.minecraft.world.level.block.state.properties.BlockStateProperties.IN_WALL);
+
     /** True for blocks a module may clear or build over: terrain, plants, trees, water. */
     public static boolean natural(BlockState s) {
         if (s.isAir() || s.canBeReplaced()) return true;
@@ -190,8 +221,8 @@ public final class ModuleBuilder {
             BlockPos p = e.getKey();
             BlockState world = level.getBlockState(p);
             BlockState old = before.get(p);
-            if (world == e.getValue()) continue;
-            if (old != null ? world == old || world.isAir() : natural(world)) {
+            if (same(world, e.getValue())) continue;
+            if (old != null ? same(world, old) || world.isAir() : natural(world)) {
                 ops.add(new Op(p, e.getValue()));
             } else {
                 kept[0]++;
@@ -201,7 +232,7 @@ public final class ModuleBuilder {
         List<Op> removals = new ArrayList<>();
         for (Map.Entry<BlockPos, BlockState> e : before.entrySet()) {
             if (after.containsKey(e.getKey()) || e.getValue().isAir()) continue;
-            if (level.getBlockState(e.getKey()) == e.getValue()) removals.add(new Op(e.getKey(), air));
+            if (same(level.getBlockState(e.getKey()), e.getValue())) removals.add(new Op(e.getKey(), air));
         }
         // top down, so nothing is left floating mid-way
         removals.sort((a, b) -> Integer.compare(b.pos().getY(), a.pos().getY()));
@@ -214,7 +245,7 @@ public final class ModuleBuilder {
         List<Op> ops = new ArrayList<>();
         for (Map.Entry<BlockPos, BlockState> e : template.entrySet()) {
             if (e.getValue().isAir()) continue;
-            if (level.getBlockState(e.getKey()) != e.getValue()) continue;
+            if (!same(level.getBlockState(e.getKey()), e.getValue())) continue;
             BlockState to = e.getKey().getY() == groundY ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.AIR.defaultBlockState();
             ops.add(new Op(e.getKey(), to));
         }

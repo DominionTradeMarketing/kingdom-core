@@ -112,15 +112,36 @@ public final class SmokeTest {
         check(failures, "companion entity", ModEntities.COMPANION.get().create(server.overworld()) != null);
         check(failures, "progress_naga advancement", server.getAdvancements().get(ResourceLocation.parse("twilightforest:progress_naga")) != null);
 
-        String arena;
-        try {
-            arena = DungeonManager.selfTest(server, "naga");
-        } catch (RuntimeException e) {
-            KingdomCore.LOGGER.error("Arena self test threw", e);
-            arena = "FAIL " + e;
+        // Every boss dungeon: its file, its advancement, its arena (each theme) and its boss spawning with a home point.
+        check(failures, "8 boss dungeons", Definitions.dungeons().size() == 8);
+        List<String> arenas = new ArrayList<>();
+        int slot = 0;
+        for (var def : Definitions.dungeons().values()) {
+            String arena;
+            try {
+                arena = DungeonManager.selfTest(server, def.id(), slot++);
+            } catch (RuntimeException e) {
+                KingdomCore.LOGGER.error("Arena self test threw for {}", def.id(), e);
+                arena = "FAIL " + e;
+            }
+            KingdomCore.LOGGER.info("{}arena {}: {}", RESULT_PREFIX, def.id(), arena);
+            if (!arena.startsWith("OK")) arenas.add(def.id());
+            if (!def.advancement().isEmpty() && server.getAdvancements().get(ResourceLocation.parse(def.advancement())) == null) arenas.add(def.id() + " advancement");
+            if (!def.requires().isEmpty() && Definitions.dungeon(def.requires()) == null) arenas.add(def.id() + " requires " + def.requires());
+            if (!com.dominiontrademarketing.kingdomcore.dungeon.ArenaTheme.IDS.contains(def.theme())) arenas.add(def.id() + " theme " + def.theme());
         }
-        KingdomCore.LOGGER.info("{}arena: {}", RESULT_PREFIX, arena);
-        check(failures, "naga arena and spawn", arena.startsWith("OK"));
+        check(failures, "every boss arena builds and its boss spawns " + arenas, arenas.isEmpty());
+        check(failures, "every bestiary boss has a dungeon", Definitions.bestiary().values().stream().allMatch(b -> Definitions.dungeon(b.dungeon()) != null));
+
+        String gate;
+        try {
+            gate = gateSelfTest(server);
+        } catch (RuntimeException e) {
+            KingdomCore.LOGGER.error("Gate self test threw", e);
+            gate = "FAIL " + e;
+        }
+        KingdomCore.LOGGER.info("{}gate: {}", RESULT_PREFIX, gate);
+        check(failures, "boss gate site search and shrine", gate.startsWith("OK"));
 
         String town;
         try {
@@ -195,9 +216,15 @@ public final class SmokeTest {
         String kingdomData = com.dominiontrademarketing.kingdomcore.kingdom.KingdomSelfTest.dataCheck();
         KingdomCore.LOGGER.info("{}kingdom modules: {}", RESULT_PREFIX, kingdomData);
         check(failures, "every kingdom module has real blocks in every theme", kingdomData.startsWith("OK"));
+        String craftData = com.dominiontrademarketing.kingdomcore.kingdom.KingdomSelfTest.craftDataCheck();
+        KingdomCore.LOGGER.info("{}kingdom crafting data: {}", RESULT_PREFIX, craftData);
+        check(failures, "every kingdom recipe, rune and ward is real", craftData.startsWith("OK"));
+        String npcData = com.dominiontrademarketing.kingdomcore.kingdom.KingdomSelfTest.npcDataCheck();
+        KingdomCore.LOGGER.info("{}clan npc data: {}", RESULT_PREFIX, npcData);
+        check(failures, "every clan NPC role, price and expedition is real", npcData.startsWith("OK"));
         String kingdomBuild = com.dominiontrademarketing.kingdomcore.kingdom.KingdomSelfTest.buildCheck(server);
         KingdomCore.LOGGER.info("{}kingdom build: {}", RESULT_PREFIX, kingdomBuild);
-        check(failures, "kingdom modules build, upgrade, re-theme, move and demolish", kingdomBuild.startsWith("OK"));
+        check(failures, "kingdom modules build, upgrade, re-theme, move, demolish, craft, produce and hire NPCs", kingdomBuild.startsWith("OK"));
         String enemies;
         try {
             enemies = enemySelfTest(server);
@@ -216,6 +243,26 @@ public final class SmokeTest {
         KingdomCore.LOGGER.info("{}{}", RESULT_PREFIX, pass ? "PASS" : "FAIL");
 
         server.halt(false);
+    }
+
+    /** Finds a site for every gate (terrain heights only, no chunks made), then builds one shrine far away and checks it. */
+    private static String gateSelfTest(MinecraftServer server) {
+        var level = server.overworld();
+        StringBuilder sites = new StringBuilder();
+        for (var def : Definitions.dungeons().values()) {
+            long t0 = System.currentTimeMillis();
+            var p = com.dominiontrademarketing.kingdomcore.dungeon.BossGates.findSite(level, def, 0, 0, List.of(), null);
+            sites.append(System.currentTimeMillis() - t0).append("ms ");
+            sites.append(def.id()).append('@').append(p.getX()).append(',').append(p.getZ()).append(' ');
+        }
+        int x = -250_000;
+        int z = -250_000;
+        level.getChunk(x >> 4, z >> 4);
+        int ground = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
+        net.minecraft.core.BlockPos g = com.dominiontrademarketing.kingdomcore.dungeon.GateBuilder.build(level, x, ground, z, "hydra", 45);
+        var stone = level.getBlockState(g.below());
+        boolean ok = stone.is(net.minecraft.world.level.block.Blocks.CRYING_OBSIDIAN) && level.getBlockState(g).isAir();
+        return (ok ? "OK" : "FAIL") + " gate=" + g.toShortString() + " stone=" + stone.getBlock() + " sites: " + sites;
     }
 
     /**
