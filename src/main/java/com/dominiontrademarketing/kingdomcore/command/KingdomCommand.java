@@ -108,7 +108,15 @@ public final class KingdomCommand {
                 .then(Commands.literal("town")
                         .then(Commands.literal("place")
                                 .executes(c -> reply(c, TownBuilder::preview))
-                                .then(Commands.literal("confirm").executes(c -> reply(c, TownBuilder::start)))))
+                                .then(Commands.literal("confirm").executes(c -> reply(c, TownBuilder::start))))
+                        // Works from the server console too: centers the town on x z in the overworld.
+                        .then(Commands.literal("placeat").then(Commands.argument("x", IntegerArgumentType.integer())
+                                .then(Commands.argument("z", IntegerArgumentType.integer()).executes(c -> {
+                                    Component msg = TownBuilder.startAt(c.getSource(),
+                                            IntegerArgumentType.getInteger(c, "x"), IntegerArgumentType.getInteger(c, "z"));
+                                    c.getSource().sendSuccess(() -> msg, true);
+                                    return 1;
+                                })))))
                 .then(Commands.literal("setgate").then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)
                         .executes(c -> reply(c, p -> DungeonManager.setGate(p, StringArgumentType.getString(c, "id"))))))
                 .then(Commands.literal("removegate").then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)

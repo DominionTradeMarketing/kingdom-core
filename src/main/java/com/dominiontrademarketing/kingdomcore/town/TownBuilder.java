@@ -15,6 +15,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -26,6 +27,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
@@ -105,38 +107,55 @@ public final class TownBuilder {
     }
 
     public static Component start(ServerPlayer player) {
-        if (job != null) return Chat.error("The town is already being built (" + job.progress() + ").");
         Meta meta = loadMeta(player.server);
         if (meta == null) return Chat.error("Town files are missing from the mod.");
-        ServerLevel level = player.serverLevel();
+        return start(player.createCommandSourceStack(), player.serverLevel(), originFor(player, meta), meta);
+    }
+
+    /**
+     * Server console version: centers the town on x z, with its grass on top of the ground found there.
+     * Example: /kingdom admin town placeat 0 0
+     */
+    public static Component startAt(CommandSourceStack source, int x, int z) {
+        Meta meta = loadMeta(source.getServer());
+        if (meta == null) return Chat.error("Town files are missing from the mod.");
+        ServerLevel level = source.getServer().overworld();
+        int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
+        BlockPos origin = new BlockPos(x - meta.sizeX() / 2, top - meta.groundY(), z - meta.sizeZ() / 2);
+        return start(source, level, origin, meta);
+    }
+
+    private static Component start(CommandSourceStack source, ServerLevel level, BlockPos origin, Meta meta) {
+        if (job != null) return Chat.error("The town is already being built (" + job.progress() + ").");
         for (Tile t : meta.tiles()) {
             if (tile(level, t).isEmpty()) return Chat.error("Town tile " + t.name() + " is missing.");
         }
-        BlockPos origin = originFor(player, meta);
         if (origin.getY() < level.getMinBuildHeight() + 8
                 || origin.getY() + meta.height() + CLEAR_ABOVE > level.getMaxBuildHeight()) {
             return Chat.error("Too high or too low here. Try nearer sea level.");
         }
-        job = new Job(level, meta, origin, player.getUUID());
-        KingdomCore.LOGGER.info("Town build started at {} by {}", origin, player.getName().getString());
-        return Chat.info("Building the town. This takes a minute or two; you'll get a message when it's done.");
+        job = new Job(level, meta, origin, source);
+        KingdomCore.LOGGER.info("Town build started at {} by {}", origin, source.getTextName());
+        BlockPos gate = origin.offset(meta.spawn());
+        return Chat.info("Building the town from " + origin.getX() + " " + origin.getY() + " " + origin.getZ()
+                + ". Main gate: " + gate.getX() + " " + gate.getY() + " " + gate.getZ()
+                + ". This takes a minute or two; you'll get a message when it's done.");
     }
 
     public static void tick(MinecraftServer server) {
         if (job == null) return;
         try {
             if (job.step(System.nanoTime() + TICK_BUDGET_NANOS)) {
-                Component done = Chat.info("The town is built. World spawn is now at the main gate. "
-                        + "NPC spots: " + String.join(", ", job.meta.npcs().keySet()) + ".");
-                ServerPlayer p = server.getPlayerList().getPlayer(job.owner);
-                if (p != null) p.sendSystemMessage(done);
+                BlockPos gate = job.origin.offset(job.meta.spawn());
+                Component done = Chat.info("The town is built. World spawn is now at the main gate ("
+                        + gate.getX() + " " + gate.getY() + " " + gate.getZ() + ").");
+                job.source.sendSystemMessage(done);
                 KingdomCore.LOGGER.info("Town build finished at {}", job.origin);
                 job = null;
             }
         } catch (RuntimeException e) {
             KingdomCore.LOGGER.error("Town build failed", e);
-            ServerPlayer p = server.getPlayerList().getPlayer(job.owner);
-            if (p != null) p.sendSystemMessage(Chat.error("Town build failed: " + e.getMessage()));
+            job.source.sendSystemMessage(Chat.error("Town build failed: " + e.getMessage()));
             job = null;
         }
     }
@@ -162,16 +181,16 @@ public final class TownBuilder {
         final ServerLevel level;
         final Meta meta;
         final BlockPos origin;
-        final java.util.UUID owner;
+        final CommandSourceStack source;
         int phase;      // 0 clear + foundation, 1 tiles, 2 npcs + spawn
         int column;
         int tileIndex;
 
-        Job(ServerLevel level, Meta meta, BlockPos origin, java.util.UUID owner) {
+        Job(ServerLevel level, Meta meta, BlockPos origin, CommandSourceStack source) {
             this.level = level;
             this.meta = meta;
             this.origin = origin;
-            this.owner = owner;
+            this.source = source;
         }
 
         String progress() {

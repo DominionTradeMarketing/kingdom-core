@@ -17,3 +17,7 @@ In game (operator): stand on flat ground where the market square should go and r
 `/kingdom admin town place`, then click the confirm button. It clears a 300x300 area centered on you,
 fills any dip underneath, places the tiles over a minute or two, sets world spawn at the main gate
 and puts the Tavern Keeper and Class Master in their buildings. Other NPC spots are in `town.json` for when those NPCs exist.
+
+From the server console (or by an operator anywhere): `/kingdom admin town placeat <x> <z>` centers the
+town on x z in the overworld, sitting on the ground found at that spot. No confirm step, so double-check
+the coordinates.
