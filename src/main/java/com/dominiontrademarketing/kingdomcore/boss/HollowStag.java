@@ -24,12 +24,13 @@ import net.minecraft.world.level.Level;
 
 /**
  * Rare boss: the Hollow Stag. A huge stag of mist and bone that walks the forests at night (gone at dawn).
- * It calls spirit wolves of blue light, charges with its antlers, and its presence chills: players near it are
- * slowed. Its glowing antlers light up the fog.
+ * It blinks from tree to tree around you, calls spirit wolves of blue light, charges with its antlers, and its
+ * presence chills: players near it are slowed. Its glowing antlers light up the fog.
  */
 public class HollowStag extends Creatures.GeoMonster {
     private final RareBossCore core = new RareBossCore(this, "hollow_stag", BossEvent.BossBarColor.BLUE);
     private int callCooldown = 100;
+    private int blinkCooldown = 160;
 
     public HollowStag(EntityType<? extends Monster> type, Level level) {
         super(type, level, 100);
@@ -62,10 +63,30 @@ public class HollowStag extends Creatures.GeoMonster {
                 if (!p.isCreative() && !p.isSpectator()) p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 0), this);
             }
         }
+        if (blinkCooldown > 0) blinkCooldown--;
+        if (blinkCooldown == 0 && getTarget() != null) {
+            blinkCooldown = 200 + random.nextInt(100);
+            blink(level, getTarget());
+        }
         if (callCooldown > 0) callCooldown--;
         if (callCooldown == 0 && getTarget() != null) {
             callCooldown = 500;
             callWolves(level);
+        }
+    }
+
+    /** Fades and reappears 6-10 blocks away from its target, somewhere else among the trees. */
+    private void blink(ServerLevel level, LivingEntity target) {
+        double fx = getX(), fy = getY(), fz = getZ();
+        for (int tries = 0; tries < 8; tries++) {
+            double a = random.nextDouble() * Math.PI * 2;
+            double r = 6 + random.nextDouble() * 4;
+            if (randomTeleport(target.getX() + Math.cos(a) * r, target.getY(), target.getZ() + Math.sin(a) * r, false)) {
+                level.sendParticles(ParticleTypes.SOUL, fx, fy + 1.5, fz, 25, 0.6, 1.0, 0.6, 0.02);
+                level.sendParticles(ParticleTypes.SOUL, getX(), getY() + 1.5, getZ(), 25, 0.6, 1.0, 0.6, 0.02);
+                playSound(SoundEvents.ENDERMAN_TELEPORT, 1.5f, 0.5f);
+                return;
+            }
         }
     }
 

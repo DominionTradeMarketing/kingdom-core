@@ -91,6 +91,7 @@ public final class KingdomClient {
     private static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.getConnection() == null) return;
+        VeilstepDash.tick(mc);
         for (int i = 0; i < ACTION_KEYS.size(); i++) {
             while (ACTION_KEYS.get(i).consumeClick()) {
                 PacketDistributor.sendToServer(new KingdomActionPayload(i));
