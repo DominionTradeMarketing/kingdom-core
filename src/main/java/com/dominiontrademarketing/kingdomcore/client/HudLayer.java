@@ -65,7 +65,7 @@ public final class HudLayer {
             g.fill(x - 1, y0 - 1, x + SLOT + 1, y0 + SLOT + 1, border);
             g.fill(x, y0, x + SLOT, y0 + SLOT, 0xCC101018);
             if (skill != null) {
-                g.renderItem(ClientState.icon(ClientState.str(skill, "icon")), x + 2, y0 + 2);
+                ClientState.drawSkillIcon(g, skill, x + 2, y0 + 2);
                 if (cd != null) {
                     int shade = (int) Math.ceil(SLOT * (double) cd[0] / cd[1]);
                     g.pose().pushPose();
