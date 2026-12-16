@@ -42,6 +42,10 @@ public final class SmokeTest {
 
         check(failures, "kingdom_core loaded", ModList.get().isLoaded(KingdomCore.MODID));
         check(failures, "twilightforest loaded", ModList.get().isLoaded("twilightforest"));
+        check(failures, "regions_unexplored loaded", ModList.get().isLoaded("regions_unexplored"));
+        check(failures, "regions_unexplored biomes in overworld", server.overworld().getChunkSource().getGenerator()
+                .getBiomeSource().possibleBiomes().stream()
+                .anyMatch(b -> b.unwrapKey().map(k -> k.location().getNamespace().equals("regions_unexplored")).orElse(false)));
         check(failures, "twilight_forest dimension", server.levelKeys().contains(TWILIGHT_FOREST));
         check(failures, "kingdom_core:dungeons dimension", server.getLevel(DungeonManager.DUNGEON_DIMENSION) != null);
         check(failures, "naga dungeon file", Definitions.dungeon("naga") != null);
