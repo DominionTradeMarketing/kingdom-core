@@ -1,0 +1,32 @@
+{
+  "_comment": "Apothecary still: boss counter-potions (wards) and strong brews. Draft.",
+  "recipes": [
+    {"output": "kingdom_core:poison_ward", "count": 2, "station": "apothecary", "category": "Wards", "level": 1, "tier": 0,
+     "inputs": {"minecraft:glass_bottle": 2, "minecraft:spider_eye": 1, "twilightforest:liveroot": 1},
+     "about": "Poison can't touch you for a while."},
+    {"output": "kingdom_core:blight_ward", "count": 2, "station": "apothecary", "category": "Wards", "level": 1, "tier": 1,
+     "inputs": {"minecraft:glass_bottle": 2, "minecraft:bone": 2, "minecraft:glistering_melon_slice": 1},
+     "about": "Wither can't touch you. Brew it before the Lich."},
+    {"output": "kingdom_core:shadow_ward", "count": 2, "station": "apothecary", "category": "Wards", "level": 1, "tier": 1,
+     "inputs": {"minecraft:glass_bottle": 2, "minecraft:golden_carrot": 1, "twilightforest:raven_feather": 1},
+     "about": "Blindness and darkness can't touch you."},
+    {"output": "kingdom_core:blood_ward", "count": 2, "station": "apothecary", "category": "Wards", "level": 1, "tier": 1,
+     "inputs": {"minecraft:glass_bottle": 2, "kingdom_core:blood_vial": 1, "minecraft:honeycomb": 1},
+     "about": "Wounds don't bleed. Made for vampire country."},
+    {"output": "kingdom_core:fire_ward", "count": 2, "station": "apothecary", "category": "Wards", "level": 1, "tier": 1,
+     "inputs": {"minecraft:glass_bottle": 2, "twilightforest:torchberries": 2, "minecraft:magma_cream": 1},
+     "about": "Fire resistance that lasts. Brew it before the Hydra."},
+    {"output": "kingdom_core:frost_ward", "count": 2, "station": "apothecary", "category": "Wards", "level": 2, "tier": 3,
+     "inputs": {"minecraft:glass_bottle": 2, "twilightforest:arctic_fur": 2, "minecraft:blaze_powder": 1},
+     "about": "Slowness and freezing can't touch you. Brew it before the Snow Queen."},
+    {"id": "strong_healing", "output": "minecraft:potion", "potion": "minecraft:strong_healing", "count": 3, "station": "apothecary", "category": "Brews", "level": 1, "tier": 0,
+     "inputs": {"minecraft:glass_bottle": 3, "minecraft:nether_wart": 1, "minecraft:glistering_melon_slice": 1, "minecraft:glowstone_dust": 1},
+     "about": "Three strong healing potions in one go."},
+    {"id": "long_regeneration", "output": "minecraft:potion", "potion": "minecraft:long_regeneration", "count": 3, "station": "apothecary", "category": "Brews", "level": 2, "tier": 1,
+     "inputs": {"minecraft:glass_bottle": 3, "minecraft:nether_wart": 1, "minecraft:ghast_tear": 1, "minecraft:redstone": 1},
+     "about": "Three long regeneration potions."},
+    {"id": "strong_strength", "output": "minecraft:potion", "potion": "minecraft:strong_strength", "count": 3, "station": "apothecary", "category": "Brews", "level": 3, "tier": 2,
+     "inputs": {"minecraft:glass_bottle": 3, "minecraft:nether_wart": 1, "minecraft:blaze_powder": 2, "minecraft:glowstone_dust": 1},
+     "about": "Three strong strength potions."}
+  ]
+}

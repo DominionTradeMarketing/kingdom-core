@@ -12,6 +12,9 @@ import com.dominiontrademarketing.kingdomcore.dungeon.DungeonManager;
 import com.dominiontrademarketing.kingdomcore.economy.Coins;
 import com.dominiontrademarketing.kingdomcore.kingdom.Blueprints;
 import com.dominiontrademarketing.kingdomcore.kingdom.KingdomEvents;
+import com.dominiontrademarketing.kingdomcore.kingdom.KingdomItems;
+import com.dominiontrademarketing.kingdomcore.kingdom.KingdomStations;
+import com.dominiontrademarketing.kingdomcore.kingdom.Production;
 import com.dominiontrademarketing.kingdomcore.kingdom.ModuleBuilder;
 import com.dominiontrademarketing.kingdomcore.land.Clans;
 import com.dominiontrademarketing.kingdomcore.land.Land;
@@ -64,6 +67,7 @@ public class KingdomCore {
         ModEnemies.register(modEventBus);
         ModEffects.register(modEventBus);
         ModItems.register(modEventBus);
+        KingdomItems.register(modEventBus);
         SkillRegistry.init();
         modEventBus.addListener(KingdomPayloads::register);
         if (FMLEnvironment.dist == Dist.CLIENT) {
@@ -112,6 +116,8 @@ public class KingdomCore {
         bus.addListener(EventPriority.HIGH, Blueprints::onRightClickItem);
         bus.addListener(EventPriority.LOW, KingdomEvents::onBreak);
         bus.addListener(KingdomEvents::onFinalizeSpawn);
+        bus.addListener(KingdomStations::onRightClickBlock);
+        bus.addListener(KingdomStations::onEffectApplicable);
         bus.addListener(KingdomCore::onLogout);
         bus.addListener(KingdomCore::onServerTick);
         bus.addListener(KingdomCore::onServerStopped);
@@ -132,6 +138,7 @@ public class KingdomCore {
         TownBuilder.tick(event.getServer());
         ModuleBuilder.tick(event.getServer());
         Blueprints.tick(event.getServer());
+        Production.tick(event.getServer());
         Land.tick(event.getServer());
         ClientSync.tick(event.getServer());
         EnemySpawns.tick(event.getServer());
