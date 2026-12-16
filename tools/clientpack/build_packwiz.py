@@ -108,6 +108,16 @@ def main():
         write("config/iris.properties", f"enableShaders=true\nshaderPack={shader}\n".encode(), preserve=True)
     print(f"  mods/{os.path.basename(jar_path)}, servers.dat -> {address}")
 
+    # Default settings (tidy map radar and so on). Only written once: a player's own changes stay.
+    files_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "files")
+    for root, _, names in os.walk(files_dir):
+        for name in sorted(names):
+            full = os.path.join(root, name)
+            rel = os.path.relpath(full, files_dir).replace(os.sep, "/")
+            with open(full, "rb") as f:
+                write(rel, f.read(), preserve=True)
+            print(f"  {rel}  (default setting)")
+
     # index.toml and pack.toml
     idx = ['hash-format = "sha256"', ""]
     for path, h, meta, keep in sorted(index):

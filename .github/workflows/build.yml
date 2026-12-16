@@ -242,6 +242,8 @@ jobs:
             tutorialStep:none renderDistance:8 simulationDistance:6 guiScale:0 narrator:0 soundCategory_master:0.0 \
             > run-playtest/options.txt
           ls -1 run-playtest/mods
+          # the pack's default settings (tidy map radar), as friends get them
+          cp -r tools/clientpack/files/. run-playtest/
 
       - name: Play the beta checklist (real client)
         run: |
@@ -278,9 +280,17 @@ jobs:
           mkdir -p playtest-out/xaero
           find run-playtest/config/xaero* run-playtest/xaero -maxdepth 4 | tee playtest-out/xaero/files.txt
           cp -r run-playtest/config/xaero* playtest-out/xaero/ 2>/dev/null || true
-          find run-playtest/config/xaero -type f \( -name '*.json' -o -name '*.txt' -o -name '*.cfg' \) -size -40k | while read -r f; do
-            echo "== $f"; head -c 8000 "$f"; echo
-          done
+          # Xaero must have loaded the pack's radar settings, not thrown them away as broken.
+          if grep -q "entity radar config file is not usable" playtest-out/client.log 2>/dev/null; then
+            echo "::error::Xaero's rejected the pack's radar settings"; echo "xaero radar settings rejected" >> playtest-out/log-errors.txt
+          else
+            python3 -c "
+          import json
+          d = json.load(open('run-playtest/config/xaero/minimap/default_radar_categories_client.json'))
+          f = [c for c in d['subCategories'][0]['subCategories'] if c['name'].endswith('_friendly')][0]
+          assert f['settingOverrides'].get('displayed') is False, 'friendly mobs shown again'
+          print('Xaero kept the tidy radar settings')" || echo "xaero radar settings not kept" >> playtest-out/log-errors.txt
+          fi
           echo "run $GITHUB_RUN_ID, commit $GITHUB_SHA, ref $GITHUB_REF" > playtest-out/RUN.txt
           ls -la playtest-out playtest-out/screenshots
 

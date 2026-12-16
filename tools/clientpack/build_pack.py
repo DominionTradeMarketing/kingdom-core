@@ -109,6 +109,11 @@ def main():
     if shader:
         overrides["config/iris.properties"] = (
             "enableShaders=true\nshaderPack=" + shader + "\n").encode()
+    files_dir = os.path.join(HERE, "files")
+    for root, _, names in os.walk(files_dir):
+        for name in names:
+            full = os.path.join(root, name)
+            overrides[os.path.relpath(full, files_dir).replace(os.sep, "/")] = open(full, "rb").read()
     print(f"  servers.dat -> {cfg['server']['name']} at {address}")
 
     os.makedirs("dist", exist_ok=True)
