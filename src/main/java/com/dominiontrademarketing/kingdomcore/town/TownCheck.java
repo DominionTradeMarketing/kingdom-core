@@ -103,7 +103,10 @@ public final class TownCheck {
         int problems = badState.values().stream().mapToInt(Integer::intValue).sum()
                 + changed.values().stream().mapToInt(Integer::intValue).sum()
                 + cantSurvive.values().stream().mapToInt(Integer::intValue).sum();
-        return (problems == 0 ? "OK" : "FAIL") + " blocks=" + total + " badStates=" + badState.size()
+        String walk = TownWalk.run(level, meta, origin);
+        KingdomCore.LOGGER.info("TOWN_CHECK walk: {}", walk);
+        if (!walk.startsWith("OK")) problems++;
+        return (problems == 0 ? "OK" : "FAIL") + " walk=" + walk.split(" ")[0] + " blocks=" + total + " badStates=" + badState.size()
                 + " changed=" + changed.size() + " cantSurvive=" + cantSurvive.size() + " problems=" + problems;
     }
 

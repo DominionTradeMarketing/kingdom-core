@@ -35,6 +35,7 @@ _IDS = {"minecraft:air": 0}
 W = np.zeros((SIZE, HEIGHT, SIZE), dtype=np.uint16)
 # what each column is used for, so buildings don't land on roads etc.
 USED = np.zeros((SIZE, SIZE), dtype=bool)
+PLACES = {}  # spots a player must be able to walk to (CI checks it)
 NPCS = {}
 # mobs the mod spawns after placing the town: villagers, golems, cats, animals
 MOBS = []
@@ -1191,13 +1192,30 @@ def castle():
         round_tower(cx, cz, 5, y0, 18)
         for dx, dz, f in ((6, 0, "east"), (-6, 0, "west"), (0, 6, "south"), (0, -6, "north")):
             banner(cx + dx, y0 + 12, cz + dz, f)
+        # way in: a door from the courtyard, a ladder up to a floor at wall-walk height,
+        # and doorways out onto both wall walks
+        sx = 1 if cx < 150 else -1
+        sz = 1 if cz < 45 else -1
+        for y in (y0, y0 + 1):
+            put(cx + 5 * sx, y, cz, "air")
+        for dx in range(-4, 5):
+            for dz in range(-4, 5):
+                if dx * dx + dz * dz <= 20:
+                    put(cx + dx, y0 + 8, cz + dz, "spruce_planks")
+        for y in range(y0, y0 + 9):
+            put(cx - 4 * sx, y, cz, f"ladder[facing={'east' if sx == 1 else 'west'}]")
+        PLACES[f"wall walk by tower {cx},{cz}"] = [cx + sx * 7, y0 + 9, cz - sz]
+        for k in (4, 5):
+            for y in (y0 + 9, y0 + 10):
+                put(cx + sx * k, y, cz - sz, "air")
+                put(cx - sx, y, cz + sz * k, "air")
     # gate tower on the south side with the hill stairs
     gx = 150
     for x in range(gx - 6, gx + 7):
         for z in range(z1 - 4, z1 + 3):
             edge = x in (gx - 6, gx + 6) or z in (z1 - 4, z1 + 2)
             for y in range(top - 2, y0 + 14):
-                put(x, y, z, stone_wall_block() if edge else "air")
+                put(x, y, z, stone_wall_block() if edge else ("air" if y > top else "stone_bricks"))
     for x in range(gx - 2, gx + 3):
         for z in range(z1 - 4, z1 + 3):
             for y in range(y0, y0 + 6):
@@ -1216,9 +1234,9 @@ def castle():
     for y in (y0 + 8, y0 + 16):
         fill(kx0 + 1, y, kz0 + 1, kx1 - 1, y, kz1 - 1, "spruce_planks")
         fill(kx0 + 10, y, kz0 + 2, kx0 + 12, y, kz0 + 4, "air")
-    for i in range(8):
-        for y in range(2):
-            pass
+    # ladder up through both upper floors
+    for y in range(y0, y0 + 17):
+        put(kx0 + 1, y, kz0 + 10, "ladder[facing=east]")
     for x in range(kx0 + 2, kx1 - 1, 3):
         for z in (kz0, kz1):
             for y in (y0 + 3, y0 + 11, y0 + 19):
@@ -1282,6 +1300,9 @@ def castle():
         for z in range(kz0 + 3, kz1 - 2, 6):
             put(x, y0 + 7, z, "lantern[hanging=true]")
     NPCS["king"] = [150, y0, kz0 + 5]
+    PLACES["keep second floor"] = [kx0 + 4, y0 + 9, kz0 + 9]
+    PLACES["keep top floor"] = [kx0 + 4, y0 + 17, kz0 + 9]
+    PLACES["castle gate"] = [150, y0, z1]
     mob("iron_golem", 140, y0, z1 - 8, name="Castle Guard")
     mob("iron_golem", 160, y0, z1 - 8, name="Castle Guard")
     for i in range(3):
@@ -1331,20 +1352,16 @@ def castle():
 def castle_stairs():
     """Wide stone stairway up the south face of the hill to the castle gate."""
     top = GROUND + HILL_H
-    for z in range(70, 100):
+    # one block up per step going north; the top step sits flush with the gate floor (top)
+    for z in range(73, 88):
+        target = min(top, GROUND + 87 - z)
         for x in range(146, 155):
-            h = surface(x, z)
-            if h <= GROUND:
-                continue
-            # target height: one block per step going north
-            for y in range(GROUND + 1, h + 1):
-                put(x, y, z, "air")
-            target = min(top, GROUND + max(0, 86 - z))
-            if target <= GROUND:
-                continue
+            for y in range(target + 1, top + 8):
+                if get(x, y, z) != "minecraft:air" and z > 72:
+                    put(x, y, z, "air")
             for y in range(GROUND - 1, target):
                 put(x, y, z, "stone_bricks")
-            put(x, target, z, "stone_brick_stairs[facing=north]" if target < top else "stone_bricks")
+            put(x, target, z, "stone_brick_stairs[facing=north]")
             HMAP[x, z] = target
             if x in (146, 154):
                 put(x, target + 1, z, "stone_brick_wall")
@@ -1893,6 +1910,7 @@ def export(out_dir):
         "tiles": tiles,
         "npcs": NPCS,
         "mobs": MOBS,
+        "places": PLACES,
         "spawn": [GATE_X, GROUND + 1, SIZE - 20],
     }
     with open(os.path.join(out_dir, "town.json"), "w") as f:
