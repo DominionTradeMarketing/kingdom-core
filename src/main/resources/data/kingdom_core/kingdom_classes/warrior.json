@@ -1,0 +1,91 @@
+{
+  "name": "Warrior",
+  "role": "Melee damage",
+  "order": 1,
+  "skills": [
+    {
+      "id": "charge",
+      "name": "Charge",
+      "tier": 1,
+      "type": "active",
+      "cooldown": 8,
+      "description": "Dash forward. Enemies in your path take 6 damage and are knocked aside."
+    },
+    {
+      "id": "cleave",
+      "name": "Cleave",
+      "tier": 1,
+      "type": "active",
+      "cooldown": 6,
+      "description": "Wide swing hitting every enemy in front of you within 4 blocks."
+    },
+    {
+      "id": "war_cry",
+      "name": "War Cry",
+      "tier": 2,
+      "type": "active",
+      "cooldown": 30,
+      "description": "Strength I for 10s to you, nearby players and companions."
+    },
+    {
+      "id": "ground_slam",
+      "name": "Ground Slam",
+      "tier": 2,
+      "type": "active",
+      "cooldown": 12,
+      "description": "Slam the ground: enemies within 5 blocks take 5 damage and are thrown up."
+    },
+    {
+      "id": "toughness",
+      "name": "Toughness",
+      "tier": 2,
+      "type": "passive",
+      "description": "+2 hearts."
+    },
+    {
+      "id": "rage",
+      "name": "Rage",
+      "tier": 3,
+      "type": "active",
+      "cooldown": 45,
+      "description": "Strength II and Speed I for 8s."
+    },
+    {
+      "id": "whirlwind",
+      "name": "Whirlwind",
+      "tier": 3,
+      "type": "active",
+      "cooldown": 20,
+      "description": "Spin for 3s, hitting everything within 3.5 blocks."
+    },
+    {
+      "id": "bloodlust",
+      "name": "Bloodlust",
+      "tier": 3,
+      "type": "passive",
+      "description": "Ability hits heal you for 15% of the damage."
+    },
+    {
+      "id": "earthshatter",
+      "name": "Earthshatter",
+      "tier": 4,
+      "type": "active",
+      "cooldown": 35,
+      "description": "A shockwave runs 12 blocks forward along the ground, hitting and launching enemies."
+    },
+    {
+      "id": "last_stand",
+      "name": "Last Stand",
+      "tier": 4,
+      "type": "passive",
+      "description": "Below 25% health you get Resistance II for 5s. Once a minute."
+    },
+    {
+      "id": "weapon_master",
+      "name": "Weapon Master",
+      "tier": 4,
+      "type": "passive",
+      "description": "+15% melee damage."
+    }
+  ]
+}

@@ -17,7 +17,8 @@ public record QuestDefinition(
         String description,
         String requiresBoss,
         List<Objective> objectives,
-        String rewardCompanion) {
+        String rewardCompanion,
+        int rewardCoins) {
 
     public enum ObjectiveType { KILL, DELIVER }
 
@@ -44,7 +45,8 @@ public record QuestDefinition(
                 string(json, "description", ""),
                 string(json, "requires_boss", ""),
                 List.copyOf(objectives),
-                string(rewards, "companion", ""));
+                string(rewards, "companion", ""),
+                rewards.has("coins") ? Math.max(0, rewards.get("coins").getAsInt()) : 0);
     }
 
     static String string(JsonObject json, String key, String fallback) {

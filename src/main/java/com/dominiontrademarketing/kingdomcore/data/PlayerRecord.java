@@ -15,6 +15,11 @@ import net.minecraft.nbt.Tag;
 /** Everything Kingdom Core remembers about one player. Stored in {@link KingdomData}. */
 public final class PlayerRecord {
     public String classId = "";
+    public long coins = 0;
+    /** Skills bought, per class id. Kept when switching class. */
+    public final Map<String, Set<String>> skills = new LinkedHashMap<>();
+    /** Active skill in each key slot (Z, X, C, V), per class id. Empty string = nothing. */
+    public final Map<String, String[]> slots = new LinkedHashMap<>();
     public final Set<String> bossClears = new LinkedHashSet<>();
     public final Set<String> companions = new LinkedHashSet<>();
     public String activeCompanion = "";
@@ -30,7 +35,20 @@ public final class PlayerRecord {
     public ReturnPoint returnPoint;
 
     public record ReturnPoint(String dimension, double x, double y, double z, float yaw, float pitch) {
-        CompoundTag save() {
+        public Set<String> skillsFor(String classId) {
+        return skills.computeIfAbsent(classId, k -> new LinkedHashSet<>());
+    }
+
+    public String[] slotsFor(String classId) {
+        return slots.computeIfAbsent(classId, k -> new String[] {"", "", "", ""});
+    }
+
+    /** True if the player's current class has this skill bought. */
+    public boolean has(String classId, String skillId) {
+        return classId.equals(this.classId) && skills.getOrDefault(classId, Set.of()).contains(skillId);
+    }
+
+    CompoundTag save() {
             CompoundTag t = new CompoundTag();
             t.putString("dim", dimension);
             t.putDouble("x", x);
@@ -46,9 +64,33 @@ public final class PlayerRecord {
         }
     }
 
+    public Set<String> skillsFor(String classId) {
+        return skills.computeIfAbsent(classId, k -> new LinkedHashSet<>());
+    }
+
+    public String[] slotsFor(String classId) {
+        return slots.computeIfAbsent(classId, k -> new String[] {"", "", "", ""});
+    }
+
+    /** True if the player's current class has this skill bought. */
+    public boolean has(String classId, String skillId) {
+        return classId.equals(this.classId) && skills.getOrDefault(classId, Set.of()).contains(skillId);
+    }
+
     CompoundTag save() {
         CompoundTag t = new CompoundTag();
         t.putString("class", classId);
+        t.putLong("coins", coins);
+        CompoundTag sk = new CompoundTag();
+        skills.forEach((cls, set) -> sk.put(cls, strings(set)));
+        t.put("skills", sk);
+        CompoundTag sl = new CompoundTag();
+        slots.forEach((cls, arr) -> {
+            ListTag list = new ListTag();
+            for (String v : arr) list.add(StringTag.valueOf(v == null ? "" : v));
+            sl.put(cls, list);
+        });
+        t.put("slots", sl);
         t.put("clears", strings(bossClears));
         t.put("companions", strings(companions));
         t.putString("activeCompanion", activeCompanion);
@@ -65,6 +107,15 @@ public final class PlayerRecord {
     static PlayerRecord load(CompoundTag t) {
         PlayerRecord r = new PlayerRecord();
         r.classId = t.getString("class");
+        r.coins = t.getLong("coins");
+        CompoundTag sk = t.getCompound("skills");
+        for (String cls : sk.getAllKeys()) readStrings(sk.getList(cls, Tag.TAG_STRING), r.skillsFor(cls));
+        CompoundTag sl = t.getCompound("slots");
+        for (String cls : sl.getAllKeys()) {
+            ListTag list = sl.getList(cls, Tag.TAG_STRING);
+            String[] arr = r.slotsFor(cls);
+            for (int i = 0; i < arr.length && i < list.size(); i++) arr[i] = list.getString(i);
+        }
         readStrings(t.getList("clears", Tag.TAG_STRING), r.bossClears);
         readStrings(t.getList("companions", Tag.TAG_STRING), r.companions);
         r.activeCompanion = t.getString("activeCompanion");
