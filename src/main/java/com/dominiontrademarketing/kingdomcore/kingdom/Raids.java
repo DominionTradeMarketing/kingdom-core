@@ -252,10 +252,13 @@ public final class Raids {
                 double step = Math.max(d, close);
                 BlockPos p = new BlockPos(clan.heart.getX() + (int) Math.round(Math.cos(a) * step), 0, clan.heart.getZ() + (int) Math.round(Math.sin(a) * step));
                 if (level.isLoaded(p)) {
-                    Entity tried = spawn(level, id, level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p), clan.id, raid.raiders.theme());
+                    Entity tried = spawn(level, id, level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p), clan.id, raid);
                     // a mob added to a chunk that is loaded but not live never really joins the world
                     if (tried != null && level.getEntity(tried.getUUID()) != null) e = tried;
-                    else if (tried != null) tried.discard();
+                    else if (tried != null) {
+                        raid.alive.remove(tried.getUUID());
+                        tried.discard();
+                    }
                 }
                 if (step <= close) break;
             }
@@ -273,7 +276,8 @@ public final class Raids {
     }
 
     @Nullable
-    static Entity spawn(ServerLevel level, String id, BlockPos at, String clanId, String theme) {
+    static Entity spawn(ServerLevel level, String id, BlockPos at, String clanId, Raid raid) {
+        String theme = raid.raiders.theme();
         EntityType<?> type = EntityType.byString(id).orElse(null);
         if (type == null) return null;
         Entity e = type.create(level);
@@ -287,6 +291,8 @@ public final class Raids {
             mob.setPersistenceRequired();
         }
         e.getPersistentData().putString(TAG, clanId);
+        // listed before it joins: onEntityJoin turns away tagged raiders that aren't part of a live raid
+        raid.alive.add(e.getUUID());
         level.addFreshEntity(e);
         return e;
     }
