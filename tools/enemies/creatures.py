@@ -50,10 +50,12 @@ def quad_anims(walk_len=0.8, leg=32, tail=True, extra_attack=None):
     return anims
 
 
-def make_moss_wolf():
-    g = me.Geo("moss_wolf", 128, 64, 71)
-    fur = solid("5e6a58", "586254", speck="3e463c")
-    moss = solid("5a8a2e", "4a7a2a", speck="7aaa3a")
+def make_moss_wolf(name="moss_wolf", fur_c=("5e6a58", "586254", "3e463c"), moss_c=("5a8a2e", "4a7a2a", "7aaa3a"),
+                   eye="50f050", snout_c=("4a5246", "2a2e28"), seed=71):
+    """Moss Wolf; the Hollow Stag's spirit wolves reuse it in pale blue light."""
+    g = me.Geo(name, 128, 64, seed)
+    fur = solid(fur_c[0], fur_c[1], speck=fur_c[2])
+    moss = solid(moss_c[0], moss_c[1], speck=moss_c[2])
     flower = solid("f0e8e0")
     root = g.bone("root", (0, 0, 0))
     body = g.bone("body", (0, 12, 0), root)
@@ -62,8 +64,8 @@ def make_moss_wolf():
     g.cube(body, (-4, 17, -6), (2, 1, 2), flower)
     g.cube(body, (1, 17, -2), (2, 1, 2), flower)
     head = g.bone("head", (0, 15, -8), body)
-    g.cube(head, (-3.5, 12, -14), (7, 7, 6), eyes_on(fur, "50f050", 2, 1, 2))
-    g.cube(head, (-2, 12, -18), (4, 3, 4), solid("4a5246", speck="2a2e28"))
+    g.cube(head, (-3.5, 12, -14), (7, 7, 6), eyes_on(fur, eye, 2, 1, 2))
+    g.cube(head, (-2, 12, -18), (4, 3, 4), solid(snout_c[0], speck=snout_c[1]))
     g.cube(head, (-3, 19, -11), (2, 2, 1), fur)
     g.cube(head, (1, 19, -11), (2, 2, 1), fur)
     for name, x, z in (("front_right", -4, -6), ("front_left", 1, -6), ("back_right", -4, 5), ("back_left", 1, 5)):
@@ -293,11 +295,90 @@ def make_dune_burrower():
     return g.img
 
 
+def make_hollow_stag():
+    g = me.Geo("hollow_stag", 256, 128, 82)
+    bone = solid("e8f0f4", "d0dce4", speck="a8c8e0")
+    mist = solid("a8d8f0", "90c8e8", speck="d8f0ff", jitter=0.06)
+    root = g.bone("root", (0, 0, 0))
+    body = g.bone("body", (0, 26, 0), root)
+    g.cube(body, (-5, 24, -12), (10, 10, 24), mist)
+    for i in range(5):                                                   # ribs
+        g.cube(body, (-5.5, 25, -9 + i * 4), (11, 9, 1), bone)
+    neck = g.bone("neck", (0, 32, -11), body, rotation=(-35, 0, 0))
+    g.cube(neck, (-3, 31, -15), (6, 12, 6), bone)
+    head = g.bone("head", (0, 44, -13), neck)
+    g.cube(head, (-3.5, 42, -20), (7, 6, 8), eyes_on(bone, "60e0ff", 1, 1, 2))
+    g.cube(head, (-2, 42, -24), (4, 4, 4), bone)
+    for side in (-1, 1):                                                 # great glowing antlers
+        base = g.bone("antler_l" if side > 0 else "antler_r", (side * 2, 48, -14), head)
+        g.cube(base, (side * 2 - 1 if side > 0 else side * 2, 48, -15), (1, 10, 1), bone)
+        for k, (dx, dy, l) in enumerate(((2, 3, 6), (3, 6, 5), (2, 9, 4), (1, 4, 3))):
+            x0 = side * 2 if side > 0 else side * 2 - l
+            g.cube(base, (x0 + side * dx * (1 if side > 0 else 0), 48 + dy, -15 + (k % 2)), (l, 1, 1), bone)
+            g.cube(base, ((side * (2 + dx + l)) if side > 0 else side * (2 + dx + l), 48 + dy, -15 + (k % 2)), (1, 3, 1), bone)
+    for name, x, z in (("front_right", -5, -10), ("front_left", 2, -10), ("back_right", -5, 8), ("back_left", 2, 8)):
+        b = g.bone(name, (x + 1.5, 24, z + 1.5), root)
+        g.cube(b, (x, 0, z), (3, 24, 3), bone)
+    tail = g.bone("tail", (0, 32, 12), body, rotation=(-20, 0, 0))
+    g.cube(tail, (-1.5, 30, 12), (3, 3, 4), mist)
+    g.write(quad_anims(1.2, 26))
+    return g.img
+
+
+def make_cinderwing():
+    g = me.Geo("cinderwing", 256, 128, 83)
+    scale = solid("a82a20", "961e18", speck="6a1410")
+    belly = solid("e8a040", "d08830")
+    membrane = solid("f08030", "e06a20", speck="c04a18", jitter=0.08)
+    horn = solid("3a2a22")
+    root = g.bone("root", (0, 0, 0))
+    body = g.bone("body", (0, 14, 0), root)
+    g.cube(body, (-7, 10, -12), (14, 11, 26), scale)
+    g.cube(body, (-5, 9, -10), (10, 2, 22), belly)
+    for i in range(6):                                                   # back spines
+        g.cube(body, (-0.5, 21, -10 + i * 4), (1, 3, 2), horn)
+    neck = g.bone("neck", (0, 17, -12), body, rotation=(-25, 0, 0))
+    g.cube(neck, (-3, 14, -22), (6, 6, 10), scale)
+    head = g.bone("head", (0, 18, -22), neck)
+    g.cube(head, (-4.5, 13, -31), (9, 7, 9), eyes_on(scale, "ffd040", 2, 1))
+    g.cube(head, (-3, 13, -36), (6, 4, 5), scale)
+    g.cube(head, (-4, 20, -26), (1, 4, 1), horn)
+    g.cube(head, (3, 20, -26), (1, 4, 1), horn)
+    for name, sign in (("right_wing", -1), ("left_wing", 1)):
+        b = g.bone(name, (sign * 7, 20, -6), body)
+        x0 = 7 if sign > 0 else -35
+        g.cube(b, (x0, 19, -8), (28, 1, 3), horn)                         # wing bone
+        g.cube(b, (x0, 19, -5), (28, 1, 16), membrane)
+    for name, x, z in (("front_right", -7, -9), ("front_left", 4, -9), ("back_right", -7, 7), ("back_left", 4, 7)):
+        b = g.bone(name, (x + 1.5, 10, z + 1.5), root)
+        g.cube(b, (x, 0, z), (3, 10, 3), scale)
+    t1 = g.bone("tail", (0, 16, 14), body, rotation=(10, 0, 0))
+    g.cube(t1, (-2.5, 13, 14), (5, 5, 12), scale)
+    t2 = g.bone("tail2", (0, 15, 26), t1)
+    g.cube(t2, (-1.5, 14, 26), (3, 3, 12), scale)
+    flap = {"right_wing": {"rotation": me.swing(1.0, 35, 0, 2)}, "left_wing": {"rotation": me.swing(1.0, -35, 0, 2)},
+            "tail": {"rotation": me.swing(1.0, 10, 0, 1, (10, 0, 0))}, "tail2": {"rotation": me.swing(1.0, 14, 0.8, 1)}}
+    tuck = {"front_right": {"rotation": {"0.0": [60, 0, 0]}}, "front_left": {"rotation": {"0.0": [60, 0, 0]}},
+            "back_right": {"rotation": {"0.0": [60, 0, 0]}}, "back_left": {"rotation": {"0.0": [60, 0, 0]}}}
+    anims = {
+        "idle": {"loop": True, "animation_length": 1.0, "bones": {**flap, **tuck}},
+        "walk": {"loop": True, "animation_length": 1.0, "bones": {**flap, **tuck}},
+        "attack": {"loop": False, "animation_length": 0.8, "bones": {
+            "neck": {"rotation": {"0.0": [-25, 0, 0], "0.3": [-45, 0, 0], "0.6": [5, 0, 0], "0.8": [-25, 0, 0]}},
+            "head": {"rotation": {"0.0": [0, 0, 0], "0.3": [-20, 0, 0], "0.6": [15, 0, 0], "0.8": [0, 0, 0]}}}},
+    }
+    g.write(anims)
+    return g.img
+
+
 def make_all():
     return {
         "moss_wolf": make_moss_wolf(), "thorn_boar": make_thorn_boar(), "dune_scorpion": make_dune_scorpion(),
         "thornling": make_thornling(), "marsh_wisp": make_marsh_wisp(), "mire_grabber": make_mire_grabber(),
         "cliff_harpy": make_cliff_harpy(), "night_bat": make_night_bat(), "dune_burrower": make_dune_burrower(),
+        "hollow_stag": make_hollow_stag(), "cinderwing": make_cinderwing(),
+        "spirit_wolf": make_moss_wolf("spirit_wolf", ("a8d8f0", "90c8e8", "d8f0ff"), ("d8f0ff", "c0e4f8", "ffffff"), "60e0ff",
+                                      ("80b8e0", "d8f0ff"), seed=84),
         "crystal_golem": me.make_troll("crystal_golem", "3a3a44", "2a2a32", "5a5a68", "7a7a88", seed=81, decor="crystals",
                                        belly="4a4a56", eye="a0d8ff"),
     }

@@ -775,6 +775,23 @@ CONCEPT = os.environ.get("KINGDOM_CONCEPT_DIR", "/mnt/project-files/enemies/conc
 
 def paint_boss_skins():
     done = {}
+    # Ilvrae, the Dusk Matriarch: ash-grey skin, long white hair, obsidian crown, violet and black robes.
+    ispec = dict(name="ilvrae", skin="9a9aa4", hair="ececf0", eyes="e02040", long_hair=True, fringe=2,
+                 top="3a2450", trim="b080f0", sleeve="1a1420", legs="3a2450", boots="141018", robe=True, cuffs=True)
+    img = make_skins.paint(ispec)
+    s2 = make_skins.Skin("ilvrae-x")
+    s2.img = img
+    hf = s2.faces(*make_skins.HAT)
+    for name in ("front", "right", "left", "back"):                    # spiked obsidian crown
+        x, y, w, h = hf[name]
+        for i in range(0, w, 2):
+            s2.rect(x + i, y, 1, 2, hexc("1a1420"), 0)
+        s2.rect(x, y + 2, w, 1, hexc("2a1a3a"), 0)
+    x, y, w, h = hf["front"]
+    s2.px(x + 3, y + 2, hexc("b080f0"), 0)
+    s2.px(x + 4, y + 2, hexc("b080f0"), 0)
+    img.save(out("textures", "entity", "enemy", "ilvrae.png"))
+    done["ilvrae"] = img
     # The Crimson Countess: black hair, tiara, red and black ballgown (her mirror copies use the same skin).
     spec = dict(name="countess", skin="ece4e0", hair="141418", eyes="c01818", long_hair=True, fringe=2,
                 top="8a1a22", trim="1a1a1a", sleeve="1a1a1a", legs="8a1a22", boots="101014", robe=True,
@@ -869,8 +886,8 @@ def make_secret_items():
     if os.path.exists(sheet_path):
         sheet = Image.open(sheet_path).convert("RGBA")
         for name, cx in zip(SECRET_ITEMS, SECRET_CENTERS):
-            if name in ("hollowhorn", "veilstep_boots", "wyrmscale_shield"):
-                continue  # their bosses aren't built yet (and the boots and shield need hand-painted icons)
+            if name in ("veilstep_boots", "wyrmscale_shield"):
+                continue  # hand-painted below (the sheet's versions don't key out cleanly)
             x, y, h = cx * 2, 760, 118
             crop = sheet.crop((x - h, y - h, x + h, y + h))
             if name == "tollbreaker_maul":
@@ -905,7 +922,51 @@ def make_secret_items():
     hood.putpixel((x + 1, y + 1), (90, 200, 240, 255))
     hood.putpixel((x + 6, y + 1), (90, 200, 240, 255))
     hood.save(out("textures", "models", "armor", "moonhide_layer_1.png"))
+    # Veilstep boots (Ilvrae): violet-black boots with silver toes, on the legs' lower rows of layer 1.
+    veil = Image.new("RGBA", (64, 32), (0, 0, 0, 0))
+    for box in ((0, 16, 4, 12, 4),):
+        for name, (x, y, w, h) in faces(*box).items():
+            if name in ("top",):
+                continue
+            yy0 = y if name == "bottom" else y + h - 5
+            noise_rect(veil, rnd, x, yy0, w, (h - (yy0 - y)) if name != "bottom" else h, hexc("3a2450"), 0.15)
+            if name not in ("bottom",):
+                for xx in range(x, x + w):
+                    veil.putpixel((xx, yy0), (176, 128, 240, 255))
+    veil.save(out("textures", "models", "armor", "veilstep_layer_1.png"))
+    done["veilstep_boots"] = paint_veilstep_icon()
+    done["wyrmscale_shield"] = paint_wyrmscale_icon()
     return done
+
+
+def paint_veilstep_icon():
+    img = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    for ox in (3, 16):
+        d.rectangle([ox + 2, 6, ox + 9, 22], fill=(58, 36, 80, 255))           # shaft
+        d.rectangle([ox + 2, 20, ox + 13, 26], fill=(58, 36, 80, 255))         # foot
+        d.rectangle([ox + 2, 6, ox + 9, 8], fill=(120, 80, 170, 255))          # cuff
+        d.rectangle([ox + 10, 22, ox + 13, 26], fill=(200, 200, 215, 255))     # silver toe
+        d.point([(ox + 5, 13), (ox + 6, 16), (ox + 4, 18)], fill=(176, 128, 240, 255))
+    outline(img)
+    img.save(out("textures", "item", "veilstep_boots.png"))
+    return img
+
+
+def paint_wyrmscale_icon():
+    img = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.polygon([(5, 4), (27, 4), (27, 16), (16, 29), (5, 16)], fill=(150, 30, 24, 255))
+    rnd = random.Random(7)
+    for yy in range(6, 24, 3):                                                  # scales
+        for xx in range(7 + (yy % 2) * 2, 26, 4):
+            if img.getpixel((xx, yy))[3]:
+                d.arc([xx - 2, yy - 2, xx + 2, yy + 2], 0, 180, fill=(200, 70, 40, 255))
+    d.line([(16, 5), (16, 27)], fill=(240, 140, 40, 255), width=2)              # ember spine
+    d.rectangle([5, 4, 27, 5], fill=(90, 70, 60, 255))
+    outline(img)
+    img.save(out("textures", "item", "wyrmscale_shield.png"))
+    return img
 
 
 def preview(skins, slimes, models, icons, path):

@@ -52,7 +52,12 @@ public final class RareBosses {
 
     /** A boss: where it lives, when it comes out, its hint and its secret item. */
     public record Boss(String id, String name, Supplier<? extends EntityType<? extends Mob>> type,
-                       @Nullable TagKey<Biome> biome, boolean nightOnly, String hint, String item) {}
+                       @Nullable TagKey<Biome> biome, boolean nightOnly, String hint, String item, boolean underground) {
+        public Boss(String id, String name, Supplier<? extends EntityType<? extends Mob>> type,
+                    @Nullable TagKey<Biome> biome, boolean nightOnly, String hint, String item) {
+            this(id, name, type, biome, nightOnly, hint, item, false);
+        }
+    }
 
     public static final List<Boss> BOSSES = List.of(
             new Boss("grimtooth", "Grimtooth, the Toll Troll", ModBosses.GRIMTOOTH, BiomeTags.IS_RIVER, false,
@@ -62,7 +67,13 @@ public final class RareBosses {
             new Boss("crimson_countess", "The Crimson Countess", ModBosses.CRIMSON_COUNTESS, null, true,
                     "A blood moon rises. Candles flicker in a ruined hall to the %s...", "crimson_kiss"),
             new Boss("pale_alpha", "The Pale Alpha", ModBosses.PALE_ALPHA, null, true,
-                    "A great howl rolls in from the %s. The Pale Alpha hunts tonight.", "moonhide_hood"));
+                    "A great howl rolls in from the %s. The Pale Alpha hunts tonight.", "moonhide_hood"),
+            new Boss("hollow_stag", "The Hollow Stag", ModBosses.HOLLOW_STAG, BiomeTags.IS_FOREST, true,
+                    "Fog gathers in the woods to the %s. Something pale walks there tonight.", "hollowhorn"),
+            new Boss("ilvrae", "Ilvrae, the Dusk Matriarch", ModBosses.ILVRAE, null, false,
+                    "Purple light glows deep underground to the %s. The Dusk Matriarch holds court.", "veilstep_boots", true),
+            new Boss("cinderwing", "Cinderwing", ModBosses.CINDERWING, BiomeTags.IS_BADLANDS, false,
+                    "Smoke rises over the badlands to the %s. A young dragon is hunting.", "wyrmscale_shield"));
 
     private RareBosses() {}
 
@@ -146,7 +157,25 @@ public final class RareBosses {
             if (Land.ownerAt(level.getServer(), Level.OVERWORLD, probe) != null) continue;
             level.getChunk(x >> 4, z >> 4); // generate/load it so the boss has ground to stand on
             int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+            if (boss.underground()) {
+                BlockPos cave = caveFloor(level, x, z, y);
+                if (cave == null) continue;
+                return cave;
+            }
             return new BlockPos(x, y, z);
+        }
+        return null;
+    }
+
+    /** A cave floor under this column with three blocks of air above it, or null. */
+    @Nullable
+    static BlockPos caveFloor(ServerLevel level, int x, int z, int surface) {
+        for (int y = Math.min(surface - 12, 40); y > level.getMinBuildHeight() + 5; y--) {
+            BlockPos p = new BlockPos(x, y, z);
+            if (level.getBlockState(p.below()).isSolid() && level.getBlockState(p).isAir()
+                    && level.getBlockState(p.above()).isAir() && level.getBlockState(p.above(2)).isAir()) {
+                return p;
+            }
         }
         return null;
     }

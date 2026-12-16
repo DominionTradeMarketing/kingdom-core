@@ -44,6 +44,10 @@ public final class SecretItems {
 
     public static final DeferredHolder<ArmorMaterial, ArmorMaterial> GELHEART = material("gelheart", 6, Items.SLIME_BALL);
     public static final DeferredHolder<ArmorMaterial, ArmorMaterial> MOONHIDE = material("moonhide", 2, Items.LEATHER);
+    public static final DeferredHolder<ArmorMaterial, ArmorMaterial> VEILSTEP = material("veilstep", 6, Items.PHANTOM_MEMBRANE);
+
+    /** Hollowhorn: one call a minute. */
+    private static final int HORN_COOLDOWN_TICKS = 60 * 20;
 
     /** Gelheart chestplate: one blocked hit every 30 seconds. */
     private static final int GEL_COOLDOWN_TICKS = 30 * 20;
@@ -119,6 +123,46 @@ public final class SecretItems {
         return new ArmorItem(MOONHIDE, ArmorItem.Type.HELMET, props().durability(ArmorItem.Type.HELMET.getDurability(20)));
     }
 
+    public static ArmorItem veilstep() {
+        return new ArmorItem(VEILSTEP, ArmorItem.Type.BOOTS, props().durability(ArmorItem.Type.BOOTS.getDurability(20)));
+    }
+
+    /** The Hollow Stag's horn: a call that gives you and every player near you Speed II and Jump Boost for 20 s. */
+    public static class Hollowhorn extends net.minecraft.world.item.Item {
+        public Hollowhorn() {
+            super(props().stacksTo(1));
+        }
+
+        @Override
+        public net.minecraft.world.InteractionResultHolder<ItemStack> use(net.minecraft.world.level.Level level, Player player,
+                net.minecraft.world.InteractionHand hand) {
+            ItemStack stack = player.getItemInHand(hand);
+            if (!level.isClientSide) {
+                level.playSound(null, player.blockPosition(), SoundEvents.RAID_HORN.value(), player.getSoundSource(), 1.2f, 1.5f);
+                for (Player p : level.getEntitiesOfClass(Player.class, player.getBoundingBox().inflate(16), Player::isAlive)) {
+                    p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 400, 1));
+                    p.addEffect(new MobEffectInstance(MobEffects.JUMP, 400, 0));
+                }
+                ((ServerLevel) level).sendParticles(ParticleTypes.SOUL_FIRE_FLAME, player.getX(), player.getY() + 1.6, player.getZ(),
+                        24, 1.5, 0.5, 1.5, 0.02);
+            }
+            player.getCooldowns().addCooldown(this, HORN_COOLDOWN_TICKS);
+            return net.minecraft.world.InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+        }
+    }
+
+    /** Cinderwing's scale shield: a normal shield, and fire can't touch you while you hold it up. */
+    public static class WyrmscaleShield extends net.minecraft.world.item.ShieldItem {
+        public WyrmscaleShield() {
+            super(props().durability(600));
+        }
+
+        @Override
+        public net.minecraft.network.chat.Component getName(ItemStack stack) {
+            return net.minecraft.network.chat.Component.translatable(getDescriptionId(stack));
+        }
+    }
+
     private static boolean wearing(LivingEntity e, EquipmentSlot slot, Holder<ArmorMaterial> material) {
         return e.getItemBySlot(slot).getItem() instanceof ArmorItem a && a.getMaterial().value() == material.value();
     }
@@ -139,10 +183,22 @@ public final class SecretItems {
         ((ServerLevel) player.level()).sendParticles(ParticleTypes.ITEM_SLIME, player.getX(), player.getY() + 1, player.getZ(), 16, 0.4, 0.5, 0.4, 0.05);
     }
 
-    /** Moonhide hood: night vision and a little speed at night. */
+    /**
+     * Moonhide hood: night vision and a little speed at night. Veilstep boots: crouch to fade from sight.
+     * Wyrmscale shield: fire resistance while blocking.
+     */
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         Player player = event.getEntity();
-        if (player.level().isClientSide || player.tickCount % 40 != 0) return;
+        if (player.level().isClientSide) return;
+        if (player.tickCount % 10 == 0) {
+            if (player.isShiftKeyDown() && wearing(player, EquipmentSlot.FEET, VEILSTEP)) {
+                player.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 30, 0, true, false, true));
+            }
+            if (player.isBlocking() && player.getUseItem().getItem() instanceof WyrmscaleShield) {
+                player.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 30, 0, true, false, true));
+            }
+        }
+        if (player.tickCount % 40 != 0) return;
         if (!wearing(player, EquipmentSlot.HEAD, MOONHIDE) || !player.level().isNight()) return;
         player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 300, 0, true, false, true));
         player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 60, 0, true, false, true));
