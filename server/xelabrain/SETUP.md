@@ -42,8 +42,8 @@ Otherwise, on your Windows PC:
 scp kingdom_core-*.jar funny@192.168.4.129:~/kingdom-core-server/mods/
 ```
 
-`~/kingdom-core-server/mods/` should then hold exactly five jars: `kingdom_core-…`, `twilightforest-…`,
-`regions-unexplored-…`, `lithostitched-…` and `tectonic-…`.
+`~/kingdom-core-server/mods/` should then hold exactly six jars: `kingdom_core-…`, `twilightforest-…`,
+`regions-unexplored-…`, `lithostitched-…`, `tectonic-…` and `geckolib-neoforge-…`.
 
 ## 4. Start, stop, check
 
@@ -78,7 +78,8 @@ sudo ufw allow from 192.168.4.0/24 to any port 25565 proto tcp
 ```
 
 Every player needs the NeoForge 21.1.268 client with kingdom_core, twilightforest,
-regions-unexplored and lithostitched (Regions Unexplored adds new blocks). Tectonic is server only.
+regions-unexplored, lithostitched (Regions Unexplored adds new blocks) and geckolib (animated enemies).
+Tectonic is server only.
 
 ## 6. Keep the laptop awake
 

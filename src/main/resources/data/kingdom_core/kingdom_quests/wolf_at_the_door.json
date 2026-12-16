@@ -1,0 +1,18 @@
+{
+  "name": "Bounty: Wolf at the Door",
+  "giver": "quest_board",
+  "repeatable": true,
+  "cooldown_minutes": 60,
+  "description": "Travellers by day, beasts by night. Hunt down werewolves after dark, when they show their true face.",
+  "objectives": [
+    {
+      "type": "kill",
+      "target": "kingdom_core:werewolf",
+      "count": 2,
+      "text": "Werewolves slain"
+    }
+  ],
+  "rewards": {
+    "coins": 80
+  }
+}
