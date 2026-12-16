@@ -366,6 +366,7 @@ public final class Kingdoms {
         if (level.getBlockState(clan.heart).is(net.minecraft.world.level.block.Blocks.LODESTONE)) {
             level.setBlockAndUpdate(clan.heart, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
         }
+        HeartCrystals.remove(level, clan.heart);
         clan.heart = heart;
         KingdomData.get(server).setDirty();
     }

@@ -218,6 +218,7 @@ public final class Clans {
         if (clan.heart == null || !clan.heartDim.equals(Level.OVERWORLD.location().toString())) return;
         ServerLevel level = server.overworld();
         if (level.getBlockState(clan.heart).is(Blocks.LODESTONE)) level.setBlockAndUpdate(clan.heart, Blocks.AIR.defaultBlockState());
+        com.dominiontrademarketing.kingdomcore.kingdom.HeartCrystals.remove(level, clan.heart);
     }
 
     private static void tell(MinecraftServer server, Clan clan, Component msg) {

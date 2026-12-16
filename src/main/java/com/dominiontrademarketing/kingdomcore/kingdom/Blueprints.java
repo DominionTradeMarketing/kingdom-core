@@ -43,7 +43,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
- * Blueprints: a paper item that carries one module and theme. Holding it shows a ghost box where the module
+ * Blueprints: a scroll item (in its theme's colours) that carries one module and theme. Holding it shows a ghost box where the module
  * would go (green = OK, red = blocked), R turns it, right-click builds it.
  */
 public final class Blueprints {
@@ -62,7 +62,8 @@ public final class Blueprints {
     public record Info(String module, String theme, int move) {}
 
     public static ItemStack make(ModuleDefinition def, ThemeDefinition theme, int moveUid) {
-        ItemStack s = new ItemStack(Items.PAPER);
+        ItemStack s = new ItemStack(KingdomItems.BLUEPRINT.get());
+        s.set(DataComponents.CUSTOM_MODEL_DATA, new net.minecraft.world.item.component.CustomModelData(KingdomItems.look(theme.id())));
         CompoundTag t = new CompoundTag();
         t.putString("module", def.id());
         t.putString("theme", theme.id());
@@ -72,7 +73,6 @@ public final class Blueprints {
         s.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
         String title = (moveUid > 0 ? "Move: " : "Blueprint: ") + def.nameIn(theme.id());
         s.set(DataComponents.CUSTOM_NAME, Component.literal(title).withStyle(st -> st.withItalic(false).withColor(ChatFormatting.GOLD)));
-        s.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
         s.set(DataComponents.MAX_STACK_SIZE, 1);
         List<Component> lore = new ArrayList<>();
         lore.add(Component.literal(theme.name() + " theme").withStyle(st -> st.withItalic(false).withColor(ChatFormatting.AQUA)));
@@ -84,7 +84,8 @@ public final class Blueprints {
 
     @Nullable
     public static Info read(ItemStack stack) {
-        if (stack.isEmpty() || !stack.is(Items.PAPER)) return null;
+        // paper: blueprints handed out before the scroll item existed
+        if (stack.isEmpty() || !(stack.is(KingdomItems.BLUEPRINT.get()) || stack.is(Items.PAPER))) return null;
         CustomData cd = stack.get(DataComponents.CUSTOM_DATA);
         if (cd == null) return null;
         CompoundTag root = cd.copyTag();

@@ -36,6 +36,9 @@ public final class Clan {
     public long bank = 0;
     /** Themes the clan can build in. The first one is free. */
     public final Set<String> themes = new LinkedHashSet<>();
+    /** A raid's war camp still standing: the blocks to put back (kingdom/WarCamps). */
+    @Nullable
+    public CompoundTag camp;
     /** Shared building materials: item id to count. Building costs take from here first. */
     public final Map<String, Integer> stock = new LinkedHashMap<>();
     /** Every module placed in the kingdom. */
@@ -242,6 +245,7 @@ public final class Clan {
         t.putInt("raidsWon", raidsWon);
         t.putInt("raidsLost", raidsLost);
         t.put("chronicles", writeCounts(chronicles));
+        if (camp != null) t.put("warCamp", camp);
         if (heart != null) {
             t.putString("heartDim", heartDim);
             t.put("heart", NbtUtils.writeBlockPos(heart));
@@ -273,6 +277,7 @@ public final class Clan {
         c.raidsWon = t.getInt("raidsWon");
         c.raidsLost = t.getInt("raidsLost");
         readCounts(t.getCompound("chronicles"), c.chronicles);
+        if (t.contains("warCamp")) c.camp = t.getCompound("warCamp");
         if (t.contains("heart")) {
             c.heartDim = t.getString("heartDim");
             c.heart = NbtUtils.readBlockPos(t, "heart").orElse(null);

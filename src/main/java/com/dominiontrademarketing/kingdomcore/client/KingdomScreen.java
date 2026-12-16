@@ -24,6 +24,8 @@ public class KingdomScreen extends Screen implements LayoutCheck {
     private static final String[] TABS = {"build", "buildings", "treasury", "kingdom"};
     private static final String[] TAB_NAMES = {"Build", "Buildings", "Treasury", "Kingdom"};
     private static final int ROW_H = 22;
+    /** Tab icons from the Gemini book page (textures/gui/kingdom/tab/&lt;tab&gt;.png). */
+    private final int[][] tabAt = new int[TABS.length][];
 
     private final JsonObject data;
     private String tab;
@@ -77,14 +79,15 @@ public class KingdomScreen extends Screen implements LayoutCheck {
     protected void init() {
         lines.clear();
         pics.clear();
-        panelW = Math.min(420, width - 12);
-        panelH = Math.min(270, height - 12);
+        panelW = Math.min(420, width - 20);
+        panelH = Math.min(270, height - 16);
         left = (width - panelW) / 2;
         top = (height - panelH) / 2;
         int tx = left + 10;
         for (int i = 0; i < TABS.length; i++) {
             String id = TABS[i];
-            Button b = Button.builder(Component.literal((id.equals(tab) ? "§6" : "") + TAB_NAMES[i]), btn -> {
+            tabAt[i] = new int[] {tx, top + 30};
+            Button b = Button.builder(Component.literal("    " + (id.equals(tab) ? "§6" : "") + TAB_NAMES[i]), btn -> {
                 tab = id;
                 scroll = 0;
                 confirmDemolish = 0;
@@ -356,17 +359,27 @@ public class KingdomScreen extends Screen implements LayoutCheck {
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.renderBackground(g, mouseX, mouseY, partialTick);
-        Panels.panel(g, left, top, panelW, panelH);
+        Panels.book(g, left, top, panelW, panelH);
     }
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
-        g.renderItem(ClientState.icon("minecraft:writable_book"), left + 10, top + 8);
-        g.drawString(font, "Kingdom of " + ClientState.str(data, "clan") + " · " + ClientState.str(data, "tierName"), left + 32, top + 12, 0xFFFFD84A, true);
+        for (int i = 0; i < TABS.length; i++) {
+            if (tabAt[i] == null) continue;
+            ResourceLocation icon = ResourceLocation.fromNamespaceAndPath(com.dominiontrademarketing.kingdomcore.KingdomCore.MODID,
+                    "textures/gui/kingdom/tab/" + TABS[i] + ".png");
+            g.blit(icon, tabAt[i][0] + 4, tabAt[i][1], 0, 0, 16, 16, 16, 16);
+        }
+        g.renderItem(ClientState.icon("kingdom_core:kingdom_heart"), left + 10, top + 8);
+        g.drawString(font, "Kingdom of " + ClientState.str(data, "clan") + " · " + ClientState.str(data, "tierName"), left + 32, top + 12, 0xFF6B2E0A, false);
         String bank = data.get("bank").getAsLong() + " clan coins";
-        g.drawString(font, bank, left + panelW - 10 - font.width(bank), top + 12, 0xFFFFD84A, true);
-        g.fill(left + 10, top + 26, left + panelW - 10, top + 27, 0x80E0B040);
+        g.blit(ResourceLocation.fromNamespaceAndPath(com.dominiontrademarketing.kingdomcore.KingdomCore.MODID, "textures/gui/kingdom/tab/treasury.png"),
+                left + panelW - 28 - font.width(bank), top + 8, 0, 0, 16, 16, 16, 16);
+        g.drawString(font, bank, left + panelW - 10 - font.width(bank), top + 12, 0xFF8A5A0C, false);
+        // a gold flourish under the title
+        g.fill(left + 10, top + 26, left + panelW - 10, top + 27, 0xFFC9A04A);
+        g.fill(left + panelW / 2 - 20, top + 25, left + panelW / 2 + 20, top + 28, 0xFFC9A04A);
         for (Pic p : pics) g.blit(p.texture(), p.x(), p.y(), 0, 0, 18, 18, 18, 18);
         Line hovered = null;
         for (Line l : lines) {
@@ -382,7 +395,7 @@ public class KingdomScreen extends Screen implements LayoutCheck {
             String shown = l.text();
             boolean cut = font.width(shown) > room;
             if (cut) shown = font.plainSubstrByWidth(shown, Math.max(0, room - font.width("..."))) + "...";
-            g.drawString(font, shown, l.x(), l.y(), l.color(), true);
+            g.drawString(font, Panels.inkCodes(shown), l.x(), l.y(), Panels.ink(l.color()), false);
             boolean over = mouseX >= l.x() && mouseX < l.x() + Math.max(room, 40) && mouseY >= l.y() - 1 && mouseY < l.y() + 9;
             if (over && !l.tip().isEmpty()) hovered = l;
             else if (over && cut) hovered = new Line(l.x(), l.y(), l.text(), l.color(), l.text(), l.icon());
@@ -392,7 +405,7 @@ public class KingdomScreen extends Screen implements LayoutCheck {
             for (String part : hovered.tip().split("\n")) tip.add(Component.literal(part));
             g.renderTooltip(font, tip, Optional.empty(), mouseX, mouseY);
         }
-        g.drawString(font, "Scroll for more  ·  " + KingdomPreview.bookKeyName() + " opens this book", left + 10, top + panelH - 18, 0xFF707070, true);
+        g.drawString(font, "Scroll for more  ·  " + KingdomPreview.bookKeyName() + " opens this book", left + 10, top + panelH - 18, Panels.ink(0xFF707070), false);
     }
 
     @Override

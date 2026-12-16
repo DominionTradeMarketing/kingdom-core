@@ -142,6 +142,10 @@ public class KingdomCore {
         bus.addListener(com.dominiontrademarketing.kingdomcore.kingdom.ClanNpcs::onInteract);
         bus.addListener(com.dominiontrademarketing.kingdomcore.kingdom.ClanNpcs::onEntityJoin);
         bus.addListener(com.dominiontrademarketing.kingdomcore.kingdom.Raids::onEntityJoin);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.kingdom.HeartCrystals::onEntityJoin);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.kingdom.WarCamps::onBreak);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.kingdom.WarCamps::onExplode);
+        bus.addListener(EventPriority.HIGH, com.dominiontrademarketing.kingdomcore.kingdom.WarCamps::onRightClick);
         bus.addListener(KingdomCore::onLogout);
         bus.addListener(KingdomCore::onServerTick);
         bus.addListener(KingdomCore::onServerStopped);
@@ -166,6 +170,8 @@ public class KingdomCore {
         Production.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.kingdom.ClanNpcs.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.kingdom.Raids.tick(event.getServer());
+        com.dominiontrademarketing.kingdomcore.kingdom.HeartCrystals.tick(event.getServer());
+        com.dominiontrademarketing.kingdomcore.kingdom.WarCamps.tick(event.getServer());
         Land.tick(event.getServer());
         ClientSync.tick(event.getServer());
         EnemySpawns.tick(event.getServer());
