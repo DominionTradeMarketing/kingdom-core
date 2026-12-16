@@ -1,0 +1,24 @@
+{
+  "name": "Blacksmith: Coal Shortage",
+  "giver": "quest_board",
+  "repeatable": true,
+  "cooldown_minutes": 30,
+  "description": "The forge is running cold. Bring coal, and raw iron while you're at it.",
+  "objectives": [
+    {
+      "type": "deliver",
+      "target": "minecraft:coal",
+      "text": "Coal",
+      "count": 24
+    },
+    {
+      "type": "deliver",
+      "target": "minecraft:raw_iron",
+      "text": "Raw iron",
+      "count": 8
+    }
+  ],
+  "rewards": {
+    "coins": 45
+  }
+}

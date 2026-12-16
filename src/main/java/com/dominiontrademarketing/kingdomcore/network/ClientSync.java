@@ -215,21 +215,13 @@ public final class ClientSync {
                 q.addProperty("rewardCompanion", c != null ? c.name() : quest.rewardCompanion());
             }
             if (status == QuestDefinition.Status.COOLDOWN) q.addProperty("readyAt", r.questReadyAt.getOrDefault(quest.id(), 0L));
-            if (status == QuestDefinition.Status.LOCKED) {
-                DungeonDefinition boss = Definitions.dungeon(quest.requiresBoss());
-                q.addProperty("requires", boss != null ? boss.name() : quest.requiresBoss());
-            }
+            if (status == QuestDefinition.Status.LOCKED) q.addProperty("locked", QuestManager.lockedReason(quest));
             boolean done = counts != null;
             JsonArray objs = new JsonArray();
             for (int i = 0; i < quest.objectives().size(); i++) {
                 QuestDefinition.Objective ob = quest.objectives().get(i);
                 int have = 0;
-                if (counts != null) {
-                    have = ob.type() == QuestDefinition.ObjectiveType.KILL
-                            ? (i < counts.length ? counts[i] : 0)
-                            : QuestManager.countItem(player, ob.target());
-                }
-                have = Math.min(have, ob.count());
+                if (counts != null) have = QuestManager.have(player, ob, i < counts.length ? counts[i] : 0);
                 if (have < ob.count()) done = false;
                 JsonObject j = new JsonObject();
                 j.addProperty("text", ob.text());
@@ -268,8 +260,7 @@ public final class ClientSync {
             boolean ready = true;
             for (int i = 0; i < quest.objectives().size(); i++) {
                 QuestDefinition.Objective ob = quest.objectives().get(i);
-                int have = ob.type() == QuestDefinition.ObjectiveType.KILL
-                        ? (i < e.getValue().length ? e.getValue()[i] : 0) : QuestManager.countItem(player, ob.target());
+                int have = QuestManager.have(player, ob, i < e.getValue().length ? e.getValue()[i] : 0);
                 if (have < ob.count()) ready = false;
             }
             if (ready) {

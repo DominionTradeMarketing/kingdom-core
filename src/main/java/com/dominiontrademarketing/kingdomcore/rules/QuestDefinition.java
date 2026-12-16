@@ -16,6 +16,7 @@ public record QuestDefinition(
         String giver,
         String description,
         String requiresBoss,
+        String requiresQuest,
         List<Objective> objectives,
         String rewardCompanion,
         int rewardCoins,
@@ -31,13 +32,17 @@ public record QuestDefinition(
     public Status status(boolean active, java.util.Set<String> completed, java.util.Set<String> bossClears, long readyAt, long now) {
         if (active) return Status.ACTIVE;
         if (!requiresBoss.isEmpty() && !bossClears.contains(requiresBoss)) return Status.LOCKED;
+        if (!requiresQuest.isEmpty() && !completed.contains(requiresQuest)) return Status.LOCKED;
         if (repeatable) return now < readyAt ? Status.COOLDOWN : Status.AVAILABLE;
         return completed.contains(id) ? Status.DONE : Status.AVAILABLE;
     }
 
-    public enum ObjectiveType { KILL, DELIVER }
+    public enum ObjectiveType { KILL, DELIVER, BOSS }
 
-    /** KILL: defeat {@code count} of entity {@code target}. DELIVER: hand in {@code count} of item {@code target}. */
+    /**
+     * KILL: defeat {@code count} of entity {@code target}. DELIVER: hand in {@code count} of item {@code target}.
+     * BOSS: clear the boss dungeon {@code target} (like "naga"), alone or with friends; count is always 1.
+     */
     public record Objective(ObjectiveType type, String target, int count, String text) {}
 
     public static QuestDefinition fromJson(String id, JsonObject json) {
@@ -47,7 +52,7 @@ public record QuestDefinition(
             for (JsonElement element : array) {
                 JsonObject o = element.getAsJsonObject();
                 ObjectiveType type = ObjectiveType.valueOf(o.get("type").getAsString().toUpperCase(java.util.Locale.ROOT));
-                int count = o.has("count") ? o.get("count").getAsInt() : 1;
+                int count = type == ObjectiveType.BOSS ? 1 : o.has("count") ? o.get("count").getAsInt() : 1;
                 if (count < 1) throw new IllegalArgumentException("Quest " + id + ": count must be at least 1");
                 objectives.add(new Objective(type, o.get("target").getAsString(), count, string(o, "text", "")));
             }
@@ -59,6 +64,7 @@ public record QuestDefinition(
                 string(json, "giver", ""),
                 string(json, "description", ""),
                 string(json, "requires_boss", ""),
+                string(json, "requires_quest", ""),
                 List.copyOf(objectives),
                 string(rewards, "companion", ""),
                 rewards.has("coins") ? Math.max(0, rewards.get("coins").getAsInt()) : 0,

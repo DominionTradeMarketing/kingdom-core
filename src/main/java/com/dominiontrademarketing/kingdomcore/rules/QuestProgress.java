@@ -55,9 +55,19 @@ public final class QuestProgress {
      * @return true if every objective is met and the quest can be turned in
      */
     public boolean canTurnIn(QuestDefinition quest, ToIntFunction<String> itemsHeld) {
+        return canTurnIn(quest, itemsHeld, boss -> false);
+    }
+
+    /**
+     * @param itemsHeld how many of an item id the player carries
+     * @param bossCleared whether the player has cleared a boss dungeon id
+     * @return true if every objective is met and the quest can be turned in
+     */
+    public boolean canTurnIn(QuestDefinition quest, ToIntFunction<String> itemsHeld, java.util.function.Predicate<String> bossCleared) {
         if (!killsDone(quest)) return false;
         for (QuestDefinition.Objective o : quest.objectives()) {
             if (o.type() == QuestDefinition.ObjectiveType.DELIVER && itemsHeld.applyAsInt(o.target()) < o.count()) return false;
+            if (o.type() == QuestDefinition.ObjectiveType.BOSS && !bossCleared.test(o.target())) return false;
         }
         return true;
     }
