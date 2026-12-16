@@ -64,11 +64,36 @@ public final class Skills {
         int cost = Definitions.economy().classCost(r.classId, def.id());
         if (!Coins.spend(player, cost)) return Chat.error("Switching costs " + cost + " coins. You have " + r.coins + ".");
         r.classId = def.id();
+        boolean kit = giveStarterKit(player, r, def);
         data.setDirty();
         COOLDOWNS.remove(player.getUUID());
         Passives.refresh(player);
         player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.8f, 1.2f);
-        return Component.literal("You are now " + (def.name().matches("(?i)^[aeiou].*") ? "an " : "a ") + def.name() + "." + (cost > 0 ? " (-" + cost + " coins)" : "")).withStyle(ChatFormatting.GOLD);
+        return Component.literal("You are now " + (def.name().matches("(?i)^[aeiou].*") ? "an " : "a ") + def.name() + "." + (cost > 0 ? " (-" + cost + " coins)" : "")
+                + (kit ? " Your starter weapon is in your bag." : "")).withStyle(ChatFormatting.GOLD);
+    }
+
+    /** Players who picked a class before starter kits existed get theirs on their next login. */
+    public static void onLogin(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        PlayerRecord r = record(player);
+        ClassDefinition def = Definitions.classes().get(r.classId);
+        if (def != null && giveStarterKit(player, r, def)) {
+            KingdomData.get(player.server).setDirty();
+            player.sendSystemMessage(Component.literal("Your " + def.name() + " starter weapon is in your bag.").withStyle(ChatFormatting.GOLD));
+        }
+    }
+
+    /** Hands out the class's starter kit once per class; a full bag drops the rest at the player's feet. */
+    public static boolean giveStarterKit(ServerPlayer player, PlayerRecord r, ClassDefinition def) {
+        if (def.starterKit().isEmpty() || !r.starterKits.add(def.id())) return false;
+        def.starterKit().forEach((id, count) -> {
+            net.minecraft.resources.ResourceLocation rl = net.minecraft.resources.ResourceLocation.tryParse(id);
+            if (rl == null || !net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(rl)) return;
+            net.minecraft.world.item.ItemStack stack = new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(rl), count);
+            if (!player.getInventory().add(stack)) player.drop(stack, false);
+        });
+        return true;
     }
 
     public static Component buy(ServerPlayer player, String skillId) {

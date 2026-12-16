@@ -17,7 +17,14 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
  * Sent when a player presses a Kingdom Core key. Actions 0 to 3 are ability slots; 4 calls or dismisses the companion; 5 turns a held blueprint.
  * The server does all the checks, so a modified client can't skip cooldowns.
  */
-public record KingdomActionPayload(int action) implements CustomPacketPayload {
+public record KingdomActionPayload(int action, int input) implements CustomPacketPayload {
+    /** Movement keys held when the key was pressed: bit 0 forward, 1 back, 2 left, 3 right. Used by dodges such as Roll. */
+    public static final int FORWARD = 1, BACK = 2, LEFT = 4, RIGHT = 8;
+
+    public KingdomActionPayload(int action) {
+        this(action, 0);
+    }
+
     public static final int COMPANION = 4;
     /** Turns the held blueprint a quarter. */
     public static final int ROTATE = 5;
@@ -25,8 +32,10 @@ public record KingdomActionPayload(int action) implements CustomPacketPayload {
     public static final int CURSE = 6;
 
     public static final Type<KingdomActionPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "action"));
-    public static final StreamCodec<ByteBuf, KingdomActionPayload> STREAM_CODEC =
-            ByteBufCodecs.VAR_INT.map(KingdomActionPayload::new, KingdomActionPayload::action);
+    public static final StreamCodec<ByteBuf, KingdomActionPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT, KingdomActionPayload::action,
+            ByteBufCodecs.VAR_INT, KingdomActionPayload::input,
+            KingdomActionPayload::new);
 
     @Override
     public Type<? extends CustomPacketPayload> type() {
@@ -41,6 +50,7 @@ public record KingdomActionPayload(int action) implements CustomPacketPayload {
         context.enqueueWork(() -> {
             if (!(context.player() instanceof ServerPlayer player)) return;
             if (payload.action() >= 0 && payload.action() < COMPANION) {
+                com.dominiontrademarketing.kingdomcore.skills.Abilities.setMoveInput(player, payload.input());
                 Skills.useSlot(player, payload.action());
             } else if (payload.action() == COMPANION) {
                 player.sendSystemMessage(CompanionManager.toggle(player));

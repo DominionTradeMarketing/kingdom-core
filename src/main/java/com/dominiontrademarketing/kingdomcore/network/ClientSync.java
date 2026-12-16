@@ -240,6 +240,15 @@ public final class ClientSync {
         o.add("quests", quests);
         o.add("goal", goal(player, r, data));
         o.add("party", PartyManager.hud(player));
+        com.dominiontrademarketing.kingdomcore.data.Clan clan = data.clanOf(player.getUUID());
+        if (clan != null) {
+            JsonObject c = new JsonObject();
+            c.addProperty("name", clan.name);
+            c.addProperty("tier", com.dominiontrademarketing.kingdomcore.rules.KingdomTiers.name(clan.tier));
+            c.addProperty("members", clan.members.size());
+            c.addProperty("king", player.getUUID().equals(clan.king));
+            o.add("clan", c);
+        }
         return o;
     }
 

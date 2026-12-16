@@ -3,6 +3,7 @@
   "role": "Ranged",
   "icon": "minecraft:bow",
   "order": 3,
+  "starter_kit": {"kingdom_core:fletcher_shortbow": 1, "minecraft:arrow": 32},
   "skills": [
     {
       "id": "triple_shot",

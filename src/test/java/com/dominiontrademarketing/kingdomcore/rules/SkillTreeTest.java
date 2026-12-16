@@ -67,4 +67,14 @@ class SkillTreeTest {
         SkillTree.autoEquip(slots, w.skill("toughness"));
         assertArrayEquals(new String[] {"charge", "cleave", "", ""}, slots);
     }
+
+    @org.junit.jupiter.api.Test
+    void everyClassHasAStarterKit() throws java.io.IOException {
+        for (String cls : new String[] {"warrior", "assassin", "archer", "bastion", "mage"}) {
+            String json = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/resources/data/kingdom_core/kingdom_classes/" + cls + ".json"));
+            ClassDefinition def = ClassDefinition.fromJson(cls, JsonParser.parseString(json).getAsJsonObject());
+            org.junit.jupiter.api.Assertions.assertFalse(def.starterKit().isEmpty(), cls + " has no starter kit");
+            def.starterKit().forEach((id, n) -> org.junit.jupiter.api.Assertions.assertTrue(id.contains(":") && n > 0, cls + ": " + id));
+        }
+    }
 }

@@ -69,7 +69,7 @@ public final class KingdomPayloads {
     }
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("3");
+        PayloadRegistrar registrar = event.registrar("4");
         KingdomActionPayload.register(registrar);
         // The client classes are only touched when a packet arrives, which only happens on a client.
         registrar.playToClient(Sync.TYPE, Sync.STREAM_CODEC, (payload, context) -> context.enqueueWork(() -> {

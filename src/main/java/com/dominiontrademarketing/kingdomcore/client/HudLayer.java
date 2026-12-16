@@ -116,6 +116,20 @@ public final class HudLayer {
         });
         cy[0] += 11;
 
+        // Clan, if any.
+        JsonObject state = ClientState.get();
+        if (state.has("clan")) {
+            JsonObject clan = state.getAsJsonObject("clan");
+            String left = (ClientState.bool(clan, "king") ? "♛ " : "⚑ ") + ClientState.str(clan, "name");
+            String tier = ClientState.str(clan, "tier");
+            int clanY = cy[0];
+            draw.add(() -> {
+                g.drawString(font, font.plainSubstrByWidth(left, inner - font.width(tier) - 6), x + 4, clanY, 0xFFE0B0FF, true);
+                g.drawString(font, tier, x + TRACKER_WIDTH - 4 - font.width(tier), clanY, 0xFF909090, true);
+            });
+            cy[0] += 11;
+        }
+
         // Next step: arrow, text, distance.
         JsonObject goal = ClientState.goal();
         if (goal != null) {

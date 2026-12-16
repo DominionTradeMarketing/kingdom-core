@@ -3,6 +3,7 @@
   "role": "Melee damage",
   "icon": "minecraft:iron_sword",
   "order": 1,
+  "starter_kit": {"kingdom_core:levy_longsword": 1},
   "skills": [
     {
       "id": "charge",

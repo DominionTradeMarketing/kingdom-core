@@ -36,6 +36,8 @@ public final class PlayerRecord {
     /** Active quests: quest id to per-objective counts. */
     public final Map<String, int[]> activeQuests = new LinkedHashMap<>();
     public final Set<String> completedQuests = new LinkedHashSet<>();
+    /** Classes whose starter kit this player already got, so switching back doesn't hand out another. */
+    public final Set<String> starterKits = new LinkedHashSet<>();
     /** Repeatable quest id to the game tick it can be taken again. */
     public final Map<String, Long> questReadyAt = new LinkedHashMap<>();
     /** True once the welcome guide has been shown. */
@@ -111,6 +113,7 @@ public final class PlayerRecord {
         activeQuests.forEach((id, counts) -> quests.putIntArray(id, counts));
         t.put("activeQuests", quests);
         t.put("completedQuests", strings(completedQuests));
+        t.put("starterKits", strings(starterKits));
         if (returnPoint != null) t.put("return", returnPoint.save());
         t.putBoolean("guideSeen", guideSeen);
         t.putBoolean("mapShared", mapShared);
@@ -145,6 +148,7 @@ public final class PlayerRecord {
         CompoundTag quests = t.getCompound("activeQuests");
         for (String id : quests.getAllKeys()) r.activeQuests.put(id, quests.getIntArray(id));
         readStrings(t.getList("completedQuests", Tag.TAG_STRING), r.completedQuests);
+        readStrings(t.getList("starterKits", Tag.TAG_STRING), r.starterKits);
         if (t.contains("return", Tag.TAG_COMPOUND)) r.returnPoint = ReturnPoint.load(t.getCompound("return"));
         r.guideSeen = t.getBoolean("guideSeen");
         r.mapShared = t.getBoolean("mapShared");
