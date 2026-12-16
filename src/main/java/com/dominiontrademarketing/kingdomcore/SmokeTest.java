@@ -124,9 +124,9 @@ public final class SmokeTest {
                 }
             }
         }
-        boolean ok = blocks > 12_000 && seen.getOrDefault("stone_bricks", 0) > 300 && seen.containsKey("spruce_stairs");
+        boolean ok = blocks > 12_000 && seen.getOrDefault("deepslate_bricks", 0) > 300 && seen.containsKey("dark_oak_stairs");
         return (ok ? "OK" : "FAIL") + " tiles=" + meta.tiles().size() + " npcs=" + meta.npcs().keySet() + " gateBlocks=" + blocks
-                + " stone_bricks=" + seen.getOrDefault("stone_bricks", 0) + " kinds=" + seen.size();
+                + " deepslate_bricks=" + seen.getOrDefault("deepslate_bricks", 0) + " kinds=" + seen.size();
     }
 
     private static void check(List<String> failures, String name, boolean ok) {

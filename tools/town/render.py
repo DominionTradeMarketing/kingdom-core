@@ -13,6 +13,11 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 COLORS = [
+    ("blackstone", (42, 36, 44)), ("tuff", (108, 108, 98)), ("packed_mud", (142, 106, 80)),
+    ("light_gray_terracotta", (135, 107, 98)), ("gray_terracotta", (57, 42, 36)), ("podzol", (92, 64, 30)),
+    ("gray_stained_glass", (80, 80, 85)), ("black_", (25, 25, 30)), ("gray_wool", (62, 68, 71)),
+    ("brown_wool", (114, 72, 40)), ("wither_rose", (30, 30, 20)), ("red_tulip", (190, 40, 40)),
+    ("soul", (90, 210, 220)), ("brown_mushroom", (150, 110, 80)),
     # (substring, rgb) - first match wins
     ("water", (52, 98, 196)), ("lava", (230, 110, 20)),
     ("grass_block", (98, 150, 62)), ("short_grass", (90, 145, 55)), ("fern", (80, 130, 50)),
@@ -89,7 +94,7 @@ def topdown(W, cols, t=4):
     return img
 
 
-def front_view(W, cols, x0=0, z0=0, x1=None, z1=None, t=6, ky=0.85, kz=0.55, bg=(178, 205, 235)):
+def front_view(W, cols, x0=0, z0=0, x1=None, z1=None, t=6, ky=0.85, kz=0.55, bg=(120, 130, 150)):
     """Oblique view from the south: tops and south faces, back to front."""
     X, H, Z = W.shape
     x1 = X if x1 is None else x1

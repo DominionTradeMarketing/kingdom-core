@@ -1446,8 +1446,69 @@ def build():
         farm(x, z, w, d)
     n = place_houses()
     decorate()
+    dark_theme()
     connect_shapes()
     return n
+
+
+# ---------------------------------------------------------------- dark theme
+
+# Swaps the bright stone/plaster/blue-and-gold look for a darker one without
+# touching the layout: deepslate and blackstone, dark oak, muted plaster,
+# crimson and black banners, some cold soul-fire light.
+DARK = {
+    "stone_bricks": "deepslate_bricks", "mossy_stone_bricks": "cracked_deepslate_bricks",
+    "cracked_stone_bricks": "cracked_deepslate_bricks", "chiseled_stone_bricks": "chiseled_deepslate",
+    "stone_brick_stairs": "deepslate_brick_stairs", "stone_brick_slab": "deepslate_brick_slab",
+    "stone_brick_wall": "deepslate_brick_wall",
+    "cobblestone": "cobbled_deepslate", "mossy_cobblestone": "cobbled_deepslate",
+    "andesite": "tuff", "polished_andesite": "polished_deepslate", "stone": "deepslate",
+    "calcite": "light_gray_terracotta", "white_terracotta": "gray_terracotta", "mushroom_stem": "packed_mud",
+    "spruce_planks": "dark_oak_planks", "spruce_stairs": "dark_oak_stairs", "spruce_slab": "dark_oak_slab",
+    "spruce_fence": "dark_oak_fence", "spruce_pressure_plate": "dark_oak_pressure_plate",
+    "oak_fence": "dark_oak_fence", "oak_fence_gate": "dark_oak_fence_gate",
+    "glass_pane": "gray_stained_glass_pane",
+    "blue_wall_banner": "red_wall_banner", "yellow_wall_banner": "black_wall_banner",
+    "blue_carpet": "red_carpet", "blue_wool": "red_wool", "yellow_wool": "black_wool",
+    "white_wool": "gray_wool", "lime_wool": "brown_wool", "green_wool": "black_wool", "orange_wool": "brown_wool",
+    "light_blue_wool": "gray_wool", "purple_wool": "black_wool",
+    "gold_block": "blackstone", "quartz_stairs": "polished_blackstone_stairs",
+    "birch_log": "dark_oak_log", "birch_leaves": "dark_oak_leaves", "oak_log": "dark_oak_log",
+    "oak_leaves": "dark_oak_leaves", "cornflower": "wither_rose", "poppy": "red_tulip",
+    "dandelion": "brown_mushroom", "oxeye_daisy": "short_grass", "allium": "short_grass",
+}
+SOUL = {"lantern": "soul_lantern", "torch": "soul_torch", "wall_torch": "soul_wall_torch", "campfire": "soul_campfire"}
+
+
+def dark_theme():
+    for i, st in enumerate(PALETTE):
+        name, br, props = st.partition("[")
+        base = name.replace("minecraft:", "")
+        new = DARK.get(base, base)
+        PALETTE[i] = "minecraft:" + new + br + props
+    _IDS.clear()
+    for i, st in enumerate(PALETTE):
+        _IDS.setdefault(st, i)
+    # about a third of the lights burn with cold soul fire
+    soul_ids = {}
+    for i, st in enumerate(list(PALETTE)):
+        name, br, props = st.partition("[")
+        base = name.replace("minecraft:", "")
+        if base in SOUL:
+            soul_ids[i] = bid("minecraft:" + SOUL[base] + br + props)
+    for i, j in soul_ids.items():
+        pos = np.argwhere(W == i)
+        for x, y, z in pos:
+            if (x * 31 + z * 17 + y) % 3 == 0:
+                W[x, y, z] = j
+    # darker ground: patches of podzol and coarse dirt on the grass
+    grass = bid("minecraft:grass_block")
+    for x, y, z in np.argwhere(W == grass):
+        n = math.sin(x * 0.11) + math.cos(z * 0.13) + math.sin((x + z) * 0.05)
+        if n > 1.2 and rng.random() < 0.7:
+            W[x, y, z] = bid("minecraft:podzol")
+        elif rng.random() < 0.06:
+            W[x, y, z] = bid("minecraft:coarse_dirt")
 
 
 # ---------------------------------------------------------------- connections
