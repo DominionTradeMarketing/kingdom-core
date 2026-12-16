@@ -107,22 +107,20 @@ public final class TownNpcs {
 
     private static void alchemist(ServerPlayer player) {
         ClientSync.Dialog d = new ClientSync.Dialog(NpcManager.Role.ALCHEMIST.title(), "minecraft:brewing_stand");
-        d.line(greeting(NpcManager.Role.ALCHEMIST, player));
-        d.line("");
+        d.subtitle("Potions, cures and curse-breaking");
+        d.greet(greeting(NpcManager.Role.ALCHEMIST, player));
         int bad = harmful(player).size();
         int cost = Definitions.town().cleanseCost();
-        if (bad > 0) {
-            d.line("You have §c" + bad + "§r bad effect" + (bad == 1 ? "" : "s") + " on you.");
-            d.button("Cleanse me (" + cost + " coins)", "kingdom town cleanse", "Removes poison, weakness, slowness and every other bad effect");
-        } else {
-            d.line("§7You have no bad effects right now. Come back if you're poisoned, slowed or cursed.");
-        }
         String curse = com.dominiontrademarketing.kingdomcore.curse.Curses.curseOf(player);
+        String curseName = curse.isEmpty() ? "" : com.dominiontrademarketing.kingdomcore.curse.Curses.title(curse);
+        d.chip(bad > 0 ? bad + " bad effect" + (bad == 1 ? "" : "s") : "No bad effects", bad > 0 ? "bad" : "good");
+        if (!curse.isEmpty()) d.chip(curseName, "bad");
+        if (Definitions.shops().containsKey("alchemist")) d.action("minecraft:potion", "Buy potions", "Browse the potion shelf", "kingdom shop open alchemist");
+        if (bad > 0) d.action("minecraft:milk_bucket", "Cleanse me", cost + " coins · removes every bad effect", "kingdom town cleanse");
+        else d.locked("minecraft:milk_bucket", "Cleanse me", "You have no bad effects");
         if (!curse.isEmpty()) {
-            d.line("§4You carry the " + com.dominiontrademarketing.kingdomcore.curse.Curses.title(curse).toLowerCase() + " curse.§r I can brew the cure.");
-            d.button("Lift my curse (" + com.dominiontrademarketing.kingdomcore.curse.Curses.CURE_COST + " coins)", "kingdom town curecurse", "Ends the " + com.dominiontrademarketing.kingdomcore.curse.Curses.title(curse).toLowerCase() + " curse for good (you can catch it again)");
+            d.action("minecraft:golden_apple", "Lift my curse", com.dominiontrademarketing.kingdomcore.curse.Curses.CURE_COST + " coins · ends the " + curseName.toLowerCase() + " curse", "kingdom town curecurse");
         }
-        if (Definitions.shops().containsKey("alchemist")) d.button("Buy potions", "kingdom shop open alchemist", "See the potion shelf");
         d.close("Goodbye");
         ClientSync.openDialog(player, d);
     }
@@ -168,28 +166,22 @@ public final class TownNpcs {
 
     private static void blacksmith(ServerPlayer player) {
         ClientSync.Dialog d = new ClientSync.Dialog(NpcManager.Role.BLACKSMITH.title(), "minecraft:anvil");
-        d.line(greeting(NpcManager.Role.BLACKSMITH, player));
-        d.line("");
-        TownSettings t = Definitions.town();
+        d.subtitle("Repairs and class gear");
+        d.greet(greeting(NpcManager.Role.BLACKSMITH, player));
         ItemStack held = player.getMainHandItem();
         int heldCost = cost(held);
         int armor = armorCost(player);
-        if (heldCost > 0) {
-            d.button("Repair " + held.getHoverName().getString() + " (" + heldCost + " coins)", "kingdom town repair hand", "Fully repairs the item in your main hand");
-        } else {
-            d.line("§7Hold a damaged weapon or tool to repair it.");
-        }
-        if (armor > 0) {
-            d.button("Repair worn armor (" + armor + " coins)", "kingdom town repair armor", "Fully repairs every armor piece you're wearing");
-        } else {
-            d.line("§7Your armor is in good shape.");
-        }
-        d.line("");
         if (Definitions.shops().containsKey("blacksmith")) {
-            d.button("Buy gear", "kingdom shop open blacksmith", "Class weapons and armor sets for coins");
+            d.action("minecraft:iron_sword", "Buy gear", "Class weapons and armor sets", "kingdom shop open blacksmith");
         }
-        d.line("§7Price: " + t.repairBase() + " coins + " + t.repairPerPercent() + " per % of damage, x"
-                + t.enchantedRepairX() + " for enchanted items.");
+        if (heldCost > 0) {
+            d.action(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(held.getItem()).toString(),
+                    "Repair " + held.getHoverName().getString(), heldCost + " coins · the item in your hand", "kingdom town repair hand");
+        } else {
+            d.locked("minecraft:iron_pickaxe", "Repair held item", "Hold a damaged weapon or tool");
+        }
+        if (armor > 0) d.action("minecraft:iron_chestplate", "Repair worn armor", armor + " coins · every piece you wear", "kingdom town repair armor");
+        else d.locked("minecraft:iron_chestplate", "Repair worn armor", "Your armor is in good shape");
         d.close("Goodbye");
         ClientSync.openDialog(player, d);
     }
@@ -217,8 +209,8 @@ public final class TownNpcs {
         ClientSync.Dialog d = new ClientSync.Dialog(NpcManager.Role.KING.title(), "minecraft:golden_helmet");
         Set<String> claimed = TownRecords.get(player.server).bounties(player.getUUID());
         PlayerRecord r = KingdomData.get(player.server).player(player.getUUID());
-        d.line(greeting(NpcManager.Role.KING, player));
-        d.line("");
+        d.subtitle("Royal bounties for slain bosses");
+        d.greet(greeting(NpcManager.Role.KING, player));
         int unclaimed = 0;
         int beaten = 0;
         for (BestiaryEntry e : Definitions.bestiary().values()) {
@@ -227,16 +219,16 @@ public final class TownNpcs {
             if (done) beaten++;
             if (done && !claimed.contains(e.id())) {
                 unclaimed++;
-                d.button("Claim bounty: " + e.name() + " (" + e.kingBounty() + " coins)", "kingdom town bounty " + e.id(), "A one-time royal reward");
+                d.action("minecraft:gold_ingot", "Claim bounty: " + e.name(), e.kingBounty() + " coins · one-time royal reward", "kingdom town bounty " + e.id());
             }
         }
-        d.line("Bosses you've beaten: §e" + beaten + "§r of " + Definitions.bestiary().size() + ".");
+        d.chip("Bosses beaten: " + beaten + " / " + Definitions.bestiary().size(), beaten > 0 ? "good" : "info");
         if (unclaimed == 0) {
             BestiaryEntry next = nextBoss(player);
-            d.line(next == null ? "\"You've done all I could ask. The realm is in your debt.\""
-                    : "\"Bring me news of the " + next.name() + "'s defeat and you'll be paid " + next.kingBounty() + " coins.\"");
+            if (next == null) d.chip("All bounties claimed", "good");
+            else d.locked("minecraft:gold_ingot", "Next bounty: " + next.name(), "Slay it for " + next.kingBounty() + " coins");
         }
-        d.button("Open the bestiary", "kingdom bestiary", "Every boss in the realm");
+        d.action("minecraft:writable_book", "Open the bestiary", "Every boss: where, how to fight, drops", "kingdom bestiary");
         d.close("Bow and leave");
         ClientSync.openDialog(player, d);
     }
@@ -267,8 +259,10 @@ public final class TownNpcs {
 
     private static void scout(ServerPlayer player) {
         ClientSync.Dialog d = new ClientSync.Dialog(NpcManager.Role.DUNGEON_SCOUT.title(), "minecraft:compass");
-        d.line(greeting(NpcManager.Role.DUNGEON_SCOUT, player));
-        d.line("");
+        d.subtitle("Boss gates and the way there");
+        d.greet(greeting(NpcManager.Role.DUNGEON_SCOUT, player));
+        d.action("minecraft:writable_book", "Open the bestiary", "Every boss: where, how to fight, drops", "kingdom bestiary");
+        d.section("Boss gates");
         KingdomData data = KingdomData.get(player.server);
         boolean any = false;
         for (BestiaryEntry e : Definitions.bestiary().values()) {
@@ -276,17 +270,18 @@ public final class TownNpcs {
             if (status == Bestiary.Status.COMING) continue;
             any = true;
             DungeonDefinition dungeon = Definitions.dungeon(e.dungeon());
-            String extra = status == Bestiary.Status.LOCKED ? " §7(beat the " + Bestiary.requiresText(dungeon.requires()) + " first)" : "";
             var gate = data.gates().get(dungeon.id());
-            String away = gate == null ? "" : com.dominiontrademarketing.kingdomcore.dungeon.BossGates.describe(player.server, gate);
-            d.line("• " + e.name() + ": " + (status == Bestiary.Status.BEATEN ? "§abeaten" : status == Bestiary.Status.OPEN ? "§egate open" : "§7locked") + extra
-                    + (away.isEmpty() ? "" : " §7- " + away));
-            if (gate != null) {
-                d.button("Show me the " + e.name() + " gate", "kingdom town track gate " + dungeon.id(), "The arrow on the right will point there");
+            String away = gate == null ? "not set up yet" : com.dominiontrademarketing.kingdomcore.dungeon.BossGates.describe(player.server, gate);
+            String icon = status == Bestiary.Status.BEATEN ? "minecraft:emerald" : "minecraft:compass";
+            if (status == Bestiary.Status.LOCKED) {
+                d.locked("minecraft:compass", e.name(), "Beat the " + Bestiary.requiresText(dungeon.requires()) + " first");
+            } else if (gate == null) {
+                d.locked(icon, e.name(), "Gate not set up yet");
+            } else {
+                d.action(icon, e.name() + (status == Bestiary.Status.BEATEN ? "  (beaten)" : ""), "Point the arrow there · " + away, "kingdom town track gate " + dungeon.id());
             }
         }
-        if (!any) d.line("§7No boss gates are set up yet.");
-        d.button("Open the bestiary (N)", "kingdom bestiary", "Every boss: where it is, how to fight it, what it drops");
+        if (!any) d.chip("No boss gates yet", "warn");
         d.close("Goodbye");
         ClientSync.openDialog(player, d);
     }
@@ -294,30 +289,20 @@ public final class TownNpcs {
     // ------------------------------------------------------------ Clan Registrar
 
     private static void registrar(ServerPlayer player) {
-        PlayerRecord r = KingdomData.get(player.server).player(player.getUUID());
-        List<String> intro = new ArrayList<>();
-        intro.add(greeting(NpcManager.Role.CLAN_REGISTRAR, player));
-        intro.add("");
-        intro.add("\"Clans and their kingdoms are signed here. Plant your Heart, then open the "
-                + "Blueprint book (I, or click your Heart) to build. I can also put you in a party.\"");
-        intro.add("");
-        intro.add(r.bossClears.contains("naga")
-                ? "§aYou've beaten the Naga, so you'll be able to found a clan kingdom."
-                : "§7To found a clan kingdom you'll need to beat the Naga first.");
-        intro.add("");
-        PartyManager.openScreen(player, NpcManager.Role.CLAN_REGISTRAR.title(), "minecraft:writable_book", intro);
+        PartyManager.openRegistrar(player, greeting(NpcManager.Role.CLAN_REGISTRAR, player));
     }
 
     // ------------------------------------------------------------ Gate Guard
 
     private static void guard(ServerPlayer player) {
         ClientSync.Dialog d = new ClientSync.Dialog(NpcManager.Role.GATE_GUARD.title(), "minecraft:iron_helmet");
-        d.line(greeting(NpcManager.Role.GATE_GUARD, player));
-        d.line("");
+        d.subtitle("Directions around town");
+        d.greet(greeting(NpcManager.Role.GATE_GUARD, player));
+        d.section("Who are you looking for?");
         Map<String, GlobalPos> npcs = KingdomData.get(player.server).npcs();
         for (NpcManager.Role role : NpcManager.Role.values()) {
             if (role == NpcManager.Role.GATE_GUARD || !npcs.containsKey(role.id())) continue;
-            d.button(role.title() + ": " + role.job(), "kingdom town track npc " + role.id(), "The arrow on the right will point to the " + role.title());
+            d.action(role.icon(), role.title(), role.job(), "kingdom town track npc " + role.id());
         }
         d.close("Thanks");
         ClientSync.openDialog(player, d);

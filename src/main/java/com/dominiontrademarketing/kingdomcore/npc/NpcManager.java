@@ -80,6 +80,8 @@ public final class NpcManager {
         public String id() { return name().toLowerCase(Locale.ROOT); }
         public String title() { return title; }
         public String job() { return job; }
+        /** Item id shown as this NPC's icon in menus (what they hold). */
+        public String icon() { return net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(hand).toString(); }
 
         /** Hat for roles that wear one (the King's crown, the guard's helmet). */
         @Nullable

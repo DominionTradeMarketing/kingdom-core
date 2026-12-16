@@ -205,54 +205,114 @@ public final class PartyManager {
         return server.getProfileCache() == null ? "?" : server.getProfileCache().get(id).map(g -> g.getName()).orElse("?");
     }
 
-    /** Party screen: who's in it, plus buttons to invite online players, remove members or leave. */
+    /** Party screen (O key, /kingdom party): who's in it, invite, remove or leave. */
     public static void openScreen(ServerPlayer player, String title, String icon, List<String> intro) {
         ClientSync.Dialog d = new ClientSync.Dialog(title, icon);
+        d.subtitle("Play together");
         intro.forEach(d::line);
+        partyRows(d, player);
+        d.close("Close");
+        ClientSync.openDialog(player, d);
+    }
+
+    /** Clan Registrar: one short greeting, status chips, then party and clan actions. */
+    public static void openRegistrar(ServerPlayer player, String greeting) {
         MinecraftServer server = player.server;
+        KingdomData data = KingdomData.get(server);
+        ClientSync.Dialog d = new ClientSync.Dialog("Clan Registrar", "minecraft:writable_book");
+        d.subtitle("Parties and clan kingdoms");
+        d.greet(greeting);
+        Party party = partyOf(player.getUUID());
+        boolean inParty = party != null && party.members.size() > 1;
+        d.chip(inParty ? "Party: " + party.members.size() + "/" + Definitions.town().partySize() : "Party: none", inParty ? "good" : "info");
+        com.dominiontrademarketing.kingdomcore.data.Clan clan = data.clanOf(player.getUUID());
+        d.chip(clan == null ? "Clan: none" : "Clan: " + clan.name, clan == null ? "info" : "good");
+        boolean naga = clan != null
+                ? clan.members.stream().anyMatch(m -> data.player(m).bossClears.contains(com.dominiontrademarketing.kingdomcore.land.Clans.HEART_BOSS))
+                : data.player(player.getUUID()).bossClears.contains(com.dominiontrademarketing.kingdomcore.land.Clans.HEART_BOSS);
+        d.chip(naga ? "Naga: beaten" : "Naga: not beaten", naga ? "good" : "warn");
+
+        partyRows(d, player);
+
+        d.section("Clan kingdom");
+        if (clan == null) {
+            String invite = com.dominiontrademarketing.kingdomcore.land.Clans.pendingInvite(player.getUUID());
+            if (invite != null && data.clans().containsKey(invite)) {
+                d.action("minecraft:white_banner", "Join clan " + data.clans().get(invite).name, "You were invited", "kingdom clan join " + invite);
+            }
+            d.action("minecraft:writable_book", "Start a clan", "Type a name in chat (3-16 letters). Free", "kingdom clan create ");
+            d.locked("minecraft:lodestone", "Found a kingdom", "Start a clan first");
+        } else {
+            boolean king = clan.king.equals(player.getUUID());
+            d.action("minecraft:white_banner", "Clan info", clan.members.size() + " member" + (clan.members.size() == 1 ? "" : "s")
+                    + ", " + com.dominiontrademarketing.kingdomcore.rules.KingdomTiers.name(clan.tier), "kingdom clan");
+            if (clan.hasHeart()) {
+                d.action("minecraft:book", "Open the Kingdom Book", "Build, upgrade and manage (I key)", "kingdom clan book");
+            } else if (!naga) {
+                d.locked("minecraft:lodestone", "Found a kingdom", "Beat the Naga first (any clan member)");
+            } else if (!king) {
+                d.locked("minecraft:lodestone", "Found a kingdom", "Only your King can plant the Heart");
+            } else {
+                d.action("minecraft:lodestone", "Found a kingdom here", "Plants your Heart where you stand. Not in town", "kingdom clan heart");
+            }
+            if (king) {
+                int shown = 0;
+                for (ServerPlayer other : server.getPlayerList().getPlayers()) {
+                    if (other == player || data.clanOf(other.getUUID()) != null || shown >= 4) continue;
+                    String n = other.getGameProfile().getName();
+                    d.action("minecraft:paper", "Invite " + n + " to the clan", "They get a Join button in chat", "kingdom clan invite " + n);
+                    shown++;
+                }
+            } else {
+                d.action("minecraft:barrier", "Leave clan", "You can join another later", "kingdom clan leave");
+            }
+        }
+        d.close("Goodbye");
+        ClientSync.openDialog(player, d);
+    }
+
+    /** Party section: pending invite, members, invite buttons, leave. */
+    private static void partyRows(ClientSync.Dialog d, ServerPlayer player) {
+        MinecraftServer server = player.server;
+        d.section("Party");
         UUID inviter = pendingInviteFrom(player);
         if (inviter != null) {
-            d.line("§b" + nameOf(server, inviter) + "§r invited you to their party.");
-            d.button("Join " + nameOf(server, inviter) + "'s party", "kingdom party accept", "Join their party");
-            d.button("Turn it down", "kingdom party decline", "");
-            d.line("");
+            d.action("minecraft:emerald", "Join " + nameOf(server, inviter) + "'s party", "They invited you", "kingdom party accept");
+            d.action("minecraft:barrier", "Turn it down", "", "kingdom party decline");
         }
         Party party = partyOf(player.getUUID());
         int max = Definitions.town().partySize();
-        if (party == null || party.members.size() < 2) {
-            d.line("You aren't in a party. A party sees each other's health, shares quest kills when close together, "
-                    + "and can't hurt each other. Up to " + max + " players.");
-        } else {
-            d.line("§6Your party§r (" + party.members.size() + "/" + max + "):");
+        if (party != null && party.members.size() > 1) {
+            List<String> names = new ArrayList<>();
             for (UUID id : party.members) {
                 ServerPlayer m = server.getPlayerList().getPlayer(id);
-                d.line(" • " + nameOf(server, id) + (id.equals(party.leader()) ? " §e(leader)" : "") + (m == null ? " §7(offline)" : ""));
+                names.add(nameOf(server, id) + (id.equals(party.leader()) ? " (leader)" : "") + (m == null ? " (offline)" : ""));
             }
+            d.line("In your party: " + String.join(", ", names));
         }
-        d.line("");
         boolean canInvite = party == null || party.members.size() < max;
         int shown = 0;
         if (canInvite) {
             for (ServerPlayer other : server.getPlayerList().getPlayers()) {
                 if (other == player || realParty(other.getUUID()) != null || shown >= 6) continue;
-                d.button("Invite " + other.getGameProfile().getName(), "kingdom party invite " + other.getGameProfile().getName(),
-                        "Ask them to join your party");
+                String n = other.getGameProfile().getName();
+                d.action("minecraft:totem_of_undying", "Invite " + n + " to a party", "Shared health bars and quest kills", "kingdom party invite " + n);
                 shown++;
             }
-            if (shown == 0) d.line("§7Nobody else online is free to invite.");
+            if (shown == 0 && (party == null || party.members.size() < 2)) {
+                d.locked("minecraft:totem_of_undying", "Create a party", "Nobody else online is free to invite");
+            }
         }
         if (party != null && party.members.size() > 1) {
             if (party.leader().equals(player.getUUID())) {
                 for (UUID id : party.members) {
                     if (id.equals(player.getUUID())) continue;
                     String n = nameOf(server, id);
-                    d.button("Remove " + n, "kingdom party kick " + n, "Take " + n + " out of the party");
+                    d.action("minecraft:iron_sword", "Remove " + n, "Take them out of the party", "kingdom party kick " + n);
                 }
             }
-            d.button("Leave party", "kingdom party leave", "");
+            d.action("minecraft:barrier", "Leave party", "", "kingdom party leave");
         }
-        d.close("Close");
-        ClientSync.openDialog(player, d);
     }
 
     // ------------------------------------------------------------ HUD

@@ -40,6 +40,12 @@ public final class Clans {
 
     private Clans() {}
 
+    /** Clan id the player has a pending invite from, or null. */
+    @javax.annotation.Nullable
+    public static String pendingInvite(UUID player) {
+        return INVITES.get(player);
+    }
+
     public static Component info(ServerPlayer player) {
         KingdomData data = KingdomData.get(player.server);
         Clan clan = data.clanOf(player.getUUID());

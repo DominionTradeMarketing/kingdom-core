@@ -88,17 +88,16 @@ public final class ClientSync {
 
     public static void openGuide(ServerPlayer player) {
         Dialog d = new Dialog("Welcome to the Kingdom", "minecraft:filled_map");
-        d.line("This is a fantasy RPG server. Here is how it works:");
-        d.line("");
-        d.line("§61. Pick a class§r at the §eClass Master§r in town. Your first class is free.");
-        d.line("§62. Learn skills§r there with coins. Your first skill is free. Skills go on keys §eZ X C V§r.");
-        d.line("§63. Earn coins§r by killing monsters, finishing quests and beating bosses.");
-        d.line("§64. Visit the Tavern Keeper§r for quests that unlock companions (call them with §eG§r), and the §eBounty Master§r for repeatable bounties.");
-        d.line("§65. Beat the bosses.§r Walk into a boss gate to start a fight, alone or with friends.");
-        d.line("");
-        d.line("The box on the right always shows your §enext step§r, with an arrow pointing the way.");
-        d.line("Press §eK§r for skills, §eJ§r for your quest log, §eN§r for the bestiary, §eO§r for your party, §eM§r for the map and §eH§r for this guide.");
-        d.line("Lost? Type §e/hub§r to return to town. §e/sethome§r saves a spot and §e/home§r takes you back.");
+        d.subtitle("A fantasy RPG server. Five steps to get going");
+        d.greet("The box on the right always shows your next step, with an arrow.");
+        d.chip("K skills", "info").chip("J quests", "info").chip("N bestiary", "info").chip("O party", "info")
+                .chip("M map", "info").chip("H this guide", "info").chip("/hub /home", "info");
+        d.section("Your first steps (click to get an arrow)");
+        d.action("minecraft:iron_sword", "1. Pick a class", "Class Master. First class and first skill free", "kingdom town track npc class_master");
+        d.action("minecraft:honey_bottle", "2. Take story quests", "Tavern Keeper. Quests unlock companions (G)", "kingdom town track npc tavern");
+        d.action("minecraft:writable_book", "3. Grab bounties", "Bounty Board in the market. Repeatable coins", "kingdom town track npc quest_board");
+        d.action("minecraft:gold_nugget", "4. Earn coins", "Monsters, quests and bosses pay coins", "kingdom town track npc market_trader");
+        d.action("minecraft:dragon_head", "5. Beat the bosses", "Walk into a boss gate, alone or with friends", "kingdom town track npc dungeon_scout");
         d.close("Let's go");
         openDialog(player, d);
     }
@@ -132,7 +131,61 @@ public final class ClientSync {
         }
 
         public Dialog close(String label) {
-            return button(label, "", "");
+            json.addProperty("close", label);
+            return this;
+        }
+
+        /** A short role line under the NPC's name, like "Repairs and gear". */
+        public Dialog subtitle(String text) {
+            json.addProperty("subtitle", text);
+            return this;
+        }
+
+        /** What the NPC says: ONE short sentence, shown in quotes under the name. */
+        public Dialog greet(String text) {
+            json.addProperty("greeting", text.replaceAll("^\"|\"$", ""));
+            return this;
+        }
+
+        /** A small status pill (tone: good, bad, warn, info), like "Party: none" or "Naga: beaten". */
+        public Dialog chip(String text, String tone) {
+            if (!json.has("chips")) json.add("chips", new JsonArray());
+            JsonObject c = new JsonObject();
+            c.addProperty("text", text);
+            c.addProperty("tone", tone);
+            json.getAsJsonArray("chips").add(c);
+            return this;
+        }
+
+        /** A clickable row: item icon, label, one short detail line, and the command it runs. */
+        public Dialog action(String icon, String label, String detail, String command) {
+            JsonObject b = new JsonObject();
+            b.addProperty("label", label);
+            b.addProperty("command", command);
+            b.addProperty("hint", detail);
+            b.addProperty("icon", icon);
+            buttons.add(b);
+            return this;
+        }
+
+        /** A greyed out row that says why it can't be used yet, like "Beat the Naga first". */
+        public Dialog locked(String icon, String label, String reason) {
+            JsonObject b = new JsonObject();
+            b.addProperty("label", label);
+            b.addProperty("command", "");
+            b.addProperty("hint", reason);
+            b.addProperty("icon", icon);
+            b.addProperty("locked", true);
+            buttons.add(b);
+            return this;
+        }
+
+        /** A heading between groups of rows, like "Boss gates". */
+        public Dialog section(String text) {
+            JsonObject b = new JsonObject();
+            b.addProperty("section", text);
+            buttons.add(b);
+            return this;
         }
 
         public boolean hasButtons() {
