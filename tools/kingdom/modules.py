@@ -2717,6 +2717,427 @@ SIGNATURE_SHAPES = {"jousting_lists": jousting_shape, "bone_crypt": bone_crypt_s
                     "mine_shaft": mine_shaft_shape, "rune_circle": rune_circle_shape}
 
 
+# ---- round 5 art (project files kingdoms/concept/37 and 39): waystone, training grounds, trading post, great hall
+
+def waystone_shape():
+    """Waystone (art 37 row 1): I a carved standing stone with a glowing rune on a plinth, II a stone plaza ringed by
+    pillars with a light beam up the middle, III a stepped portal plaza under arches with floating rune stones."""
+    def make(style, lvl):
+        g = Grid(16, 48, 16)
+        plot(g, clear=16)
+        cx, cz = 7.5, 7.5
+        if lvl == 1:
+            for x in range(5, 11):
+                for z in range(5, 11):
+                    g.put(x, 0, z, "FOUNDATION")
+            for x in range(6, 10):
+                for z in range(6, 10):
+                    g.put(x, 1, z, slab("TRIM_SLAB"))
+            for y in range(1, 6):
+                for (x, z) in ((7, 7), (8, 7), (7, 8), (8, 8)):
+                    g.put(x, y, z, "WALL" if y < 5 else "TRIM")
+            g.put(7, 3, 9, "MAGIC")          # the rune glows on the front
+            g.put(8, 2, 9, "MAGIC")
+            for (x, z) in ((5, 5), (10, 10), (10, 5), (5, 10)):
+                g.put(x, 1, z, "LIGHT")
+            g.marks["station"] = [7, 1, 10]
+            g.npcs["worker"] = [10, 1, 11]
+            return g
+        # a stone plaza with steps on the front and round paving rings
+        r_out = 6.5 if lvl == 2 else 7.5
+        for x in range(16):
+            for z in range(16):
+                d = math.hypot(x - cx, z - cz)
+                if max(abs(x - cx), abs(z - cz)) <= r_out:
+                    g.put(x, 0, z, "FOUNDATION" if int(d) % 3 else "FLOOR")
+                    if lvl == 3 and d <= 4.6:
+                        g.put(x, 1, z, slab("TRIM_SLAB"))
+                    if lvl == 3 and 2.5 <= d <= 3.3:
+                        g.put(x, 0, z, "MAGIC")
+        for x in range(6, 10):
+            g.put(x, 0, 15, stairs("TRIM_STAIRS", "north"))
+        # the beam: a light column in the middle
+        g.put(7, 1 if lvl == 2 else 2, 7, "MAGIC")
+        g.put(8, 1 if lvl == 2 else 2, 8, "MAGIC")
+        for y in range(2 if lvl == 2 else 3, 14 + lvl * 4):
+            g.put(7, y, 7, "BEAM_LIFT")
+        if lvl == 2:
+            # pillars: four tall in the middle ring, four short at the corners
+            for (x, z, h) in ((5, 5, 5), (10, 5, 5), (5, 10, 5), (10, 10, 5), (2, 2, 4), (13, 2, 4), (2, 13, 4), (13, 13, 4)):
+                for y in range(1, h + 1):
+                    g.put(x, y, z, "WALL")
+                g.put(x, h + 1, z, "TRIM")
+                g.put(x, 2, z + (1 if z < 8 else -1), "MAGIC")
+        else:
+            # four arches over the plaza and floating rune stones round the beam
+            for (ax, az, along_x) in ((7, 1, True), (7, 14, True), (1, 7, False), (14, 7, False)):
+                for k in (-3, 3):
+                    px_, pz = (ax + k, az) if along_x else (ax, az + k)
+                    for y in range(1, 7):
+                        g.put(px_, y, pz, "WALL")
+                for k in range(-3, 4):
+                    px_, pz = (ax + k, az) if along_x else (ax, az + k)
+                    top = 7 + (1 if abs(k) <= 1 else 0)
+                    g.put(px_, top, pz, "WALL")
+                    if abs(k) == 2:
+                        g.put(px_, 6, pz, "WALL")
+            for a in range(0, 360, 45):
+                x = round(cx + 3.6 * math.cos(math.radians(a)))
+                z = round(cz + 3.6 * math.sin(math.radians(a)))
+                g.put(x, 9 + (a // 45) % 2, z, "minecraft:chiseled_stone_bricks")
+                g.put(x, 8 + (a // 45) % 2, z, "MAGIC")
+        g.marks["station"] = [7, 1, 12]
+        g.npcs["worker"] = [10, 1, 12]
+        return g
+    return same_for_styles(make)
+
+
+def dummy(g, x, z, facing="south"):
+    g.put(x, 1, z, "FENCE")
+    g.put(x, 2, z, "minecraft:hay_block")
+    g.put(x, 3, z, f"minecraft:carved_pumpkin[facing={facing}]")
+
+
+def training_shape():
+    """Training Grounds (art 37 row 2): I a fenced yard with straw dummies and a weapon rack, II a palisade yard with
+    archery targets, a sparring ring and a shelter, III a walled arena with towers, stands, flags and a gate."""
+    def make(style, lvl):
+        g = Grid(32, 40, 16)
+        ground(g, 0, 0, 31, 15, "GRASS")
+        clear_above(g, 0, 0, 31, 15, 1, 10)
+        for x in range(2, 30):
+            for z in range(2, 14):
+                g.put(x, 0, z, "PATH" if (x * 5 + z * 3) % 7 else "minecraft:coarse_dirt")
+        if lvl == 1:
+            for x in range(1, 31):
+                for z in (1, 14):
+                    if x % 6 not in (0, 1):
+                        g.put(x, 1, z, "FENCE")
+            for z in range(1, 15):
+                for x in (1, 30):
+                    if z % 5 != 0:
+                        g.put(x, 1, z, "FENCE")
+            for i in range(3):
+                dummy(g, 5 + i * 4, 4)
+            for x in (20, 21, 22):
+                g.put(x, 1, 3, "FENCE")
+                g.put(x, 2, 3, "BARS")
+            g.put(25, 1, 4, "minecraft:target")
+            g.put(14, 1, 10, "FENCE")
+            g.marks["dummy"] = [5, 1, 4]
+            g.marks["station"] = [16, 1, 8]
+            g.npcs["worker"] = [15, 1, 7]
+            return g
+        if lvl == 2:
+            # palisade on the back and left, low stone wall in front
+            for x in range(1, 31):
+                for y in range(1, 4):
+                    g.put(x, y, 1, "PALISADE" if x % 5 else "BEAM")
+                g.put(x, 1, 14, "WALL2")
+            for z in range(1, 15):
+                for y in range(1, 4):
+                    g.put(1, y, z, "PALISADE" if z % 5 else "BEAM")
+                g.put(30, 1, z, "WALL2")
+            for x in (15, 16):
+                g.put(x, 1, 14, "AIR")
+            for i in range(4):
+                g.put(4 + i * 2, 1, 3, "minecraft:hay_block")
+                g.put(4 + i * 2, 2, 3, "minecraft:target")
+            # sparring ring
+            for x in range(13, 21):
+                for z in range(7, 13):
+                    if x in (13, 20) or z in (7, 12):
+                        g.put(x, 1, z, "FENCE")
+                    else:
+                        g.put(x, 0, z, "minecraft:sand")
+            g.put(16, 1, 12, "AIR")
+            dummy(g, 16, 9)
+            # open shelter with benches on the right
+            for (x, z) in ((22, 2), (28, 2), (22, 6), (28, 6)):
+                for y in range(1, 5):
+                    g.put(x, y, z, "BEAM")
+            for x in range(21, 30):
+                for z in range(1, 8):
+                    g.put(x, 5, z, slab("ROOF_SLAB"))
+            for x in range(23, 28):
+                g.put(x, 1, 3, stairs("TRIM_STAIRS", "south"))
+            g.put(24, 1, 5, "minecraft:grindstone[face=floor,facing=north]")
+            for (x, z) in ((3, 13), (28, 13)):
+                g.put(x, 1, z, "FENCE")
+                g.put(x, 2, z, "LIGHT")
+            g.marks["dummy"] = [16, 1, 9]
+            g.marks["station"] = [24, 1, 5]
+            g.npcs["worker"] = [16, 1, 10]
+            return g
+        # III walled arena
+        for x in range(32):
+            for z in range(16):
+                if x in (0, 31) or z in (0, 15):
+                    g.put(x, 0, z, "FOUNDATION")
+                    for y in range(1, 5):
+                        g.put(x, y, z, "WALL")
+                    if (x + z) % 2 == 0:
+                        g.put(x, 5, z, "WALL")
+        for x in (15, 16):
+            for y in range(1, 4):
+                g.put(x, y, 15, "AIR" if y < 3 else "BARS")
+        for x in (13, 18):
+            g.put(x, 3, 15, "BANNER_WALL[facing=south]")
+        for (tx, tz) in ((1, 1), (30, 1), (1, 14), (30, 14)):
+            for y in range(1, 8):
+                for dx in (-1, 0, 1):
+                    for dz in (-1, 0, 1):
+                        if g.inb(tx + dx, y, tz + dz):
+                            g.put(tx + dx, y, tz + dz, "WALL")
+            battlement(g, max(0, tx - 1), max(0, tz - 1), min(31, tx + 1), min(15, tz + 1), 7, "WALL")
+            g.put(tx, 9, tz, "FENCE")
+            g.put(tx, 10, tz, "FENCE")
+            g.put(tx, 10, tz + (1 if tz < 8 else -1), "ACCENT")
+        # stands along the back wall with a covered royal box
+        for x in range(3, 29):
+            for i, z in enumerate((1, 2, 3)):
+                for y in range(1, 4 - i):
+                    g.put(x, y, z, "FLOOR")
+                g.put(x, 4 - i, z, stairs("TRIM_STAIRS", "south"))
+        for (x, z) in ((12, 4), (19, 4)):
+            for y in range(1, 7):
+                g.put(x, y, z, "BEAM")
+        for x in range(11, 21):
+            for z in range(1, 6):
+                g.put(x, 7, z, slab("ROOF_SLAB"))
+        for x in range(3, 29, 4):
+            g.put(x, 4, 14, "BANNER_WALL[facing=north]")
+        for i in range(3):
+            dummy(g, 6 + i * 3, 8)
+            g.put(24 + i * 2, 1, 6, "minecraft:target")
+        g.put(16, 1, 10, "minecraft:grindstone[face=floor,facing=north]")
+        g.put(15, 1, 10, "minecraft:smithing_table")
+        g.marks["dummy"] = [6, 1, 8]
+        g.marks["station"] = [16, 1, 10]
+        g.npcs["worker"] = [16, 1, 8]
+        return g
+    return same_for_styles(make)
+
+
+def awning(g, x0, x1, z0, z1, y, a="ACCENT", b="ACCENT2"):
+    for x in range(x0, x1 + 1):
+        for z in range(z0, z1 + 1):
+            g.put(x, y, z, a if x % 2 else b)
+
+
+def stall(g, x, z, a="ACCENT", b="ACCENT2"):
+    """A 3 x 2 market stall with posts, a counter and a striped awning."""
+    for (px_, pz) in ((x, z), (x + 2, z), (x, z + 1), (x + 2, z + 1)):
+        for y in (1, 2):
+            g.put(px_, y, pz, "FENCE")
+    g.put(x + 1, 1, z + 1, slab("TRIM_SLAB", "top"))
+    g.put(x + 1, 1, z, "minecraft:barrel[facing=up]")
+    awning(g, x, x + 2, z, z + 1, 3, a, b)
+
+
+def trading_shape():
+    """Trading Post (art 37 row 3): I a merchant's cart and crates, II a timber market hall with striped awnings,
+    III a walled bazaar with towers, a gallery all round and colourful stalls in the yard."""
+    def make(style, lvl):
+        g = Grid(32, 48, 16)
+        ground(g, 0, 0, 31, 15, "GRASS")
+        clear_above(g, 0, 0, 31, 15, 1, 10)
+        if lvl == 1:
+            for x in range(8, 24):
+                for z in range(4, 13):
+                    g.put(x, 0, z, "PATH")
+            # cart: a box on wheels with a striped canopy
+            for x in range(12, 17):
+                for z in (7, 8):
+                    g.put(x, 1, z, "minecraft:spruce_planks")
+            for x in (12, 16):
+                g.put(x, 1, 6, "minecraft:dark_oak_trapdoor[facing=north,half=bottom,open=true]")
+                g.put(x, 1, 9, "minecraft:dark_oak_trapdoor[facing=south,half=bottom,open=true]")
+            for (x, z) in ((12, 7), (16, 7), (12, 8), (16, 8)):
+                g.put(x, 2, z, "FENCE")
+            awning(g, 12, 16, 7, 8, 3, "minecraft:blue_wool", "minecraft:white_wool")
+            g.put(11, 1, 7, "FENCE")       # the shafts
+            g.put(10, 1, 7, "FENCE")
+            for (x, z, b) in ((18, 6, "minecraft:barrel[facing=up]"), (19, 6, "minecraft:barrel[facing=up]"),
+                              (18, 9, "minecraft:hay_block"), (20, 8, "minecraft:chest[facing=south]"),
+                              (19, 10, "minecraft:spruce_planks"), (19, 9, "minecraft:spruce_slab[type=bottom]")):
+                g.put(x, 1, z, b)
+            g.marks["station"] = [14, 1, 10]
+            g.npcs["worker"] = [15, 1, 10]
+            return g
+        if lvl == 2:
+            x0, z0, x1, z1 = 6, 2, 25, 10
+            floor(g, x0, z0, x1, z1, 0, "FOUNDATION")
+            floor(g, x0 + 1, z0 + 1, x1 - 1, z1 - 1, 0, "FLOOR")
+            walls(g, x0, z0, x1, z1, 1, 4, wall="WALL", door_at=15)
+            walls(g, x0, z0, x1, z1, 5, 4, wall="WALL2")
+            floor(g, x0 + 1, z0 + 1, x1 - 1, z1 - 1, 5, "FLOOR")
+            for x in range(x0 + 3, x1, 3):
+                for y in range(5, 9):
+                    g.put(x, y, z1, "BEAM")
+            band(g, x0, z0, x1, z1, 5, "BEAM")
+            g.put(x1 - 1, 5, z0 + 1, "AIR")
+            for y in range(1, 6):
+                g.put(x1 - 1, y, z0 + 1, "LADDER[facing=south]")
+            roof(g, style, x0, z0, x1, z1, 9)
+            # open shop fronts with striped awnings
+            for (sx, a, b) in ((8, "minecraft:blue_wool", "minecraft:white_wool"), (19, "minecraft:yellow_wool", "minecraft:white_wool")):
+                for x in range(sx, sx + 4):
+                    for y in (2, 3):
+                        g.put(x, y, z1, "AIR")
+                    g.put(x, 1, z1, slab("TRIM_SLAB", "top"))
+                    g.put(x, 4, z1 + 1, a if x % 2 else b)
+                    g.put(x, 4, z1 + 2, a if x % 2 else b)
+            for (x, z, b) in ((7, 13, "minecraft:barrel[facing=up]"), (8, 13, "minecraft:spruce_planks"), (23, 13, "minecraft:barrel[facing=up]"),
+                              (24, 12, "minecraft:chest[facing=south]"), (27, 11, "minecraft:hay_block")):
+                g.put(x, 1, z, b)
+            g.put(28, 1, 12, "FENCE")
+            g.put(28, 2, 12, "FENCE")
+            g.put(28, 3, 12, "LIGHT")
+            int_trading(g, x0, z0, x1, z1, lvl)
+            g.npcs["worker"] = [15, 1, 6]
+            return g
+        # III walled bazaar
+        for x in range(32):
+            for z in range(16):
+                g.put(x, 0, z, "PATH" if 0 < x < 31 and 0 < z < 15 else "FOUNDATION")
+        # gallery on the back: a covered walkway on posts
+        for x in range(1, 31):
+            for z in (1, 4):
+                g.put(x, 5, z, "BEAM")
+            for z in range(1, 5):
+                g.put(x, 5, z, "FLOOR")
+                g.put(x, 9, z, slab("ROOF_SLAB"))
+            for y in range(1, 5):
+                g.put(x, y, 1, "WALL")
+            if x % 4 == 1:
+                for y in range(1, 9):
+                    g.put(x, y, 4, "BEAM")
+            g.put(x, 6, 4, "FENCE")
+        for z in range(1, 15):
+            for x in (0, 31):
+                for y in range(1, 6):
+                    g.put(x, y, z, "WALL")
+                if z % 2 == 0:
+                    g.put(x, 6, z, "WALL")
+        for x in range(0, 32):
+            if x in (15, 16):
+                continue
+            for y in (1, 2):
+                g.put(x, y, 15, "WALL")
+            if x % 2 == 0:
+                g.put(x, 3, 15, "WALL")
+        for (tx, tz) in ((1, 1), (30, 1), (1, 14), (30, 14)):
+            for y in range(1, 11):
+                for dx in (-1, 0, 1):
+                    for dz in (-1, 0, 1):
+                        if g.inb(tx + dx, y, tz + dz):
+                            g.put(tx + dx, y, tz + dz, "WALL")
+            battlement(g, max(0, tx - 1), max(0, tz - 1), min(31, tx + 1), min(15, tz + 1), 10, "WALL")
+            g.put(tx, 12, tz, "FENCE")
+            g.put(tx, 13, tz, "FENCE")
+            g.put(tx, 13, tz + (1 if tz < 8 else -1), "ACCENT")
+        g.put(2, 1, 2, "AIR")
+        for y in range(1, 6):
+            g.put(3, y, 2, "LADDER[facing=south]")
+        colors = (("minecraft:blue_wool", "minecraft:white_wool"), ("minecraft:red_wool", "minecraft:white_wool"),
+                  ("minecraft:yellow_wool", "minecraft:blue_wool"), ("minecraft:red_wool", "minecraft:yellow_wool"),
+                  ("minecraft:lime_wool", "minecraft:white_wool"), ("minecraft:purple_wool", "minecraft:yellow_wool"))
+        for i, (sx, sz) in enumerate(((5, 6), (11, 6), (19, 6), (25, 6), (7, 10), (22, 10))):
+            stall(g, sx, sz, *colors[i])
+        g.put(15, 1, 9, "minecraft:water_cauldron[level=3]")
+        g.put(16, 1, 9, "FENCE")
+        g.put(16, 2, 9, "LIGHT")
+        g.marks["station"] = [6, 1, 7]
+        g.npcs["worker"] = [15, 1, 11]
+        return g
+    return same_for_styles(make)
+
+
+def great_hall_shape():
+    """Great Hall (art 37 row 4): I a long timber feast hall with a chimney, II a stone-footed timber-framed hall with
+    banners and a throne, III a vaulted stone hall with buttresses, a bell tower, stained glass and flags."""
+    def make(style, lvl):
+        W, D = 32, 32
+        g = Grid(W, 64, D)
+        ground(g, 0, 0, W - 1, D - 1, "GRASS")
+        clear_above(g, 0, 0, W - 1, D - 1, 1, 12)
+        x0, z0, x1, z1 = (8, 6, 23, 23) if lvl == 1 else ((6, 4, 25, 25) if lvl == 2 else (5, 3, 26, 26))
+        cx = (x0 + x1) // 2
+        for z in range(z1 + 1, D):
+            g.put(cx, 0, z, "PATH")
+            g.put(cx + 1, 0, z, "PATH")
+        floor(g, x0, z0, x1, z1, 0, "FOUNDATION")
+        floor(g, x0 + 1, z0 + 1, x1 - 1, z1 - 1, 0, "FLOOR")
+        if lvl == 1:
+            walls(g, x0, z0, x1, z1, 1, 5, wall="WALL2", door_at=cx)
+            band(g, x0, z0, x1, z1, 6, "BEAM")
+            top = roof(g, style, x0, z0, x1, z1, 7)
+        elif lvl == 2:
+            walls(g, x0, z0, x1, z1, 1, 4, wall="WALL", door_at=cx)
+            walls(g, x0, z0, x1, z1, 5, 4, wall="WALL2")
+            for z in range(z0 + 3, z1, 3):
+                for y in range(5, 9):
+                    g.put(x0, y, z, "BEAM")
+                    g.put(x1, y, z, "BEAM")
+            for x in range(x0 + 3, x1, 3):
+                for y in range(5, 9):
+                    g.put(x, y, z1, "BEAM")
+            band(g, x0, z0, x1, z1, 5, "BEAM")
+            band(g, x0, z0, x1, z1, 9, "BEAM")
+            top = roof(g, style, x0, z0, x1, z1, 10)
+            for x in (x0 + 2, x1 - 2):
+                g.put(x, 4, z1 + 1, "BANNER_WALL[facing=south]")
+        else:
+            walls(g, x0, z0, x1, z1, 1, 10, wall="WALL", windows=False, door_at=cx)
+            for z in range(z0 + 3, z1 - 1, 3):
+                for y in range(3, 8):
+                    for x in (x0, x1):
+                        g.put(x, y, z, "minecraft:blue_stained_glass" if y < 6 else "minecraft:yellow_stained_glass")
+                # buttresses
+                for y in range(1, 7):
+                    g.put(x0 - 1, y, z - 1, "WALL")
+                    g.put(x1 + 1, y, z - 1, "WALL")
+                g.put(x0 - 1, 7, z - 1, stairs("TRIM_STAIRS", "east"))
+                g.put(x1 + 1, 7, z - 1, stairs("TRIM_STAIRS", "west"))
+            band(g, x0, z0, x1, z1, 11, "TRIM")
+            top = roof(g, style, x0, z0, x1, z1, 12)
+            # front steps and a rose window
+            for x in range(cx - 2, cx + 4):
+                g.put(x, 0, z1 + 1, stairs("TRIM_STAIRS", "north"))
+            for (dx, dy) in ((0, 6), (1, 6), (0, 7), (1, 7), (-1, 7), (2, 7), (0, 8), (1, 8)):
+                g.put(cx + dx, dy, z1, "minecraft:red_stained_glass" if (dx + dy) % 2 else "minecraft:yellow_stained_glass")
+            # bell tower on the front-left corner
+            tx0, tz0, tx1, tz1 = 1, z1 - 4, 5, z1
+            walls(g, tx0, tz0, tx1, tz1, 1, 18, wall="WALL", windows=False)
+            floor(g, tx0, tz0, tx1, tz1, 0, "FOUNDATION")
+            for x in range(tx0 + 1, tx1):
+                for y in (14, 15):
+                    g.put(x, y, tz1, "AIR")
+                    g.put(x, y, tz0, "AIR")
+            g.put(3, 16, tz0 + 2, "minecraft:bell[attachment=ceiling,facing=south]")
+            band(g, tx0, tz0, tx1, tz1, 19, "TRIM")
+            roof_spire(g, tx0, tz0, tx1, tz1, 20)
+            for (fx, fz) in ((x0, z1), (x1, z1)):
+                for y in range(11, 15):
+                    g.put(fx, y, fz, "FENCE")
+                g.put(fx, 14, fz + 1, "ACCENT")
+        # chimney on the side
+        chx = x1 - 3
+        for y in range(1, (top or 12) + 3):
+            g.put(chx, y, z0, "CHIMNEY")
+        g.put(chx, (top or 12) + 3, z0, "SMOKE")
+        g.put(chx, 1, z0 + 1, "minecraft:campfire[lit=true,signal_fire=false]")
+        int_hall(g, x0, z0, x1, z1, lvl)
+        # long feast tables either side of the carpet
+        for z in range(z0 + 5, z1 - 3):
+            for x in (cx - 4, cx + 5):
+                g.put(x, 1, z, "minecraft:spruce_slab[type=top]" if lvl == 1 else slab("TRIM_SLAB", "top"))
+        g.npcs.setdefault("worker", [cx, 1, z0 + 3])
+        return g
+    return same_for_styles(make)
+
+
 def building_set():
     mods = {}
 
@@ -2760,7 +3181,7 @@ def building_set():
         names=["Training Yard", "Blood Arena", "Archery Glade", "Proving Hall", "Duel Circle"],
         about="Companions level up here. Dummies show damage.")
     add("trading_post", name="Trading Post", snap="cell", cells=(2, 1), tier=2,
-        shape=building("trading_post", size_cells=(2, 1), interior=int_trading, storeys=(1, 2, 2), body=(22, 10)),
+        shape=trading_shape(),
         names=["Market", "Black Market", "Elven Bazaar", "Exchange", "Curio Shop"],
         about="The Merchant buys loot for clan coins.")
     add("chapel", name="Chapel", snap="cell", cells=(1, 1), tier=2,
@@ -2780,7 +3201,7 @@ def building_set():
         names=["Treasury", "Blood Vault", "Golden Bough", "Strongroom", "Gold Sanctum"],
         about="A small weekly coin income for the clan.")
     add("great_hall", name="Great Hall", snap="cell", cells=(2, 2), tier=4,
-        shape=building("great_hall", size_cells=(2, 2), interior=int_hall, storeys=(1, 2, 2), body=(22, 20), base_h=8),
+        shape=great_hall_shape(),
         names=["Great Hall", "Throne of Night", "Hall of Light", "Feasting Hall", "Council Chamber"],
         about="Feast hall and throne. Raid defense rallies here.")
     add("wonder", name="Wonder", snap="cell", cells=(3, 3), tier=5, shape=wonder_shape(),
@@ -2832,63 +3253,6 @@ def same_for_styles(fn):
     return {s: [fn(s, lvl) for lvl in (1, 2, 3)] for s in ROOF_STYLES}
 
 
-def waystone_shape():
-    def make(style, lvl):
-        g = Grid(16, 40, 16)
-        ground(g, 0, 0, 15, 15, "GRASS")
-        clear_above(g, 0, 0, 15, 15, 1, 8)
-        for x in range(2, 14):
-            for z in range(2, 14):
-                if (x - 7.5) ** 2 + (z - 7.5) ** 2 <= 30:
-                    g.put(x, 0, z, "PATH")
-                    g.put(x, 1, z, "AIR")
-        for (x, z) in ((3, 7), (12, 8), (7, 3), (8, 12)):
-            for y in range(1, 3 + lvl):
-                g.put(x, y, z, "WALL")
-            g.put(x, 3 + lvl, z, "MAGIC")
-        g.put(7, 1, 7, "FOUNDATION")
-        g.put(7, 2, 7, "FOUNDATION")
-        g.put(7, 3, 7, "MAGIC")
-        g.put(7, 4, 7, "CRYSTAL")
-        if lvl >= 3:
-            g.put(7, 7, 7, "MAGIC")
-        g.marks["station"] = [7, 1, 8]
-        g.npcs["worker"] = [9, 1, 9]
-        return g
-    return same_for_styles(make)
-
-
-def training_shape():
-    def make(style, lvl):
-        g = Grid(32, 40, 16)
-        ground(g, 0, 0, 31, 15, "GRASS")
-        clear_above(g, 0, 0, 31, 15, 1, 6)
-        for x in range(2, 30):
-            for z in range(2, 14):
-                g.put(x, 0, z, "PATH")
-        for x in range(2, 30):
-            for z in (2, 13):
-                g.put(x, 1, z, "FENCE")
-        for z in range(2, 14):
-            for x in (2, 29):
-                g.put(x, 1, z, "FENCE")
-        g.put(15, 1, 13, "AIR")
-        g.put(16, 1, 13, "AIR")
-        for i in range(2 + lvl):
-            x = 5 + i * 4
-            g.put(x, 1, 5, "minecraft:hay_block")
-            g.put(x, 2, 5, "minecraft:carved_pumpkin[facing=south]")
-            g.put(x, 1, 10, "minecraft:target")
-        # small hall at the back
-        walls(g, 20, 4, 27, 10, 1, 4, door_at=23)
-        roof(g, style, 20, 4, 27, 10, 5)
-        g.marks["station"] = [16, 1, 8]
-        g.npcs["worker"] = [15, 1, 7]
-        g.marks["dummy"] = [5, 1, 5]
-        return g
-    return same_for_styles(make)
-
-
 def road_shape():
     def make(style, lvl):
         g = Grid(16, 6, 3)
@@ -2932,8 +3296,14 @@ def decor_lamp():
         g.put(0, 0, 0, "FOUNDATION")
         g.put(0, 1, 0, "WALL")
         g.put(0, 2, 0, "FENCE")
-        g.put(0, 3, 0, "FENCE")
-        g.put(0, 4, 0, "LIGHT" if lvl < 3 else "MAGIC")
+        if lvl == 1:
+            g.put(0, 3, 0, "FENCE")
+            g.put(0, 4, 0, "LIGHT")
+        else:
+            # a cap with the lantern hanging under it
+            g.put(0, 3, 0, "LIGHT" if lvl == 2 else "MAGIC")
+            g.put(0, 4, 0, "TRIM")
+            g.put(0, 5, 0, slab("TRIM_SLAB"))
         return g
     return same_for_styles(make)
 
@@ -2973,6 +3343,8 @@ def decor_well():
         for x in range(5):
             for z in range(5):
                 g.put(x, 4, z, slab("ROOF_SLAB"))
+        g.put(2, 3, 2, "minecraft:chain")
+        g.put(2, 2, 2, "minecraft:cauldron")
         return g
     return same_for_styles(make)
 

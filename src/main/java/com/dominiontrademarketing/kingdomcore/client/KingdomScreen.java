@@ -13,6 +13,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -41,6 +42,18 @@ public class KingdomScreen extends Screen implements LayoutCheck {
 
     private record Line(int x, int y, String text, int color, String tip, ItemStack icon) {}
 
+    /** A building's painted icon (textures/gui/kingdom/module/&lt;id&gt;.png, from the Gemini icon sheet) beside its row. */
+    private record Pic(int x, int y, ResourceLocation texture) {}
+
+    private final List<Pic> pics = new ArrayList<>();
+
+    private static ResourceLocation moduleIcon(String module) {
+        ResourceLocation tex = ResourceLocation.fromNamespaceAndPath(com.dominiontrademarketing.kingdomcore.KingdomCore.MODID,
+                "textures/gui/kingdom/module/" + module + ".png");
+        return Minecraft.getInstance().getResourceManager().getResource(tex).isPresent() ? tex
+                : ResourceLocation.fromNamespaceAndPath(com.dominiontrademarketing.kingdomcore.KingdomCore.MODID, "textures/gui/kingdom/module/unknown.png");
+    }
+
     public KingdomScreen(JsonObject data) {
         super(Component.literal("Blueprint Book"));
         this.data = data;
@@ -63,6 +76,7 @@ public class KingdomScreen extends Screen implements LayoutCheck {
     @Override
     protected void init() {
         lines.clear();
+        pics.clear();
         panelW = Math.min(420, width - 12);
         panelH = Math.min(270, height - 12);
         left = (width - panelW) / 2;
@@ -139,8 +153,9 @@ public class KingdomScreen extends Screen implements LayoutCheck {
             String cost = ClientState.integer(m, "coins") + " coins" + (mats.isEmpty() ? "" : " + " + mats);
             String tip = ClientState.str(m, "about") + "\nSize: " + ClientState.str(m, "size") + " blocks"
                     + "\nCost: " + cost + (built > 0 ? "\nBuilt: " + built : "");
-            lines.add(new Line(left + 10, ry + 3, name + (built > 0 ? " §7x" + built : ""), why.isEmpty() ? 0xFFFFFFFF : 0xFF808080, tip, ItemStack.EMPTY));
-            lines.add(new Line(left + 10, ry + 12, why.isEmpty() ? cost : why, why.isEmpty() ? 0xFFFFD84A : 0xFFFF7070, tip, ItemStack.EMPTY));
+            pics.add(new Pic(left + 10, ry + 2, moduleIcon(id)));
+            lines.add(new Line(left + 32, ry + 3, name + (built > 0 ? " §7x" + built : ""), why.isEmpty() ? 0xFFFFFFFF : 0xFF808080, tip, ItemStack.EMPTY));
+            lines.add(new Line(left + 32, ry + 12, why.isEmpty() ? cost : why, why.isEmpty() ? 0xFFFFD84A : 0xFFFF7070, tip, ItemStack.EMPTY));
             if (why.isEmpty()) {
                 addRenderableWidget(Button.builder(Component.literal("Blueprint"), b -> run("kingdom clan blueprint " + id + " " + theme, false))
                         .bounds(left + panelW - 80, ry + 2, 70, 16)
@@ -174,10 +189,11 @@ public class KingdomScreen extends Screen implements LayoutCheck {
             int level = ClientState.integer(m, "level");
             String title = ClientState.str(m, "name") + " §7" + roman(level);
             String where = ClientState.str(m, "themeName") + " at " + ClientState.integer(m, "x") + " " + ClientState.integer(m, "z");
-            lines.add(new Line(left + 10, ry + 3, title, 0xFFFFFFFF, "", ItemStack.EMPTY));
+            pics.add(new Pic(left + 10, ry + 2, moduleIcon(ClientState.str(m, "module"))));
+            lines.add(new Line(left + 32, ry + 3, title, 0xFFFFFFFF, "", ItemStack.EMPTY));
             String makes = ClientState.str(m, "makes");
             if (!makes.isEmpty()) where = "Makes " + makes;
-            lines.add(new Line(left + 10, ry + 12, where, makes.isEmpty() ? 0xFF909090 : 0xFF8FD18F, makes.isEmpty() ? "" : "Goes into the clan stock, offline too. Crystal Pylons add more.", ItemStack.EMPTY));
+            lines.add(new Line(left + 32, ry + 12, where, makes.isEmpty() ? 0xFF909090 : 0xFF8FD18F, makes.isEmpty() ? "" : "Goes into the clan stock, offline too. Crystal Pylons add more.", ItemStack.EMPTY));
             int bx = left + panelW - 10;
             if (ClientState.bool(m, "station")) {
                 bx -= 40;
@@ -351,6 +367,7 @@ public class KingdomScreen extends Screen implements LayoutCheck {
         String bank = data.get("bank").getAsLong() + " clan coins";
         g.drawString(font, bank, left + panelW - 10 - font.width(bank), top + 12, 0xFFFFD84A, true);
         g.fill(left + 10, top + 26, left + panelW - 10, top + 27, 0x80E0B040);
+        for (Pic p : pics) g.blit(p.texture(), p.x(), p.y(), 0, 0, 18, 18, 18, 18);
         Line hovered = null;
         for (Line l : lines) {
             if (!l.icon().isEmpty()) g.renderItem(l.icon(), l.x() - 20, l.y() - 4);
