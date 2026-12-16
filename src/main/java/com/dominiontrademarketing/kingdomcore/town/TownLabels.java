@@ -41,6 +41,7 @@ public final class TownLabels {
                 origin.getX() + meta.sizeX() + 8, level.getMaxBuildHeight(), origin.getZ() + meta.sizeZ() + 8);
         List<Entity> old = new ArrayList<>(level.getEntities((Entity) null, box, e -> e.getTags().contains(TAG)));
         old.forEach(Entity::discard);
+        int gen = KingdomData.get(level.getServer()).nextLabelGen();
         int n = 0;
         for (TownBuilder.Label label : meta.labels()) {
             BlockPos p = origin.offset(label.pos());
@@ -48,6 +49,7 @@ public final class TownLabels {
             Entity e = EntityType.loadEntityRecursive(display(level, label.name(), p), level, x -> x);
             if (e == null) continue;
             e.addTag(TAG);
+            e.addTag(TAG + "_" + gen);
             level.addFreshEntity(e);
             n++;
             if (label.sign() != null) hangSign(level, origin.offset(label.sign()), label.signFacing(), label.name());
@@ -146,6 +148,20 @@ public final class TownLabels {
                     + p.getX() + ":" + p.getY() + ":" + p.getZ() + ":" + (6 + color++ % 8) + ":false:0:Internal-overworld-waypoints"));
         }
         return Component.literal("Type /kingdom town map to see these again.").withStyle(ChatFormatting.GRAY);
+    }
+
+    /** Removes floating names from an earlier put-up when their chunk loads (they weren't loaded to remove then). */
+    public static void onEntityJoin(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event) {
+        Entity e = event.getEntity();
+        if (event.getLevel().isClientSide() || !e.getTags().contains(TAG) || !(event.getLevel() instanceof ServerLevel level)) return;
+        if (!isCurrent(e.getTags(), KingdomData.get(level.getServer()).labelGen())) {
+            event.setCanceled(true);
+        }
+    }
+
+    /** True if a floating name's tags mark it as from the latest put-up. */
+    public static boolean isCurrent(java.util.Set<String> tags, int gen) {
+        return tags.contains(TAG + "_" + gen);
     }
 
     /** Shares the town map waypoints once with each player, the first time they log in after the town exists. */
