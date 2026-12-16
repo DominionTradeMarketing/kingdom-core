@@ -366,12 +366,12 @@ public final class SmokeTest {
         for (String drop : com.dominiontrademarketing.kingdomcore.registry.ModItems.DROPS) {
             if (KingdomCore.class.getResource("/assets/kingdom_core/textures/item/" + drop + ".png") == null) problems.add("texture " + drop);
         }
-        for (String geo : List.of("mossback_troll", "werewolf_beast")) {
+        for (String geo : List.of("mossback_troll", "werewolf_beast", "hill_troll", "frost_troll")) {
             if (KingdomCore.class.getResource("/assets/kingdom_core/geo/entity/" + geo + ".geo.json") == null) problems.add("model " + geo);
             if (KingdomCore.class.getResource("/assets/kingdom_core/animations/entity/" + geo + ".animation.json") == null) problems.add("animations " + geo);
         }
         var modifiers = server.registryAccess().registryOrThrow(net.neoforged.neoforge.registries.NeoForgeRegistries.Keys.BIOME_MODIFIERS);
-        for (String m : List.of("enemies_forest", "enemies_swamp", "enemies_mountains", "enemies_overworld")) {
+        for (String m : List.of("enemies_forest", "enemies_swamp", "enemies_mountains", "enemies_overworld", "enemies_plains", "enemies_desert", "enemies_snow")) {
             if (!modifiers.containsKey(ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, m))) problems.add("biome modifier " + m);
         }
         // The rings work out the right tier around town.

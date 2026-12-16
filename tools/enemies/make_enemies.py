@@ -60,6 +60,37 @@ SKINS = {
     "werewolf": dict(name="traveler", skin="d8a07a", hair="6a4024", eyes="7a5a20", stubble=True, hood="6a4a2a", cape="6a4a2a",
                      top="5a6a3a", strap="3a2a1e", sleeve="5a6a3a", legs="5a4a30", boots="3a2a1e", gloves="4a3020",
                      cuffs=False),
+    # --- batch 2 (round 2 art) ---
+    # Patched brown hood, red face scarf, short sword and a coin pouch.
+    "road_bandit": dict(name="bandit", skin="d8a07a", hair="4a3020", eyes="3a2a1a", stubble=True, hood="6a4a2a", cape="6a4a2a",
+                        top="7a5a3a", strap="3a2a1e", sleeve="6a4a2a", legs="4a3a2a", boots="2e2218", gloves="3a2a1e",
+                        cuffs=False),
+    # Small green goblin with big ears and a miner's lamp helmet (drawn at child size).
+    "tunnel_goblin": dict(name="goblin", skin="6a9a3a", hair="3a3a3a", eyes="f0d020", bald_top=True, fringe=0,
+                          top="7a6a4a", strap="5a4a30", sleeve="6a5a3a", legs="5a4a30", boots="3a2a1e", cuffs=False),
+    # Thin grey ghoul in rags with white eyes.
+    "carrion_ghoul": dict(name="ghoul", skin="8a8a86", hair="4a4a48", eyes="f8f8f8", bald_top=True, fringe=0,
+                          top="5a5a50", sleeve="8a8a86", bare_arms=True, legs="4a4a44", boots="7a7a76", cuffs=False),
+    # Hunched swamp witch in a mossy shawl.
+    "bog_crone": dict(name="crone", skin="9aa07a", hair="b8b8a8", eyes="c0f040", long_hair=True, fringe=1,
+                      hood="4a6a3a", cape="4a6a3a", top="3a4a2a", sleeve="4a6a3a", legs="3a4a2a", boots="2a2a1e",
+                      robe=True, cuffs=False),
+    # Skeleton in rusty plate with a cracked shield.
+    "grave_knight": dict(name="grave_knight", skin="d8d4c4", hair="d8d4c4", eyes="1a1a1a", bald_top=True, fringe=0,
+                         top="8a6a4a", trim="5a4030", pauldrons="9a6a44", sleeve="7a5a3a", legs="6a4a30", boots="4a3020",
+                         gloves="5a4030", cuffs=True),
+    # Necromancer in a black hooded robe, green trim and eyes.
+    "bone_caller": dict(name="bone_caller", skin="c8c4b8", hair="1a1a1e", eyes="60f060", hood="1a1a1e", cape="1a1a1e",
+                        top="22222a", trim="3a8a3a", sleeve="1a1a1e", legs="1a1a1e", boots="101014", robe=True, cuffs=True),
+    # Mummy in old cream bandages with glowing orange eyes.
+    "sun_cursed": dict(name="sun_cursed", skin="d8ccaa", hair="d8ccaa", eyes="f08020", bald_top=True, fringe=0,
+                       top="d8ccaa", sleeve="c8bc98", legs="c8bc98", boots="b8ac88", gloves="c8bc98", cuffs=False),
+    # Pale woman in tattered white robes with long floating hair.
+    "wailing_banshee": dict(name="banshee", skin="e8eef0", hair="f0f4f8", eyes="202830", long_hair=True, fringe=2,
+                            top="e0e4e8", sleeve="e0e4e8", legs="d8dce0", boots="d8dce0", robe=True, cuffs=False),
+    # Hooded spirit of swirling snow with icy blue eyes.
+    "blizzard_wraith": dict(name="wraith", skin="c8d8e8", hair="f0f4f8", eyes="60c0f8", hood="f0f4f8", cape="e8eef4",
+                            top="e8eef4", sleeve="e8eef4", legs="d8e4f0", boots="d0dce8", robe=True, cuffs=False),
 }
 
 
@@ -110,6 +141,49 @@ def extra_skin_details(role, img):
         x, y, w, h = jf["back"]
         s.rect(x + 1, y + 3, 3, 3, hexc("8a6a3a"))
         s.rect(x + 5, y + 8, 2, 2, hexc("4a5a30"))
+    if role == "road_bandit":
+        s.rect(fx, fy + 5, 8, 3, hexc("a02020"))                       # red face scarf
+        bx, by, bw, bh = s.faces(*make_skins.BODY)["front"]
+        s.rect(bx + 5, by + 8, 2, 2, hexc("c8a040"), 0)                # coin pouch
+    if role == "tunnel_goblin":
+        for name in ("right", "left"):                                 # big ears
+            x, y, w, h = f[name]
+            s.rect(x + 2, y + 2, 3, 3, hexc("6a9a3a"), 0)
+            s.px(x + 3, y + 3, hexc("4a7a2a"), 0)
+        hf = s.faces(*make_skins.HAT)                                  # miner's helmet with a lamp
+        for name, (x, y, w, h) in hf.items():
+            if name in ("front", "right", "left", "back"):
+                s.rect(x, y, w, 2, hexc("8a6a2a"))
+        x, y, w, h = hf["front"]
+        s.rect(x + 3, y, 2, 2, hexc("fff080"))
+    if role == "carrion_ghoul":
+        bx, by, bw, bh = s.faces(*make_skins.BODY)["front"]
+        for i in range(3):                                             # ribs through the rags
+            s.rect(bx + 1, by + 3 + i * 2, 6, 1, hexc("a8a8a2"), 0)
+    if role == "grave_knight":
+        s.rect(fx + 1, fy + 3, 2, 2, hexc("101010"), 0)                # eye sockets
+        s.rect(fx + 5, fy + 3, 2, 2, hexc("101010"), 0)
+        s.rect(fx + 2, fy + 6, 4, 1, hexc("6a665a"), 0)                # teeth
+        bx, by, bw, bh = s.faces(*make_skins.BODY)["front"]
+        for (dx, dy) in ((1, 2), (5, 4), (2, 7), (6, 9)):              # rust
+            s.px(bx + dx, by + dy, hexc("a0582a"), 0)
+    if role == "bone_caller":
+        s.rect(fx + 1, fy + 2, 6, 6, hexc("101014"), 0)                # face in the hood's shadow
+        s.px(fx + 2, fy + 4, hexc("60f060"), 0)
+        s.px(fx + 5, fy + 4, hexc("60f060"), 0)
+    if role == "sun_cursed":
+        for part in (make_skins.HEAD, make_skins.BODY):                # bandage stripes
+            for name, (x, y, w, h) in s.faces(*part).items():
+                for yy in range(y + 1, y + h, 3):
+                    s.rect(x, yy, w, 1, hexc("b0a480"), 0)
+        s.rect(fx + 1, fy + 3, 2, 1, hexc("f08020"), 0)
+        s.rect(fx + 5, fy + 3, 2, 1, hexc("f08020"), 0)
+    if role == "wailing_banshee":
+        s.rect(fx + 3, fy + 5, 2, 3, hexc("202830"), 0)                # mouth open in a scream
+    if role == "blizzard_wraith":
+        s.rect(fx + 1, fy + 2, 6, 6, hexc("4a5a70"), 0)                # dark face under the snow hood
+        s.px(fx + 2, fy + 4, hexc("60c0f8"), 0)
+        s.px(fx + 5, fy + 4, hexc("60c0f8"), 0)
     return img
 
 
@@ -179,6 +253,9 @@ def paint_slimes():
         # Looks like a cobblestone block, rock chips falling off.
         "shale_slime": paint_slime("shale_slime", hexc("8a8a8a"), hexc("5a5a5a"), hexc("2a2a2a"), hexc("2a2a2a"), 255, 3,
                                    cracks=(70, 70, 70, 255)),
+        # Sandy yellow cube, grains on top.
+        "sand_slime": paint_slime("sand_slime", hexc("d8c078"), hexc("b8a060"), hexc("5a4a2a"), hexc("5a4a2a"), 230, 4,
+                                  cracks=(190, 160, 90, 255)),
     }
 
 
@@ -267,7 +344,8 @@ def swing(length, amp, phase=0.0, axis=0, base=(0, 0, 0)):
     return keyframes(length, 8, fn)
 
 
-def make_troll(name="mossback_troll", stone_c="7a8070", stone_d="5a6052", moss_c="4a7a2a", moss_l="6a9a3a", grimtooth=False, seed=11):
+def make_troll(name="mossback_troll", stone_c="7a8070", stone_d="5a6052", moss_c="4a7a2a", moss_l="6a9a3a", grimtooth=False, seed=11,
+               decor="mushrooms", belly="8a8e7a", eye="f0a020"):
     """Mossback Troll: grey stone-skinned troll, tusks, amber eyes, moss and red mushrooms on its back.
     Grimtooth (rare boss) reuses it: river-weed green, barnacles, a broken tusk and a rusty toll chest."""
     g = Geo(name, 256 if grimtooth else 128, 128, seed)
@@ -298,14 +376,14 @@ def make_troll(name="mossback_troll", stone_c="7a8070", stone_d="5a6052", moss_c
             geo.fill((x, y, w, max(2, h // 3)), MOSS, 0.15)
             geo.speckle((x, y, w, max(2, h // 2)), MOSS_L, w * h // 8)
         x, y, w, h = f["north"]  # lighter belly
-        geo.fill((x + 3, y + 3, w - 6, h - 5), hexc("8a8e7a"), 0.1)
+        geo.fill((x + 3, y + 3, w - 6, h - 5), hexc(belly), 0.1)
 
     def head_p(geo, f):
         stone(geo, f)
         x, y, w, h = f["north"]
         geo.fill((x, y, w, 2), STONE_D, 0.05)                 # heavy brow
         for ex in (x + 2, x + w - 4):                          # amber eyes
-            geo.fill((ex, y + 3, 2, 1), hexc("f0a020"), 0)
+            geo.fill((ex, y + 3, 2, 1), hexc(eye), 0)
             geo.img.putpixel((ex + 1, y + 3), hexc("4a2a08"))
         geo.fill((x + w // 2 - 1, y + 4, 2, 2), hexc("6a705e"), 0.05)  # nose
         geo.fill(f["top"], MOSS, 0.15)
@@ -357,7 +435,14 @@ def make_troll(name="mossback_troll", stone_c="7a8070", stone_d="5a6052", moss_c
     g.cube(body, (-9, 31, -3), (18, 4, 11), mossy)                    # mossy hump
     g.cube(body, (-6, 35, -1), (5, 2, 6), grass)                       # grass tufts / river weed
     g.cube(body, (2, 35, 1), (4, 1, 5), grass)
-    if not grimtooth:
+    def ice(geo, f):
+        for name, r in f.items():
+            geo.fill(r, hexc("e8f4ff") if name == "top" else hexc("b8d8f0"), 0.1)
+
+    if decor == "icicles":                                             # frost troll: ice spikes on the back
+        for ix, iz, ih in ((-6, 2, 5), (-1, 4, 7), (4, 2, 5), (-4, 6, 4), (2, 7, 4)):
+            g.cube(body, (ix, 35, iz), (2, ih, 2), ice)
+    if decor == "mushrooms" and not grimtooth:
         g.cube(body, (-4, 35, 3), (1, 2, 1), stem)                     # mushrooms
         g.cube(body, (-5, 37, 2), (3, 1, 3), cap)
         g.cube(body, (4, 36, -1), (1, 2, 1), stem)
@@ -648,6 +733,15 @@ def make_icons():
         "wolf_pelt": icon("wolf_pelt", hide((122, 122, 122, 255), (80, 80, 82, 255)), 12),
         "moonfang": icon("moonfang", fang((220, 230, 245, 255), (120, 160, 230, 255)), 13),
         "dusk_silk": icon("dusk_silk", silk, 14),
+        # batch 2
+        "crone_brew": icon("crone_brew", vial((140, 60, 190, 255)), 15),
+        "grave_iron": icon("grave_iron", blob((120, 90, 70, 255), (170, 140, 110, 255), (80, 60, 45, 255)), 16),
+        "necrotic_bone": icon("necrotic_bone", fang((220, 230, 200, 255), (90, 200, 90, 255)), 17),
+        "cursed_wrap": icon("cursed_wrap", hide((216, 204, 170, 255), (176, 164, 128, 255)), 18),
+        "banshee_veil": icon("banshee_veil", silk, 19),
+        "frost_shard": icon("frost_shard", fang((200, 230, 250, 255), (120, 190, 240, 255)), 20),
+        "sand_gel": icon("sand_gel", blob((216, 192, 120, 255), (240, 224, 170, 255), (160, 130, 70, 255)), 21),
+        "goblin_trinket": icon("goblin_trinket", signet, 22),
     }
 
 
@@ -833,7 +927,11 @@ if __name__ == "__main__":
     slimes = paint_slimes()
     models = {"mossback_troll": make_troll(), "werewolf_beast": make_werewolf(),
               "grimtooth": make_troll("grimtooth", "5e6e5a", "44523e", "3a6a3a", "5a8a4a", grimtooth=True, seed=31),
-              "pale_alpha": make_werewolf("pale_alpha", "d8dce0", "a8b0b8", "f4f6f8", None, "60d0f8", seed=41)}
+              "pale_alpha": make_werewolf("pale_alpha", "d8dce0", "a8b0b8", "f4f6f8", None, "60d0f8", seed=41),
+              "hill_troll": make_troll("hill_troll", "c8a070", "9a7a50", "6a4a2a", "8a6a3a", seed=51, decor="none",
+                                       belly="d8b890", eye="3a2a1a"),
+              "frost_troll": make_troll("frost_troll", "a8c8e0", "7898b8", "d8ecfa", "f4faff", seed=61, decor="icicles",
+                                        belly="c8e0f0", eye="60c0f8")}
     boss_skins = paint_boss_skins()
     secret = make_secret_items()
     icons = make_icons()
