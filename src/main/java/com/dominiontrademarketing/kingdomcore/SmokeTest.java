@@ -105,6 +105,16 @@ public final class SmokeTest {
         KingdomCore.LOGGER.info("{}town check: {}", RESULT_PREFIX, full);
         check(failures, "every town block placed and supported", full.startsWith("OK"));
 
+        String land;
+        try {
+            land = landSelfTest(server);
+        } catch (RuntimeException e) {
+            KingdomCore.LOGGER.error("Land self test threw", e);
+            land = "FAIL " + e;
+        }
+        KingdomCore.LOGGER.info("{}land: {}", RESULT_PREFIX, land);
+        check(failures, "land protection and kingdom claims", land.startsWith("OK"));
+
         boolean pass = failures.isEmpty();
         if (!pass) KingdomCore.LOGGER.error("{}failed checks: {}", RESULT_PREFIX, failures);
         KingdomCore.LOGGER.info("{}{}", RESULT_PREFIX, pass ? "PASS" : "FAIL");
@@ -143,6 +153,62 @@ public final class SmokeTest {
         boolean ok = blocks > 12_000 && seen.getOrDefault("deepslate_bricks", 0) > 300 && seen.containsKey("dark_oak_stairs");
         return (ok ? "OK" : "FAIL") + " tiles=" + meta.tiles().size() + " npcs=" + meta.npcs().keySet() + " gateBlocks=" + blocks
                 + " deepslate_bricks=" + seen.getOrDefault("deepslate_bricks", 0) + " kinds=" + seen.size();
+    }
+
+    /**
+     * Fires real block-break events for fake players: protected zones and the dungeon deny everyone,
+     * kingdom land allows only its members, the Heart can't be broken, and wild land is open.
+     */
+    private static String landSelfTest(MinecraftServer server) {
+        var data = com.dominiontrademarketing.kingdomcore.data.KingdomData.get(server);
+        var level = server.overworld();
+        var member = net.neoforged.neoforge.common.util.FakePlayerFactory.get(level,
+                new com.mojang.authlib.GameProfile(java.util.UUID.fromString("00000000-0000-0000-0000-00000000c1a1"), "SmokeKing"));
+        var stranger = net.neoforged.neoforge.common.util.FakePlayerFactory.get(level,
+                new com.mojang.authlib.GameProfile(java.util.UUID.fromString("00000000-0000-0000-0000-00000000c1a2"), "SmokeStranger"));
+        data.zones().put("smoke_zone", com.dominiontrademarketing.kingdomcore.rules.Area.box(
+                com.dominiontrademarketing.kingdomcore.rules.Area.OVERWORLD, 400_000, 400_000, 400_100, 400_100));
+        var clan = new com.dominiontrademarketing.kingdomcore.data.Clan("smoke", "Smoke", member.getUUID());
+        clan.heart = new net.minecraft.core.BlockPos(450_008, 80, 450_008);
+        clan.heartDim = com.dominiontrademarketing.kingdomcore.rules.Area.OVERWORLD;
+        data.clans().put(clan.id, clan);
+        try {
+            List<String> bad = new ArrayList<>();
+            var zonePos = new net.minecraft.core.BlockPos(400_050, 80, 400_050);
+            var landPos = new net.minecraft.core.BlockPos(450_030, 80, 450_000);
+            var wildPos = new net.minecraft.core.BlockPos(500_000, 80, 500_000);
+            if (!blocked(level, zonePos, member)) bad.add("zone open to player");
+            if (!blocked(level, landPos, stranger)) bad.add("kingdom open to stranger");
+            if (blocked(level, landPos, member)) bad.add("kingdom closed to member");
+            if (!blocked(level, clan.heart, member)) bad.add("heart breakable");
+            if (blocked(level, wildPos, stranger)) bad.add("wild land closed");
+            // Camp is 3 x 3 chunks: two chunks out is outside, until the clan grows.
+            var edge = new net.minecraft.core.BlockPos(450_008 + 40, 80, 450_008);
+            if (blocked(level, edge, stranger)) bad.add("camp too big");
+            clan.tier = 1;
+            if (!blocked(level, edge, stranger)) bad.add("outpost did not grow");
+            var dungeon = server.getLevel(DungeonManager.DUNGEON_DIMENSION);
+            if (dungeon != null) {
+                var diver = net.neoforged.neoforge.common.util.FakePlayerFactory.get(dungeon,
+                        new com.mojang.authlib.GameProfile(java.util.UUID.fromString("00000000-0000-0000-0000-00000000c1a3"), "SmokeDiver"));
+                if (!blocked(dungeon, new net.minecraft.core.BlockPos(0, 64, 0), diver)) bad.add("dungeon open");
+            }
+            var townZones = com.dominiontrademarketing.kingdomcore.land.Land.protectedZones(server);
+            String nearZone = com.dominiontrademarketing.kingdomcore.rules.KingdomTiers.plantProblem(
+                    com.dominiontrademarketing.kingdomcore.rules.Area.OVERWORLD, 400_200, 400_050, townZones, List.of());
+            if (nearZone == null) bad.add("heart allowed next to a zone");
+            return (bad.isEmpty() ? "OK" : "FAIL " + bad) + " zones=" + townZones.keySet();
+        } finally {
+            data.zones().remove("smoke_zone");
+            data.clans().remove(clan.id);
+        }
+    }
+
+    private static boolean blocked(net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos pos,
+                                   net.minecraft.world.entity.player.Player player) {
+        var event = new net.neoforged.neoforge.event.level.BlockEvent.BreakEvent(level, pos, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), player);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(event);
+        return event.isCanceled();
     }
 
     private static void check(List<String> failures, String name, boolean ok) {
