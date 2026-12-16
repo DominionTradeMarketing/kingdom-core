@@ -507,6 +507,13 @@ public final class PlaytestClient {
             mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
         });
         waitTicks(s, 400);
+        // the player stood inside the Keep's footprint while it went up: they must not end up walled in
+        check(s, () -> Minecraft.getInstance().player.isInWall() ? "the Keep walled the player in" : null);
+        later(s, x -> {
+            Minecraft mc = Minecraft.getInstance();
+            int gy = mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, w[0], w[2] + 30);
+            tp(x, w[0] + 0.5, gy + 8, w[2] + 30.5, w[0] + 0.5, w[1] + 4, w[2] + 0.5);
+        });
         shot(s, "keep-built");
         check(s, () -> chatSince().isEmpty() ? null : (chatSince().toLowerCase(Locale.ROOT).contains("can't") ? "Keep: " + chatSince() : null));
         cmd(s, "kingdom clan npc hire steward");

@@ -10,6 +10,8 @@ import javax.annotation.Nullable;
 
 import com.dominiontrademarketing.kingdomcore.KingdomCore;
 
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.MinecraftServer;
@@ -99,6 +101,22 @@ public final class ModuleBuilder {
             Containers.dropContents(job.level, op.pos(), c);
         }
         job.level.setBlock(op.pos(), op.state(), FLAGS);
+        if (!op.state().getCollisionShape(job.level, op.pos()).isEmpty()) {
+            // anyone standing where a wall or floor just went (the builder, the Steward, a passing mob) climbs out on
+            // top instead of being walled in and suffocating
+            for (LivingEntity e : job.level.getEntitiesOfClass(LivingEntity.class, new AABB(op.pos()))) liftOut(job.level, e);
+        }
+    }
+
+    private static void liftOut(ServerLevel level, LivingEntity e) {
+        if (level.noCollision(e, e.getBoundingBox())) return;
+        for (int up = 1; up <= 64; up++) {
+            double y = Math.floor(e.getY()) + up;
+            if (level.noCollision(e, e.getBoundingBox().move(0, y - e.getY(), 0))) {
+                e.teleportTo(e.getX(), y, e.getZ());
+                return;
+            }
+        }
     }
 
     private static void finish(Job job) {
