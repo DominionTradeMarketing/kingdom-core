@@ -67,6 +67,22 @@ jobs:
             exit 1
           fi
 
+      # Runs the real xelabrain backup script on the world the boot check just made,
+      # then restores it the way SETUP.md says and checks the world came back whole.
+      - name: Backup and restore check
+        run: |
+          export HOME="$RUNNER_TEMP/home" && mkdir -p "$HOME"
+          echo "MIN_FREE_GB=1" > run-smoke/backup.conf
+          SERVER_DIR="$PWD/run-smoke" bash server/xelabrain/backup.sh
+          SERVER_DIR="$PWD/run-smoke" bash server/xelabrain/backup.sh --list
+          ARCHIVE=$(ls -1t "$HOME"/kingdom-core-server-backups/kingdom-*.tar.* | head -1)
+          mkdir -p "$RUNNER_TEMP/restore" && cd "$RUNNER_TEMP/restore"
+          tar -xf "$ARCHIVE" world
+          test -f world/level.dat || { echo "::error::Restored backup has no level.dat"; exit 1; }
+          test -d world/data || { echo "::error::Restored backup has no world/data"; exit 1; }
+          ls world/data | grep -q kingdom || { echo "::error::Restored backup is missing Kingdom Core's saved data"; exit 1; }
+          diff -rq "$GITHUB_WORKSPACE/run-smoke/world/data" world/data && echo "Backup restores the world whole."
+
       - name: Upload server logs
         if: always()
         uses: actions/upload-artifact@v4
