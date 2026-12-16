@@ -359,7 +359,7 @@ public final class TownBuilder {
         final Meta meta;
         final BlockPos origin;
         @javax.annotation.Nullable final CommandSourceStack source;
-        int phase;      // 0 clear + foundation, 1 blend the land around, 2 tiles, 3 npcs + spawn
+        int phase;      // 0 clear + foundation, 1 blend the land around, 2 tiles, 3 edges, 4 floating trees, 5 plants, 6 npcs + spawn
         int column;
         int tileIndex;
         final int ringX0, ringZ0, ringW, ringD;
@@ -557,14 +557,27 @@ public final class TownBuilder {
                 placeTile(level, meta, meta.tiles().get(tileIndex), origin);
                 tileIndex++;
             }
+            // the slow land work runs one step per tick so the server keeps answering players
             if (phase == 3) {
                 reblendEdges();
-                // tree tops we cut the trunks out from under, left hanging over the slope or the town
+                phase = 4;
+                return false;
+            }
+            if (phase == 4) {
+                // tree tops we cut the trunks out from under, left hanging over the slope
                 java.util.List<String> examples = new java.util.ArrayList<>();
                 TownLand.floatingTrees(level, origin.getX() - BLEND - 8, origin.getZ() - BLEND - 8,
                         origin.getX() + meta.sizeX() + BLEND + 8, origin.getZ() + meta.sizeZ() + BLEND + 8,
                         footprint(meta, origin), true, examples);
+                phase = 5;
+                return false;
+            }
+            if (phase == 5) {
                 TownLand.dress(level, origin, meta.sizeX(), meta.sizeZ(), reshaped, BLEND);
+                phase = 6;
+                return false;
+            }
+            if (phase == 6) {
                 droppedWhileBuilding = clearOldEntities();
                 int gen = TownMobs.newGeneration(level);
                 for (int i = 0; i < meta.mobs().size(); i++) TownMobs.spawn(level, origin, meta.mobs().get(i), i, gen);

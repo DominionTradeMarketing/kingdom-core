@@ -68,7 +68,9 @@ public final class TownLand {
     public static int floatingTrees(ServerLevel level, int x0, int z0, int x1, int z1,
                                     @javax.annotation.Nullable net.minecraft.world.level.levelgen.structure.BoundingBox skip,
                                     boolean remove, List<String> examples) {
-        Set<BlockPos> seen = new HashSet<>();
+        // blocks already known to belong to a tree that stands: a search that reaches one stops there
+        Set<Long> standing = new HashSet<>();
+        Set<Long> floating = new HashSet<>();
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         int groups = 0, blocks = 0;
         for (int x = x0; x <= x1; x++) {
@@ -81,10 +83,14 @@ public final class TownLand {
                     m.set(x, y, z);
                     BlockState s = level.getBlockState(m);
                     if (!s.isAir() && !isTreePart(s) && !s.canBeReplaced()) break;
-                    if (!isTreePart(s) || s.is(Blocks.VINE) || seen.contains(m)) continue;
+                    if (!isTreePart(s) || s.is(Blocks.VINE)) continue;
+                    long key = m.asLong();
+                    if (standing.contains(key) || floating.contains(key)) continue;
                     List<BlockPos> group = new ArrayList<>();
-                    boolean standing = follow(level, m.immutable(), seen, group);
-                    if (standing || reachesInto(group, skip)) continue;
+                    boolean stands = follow(level, m.immutable(), standing, group) || reachesInto(group, skip);
+                    Set<Long> into = stands ? standing : floating;
+                    for (BlockPos p : group) into.add(p.asLong());
+                    if (stands) continue;
                     groups++;
                     blocks += group.size();
                     if (examples.size() < 5) {
@@ -111,39 +117,44 @@ public final class TownLand {
         return false;
     }
 
-    /** Collects the group of tree blocks touching start (corners count). Returns true if it stands on something. */
-    private static boolean follow(ServerLevel level, BlockPos start, Set<BlockPos> seen, List<BlockPos> group) {
-        ArrayDeque<BlockPos> q = new ArrayDeque<>();
-        q.add(start);
-        seen.add(start);
-        boolean standing = false;
-        while (!q.isEmpty()) {
-            BlockPos p = q.poll();
+    /**
+     * Follows the tree blocks touching start (corners count), downward first, until it finds ground under a
+     * trunk or leaves, or a block already known to stand. Returns true if the group stands. When it returns
+     * false, group holds the whole floating piece.
+     */
+    private static boolean follow(ServerLevel level, BlockPos start, Set<Long> standing, List<BlockPos> group) {
+        ArrayDeque<BlockPos> stack = new ArrayDeque<>();
+        Set<Long> seen = new HashSet<>();
+        stack.push(start);
+        seen.add(start.asLong());
+        while (!stack.isEmpty()) {
+            BlockPos p = stack.pop();
             group.add(p);
             if (group.size() > MAX_GROUP) return true;
             BlockState s = level.getBlockState(p);
             BlockPos below = p.below();
-            BlockState under = level.getBlockState(below);
-            if (!standing && (isTrunk(s) || s.is(BlockTags.LEAVES)) && holdsUp(level, below, under)) standing = true;
+            if ((isTrunk(s) || s.is(BlockTags.LEAVES)) && holdsUp(level, below, level.getBlockState(below))) return true;
             // leaves someone placed (persistent) belong to a build, not a wild tree
             if (s.is(BlockTags.LEAVES) && s.hasProperty(net.minecraft.world.level.block.LeavesBlock.PERSISTENT)
-                    && s.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT)) standing = true;
-            // vines and leaves growing on a wall or cliff (not on the ground) don't make a group stand
-            for (int dx = -1; dx <= 1; dx++) {
-                for (int dy = -1; dy <= 1; dy++) {
+                    && s.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT)) return true;
+            // push upward and sideways first so the blocks below come off the stack first
+            for (int dy = 1; dy >= -1; dy--) {
+                for (int dx = -1; dx <= 1; dx++) {
                     for (int dz = -1; dz <= 1; dz++) {
                         if (dx == 0 && dy == 0 && dz == 0) continue;
                         BlockPos o = p.offset(dx, dy, dz);
-                        if (seen.contains(o)) continue;
+                        long k = o.asLong();
+                        if (seen.contains(k)) continue;
+                        if (standing.contains(k)) return true;
                         if (isTreePart(level.getBlockState(o))) {
-                            seen.add(o);
-                            q.add(o);
+                            seen.add(k);
+                            stack.push(o);
                         }
                     }
                 }
             }
         }
-        return standing;
+        return false;
     }
 
     /** What grows in the wild around the town, sampled just outside the blended ring. */
@@ -233,7 +244,7 @@ public final class TownLand {
      */
     static String dress(ServerLevel level, BlockPos origin, int sizeX, int sizeZ, Set<Long> reshaped, int ring) {
         int x0 = origin.getX(), z0 = origin.getZ(), x1 = x0 + sizeX - 1, z1 = z0 + sizeZ - 1;
-        Flora flora = sample(level, x0, z0, x1, z1, ring + 4, ring + 20);
+        Flora flora = sample(level, x0, z0, x1, z1, ring - 6, ring + 6);
         Block log = flora.mainLog();
         TreeGrower grower = growerFor(log);
         BlockState sapling = saplingFor(log);
