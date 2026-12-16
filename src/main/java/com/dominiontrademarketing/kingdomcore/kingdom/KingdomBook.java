@@ -44,6 +44,10 @@ public final class KingdomBook {
         o.addProperty("tier", clan.tier);
         o.addProperty("tierName", KingdomTiers.name(clan.tier));
         o.addProperty("bank", clan.bank);
+        o.addProperty("npcUsed", ClanNpcs.slotsUsed(clan));
+        o.addProperty("npcSlots", k.npcSlots(clan.tier));
+        o.addProperty("wages", ClanNpcs.wages(clan));
+        o.addProperty("unpaid", clan.unpaid);
         o.addProperty("coins", KingdomData.get(player.server).player(player.getUUID()).coins);
         o.addProperty("heart", clan.hasHeart());
         o.addProperty("maxLevel", k.maxLevelAt(clan.tier));
@@ -117,7 +121,7 @@ public final class KingdomBook {
             j.addProperty("core", def.isCore());
             j.addProperty("decor", def.isDecor());
             j.addProperty("signature", !def.themeOnly().isEmpty());
-            j.addProperty("station", KingdomStations.isStation(m.module));
+            j.addProperty("station", KingdomStations.isStation(m.module) || m.module.equals("barracks") || m.module.equals("training_grounds"));
             String makes = Production.describe(clan, m);
             if (!makes.isEmpty()) j.addProperty("makes", makes);
             if (!def.isCore() && m.level < def.maxLevel()) {
