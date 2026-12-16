@@ -79,6 +79,7 @@ public final class PlaytestClient {
     private static int chatMark;
     private static int shotCount;
     private static long coinsBefore;
+    private static int castMark;
 
     private PlaytestClient() {}
 
@@ -318,24 +319,30 @@ public final class PlaytestClient {
         // a practice dummy in front, then every skill key
         cmd(s, "summon minecraft:husk ^ ^ ^3 {NoAI:1b,PersistenceRequired:1b,Tags:[\"pt_dummy\"],Health:200f,Attributes:[{id:\"minecraft:generic.max_health\",base:200}]}");
         waitTicks(s, 20);
+        run(s, () -> castMark = CHAT.size());
         for (int i = 1; i <= 4; i++) {
             press(s, "key.kingdom_core.ability_" + i);
             waitTicks(s, i == 2 ? 4 : 25);
             if (i == 2) shot(s, "cast-" + classId);
         }
         check(s, () -> {
-            int cooling = 0;
-            List<String> idle = new ArrayList<>();
+            // a key worked if its skill went on cooldown or announced itself ("Fireball!"); "No target" style
+            // answers are fine too (Blink can move you away from the dummy), as long as most keys fired
+            List<String> fired = new ArrayList<>();
+            List<String> quiet = new ArrayList<>();
             JsonObject now = ClientState.classDef(classId);
-            JsonArray slots = now.getAsJsonArray("slots");
-            for (JsonElement sl : slots) {
+            String chat = String.join("\n", CHAT.subList(Math.min(castMark, CHAT.size()), CHAT.size()));
+            for (JsonElement sl : now.getAsJsonArray("slots")) {
                 String id = sl.getAsString();
                 if (id.isEmpty()) continue;
-                if (ClientState.cooldown(id) != null) cooling++;
-                else idle.add(id);
+                JsonObject sk = ClientState.skill(now, id);
+                String name = sk == null ? id : ClientState.str(sk, "name");
+                if (ClientState.cooldown(id) != null || chat.contains(name + "!")) fired.add(name);
+                else quiet.add(name);
             }
-            note(classId + ": " + cooling + "/" + slots.size() + " skill keys started a cooldown" + (idle.isEmpty() ? "" : ", not cooling: " + idle));
-            return cooling == 0 ? classId + ": no skill key did anything (chat: " + chatSince() + ")" : null;
+            note(classId + ": skill keys that fired: " + fired + (quiet.isEmpty() ? "" : ", didn't: " + quiet));
+            return fired.size() * 2 < fired.size() + quiet.size()
+                    ? classId + ": most skill keys did nothing (fired " + fired + ", chat: " + chatSince() + ")" : null;
         });
         shot(s, "hud-cooldowns-" + classId);
         cmd(s, "kill @e[tag=pt_dummy]");
@@ -381,6 +388,9 @@ public final class PlaytestClient {
             ids.add(key.toString());
         }
         note("summoning " + ids.size() + " enemy types: " + ids);
+        // a flat, open stone yard in front, so nobody spawns inside a hill
+        cmd(s, "fill ~-12 ~-1 ~-3 ~12 ~-1 ~-" + (10 + 5 * ((ids.size() - 1) / 7) + 4) + " minecraft:stone");
+        cmd(s, "fill ~-12 ~ ~-3 ~12 ~10 ~-" + (10 + 5 * ((ids.size() - 1) / 7) + 4) + " minecraft:air");
         for (int i = 0; i < ids.size(); i++) {
             int col = i % 7, row = i / 7;
             cmd(s, "summon " + ids.get(i) + " ~" + (col * 3 - 9) + " ~ ~-" + (8 + row * 5)
@@ -571,7 +581,8 @@ public final class PlaytestClient {
         cmd(s, String.format(Locale.ROOT, "tp @s %.1f %.1f %.1f facing %.1f %.1f %.1f", x, y, z, fx, fy, fz));
         waitFor(s, "chunks at " + (int) x + " " + (int) z, () -> {
             Minecraft mc = Minecraft.getInstance();
-            return mc.player.distanceToSqr(x, y, z) < 4 && mc.level.hasChunk(((int) Math.floor(x)) >> 4, ((int) Math.floor(z)) >> 4);
+            double dx = mc.player.getX() - x, dz = mc.player.getZ() - z;
+            return dx * dx + dz * dz < 4 && mc.level.hasChunk(((int) Math.floor(x)) >> 4, ((int) Math.floor(z)) >> 4);
         }, 600);
         waitTicks(s, 60);
     }
