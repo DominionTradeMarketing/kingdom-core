@@ -77,6 +77,26 @@ class QuestTest {
         assertEquals(6, d.maxPlayers());
         assertEquals(60, d.lobbySeconds());
         assertEquals("", d.requires());
+        assertEquals("naga", d.theme());
+        assertEquals(1, d.bossCount());
+        assertEquals(0, d.gateDistance());
+    }
+
+    @Test
+    void parsesGateAndBossCount() {
+        JsonObject json = JsonParser.parseString("""
+                {"name": "Knight Phantoms", "boss": "twilightforest:knight_phantom", "theme": "knight_phantom", "boss_count": 6,
+                 "gate_distance": 1600, "gate_bearing": 320, "gate_biome": "minecraft:is_forest"}
+                """).getAsJsonObject();
+        DungeonDefinition d = DungeonDefinition.fromJson("knight_phantom", json);
+        assertEquals(6, d.bossCount());
+        assertEquals(1600, d.gateDistance());
+        assertEquals(320, d.gateBearing());
+        assertEquals("minecraft:is_forest", d.gateBiome());
+        JsonObject bad = JsonParser.parseString("""
+                {"boss": "x:y", "boss_count": 0}
+                """).getAsJsonObject();
+        assertThrows(IllegalArgumentException.class, () -> DungeonDefinition.fromJson("bad", bad));
     }
 
     @Test
