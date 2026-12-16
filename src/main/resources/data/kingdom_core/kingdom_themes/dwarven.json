@@ -37,7 +37,7 @@
   "CRYSTAL": "minecraft:lightning_rod",
   "CRYSTAL_BLOCK": "minecraft:waxed_copper_grate",
   "SPIKE": "minecraft:lightning_rod",
-  "HEART": "minecraft:lodestone",
+  "HEART": "kingdom_core:heart_pedestal[theme=dwarven]",
   "STATUE": "minecraft:waxed_oxidized_cut_copper",
   "HEDGE": "minecraft:polished_granite",
   "TREE_LOG": "minecraft:polished_deepslate",

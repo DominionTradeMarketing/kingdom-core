@@ -180,7 +180,7 @@ public final class Clans {
         clan.heart = pos.immutable();
         clan.heartDim = level.dimension().location().toString();
         data.setDirty();
-        level.setBlockAndUpdate(pos, Blocks.LODESTONE.defaultBlockState());
+        level.setBlockAndUpdate(pos, com.dominiontrademarketing.kingdomcore.kingdom.HeartPedestal.state(com.dominiontrademarketing.kingdomcore.kingdom.HeartCrystals.theme(clan)));
         level.sendParticles(ParticleTypes.END_ROD, pos.getX() + 0.5, pos.getY() + 1.2, pos.getZ() + 0.5, 40, 0.4, 0.8, 0.4, 0.02);
         level.playSound(null, pos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1f, 1f);
         KingdomCore.LOGGER.info("Clan {} planted its Heart at {}", clan.name, pos);
@@ -217,7 +217,8 @@ public final class Clans {
     private static void removeHeartBlock(MinecraftServer server, Clan clan) {
         if (clan.heart == null || !clan.heartDim.equals(Level.OVERWORLD.location().toString())) return;
         ServerLevel level = server.overworld();
-        if (level.getBlockState(clan.heart).is(Blocks.LODESTONE)) level.setBlockAndUpdate(clan.heart, Blocks.AIR.defaultBlockState());
+        if (com.dominiontrademarketing.kingdomcore.kingdom.HeartPedestal.isHeart(level.getBlockState(clan.heart))) level.setBlockAndUpdate(clan.heart, Blocks.AIR.defaultBlockState());
+        com.dominiontrademarketing.kingdomcore.kingdom.HeartCrystals.remove(level, clan.heart);
     }
 
     private static void tell(MinecraftServer server, Clan clan, Component msg) {

@@ -12,6 +12,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
@@ -159,6 +160,13 @@ public class DialogScreen extends Screen implements LayoutCheck {
         return Math.max(12, viewH() * viewH() / Math.max(1, contentH));
     }
 
+    /** The speaker's painted portrait, if the server named one and the client has it. */
+    private ResourceLocation portrait() {
+        String path = ClientState.str(data, "portrait");
+        ResourceLocation id = path.isEmpty() ? null : ResourceLocation.tryParse(path);
+        return id != null && Minecraft.getInstance().getResourceManager().getResource(id).isPresent() ? id : null;
+    }
+
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.renderBackground(g, mouseX, mouseY, partialTick);
@@ -168,8 +176,15 @@ public class DialogScreen extends Screen implements LayoutCheck {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
-        g.renderItem(icon, left + 10, top + 9);
-        g.drawString(font, title, left + 32, top + 13, 0xFFFFD84A, true);
+        ResourceLocation face = portrait();
+        if (face != null) {
+            // the painted portrait sits in a small gold frame
+            g.fill(left + 7, top + 3, left + 31, top + 27, 0xFFC9A04A);
+            g.blit(face, left + 8, top + 4, 0, 0, 22, 22, 22, 22);
+        } else {
+            g.renderItem(icon, left + 10, top + 9);
+        }
+        g.drawString(font, title, left + 36, top + 13, 0xFFFFD84A, true);
         g.fill(left + 10, top + 28, left + panelW - 10, top + 29, 0x80E0B040);
         int vTop = viewTop();
         int vBottom = vTop + viewH();

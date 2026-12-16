@@ -556,6 +556,8 @@ public final class ClanNpcs {
         ClanNpcSettings.Role role = settings().roles().get(roleId);
         if (role == null) return;
         ClientSync.Dialog d = new ClientSync.Dialog(role.name(), role.hand());
+        // painted portrait (art kingdoms/concept/46)
+        d.portrait("kingdom_core:textures/gui/kingdom/portrait/" + roleId + ".png");
         boolean king = Kingdoms.isKing(clan, player);
         if (!roleId.equals(STEWARD) && clan.unpaid) {
             d.line("§cWe haven't been paid. Nobody works until the clan bank can pay " + wages(clan) + " coins.");
