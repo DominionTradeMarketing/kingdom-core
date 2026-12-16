@@ -274,6 +274,13 @@ jobs:
             grep -nE "^\s+at com\.dominiontrademarketing" "playtest-out/$f.log" | sed "s/^/$f: /" >> playtest-out/log-errors.txt || true
             grep -nE "/(ERROR|FATAL)\]" "playtest-out/$f.log" | sed "s/^/$f: /" >> playtest-out/all-errors.txt || true
           done
+          # Xaero's map settings the real client wrote (used to make the pack's tidy map defaults)
+          mkdir -p playtest-out/xaero
+          find run-playtest -maxdepth 3 -iname '*xaero*' | tee playtest-out/xaero/files.txt
+          cp run-playtest/config/xaero*.json run-playtest/config/xaero*.txt playtest-out/xaero/ 2>/dev/null || true
+          for f in run-playtest/config/xaerominimap_entities.json run-playtest/config/xaero/minimap/*.txt; do
+            [ -f "$f" ] && { echo "== $f"; head -c 6000 "$f"; echo; }
+          done
           echo "run $GITHUB_RUN_ID, commit $GITHUB_SHA, ref $GITHUB_REF" > playtest-out/RUN.txt
           ls -la playtest-out playtest-out/screenshots
 
