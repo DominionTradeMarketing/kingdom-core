@@ -508,6 +508,8 @@ public final class KingdomSelfTest {
             for (String id : r.wave().keySet()) if (net.minecraft.world.entity.EntityType.byString(id).isEmpty()) bad.add(theme + " raider " + id);
             if (!r.captain().isEmpty() && net.minecraft.world.entity.EntityType.byString(r.captain()).isEmpty()) bad.add(theme + " captain " + r.captain());
             for (String item : r.loot().keySet()) if (ModuleBlocks.itemOf(item) == null) bad.add(theme + " loot " + item);
+            if (!r.captainHand().isEmpty() && ModuleBlocks.itemOf(r.captainHand()) == null) bad.add(theme + " captain hand " + r.captainHand());
+            if (!s.guardians().containsKey(theme)) bad.add("no guardian name for " + theme);
             var c = Definitions.chronicles().get(theme);
             if (c == null) { bad.add("no chronicle for " + theme); continue; }
             for (var step : c.steps()) {
@@ -534,8 +536,10 @@ public final class KingdomSelfTest {
         clan.raidsWon = 0;
         clan.raidsLost = 0;
         try {
-            // a raid won: every wave beaten
+            // a raid won: every wave beaten, with a Statue woken as a guardian
             long bank = clan.bank;
+            Clan.PlacedModule statue = new Clan.PlacedModule(9999, "statue", "dwarven", 1, clan.heart.offset(-6, -1, 4), 0, 0);
+            clan.modules.add(statue);
             String p = Raids.start(server, clan, true);
             if (p != null) { bad.add("raid start: " + p); return; }
             long t = server.getTickCount();
@@ -547,6 +551,12 @@ public final class KingdomSelfTest {
                 t = (t + 9) / 10 * 10;
                 Raids.step(server, r, t);
                 if (Raids.active(clan.id) == null) break;
+                if (i == 0) {
+                    if (r.guardians.size() != 1) bad.add("statue guardian not woken: " + r.guardians.size());
+                    for (java.util.UUID g : r.guardians) {
+                        if (!(level.getEntity(g) instanceof KingdomGuardian kg) || !kg.theme().equals("dwarven")) bad.add("guardian theme");
+                    }
+                }
                 if (firstWave < 0 && r.wave == 1) firstWave = r.waveSize;
                 waves = r.wave;
                 for (java.util.UUID id : List.copyOf(r.alive)) {
@@ -558,6 +568,7 @@ public final class KingdomSelfTest {
                 }
                 t += 10;
             }
+            clan.modules.remove(statue);
             if (firstWave <= 0) bad.add("no raiders spawned in wave 1");
             if (Raids.active(clan.id) != null) bad.add("raid didn't end after every wave was beaten (wave " + waves + ")");
             if (clan.raidsWon != 1) bad.add("raid win not counted: won=" + clan.raidsWon + " lost=" + clan.raidsLost);

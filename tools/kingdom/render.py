@@ -33,6 +33,9 @@ EXTRA = [
     ("blast_furnace", (90, 90, 95)), ("smithing", (60, 50, 50)), ("grindstone", (120, 120, 120)), ("lectern", (150, 110, 60)),
     ("red_bed", (170, 40, 40)), ("target", (230, 200, 190)), ("carved_pumpkin", (200, 120, 30)), ("smoker", (90, 80, 70)),
     ("cauldron", (60, 60, 60)), ("polished_deepslate", (70, 70, 76)),
+    ("bone_block", (225, 220, 200)), ("quartz", (236, 232, 226)), ("calcite", (225, 225, 220)), ("diorite", (200, 200, 200)),
+    ("mossy_stone", (110, 125, 95)), ("mossy_cobble", (100, 115, 85)), ("chiseled_deepslate", (60, 60, 64)),
+    ("nether_bricks", (60, 30, 35)), ("dirt_path", (150, 120, 70)), ("barrel", (120, 85, 45)),
 ]
 COLS = EXTRA + COLORS
 THEMES = ["stone", "dread", "sylvan", "dwarven", "arcane"]
