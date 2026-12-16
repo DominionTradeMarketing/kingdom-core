@@ -37,6 +37,7 @@ public final class HudLayer {
         if (mc.player == null || mc.options.hideGui || mc.getDebugOverlay().showDebugScreen() || !ClientState.hasData()) return;
         renderSkillBar(g, mc);
         renderTracker(g, mc);
+        RaidBanner.render(g, delta.getGameTimeDeltaPartialTick(false));
     }
 
     // ------------------------------------------------------------ skill bar
