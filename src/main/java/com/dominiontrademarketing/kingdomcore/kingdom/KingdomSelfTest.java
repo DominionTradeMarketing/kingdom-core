@@ -38,6 +38,10 @@ public final class KingdomSelfTest {
         List<String> bad = new ArrayList<>();
         int tokens = 0;
         for (ModuleDefinition def : Definitions.modules().values()) {
+            // the Kingdom Book shows each building's painted icon
+            if (com.dominiontrademarketing.kingdomcore.KingdomCore.class.getResource("/assets/kingdom_core/textures/gui/kingdom/module/" + def.id() + ".png") == null) {
+                bad.add("no book icon for " + def.id());
+            }
             for (int l = 1; l <= def.maxLevel(); l++) {
                 for (ThemeDefinition t : Definitions.themes().values()) {
                     for (String token : def.level(l).shape(t.roof()).palette()) {
