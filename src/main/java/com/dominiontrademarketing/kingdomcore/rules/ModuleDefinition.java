@@ -105,7 +105,7 @@ public record ModuleDefinition(String id, String name, String about, Snap snap, 
             return n;
         }
 
-        static Shape fromJson(JsonObject o, int sizeX, int sizeZ) {
+        public static Shape fromJson(JsonObject o, int sizeX, int sizeZ) {
             List<String> palette = new ArrayList<>();
             for (JsonElement e : o.getAsJsonArray("palette")) palette.add(e.getAsString());
             JsonArray layers = o.getAsJsonArray("layers");

@@ -43,6 +43,10 @@ public final class KingdomBook {
         o.addProperty("tier", clan.tier);
         o.addProperty("tierName", KingdomTiers.name(clan.tier));
         o.addProperty("bank", clan.bank);
+        o.addProperty("crest", clan.crest);
+        JsonArray crests = new JsonArray();
+        Kingdoms.CRESTS.forEach(crests::add);
+        o.add("crests", crests);
         o.addProperty("npcUsed", ClanNpcs.slotsUsed(clan));
         o.addProperty("npcSlots", k.npcSlots(clan.tier));
         o.addProperty("wages", ClanNpcs.wages(clan));

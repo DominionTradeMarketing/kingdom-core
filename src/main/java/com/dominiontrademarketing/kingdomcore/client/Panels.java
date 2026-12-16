@@ -20,6 +20,57 @@ final class Panels {
         g.fill(x, y, x + w, y + 1, 0xFFE0B040);
     }
 
+    /**
+     * An open book on a desk, after the person's Gemini page design (kingdoms/concept/41): a leather cover with gold
+     * corner caps round two parchment pages and a spine down the middle.
+     */
+    static void book(GuiGraphics g, int x, int y, int w, int h) {
+        // leather cover
+        g.fill(x - 6, y - 6, x + w + 6, y + h + 6, 0xFF2A160A);
+        g.fill(x - 5, y - 5, x + w + 5, y + h + 5, 0xFF6B3D1E);
+        g.fill(x - 3, y - 3, x + w + 3, y + h + 3, 0xFF4E2A12);
+        // page edges and parchment
+        g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xFFB89B6A);
+        g.fill(x, y, x + w, y + h, 0xFFEADBB8);
+        g.fill(x, y, x + w, y + 3, 0xFFDCCAA2);
+        g.fill(x, y + h - 3, x + w, y + h, 0xFFD6C296);
+        // the spine
+        int mid = x + w / 2;
+        g.fill(mid - 3, y, mid - 1, y + h, 0x18000000);
+        g.fill(mid - 1, y, mid + 1, y + h, 0x40603010);
+        g.fill(mid + 1, y, mid + 3, y + h, 0x18000000);
+        // gold corner caps
+        int c = 11;
+        int[][] corners = {{x - 6, y - 6}, {x + w + 6 - c, y - 6}, {x - 6, y + h + 6 - c}, {x + w + 6 - c, y + h + 6 - c}};
+        for (int[] k : corners) {
+            g.fill(k[0], k[1], k[0] + c, k[1] + c, 0xFF8C6414);
+            g.fill(k[0] + 1, k[1] + 1, k[0] + c - 1, k[1] + c - 1, 0xFFE2B33C);
+            g.fill(k[0] + 3, k[1] + 3, k[0] + c - 3, k[1] + c - 3, 0xFFF4D06A);
+        }
+        // clasp on the right edge
+        int cy = y + h / 2;
+        g.fill(x + w + 2, cy - 9, x + w + 8, cy + 9, 0xFF8C6414);
+        g.fill(x + w + 3, cy - 8, x + w + 7, cy + 8, 0xFFE2B33C);
+    }
+
+    /** Dark ink for text on parchment, from the bright colours the dark panels use. */
+    static int ink(int color) {
+        return switch (color) {
+            case 0xFFFFFFFF -> 0xFF3B2614;
+            case 0xFFFFD84A -> 0xFF8A3F0C;
+            case 0xFFB0B0B0, 0xFF909090 -> 0xFF6E5A40;
+            case 0xFF808080, 0xFF707070 -> 0xFF8C7A5E;
+            case 0xFFFF7070 -> 0xFFA42A1E;
+            case 0xFF8FD18F -> 0xFF2E6B1E;
+            default -> color;
+        };
+    }
+
+    /** Formatting codes that read on parchment (dark green, dark grey, dark aqua instead of the light ones). */
+    static String inkCodes(String text) {
+        return text.replace("§a", "§2").replace("§7", "§8").replace("§b", "§3").replace("§e", "§6");
+    }
+
     /** A square slot with a coloured border. */
     static void slot(GuiGraphics g, int x, int y, int size, int border, int fill) {
         g.fill(x - 1, y - 1, x + size + 1, y + size + 1, border);

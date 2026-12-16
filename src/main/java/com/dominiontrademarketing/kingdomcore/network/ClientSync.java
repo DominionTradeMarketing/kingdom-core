@@ -115,6 +115,12 @@ public final class ClientSync {
             json.add("buttons", buttons);
         }
 
+        /** A painted portrait (a texture path like kingdom_core:textures/gui/kingdom/portrait/guard.png) instead of the item icon. */
+        public Dialog portrait(String texture) {
+            json.addProperty("portrait", texture);
+            return this;
+        }
+
         public Dialog line(String text) {
             lines.add(text);
             return this;

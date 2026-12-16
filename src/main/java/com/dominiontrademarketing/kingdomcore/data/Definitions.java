@@ -59,6 +59,7 @@ public final class Definitions {
     private static ClanNpcSettings clanNpcs = ClanNpcSettings.DEFAULTS;
     private static RaidSettings raids = RaidSettings.DEFAULTS;
     private static Map<String, Chronicle> chronicles = Map.of();
+    private static Map<String, com.dominiontrademarketing.kingdomcore.rules.CampLayout> camps = Map.of();
 
     private Definitions() {}
 
@@ -98,6 +99,8 @@ public final class Definitions {
     public static RaidSettings raids() { return raids; }
     /** Theme story chains for kingdoms (kingdom_chronicles), by theme id. */
     public static Map<String, Chronicle> chronicles() { return chronicles; }
+    /** Raid war camps (kingdom_camps), by theme id. */
+    public static Map<String, com.dominiontrademarketing.kingdomcore.rules.CampLayout> camps() { return camps; }
 
     /** Dungeon whose boss is {@code bossId} (a dungeon id like "naga"), if any. */
     public static DungeonDefinition dungeon(String id) { return dungeons.get(id); }
@@ -130,6 +133,7 @@ public final class Definitions {
             raids = m.get("raids") instanceof RaidSettings r ? r : RaidSettings.DEFAULTS;
         }));
         event.addListener(new Loader<>("kingdom_chronicles", Chronicle::fromJson, m -> chronicles = m));
+        event.addListener(new Loader<>("kingdom_camps", com.dominiontrademarketing.kingdomcore.rules.CampLayout::fromJson, m -> camps = m));
         event.addListener(new Loader<>("kingdom_recipes", StationRecipe::listFromJson, m -> {
             Map<String, StationRecipe> all = new LinkedHashMap<>();
             m.keySet().stream().sorted().forEach(file -> m.get(file).forEach(r -> all.put(r.id(), r)));

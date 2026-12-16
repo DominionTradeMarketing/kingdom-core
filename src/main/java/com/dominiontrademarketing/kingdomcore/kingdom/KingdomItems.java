@@ -80,6 +80,18 @@ public final class KingdomItems {
         for (String id : RUNES) ALL.add(ITEMS.register(id, () -> new RuneItem(new Item.Properties().stacksTo(16).rarity(Rarity.RARE), id)));
     }
 
+    /** Theme order for the per-theme looks of blueprints and Hearts (custom model data = index + 1). */
+    public static final List<String> THEME_LOOKS = List.of("stone", "dread", "sylvan", "dwarven", "arcane");
+    /** A building's blueprint scroll, dressed in its theme's colours (art kingdoms/concept/42). */
+    public static final DeferredItem<Item> BLUEPRINT = ITEMS.register("blueprint", () -> new Item(new Item.Properties().stacksTo(1)));
+    /** The Kingdom Heart's crystal: floats over the Heart block, in the Keep's theme (art kingdoms/concept/42). */
+    public static final DeferredItem<Item> KINGDOM_HEART = ITEMS.register("kingdom_heart", () -> new Item(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
+
+    /** Model number for a theme's look (1-5; 1 for an unknown theme). */
+    public static int look(String theme) {
+        return Math.max(0, THEME_LOOKS.indexOf(theme)) + 1;
+    }
+
     private KingdomItems() {}
 
     public static void register(IEventBus modBus) {

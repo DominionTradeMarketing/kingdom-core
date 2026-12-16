@@ -1,0 +1,35 @@
+{
+ "_comment": "War camp for dread raids. Made by tools/kingdom/make_camps.py; y 0 = ground cover.",
+ "theme": "dread",
+ "size": [
+  21,
+  13
+ ],
+ "palette": [
+  "minecraft:coarse_dirt",
+  "minecraft:soul_soil",
+  "minecraft:blackstone",
+  "minecraft:iron_bars",
+  "minecraft:black_wool",
+  "minecraft:red_wool",
+  "minecraft:polished_blackstone_wall",
+  "minecraft:polished_blackstone_stairs[facing=east]",
+  "minecraft:polished_blackstone_bricks",
+  "minecraft:polished_blackstone_stairs[facing=west]",
+  "minecraft:soul_campfire[lit=true,signal_fire=false]",
+  "minecraft:blackstone_wall",
+  "minecraft:end_rod[facing=up]",
+  "minecraft:red_carpet",
+  "minecraft:red_wall_banner[facing=south]",
+  "minecraft:bone_block",
+  "minecraft:chain[axis=x]"
+ ],
+ "layers": [
+  "......ab.............|....b.cbbacbbacbb....|..b.abbcabbcabbca.b..|.bbacbbacbbacbbacbba.|..abbcabbcabbcabbcab.|.acbbacbbacbbacbbacb.|abbcabbcabbcabbcabbc.|.bbacbbacbbacbbacbba.|..abbcabbcabbcabbcab.|.acbbacbbacbbacbbacb.|...cabbcabbcabbcab...|....c.bacbbacbba.....|......abb..b.ca......",
+  ".....................|.........ddd.........|.eeeee.........eeeee.|.f...f.g.....g.f...f.|.e...e.........e...e.|.f...f.........f...f.|.e...e...hij...e...e.|.f...f.........f...f.|.e...e.k.....k.e...e.|.....................|.....................|llll.............llll|.....................",
+  ".....................|.........ddd.........|..eee...........eee..|.mf.f..g.....g..f.f..|..e.e..........me.e..|..f.fm..........f.f..|..e.e.....n.....e.em.|.mf.f...........f.f..|..e.e..........me.e..|.....................|.....................|m.m...............m.m|.....................",
+  ".....................|.....................|...e.............e...|...f...g.....g...f...|...e...o.....o...e...|...f.............f...|...e.............e...|...f.............f...|...e.............e...|.....................|.....................|.....................|.....................",
+  ".....................|.....................|...p.............p...|.......gqqqqqg.......|.....................|.....................|.....................|.....................|...p.............p...|.....................|.....................|.....................|.....................",
+  ".....................|.....................|.....................|.......p.....p.......|.....................|.....................|.....................|.....................|.....................|.....................|.....................|.....................|....................."
+ ]
+}

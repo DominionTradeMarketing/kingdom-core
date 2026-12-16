@@ -500,7 +500,7 @@ public final class PlaytestClient {
             var mc = Minecraft.getInstance();
             var at = mc.player.blockPosition();
             for (var p : net.minecraft.core.BlockPos.betweenClosed(at.offset(-10, -4, -10), at.offset(10, 4, 10))) {
-                if (mc.level.getBlockState(p).is(net.minecraft.world.level.block.Blocks.LODESTONE)) {
+                if (com.dominiontrademarketing.kingdomcore.kingdom.HeartPedestal.isHeart(mc.level.getBlockState(p))) {
                     w[0] = p.getX();
                     w[1] = p.getY();
                     w[2] = p.getZ();
