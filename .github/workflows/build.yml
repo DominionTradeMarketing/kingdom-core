@@ -276,10 +276,10 @@ jobs:
           done
           # Xaero's map settings the real client wrote (used to make the pack's tidy map defaults)
           mkdir -p playtest-out/xaero
-          find run-playtest -maxdepth 3 -iname '*xaero*' | tee playtest-out/xaero/files.txt
-          cp run-playtest/config/xaero*.json run-playtest/config/xaero*.txt playtest-out/xaero/ 2>/dev/null || true
-          for f in run-playtest/config/xaerominimap_entities.json run-playtest/config/xaero/minimap/*.txt; do
-            [ -f "$f" ] && { echo "== $f"; head -c 6000 "$f"; echo; }
+          find run-playtest/config/xaero* run-playtest/xaero -maxdepth 4 | tee playtest-out/xaero/files.txt
+          cp -r run-playtest/config/xaero* playtest-out/xaero/ 2>/dev/null || true
+          find run-playtest/config/xaero -type f \( -name '*.json' -o -name '*.txt' -o -name '*.cfg' \) -size -40k | while read -r f; do
+            echo "== $f"; head -c 8000 "$f"; echo
           done
           echo "run $GITHUB_RUN_ID, commit $GITHUB_SHA, ref $GITHUB_REF" > playtest-out/RUN.txt
           ls -la playtest-out playtest-out/screenshots
