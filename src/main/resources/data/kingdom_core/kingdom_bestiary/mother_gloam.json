@@ -1,0 +1,21 @@
+{
+  "_comment": "Rare boss page. Text is Draft. Drops follow the loot table and RareBosses.",
+  "category": "rare",
+  "name": "Mother Gloam",
+  "entity": "kingdom_core:mother_gloam",
+  "icon": "kingdom_core:gelheart_chestplate",
+  "order": 51,
+  "where": "Swamps, by day. Comes about every 3 hours; a server message hints at the direction.",
+  "description": "A towering see-through swamp slime. Sheds Bog Slimes as she loses health and swallows the nearest player for a few seconds.",
+  "tips": [
+    "If she swallows you, keep hitting: it only lasts a few seconds.",
+    "Clear the Bog Slimes she sheds before they pile up."
+  ],
+  "drops": [
+    "Gelheart Chestplate (secret item, for everyone who helped)",
+    "Bog Jelly",
+    "Slimeballs",
+    "Mirefang Fang (10% chance)",
+    "150 coins for everyone who helped"
+  ]
+}

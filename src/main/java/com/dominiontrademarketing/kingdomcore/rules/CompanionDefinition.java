@@ -4,7 +4,10 @@ import com.google.gson.JsonObject;
 
 /**
  * A companion loaded from data/<namespace>/kingdom_companions/<id>.json.
- * ability "heal": every interval, heals the owner and nearby players who are hurt.
+ * Abilities, used every interval (amount is scaled by clan training):
+ * "heal" heals hurt players and companions near it by amount; "strength" and "resistance" give everyone near that
+ * effect at level amount; "lightning" strikes the nearest monster in the fight for amount damage (no fire);
+ * "burst" leaps at the nearest monster in the fight for amount damage, 40% to monsters next to it.
  */
 public record CompanionDefinition(
         String id,

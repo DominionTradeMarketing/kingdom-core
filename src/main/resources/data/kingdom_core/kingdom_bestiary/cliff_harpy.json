@@ -1,0 +1,19 @@
+{
+  "_comment": "World enemy page. Text is Draft. Drops follow the loot table.",
+  "category": "enemy",
+  "name": "Cliff Harpy",
+  "entity": "kingdom_core:cliff_harpy",
+  "icon": "kingdom_core:harpy_feather",
+  "order": 110,
+  "tier": 2,
+  "where": "Mountains. Tier 2: from about 500 blocks out from town.",
+  "description": "A winged harpy that swoops down from the cliffs. Her talons knock you back.",
+  "tips": [
+    "Fight away from edges.",
+    "Hit her as she swoops in, or shoot her out of the air."
+  ],
+  "drops": [
+    "Harpy Feather",
+    "Feathers"
+  ]
+}

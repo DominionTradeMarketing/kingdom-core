@@ -48,6 +48,7 @@ public final class Definitions {
     private static Map<String, ClassDefinition> classes = Map.of();
     private static Map<String, ShopDefinition> shops = Map.of();
     private static Map<String, BestiaryEntry> bestiary = Map.of();
+    private static Map<String, BestiaryEntry> creatures = Map.of();
     private static TownSettings town = TownSettings.DEFAULTS;
     private static KingdomSettings kingdom = KingdomSettings.DEFAULTS;
     private static Map<String, ModuleDefinition> modules = Map.of();
@@ -73,6 +74,9 @@ public final class Definitions {
     public static Map<String, ShopDefinition> shops() { return shops; }
     /** Bosses for the bestiary (kingdom_bestiary), in display order. */
     public static Map<String, BestiaryEntry> bestiary() { return bestiary; }
+
+    /** Rare bosses and world enemies for the bestiary (kingdom_bestiary with a category), in display order. */
+    public static Map<String, BestiaryEntry> creatures() { return creatures; }
     /** Town service prices and party rules from kingdom_settings/town.json. */
     public static TownSettings town() { return town; }
 
@@ -143,9 +147,12 @@ public final class Definitions {
         }));
         event.addListener(new Loader<>("kingdom_shops", ShopDefinition::fromJson, m -> shops = m));
         event.addListener(new Loader<>("kingdom_bestiary", BestiaryEntry::fromJson, m -> {
-            Map<String, BestiaryEntry> sorted = new LinkedHashMap<>();
-            m.values().stream().sorted(java.util.Comparator.comparingInt(BestiaryEntry::order)).forEach(b -> sorted.put(b.id(), b));
-            bestiary = Collections.unmodifiableMap(sorted);
+            Map<String, BestiaryEntry> bosses = new LinkedHashMap<>();
+            Map<String, BestiaryEntry> others = new LinkedHashMap<>();
+            m.values().stream().sorted(java.util.Comparator.comparingInt(BestiaryEntry::order))
+                    .forEach(b -> (b.isBoss() ? bosses : others).put(b.id(), b));
+            bestiary = Collections.unmodifiableMap(bosses);
+            creatures = Collections.unmodifiableMap(others);
         }));
     }
 

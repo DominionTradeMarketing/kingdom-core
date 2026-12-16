@@ -13,14 +13,21 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 
 /**
- * Client only: the boss bestiary. Left: every boss with its status (beaten, gate open, locked, coming soon).
- * Right: the selected boss's story, where to find it, tips, drops and rewards. Opened with B or at the Dungeon Scout.
+ * Client only: the bestiary. Tabs for gate bosses, rare bosses and world enemies. Left: every entry in the tab with
+ * its status (beaten, gate open, locked, slain...). Right: the selected entry's story, where to find it, tips, drops
+ * and rewards. Opened with N or at the Dungeon Scout.
  */
 public class BestiaryScreen extends Screen implements LayoutCheck {
     private static final int ROW = 22;
     private static final int LIST_W = 128;
 
+    private static final String[][] TABS = {{"boss", "Gate bosses"}, {"rare", "Rare bosses"}, {"enemy", "Enemies"}};
+    /** The tab the bestiary was last left on, so reopening it lands in the same place. */
+    private static String lastTab = "boss";
+
+    private final List<JsonObject> all = new ArrayList<>();
     private final List<JsonObject> bosses = new ArrayList<>();
+    private String tab = lastTab;
     private int selected;
     private int listScroll;
     private int textScroll;
@@ -34,12 +41,29 @@ public class BestiaryScreen extends Screen implements LayoutCheck {
 
     public BestiaryScreen(JsonObject data) {
         super(Component.literal("Bestiary"));
-        for (JsonElement e : data.getAsJsonArray("bosses")) bosses.add(e.getAsJsonObject());
-        // Start on the first boss that isn't beaten yet.
-        for (int i = 0; i < bosses.size(); i++) {
-            if (!ClientState.str(bosses.get(i), "status").equals("Beaten")) {
-                selected = i;
-                break;
+        for (JsonElement e : data.getAsJsonArray("bosses")) all.add(e.getAsJsonObject());
+        showTab(tab);
+    }
+
+    private static String category(JsonObject o) {
+        String c = ClientState.str(o, "category");
+        return c.isEmpty() ? "boss" : c;
+    }
+
+    private void showTab(String id) {
+        tab = id;
+        lastTab = id;
+        bosses.clear();
+        for (JsonObject o : all) if (category(o).equals(id)) bosses.add(o);
+        selected = 0;
+        listScroll = 0;
+        // Start on the first gate boss that isn't beaten yet.
+        if (id.equals("boss")) {
+            for (int i = 0; i < bosses.size(); i++) {
+                if (!ClientState.str(bosses.get(i), "status").equals("Beaten")) {
+                    selected = i;
+                    break;
+                }
             }
         }
     }
@@ -54,6 +78,19 @@ public class BestiaryScreen extends Screen implements LayoutCheck {
         if (selected >= listScroll + visibleRows) listScroll = selected - visibleRows + 1;
         visibleLines = Math.max(1, (panelH - 64) / 10);
         buildDetail();
+        int tabX = left + panelW - 8;
+        int[] widths = {72, 72, 56};
+        for (int i = TABS.length - 1; i >= 0; i--) {
+            String id = TABS[i][0];
+            tabX -= widths[i];
+            Button tabButton = Button.builder(Component.literal(TABS[i][1]), b -> {
+                showTab(id);
+                rebuildWidgets();
+            }).bounds(tabX, top + 8, widths[i], 16).build();
+            tabButton.active = !id.equals(tab);
+            addRenderableWidget(tabButton);
+            tabX -= 4;
+        }
         addRenderableWidget(Button.builder(Component.literal("Close"), b -> onClose())
                 .bounds(left + panelW - 60, top + panelH - 22, 52, 16).build());
     }
@@ -116,7 +153,7 @@ public class BestiaryScreen extends Screen implements LayoutCheck {
         int listY = top + 34;
         g.fill(listX + LIST_W + 4, listY, listX + LIST_W + 5, top + panelH - 8, 0x60E0B040);
         if (bosses.isEmpty()) {
-            g.drawString(font, "No bosses known yet.", listX + 4, listY + 4, 0xFFB0B0B0, true);
+            g.drawString(font, "Nothing here yet.", listX + 4, listY + 4, 0xFFB0B0B0, true);
             return;
         }
         for (int i = listScroll; i < bosses.size() && i < listScroll + visibleRows; i++) {
@@ -174,6 +211,11 @@ public class BestiaryScreen extends Screen implements LayoutCheck {
             textScroll = Math.max(0, Math.min(Math.max(0, detail.size() - visibleLines), textScroll + step));
         }
         return true;
+    }
+
+    /** Entries in the open tab (play test). */
+    public int entryCount() {
+        return bosses.size();
     }
 
     @Override

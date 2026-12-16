@@ -1,0 +1,20 @@
+{
+  "_comment": "World enemy page. Text is Draft. Drops follow the loot table.",
+  "category": "enemy",
+  "name": "Hill Troll",
+  "entity": "kingdom_core:hill_troll",
+  "icon": "kingdom_core:troll_hide",
+  "order": 113,
+  "tier": 2,
+  "where": "Plains, savannas and hills. Tier 2: from about 500 blocks out from town.",
+  "description": "A tan troll that throws boulders at anyone out of reach. Unlike its forest cousin, it doesn't nap.",
+  "tips": [
+    "Hiding behind cover doesn't help for long: get close.",
+    "Boulders knock you back; don't fight it on a cliff edge."
+  ],
+  "drops": [
+    "Troll Hide",
+    "Troll Tooth",
+    "Cobblestone"
+  ]
+}

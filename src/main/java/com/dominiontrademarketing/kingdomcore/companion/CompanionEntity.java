@@ -10,6 +10,7 @@ import com.dominiontrademarketing.kingdomcore.data.Definitions;
 import com.dominiontrademarketing.kingdomcore.rules.CompanionDefinition;
 
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -132,8 +133,101 @@ public class CompanionEntity extends PathfinderMob implements com.dominiontradem
         }
     }
 
+    /** Uses the ability right now (boot check). */
+    public void useAbilityNow() {
+        CompanionDefinition def = Definitions.companions().get(companionId());
+        ServerPlayer owner = owner();
+        if (def != null && owner != null) useAbility(def, owner);
+    }
+
     private void useAbility(CompanionDefinition def, ServerPlayer owner) {
-        if (!"heal".equals(def.ability())) return;
+        switch (def.ability()) {
+            case "heal" -> heal(def);
+            case "strength" -> buffAllies(def, MobEffects.DAMAGE_BOOST, ParticleTypes.ANGRY_VILLAGER, SoundEvents.BREWING_STAND_BREW);
+            case "resistance" -> buffAllies(def, MobEffects.DAMAGE_RESISTANCE, ParticleTypes.ENCHANTED_HIT, SoundEvents.ARMOR_EQUIP_NETHERITE.value());
+            case "lightning" -> lightning(def);
+            case "burst" -> burst(def);
+            default -> { }
+        }
+    }
+
+    /** Players (not spectators) and companions near the companion. */
+    private List<LivingEntity> allies(CompanionDefinition def) {
+        return level().getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(def.radius() * reach),
+                e -> e.isAlive() && (e instanceof Player p && !p.isSpectator() || e instanceof CompanionEntity));
+    }
+
+    /**
+     * The nearest monster in the fight within the ability's radius, or null: one that is after a player or companion,
+     * or one the owner is fighting. Neutral monsters nobody has upset (Greenwood elves, Grimtooth waiting for his toll)
+     * are left alone.
+     */
+    @Nullable
+    private LivingEntity nearestEnemy(CompanionDefinition def) {
+        ServerPlayer owner = owner();
+        LivingEntity best = null;
+        for (LivingEntity e : level().getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(def.radius() * reach),
+                e -> e.isAlive() && e instanceof net.minecraft.world.entity.monster.Enemy && !(e instanceof CompanionEntity)
+                        && (e instanceof Mob m && (m.getTarget() instanceof Player || m.getTarget() instanceof CompanionEntity)
+                            || owner != null && (owner.getLastHurtMob() == e || owner.getLastHurtByMob() == e)))) {
+            if (best == null || distanceToSqr(e) < distanceToSqr(best)) best = e;
+        }
+        return best;
+    }
+
+    /** Alchemist and Vanguard: a potion effect on everyone near, a little longer than the interval so it never drops. */
+    private void buffAllies(CompanionDefinition def, net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect> effect,
+                            net.minecraft.core.particles.SimpleParticleType particle, net.minecraft.sounds.SoundEvent sound) {
+        ServerLevel level = (ServerLevel) level();
+        int amplifier = Math.max(0, Math.round(def.amount() * power) - 1);
+        int ticks = (def.intervalSeconds() + 2) * 20;
+        List<LivingEntity> allies = allies(def);
+        for (LivingEntity ally : allies) {
+            ally.addEffect(new net.minecraft.world.effect.MobEffectInstance(effect, ticks, amplifier, true, true), this);
+            level.sendParticles(particle, ally.getX(), ally.getY(1.0) + 0.3, ally.getZ(), 3, 0.3, 0.2, 0.3, 0);
+        }
+        if (!allies.isEmpty()) level.playSound(null, getX(), getY(), getZ(), sound, SoundSource.NEUTRAL, 0.6f, 1.2f);
+    }
+
+    /** Stormcaller: calls a lightning strike (no fire, no harm to friends) on the nearest monster. */
+    private void lightning(CompanionDefinition def) {
+        LivingEntity target = nearestEnemy(def);
+        if (target == null) return;
+        ServerLevel level = (ServerLevel) level();
+        net.minecraft.world.entity.LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level);
+        if (bolt != null) {
+            bolt.moveTo(target.getX(), target.getY(), target.getZ());
+            bolt.setVisualOnly(true);
+            level.addFreshEntity(bolt);
+        }
+        target.hurt(level.damageSources().indirectMagic(this, owner()), def.amount() * power);
+        level.sendParticles(ParticleTypes.ELECTRIC_SPARK, target.getX(), target.getY(0.5), target.getZ(), 20, 0.4, 0.6, 0.4, 0.1);
+    }
+
+    /** Berserker: leaps at the nearest monster and hits it hard, splashing a little onto monsters next to it. */
+    private void burst(CompanionDefinition def) {
+        LivingEntity target = nearestEnemy(def);
+        if (target == null) return;
+        ServerLevel level = (ServerLevel) level();
+        var dir = target.position().subtract(position());
+        if (dir.lengthSqr() > 4) {
+            var to = target.position().subtract(dir.normalize().scale(1.2));
+            teleportTo(to.x, target.getY(), to.z);
+        }
+        getLookControl().setLookAt(target);
+        swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+        float damage = def.amount() * power;
+        target.hurt(level.damageSources().mobAttack(this), damage);
+        for (LivingEntity near : level.getEntitiesOfClass(LivingEntity.class, target.getBoundingBox().inflate(2.0),
+                e -> e != target && e.isAlive() && e instanceof net.minecraft.world.entity.monster.Enemy)) {
+            near.hurt(level.damageSources().mobAttack(this), damage * 0.4f);
+        }
+        level.sendParticles(ParticleTypes.SWEEP_ATTACK, target.getX(), target.getY(0.5), target.getZ(), 3, 0.5, 0.2, 0.5, 0);
+        level.playSound(null, getX(), getY(), getZ(), SoundEvents.PLAYER_ATTACK_STRONG, SoundSource.NEUTRAL, 1f, 0.9f);
+    }
+
+    /** Cleric: heals the owner and nearby players and companions who are hurt. */
+    private void heal(CompanionDefinition def) {
         ServerLevel level = (ServerLevel) level();
         List<LivingEntity> allies = level.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(def.radius() * reach),
                 e -> e.isAlive() && (e instanceof Player p && !p.isSpectator() || e instanceof CompanionEntity) && e.getHealth() < e.getMaxHealth());

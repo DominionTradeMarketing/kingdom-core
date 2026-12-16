@@ -111,9 +111,16 @@ public class Duskblade extends HumanoidEnemy {
 
     @Override
     protected void populateDefaultEquipmentSlots(RandomSource random, DifficultyInstance difficulty) {
-        // Stand-ins for the poison daggers until the weapon pass.
-        hold(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
-        hold(EquipmentSlot.OFFHAND, new ItemStack(Items.IRON_SWORD));
+        // Its own poison daggers, one in each hand (never dropped).
+        hold(EquipmentSlot.MAINHAND, new ItemStack(com.dominiontrademarketing.kingdomcore.registry.ModItems.DUSKBLADE_DAGGER.get()));
+        hold(EquipmentSlot.OFFHAND, new ItemStack(com.dominiontrademarketing.kingdomcore.registry.ModItems.DUSKBLADE_DAGGER.get()));
+    }
+
+    @Override
+    public void readAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        // Duskblades saved before the daggers existed still hold the old iron-sword stand-ins.
+        if (getMainHandItem().is(Items.IRON_SWORD) || getOffhandItem().is(Items.IRON_SWORD)) populateDefaultEquipmentSlots(getRandom(), null);
     }
 
     @Override

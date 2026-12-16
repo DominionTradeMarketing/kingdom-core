@@ -1,0 +1,18 @@
+{
+  "_comment": "World enemy page. Text is Draft. Drops follow the loot table.",
+  "category": "enemy",
+  "name": "Shale Slime",
+  "entity": "kingdom_core:shale_slime",
+  "icon": "kingdom_core:shale_gel",
+  "order": 117,
+  "tier": 2,
+  "where": "Mountains. Tier 2: from about 500 blocks out from town.",
+  "description": "A slime that looks just like a cobblestone block, with a hard shell.",
+  "tips": [
+    "Swords barely scratch it. Use a pickaxe or a mace.",
+    "A cobblestone block that moves is not a block."
+  ],
+  "drops": [
+    "Shale Gel"
+  ]
+}

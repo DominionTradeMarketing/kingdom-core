@@ -1,0 +1,19 @@
+{
+  "_comment": "World enemy page. Text is Draft. Drops follow the loot table.",
+  "category": "enemy",
+  "name": "Grave Knight",
+  "entity": "kingdom_core:grave_knight",
+  "icon": "kingdom_core:grave_iron",
+  "order": 123,
+  "tier": 3,
+  "where": "Anywhere in the open at night. Tier 3: from about 1,000 blocks out from town.",
+  "description": "A skeleton in rusty plate. Its shield stops arrows from the front.",
+  "tips": [
+    "Arrows from the front bounce off: get behind it or fight up close.",
+    "Its shield only stops arrows: swords and axes always land."
+  ],
+  "drops": [
+    "Grave Iron",
+    "Bones"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "_comment": "World enemy page. Text is Draft. Drops follow the loot table.",
+  "category": "enemy",
+  "name": "Mire Grabber",
+  "entity": "kingdom_core:mire_grabber",
+  "icon": "kingdom_core:mire_grabber_spawn_egg",
+  "order": 114,
+  "tier": 2,
+  "where": "Swamps. Tier 2: from about 500 blocks out from town.",
+  "description": "A mud lump with long arms. Barely moves, but drags anyone close into its reach and holds them.",
+  "tips": [
+    "Keep your distance and use a bow.",
+    "If it grabs you, hit back: you can't walk away."
+  ],
+  "drops": [
+    "Clay",
+    "Mud"
+  ]
+}

@@ -121,8 +121,15 @@ public class GreenwoodWarden extends HumanoidEnemy implements Grove.Elf {
 
     @Override
     protected void populateDefaultEquipmentSlots(RandomSource random, DifficultyInstance difficulty) {
-        // Stand-in for the vine-wrapped glaive until the weapon pass.
-        hold(EquipmentSlot.MAINHAND, new ItemStack(Items.GOLDEN_SWORD));
+        // Its own vine-wrapped glaive (never dropped).
+        hold(EquipmentSlot.MAINHAND, new ItemStack(com.dominiontrademarketing.kingdomcore.registry.ModItems.WARDEN_GLAIVE.get()));
+    }
+
+    @Override
+    public void readAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        // Wardens saved before the glaive existed still hold the old gold-sword stand-in.
+        if (getMainHandItem().is(Items.GOLDEN_SWORD)) populateDefaultEquipmentSlots(getRandom(), null);
     }
 
     @Override

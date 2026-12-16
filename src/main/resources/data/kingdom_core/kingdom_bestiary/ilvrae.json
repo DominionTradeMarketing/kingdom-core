@@ -1,0 +1,21 @@
+{
+  "_comment": "Rare boss page. Text is Draft. Drops follow the loot table and RareBosses.",
+  "category": "rare",
+  "name": "Ilvrae, the Dusk Matriarch",
+  "entity": "kingdom_core:ilvrae",
+  "icon": "kingdom_core:veilstep_boots",
+  "order": 55,
+  "where": "Deep underground, holding court in a cave. Comes about every 3 hours; a server message hints at the direction.",
+  "description": "The dark elf queen. Blinks behind whoever she fights, calls two shadow copies of herself that really hit, and her blade brings the Darkness.",
+  "tips": [
+    "Her shadow copies break fast: clear them, then focus on her.",
+    "Turn around when she vanishes.",
+    "Light the cave before the fight."
+  ],
+  "drops": [
+    "Veilstep Boots (secret item, for everyone who helped)",
+    "Dusk Silk",
+    "Gloom Gel",
+    "150 coins for everyone who helped"
+  ]
+}

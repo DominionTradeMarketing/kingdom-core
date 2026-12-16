@@ -1,0 +1,19 @@
+{
+  "_comment": "World enemy page. Text is Draft. Drops follow the loot table.",
+  "category": "enemy",
+  "name": "Sand Slime",
+  "entity": "kingdom_core:sand_slime",
+  "icon": "kingdom_core:sand_gel",
+  "order": 104,
+  "tier": 1,
+  "where": "Deserts and badlands, in the open. Tier 1: from about 200 blocks out from town.",
+  "description": "A sandy cube. Its touch throws sand in your eyes for a moment.",
+  "tips": [
+    "Keep it at sword's length; the blindness only lasts a moment.",
+    "Splits into smaller slimes when it dies."
+  ],
+  "drops": [
+    "Sand Gel",
+    "Sand"
+  ]
+}
