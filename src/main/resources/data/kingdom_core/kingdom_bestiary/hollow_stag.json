@@ -1,0 +1,21 @@
+{
+  "_comment": "Rare boss page. Text is Draft. Drops follow the loot table and RareBosses.",
+  "category": "rare",
+  "name": "The Hollow Stag",
+  "entity": "kingdom_core:hollow_stag",
+  "icon": "kingdom_core:hollowhorn",
+  "order": 54,
+  "where": "Forests, at night. Gone at dawn. Comes about every 3 hours; a server message hints at the direction.",
+  "description": "A huge stag of mist and bone. Blinks from tree to tree, calls spirit wolves of blue light and charges with its antlers. Its chill slows everyone near it.",
+  "tips": [
+    "Follow the glow of its antlers in the fog.",
+    "Kill the spirit wolves fast; they break easily.",
+    "Fight in a clearing so it has no trees to blink between."
+  ],
+  "drops": [
+    "Hollowhorn (secret item, for everyone who helped)",
+    "Necrotic Bone",
+    "Wisp Essence",
+    "150 coins for everyone who helped"
+  ]
+}

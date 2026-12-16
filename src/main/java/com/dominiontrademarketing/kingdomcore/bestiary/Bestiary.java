@@ -15,13 +15,18 @@ import com.google.gson.JsonObject;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.server.level.ServerPlayer;
 
-/** The boss bestiary: every boss, whether you've beaten it, where to find it and how to fight it. Opened with B. */
+/**
+ * The bestiary: every gate boss, rare boss and world enemy, whether you've beaten it, where to find it, how to fight it
+ * and what it drops. Opened with N or at the Dungeon Scout.
+ */
 public final class Bestiary {
     public enum Status {
         BEATEN("Beaten", 0xFF7CFC7C),
         OPEN("Gate open", 0xFFFFD84A),
         LOCKED("Locked", 0xFFB0B0B0),
-        COMING("Coming soon", 0xFF808080);
+        COMING("Coming soon", 0xFF808080),
+        SLAIN("Slain", 0xFF7CFC7C),
+        UNMET("Not slain yet", 0xFFB0B0B0);
 
         public final String label;
         public final int color;
@@ -34,7 +39,15 @@ public final class Bestiary {
 
     private Bestiary() {}
 
+    /** How many of this creature the player has killed (vanilla kill statistic), or 0. */
+    public static int kills(ServerPlayer player, BestiaryEntry entry) {
+        var type = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getOptional(
+                net.minecraft.resources.ResourceLocation.tryParse(entry.entity())).orElse(null);
+        return type == null ? 0 : player.getStats().getValue(net.minecraft.stats.Stats.ENTITY_KILLED.get(type));
+    }
+
     public static Status status(ServerPlayer player, BestiaryEntry entry) {
+        if (!entry.isBoss()) return kills(player, entry) > 0 ? Status.SLAIN : Status.UNMET;
         PlayerRecord r = KingdomData.get(player.server).player(player.getUUID());
         if (!entry.dungeon().isEmpty() && r.bossClears.contains(entry.dungeon())) return Status.BEATEN;
         DungeonDefinition dungeon = entry.dungeon().isEmpty() ? null : Definitions.dungeon(entry.dungeon());
@@ -49,13 +62,19 @@ public final class Bestiary {
         var claimed = TownRecords.get(player.server).bounties(player.getUUID());
         JsonObject o = new JsonObject();
         JsonArray list = new JsonArray();
-        for (BestiaryEntry e : Definitions.bestiary().values()) {
+        java.util.List<BestiaryEntry> all = new java.util.ArrayList<>(Definitions.bestiary().values());
+        all.addAll(Definitions.creatures().values());
+        for (BestiaryEntry e : all) {
             Status status = status(player, e);
             JsonObject j = new JsonObject();
             j.addProperty("id", e.id());
+            j.addProperty("category", e.category());
+            if (e.tier() > 0) j.addProperty("tier", e.tier());
+            int kills = e.isBoss() ? 0 : kills(player, e);
+            if (kills > 0) j.addProperty("kills", kills);
             j.addProperty("name", e.name());
             j.addProperty("icon", e.icon());
-            j.addProperty("status", status.label);
+            j.addProperty("status", kills > 1 ? status.label + " ×" + kills : status.label);
             j.addProperty("color", status.color);
             j.addProperty("where", e.where());
             j.addProperty("description", e.description());

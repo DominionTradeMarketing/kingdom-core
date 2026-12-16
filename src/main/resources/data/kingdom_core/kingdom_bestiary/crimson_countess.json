@@ -1,0 +1,23 @@
+{
+  "_comment": "Rare boss page. Text is Draft. Drops follow the loot table and RareBosses.",
+  "category": "rare",
+  "name": "The Crimson Countess",
+  "entity": "kingdom_core:crimson_countess",
+  "icon": "kingdom_core:crimson_kiss",
+  "order": 52,
+  "where": "Anywhere, on a blood moon night. Gone at dawn. Comes about every 3 hours; a server message hints at the direction.",
+  "description": "The vampire queen. Makes three mirror copies of herself around you and swaps places with one. Her rapier heals her on every hit.",
+  "tips": [
+    "Only the real Countess casts a shadow.",
+    "Her bite can pass on the vampire curse.",
+    "Hold out until dawn if it goes badly: she leaves."
+  ],
+  "drops": [
+    "Crimson Kiss (secret item, for everyone who helped)",
+    "Blood Vial",
+    "Noble's Signet",
+    "Manor Key",
+    "Gloomspun Staff (10% chance)",
+    "150 coins for everyone who helped"
+  ]
+}

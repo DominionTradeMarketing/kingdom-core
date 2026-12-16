@@ -1,0 +1,24 @@
+{
+  "name": "Calling the Storm",
+  "giver": "tavern",
+  "requires_boss": "ur_ghast",
+  "description": "The Ur-Ghast's tower kept the skies quiet. Now a stormcaller wants to test her lightning against the banshees, and she needs carminite to focus it.",
+  "objectives": [
+    {
+      "type": "kill",
+      "target": "kingdom_core:wailing_banshee",
+      "count": 4,
+      "text": "Banshees silenced"
+    },
+    {
+      "type": "deliver",
+      "target": "twilightforest:carminite",
+      "count": 4,
+      "text": "Carminite"
+    }
+  ],
+  "rewards": {
+    "companion": "stormcaller",
+    "coins": 125
+  }
+}

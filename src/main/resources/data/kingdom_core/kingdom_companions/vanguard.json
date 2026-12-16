@@ -1,0 +1,11 @@
+{
+  "_comment": "Resistance (amount = level) on the owner and everyone near.",
+  "name": "Vanguard",
+  "ability": "resistance",
+  "amount": 1,
+  "interval_seconds": 8,
+  "radius": 8,
+  "recall_seconds": 60,
+  "max_health": 44,
+  "skin": "minecraft:textures/entity/player/wide/kai.png"
+}

@@ -555,6 +555,8 @@ public final class ClanNpcs {
         if (role == null) return;
         ClientSync.Dialog d = new ClientSync.Dialog(role.name(), role.hand());
         d.subtitle(roleId.equals(STEWARD) ? "Runs the " + clan.name + " kingdom" : "Works for the " + clan.name + " clan");
+        // painted portrait (art kingdoms/concept/46)
+        d.portrait("kingdom_core:textures/gui/kingdom/portrait/" + roleId + ".png");
         boolean king = Kingdoms.isKing(clan, player);
         if (!roleId.equals(STEWARD) && clan.unpaid) {
             d.chip("Unpaid: not working", "bad");
@@ -576,6 +578,15 @@ public final class ClanNpcs {
                     if (!h.role.equals("guard") || !h.away()) continue;
                     ClanNpcSettings.Expedition e = settings().expedition(h.trip);
                     d.line("Away at the " + (e == null ? h.trip : e.name()) + ", back in " + Math.max(1, (h.awayUntil - System.currentTimeMillis()) / 60_000) + " min.");
+                }
+                // the painted expedition map (art kingdoms/concept/51): your kingdom in the middle, a flag on each boss's lands
+                d.picture("kingdom_core:textures/gui/kingdom/expedition_map.png", 512, 288);
+                d.pin(0.5, 0.57, "Your kingdom", "Guards at home: " + home + ", away: " + away + ".", true);
+                for (ClanNpcSettings.Expedition e : settings().expeditions()) {
+                    if (!e.onMap()) continue;
+                    boolean open = Kingdoms.bossBeaten(player.server, clan, e.boss());
+                    d.pin(e.mapX(), e.mapY(), e.name(), (open ? hours(e.hours()) + " away.\nBrings back: " + lootText(e)
+                            : "Beat the " + Kingdoms.bossName(e.boss()) + " to open this expedition."), open);
                 }
                 d.section("Expeditions");
                 int buttons = 0;

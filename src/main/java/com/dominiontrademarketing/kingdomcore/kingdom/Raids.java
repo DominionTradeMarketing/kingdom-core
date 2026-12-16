@@ -13,6 +13,7 @@ import java.util.UUID;
 import javax.annotation.Nullable;
 
 import com.dominiontrademarketing.kingdomcore.data.Clan;
+import com.dominiontrademarketing.kingdomcore.network.ClientSync;
 import com.dominiontrademarketing.kingdomcore.data.Definitions;
 import com.dominiontrademarketing.kingdomcore.data.KingdomData;
 import com.dominiontrademarketing.kingdomcore.rules.RaidSettings;
@@ -76,6 +77,12 @@ public final class Raids {
         boolean guardiansUp;
         @Nullable
         UUID captain;
+        /** The way the raiders come from (radians from the Heart): their war camp's side. */
+        double angle;
+        /** How far out the waves form up. */
+        double distance = 40;
+        @Nullable
+        BlockPos camp;
 
         Raid(String clanId, RaidSettings.Raiders raiders, int waves) {
             this.clanId = clanId;
@@ -142,6 +149,14 @@ public final class Raids {
         raid.nextWaveAt = raid.fightAt;
         raid.deadline = raid.fightAt + settings().timeLimitMinutes() * 1200L;
         ACTIVE.put(clan.id, raid);
+        // the war band pitches its camp outside the kingdom; every wave marches out of it
+        ServerLevel level = server.overworld();
+        raid.angle = level.random.nextDouble() * Math.PI * 2;
+        raid.camp = clan.heartDim.equals(level.dimension().location().toString()) ? WarCamps.pitch(level, clan, raiders.theme(), raid.angle) : null;
+        if (raid.camp != null) {
+            raid.angle = Math.atan2(raid.camp.getZ() - clan.heart.getZ(), raid.camp.getX() - clan.heart.getX());
+            raid.distance = Math.sqrt(raid.camp.distSqr(new BlockPos(clan.heart.getX(), raid.camp.getY(), clan.heart.getZ())));
+        }
         for (ServerPlayer p : members(server, clan)) {
             p.connection.send(new ClientboundSetTitleTextPacket(Component.literal("Raid!").withStyle(ChatFormatting.RED)));
             p.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(raiders.name() + (now ? " are here" : " are coming"))));
@@ -150,6 +165,10 @@ public final class Raids {
         Kingdoms.tell(server, clan, Component.literal("⚔ The " + raiders.name() + " march on your kingdom" + (now ? "!" : " in "
                 + settings().warningSeconds() + " seconds!") + " " + raid.waves + " waves. Keep them from the Heart for "
                 + settings().timeLimitMinutes() + " minutes. Nothing will be destroyed.").withStyle(ChatFormatting.RED));
+        if (raid.camp != null) {
+            Kingdoms.tell(server, clan, Component.literal("Their war camp is pitched to the " + WarCamps.direction(clan.heart, raid.camp)
+                    + " (" + raid.camp.getX() + ", " + raid.camp.getZ() + "). It packs away when the raid ends.").withStyle(ChatFormatting.GOLD));
+        }
         return null;
     }
 
@@ -233,7 +252,7 @@ public final class Raids {
     static void spawnWave(ServerLevel level, Clan clan, Raid raid) {
         raid.wave++;
         int tier = clan.tier;
-        double angle = level.random.nextDouble() * Math.PI * 2;
+        double angle = raid.angle;
         List<String> ids = new ArrayList<>();
         raid.raiders.wave().forEach((id, base) -> {
             for (int i = 0, n = settings().count(base, tier); i < n; i++) ids.add(id);
@@ -243,7 +262,7 @@ public final class Raids {
         int spawned = 0;
         for (String id : ids) {
             double a = angle + (level.random.nextDouble() - 0.5) * 0.6;
-            double dist = 36 + level.random.nextDouble() * 8;
+            double dist = raid.distance - 4 + level.random.nextDouble() * 8;
             Entity e = null;
             // come from out past the walls, or closer in when that ground isn't live; the last try is just outside the
             // Heart's reach, where clan members are home, so a wave never comes empty and the captain always comes
@@ -413,6 +432,8 @@ public final class Raids {
             }
         }
         raid.guardians.clear();
+        // the camp packs away (or, if its ground isn't loaded, as soon as it is)
+        WarCamps.strike(level, raid.clanId, clan);
         if (clan == null) return;
         RaidSettings s = settings();
         clan.nextRaidAt = s.nextRaidAt(System.currentTimeMillis(), level.random.nextDouble());
@@ -431,10 +452,11 @@ public final class Raids {
                 }
             }
             for (ServerPlayer p : members(server, clan)) {
-                p.connection.send(new ClientboundSetTitleTextPacket(Component.literal("Victory!").withStyle(ChatFormatting.GOLD)));
-                p.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal("The " + raid.raiders.name() + " are beaten")));
+                ClientSync.raidBanner(p, true, "Victory!", "The " + raid.raiders.name() + " are beaten. +" + coins + " clan coins");
                 p.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1f, 1f);
             }
+            // like a village after a won raid: fireworks over the Heart
+            celebrate(level, clan);
             Kingdoms.tell(server, clan, Component.literal("Victory! The " + raid.raiders.name() + " are beaten. +" + coins + " clan coins"
                     + (got.isEmpty() ? "" : " and " + Kingdoms.describe(got) + " for the stock") + ".").withStyle(ChatFormatting.GOLD));
         } else {
@@ -445,11 +467,34 @@ public final class Raids {
                 if (left > 0) clan.stock.put(k, left);
                 else clan.stock.remove(k);
             });
+            for (ServerPlayer p : members(server, clan)) {
+                ClientSync.raidBanner(p, false, "Defeat", "The " + raid.raiders.name() + " carried off "
+                        + (lost.isEmpty() ? "nothing" : Math.round(s.lossShare() * 100) + "% of the stock") + ". Nothing was destroyed.");
+                p.playNotifySound(SoundEvents.PILLAGER_CELEBRATE, SoundSource.HOSTILE, 1f, 0.9f);
+                p.playNotifySound(SoundEvents.RAID_HORN.value(), SoundSource.HOSTILE, 0.6f, 0.8f);
+            }
             Kingdoms.tell(server, clan, Component.literal("The raid is lost. The " + raid.raiders.name() + " carried off "
                     + (lost.isEmpty() ? "nothing (the stock was nearly empty)" : Math.round(s.lossShare() * 100) + "% of the clan stock")
                     + ". Nothing was destroyed. Hire Guards and build up to hold next time.").withStyle(ChatFormatting.RED));
         }
         KingdomData.get(server).setDirty();
+    }
+
+    /** Fireworks in the clan's colours over the Heart, a few at a time. */
+    static void celebrate(ServerLevel level, Clan clan) {
+        if (clan.heart == null || !level.isLoaded(clan.heart)) return;
+        int[][] colours = {{0xFFD84A, 0xFFFFFF}, {0x3B6FE0, 0xFFD84A}, {0xE03B3B, 0xFFFFFF}};
+        for (int i = 0; i < 5; i++) {
+            int[] c = colours[i % colours.length];
+            net.minecraft.world.item.component.FireworkExplosion boom = new net.minecraft.world.item.component.FireworkExplosion(
+                    i % 2 == 0 ? net.minecraft.world.item.component.FireworkExplosion.Shape.LARGE_BALL : net.minecraft.world.item.component.FireworkExplosion.Shape.STAR,
+                    it.unimi.dsi.fastutil.ints.IntList.of(c[0]), it.unimi.dsi.fastutil.ints.IntList.of(c[1]), true, i % 2 == 1);
+            net.minecraft.world.item.ItemStack rocket = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.FIREWORK_ROCKET);
+            rocket.set(net.minecraft.core.component.DataComponents.FIREWORKS, new net.minecraft.world.item.component.Fireworks(1 + i % 2, List.of(boom)));
+            double x = clan.heart.getX() + 0.5 + (level.random.nextDouble() - 0.5) * 12;
+            double z = clan.heart.getZ() + 0.5 + (level.random.nextDouble() - 0.5) * 12;
+            level.addFreshEntity(new net.minecraft.world.entity.projectile.FireworkRocketEntity(level, x, clan.heart.getY() + 3, z, rocket));
+        }
     }
 
     /** Leftover raiders from before a restart leave as they load. */

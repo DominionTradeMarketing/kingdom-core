@@ -24,6 +24,8 @@ public class KingdomScreen extends Screen implements LayoutCheck {
     private static final String[] TABS = {"build", "buildings", "treasury", "kingdom"};
     private static final String[] TAB_NAMES = {"Build", "Buildings", "Treasury", "Kingdom"};
     private static final int ROW_H = 22;
+    /** Tab icons from the Gemini book page (textures/gui/kingdom/tab/&lt;tab&gt;.png). */
+    private final int[][] tabAt = new int[TABS.length][];
 
     private final JsonObject data;
     private String tab;
@@ -43,9 +45,29 @@ public class KingdomScreen extends Screen implements LayoutCheck {
     private record Line(int x, int y, String text, int color, String tip, ItemStack icon) {}
 
     /** A building's painted icon (textures/gui/kingdom/module/&lt;id&gt;.png, from the Gemini icon sheet) beside its row. */
-    private record Pic(int x, int y, ResourceLocation texture) {}
+    private record Pic(int x, int y, ResourceLocation texture, int size, String command, String tip) {
+        Pic(int x, int y, ResourceLocation texture) {
+            this(x, y, texture, 18, "", "");
+        }
+
+        boolean over(double mx, double my) {
+            return mx >= x && mx < x + size && my >= y && my < y + size;
+        }
+    }
+
+    private static ResourceLocation gui(String path) {
+        return ResourceLocation.fromNamespaceAndPath(com.dominiontrademarketing.kingdomcore.KingdomCore.MODID, "textures/gui/kingdom/" + path + ".png");
+    }
 
     private final List<Pic> pics = new ArrayList<>();
+    /** A theme card in the Kingdom tab (art kingdoms/concept/50): owned cards are bright, the rest a little shaded. */
+    private record Card(int x, int y, int w, int h, ResourceLocation texture, String tip, boolean owned) {
+        boolean over(double mx, double my) {
+            return mx >= x && mx < x + w && my >= y && my < y + h;
+        }
+    }
+
+    private final List<Card> cards = new ArrayList<>();
 
     private static ResourceLocation moduleIcon(String module) {
         ResourceLocation tex = ResourceLocation.fromNamespaceAndPath(com.dominiontrademarketing.kingdomcore.KingdomCore.MODID,
@@ -77,14 +99,16 @@ public class KingdomScreen extends Screen implements LayoutCheck {
     protected void init() {
         lines.clear();
         pics.clear();
-        panelW = Math.min(420, width - 12);
-        panelH = Math.min(270, height - 12);
+        cards.clear();
+        panelW = Math.min(420, width - 20);
+        panelH = Math.min(270, height - 16);
         left = (width - panelW) / 2;
         top = (height - panelH) / 2;
         int tx = left + 10;
         for (int i = 0; i < TABS.length; i++) {
             String id = TABS[i];
-            Button b = Button.builder(Component.literal((id.equals(tab) ? "§6" : "") + TAB_NAMES[i]), btn -> {
+            tabAt[i] = new int[] {tx, top + 30};
+            Button b = Button.builder(Component.literal("    " + (id.equals(tab) ? "§6" : "") + TAB_NAMES[i]), btn -> {
                 tab = id;
                 scroll = 0;
                 confirmDemolish = 0;
@@ -328,8 +352,26 @@ public class KingdomScreen extends Screen implements LayoutCheck {
         } else {
             lines.add(new Line(left + 10, y + 14, "Your kingdom is a Crown. Nothing above it.", 0xFFFFFFFF, "", ItemStack.EMPTY));
         }
-        lines.add(new Line(left + 10, y + 42, "Themes", 0xFFFFD84A, "", ItemStack.EMPTY));
-        int ty = y + 54;
+        // the tier badge (art kingdoms/concept/45)
+        pics.add(new Pic(left + panelW - 44, y + 28, gui("tier/" + Math.max(0, Math.min(5, ClientState.integer(data, "tier")))), 32, "",
+                ClientState.str(data, "tierName")));
+        // the clan crest (art kingdoms/concept/47): the King clicks one to fly it
+        String crest = ClientState.str(data, "crest");
+        lines.add(new Line(left + 10, y + 44, "Crest", 0xFFFFD84A, king ? "Click a crest to fly it. Free to change." : "Only the King picks the crest.", ItemStack.EMPTY));
+        int cx = left + 46;
+        int cy = y + 39;
+        for (JsonElement e : data.getAsJsonArray("crests")) {
+            String id = e.getAsString();
+            if (cx + 16 > left + panelW - 50) {
+                cx = left + 46;
+                cy += 18;
+            }
+            pics.add(new Pic(cx, cy, gui("crest/" + id), 16, king ? "kingdom clan crest " + id : "", (id.equals(crest) ? "Your crest: " : "") + id));
+            cx += 18;
+        }
+        int ty = cy + 32;
+        lines.add(new Line(left + 10, ty - 10, "Themes", 0xFFFFD84A, "", ItemStack.EMPTY));
+        if (themeCards(ty, king)) return;
         for (JsonElement e : data.getAsJsonArray("themes")) {
             JsonObject t = e.getAsJsonObject();
             String id = ClientState.str(t, "id");
@@ -351,23 +393,97 @@ public class KingdomScreen extends Screen implements LayoutCheck {
         }
     }
 
+    /**
+     * The themes as a row of painted cards, each with its button underneath. Returns false when the screen is too
+     * small for cards that can be seen, and the plain list is used instead.
+     */
+    private boolean themeCards(int ty, boolean king) {
+        List<JsonObject> themes = new ArrayList<>();
+        for (JsonElement e : data.getAsJsonArray("themes")) themes.add(e.getAsJsonObject());
+        if (themes.isEmpty()) return false;
+        for (JsonObject t : themes) {
+            if (Minecraft.getInstance().getResourceManager().getResource(gui("card/" + ClientState.str(t, "id"))).isEmpty()) return false;
+        }
+        int gap = 6;
+        int cardH = Math.min(120, listBottom() - ty - 20);
+        int cardW = Math.round(cardH * 80f / 138f);
+        int room = (panelW - 20 - gap * (themes.size() - 1)) / themes.size();
+        if (cardW > room) {
+            cardW = room;
+            cardH = Math.round(cardW * 138f / 80f);
+        }
+        if (cardH < 60 || cardW < 40) return false;
+        int x = left + (panelW - (themes.size() * cardW + (themes.size() - 1) * gap)) / 2;
+        for (JsonObject t : themes) {
+            String id = ClientState.str(t, "id");
+            boolean have = ClientState.bool(t, "unlocked");
+            ResourceLocation tex = gui("card/" + id);
+            cards.add(new Card(x, ty, cardW, cardH, tex, ClientState.str(t, "name") + (have ? " (unlocked)" : "") + "\n" + ClientState.str(t, "about"), have));
+            if (have) {
+                lines.add(new Line(x + (cardW - font.width("✔ Yours")) / 2, ty + cardH + 5, "✔ Yours", 0xFF2E7D32, "", ItemStack.EMPTY));
+            } else {
+                int cost = ClientState.integer(t, "cost");
+                String locked = ClientState.str(t, "locked");
+                Button b = Button.builder(Component.literal(cost == 0 ? "Choose" : "Unlock"), btn -> run("kingdom clan theme " + id, true))
+                        .bounds(x, ty + cardH + 2, cardW, 16)
+                        .tooltip(Tooltip.create(Component.literal(ClientState.str(t, "name") + ": " + (!king ? "only the King can pick themes." : !locked.isEmpty() ? locked
+                                : cost == 0 ? "your clan's free starting theme." : cost + " clan coins."))))
+                        .build();
+                b.active = king && locked.isEmpty();
+                addRenderableWidget(b);
+            }
+            x += cardW + gap;
+        }
+        return true;
+    }
+
     // ------------------------------------------------------------ drawing
 
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.renderBackground(g, mouseX, mouseY, partialTick);
-        Panels.panel(g, left, top, panelW, panelH);
+        Panels.book(g, left, top, panelW, panelH);
     }
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
-        g.renderItem(ClientState.icon("minecraft:writable_book"), left + 10, top + 8);
-        g.drawString(font, "Kingdom of " + ClientState.str(data, "clan") + " · " + ClientState.str(data, "tierName"), left + 32, top + 12, 0xFFFFD84A, true);
+        for (int i = 0; i < TABS.length; i++) {
+            if (tabAt[i] == null) continue;
+            ResourceLocation icon = ResourceLocation.fromNamespaceAndPath(com.dominiontrademarketing.kingdomcore.KingdomCore.MODID,
+                    "textures/gui/kingdom/tab/" + TABS[i] + ".png");
+            g.blit(icon, tabAt[i][0] + 4, tabAt[i][1], 0, 0, 16, 16, 16, 16);
+        }
+        // the clan's crest, or its tier badge until it picks one
+        String crest = ClientState.str(data, "crest");
+        g.blit(crest.isEmpty() ? gui("tier/" + Math.max(0, Math.min(5, ClientState.integer(data, "tier")))) : gui("crest/" + crest),
+                left + 8, top + 4, 0, 0, 20, 20, 20, 20);
+        g.drawString(font, "Kingdom of " + ClientState.str(data, "clan") + " · " + ClientState.str(data, "tierName"), left + 32, top + 12, 0xFF6B2E0A, false);
         String bank = data.get("bank").getAsLong() + " clan coins";
-        g.drawString(font, bank, left + panelW - 10 - font.width(bank), top + 12, 0xFFFFD84A, true);
-        g.fill(left + 10, top + 26, left + panelW - 10, top + 27, 0x80E0B040);
-        for (Pic p : pics) g.blit(p.texture(), p.x(), p.y(), 0, 0, 18, 18, 18, 18);
+        g.blit(ResourceLocation.fromNamespaceAndPath(com.dominiontrademarketing.kingdomcore.KingdomCore.MODID, "textures/gui/kingdom/tab/treasury.png"),
+                left + panelW - 28 - font.width(bank), top + 8, 0, 0, 16, 16, 16, 16);
+        g.drawString(font, bank, left + panelW - 10 - font.width(bank), top + 12, 0xFF8A5A0C, false);
+        // a gold flourish under the title
+        g.fill(left + 10, top + 26, left + panelW - 10, top + 27, 0xFFC9A04A);
+        g.fill(left + panelW / 2 - 20, top + 25, left + panelW / 2 + 20, top + 28, 0xFFC9A04A);
+        Card cardTip = null;
+        for (Card c : cards) {
+            boolean over = c.over(mouseX, mouseY);
+            if (over) g.fill(c.x() - 2, c.y() - 2, c.x() + c.w() + 2, c.y() + c.h() + 2, 0xFFC9A04A);
+            g.blit(c.texture(), c.x(), c.y(), c.w(), c.h(), 0f, 0f, 80, 138, 80, 138);
+            // themes the clan doesn't have yet are shaded until hovered
+            if (!c.owned() && !over) g.fill(c.x(), c.y(), c.x() + c.w(), c.y() + c.h(), 0x58000000);
+            if (over) cardTip = c;
+        }
+        Pic picTip = null;
+        for (Pic p : pics) {
+            if (!p.command().isEmpty() || p.tip().startsWith("Your crest")) {
+                boolean chosen = p.tip().startsWith("Your crest");
+                if (chosen || p.over(mouseX, mouseY)) g.fill(p.x() - 1, p.y() - 1, p.x() + p.size() + 1, p.y() + p.size() + 1, chosen ? 0xFFC9A04A : 0x60603010);
+            }
+            g.blit(p.texture(), p.x(), p.y(), 0, 0, p.size(), p.size(), p.size(), p.size());
+            if (!p.tip().isEmpty() && p.over(mouseX, mouseY)) picTip = p;
+        }
         Line hovered = null;
         for (Line l : lines) {
             if (!l.icon().isEmpty()) g.renderItem(l.icon(), l.x() - 20, l.y() - 4);
@@ -382,17 +498,39 @@ public class KingdomScreen extends Screen implements LayoutCheck {
             String shown = l.text();
             boolean cut = font.width(shown) > room;
             if (cut) shown = font.plainSubstrByWidth(shown, Math.max(0, room - font.width("..."))) + "...";
-            g.drawString(font, shown, l.x(), l.y(), l.color(), true);
+            g.drawString(font, Panels.inkCodes(shown), l.x(), l.y(), Panels.ink(l.color()), false);
             boolean over = mouseX >= l.x() && mouseX < l.x() + Math.max(room, 40) && mouseY >= l.y() - 1 && mouseY < l.y() + 9;
             if (over && !l.tip().isEmpty()) hovered = l;
             else if (over && cut) hovered = new Line(l.x(), l.y(), l.text(), l.color(), l.text(), l.icon());
+        }
+        if (hovered == null && cardTip != null) {
+            List<Component> tip = new ArrayList<>();
+            for (String part : cardTip.tip().split("\n")) tip.add(Component.literal(part));
+            g.renderTooltip(font, tip, Optional.empty(), mouseX, mouseY);
+        } else if (hovered == null && picTip != null) {
+            g.renderTooltip(font, List.of(Component.literal(picTip.tip())), Optional.empty(), mouseX, mouseY);
         }
         if (hovered != null) {
             List<Component> tip = new ArrayList<>();
             for (String part : hovered.tip().split("\n")) tip.add(Component.literal(part));
             g.renderTooltip(font, tip, Optional.empty(), mouseX, mouseY);
         }
-        g.drawString(font, "Scroll for more  ·  " + KingdomPreview.bookKeyName() + " opens this book", left + 10, top + panelH - 18, 0xFF707070, true);
+        g.drawString(font, "Scroll for more  ·  " + KingdomPreview.bookKeyName() + " opens this book", left + 10, top + panelH - 18, Panels.ink(0xFF707070), false);
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0) {
+            for (Pic p : pics) {
+                if (!p.command().isEmpty() && p.over(mouseX, mouseY)) {
+                    Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+                            net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                    run(p.command(), true);
+                    return true;
+                }
+            }
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
     }
 
     @Override

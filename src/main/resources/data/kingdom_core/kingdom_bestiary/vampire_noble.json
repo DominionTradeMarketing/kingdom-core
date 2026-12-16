@@ -1,0 +1,20 @@
+{
+  "_comment": "World enemy page. Text is Draft. Drops follow the loot table.",
+  "category": "enemy",
+  "name": "Vampire Noble",
+  "entity": "kingdom_core:vampire_noble",
+  "icon": "kingdom_core:blood_vial",
+  "order": 131,
+  "tier": 4,
+  "where": "Anywhere in the open at night. Tier 4: from about 1,700 blocks out from town.",
+  "description": "A pale noble in a crimson coat. Its hits drain your health to heal itself. When low it bursts into a cloud of bats and reappears nearby. Burns in sunlight.",
+  "tips": [
+    "Its bite can pass on the vampire curse. The Alchemist can lift it for coins.",
+    "Kill the Bloodthralls first.",
+    "Lure it into the dawn."
+  ],
+  "drops": [
+    "Blood Vial",
+    "Noble's Signet (45% chance)"
+  ]
+}

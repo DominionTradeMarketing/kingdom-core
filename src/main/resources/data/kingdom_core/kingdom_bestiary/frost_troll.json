@@ -1,0 +1,20 @@
+{
+  "_comment": "World enemy page. Text is Draft. Drops follow the loot table.",
+  "category": "enemy",
+  "name": "Frost Troll",
+  "entity": "kingdom_core:frost_troll",
+  "icon": "kingdom_core:troll_hide",
+  "order": 130,
+  "tier": 4,
+  "where": "Snowy peaks. Tier 4: from about 1,700 blocks out from town.",
+  "description": "A pale blue troll in an ice shell. Its blows freeze you.",
+  "tips": [
+    "Fire melts it twice as fast.",
+    "Don't let it pin you in powder snow."
+  ],
+  "drops": [
+    "Troll Hide",
+    "Frost Shard",
+    "Packed ice"
+  ]
+}
