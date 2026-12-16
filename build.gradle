@@ -139,6 +139,8 @@ dependencies {
     // Unit tests for the game rules (no Minecraft needed).
     testImplementation platform('org.junit:junit-bom:5.10.2')
     testImplementation 'org.junit.jupiter:junit-jupiter'
+    // Minecraft ships Gson, but the plain test classpath doesn't include it. Same version as Minecraft 1.21.1.
+    testImplementation 'com.google.code.gson:gson:2.11.0'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 
     // Example optional mod dependency with JEI
