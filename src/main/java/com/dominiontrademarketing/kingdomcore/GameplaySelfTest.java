@@ -632,7 +632,7 @@ public final class GameplaySelfTest {
                 }
                 float before = zombie != null ? zombie.getHealth() : 0;
                 float heroBefore = hero.getHealth();
-                c.useAbilityNow();
+                c.useAbilityNow(hero);
                 String miss = switch (ability) {
                     case "heal" -> hero.getHealth() > heroBefore ? null : "did not heal";
                     case "strength" -> hero.hasEffect(net.minecraft.world.effect.MobEffects.DAMAGE_BOOST) ? null : "gave no strength";

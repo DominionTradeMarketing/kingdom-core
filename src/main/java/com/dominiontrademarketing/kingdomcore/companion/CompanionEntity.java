@@ -133,11 +133,10 @@ public class CompanionEntity extends PathfinderMob implements com.dominiontradem
         }
     }
 
-    /** Uses the ability right now (boot check). */
-    public void useAbilityNow() {
+    /** Uses the ability right now (boot check; its fake players aren't in the player list, so the owner is passed in). */
+    public void useAbilityNow(ServerPlayer owner) {
         CompanionDefinition def = Definitions.companions().get(companionId());
-        ServerPlayer owner = owner();
-        if (def != null && owner != null) useAbility(def, owner);
+        if (def != null) useAbility(def, owner);
     }
 
     private void useAbility(CompanionDefinition def, ServerPlayer owner) {
