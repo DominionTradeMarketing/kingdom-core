@@ -16,9 +16,9 @@
     }
   },
   "pattern": [
-    " FT",
-    "SNT",
-    " FT"
+    " NT",
+    "SFT",
+    " NT"
   ],
   "result": {
     "id": "kingdom_core:greenwood_longbow",

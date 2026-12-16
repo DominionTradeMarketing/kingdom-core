@@ -17,8 +17,8 @@
   },
   "pattern": [
     " T ",
-    " N ",
-    "HSH"
+    "NHN",
+    " S "
   ],
   "result": {
     "id": "kingdom_core:trollhewn_cleaver",
