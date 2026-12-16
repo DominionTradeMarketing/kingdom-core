@@ -1,0 +1,17 @@
+{
+  "_comment": "Draft numbers. theme = arena + gate look. gate_distance (blocks from town), gate_bearing (compass degrees, 0 = north) and gate_biome (biome tag, optional) are used by /kingdom admin gates build.",
+  "name": "Hydra",
+  "boss": "twilightforest:hydra",
+  "tier": 4,
+  "requires": "minoshroom",
+  "arena_radius": 50,
+  "lobby_seconds": 60,
+  "loot_seconds": 45,
+  "max_players": 6,
+  "advancement": "twilightforest:progress_hydra",
+  "coin_reward": 250,
+  "theme": "hydra",
+  "gate_distance": 1300,
+  "gate_bearing": 200,
+  "gate_biome": "c:is_swamp"
+}

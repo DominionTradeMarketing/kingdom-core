@@ -39,7 +39,7 @@ import net.minecraft.world.item.ItemStack;
  * <li>Blacksmith: repairs your held item or worn armor for coins</li>
  * <li>King: pays a one-time royal bounty for each boss you've beaten</li>
  * <li>Dungeon Scout: boss gates (with a HUD arrow to each) and the bestiary</li>
- * <li>Clan Registrar: parties now; clan kingdoms when they're built</li>
+ * <li>Clan Registrar: parties and clan kingdoms (Blueprint book)</li>
  * <li>Gate Guard: points the HUD arrow at any town NPC</li>
  * </ul>
  * Every button runs a /kingdom command that checks the player is still next to the NPC.
@@ -264,8 +264,11 @@ public final class TownNpcs {
             any = true;
             DungeonDefinition dungeon = Definitions.dungeon(e.dungeon());
             String extra = status == Bestiary.Status.LOCKED ? " §7(beat the " + Bestiary.requiresText(dungeon.requires()) + " first)" : "";
-            d.line("• " + e.name() + ": " + (status == Bestiary.Status.BEATEN ? "§abeaten" : status == Bestiary.Status.OPEN ? "§egate open" : "§7locked") + extra);
-            if (data.gates().containsKey(dungeon.id())) {
+            var gate = data.gates().get(dungeon.id());
+            String away = gate == null ? "" : com.dominiontrademarketing.kingdomcore.dungeon.BossGates.describe(player.server, gate);
+            d.line("• " + e.name() + ": " + (status == Bestiary.Status.BEATEN ? "§abeaten" : status == Bestiary.Status.OPEN ? "§egate open" : "§7locked") + extra
+                    + (away.isEmpty() ? "" : " §7- " + away));
+            if (gate != null) {
                 d.button("Show me the " + e.name() + " gate", "kingdom town track gate " + dungeon.id(), "The arrow on the right will point there");
             }
         }
@@ -282,8 +285,8 @@ public final class TownNpcs {
         List<String> intro = new ArrayList<>();
         intro.add(greeting(NpcManager.Role.CLAN_REGISTRAR, player));
         intro.add("");
-        intro.add("\"Clans and their kingdoms are signed here. The charters aren't ready yet,");
-        intro.add("but I can put you in a party today.\"");
+        intro.add("\"Clans and their kingdoms are signed here. Plant your Heart, then open the");
+        intro.add("Blueprint book (U, or click your Heart) to build. I can also put you in a party.\"");
         intro.add("");
         intro.add(r.bossClears.contains("naga")
                 ? "§aYou've beaten the Naga, so you'll be able to found a clan kingdom."

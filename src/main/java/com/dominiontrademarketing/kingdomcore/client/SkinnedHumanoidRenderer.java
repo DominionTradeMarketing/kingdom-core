@@ -5,14 +5,18 @@ import java.util.Map;
 
 import com.dominiontrademarketing.kingdomcore.util.Skinned;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+
 import net.minecraft.client.model.HumanoidArmorModel;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelLayers;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
 import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.BowItem;
 
 /**
  * Draws companions and NPCs with the player model, a skin chosen on the server, held items and armor.
@@ -28,6 +32,17 @@ public class SkinnedHumanoidRenderer<T extends Mob & Skinned> extends HumanoidMo
                 new HumanoidArmorModel<>(context.bakeLayer(ModelLayers.PLAYER_INNER_ARMOR)),
                 new HumanoidArmorModel<>(context.bakeLayer(ModelLayers.PLAYER_OUTER_ARMOR)),
                 context.getModelManager()));
+    }
+
+    /** Bow drawn while fighting; items held out rather than hanging by the side. */
+    @Override
+    public void render(T entity, float yaw, float partialTicks, PoseStack pose, MultiBufferSource buffers, int light) {
+        HumanoidModel<T> model = getModel();
+        boolean bow = entity.getMainHandItem().getItem() instanceof BowItem;
+        model.rightArmPose = bow && entity.isAggressive() ? HumanoidModel.ArmPose.BOW_AND_ARROW
+                : entity.getMainHandItem().isEmpty() ? HumanoidModel.ArmPose.EMPTY : HumanoidModel.ArmPose.ITEM;
+        model.leftArmPose = entity.getOffhandItem().isEmpty() ? HumanoidModel.ArmPose.EMPTY : HumanoidModel.ArmPose.ITEM;
+        super.render(entity, yaw, partialTicks, pose, buffers, light);
     }
 
     @Override

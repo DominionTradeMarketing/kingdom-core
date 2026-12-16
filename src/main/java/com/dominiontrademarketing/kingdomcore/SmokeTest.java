@@ -112,15 +112,36 @@ public final class SmokeTest {
         check(failures, "companion entity", ModEntities.COMPANION.get().create(server.overworld()) != null);
         check(failures, "progress_naga advancement", server.getAdvancements().get(ResourceLocation.parse("twilightforest:progress_naga")) != null);
 
-        String arena;
-        try {
-            arena = DungeonManager.selfTest(server, "naga");
-        } catch (RuntimeException e) {
-            KingdomCore.LOGGER.error("Arena self test threw", e);
-            arena = "FAIL " + e;
+        // Every boss dungeon: its file, its advancement, its arena (each theme) and its boss spawning with a home point.
+        check(failures, "8 boss dungeons", Definitions.dungeons().size() == 8);
+        List<String> arenas = new ArrayList<>();
+        int slot = 0;
+        for (var def : Definitions.dungeons().values()) {
+            String arena;
+            try {
+                arena = DungeonManager.selfTest(server, def.id(), slot++);
+            } catch (RuntimeException e) {
+                KingdomCore.LOGGER.error("Arena self test threw for {}", def.id(), e);
+                arena = "FAIL " + e;
+            }
+            KingdomCore.LOGGER.info("{}arena {}: {}", RESULT_PREFIX, def.id(), arena);
+            if (!arena.startsWith("OK")) arenas.add(def.id());
+            if (!def.advancement().isEmpty() && server.getAdvancements().get(ResourceLocation.parse(def.advancement())) == null) arenas.add(def.id() + " advancement");
+            if (!def.requires().isEmpty() && Definitions.dungeon(def.requires()) == null) arenas.add(def.id() + " requires " + def.requires());
+            if (!com.dominiontrademarketing.kingdomcore.dungeon.ArenaTheme.IDS.contains(def.theme())) arenas.add(def.id() + " theme " + def.theme());
         }
-        KingdomCore.LOGGER.info("{}arena: {}", RESULT_PREFIX, arena);
-        check(failures, "naga arena and spawn", arena.startsWith("OK"));
+        check(failures, "every boss arena builds and its boss spawns " + arenas, arenas.isEmpty());
+        check(failures, "every bestiary boss has a dungeon", Definitions.bestiary().values().stream().allMatch(b -> Definitions.dungeon(b.dungeon()) != null));
+
+        String gate;
+        try {
+            gate = gateSelfTest(server);
+        } catch (RuntimeException e) {
+            KingdomCore.LOGGER.error("Gate self test threw", e);
+            gate = "FAIL " + e;
+        }
+        KingdomCore.LOGGER.info("{}gate: {}", RESULT_PREFIX, gate);
+        check(failures, "boss gate site search and shrine", gate.startsWith("OK"));
 
         String town;
         try {
@@ -137,6 +158,10 @@ public final class SmokeTest {
                 .filter(t -> net.minecraft.world.entity.EntityType.byString(t).isEmpty()).distinct().toList();
         KingdomCore.LOGGER.info("{}town mobs={} unknown types={}", RESULT_PREFIX, townMeta == null ? 0 : townMeta.mobs().size(), badMobs);
         check(failures, "town townsfolk and animals", townMeta != null && townMeta.mobs().size() > 40 && badMobs.isEmpty());
+        // no mobs during the town checks: hostiles (a Gloom Slime eats lanterns) would change blocks mid-check
+        boolean spawning = server.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING);
+        server.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING).set(false, server);
+        clearHostiles(server);
         String full;
         try {
             full = com.dominiontrademarketing.kingdomcore.town.TownCheck.run(server, new net.minecraft.core.BlockPos(-300_000, 230, -300_000));
@@ -155,15 +180,26 @@ public final class SmokeTest {
             int gy = com.dominiontrademarketing.kingdomcore.town.TownBuilder.groundFor(lvl, m, cx, cz);
             var o = new net.minecraft.core.BlockPos(cx - m.sizeX() / 2, gy - m.groundY(), cz - m.sizeZ() / 2);
             com.dominiontrademarketing.kingdomcore.town.TownBuilder.buildNow(lvl, m, o);
+            clearHostiles(server);
             String placed = com.dominiontrademarketing.kingdomcore.town.TownCheck.check(server, o, false);
             String edges = com.dominiontrademarketing.kingdomcore.town.TownCheck.edges(lvl, m, o);
             int items = com.dominiontrademarketing.kingdomcore.town.TownBuilder.itemsAround(lvl, m, o);
+            if (items > 0) {
+                var box = new net.minecraft.world.phys.AABB(o).inflate(400);
+                java.util.Map<String, Integer> kinds = new java.util.TreeMap<>();
+                for (var it : lvl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, box)) {
+                    kinds.merge(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(it.getItem().getItem()).getPath()
+                            + "@" + it.blockPosition().subtract(o).toShortString(), 1, Integer::sum);
+                }
+                KingdomCore.LOGGER.info("{}dropped items near the real-terrain town: {}", RESULT_PREFIX, kinds);
+            }
             real = (placed.startsWith("OK") && edges.startsWith("OK") && items == 0 ? "OK" : "FAIL")
                     + " ground=" + gy + " town=[" + placed + "] edges=[" + edges + "] droppedItems=" + items;
         } catch (RuntimeException e) {
             KingdomCore.LOGGER.error("Real-terrain town build threw", e);
             real = "FAIL " + e;
         }
+        server.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING).set(spawning, server);
         KingdomCore.LOGGER.info("{}town on real terrain: {}", RESULT_PREFIX, real);
         check(failures, "town built on real terrain fits in", real.startsWith("OK"));
 
@@ -177,11 +213,98 @@ public final class SmokeTest {
         KingdomCore.LOGGER.info("{}land: {}", RESULT_PREFIX, land);
         check(failures, "land protection and kingdom claims", land.startsWith("OK"));
 
+        String kingdomData = com.dominiontrademarketing.kingdomcore.kingdom.KingdomSelfTest.dataCheck();
+        KingdomCore.LOGGER.info("{}kingdom modules: {}", RESULT_PREFIX, kingdomData);
+        check(failures, "every kingdom module has real blocks in every theme", kingdomData.startsWith("OK"));
+        String craftData = com.dominiontrademarketing.kingdomcore.kingdom.KingdomSelfTest.craftDataCheck();
+        KingdomCore.LOGGER.info("{}kingdom crafting data: {}", RESULT_PREFIX, craftData);
+        check(failures, "every kingdom recipe, rune and ward is real", craftData.startsWith("OK"));
+        String npcData = com.dominiontrademarketing.kingdomcore.kingdom.KingdomSelfTest.npcDataCheck();
+        KingdomCore.LOGGER.info("{}clan npc data: {}", RESULT_PREFIX, npcData);
+        check(failures, "every clan NPC role, price and expedition is real", npcData.startsWith("OK"));
+        String kingdomBuild = com.dominiontrademarketing.kingdomcore.kingdom.KingdomSelfTest.buildCheck(server);
+        KingdomCore.LOGGER.info("{}kingdom build: {}", RESULT_PREFIX, kingdomBuild);
+        check(failures, "kingdom modules build, upgrade, re-theme, move, demolish, craft, produce and hire NPCs", kingdomBuild.startsWith("OK"));
+        String enemies;
+        try {
+            enemies = enemySelfTest(server);
+        } catch (RuntimeException e) {
+            KingdomCore.LOGGER.error("Enemy self test threw", e);
+            enemies = "FAIL " + e;
+        }
+        KingdomCore.LOGGER.info("{}enemies: {}", RESULT_PREFIX, enemies);
+        check(failures, "world enemies spawn, drop loot and have spawn rules", enemies.startsWith("OK"));
+        check(failures, "geckolib loaded", ModList.get().isLoaded("geckolib"));
+        check(failures, "enemy bounties", Definitions.quests().containsKey("troll_trouble")
+                && Definitions.quests().containsKey("wolf_at_the_door") && Definitions.quests().containsKey("knives_in_the_dark"));
+
         boolean pass = failures.isEmpty();
         if (!pass) KingdomCore.LOGGER.error("{}failed checks: {}", RESULT_PREFIX, failures);
         KingdomCore.LOGGER.info("{}{}", RESULT_PREFIX, pass ? "PASS" : "FAIL");
 
         server.halt(false);
+    }
+
+    /** Finds a site for every gate (terrain heights only, no chunks made), then builds one shrine far away and checks it. */
+    private static String gateSelfTest(MinecraftServer server) {
+        var level = server.overworld();
+        StringBuilder sites = new StringBuilder();
+        for (var def : Definitions.dungeons().values()) {
+            long t0 = System.currentTimeMillis();
+            var p = com.dominiontrademarketing.kingdomcore.dungeon.BossGates.findSite(level, def, 0, 0, List.of(), null);
+            sites.append(System.currentTimeMillis() - t0).append("ms ");
+            sites.append(def.id()).append('@').append(p.getX()).append(',').append(p.getZ()).append(' ');
+        }
+        int x = -250_000;
+        int z = -250_000;
+        level.getChunk(x >> 4, z >> 4);
+        int ground = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
+        net.minecraft.core.BlockPos g = com.dominiontrademarketing.kingdomcore.dungeon.GateBuilder.build(level, x, ground, z, "hydra", 45);
+        var stone = level.getBlockState(g.below());
+        boolean ok = stone.is(net.minecraft.world.level.block.Blocks.CRYING_OBSIDIAN) && level.getBlockState(g).isAir();
+        return (ok ? "OK" : "FAIL") + " gate=" + g.toShortString() + " stone=" + stone.getBlock() + " sites: " + sites;
+    }
+
+    /**
+     * Spawns every world enemy next to world spawn (then removes it), and checks its loot table, the biome
+     * spawn files, drop item textures and the GeckoLib model files are all in place.
+     */
+    private static String enemySelfTest(MinecraftServer server) {
+        var level = server.overworld();
+        List<String> problems = new ArrayList<>();
+        net.minecraft.core.BlockPos at = level.getSharedSpawnPos().above(2);
+        int spawned = 0;
+        for (var holder : com.dominiontrademarketing.kingdomcore.registry.ModEnemies.all()) {
+            var type = holder.get();
+            String id = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(type).getPath();
+            var mob = type.spawn(level, at, net.minecraft.world.entity.MobSpawnType.COMMAND);
+            if (mob == null || !mob.isAlive()) {
+                problems.add(id + " did not spawn");
+            } else {
+                spawned++;
+                mob.tick();
+                mob.discard();
+            }
+            var table = server.reloadableRegistries().getLootTable(type.getDefaultLootTable());
+            if (table == net.minecraft.world.level.storage.loot.LootTable.EMPTY) problems.add(id + " loot table");
+            if (!net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, id + "_spawn_egg"))) {
+                problems.add(id + " spawn egg");
+            }
+        }
+        for (String drop : com.dominiontrademarketing.kingdomcore.registry.ModItems.DROPS) {
+            if (KingdomCore.class.getResource("/assets/kingdom_core/textures/item/" + drop + ".png") == null) problems.add("texture " + drop);
+        }
+        for (String geo : List.of("mossback_troll", "werewolf_beast")) {
+            if (KingdomCore.class.getResource("/assets/kingdom_core/geo/entity/" + geo + ".geo.json") == null) problems.add("model " + geo);
+            if (KingdomCore.class.getResource("/assets/kingdom_core/animations/entity/" + geo + ".animation.json") == null) problems.add("animations " + geo);
+        }
+        var modifiers = server.registryAccess().registryOrThrow(net.neoforged.neoforge.registries.NeoForgeRegistries.Keys.BIOME_MODIFIERS);
+        for (String m : List.of("enemies_forest", "enemies_swamp", "enemies_mountains", "enemies_overworld")) {
+            if (!modifiers.containsKey(ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, m))) problems.add("biome modifier " + m);
+        }
+        // The rings work out the right tier around town.
+        int tierNear = com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns.tierAt(server, level.getSharedSpawnPos());
+        return (problems.isEmpty() ? "OK" : "FAIL " + problems) + " spawned=" + spawned + " tierAtSpawn=" + tierNear;
     }
 
     /** Loads every town tile and places the gate tile far away in the overworld, then looks for its blocks. */
@@ -276,5 +399,16 @@ public final class SmokeTest {
     private static void check(List<String> failures, String name, boolean ok) {
         KingdomCore.LOGGER.info("{}{}={}", RESULT_PREFIX, name, ok);
         if (!ok) failures.add(name);
+    }
+
+    /** Removes every hostile mob in the overworld (boot check only), so none can change town blocks during a check. */
+    private static void clearHostiles(net.minecraft.server.MinecraftServer server) {
+        java.util.List<net.minecraft.world.entity.Entity> hostile = new java.util.ArrayList<>();
+        for (net.minecraft.world.entity.Entity e : server.overworld().getAllEntities()) {
+            if (e instanceof net.minecraft.world.entity.monster.Enemy) hostile.add(e);
+        }
+        hostile.forEach(net.minecraft.world.entity.Entity::discard);
+        int n = hostile.size();
+        if (n > 0) KingdomCore.LOGGER.info("{}cleared {} hostile mobs before the town check", RESULT_PREFIX, n);
     }
 }

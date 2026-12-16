@@ -1,0 +1,15 @@
+{
+  "_comment": "Theme workshops in each theme's signature building: theme components for top-tier gear, level III signature buildings and the Wonder. Draft.",
+  "recipes": [
+    {"output": "kingdom_core:royal_seal", "count": 2, "station": "jousting_lists", "category": "Components", "level": 1, "tier": 2,
+     "inputs": {"kingdom_core:ley_crystal": 1, "minecraft:gold_ingot": 2, "minecraft:honeycomb": 2}, "about": "Stone Castle component."},
+    {"output": "kingdom_core:soul_ash", "count": 2, "station": "bone_crypt", "category": "Components", "level": 1, "tier": 2,
+     "inputs": {"kingdom_core:ley_crystal": 1, "minecraft:soul_soil": 2, "minecraft:bone": 2}, "about": "Dread component."},
+    {"output": "kingdom_core:moonpetal", "count": 2, "station": "moonwell", "category": "Components", "level": 1, "tier": 2,
+     "inputs": {"kingdom_core:ley_crystal": 1, "minecraft:lily_of_the_valley": 2, "minecraft:glow_berries": 2}, "about": "Sylvan component."},
+    {"output": "kingdom_core:brass_gear", "count": 2, "station": "mine_shaft", "category": "Components", "level": 1, "tier": 2,
+     "inputs": {"kingdom_core:ley_crystal": 1, "minecraft:copper_ingot": 4, "minecraft:gold_nugget": 4}, "about": "Dwarven Forge component."},
+    {"output": "kingdom_core:mana_crystal", "count": 2, "station": "rune_circle", "category": "Components", "level": 1, "tier": 2,
+     "inputs": {"kingdom_core:ley_crystal": 2, "minecraft:amethyst_shard": 2, "minecraft:glowstone_dust": 2}, "about": "Arcane component."}
+  ]
+}

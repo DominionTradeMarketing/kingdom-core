@@ -6,7 +6,13 @@ import com.dominiontrademarketing.kingdomcore.companion.CompanionManager;
 import com.dominiontrademarketing.kingdomcore.data.Definitions;
 import com.dominiontrademarketing.kingdomcore.data.KingdomData;
 import com.dominiontrademarketing.kingdomcore.data.PlayerRecord;
+import com.dominiontrademarketing.kingdomcore.dungeon.BossGates;
 import com.dominiontrademarketing.kingdomcore.dungeon.DungeonManager;
+import com.dominiontrademarketing.kingdomcore.kingdom.Blueprints;
+import com.dominiontrademarketing.kingdomcore.kingdom.ClanNpcs;
+import com.dominiontrademarketing.kingdomcore.kingdom.KingdomBook;
+import com.dominiontrademarketing.kingdomcore.kingdom.KingdomStations;
+import com.dominiontrademarketing.kingdomcore.kingdom.Kingdoms;
 import com.dominiontrademarketing.kingdomcore.land.Clans;
 import com.dominiontrademarketing.kingdomcore.land.Land;
 import com.dominiontrademarketing.kingdomcore.land.ZoneAdmin;
@@ -58,8 +64,16 @@ public final class KingdomCommand {
             (c, b) -> SharedSuggestionProvider.suggest(KingdomData.get(c.getSource().getServer()).clans().keySet(), b);
     private static final SuggestionProvider<CommandSourceStack> ZONES =
             (c, b) -> SharedSuggestionProvider.suggest(KingdomData.get(c.getSource().getServer()).zones().keySet(), b);
+    private static final SuggestionProvider<CommandSourceStack> MODULES =
+            (c, b) -> SharedSuggestionProvider.suggest(Definitions.modules().keySet(), b);
+    private static final SuggestionProvider<CommandSourceStack> THEMES =
+            (c, b) -> SharedSuggestionProvider.suggest(Definitions.themes().keySet(), b);
+    private static final SuggestionProvider<CommandSourceStack> BOOK_TABS =
+            (c, b) -> SharedSuggestionProvider.suggest(java.util.List.of("build", "buildings", "treasury", "kingdom"), b);
     private static final SuggestionProvider<CommandSourceStack> COMPANIONS =
             (c, b) -> SharedSuggestionProvider.suggest(Definitions.companions().keySet(), b);
+    private static final SuggestionProvider<CommandSourceStack> CLAN_NPCS =
+            (c, b) -> SharedSuggestionProvider.suggest(Definitions.clanNpcs().roles().keySet(), b);
 
     private KingdomCommand() {}
 
@@ -140,7 +154,87 @@ public final class KingdomCommand {
                 .then(Commands.literal("disband").then(Commands.literal("confirm").executes(c -> reply(c, Clans::disband))))
                 .then(Commands.literal("heart")
                         .executes(c -> reply(c, Clans::plantHeart))
-                        .then(Commands.literal("pickup").then(Commands.literal("confirm").executes(c -> reply(c, Clans::removeHeart)))));
+                        .then(Commands.literal("pickup").then(Commands.literal("confirm").executes(c -> reply(c, Clans::removeHeart)))))
+                .then(Commands.literal("book")
+                        .executes(c -> reply(c, p -> { KingdomBook.open(p, "build"); return Component.empty(); }))
+                        .then(Commands.argument("tab", StringArgumentType.word()).suggests(BOOK_TABS)
+                                .executes(c -> reply(c, p -> { KingdomBook.open(p, StringArgumentType.getString(c, "tab")); return Component.empty(); }))))
+                .then(blueprintCommand())
+                .then(moduleCommand())
+                .then(Commands.literal("bank").then(Commands.literal("deposit").then(Commands.argument("amount", IntegerArgumentType.integer(1))
+                        .executes(c -> reply(c, p -> Kingdoms.deposit(p, IntegerArgumentType.getInteger(c, "amount")))))))
+                .then(stockCommand())
+                .then(Commands.literal("theme").then(Commands.argument("theme", StringArgumentType.word()).suggests(THEMES)
+                        .executes(c -> reply(c, p -> Kingdoms.unlockTheme(p, StringArgumentType.getString(c, "theme"))))))
+                .then(Commands.literal("tierup").executes(c -> reply(c, Kingdoms::tierUp)))
+                .then(npcCommand())
+                .then(Commands.literal("expedition").then(Commands.argument("boss", StringArgumentType.word()).suggests(DUNGEONS)
+                        .executes(c -> reply(c, p -> ClanNpcs.expedition(p, StringArgumentType.getString(c, "boss"))))))
+                .then(Commands.literal("train")
+                        .executes(c -> reply(c, p -> { ClanNpcs.openTraining(p); return Component.empty(); }))
+                        .then(Commands.argument("companion", StringArgumentType.word()).suggests(COMPANIONS)
+                                .executes(c -> reply(c, p -> ClanNpcs.train(p, StringArgumentType.getString(c, "companion"))))));
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> npcCommand() {
+        return Commands.literal("npc")
+                .executes(c -> reply(c, ClanNpcs::list))
+                .then(Commands.literal("hire").then(Commands.argument("role", StringArgumentType.word()).suggests(CLAN_NPCS)
+                        .executes(c -> reply(c, p -> ClanNpcs.hire(p, StringArgumentType.getString(c, "role"))))))
+                .then(Commands.literal("fire").then(Commands.argument("role", StringArgumentType.word()).suggests(CLAN_NPCS)
+                        .executes(c -> reply(c, p -> ClanNpcs.fire(p, StringArgumentType.getString(c, "role"))))))
+                .then(Commands.literal("repair").executes(c -> reply(c, ClanNpcs::repair)))
+                .then(Commands.literal("sell").executes(c -> reply(c, ClanNpcs::sell)))
+                .then(Commands.literal("bless").executes(c -> reply(c, ClanNpcs::bless)))
+                .then(Commands.literal("travel").then(Commands.argument("where", StringArgumentType.word())
+                        .executes(c -> reply(c, p -> ClanNpcs.travel(p, StringArgumentType.getString(c, "where"))))));
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> blueprintCommand() {
+        return Commands.literal("blueprint").then(Commands.argument("module", StringArgumentType.word()).suggests(MODULES)
+                .then(Commands.argument("theme", StringArgumentType.word()).suggests(THEMES)
+                        .executes(c -> reply(c, p -> Blueprints.give(p, StringArgumentType.getString(c, "module"), StringArgumentType.getString(c, "theme"))))));
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> moduleCommand() {
+        return Commands.literal("module").then(Commands.argument("uid", IntegerArgumentType.integer(1))
+                .then(Commands.literal("upgrade").executes(c -> reply(c, p -> Kingdoms.upgrade(p, IntegerArgumentType.getInteger(c, "uid")))))
+                .then(Commands.literal("move").executes(c -> reply(c, p -> Blueprints.giveMove(p, IntegerArgumentType.getInteger(c, "uid")))))
+                .then(Commands.literal("demolish").then(Commands.literal("confirm")
+                        .executes(c -> reply(c, p -> Kingdoms.demolish(p, IntegerArgumentType.getInteger(c, "uid"))))))
+                .then(Commands.literal("theme").then(Commands.argument("theme", StringArgumentType.word()).suggests(THEMES)
+                        .executes(c -> reply(c, p -> Kingdoms.retheme(p, IntegerArgumentType.getInteger(c, "uid"), StringArgumentType.getString(c, "theme"))))))
+                // crafting stations
+                .then(Commands.literal("use").executes(c -> reply(c, p -> {
+                    KingdomStations.open(p, IntegerArgumentType.getInteger(c, "uid"));
+                    return Component.empty();
+                })))
+                .then(Commands.literal("craft").then(Commands.argument("recipe", StringArgumentType.word())
+                        .executes(c -> reply(c, p -> KingdomStations.craft(p, IntegerArgumentType.getInteger(c, "uid"), StringArgumentType.getString(c, "recipe"), 1)))
+                        .then(Commands.argument("times", IntegerArgumentType.integer(1, 64))
+                                .executes(c -> reply(c, p -> KingdomStations.craft(p, IntegerArgumentType.getInteger(c, "uid"),
+                                        StringArgumentType.getString(c, "recipe"), IntegerArgumentType.getInteger(c, "times")))))))
+                .then(Commands.literal("socket").then(Commands.argument("rune", StringArgumentType.word())
+                        .executes(c -> reply(c, p -> KingdomStations.socket(p, IntegerArgumentType.getInteger(c, "uid"), StringArgumentType.getString(c, "rune")))))));
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> stockCommand() {
+        return Commands.literal("stock")
+                .then(Commands.literal("deposit").executes(c -> reply(c, Kingdoms::depositMaterials)))
+                .then(Commands.literal("take").then(Commands.argument("item", StringArgumentType.greedyString())
+                        .executes(c -> {
+                            String[] parts = StringArgumentType.getString(c, "item").trim().split(" ");
+                            int count = parts.length > 1 ? parseIntOr(parts[1], 64) : 64;
+                            return reply(c, p -> Kingdoms.takeMaterials(p, parts[0], count));
+                        })));
+    }
+
+    private static int parseIntOr(String s, int fallback) {
+        try {
+            return Integer.parseInt(s);
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
     }
 
     /** /kingdom admin protect: protected zones nobody can build in or claim. */
@@ -180,6 +274,15 @@ public final class KingdomCommand {
     private static LiteralArgumentBuilder<CommandSourceStack> admin() {
         return Commands.literal("admin").requires(s -> s.hasPermission(2))
                 .then(protect())
+                .then(Commands.literal("clan").then(Commands.literal("bank").then(Commands.argument("clan", StringArgumentType.word()).suggests(CLANS)
+                        .then(Commands.argument("amount", IntegerArgumentType.integer(0))
+                                .executes(c -> server(c, s -> {
+                                    var clan = KingdomData.get(s).clans().get(StringArgumentType.getString(c, "clan").toLowerCase());
+                                    if (clan == null) return Chat.error("No such clan.");
+                                    clan.bank += IntegerArgumentType.getInteger(c, "amount");
+                                    KingdomData.get(s).setDirty();
+                                    return Chat.info(clan.name + " bank: " + clan.bank);
+                                }))))))
                 .then(Commands.literal("clan").then(Commands.literal("settier").then(Commands.argument("clan", StringArgumentType.word()).suggests(CLANS)
                         .then(Commands.argument("tier", IntegerArgumentType.integer(0, KingdomTiers.MAX_TIER))
                                 .executes(c -> server(c, s -> Clans.setTier(s, StringArgumentType.getString(c, "clan"), IntegerArgumentType.getInteger(c, "tier"))))))))
@@ -195,6 +298,15 @@ public final class KingdomCommand {
                                     c.getSource().sendSuccess(() -> msg, true);
                                     return 1;
                                 })))))
+                // Boss gate sites: build all missing ones (works from the console), move one, or build one where you stand.
+                .then(Commands.literal("gates")
+                        .executes(c -> server(c, BossGates::list))
+                        .then(Commands.literal("list").executes(c -> server(c, BossGates::list)))
+                        .then(Commands.literal("build").executes(c -> server(c, s -> BossGates.buildMissing(s, c.getSource().getPlayer()))))
+                        .then(Commands.literal("rebuild").then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)
+                                .executes(c -> server(c, s -> BossGates.rebuild(s, StringArgumentType.getString(c, "id"), c.getSource().getPlayer())))))
+                        .then(Commands.literal("here").then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)
+                                .executes(c -> reply(c, p -> BossGates.buildHere(p, StringArgumentType.getString(c, "id")))))))
                 .then(Commands.literal("setgate").then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)
                         .executes(c -> reply(c, p -> DungeonManager.setGate(p, StringArgumentType.getString(c, "id"))))))
                 .then(Commands.literal("removegate").then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)

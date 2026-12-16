@@ -1,0 +1,364 @@
+package com.dominiontrademarketing.kingdomcore.dungeon;
+
+import java.util.List;
+import java.util.Locale;
+
+import javax.annotation.Nullable;
+
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LanternBlock;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.state.BlockState;
+
+/**
+ * The look of each boss arena, and of its gate shrine in the overworld. Every arena has the same shape
+ * (floor, center plaza, ring path, pillar circle, broken walls, an edge wall and scenery beyond);
+ * the theme picks the blocks. Twilight Forest blocks are used when installed, with vanilla stand-ins otherwise.
+ * Repeating a block in a list makes it more common.
+ */
+public final class ArenaTheme {
+    /** What grows outside the edge wall. */
+    public enum Scenery { FOREST, MUSHROOMS, DEAD_TREES, ICE_SPIKES, NONE }
+
+    public final String id;
+    /** Short name used in the gate prompt ("The Naga's lair"). */
+    public final String lairName;
+    public BlockState[] top;
+    public BlockState under = Blocks.DIRT.defaultBlockState();
+    public BlockState base = Blocks.STONE.defaultBlockState();
+    public BlockState[] plaza;
+    public BlockState plazaEdge;
+    public BlockState[] path;
+    public BlockState pillar;
+    public BlockState pillarAlt;
+    public BlockState pillarBroken;
+    @Nullable public BlockState pillarHead;
+    public BlockState pillarBase;
+    public BlockState[] pillarSlabs;
+    public BlockState light = lantern(Blocks.LANTERN);
+    @Nullable public BlockState wallLight;
+    public BlockState[] wall;
+    public BlockState wallSlab;
+    @Nullable public BlockState wallCarpet;
+    @Nullable public BlockState bush;
+    @Nullable public BlockState smallTreeLog;
+    @Nullable public BlockState smallTreeLeaves;
+    public BlockState edge;
+    @Nullable public BlockState edgeTop;
+    public int edgeHeight = 4;
+    public Scenery scenery = Scenery.FOREST;
+    public BlockState[] sceneryLogs;
+    /** Same length as sceneryLogs; a null entry makes a bare tree or a spike. */
+    public BlockState[] sceneryLeaves;
+    public BlockState[] plants;
+    /** How high the invisible wall goes. Flying bosses need more. */
+    public int barrierHeight = 24;
+    /** The floor ends just past the edge wall, like the top of a tower in the sky. */
+    public boolean floating;
+    /** Twilight Forest ghast traps on the ring path (the Ur-Ghast's weakness). */
+    public boolean ghastTraps;
+    /** Patches of magma in the scenery (the Hydra's fire swamp). */
+    public boolean magmaPools;
+
+    private ArenaTheme(String id, String lairName) {
+        this.id = id;
+        this.lairName = lairName;
+    }
+
+    public static final List<String> IDS = List.of("naga", "lich", "minoshroom", "hydra", "knight_phantom", "ur_ghast", "alpha_yeti", "snow_queen");
+
+    /** The theme with this id, or the Naga's courtyard if unknown. Built fresh each time so blocks resolve after mods load. */
+    public static ArenaTheme get(String id) {
+        return switch (id.toLowerCase(Locale.ROOT)) {
+            case "lich" -> lich();
+            case "minoshroom" -> minoshroom();
+            case "hydra" -> hydra();
+            case "knight_phantom" -> knightPhantom();
+            case "ur_ghast" -> urGhast();
+            case "alpha_yeti" -> alphaYeti();
+            case "snow_queen" -> snowQueen();
+            default -> naga();
+        };
+    }
+
+    // ------------------------------------------------------------ helpers
+
+    /** A Twilight Forest block if installed, otherwise the vanilla fallback. */
+    public static BlockState tf(String name, Block fallback) {
+        ResourceLocation id = ResourceLocation.fromNamespaceAndPath("twilightforest", name);
+        Block block = BuiltInRegistries.BLOCK.containsKey(id) ? BuiltInRegistries.BLOCK.get(id) : fallback;
+        BlockState state = block.defaultBlockState();
+        if (state.hasProperty(LeavesBlock.PERSISTENT)) state = state.setValue(LeavesBlock.PERSISTENT, true);
+        return state;
+    }
+
+    static BlockState b(Block block) {
+        BlockState state = block.defaultBlockState();
+        if (state.hasProperty(LeavesBlock.PERSISTENT)) state = state.setValue(LeavesBlock.PERSISTENT, true);
+        return state;
+    }
+
+    static BlockState lantern(Block block) {
+        BlockState s = block.defaultBlockState();
+        return s.hasProperty(LanternBlock.HANGING) ? s.setValue(LanternBlock.HANGING, false) : s;
+    }
+
+    static BlockState[] of(BlockState... states) {
+        return states;
+    }
+
+    // ------------------------------------------------------------ themes
+
+    /** The Naga's overgrown courtyard (the original arena). */
+    private static ArenaTheme naga() {
+        ArenaTheme t = new ArenaTheme("naga", "Naga's lair");
+        BlockState grass = b(Blocks.GRASS_BLOCK);
+        // 6% podzol, 4% coarse dirt, 3% moss, the rest grass.
+        BlockState[] top = new BlockState[100];
+        for (int i = 0; i < 100; i++) top[i] = i < 6 ? b(Blocks.PODZOL) : i < 10 ? b(Blocks.COARSE_DIRT) : i < 13 ? b(Blocks.MOSS_BLOCK) : grass;
+        t.top = top;
+        t.plaza = of(tf("etched_nagastone", Blocks.CHISELED_STONE_BRICKS), tf("mossy_etched_nagastone", Blocks.MOSSY_STONE_BRICKS),
+                tf("cracked_etched_nagastone", Blocks.CRACKED_STONE_BRICKS), b(Blocks.MOSSY_STONE_BRICKS), b(Blocks.STONE_BRICKS));
+        t.plazaEdge = tf("nagastone", Blocks.POLISHED_ANDESITE);
+        t.path = of(b(Blocks.MOSSY_COBBLESTONE), b(Blocks.MOSSY_STONE_BRICKS), b(Blocks.CRACKED_STONE_BRICKS), b(Blocks.STONE_BRICKS), b(Blocks.GRAVEL));
+        t.pillar = tf("nagastone_pillar", Blocks.STONE_BRICK_WALL);
+        t.pillarAlt = tf("mossy_nagastone_pillar", Blocks.MOSSY_STONE_BRICK_WALL);
+        t.pillarBroken = tf("cracked_nagastone_pillar", Blocks.STONE_BRICK_WALL);
+        t.pillarHead = tf("nagastone_head", Blocks.CARVED_PUMPKIN);
+        t.pillarBase = b(Blocks.MOSSY_STONE_BRICKS);
+        t.pillarSlabs = of(b(Blocks.MOSSY_STONE_BRICK_SLAB), b(Blocks.STONE_BRICK_SLAB));
+        t.wallLight = tf("firefly", Blocks.GLOW_LICHEN);
+        t.wall = of(b(Blocks.MOSSY_STONE_BRICKS), b(Blocks.CRACKED_STONE_BRICKS), b(Blocks.STONE_BRICKS), tf("mossy_underbrick", Blocks.MOSSY_COBBLESTONE));
+        t.wallSlab = b(Blocks.MOSSY_STONE_BRICK_SLAB);
+        t.wallCarpet = b(Blocks.MOSS_CARPET);
+        t.bush = tf("twilight_oak_leaves", Blocks.OAK_LEAVES);
+        t.smallTreeLog = tf("twilight_oak_log", Blocks.OAK_LOG);
+        t.smallTreeLeaves = t.bush;
+        BlockState hedge = tf("hedge", Blocks.OAK_LEAVES);
+        t.edge = hedge;
+        t.edgeTop = b(Blocks.AZALEA_LEAVES);
+        t.sceneryLogs = of(tf("twilight_oak_log", Blocks.OAK_LOG), tf("canopy_log", Blocks.SPRUCE_LOG), b(Blocks.DARK_OAK_LOG));
+        t.sceneryLeaves = of(tf("twilight_oak_leaves", Blocks.OAK_LEAVES), tf("canopy_leaves", Blocks.SPRUCE_LEAVES), b(Blocks.DARK_OAK_LEAVES));
+        t.plants = of(b(Blocks.SHORT_GRASS), b(Blocks.SHORT_GRASS), b(Blocks.SHORT_GRASS), b(Blocks.FERN),
+                tf("moss_patch", Blocks.MOSS_CARPET), tf("clover_patch", Blocks.SHORT_GRASS), tf("fiddlehead", Blocks.FERN),
+                tf("mayapple", Blocks.DANDELION), b(Blocks.POPPY), b(Blocks.AZURE_BLUET), b(Blocks.BROWN_MUSHROOM));
+        return t;
+    }
+
+    /** The Lich's graveyard yard: cold stone, skulls, soul lanterns and a dark wood around it. */
+    private static ArenaTheme lich() {
+        ArenaTheme t = new ArenaTheme("lich", "Lich's tower yard");
+        t.top = of(b(Blocks.GRASS_BLOCK), b(Blocks.GRASS_BLOCK), b(Blocks.GRASS_BLOCK), b(Blocks.GRASS_BLOCK), b(Blocks.GRASS_BLOCK),
+                b(Blocks.PODZOL), b(Blocks.PODZOL), b(Blocks.COARSE_DIRT), b(Blocks.COARSE_DIRT), b(Blocks.GRAVEL));
+        t.plaza = of(b(Blocks.CHISELED_STONE_BRICKS), b(Blocks.STONE_BRICKS), b(Blocks.CRACKED_STONE_BRICKS), b(Blocks.MOSSY_STONE_BRICKS),
+                tf("twisted_stone", Blocks.POLISHED_ANDESITE));
+        t.plazaEdge = b(Blocks.OBSIDIAN);
+        t.path = of(b(Blocks.COBBLESTONE), b(Blocks.MOSSY_COBBLESTONE), b(Blocks.GRAVEL), b(Blocks.STONE_BRICKS), b(Blocks.CRACKED_STONE_BRICKS));
+        t.pillar = tf("twisted_stone_pillar", Blocks.STONE_BRICK_WALL);
+        t.pillarAlt = b(Blocks.STONE_BRICK_WALL);
+        t.pillarBroken = b(Blocks.COBBLESTONE_WALL);
+        t.pillarHead = b(Blocks.SKELETON_SKULL);
+        t.pillarBase = b(Blocks.STONE_BRICKS);
+        t.pillarSlabs = of(b(Blocks.STONE_BRICK_SLAB), b(Blocks.COBBLESTONE_SLAB));
+        t.light = lantern(Blocks.SOUL_LANTERN);
+        t.wall = of(b(Blocks.STONE_BRICKS), b(Blocks.CRACKED_STONE_BRICKS), b(Blocks.MOSSY_STONE_BRICKS), b(Blocks.COBBLESTONE));
+        t.wallSlab = b(Blocks.STONE_BRICK_SLAB);
+        t.wallCarpet = b(Blocks.COBWEB);
+        t.smallTreeLog = b(Blocks.DARK_OAK_LOG);
+        t.edge = b(Blocks.STONE_BRICKS);
+        t.edgeTop = b(Blocks.STONE_BRICK_WALL);
+        t.edgeHeight = 5;
+        t.sceneryLogs = of(b(Blocks.SPRUCE_LOG), b(Blocks.DARK_OAK_LOG), tf("dark_log", Blocks.DARK_OAK_LOG));
+        t.sceneryLeaves = of(b(Blocks.SPRUCE_LEAVES), b(Blocks.DARK_OAK_LEAVES), tf("dark_leaves", Blocks.DARK_OAK_LEAVES));
+        t.plants = of(b(Blocks.FERN), b(Blocks.SHORT_GRASS), b(Blocks.SHORT_GRASS), b(Blocks.DEAD_BUSH), b(Blocks.COBWEB), tf("moss_patch", Blocks.MOSS_CARPET));
+        return t;
+    }
+
+    /** The Minoshroom's labyrinth hall: mazestone floor and walls, giant mushrooms beyond. */
+    private static ArenaTheme minoshroom() {
+        ArenaTheme t = new ArenaTheme("minoshroom", "Minoshroom's labyrinth");
+        BlockState brick = tf("mazestone_brick", Blocks.STONE_BRICKS);
+        BlockState mossy = tf("mossy_mazestone", Blocks.MOSSY_STONE_BRICKS);
+        BlockState cracked = tf("cracked_mazestone", Blocks.CRACKED_STONE_BRICKS);
+        BlockState plain = tf("mazestone", Blocks.SMOOTH_STONE);
+        t.top = of(brick, brick, brick, brick, mossy, mossy, cracked, cracked, plain, b(Blocks.MYCELIUM));
+        t.plaza = of(tf("decorative_mazestone", Blocks.CHISELED_STONE_BRICKS), tf("mazestone_mosaic", Blocks.POLISHED_ANDESITE), tf("cut_mazestone", Blocks.SMOOTH_STONE));
+        t.plazaEdge = tf("mazestone_border", Blocks.POLISHED_DIORITE);
+        t.path = of(tf("mazestone_mosaic", Blocks.POLISHED_ANDESITE), tf("cut_mazestone", Blocks.SMOOTH_STONE));
+        t.pillar = tf("decorative_mazestone", Blocks.CHISELED_STONE_BRICKS);
+        t.pillarAlt = mossy;
+        t.pillarBroken = cracked;
+        t.pillarHead = b(Blocks.SHROOMLIGHT);
+        t.pillarBase = tf("mazestone_border", Blocks.POLISHED_DIORITE);
+        t.pillarSlabs = of(b(Blocks.STONE_BRICK_SLAB), b(Blocks.SMOOTH_STONE_SLAB));
+        t.wall = of(brick, mossy, cracked);
+        t.wallSlab = b(Blocks.STONE_BRICK_SLAB);
+        t.wallCarpet = b(Blocks.MOSS_CARPET);
+        t.smallTreeLog = b(Blocks.MUSHROOM_STEM);
+        t.smallTreeLeaves = b(Blocks.RED_MUSHROOM_BLOCK);
+        t.edge = brick;
+        t.edgeTop = tf("mazestone_border", Blocks.POLISHED_DIORITE);
+        t.edgeHeight = 7;
+        t.scenery = Scenery.MUSHROOMS;
+        t.sceneryLogs = of(b(Blocks.MUSHROOM_STEM), b(Blocks.MUSHROOM_STEM), tf("huge_mushgloom_stem", Blocks.MUSHROOM_STEM));
+        t.sceneryLeaves = of(b(Blocks.RED_MUSHROOM_BLOCK), b(Blocks.BROWN_MUSHROOM_BLOCK), tf("huge_mushgloom", Blocks.BROWN_MUSHROOM_BLOCK));
+        t.plants = of(b(Blocks.RED_MUSHROOM), b(Blocks.BROWN_MUSHROOM), tf("mushgloom", Blocks.BROWN_MUSHROOM));
+        return t;
+    }
+
+    /** The Hydra's burning swamp: mud, blackstone and basalt, dead mangroves and magma pools. */
+    private static ArenaTheme hydra() {
+        ArenaTheme t = new ArenaTheme("hydra", "Hydra's fire swamp");
+        t.top = of(b(Blocks.MUD), b(Blocks.MUD), b(Blocks.MUD), b(Blocks.MUD), b(Blocks.COARSE_DIRT), b(Blocks.COARSE_DIRT),
+                b(Blocks.COARSE_DIRT), b(Blocks.PODZOL), b(Blocks.PODZOL), b(Blocks.PACKED_MUD));
+        t.under = b(Blocks.MUD);
+        t.base = b(Blocks.BLACKSTONE);
+        t.plaza = of(b(Blocks.POLISHED_BLACKSTONE_BRICKS), b(Blocks.CRACKED_POLISHED_BLACKSTONE_BRICKS), b(Blocks.BLACKSTONE), b(Blocks.POLISHED_BLACKSTONE));
+        t.plazaEdge = b(Blocks.POLISHED_BASALT);
+        t.path = of(b(Blocks.BLACKSTONE), b(Blocks.COARSE_DIRT), b(Blocks.PACKED_MUD), b(Blocks.MUD_BRICKS));
+        t.pillar = b(Blocks.BASALT);
+        t.pillarAlt = b(Blocks.POLISHED_BASALT);
+        t.pillarBroken = b(Blocks.BLACKSTONE_WALL);
+        t.pillarHead = tf("smoker", Blocks.MAGMA_BLOCK);
+        t.pillarBase = b(Blocks.POLISHED_BLACKSTONE);
+        t.pillarSlabs = of(b(Blocks.BLACKSTONE_SLAB), b(Blocks.POLISHED_BLACKSTONE_SLAB));
+        t.wall = of(b(Blocks.BLACKSTONE), b(Blocks.BASALT), b(Blocks.COBBLED_DEEPSLATE));
+        t.wallSlab = b(Blocks.BLACKSTONE_SLAB);
+        t.smallTreeLog = tf("mangrove_log", Blocks.MANGROVE_LOG);
+        t.edge = b(Blocks.BLACKSTONE);
+        t.edgeTop = b(Blocks.BASALT);
+        t.edgeHeight = 5;
+        t.scenery = Scenery.DEAD_TREES;
+        t.sceneryLogs = of(tf("mangrove_log", Blocks.MANGROVE_LOG), b(Blocks.MANGROVE_LOG), b(Blocks.DARK_OAK_LOG));
+        t.sceneryLeaves = new BlockState[] {null, b(Blocks.MANGROVE_LEAVES), null};
+        t.plants = of(b(Blocks.DEAD_BUSH), b(Blocks.DEAD_BUSH), b(Blocks.SHORT_GRASS), b(Blocks.BROWN_MUSHROOM));
+        t.magmaPools = true;
+        return t;
+    }
+
+    /** The Knight Phantoms' sunken stronghold: underbrick, knightmetal and a dark forest. */
+    private static ArenaTheme knightPhantom() {
+        ArenaTheme t = new ArenaTheme("knight_phantom", "Knight Phantoms' stronghold");
+        BlockState under = tf("underbrick", Blocks.STONE_BRICKS);
+        BlockState mossy = tf("mossy_underbrick", Blocks.MOSSY_STONE_BRICKS);
+        BlockState cracked = tf("cracked_underbrick", Blocks.CRACKED_STONE_BRICKS);
+        BlockState floor = tf("underbrick_floor", Blocks.POLISHED_ANDESITE);
+        t.top = of(under, under, under, under, mossy, mossy, cracked, cracked, floor, b(Blocks.PODZOL));
+        t.plaza = of(floor, b(Blocks.POLISHED_DEEPSLATE), b(Blocks.DEEPSLATE_TILES));
+        t.plazaEdge = tf("knightmetal_block", Blocks.IRON_BLOCK);
+        t.path = of(b(Blocks.DEEPSLATE_BRICKS), b(Blocks.CRACKED_DEEPSLATE_BRICKS), mossy);
+        t.pillar = under;
+        t.pillarAlt = mossy;
+        t.pillarBroken = cracked;
+        t.pillarHead = lantern(Blocks.LANTERN);
+        t.pillarBase = b(Blocks.DEEPSLATE_TILES);
+        t.pillarSlabs = of(b(Blocks.DEEPSLATE_TILE_SLAB), b(Blocks.DEEPSLATE_BRICK_SLAB));
+        t.wall = of(under, mossy, cracked);
+        t.wallSlab = b(Blocks.DEEPSLATE_BRICK_SLAB);
+        t.wallCarpet = b(Blocks.MOSS_CARPET);
+        t.bush = tf("dark_leaves", Blocks.DARK_OAK_LEAVES);
+        t.smallTreeLog = tf("dark_log", Blocks.DARK_OAK_LOG);
+        t.smallTreeLeaves = t.bush;
+        t.edge = under;
+        t.edgeTop = b(Blocks.DEEPSLATE_BRICK_WALL);
+        t.edgeHeight = 6;
+        t.sceneryLogs = of(tf("dark_log", Blocks.DARK_OAK_LOG), b(Blocks.DARK_OAK_LOG));
+        t.sceneryLeaves = of(tf("dark_leaves", Blocks.DARK_OAK_LEAVES), b(Blocks.DARK_OAK_LEAVES));
+        t.plants = of(b(Blocks.FERN), b(Blocks.SHORT_GRASS), tf("moss_patch", Blocks.MOSS_CARPET), b(Blocks.BROWN_MUSHROOM));
+        t.barrierHeight = 32;
+        return t;
+    }
+
+    /** The top of the Ur-Ghast's dark tower, floating in the sky, with ghast traps on the ring. */
+    private static ArenaTheme urGhast() {
+        ArenaTheme t = new ArenaTheme("ur_ghast", "Ur-Ghast's dark tower");
+        BlockState wood = tf("towerwood", Blocks.DARK_OAK_PLANKS);
+        BlockState mossy = tf("mossy_towerwood", Blocks.DARK_OAK_PLANKS);
+        BlockState cracked = tf("cracked_towerwood", Blocks.STRIPPED_DARK_OAK_WOOD);
+        BlockState encased = tf("encased_towerwood", Blocks.DARK_OAK_WOOD);
+        t.top = of(wood, wood, wood, wood, mossy, mossy, cracked, cracked, encased);
+        t.under = wood;
+        t.base = encased;
+        t.plaza = of(encased, wood, tf("carminite_block", Blocks.RED_NETHER_BRICKS));
+        t.plazaEdge = tf("carminite_block", Blocks.RED_NETHER_BRICKS);
+        t.path = of(cracked, mossy);
+        t.pillar = encased;
+        t.pillarAlt = wood;
+        t.pillarBroken = cracked;
+        t.pillarHead = tf("carminite_block", Blocks.RED_NETHER_BRICKS);
+        t.pillarBase = encased;
+        t.pillarSlabs = of(b(Blocks.DARK_OAK_SLAB));
+        t.wall = of(wood, mossy, cracked);
+        t.wallSlab = b(Blocks.DARK_OAK_SLAB);
+        t.edge = encased;
+        t.edgeTop = wood;
+        t.edgeHeight = 2;
+        t.scenery = Scenery.NONE;
+        t.sceneryLogs = of(wood);
+        t.sceneryLeaves = new BlockState[] {null};
+        t.plants = of();
+        t.barrierHeight = 64;
+        t.floating = true;
+        t.ghastTraps = true;
+        return t;
+    }
+
+    /** The Alpha Yeti's snowy clearing: snow, packed ice and stone, ringed by spruce. */
+    private static ArenaTheme alphaYeti() {
+        ArenaTheme t = new ArenaTheme("alpha_yeti", "Alpha Yeti's lair");
+        t.top = of(b(Blocks.SNOW_BLOCK), b(Blocks.SNOW_BLOCK), b(Blocks.SNOW_BLOCK), b(Blocks.SNOW_BLOCK), b(Blocks.SNOW_BLOCK),
+                b(Blocks.SNOW_BLOCK), b(Blocks.PACKED_ICE), b(Blocks.STONE), b(Blocks.GRAVEL));
+        t.plaza = of(b(Blocks.PACKED_ICE), b(Blocks.BLUE_ICE), b(Blocks.SNOW_BLOCK));
+        t.plazaEdge = b(Blocks.BLUE_ICE);
+        t.path = of(b(Blocks.PACKED_ICE), b(Blocks.SNOW_BLOCK), b(Blocks.STONE));
+        t.pillar = b(Blocks.PACKED_ICE);
+        t.pillarAlt = b(Blocks.BLUE_ICE);
+        t.pillarBroken = b(Blocks.PACKED_ICE);
+        t.pillarHead = null;
+        t.pillarBase = b(Blocks.STONE);
+        t.pillarSlabs = of(b(Blocks.STONE_SLAB), b(Blocks.COBBLESTONE_SLAB));
+        t.wall = of(b(Blocks.STONE), b(Blocks.COBBLESTONE), b(Blocks.PACKED_ICE));
+        t.wallSlab = b(Blocks.COBBLESTONE_SLAB);
+        t.bush = b(Blocks.SPRUCE_LEAVES);
+        t.smallTreeLog = b(Blocks.SPRUCE_LOG);
+        t.smallTreeLeaves = b(Blocks.SPRUCE_LEAVES);
+        t.edge = b(Blocks.PACKED_ICE);
+        t.edgeTop = b(Blocks.SNOW_BLOCK);
+        t.edgeHeight = 6;
+        t.sceneryLogs = of(b(Blocks.SPRUCE_LOG), b(Blocks.SPRUCE_LOG), b(Blocks.PACKED_ICE));
+        t.sceneryLeaves = new BlockState[] {b(Blocks.SPRUCE_LEAVES), b(Blocks.SPRUCE_LEAVES), null};
+        t.plants = of(b(Blocks.SNOW), b(Blocks.SNOW), b(Blocks.SNOW));
+        return t;
+    }
+
+    /** The Snow Queen's aurora palace: aurora stone, blue ice and tall ice spikes. */
+    private static ArenaTheme snowQueen() {
+        ArenaTheme t = new ArenaTheme("snow_queen", "Snow Queen's aurora palace");
+        BlockState aurora = tf("aurora_block", Blocks.LIGHT_BLUE_STAINED_GLASS);
+        t.top = of(b(Blocks.PACKED_ICE), b(Blocks.PACKED_ICE), b(Blocks.PACKED_ICE), b(Blocks.SNOW_BLOCK), b(Blocks.SNOW_BLOCK), aurora);
+        t.plaza = of(aurora, b(Blocks.BLUE_ICE), b(Blocks.PACKED_ICE));
+        t.plazaEdge = tf("aurora_pillar", Blocks.QUARTZ_PILLAR);
+        t.path = of(b(Blocks.PACKED_ICE), b(Blocks.BLUE_ICE));
+        t.pillar = tf("aurora_pillar", Blocks.QUARTZ_PILLAR);
+        t.pillarAlt = b(Blocks.PACKED_ICE);
+        t.pillarBroken = b(Blocks.BLUE_ICE);
+        t.pillarHead = b(Blocks.SEA_LANTERN);
+        t.pillarBase = b(Blocks.PACKED_ICE);
+        t.pillarSlabs = of(tf("aurora_slab", Blocks.QUARTZ_SLAB));
+        t.light = b(Blocks.SEA_LANTERN);
+        t.wall = of(b(Blocks.PACKED_ICE), b(Blocks.BLUE_ICE), aurora);
+        t.wallSlab = tf("aurora_slab", Blocks.QUARTZ_SLAB);
+        t.edge = b(Blocks.PACKED_ICE);
+        t.edgeTop = b(Blocks.BLUE_ICE);
+        t.edgeHeight = 7;
+        t.scenery = Scenery.ICE_SPIKES;
+        t.sceneryLogs = of(b(Blocks.PACKED_ICE), b(Blocks.BLUE_ICE));
+        t.sceneryLeaves = new BlockState[] {null, null};
+        t.plants = of(b(Blocks.SNOW));
+        t.barrierHeight = 40;
+        return t;
+    }
+}

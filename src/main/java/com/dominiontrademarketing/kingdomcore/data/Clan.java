@@ -1,6 +1,10 @@
 package com.dominiontrademarketing.kingdomcore.data;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -28,6 +32,159 @@ public final class Clan {
     public BlockPos heart;
     /** 0 = Camp ... 5 = Crown. */
     public int tier = 0;
+    /** Clan coins (separate from each player's own coins). */
+    public long bank = 0;
+    /** Themes the clan can build in. The first one is free. */
+    public final Set<String> themes = new LinkedHashSet<>();
+    /** Shared building materials: item id to count. Building costs take from here first. */
+    public final Map<String, Integer> stock = new LinkedHashMap<>();
+    /** Every module placed in the kingdom. */
+    public final List<PlacedModule> modules = new ArrayList<>();
+    public int nextModuleId = 1;
+    /** Hired clan NPCs (the Steward is free and not listed). */
+    public final List<Hire> hires = new ArrayList<>();
+    /** Week number (Monday weeks) wages were last settled for, 0 = never. */
+    public long lastWageWeek = 0;
+    /** True if a clan member played since the last wage day. Wages are paused in weeks nobody played. */
+    public boolean activeWeek = false;
+    /** True when the last wages couldn't be paid: NPCs stop working until the bank can pay. */
+    public boolean unpaid = false;
+
+    /** One hired NPC. */
+    public static final class Hire {
+        public final String role;
+        public final long hiredAt;
+        /** Real time (ms) an expedition ends, 0 = at home. */
+        public long awayUntil;
+        /** Boss id of the expedition, or empty. */
+        public String trip = "";
+
+        public Hire(String role, long hiredAt) {
+            this.role = role;
+            this.hiredAt = hiredAt;
+        }
+
+        public boolean away() {
+            return !trip.isEmpty();
+        }
+
+        CompoundTag save() {
+            CompoundTag t = new CompoundTag();
+            t.putString("role", role);
+            t.putLong("hiredAt", hiredAt);
+            t.putLong("awayUntil", awayUntil);
+            t.putString("trip", trip);
+            return t;
+        }
+
+        static Hire load(CompoundTag t) {
+            Hire h = new Hire(t.getString("role"), t.getLong("hiredAt"));
+            h.awayUntil = t.getLong("awayUntil");
+            h.trip = t.getString("trip");
+            return h;
+        }
+    }
+
+    /** How many NPCs of this role are hired. */
+    public int hired(String role) {
+        int n = 0;
+        for (Hire h : hires) if (h.role.equals(role)) n++;
+        return n;
+    }
+
+    /** One placed kingdom module: which one, its theme and level, and where it stands. */
+    public static final class PlacedModule {
+        public final int uid;
+        public String module;
+        public String theme;
+        public int level;
+        public BlockPos origin;
+        public int rot;
+        /** Game time it was placed, for demolish refunds. */
+        public long placedAt;
+        /** What was paid in total (coins and materials), for refunds. */
+        public long paidCoins;
+        public final Map<String, Integer> paidMaterials = new LinkedHashMap<>();
+        /** Real time (ms) production last ran for this module, 0 = not yet. */
+        public long lastProduced;
+        /** Part-made items carried over between production runs. */
+        public final Map<String, Double> carry = new LinkedHashMap<>();
+
+        public PlacedModule(int uid, String module, String theme, int level, BlockPos origin, int rot, long placedAt) {
+            this.uid = uid;
+            this.module = module;
+            this.theme = theme;
+            this.level = level;
+            this.origin = origin;
+            this.rot = rot;
+            this.placedAt = placedAt;
+        }
+
+        CompoundTag save() {
+            CompoundTag t = new CompoundTag();
+            t.putInt("uid", uid);
+            t.putString("module", module);
+            t.putString("theme", theme);
+            t.putInt("level", level);
+            t.put("origin", NbtUtils.writeBlockPos(origin));
+            t.putInt("rot", rot);
+            t.putLong("placedAt", placedAt);
+            t.putLong("paidCoins", paidCoins);
+            t.put("paidMaterials", writeCounts(paidMaterials));
+            t.putLong("lastProduced", lastProduced);
+            CompoundTag c = new CompoundTag();
+            carry.forEach(c::putDouble);
+            t.put("carry", c);
+            return t;
+        }
+
+        static PlacedModule load(CompoundTag t) {
+            PlacedModule m = new PlacedModule(t.getInt("uid"), t.getString("module"), t.getString("theme"), Math.max(1, t.getInt("level")),
+                    NbtUtils.readBlockPos(t, "origin").orElse(BlockPos.ZERO), t.getInt("rot"), t.getLong("placedAt"));
+            m.paidCoins = t.getLong("paidCoins");
+            readCounts(t.getCompound("paidMaterials"), m.paidMaterials);
+            m.lastProduced = t.getLong("lastProduced");
+            CompoundTag c = t.getCompound("carry");
+            for (String k : c.getAllKeys()) m.carry.put(k, c.getDouble(k));
+            return m;
+        }
+    }
+
+    @Nullable
+    public PlacedModule module(int uid) {
+        for (PlacedModule m : modules) if (m.uid == uid) return m;
+        return null;
+    }
+
+    @Nullable
+    public PlacedModule firstOf(String moduleId) {
+        for (PlacedModule m : modules) if (m.module.equals(moduleId)) return m;
+        return null;
+    }
+
+    public boolean has(String moduleId) {
+        return firstOf(moduleId) != null;
+    }
+
+    /** Highest level of any built module of this kind, or 0 if none is built. */
+    public int levelOf(String moduleId) {
+        int best = 0;
+        for (PlacedModule m : modules) if (m.module.equals(moduleId)) best = Math.max(best, m.level);
+        return best;
+    }
+
+    static CompoundTag writeCounts(Map<String, Integer> counts) {
+        CompoundTag t = new CompoundTag();
+        counts.forEach(t::putInt);
+        return t;
+    }
+
+    static void readCounts(CompoundTag t, Map<String, Integer> into) {
+        for (String k : t.getAllKeys()) {
+            int v = t.getInt(k);
+            if (v > 0) into.put(k, v);
+        }
+    }
 
     public Clan(String id, String name, UUID king) {
         this.id = id;
@@ -60,6 +217,21 @@ public final class Clan {
         for (UUID m : members) list.add(StringTag.valueOf(m.toString()));
         t.put("members", list);
         t.putInt("tier", tier);
+        t.putLong("bank", bank);
+        ListTag th = new ListTag();
+        for (String id : themes) th.add(StringTag.valueOf(id));
+        t.put("themes", th);
+        t.put("stock", writeCounts(stock));
+        ListTag mods = new ListTag();
+        for (PlacedModule m : modules) mods.add(m.save());
+        t.put("modules", mods);
+        t.putInt("nextModuleId", nextModuleId);
+        ListTag hs = new ListTag();
+        for (Hire h : hires) hs.add(h.save());
+        t.put("hires", hs);
+        t.putLong("lastWageWeek", lastWageWeek);
+        t.putBoolean("activeWeek", activeWeek);
+        t.putBoolean("unpaid", unpaid);
         if (heart != null) {
             t.putString("heartDim", heartDim);
             t.put("heart", NbtUtils.writeBlockPos(heart));
@@ -77,6 +249,16 @@ public final class Clan {
             }
         }
         c.tier = t.getInt("tier");
+        c.bank = t.getLong("bank");
+        for (Tag x : t.getList("themes", Tag.TAG_STRING)) c.themes.add(x.getAsString());
+        readCounts(t.getCompound("stock"), c.stock);
+        for (Tag x : t.getList("modules", Tag.TAG_COMPOUND)) c.modules.add(PlacedModule.load((CompoundTag) x));
+        c.nextModuleId = Math.max(1, t.getInt("nextModuleId"));
+        for (PlacedModule m : c.modules) c.nextModuleId = Math.max(c.nextModuleId, m.uid + 1);
+        for (Tag x : t.getList("hires", Tag.TAG_COMPOUND)) c.hires.add(Hire.load((CompoundTag) x));
+        c.lastWageWeek = t.getLong("lastWageWeek");
+        c.activeWeek = t.getBoolean("activeWeek");
+        c.unpaid = t.getBoolean("unpaid");
         if (t.contains("heart")) {
             c.heartDim = t.getString("heartDim");
             c.heart = NbtUtils.readBlockPos(t, "heart").orElse(null);

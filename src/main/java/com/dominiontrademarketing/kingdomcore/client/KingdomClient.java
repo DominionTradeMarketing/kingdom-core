@@ -46,6 +46,7 @@ public final class KingdomClient {
         modBus.addListener(KingdomClient::onRegisterRenderers);
         modBus.addListener(KingdomClient::onRegisterGuiLayers);
         TownClient.init(modBus);
+        KingdomPreview.init(modBus);
         NeoForge.EVENT_BUS.addListener(KingdomClient::onClientTick);
         NeoForge.EVENT_BUS.addListener(KingdomClient::onLoggingOut);
     }
@@ -70,6 +71,7 @@ public final class KingdomClient {
     private static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ModEntities.COMPANION.get(), SkinnedHumanoidRenderer::new);
         event.registerEntityRenderer(ModEntities.NPC.get(), SkinnedHumanoidRenderer::new);
+        EnemyRenderers.register(event);
     }
 
     private static void onRegisterGuiLayers(RegisterGuiLayersEvent event) {
@@ -78,6 +80,7 @@ public final class KingdomClient {
 
     private static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         ClientState.clear();
+        KingdomPreview.clear();
     }
 
     private static void onClientTick(ClientTickEvent.Post event) {
