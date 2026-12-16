@@ -41,23 +41,23 @@ public final class NpcManager {
 
     public enum Role {
         TAVERN("Tavern Keeper", "Companions and their quests",
-                "minecraft:textures/entity/player/wide/makena.png", 0x6B4226, Items.HONEY_BOTTLE, Items.LEATHER_BOOTS),
+                "kingdom_core:textures/entity/npc/tavern.png", 0x6B4226, Items.HONEY_BOTTLE, Items.LEATHER_BOOTS),
         CLASS_MASTER("Class Master", "Classes and skills",
-                "minecraft:textures/entity/player/wide/zuri.png", 0x7A1F1F, Items.IRON_SWORD, Items.IRON_BOOTS),
+                "kingdom_core:textures/entity/npc/class_master.png", 0x7A1F1F, Items.IRON_SWORD, Items.IRON_BOOTS),
         QUEST_BOARD("Bounty Master", "Repeatable bounties for coins",
                 "minecraft:textures/entity/player/wide/kai.png", 0x2F3B2A, Items.WRITABLE_BOOK, Items.CHAINMAIL_BOOTS),
         MARKET_TRADER("Market Trader", "Gear, potions and supplies for coins",
                 "minecraft:textures/entity/player/wide/alex.png", 0x8A6D1E, Items.EMERALD, Items.LEATHER_BOOTS),
         KING("The King", "Royal bounties for beaten bosses",
-                "minecraft:textures/entity/player/wide/kai.png", 0x4A1A5B, Items.GOLDEN_SWORD, Items.GOLDEN_BOOTS),
+                "kingdom_core:textures/entity/npc/king.png", 0x4A1A5B, Items.STICK, Items.GOLDEN_BOOTS),
         CLAN_REGISTRAR("Clan Registrar", "Parties now, clan kingdoms later",
-                "minecraft:textures/entity/player/wide/noor.png", 0x2A4A7A, Items.WRITABLE_BOOK, Items.LEATHER_BOOTS),
+                "kingdom_core:textures/entity/npc/clan_registrar.png", 0x2A4A7A, Items.WRITABLE_BOOK, Items.LEATHER_BOOTS),
         DUNGEON_SCOUT("Dungeon Scout", "Boss gates and the bestiary",
-                "minecraft:textures/entity/player/wide/ari.png", 0x3B5323, Items.COMPASS, Items.CHAINMAIL_BOOTS),
+                "kingdom_core:textures/entity/npc/dungeon_scout.png", 0x3B5323, Items.SPYGLASS, Items.CHAINMAIL_BOOTS),
         BLACKSMITH("Blacksmith", "Repairs gear for coins",
-                "minecraft:textures/entity/player/wide/efe.png", 0x3A3A3A, Items.MACE, Items.IRON_BOOTS),
+                "kingdom_core:textures/entity/npc/blacksmith.png", 0x3A3A3A, Items.MACE, Items.IRON_BOOTS),
         ALCHEMIST("Alchemist", "Potions and cures",
-                "minecraft:textures/entity/player/wide/sunny.png", 0x4B2D6B, Items.POTION, Items.LEATHER_BOOTS),
+                "kingdom_core:textures/entity/npc/alchemist.png", 0x4B2D6B, Items.POTION, Items.LEATHER_BOOTS),
         GATE_GUARD("Gate Guard", "Directions around town",
                 "minecraft:textures/entity/player/wide/steve.png", 0x7A1F1F, Items.CROSSBOW, Items.IRON_BOOTS);
 
@@ -121,22 +121,41 @@ public final class NpcManager {
         npc.moveTo(x, y, z, yaw, 0);
         npc.setYHeadRot(yaw);
         npc.setYBodyRot(yaw);
-        npc.setSkin(role.skin);
         npc.setCustomName(Component.literal(role.title()).withStyle(ChatFormatting.GOLD));
         npc.setCustomNameVisible(true);
-        npc.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(role.hand));
-        ItemStack apron = new ItemStack(Items.LEATHER_CHESTPLATE);
-        apron.set(DataComponents.DYED_COLOR, new DyedItemColor(role.apronColor, false));
-        npc.setItemSlot(EquipmentSlot.CHEST, apron);
-        npc.setItemSlot(EquipmentSlot.FEET, new ItemStack(role.feet));
-        if (role.head() != null) npc.setItemSlot(EquipmentSlot.HEAD, new ItemStack(role.head()));
-        for (EquipmentSlot slot : EquipmentSlot.values()) npc.setDropChance(slot, 0f);
+        dress(npc, role);
         npc.setInvulnerable(true);
         npc.setSilent(true);
         npc.getPersistentData().putString(ROLE_TAG, role.id());
         level.addFreshEntity(npc);
         remember(level, npc, role);
         return npc;
+    }
+
+    /** True for roles drawn with a painted Kingdom Core skin, whose clothes are part of the skin. */
+    public static boolean customSkin(Role role) {
+        return role.skin.startsWith("kingdom_core:");
+    }
+
+    /**
+     * Sets the NPC's skin and outfit for its role. NPCs with a painted skin only carry their tool (and the King
+     * his crown); the others wear a dyed apron and boots. Also run on NPCs already in the world when they load,
+     * so a new look reaches them without re-placing the town.
+     */
+    static void dress(NpcEntity npc, Role role) {
+        npc.setSkin(role.skin);
+        npc.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(role.hand));
+        if (customSkin(role)) {
+            npc.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+            npc.setItemSlot(EquipmentSlot.FEET, ItemStack.EMPTY);
+        } else {
+            ItemStack apron = new ItemStack(Items.LEATHER_CHESTPLATE);
+            apron.set(DataComponents.DYED_COLOR, new DyedItemColor(role.apronColor, false));
+            npc.setItemSlot(EquipmentSlot.CHEST, apron);
+            npc.setItemSlot(EquipmentSlot.FEET, new ItemStack(role.feet));
+        }
+        npc.setItemSlot(EquipmentSlot.HEAD, role.head() != null ? new ItemStack(role.head()) : ItemStack.EMPTY);
+        for (EquipmentSlot slot : EquipmentSlot.values()) npc.setDropChance(slot, 0f);
     }
 
     /** Saves where an NPC stands so the HUD can point players to it. */
@@ -179,6 +198,11 @@ public final class NpcManager {
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.SUCCESS);
         if (event.getHand() != InteractionHand.MAIN_HAND || !(event.getEntity() instanceof ServerPlayer player)) return;
+        if (role == Role.CLASS_MASTER || role == Role.TAVERN) {
+            // Their screens have no room for small talk, so they greet you in chat.
+            String hello = TownNpcs.greeting(role, player);
+            if (!hello.isEmpty()) player.sendSystemMessage(com.dominiontrademarketing.kingdomcore.util.Chat.npc(role.title(), hello));
+        }
         switch (role) {
             case TAVERN, QUEST_BOARD -> QuestManager.talk(player, role);
             case CLASS_MASTER -> ClientSync.openSkills(player, true);
@@ -198,7 +222,10 @@ public final class NpcManager {
             TO_UPGRADE.add(v);
         } else if (event.getEntity() instanceof NpcEntity npc && event.getLevel() instanceof ServerLevel level) {
             Role role = roleOf(npc);
-            if (role != null) remember(level, npc, role);
+            if (role != null) {
+                remember(level, npc, role);
+                if (!role.skin.equals(npc.skin())) dress(npc, role);
+            }
         }
     }
 
