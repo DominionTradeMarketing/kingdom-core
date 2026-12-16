@@ -173,7 +173,7 @@ public final class KingdomSelfTest {
                 BlockPos wallBlock = null;
                 for (Map.Entry<BlockPos, BlockState> e : ModuleBlocks.blocks(forge).entrySet()) {
                     if (!e.getValue().isAir() && e.getKey().getY() > Y + 1 && !e.getKey().equals(mine)
-                            && level.getBlockState(e.getKey()) == e.getValue()) { wallBlock = e.getKey(); break; }
+                            && ModuleBuilder.same(level.getBlockState(e.getKey()), e.getValue())) { wallBlock = e.getKey(); break; }
                 }
                 if (wallBlock != null) {
                     BlockEvent.BreakEvent ev = new BlockEvent.BreakEvent(level, wallBlock, level.getBlockState(wallBlock), king);
@@ -188,10 +188,16 @@ public final class KingdomSelfTest {
                 if (clan.bank <= bankBefore) bad.add("no refund");
                 if (mine != null && !level.getBlockState(mine).is(Blocks.DIAMOND_BLOCK)) bad.add("player block lost in demolish");
                 int left = 0;
+                String leftExample = "";
                 for (Map.Entry<BlockPos, BlockState> e : ModuleBlocks.blocks(forge).entrySet()) {
-                    if (e.getKey().getY() > Y && !e.getValue().isAir() && level.getBlockState(e.getKey()) == e.getValue()) left++;
+                    // the ground layer turns to grass on purpose, so only count what stood above it
+                    if (e.getKey().getY() > forge.origin.getY() && !e.getValue().isAir()
+                            && ModuleBuilder.same(level.getBlockState(e.getKey()), e.getValue())) {
+                        left++;
+                        if (leftExample.isEmpty()) leftExample = " e.g. " + e.getKey().toShortString() + " " + e.getValue();
+                    }
                 }
-                if (left > 0) bad.add("demolish left " + left + " blocks");
+                if (left > 0) bad.add("demolish left " + left + " blocks" + leftExample);
             }
 
             // moving the lamp post
