@@ -42,7 +42,8 @@ public final class KingdomClient {
     }
 
     private static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
-        event.registerEntityRenderer(ModEntities.COMPANION.get(), CompanionRenderer::new);
+        event.registerEntityRenderer(ModEntities.COMPANION.get(), SkinnedHumanoidRenderer::new);
+        event.registerEntityRenderer(ModEntities.NPC.get(), SkinnedHumanoidRenderer::new);
     }
 
     private static void onClientTick(ClientTickEvent.Post event) {

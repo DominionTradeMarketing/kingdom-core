@@ -2,6 +2,7 @@ package com.dominiontrademarketing.kingdomcore.registry;
 
 import com.dominiontrademarketing.kingdomcore.KingdomCore;
 import com.dominiontrademarketing.kingdomcore.companion.CompanionEntity;
+import com.dominiontrademarketing.kingdomcore.npc.NpcEntity;
 
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.EntityType;
@@ -21,6 +22,13 @@ public final class ModEntities {
                     .clientTrackingRange(10)
                     .build("companion"));
 
+    /** Town NPCs (Tavern Keeper, Class Master, ...). */
+    public static final DeferredHolder<EntityType<?>, EntityType<NpcEntity>> NPC = ENTITY_TYPES.register("npc",
+            () -> EntityType.Builder.of(NpcEntity::new, MobCategory.MISC)
+                    .sized(0.6f, 1.8f)
+                    .clientTrackingRange(10)
+                    .build("npc"));
+
     private ModEntities() {}
 
     public static void register(IEventBus modBus) {
@@ -30,5 +38,6 @@ public final class ModEntities {
 
     private static void onAttributes(EntityAttributeCreationEvent event) {
         event.put(COMPANION.get(), CompanionEntity.createAttributes().build());
+        event.put(NPC.get(), NpcEntity.createAttributes().build());
     }
 }

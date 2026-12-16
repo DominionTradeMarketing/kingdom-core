@@ -35,7 +35,7 @@ import net.minecraft.world.level.Level;
  * A companion that follows its owner and uses its ability. Never saved to disk:
  * the owner's saved data says whether it should be out, and it is re-created near them when needed.
  */
-public class CompanionEntity extends PathfinderMob {
+public class CompanionEntity extends PathfinderMob implements com.dominiontrademarketing.kingdomcore.util.Skinned {
     private static final EntityDataAccessor<String> COMPANION_ID = SynchedEntityData.defineId(CompanionEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<String> SKIN = SynchedEntityData.defineId(CompanionEntity.class, EntityDataSerializers.STRING);
 
@@ -84,6 +84,7 @@ public class CompanionEntity extends PathfinderMob {
         return this.entityData.get(COMPANION_ID);
     }
 
+    @Override
     public String skin() {
         return this.entityData.get(SKIN);
     }
