@@ -276,7 +276,7 @@ public final class TownNpcs {
             }
         }
         if (!any) d.line("§7No boss gates are set up yet.");
-        d.button("Open the bestiary (B)", "kingdom bestiary", "Every boss: where it is, how to fight it, what it drops");
+        d.button("Open the bestiary (N)", "kingdom bestiary", "Every boss: where it is, how to fight it, what it drops");
         d.close("Goodbye");
         ClientSync.openDialog(player, d);
     }
@@ -289,7 +289,7 @@ public final class TownNpcs {
         intro.add(greeting(NpcManager.Role.CLAN_REGISTRAR, player));
         intro.add("");
         intro.add("\"Clans and their kingdoms are signed here. Plant your Heart, then open the");
-        intro.add("Blueprint book (U, or click your Heart) to build. I can also put you in a party.\"");
+        intro.add("Blueprint book (I, or click your Heart) to build. I can also put you in a party.\"");
         intro.add("");
         intro.add(r.bossClears.contains("naga")
                 ? "§aYou've beaten the Naga, so you'll be able to found a clan kingdom."

@@ -22,7 +22,7 @@ import net.minecraft.util.FormattedCharSequence;
  * Click a skill to see it, learn it (at the Class Master) or put it on a key. Opened by talking to the
  * Class Master, or anywhere with K (to look and change keys, not to buy).
  */
-public class SkillScreen extends Screen {
+public class SkillScreen extends Screen implements LayoutCheck {
     private static final int TILE = 20;
     private static final int CLASS_ROW = 26;
     private static final int TIER_ROW = 30;
@@ -371,5 +371,10 @@ public class SkillScreen extends Screen {
     @Override
     public boolean isPauseScreen() {
         return false;
+    }
+
+    @Override
+    public int[] layoutPanel() {
+        return new int[] {left, top, panelW, panelH};
     }
 }

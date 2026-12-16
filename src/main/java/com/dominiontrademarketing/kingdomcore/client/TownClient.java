@@ -20,11 +20,11 @@ import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
-/** Client only: bestiary (B) and party (O) keys, and the party health list on the left of the screen. */
+/** Client only: bestiary (N) and party (O) keys, and the party health list on the left of the screen. */
 public final class TownClient {
     private static final String CATEGORY = "key.categories.kingdom_core";
     private static final KeyMapping BESTIARY_KEY =
-            new KeyMapping("key.kingdom_core.bestiary", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_B, CATEGORY);
+            new KeyMapping("key.kingdom_core.open_bestiary", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_N, CATEGORY);
     private static final KeyMapping PARTY_KEY =
             new KeyMapping("key.kingdom_core.party", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_O, CATEGORY);
     private static final int PARTY_W = 96;

@@ -21,7 +21,7 @@ import net.minecraft.world.item.ItemStack;
  * Client only: a coin shop. Category tabs on top, then a grid of items with prices.
  * Click buys one, shift-click buys five. The server checks coins and distance.
  */
-public class ShopScreen extends Screen {
+public class ShopScreen extends Screen implements LayoutCheck {
     private static final int CELL_W = 44;
     private static final int CELL_H = 36;
 
@@ -185,5 +185,10 @@ public class ShopScreen extends Screen {
     @Override
     public boolean isPauseScreen() {
         return false;
+    }
+
+    @Override
+    public int[] layoutPanel() {
+        return new int[] {left, top, panelW, panelH};
     }
 }

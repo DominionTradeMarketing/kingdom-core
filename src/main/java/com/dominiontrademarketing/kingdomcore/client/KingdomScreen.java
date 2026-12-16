@@ -19,7 +19,7 @@ import net.minecraft.world.item.ItemStack;
  * Client only: the Blueprint book, the clan kingdom screen. Tabs: Build, Buildings, Treasury and Kingdom.
  * Buttons run /kingdom clan commands; the server checks everything and sends the book again.
  */
-public class KingdomScreen extends Screen {
+public class KingdomScreen extends Screen implements LayoutCheck {
     private static final String[] TABS = {"build", "buildings", "treasury", "kingdom"};
     private static final String[] TAB_NAMES = {"Build", "Buildings", "Treasury", "Kingdom"};
     private static final int ROW_H = 22;
@@ -376,5 +376,10 @@ public class KingdomScreen extends Screen {
     @Override
     public boolean isPauseScreen() {
         return false;
+    }
+
+    @Override
+    public int[] layoutPanel() {
+        return new int[] {left, top, panelW, panelH};
     }
 }

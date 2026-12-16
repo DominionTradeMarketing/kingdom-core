@@ -87,6 +87,8 @@ public final class GameplaySelfTest {
         friend.moveTo(center.getX() + 2.5, center.getY(), center.getZ() + 0.5, 0, 0);
 
         List<Result> out = new ArrayList<>();
+        SCREENS.clear();
+        com.dominiontrademarketing.kingdomcore.network.KingdomPayloads.recorder = GameplaySelfTest::record;
         out.add(part("classes and skills", () -> classesAndSkills(level, hero, center)));
         out.add(part("coins", () -> coins(hero)));
         out.add(part("shops", () -> shops(level, hero, center)));
@@ -100,6 +102,9 @@ public final class GameplaySelfTest {
         out.add(part("pistons and monsters can't grief protected land", () -> landGuards(level, center)));
         out.add(part("town building names", () -> townLabels(level)));
         out.add(part("every item, mob and effect has a name, model and icon", GameplaySelfTest::assets));
+        out.add(part("kingdom book and station screens", () -> kingdomScreens(level, hero)));
+        com.dominiontrademarketing.kingdomcore.network.KingdomPayloads.recorder = null;
+        out.add(part("screens saved for the client layout check", () -> saveScreens()));
         server.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(spawning, server);
         return out;
     }
@@ -164,6 +169,7 @@ public final class GameplaySelfTest {
                     else if (coinsBefore - r.coins != price) bad.add(cls.id() + ":" + s.id() + " cost " + (coinsBefore - r.coins) + " expected " + price);
                 }
                 Passives.refresh(hero);
+                ClientSync.openSkills(hero, true);
 
                 // cast every active at a target dummy right in front
                 for (ClassDefinition.Skill s : skills) {
@@ -435,6 +441,8 @@ public final class GameplaySelfTest {
                 QuestManager.accept(hero, q.id());
                 if (r.activeQuests.containsKey(q.id())) held++;
             }
+            ClientSync.sync(hero, true);
+            snapshot("questlog", "bounties held");
             if (held != Math.min(QuestManager.MAX_BOUNTIES, held)) bad.add("held " + held + " bounties");
             if (held > QuestManager.MAX_BOUNTIES) bad.add("bounty limit not kept: " + held);
         } finally {
@@ -743,6 +751,109 @@ public final class GameplaySelfTest {
             if (scale.size() != 3 || scale.getFloat(0) < 2f) bad.add("label not scaled up at " + e.blockPosition().toShortString() + " " + tr);
         }
         return verdict(bad, "labels=" + labels.size());
+    }
+
+    // ------------------------------------------------------------ screens for the client layout check
+
+    /** Every screen a fake player was sent, with the HUD state it was sent with (one JSON object per line). */
+    private static final List<String> SCREENS = new ArrayList<>();
+    private static String lastSync = "{}";
+
+    private static void record(net.minecraft.network.protocol.common.custom.CustomPacketPayload payload) {
+        if (payload instanceof com.dominiontrademarketing.kingdomcore.network.KingdomPayloads.Sync sync) {
+            lastSync = sync.json();
+        } else if (payload instanceof com.dominiontrademarketing.kingdomcore.network.KingdomPayloads.OpenScreen open) {
+            String name = "";
+            try {
+                var o = com.google.gson.JsonParser.parseString(open.json()).getAsJsonObject();
+                name = o.has("title") ? o.get("title").getAsString() : o.has("tab") ? o.get("tab").getAsString() : "";
+            } catch (RuntimeException ignored) {
+                // not an object: keep it unnamed
+            }
+            add(open.screen(), name, open.json());
+        }
+    }
+
+    private static void snapshot(String screen, String name) {
+        add(screen, name, "{}");
+    }
+
+    private static void add(String screen, String name, String json) {
+        com.google.gson.JsonObject rec = new com.google.gson.JsonObject();
+        rec.addProperty("screen", screen);
+        rec.addProperty("name", name);
+        rec.addProperty("json", json);
+        rec.addProperty("sync", lastSync);
+        SCREENS.add(rec.toString());
+    }
+
+    private static String saveScreens() {
+        java.nio.file.Path file = net.neoforged.fml.loading.FMLPaths.GAMEDIR.get().resolve("screens.jsonl");
+        try {
+            java.nio.file.Files.write(file, SCREENS, java.nio.charset.StandardCharsets.UTF_8);
+        } catch (java.io.IOException e) {
+            return "FAIL " + e;
+        }
+        java.util.Map<String, Integer> kinds = new java.util.TreeMap<>();
+        for (String line : SCREENS) {
+            kinds.merge(com.google.gson.JsonParser.parseString(line).getAsJsonObject().get("screen").getAsString(), 1, Integer::sum);
+        }
+        boolean ok = kinds.keySet().containsAll(List.of("dialog", "shop", "skills", "bestiary", "questlog", "kingdom"));
+        return (ok ? "OK" : "FAIL missing kinds") + " " + kinds + " -> " + file;
+    }
+
+    /** A small kingdom for the fake player, so the Blueprint book and a crafting station get opened (and saved) too. */
+    private static String kingdomScreens(ServerLevel level, FakePlayer hero) {
+        KingdomData data = KingdomData.get(level.getServer());
+        var clan = new com.dominiontrademarketing.kingdomcore.data.Clan("smokescreens", "SmokeScreens", hero.getUUID());
+        int baseX = (730_000 >> 4) * 16;
+        int baseZ = (730_000 >> 4) * 16;
+        int y = 120;
+        List<String> notes = new ArrayList<>();
+        try {
+            for (int x = baseX - 32; x < baseX + 48; x++) {
+                for (int z = baseZ - 32; z < baseZ + 48; z++) level.setBlock(new BlockPos(x, y, z), Blocks.GRASS_BLOCK.defaultBlockState(), 2);
+            }
+            clan.heart = new BlockPos(baseX + 8, y + 1, baseZ + 8);
+            clan.heartDim = level.dimension().location().toString();
+            level.setBlock(clan.heart, Blocks.LODESTONE.defaultBlockState(), 2);
+            clan.tier = 5;
+            clan.bank = 1_000_000;
+            data.clans().put(clan.id, clan);
+            PlayerRecord r = data.player(hero.getUUID());
+            r.bossClears.add("naga");
+            for (var e : BuiltInRegistries.ITEM.entrySet()) {
+                if (e.getKey().location().getNamespace().equals("minecraft") || e.getKey().location().getNamespace().equals(KingdomCore.MODID)) {
+                    clan.stock.put(e.getKey().location().toString(), 5_000);
+                }
+            }
+            hero.moveTo(baseX + 8.5, y + 1, baseZ + 8.5, 0, 0);
+            com.dominiontrademarketing.kingdomcore.kingdom.Kingdoms.unlockTheme(hero, "stone");
+            String[] mods = {"keep", "forge", "apothecary", "storehouse", "watchtower"};
+            int[][] at = {{3, 3}, {16 + 4, 4}, {-16 + 4, 4}, {4, 16 + 4}, {4, -16 + 4}};
+            for (int i = 0; i < mods.length; i++) {
+                var placed = com.dominiontrademarketing.kingdomcore.kingdom.Kingdoms.placeResult(hero, mods[i], "stone",
+                        new BlockPos(baseX + at[i][0], y, baseZ + at[i][1]), 0, 0);
+                com.dominiontrademarketing.kingdomcore.kingdom.ModuleBuilder.finishAll();
+                if (!placed.ok()) notes.add(mods[i] + ": " + placed.message().getString());
+            }
+            for (String tab : List.of("build", "buildings", "treasury", "kingdom")) {
+                com.dominiontrademarketing.kingdomcore.kingdom.KingdomBook.open(hero, tab);
+            }
+            for (String station : List.of("forge", "apothecary")) {
+                var m = clan.firstOf(station);
+                if (m == null) continue;
+                var def = Definitions.modules().get(m.module);
+                double cx = m.origin.getX() + com.dominiontrademarketing.kingdomcore.rules.ModuleShape.width(def.sizeX(), def.sizeZ(), m.rot) / 2.0;
+                double cz = m.origin.getZ() + com.dominiontrademarketing.kingdomcore.rules.ModuleShape.depth(def.sizeX(), def.sizeZ(), m.rot) / 2.0;
+                hero.moveTo(cx, y + 1, cz, 0, 0);
+                com.dominiontrademarketing.kingdomcore.kingdom.KingdomStations.open(hero, m.uid);
+            }
+        } finally {
+            data.clans().remove(clan.id);
+            data.player(hero.getUUID()).bossClears.clear();
+        }
+        return "OK modules=" + clan.modules.size() + (notes.isEmpty() ? "" : " notes=" + notes);
     }
 
     // ------------------------------------------------------------ assets
