@@ -1,0 +1,31 @@
+{
+  "_comment": "Draft numbers. Item stats are read when the game starts; set_bonus.amount also reloads with /reload. damage and speed are what the tooltip shows.",
+  "name": "Gloomspun",
+  "class": "mage",
+  "tier": 2,
+  "armor": {
+    "helmet": 2,
+    "chestplate": 5,
+    "leggings": 3,
+    "boots": 2,
+    "toughness": 0,
+    "durability": 24,
+    "enchantability": 20,
+    "sound": "leather",
+    "repair": "kingdom_core:gloom_gel"
+  },
+  "weapon": {
+    "id": "gloomspun_staff",
+    "type": "staff",
+    "damage": 3,
+    "speed": 1.6,
+    "durability": 900,
+    "bolt_damage": 5,
+    "skill_bonus": 0.15
+  },
+  "set_bonus": {
+    "type": "magic_resist",
+    "amount": 0.15,
+    "text": "15% less damage from fire and magic"
+  }
+}

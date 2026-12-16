@@ -1,0 +1,29 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_material": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "kingdom_core:elven_fletching"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_material"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "kingdom_core:greenwood_helmet",
+      "kingdom_core:greenwood_chestplate",
+      "kingdom_core:greenwood_leggings",
+      "kingdom_core:greenwood_boots",
+      "kingdom_core:greenwood_longbow"
+    ]
+  }
+}

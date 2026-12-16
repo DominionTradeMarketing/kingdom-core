@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "M": {
+      "item": "kingdom_core:gloom_gel"
+    },
+    "F": {
+      "item": "minecraft:string"
+    },
+    "N": {
+      "item": "kingdom_core:naga_steel"
+    }
+  },
+  "pattern": [
+    "M M",
+    "FNF"
+  ],
+  "result": {
+    "id": "kingdom_core:gloomspun_boots",
+    "count": 1
+  }
+}

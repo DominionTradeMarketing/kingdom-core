@@ -1,0 +1,29 @@
+{
+  "_comment": "Draft numbers. Item stats are read when the game starts; set_bonus.amount also reloads with /reload. damage and speed are what the tooltip shows.",
+  "name": "Shaleguard",
+  "class": "bastion",
+  "tier": 2,
+  "armor": {
+    "helmet": 3,
+    "chestplate": 7,
+    "leggings": 6,
+    "boots": 3,
+    "toughness": 2,
+    "durability": 24,
+    "enchantability": 11,
+    "sound": "iron",
+    "repair": "kingdom_core:shale_gel"
+  },
+  "weapon": {
+    "id": "shaleguard_maul",
+    "type": "hammer",
+    "damage": 6,
+    "speed": 1.2,
+    "durability": 900
+  },
+  "set_bonus": {
+    "type": "health",
+    "amount": 4,
+    "text": "2 extra hearts"
+  }
+}

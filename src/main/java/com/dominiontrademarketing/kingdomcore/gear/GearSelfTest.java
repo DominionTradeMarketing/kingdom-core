@@ -5,6 +5,7 @@ import java.util.List;
 
 import com.dominiontrademarketing.kingdomcore.KingdomCore;
 import com.dominiontrademarketing.kingdomcore.data.Definitions;
+import com.dominiontrademarketing.kingdomcore.kingdom.KingdomStations;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -34,6 +35,7 @@ public final class GearSelfTest {
                     || !c.getResultItem(server.registryAccess()).is(item)) bad.add(id.getPath() + " recipe");
             asset(bad, "models/item/" + id.getPath() + ".json");
             asset(bad, "textures/item/" + id.getPath() + ".png");
+            rune(bad, item, id.getPath());
         }
         if (Gear.items().size() != Gear.SETS.size() * 5) bad.add("item count " + Gear.items().size());
 
@@ -69,6 +71,25 @@ public final class GearSelfTest {
         record.classId = classBefore;
         for (EquipmentSlot slot : Gear.ARMOR_SLOTS) player.setItemSlot(slot, ItemStack.EMPTY);
         return (bad.isEmpty() ? "OK" : "FAIL") + " sets=" + Gear.SETS.size() + " items=" + Gear.items().size() + " problems=" + bad;
+    }
+
+    /** A kingdom rune must add to the piece's own stats, not replace them. */
+    private static void rune(List<String> bad, Item item, String name) {
+        boolean armor = item instanceof ArmorItem;
+        ItemStack stack = new ItemStack(item);
+        String rune = armor ? "rune_of_vigor" : "rune_of_reach";
+        EquipmentSlot slot = armor ? ((ArmorItem) item).getEquipmentSlot() : EquipmentSlot.MAINHAND;
+        int before = modifiers(stack, slot);
+        String problem = KingdomStations.socketProblem(stack, rune);
+        if (problem == null) problem = KingdomStations.applyRune(stack, rune);
+        if (problem != null) bad.add(name + " rune: " + problem);
+        else if (modifiers(stack, slot) != before + 1) bad.add(name + " lost stats to a rune");
+    }
+
+    private static int modifiers(ItemStack stack, EquipmentSlot slot) {
+        int[] count = {0};
+        stack.forEachModifier(slot, (attribute, modifier) -> count[0]++);
+        return count[0];
     }
 
     private static void wear(ArmorStand stand, FakePlayer player, GearDefinition def) {

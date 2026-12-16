@@ -44,7 +44,9 @@ import net.neoforged.neoforge.registries.DeferredRegister;
  */
 public final class Gear {
     /** Set ids, in display order. Items are registered before data packs load, so the list lives here. */
-    public static final List<String> SETS = List.of("levy", "alley", "fletcher", "gatekeeper", "hedge");
+    public static final List<String> SETS = List.of(
+            "levy", "alley", "fletcher", "gatekeeper", "hedge",
+            "trollhewn", "mirefang", "greenwood", "shaleguard", "gloomspun");
     public static final EquipmentSlot[] ARMOR_SLOTS = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(KingdomCore.MODID);

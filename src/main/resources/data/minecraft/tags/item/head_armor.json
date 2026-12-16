@@ -4,6 +4,11 @@
     "kingdom_core:alley_helmet",
     "kingdom_core:fletcher_helmet",
     "kingdom_core:gatekeeper_helmet",
-    "kingdom_core:hedge_helmet"
+    "kingdom_core:hedge_helmet",
+    "kingdom_core:trollhewn_helmet",
+    "kingdom_core:mirefang_helmet",
+    "kingdom_core:greenwood_helmet",
+    "kingdom_core:shaleguard_helmet",
+    "kingdom_core:gloomspun_helmet"
   ]
 }

@@ -20,6 +20,7 @@ import com.google.gson.JsonParser;
 
 class GearTest {
     private static final Path DIR = Path.of("src/main/resources/data/kingdom_core/kingdom_gear");
+    private static final List<String> CLASSES = List.of("warrior", "assassin", "archer", "bastion", "mage");
 
     private static JsonObject json(String id) throws IOException {
         return JsonParser.parseString(Files.readString(DIR.resolve(id + ".json"))).getAsJsonObject();
@@ -39,7 +40,48 @@ class GearTest {
             assertTrue(seen.add(g.classId() + g.tier()), "two sets for " + g.classId() + " tier " + g.tier());
             assertTrue(weapons.add(g.weapon().id()), "weapon id used twice: " + g.weapon().id());
         }
-        for (String c : List.of("warrior", "assassin", "archer", "bastion", "mage")) assertTrue(seen.contains(c + "1"), c);
+        for (String c : CLASSES) {
+            for (int tier = 1; tier <= 2; tier++) assertTrue(seen.contains(c + tier), c + " tier " + tier);
+        }
+    }
+
+    /** Owner's rule: gear past tier 1 needs a clan Forge alloy, and tier 1 must not. */
+    @Test
+    void onlyHigherTiersNeedAForgeAlloy() throws IOException {
+        Path recipes = Path.of("src/main/resources/data/kingdom_core/recipe");
+        JsonObject forge = JsonParser.parseString(Files.readString(
+                Path.of("src/main/resources/data/kingdom_core/kingdom_recipes/forge.json"))).getAsJsonObject();
+        Set<String> alloys = new HashSet<>();
+        forge.getAsJsonArray("recipes").forEach(r -> alloys.add(r.getAsJsonObject().get("output").getAsString()));
+        List<Path> files;
+        try (Stream<Path> s = Files.list(DIR)) {
+            files = s.toList();
+        }
+        for (Path p : files) {
+            String id = p.getFileName().toString().replace(".json", "");
+            GearDefinition g = GearDefinition.fromJson(id, json(id));
+            for (String item : List.of(id + "_helmet", id + "_chestplate", id + "_leggings", id + "_boots", g.weapon().id())) {
+                String recipe = Files.readString(recipes.resolve(item + ".json"));
+                assertEquals(g.tier() > 1, alloys.stream().anyMatch(a -> recipe.contains('"' + a + '"')), item);
+            }
+        }
+    }
+
+    /** A higher tier is never worse than the one below it for the same class. */
+    @Test
+    void higherTiersAreBetter() throws IOException {
+        for (String[] pair : new String[][] {{"levy", "trollhewn"}, {"alley", "mirefang"}, {"fletcher", "greenwood"},
+                {"gatekeeper", "shaleguard"}, {"hedge", "gloomspun"}}) {
+            GearDefinition low = GearDefinition.fromJson(pair[0], json(pair[0]));
+            GearDefinition high = GearDefinition.fromJson(pair[1], json(pair[1]));
+            assertEquals(low.classId(), high.classId());
+            assertEquals(low.weapon().type(), high.weapon().type());
+            assertEquals(low.bonus().type(), high.bonus().type());
+            assertTrue(high.armor().total() > low.armor().total(), pair[1] + " armor");
+            assertTrue(high.bonus().amount() > low.bonus().amount(), pair[1] + " set bonus");
+            assertTrue(high.weapon().durability() > low.weapon().durability(), pair[1] + " durability");
+            assertTrue(high.weapon().damage() > low.weapon().damage() || high.weapon().arrowBonus() > low.weapon().arrowBonus(), pair[1] + " damage");
+        }
     }
 
     @Test

@@ -2,6 +2,9 @@
   "values": [
     "kingdom_core:fletcher_shortbow",
     "kingdom_core:gatekeeper_hammer",
-    "kingdom_core:hedge_wand"
+    "kingdom_core:hedge_wand",
+    "kingdom_core:greenwood_longbow",
+    "kingdom_core:shaleguard_maul",
+    "kingdom_core:gloomspun_staff"
   ]
 }
