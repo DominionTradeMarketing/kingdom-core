@@ -665,6 +665,103 @@ def keep_shape():
     return same_for_styles(make)
 
 
+def forge_shape():
+    """The Forge, after the person's Gemini concept (kingdoms/concept/17-forge-levels.png):
+    I open timber smithy shed with a stone hearth, II stone ground floor with a timber upper storey,
+    balcony and side chimney, III forge hall with a crenellated stone tower, belfry and two chimneys."""
+    x0, z0, x1, z1 = 2, 2, 12, 10
+    dx = 7
+
+    def chimney(g, x, z, top):
+        for y in range(1, top + 1):
+            g.put(x, y, z, "CHIMNEY")
+        g.put(x, top + 1, z, "SMOKE")
+
+    def make(style, lvl):
+        g = Grid(16, 64, 16)
+        ground(g, 0, 0, 15, 15, "GRASS")
+        for x in range(x0 - 1, x1 + 2):
+            for z in range(z0 - 1, z1 + 2):
+                g.put(x, 0, z, "PATH")
+        for z in range(z1 + 1, 16):
+            g.put(dx, 0, z, "PATH")
+            g.put(dx + 1, 0, z, "PATH")
+        clear_above(g, 0, 0, 15, 15, 1, 8)
+        floor(g, x0, z0, x1, z1, 0, "FOUNDATION")
+        floor(g, x0 + 1, z0 + 1, x1 - 1, z1 - 1, 0, "FLOOR")
+        if lvl == 1:
+            # open shed: posts, low rails at the back, a stone hearth
+            for x in (x0, dx, x1):
+                for z in (z0, z1):
+                    for y in range(1, 5):
+                        g.put(x, y, z, "BEAM")
+            band(g, x0, z0, x1, z1, 5, "BEAM")
+            for x in range(x0 + 1, x1):
+                if x != dx:
+                    g.put(x, 1, z0, "FENCE")
+            for z in range(z0 + 1, z1):
+                g.put(x0, 1, z, "FENCE")
+            for x in range(x1 - 3, x1):
+                for y in (1, 2):
+                    g.put(x, y, z0 + 1, "WALL")
+            g.put(x1 - 2, 1, z0 + 2, "minecraft:campfire[lit=true,signal_fire=false]")
+            top = roof(g, style, x0, z0, x1, z1, 6)
+            chimney(g, x1 - 2, z0 + 1, max(top, 9))
+            g.put(x0 + 1, 1, z1 - 1, "minecraft:coal_block")
+            g.put(x0 + 2, 1, z1 - 1, "minecraft:water_cauldron[level=3]")
+        else:
+            # stone ground floor, timber upper storey
+            walls(g, x0, z0, x1, z1, 1, 5, wall="WALL", door_at=dx)
+            lights_inside(g, x0, z0, x1, z1, 4)
+            floor(g, x0 + 1, z0 + 1, x1 - 1, z1 - 1, 5, "FLOOR")
+            band(g, x0, z0, x1, z1, 5, "TRIM")
+            g.put(x1 - 1, 5, z1 - 1, "AIR")
+            for yy in range(1, 6):
+                g.put(x1 - 1, yy, z1 - 1, "LADDER[facing=north]")
+            walls(g, x0, z0, x1, z1, 6, 4, wall="WALL2", beam="BEAM")
+            for x in range(x0 + 2, x1 - 1, 4):
+                for y in range(6, 10):
+                    g.put(x, y, z1, "BEAM")
+                    g.put(x, y, z0, "BEAM")
+            lights_inside(g, x0, z0, x1, z1, 8)
+            band(g, x0, z0, x1, z1, 10, "BEAM")
+            # front balcony over the door
+            for x in range(x0 + 1, x1):
+                g.put(x, 5, z1 + 1, slab("TRIM_SLAB", "top"))
+                g.put(x, 6, z1 + 1, "FENCE")
+            g.put(dx, 6, z1, "DOOR[facing=south,half=lower,hinge=left]")
+            g.put(dx, 7, z1, "DOOR[facing=south,half=upper,hinge=left]")
+            g.put(x0, 5, z1 + 1, "BEAM")
+            g.put(x1, 5, z1 + 1, "BEAM")
+            for y in range(1, 5):
+                g.put(x0, y, z1 + 1, "BEAM")
+                g.put(x1, y, z1 + 1, "BEAM")
+            top = roof(g, style, x0, z0, x1, z1, 11)
+            chimney(g, x1 + 1, z0 + 3, top + 1)
+            if lvl == 3:
+                chimney(g, x0 - 1, z0 + 3, top + 1)
+                # crenellated stone tower rising from the middle, with a timber belfry
+                tx0, tz0, tx1, tz1 = dx - 2, z0 + 2, dx + 2, z0 + 6
+                walls(g, tx0, tz0, tx1, tz1, 11, top - 11 + 4, wall="WALL", beam="WALL", windows=False)
+                ty = top + 4
+                battlement(g, tx0, tz0, tx1, tz1, ty, "WALL")
+                for (px, pz) in ((tx0 + 1, tz0 + 1), (tx1 - 1, tz0 + 1), (tx0 + 1, tz1 - 1), (tx1 - 1, tz1 - 1)):
+                    for y in range(ty + 1, ty + 4):
+                        g.put(px, y, pz, "BEAM")
+                roof(g, style, tx0 + 1, tz0 + 1, tx1 - 1, tz1 - 1, ty + 4)
+                g.put(dx, ty + 2, tz0 + 2, "LIGHT")
+                g.put(x0 + 1, 4, z1 + 1, "BANNER_WALL[facing=south]")
+                g.put(x1 - 1, 4, z1 + 1, "BANNER_WALL[facing=south]")
+                for (mx, mz) in ((0, 0), (15, 0), (0, 15), (15, 15)):
+                    g.put(mx, 1, mz, "FENCE")
+                    g.put(mx, 2, mz, "MAGIC")
+            g.put(dx - 1, 3, z1 + 1, "LIGHT_WALL")
+        int_forge(g, x0, z0, x1, z1, lvl)
+        g.npcs["worker"] = [dx, 1, z0 + 3]
+        return g
+    return same_for_styles(make)
+
+
 def building_set():
     mods = {}
 
@@ -694,7 +791,7 @@ def building_set():
         names=["Lumber Yard", "Gallows Mill", "Treewright", "Sawworks", "Wandwood Mill"],
         about="Produces logs and planks into the Storehouse.")
     add("forge", name="Forge", snap="cell", cells=(1, 1), tier=1,
-        shape=building("forge", interior=int_forge, storeys=(1, 1, 2), body=(11, 9)),
+        shape=forge_shape(),
         names=["Forge", "Hellforge", "Moon Anvil", "Great Foundry", "Runesmithy"],
         about="Kingdom Forge: refines boss materials into kingdom alloys and upgrades gear.")
     add("apothecary", name="Apothecary", snap="cell", cells=(1, 1), tier=1,

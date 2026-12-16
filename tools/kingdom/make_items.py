@@ -16,7 +16,13 @@ MODEL = os.path.join(ROOT, "models", "item")
 
 # Icons cut from the person's Gemini theme materials sheet (project file kingdoms/concept/10-theme-materials.png),
 # scaled to 16x16. This script leaves them alone.
-FROM_ART = {"royal_seal", "soul_ash", "moonpetal", "mana_crystal", "hydrafire_bronze"}
+# Cut from the Gemini item sheet by tools/kingdom/cut_items.py; only the effect icons are still painted here.
+FROM_ART = {
+    "naga_steel", "lichbound_silver", "hydrafire_bronze", "ghastglass_steel", "frostforged_steel", "crownmetal",
+    "ley_crystal", "royal_seal", "soul_ash", "moonpetal", "brass_gear", "mana_crystal",
+    "poison_ward", "blight_ward", "shadow_ward", "blood_ward", "fire_ward", "frost_ward",
+    "rune_of_vigor", "rune_of_warding", "rune_of_swiftness", "rune_of_might", "rune_of_reach", "rune_of_fortune",
+}
 
 
 def rgb(h):
@@ -208,7 +214,8 @@ def main():
             json.dump({"parent": "minecraft:item/generated", "textures": {"layer0": "kingdom_core:item/" + name}}, f, indent=2)
     for w in WARDS:
         icon = Image.new("RGBA", (18, 18), (0, 0, 0, 0))
-        icon.paste(ITEMS[w], (1, 1))
+        art = Image.open(os.path.join(ITEM, w + ".png")).convert("RGBA")
+        icon.paste(art, (1, 1), art)
         icon.save(os.path.join(EFFECT, w + ".png"))
     lang_path = os.path.join(ROOT, "lang", "en_us.json")
     with open(lang_path) as f:
