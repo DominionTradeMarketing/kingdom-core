@@ -64,6 +64,10 @@ public final class QuestManager {
         KingdomData data = KingdomData.get(player.server);
         PlayerRecord record = data.player(player.getUUID());
         boolean board = role == NpcManager.Role.QUEST_BOARD;
+        if (board) {
+            openBoard(player);
+            return;
+        }
         ClientSync.Dialog d = new ClientSync.Dialog(role.title(), board ? "minecraft:writable_book" : "minecraft:honey_bottle");
         if (board) {
             d.line("\"Monsters near town, supplies for the smiths. Pick a job, get paid. Jobs come back after a while.\"");
@@ -121,6 +125,87 @@ public final class QuestManager {
         if (!saidSomething) d.line("\"Pull up a chair. No work for you today.\"");
         d.close("Goodbye");
         ClientSync.openDialog(player, d);
+    }
+
+    /**
+     * The Bounty Board screen: one card per bounty with its status and a single action
+     * (Accept, Turn in, or why it can't be taken). Ready to hand in first, then active, open, resting, locked.
+     */
+    public static void openBoard(ServerPlayer player) {
+        KingdomData data = KingdomData.get(player.server);
+        PlayerRecord record = data.player(player.getUUID());
+        long now = now(player);
+        com.google.gson.JsonObject o = new com.google.gson.JsonObject();
+        long held = record.activeQuests.keySet().stream()
+                .map(id -> Definitions.quests().get(id)).filter(q -> q != null && q.repeatable()).count();
+        o.addProperty("held", held);
+        o.addProperty("max", MAX_BOUNTIES);
+        java.util.List<com.google.gson.JsonObject> cards = new java.util.ArrayList<>();
+        for (QuestDefinition quest : Definitions.quests().values()) {
+            if (!quest.giver().equals(NpcManager.Role.QUEST_BOARD.id())) continue;
+            QuestDefinition.Status st = status(player, record, quest);
+            if (st == QuestDefinition.Status.DONE) continue;
+            if (st == QuestDefinition.Status.LOCKED && !quest.requiresQuest().isEmpty()
+                    && !record.completedQuests.contains(quest.requiresQuest()) && !record.activeQuests.containsKey(quest.requiresQuest())) continue;
+            com.google.gson.JsonObject c = new com.google.gson.JsonObject();
+            c.addProperty("id", quest.id());
+            c.addProperty("name", quest.name());
+            c.addProperty("description", quest.description());
+            c.addProperty("coins", quest.rewardCoins());
+            if (!quest.rewardCompanion().isEmpty()) {
+                CompanionDefinition comp = Definitions.companions().get(quest.rewardCompanion());
+                c.addProperty("companion", comp != null ? comp.name() : quest.rewardCompanion());
+            }
+            QuestProgress progress = new QuestProgress(st == QuestDefinition.Status.ACTIVE
+                    ? record.activeQuests.get(quest.id()) : new int[quest.objectives().size()]);
+            com.google.gson.JsonArray objs = new com.google.gson.JsonArray();
+            for (int i = 0; i < quest.objectives().size(); i++) {
+                QuestDefinition.Objective ob = quest.objectives().get(i);
+                com.google.gson.JsonObject j = new com.google.gson.JsonObject();
+                j.addProperty("text", ob.text());
+                j.addProperty("have", st == QuestDefinition.Status.ACTIVE ? Math.min(have(player, ob, progress.count(i)), ob.count()) : 0);
+                j.addProperty("count", ob.count());
+                objs.add(j);
+            }
+            c.add("objectives", objs);
+            String state;
+            int order;
+            switch (st) {
+                case ACTIVE -> {
+                    boolean ready = canTurnIn(player, quest, progress);
+                    state = ready ? "ready" : "active";
+                    order = ready ? 0 : 1;
+                }
+                case AVAILABLE -> {
+                    state = quest.repeatable() && held >= MAX_BOUNTIES ? "full" : "open";
+                    order = 2;
+                }
+                case COOLDOWN -> {
+                    state = "resting";
+                    order = 3;
+                    c.addProperty("minutes", Math.max(1, (record.questReadyAt.getOrDefault(quest.id(), 0L) - now + 1199) / 1200));
+                }
+                default -> {
+                    state = "locked";
+                    order = 4;
+                    c.addProperty("locked", lockedReason(quest));
+                }
+            }
+            c.addProperty("state", state);
+            c.addProperty("order", order);
+            cards.add(c);
+        }
+        cards.sort(java.util.Comparator.comparingInt(c -> c.get("order").getAsInt()));
+        com.google.gson.JsonArray arr = new com.google.gson.JsonArray();
+        cards.forEach(arr::add);
+        o.add("bounties", arr);
+        com.dominiontrademarketing.kingdomcore.network.KingdomPayloads.send(player,
+                new com.dominiontrademarketing.kingdomcore.network.KingdomPayloads.OpenScreen("board", o.toString()));
+    }
+
+    /** After a board action, show the board again so the player sees what changed. */
+    private static void refreshBoard(ServerPlayer player, QuestDefinition quest) {
+        if (giverRole(quest) == NpcManager.Role.QUEST_BOARD && NpcManager.isNear(player, NpcManager.Role.QUEST_BOARD)) openBoard(player);
     }
 
     private static void objectiveLines(ClientSync.Dialog d, QuestDefinition quest, QuestProgress progress, ServerPlayer player) {
@@ -187,6 +272,7 @@ public final class QuestManager {
         }
         record.activeQuests.put(questId, new int[quest.objectives().size()]);
         data.setDirty();
+        refreshBoard(player, quest);
         return Component.literal("Quest started: " + quest.name()).withStyle(ChatFormatting.GREEN);
     }
 
@@ -216,6 +302,7 @@ public final class QuestManager {
         if (!quest.rewardCompanion().isEmpty()) {
             msg.append(Component.literal(" ")).append(CompanionManager.unlock(player, quest.rewardCompanion()));
         }
+        refreshBoard(player, quest);
         return msg;
     }
 

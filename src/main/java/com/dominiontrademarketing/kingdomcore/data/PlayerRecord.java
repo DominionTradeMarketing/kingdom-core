@@ -49,6 +49,8 @@ public final class PlayerRecord {
     /** Where to send the player back to after a dungeon. Kept until they are home, so a disconnect or restart still returns them. */
     @Nullable
     public ReturnPoint returnPoint;
+    /** Where /home goes; set with /sethome. */
+    public ReturnPoint home;
 
     public record ReturnPoint(String dimension, double x, double y, double z, float yaw, float pitch) {
         CompoundTag save() {
@@ -115,6 +117,7 @@ public final class PlayerRecord {
         t.put("completedQuests", strings(completedQuests));
         t.put("starterKits", strings(starterKits));
         if (returnPoint != null) t.put("return", returnPoint.save());
+        if (home != null) t.put("home", home.save());
         t.putBoolean("guideSeen", guideSeen);
         t.putBoolean("mapShared", mapShared);
         t.putString("curse", curse);
@@ -150,6 +153,7 @@ public final class PlayerRecord {
         readStrings(t.getList("completedQuests", Tag.TAG_STRING), r.completedQuests);
         readStrings(t.getList("starterKits", Tag.TAG_STRING), r.starterKits);
         if (t.contains("return", Tag.TAG_COMPOUND)) r.returnPoint = ReturnPoint.load(t.getCompound("return"));
+        if (t.contains("home", Tag.TAG_COMPOUND)) r.home = ReturnPoint.load(t.getCompound("home"));
         r.guideSeen = t.getBoolean("guideSeen");
         r.mapShared = t.getBoolean("mapShared");
         r.curse = t.getString("curse");
