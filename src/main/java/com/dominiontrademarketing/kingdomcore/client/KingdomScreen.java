@@ -260,6 +260,13 @@ public class KingdomScreen extends Screen {
                 .bounds(left + 10, y + 30, 180, 16)
                 .tooltip(Tooltip.create(Component.literal("Moves every block and boss material that kingdom buildings and stations use from your inventory into the clan stock. Building costs and crafting take from the stock first.")))
                 .build());
+        boolean unpaid = ClientState.bool(data, "unpaid");
+        addRenderableWidget(Button.builder(Component.literal((unpaid ? "§c" : "") + "NPCs " + ClientState.integer(data, "npcUsed") + "/"
+                        + ClientState.integer(data, "npcSlots") + ", wages " + ClientState.integer(data, "wages") + "/wk"), b -> run("kingdom clan npc", false))
+                .bounds(left + 196, y + 30, 150, 16)
+                .tooltip(Tooltip.create(Component.literal((unpaid ? "Wages are unpaid: your NPCs stopped working until the bank can pay.\n" : "")
+                        + "Wages come out of the clan bank every Monday, and are free in weeks nobody played. Talk to the Steward in the Keep to hire NPCs. Click to list them all in chat.")))
+                .build());
         lines.add(new Line(left + 10, y + 52, "Clan stock", 0xFFFFD84A, "", ItemStack.EMPTY));
         List<JsonObject> stock = new ArrayList<>();
         for (JsonElement e : data.getAsJsonArray("stock")) stock.add(e.getAsJsonObject());
