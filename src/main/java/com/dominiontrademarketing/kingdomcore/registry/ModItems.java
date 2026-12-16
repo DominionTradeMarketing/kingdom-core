@@ -30,7 +30,8 @@ public final class ModItems {
             "thorn_hide", "scorpion_stinger", "golem_crystal", "wisp_essence", "harpy_feather", "burrower_fang");
 
     /** Secret items from the rare bosses (not craftable, not in the creative tabs). */
-    public static final List<String> SECRETS = List.of("tollbreaker_maul", "gelheart_chestplate", "crimson_kiss", "moonhide_hood");
+    public static final List<String> SECRETS = List.of("tollbreaker_maul", "gelheart_chestplate", "crimson_kiss", "moonhide_hood",
+            "hollowhorn", "veilstep_boots", "wyrmscale_shield");
 
     private static final List<DeferredItem<Item>> DROP_ITEMS = new ArrayList<>();
     private static final List<DeferredItem<DeferredSpawnEggItem>> EGGS = new ArrayList<>();
@@ -73,10 +74,16 @@ public final class ModItems {
         egg("mother_gloam", ModBosses.MOTHER_GLOAM, 0x4a6a2a, 0x9ad060);
         egg("crimson_countess", ModBosses.CRIMSON_COUNTESS, 0x6a0a14, 0xf0e8e0);
         egg("pale_alpha", ModBosses.PALE_ALPHA, 0xd8dce0, 0x60d0f8);
+        egg("hollow_stag", ModBosses.HOLLOW_STAG, 0xc8d4dc, 0x60b8f8);
+        egg("ilvrae", ModBosses.ILVRAE, 0x2a1a3a, 0xb060f0);
+        egg("cinderwing", ModBosses.CINDERWING, 0x3a1a14, 0xf08020);
         ITEMS.register("tollbreaker_maul", SecretItems.TollbreakerMaul::new);
         ITEMS.register("crimson_kiss", SecretItems.CrimsonKiss::new);
         ITEMS.register("gelheart_chestplate", SecretItems::gelheart);
         ITEMS.register("moonhide_hood", SecretItems::moonhide);
+        ITEMS.register("hollowhorn", SecretItems.Hollowhorn::new);
+        ITEMS.register("veilstep_boots", SecretItems::veilstep);
+        ITEMS.register("wyrmscale_shield", SecretItems.WyrmscaleShield::new);
     }
 
     private ModItems() {}

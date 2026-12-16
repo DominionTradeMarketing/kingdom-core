@@ -3,7 +3,6 @@ package com.dominiontrademarketing.kingdomcore.client;
 import com.dominiontrademarketing.kingdomcore.KingdomCore;
 import com.dominiontrademarketing.kingdomcore.enemy.MossbackTroll;
 import com.dominiontrademarketing.kingdomcore.enemy.Werewolf;
-import com.dominiontrademarketing.kingdomcore.boss.CountessMirror;
 import com.dominiontrademarketing.kingdomcore.registry.ModBosses;
 import com.dominiontrademarketing.kingdomcore.registry.ModEnemies;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -68,6 +67,11 @@ public final class EnemyRenderers {
         event.registerEntityRenderer(ModBosses.MOTHER_GLOAM.get(), KingdomSlimeRenderer::new);
         event.registerEntityRenderer(ModBosses.CRIMSON_COUNTESS.get(), SkinnedHumanoidRenderer::new);
         event.registerEntityRenderer(ModBosses.COUNTESS_MIRROR.get(), MirrorRenderer::new);
+        event.registerEntityRenderer(ModBosses.HOLLOW_STAG.get(), c -> new GlowGeoRenderer<>(c, "hollow_stag", 1.0f, 1.0f));
+        event.registerEntityRenderer(ModBosses.SPIRIT_WOLF.get(), c -> new GlowGeoRenderer<>(c, "spirit_wolf"));
+        event.registerEntityRenderer(ModBosses.ILVRAE.get(), SkinnedHumanoidRenderer::new);
+        event.registerEntityRenderer(ModBosses.ILVRAE_SHADE.get(), MirrorRenderer::new);
+        event.registerEntityRenderer(ModBosses.CINDERWING.get(), c -> scaledGeo(c, "cinderwing", 1.3f, 1.4f));
     }
 
     static <T extends net.minecraft.world.entity.Entity & software.bernie.geckolib.animatable.GeoAnimatable> ScaledGeoRenderer<T> scaledGeo(
@@ -89,7 +93,11 @@ public final class EnemyRenderers {
     static class GlowGeoRenderer<T extends net.minecraft.world.entity.Entity & software.bernie.geckolib.animatable.GeoAnimatable>
             extends ScaledGeoRenderer<T> {
         GlowGeoRenderer(EntityRendererProvider.Context context, String name) {
-            super(context, name, 1.0f, 0.0f);
+            this(context, name, 1.0f, 0.0f);
+        }
+
+        GlowGeoRenderer(EntityRendererProvider.Context context, String name, float scale, float shadow) {
+            super(context, name, scale, shadow);
         }
 
         @Override
@@ -98,8 +106,9 @@ public final class EnemyRenderers {
         }
     }
 
-    /** The countess's mirror copies: no shadow (that's the tell). */
-    static class MirrorRenderer extends SkinnedHumanoidRenderer<CountessMirror> {
+    /** The countess's mirror copies and Ilvrae's shades: no shadow (that's the tell). */
+    static class MirrorRenderer<T extends net.minecraft.world.entity.Mob & com.dominiontrademarketing.kingdomcore.util.Skinned>
+            extends SkinnedHumanoidRenderer<T> {
         MirrorRenderer(EntityRendererProvider.Context context) {
             super(context);
             this.shadowRadius = 0;

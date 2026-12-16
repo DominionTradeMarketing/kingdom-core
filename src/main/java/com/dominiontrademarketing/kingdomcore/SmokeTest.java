@@ -424,10 +424,10 @@ public final class SmokeTest {
         for (String item : com.dominiontrademarketing.kingdomcore.registry.ModItems.SECRETS) {
             if (KingdomCore.class.getResource("/assets/kingdom_core/textures/item/" + item + ".png") == null) problems.add("texture " + item);
         }
-        for (String geo : List.of("grimtooth", "pale_alpha")) {
+        for (String geo : List.of("grimtooth", "pale_alpha", "hollow_stag", "spirit_wolf", "cinderwing")) {
             if (KingdomCore.class.getResource("/assets/kingdom_core/geo/entity/" + geo + ".geo.json") == null) problems.add("model " + geo);
         }
-        for (String layer : List.of("gelheart", "moonhide")) {
+        for (String layer : List.of("gelheart", "moonhide", "veilstep")) {
             if (KingdomCore.class.getResource("/assets/kingdom_core/textures/models/armor/" + layer + "_layer_1.png") == null) problems.add("armor " + layer);
         }
         // Leave the timer as a fresh server would have it.

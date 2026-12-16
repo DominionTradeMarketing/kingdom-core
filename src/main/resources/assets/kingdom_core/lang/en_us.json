@@ -229,5 +229,16 @@
   "item.kingdom_core.golem_crystal": "Golem Crystal",
   "item.kingdom_core.wisp_essence": "Wisp Essence",
   "item.kingdom_core.harpy_feather": "Harpy Feather",
-  "item.kingdom_core.burrower_fang": "Burrower Fang"
+  "item.kingdom_core.burrower_fang": "Burrower Fang",
+  "entity.kingdom_core.hollow_stag": "The Hollow Stag",
+  "entity.kingdom_core.spirit_wolf": "Spirit Wolf",
+  "entity.kingdom_core.ilvrae": "Ilvrae, the Dusk Matriarch",
+  "entity.kingdom_core.ilvrae_shade": "Ilvrae, the Dusk Matriarch",
+  "entity.kingdom_core.cinderwing": "Cinderwing",
+  "item.kingdom_core.hollow_stag_spawn_egg": "Hollow Stag Spawn Egg",
+  "item.kingdom_core.ilvrae_spawn_egg": "Ilvrae Spawn Egg",
+  "item.kingdom_core.cinderwing_spawn_egg": "Cinderwing Spawn Egg",
+  "item.kingdom_core.hollowhorn": "Hollowhorn",
+  "item.kingdom_core.veilstep_boots": "Veilstep Boots",
+  "item.kingdom_core.wyrmscale_shield": "Wyrmscale Shield"
 }
