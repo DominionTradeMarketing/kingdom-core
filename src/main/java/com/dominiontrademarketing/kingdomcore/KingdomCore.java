@@ -67,6 +67,7 @@ public class KingdomCore {
         ModEnemies.register(modEventBus);
         ModEffects.register(modEventBus);
         ModItems.register(modEventBus);
+        com.dominiontrademarketing.kingdomcore.gear.Gear.register(modEventBus);
         KingdomItems.register(modEventBus);
         SkillRegistry.init();
         modEventBus.addListener(KingdomPayloads::register);

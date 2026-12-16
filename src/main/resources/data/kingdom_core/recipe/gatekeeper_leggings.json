@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "P": {
+      "item": "minecraft:iron_ingot"
+    },
+    "S": {
+      "item": "minecraft:copper_ingot"
+    }
+  },
+  "pattern": [
+    "PSP",
+    "P P",
+    "P P"
+  ],
+  "result": {
+    "id": "kingdom_core:gatekeeper_leggings",
+    "count": 1
+  }
+}

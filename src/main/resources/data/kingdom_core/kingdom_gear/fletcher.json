@@ -1,0 +1,28 @@
+{
+  "_comment": "Draft numbers. Item stats are read when the game starts; set_bonus.amount also reloads with /reload. damage and speed are what the tooltip shows.",
+  "name": "Fletcher",
+  "class": "archer",
+  "tier": 1,
+  "armor": {
+    "helmet": 2,
+    "chestplate": 5,
+    "leggings": 3,
+    "boots": 2,
+    "toughness": 0,
+    "durability": 12,
+    "enchantability": 12,
+    "sound": "leather",
+    "repair": "minecraft:leather"
+  },
+  "weapon": {
+    "id": "fletcher_shortbow",
+    "type": "bow",
+    "durability": 400,
+    "arrow_bonus": 0
+  },
+  "set_bonus": {
+    "type": "arrow_slow",
+    "amount": 0.1,
+    "text": "10% chance for arrows to slow the target for 2s"
+  }
+}

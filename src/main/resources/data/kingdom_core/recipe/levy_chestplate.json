@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "P": {
+      "item": "minecraft:iron_ingot"
+    },
+    "S": {
+      "item": "minecraft:leather"
+    }
+  },
+  "pattern": [
+    "P P",
+    "PSP",
+    "PPP"
+  ],
+  "result": {
+    "id": "kingdom_core:levy_chestplate",
+    "count": 1
+  }
+}
