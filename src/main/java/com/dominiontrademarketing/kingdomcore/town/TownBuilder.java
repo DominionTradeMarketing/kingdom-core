@@ -53,8 +53,12 @@ public final class TownBuilder {
     /** How deep to fill under the town where the ground dips. */
     private static final int MAX_FOUNDATION = 48;
     private static final long TICK_BUDGET_NANOS = 30_000_000L;
-    /** No neighbour drops: a block that loses its support while we rebuild (an old ladder, a plant) just goes. */
-    private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_SUPPRESS_DROPS;
+    /**
+     * No shape updates to neighbours while building: the town's blocks are already shaped to fit each other,
+     * and an update mid-build would knock off blocks whose support or light isn't there yet (old ladders,
+     * crops before the light is worked out) and drop them as items.
+     */
+    private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
 
     private static Job job;
 
@@ -285,7 +289,7 @@ public final class TownBuilder {
     private static void remove(ServerLevel level, BlockPos pos) {
         net.minecraft.world.level.block.entity.BlockEntity be = level.getBlockEntity(pos);
         if (be != null) emptyQuietly(be);
-        level.setBlock(pos, Blocks.AIR.defaultBlockState(), FLAGS | Block.UPDATE_KNOWN_SHAPE);
+        level.setBlock(pos, Blocks.AIR.defaultBlockState(), FLAGS);
     }
 
     /** Empties a container, including loot it hasn't rolled yet (a ruin chest would roll and spill it on removal). */
