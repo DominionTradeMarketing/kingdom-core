@@ -9,6 +9,7 @@ import java.util.function.Consumer;
 
 import com.dominiontrademarketing.kingdomcore.KingdomCore;
 import com.dominiontrademarketing.kingdomcore.rules.BestiaryEntry;
+import com.dominiontrademarketing.kingdomcore.rules.ClanNpcSettings;
 import com.dominiontrademarketing.kingdomcore.rules.ClassDefinition;
 import com.dominiontrademarketing.kingdomcore.rules.CompanionDefinition;
 import com.dominiontrademarketing.kingdomcore.rules.DungeonDefinition;
@@ -52,6 +53,7 @@ public final class Definitions {
     private static Map<String, StationRecipe> recipes = Map.of();
     private static ProductionSettings production = ProductionSettings.DEFAULTS;
     private static GearMagicSettings gearMagic = GearMagicSettings.DEFAULTS;
+    private static ClanNpcSettings clanNpcs = ClanNpcSettings.DEFAULTS;
 
     private Definitions() {}
 
@@ -82,6 +84,8 @@ public final class Definitions {
     public static ProductionSettings production() { return production; }
     /** Rune and ward numbers, from kingdom_settings/gear_magic.json. */
     public static GearMagicSettings gearMagic() { return gearMagic; }
+    /** Clan NPCs, wages, expeditions and training, from kingdom_settings/clan_npcs.json. */
+    public static ClanNpcSettings clanNpcs() { return clanNpcs; }
 
     /** Dungeon whose boss is {@code bossId} (a dungeon id like "naga"), if any. */
     public static DungeonDefinition dungeon(String id) { return dungeons.get(id); }
@@ -101,6 +105,7 @@ public final class Definitions {
             case "kingdom" -> KingdomSettings.fromJson(id, json);
             case "production" -> ProductionSettings.fromJson(id, json);
             case "gear_magic" -> GearMagicSettings.fromJson(id, json);
+            case "clan_npcs" -> ClanNpcSettings.fromJson(id, json);
             default -> null;
         }, m -> {
             economy = m.get("economy") instanceof EconomySettings e ? e : EconomySettings.DEFAULTS;
@@ -108,6 +113,7 @@ public final class Definitions {
             kingdom = m.get("kingdom") instanceof KingdomSettings k ? k : KingdomSettings.DEFAULTS;
             production = m.get("production") instanceof ProductionSettings p ? p : ProductionSettings.DEFAULTS;
             gearMagic = m.get("gear_magic") instanceof GearMagicSettings g ? g : GearMagicSettings.DEFAULTS;
+            clanNpcs = m.get("clan_npcs") instanceof ClanNpcSettings n ? n : ClanNpcSettings.DEFAULTS;
         }));
         event.addListener(new Loader<>("kingdom_recipes", StationRecipe::listFromJson, m -> {
             Map<String, StationRecipe> all = new LinkedHashMap<>();

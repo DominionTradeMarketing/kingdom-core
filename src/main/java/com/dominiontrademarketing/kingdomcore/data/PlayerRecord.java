@@ -27,6 +27,12 @@ public final class PlayerRecord {
     public boolean companionOut = false;
     /** Game time when a knocked-out companion can be called again. */
     public long companionReadyAt = 0;
+    /** Companion training level per companion id (missing = level 1). */
+    public final Map<String, Integer> companionLevels = new LinkedHashMap<>();
+    /** Companion being trained at a clan Barracks or Training Grounds, or empty. */
+    public String training = "";
+    /** Real time (ms) the training ends. */
+    public long trainingDoneAt = 0;
     /** Active quests: quest id to per-objective counts. */
     public final Map<String, int[]> activeQuests = new LinkedHashMap<>();
     public final Set<String> completedQuests = new LinkedHashSet<>();
@@ -59,6 +65,11 @@ public final class PlayerRecord {
         return skills.computeIfAbsent(classId, k -> new LinkedHashSet<>());
     }
 
+    /** A companion's training level, 1 if never trained. */
+    public int companionLevel(String id) {
+        return Math.max(1, companionLevels.getOrDefault(id, 1));
+    }
+
     public String[] slotsFor(String classId) {
         return slots.computeIfAbsent(classId, k -> new String[] {"", "", "", ""});
     }
@@ -87,6 +98,11 @@ public final class PlayerRecord {
         t.putString("activeCompanion", activeCompanion);
         t.putBoolean("companionOut", companionOut);
         t.putLong("companionReadyAt", companionReadyAt);
+        CompoundTag cl = new CompoundTag();
+        companionLevels.forEach(cl::putInt);
+        t.put("companionLevels", cl);
+        t.putString("training", training);
+        t.putLong("trainingDoneAt", trainingDoneAt);
         CompoundTag quests = new CompoundTag();
         activeQuests.forEach((id, counts) -> quests.putIntArray(id, counts));
         t.put("activeQuests", quests);
@@ -116,6 +132,10 @@ public final class PlayerRecord {
         r.activeCompanion = t.getString("activeCompanion");
         r.companionOut = t.getBoolean("companionOut");
         r.companionReadyAt = t.getLong("companionReadyAt");
+        CompoundTag cl = t.getCompound("companionLevels");
+        for (String id : cl.getAllKeys()) r.companionLevels.put(id, cl.getInt(id));
+        r.training = t.getString("training");
+        r.trainingDoneAt = t.getLong("trainingDoneAt");
         CompoundTag quests = t.getCompound("activeQuests");
         for (String id : quests.getAllKeys()) r.activeQuests.put(id, quests.getIntArray(id));
         readStrings(t.getList("completedQuests", Tag.TAG_STRING), r.completedQuests);

@@ -41,6 +41,56 @@ public final class Clan {
     /** Every module placed in the kingdom. */
     public final List<PlacedModule> modules = new ArrayList<>();
     public int nextModuleId = 1;
+    /** Hired clan NPCs (the Steward is free and not listed). */
+    public final List<Hire> hires = new ArrayList<>();
+    /** Week number (Monday weeks) wages were last settled for, 0 = never. */
+    public long lastWageWeek = 0;
+    /** True if a clan member played since the last wage day. Wages are paused in weeks nobody played. */
+    public boolean activeWeek = false;
+    /** True when the last wages couldn't be paid: NPCs stop working until the bank can pay. */
+    public boolean unpaid = false;
+
+    /** One hired NPC. */
+    public static final class Hire {
+        public final String role;
+        public final long hiredAt;
+        /** Real time (ms) an expedition ends, 0 = at home. */
+        public long awayUntil;
+        /** Boss id of the expedition, or empty. */
+        public String trip = "";
+
+        public Hire(String role, long hiredAt) {
+            this.role = role;
+            this.hiredAt = hiredAt;
+        }
+
+        public boolean away() {
+            return !trip.isEmpty();
+        }
+
+        CompoundTag save() {
+            CompoundTag t = new CompoundTag();
+            t.putString("role", role);
+            t.putLong("hiredAt", hiredAt);
+            t.putLong("awayUntil", awayUntil);
+            t.putString("trip", trip);
+            return t;
+        }
+
+        static Hire load(CompoundTag t) {
+            Hire h = new Hire(t.getString("role"), t.getLong("hiredAt"));
+            h.awayUntil = t.getLong("awayUntil");
+            h.trip = t.getString("trip");
+            return h;
+        }
+    }
+
+    /** How many NPCs of this role are hired. */
+    public int hired(String role) {
+        int n = 0;
+        for (Hire h : hires) if (h.role.equals(role)) n++;
+        return n;
+    }
 
     /** One placed kingdom module: which one, its theme and level, and where it stands. */
     public static final class PlacedModule {
@@ -176,6 +226,12 @@ public final class Clan {
         for (PlacedModule m : modules) mods.add(m.save());
         t.put("modules", mods);
         t.putInt("nextModuleId", nextModuleId);
+        ListTag hs = new ListTag();
+        for (Hire h : hires) hs.add(h.save());
+        t.put("hires", hs);
+        t.putLong("lastWageWeek", lastWageWeek);
+        t.putBoolean("activeWeek", activeWeek);
+        t.putBoolean("unpaid", unpaid);
         if (heart != null) {
             t.putString("heartDim", heartDim);
             t.put("heart", NbtUtils.writeBlockPos(heart));
@@ -199,6 +255,10 @@ public final class Clan {
         for (Tag x : t.getList("modules", Tag.TAG_COMPOUND)) c.modules.add(PlacedModule.load((CompoundTag) x));
         c.nextModuleId = Math.max(1, t.getInt("nextModuleId"));
         for (PlacedModule m : c.modules) c.nextModuleId = Math.max(c.nextModuleId, m.uid + 1);
+        for (Tag x : t.getList("hires", Tag.TAG_COMPOUND)) c.hires.add(Hire.load((CompoundTag) x));
+        c.lastWageWeek = t.getLong("lastWageWeek");
+        c.activeWeek = t.getBoolean("activeWeek");
+        c.unpaid = t.getBoolean("unpaid");
         if (t.contains("heart")) {
             c.heartDim = t.getString("heartDim");
             c.heart = NbtUtils.readBlockPos(t, "heart").orElse(null);
