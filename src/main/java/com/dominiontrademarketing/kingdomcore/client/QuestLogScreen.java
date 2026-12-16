@@ -1,0 +1,236 @@
+package com.dominiontrademarketing.kingdomcore.client;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import javax.annotation.Nullable;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
+
+/**
+ * Client only: the quest log (J). Left: every quest, grouped by active, available, waiting and done.
+ * Right: the picked quest's story, objectives and reward, with Track and Drop buttons for active quests.
+ */
+public class QuestLogScreen extends Screen {
+    private static final int ROW = 12;
+    private static final String[][] GROUPS = {
+            {"active", "Active"}, {"available", "Available"}, {"cooldown", "Coming back soon"}, {"locked", "Locked"}, {"done", "Done"}};
+
+    private String selected = "";
+    private boolean confirmDrop = false;
+    private int left;
+    private int top;
+    private int panelW;
+    private int panelH;
+    private int listW;
+    /** Clickable list rows: quest id and its y. */
+    private final List<Object[]> rows = new ArrayList<>();
+
+    public QuestLogScreen() {
+        super(Component.literal("Quest log"));
+        List<JsonObject> active = ClientState.activeQuests();
+        if (!ClientState.tracked().isEmpty()) selected = ClientState.tracked();
+        else if (!active.isEmpty()) selected = ClientState.str(active.get(0), "id");
+    }
+
+    void refresh() {
+        rebuildWidgets();
+    }
+
+    @Nullable
+    private JsonObject quest(String id) {
+        for (JsonElement e : ClientState.quests()) {
+            if (ClientState.str(e.getAsJsonObject(), "id").equals(id)) return e.getAsJsonObject();
+        }
+        return null;
+    }
+
+    @Override
+    protected void init() {
+        panelW = Math.min(420, width - 12);
+        panelH = Math.min(250, height - 12);
+        left = (width - panelW) / 2;
+        top = (height - panelH) / 2;
+        listW = Math.min(150, panelW / 3 + 10);
+
+        JsonObject q = quest(selected);
+        if (q == null || !ClientState.str(q, "status").equals("active")) return;
+        int bx = left + listW + 10;
+        int by = top + panelH - 26;
+        boolean tracking = selected.equals(ClientState.tracked());
+        Button track = Button.builder(Component.literal(tracking ? "Show all on screen" : "Track on screen"), b -> {
+            ClientState.track(tracking ? "" : selected);
+            rebuildWidgets();
+        }).bounds(bx, by, 110, 20).build();
+        track.setTooltip(Tooltip.create(Component.literal(tracking
+                ? "Show every active quest in the top-left box."
+                : "Show only this quest in the top-left box.")));
+        addRenderableWidget(track);
+        Button drop = Button.builder(Component.literal(confirmDrop ? "§cClick again to drop" : "Drop quest"), b -> {
+            if (!confirmDrop) {
+                confirmDrop = true;
+                rebuildWidgets();
+                return;
+            }
+            confirmDrop = false;
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.player != null) mc.player.connection.sendCommand("kingdom quest abandon " + selected);
+        }).bounds(bx + 116, by, 110, 20).build();
+        drop.setTooltip(Tooltip.create(Component.literal("Give up this quest. Kill progress is lost; you can take it again.")));
+        addRenderableWidget(drop);
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (super.mouseClicked(mouseX, mouseY, button)) return true;
+        for (Object[] row : rows) {
+            int y = (int) row[1];
+            if (mouseX >= left + 6 && mouseX < left + listW && mouseY >= y - 1 && mouseY < y + ROW - 1) {
+                selected = (String) row[0];
+                confirmDrop = false;
+                rebuildWidgets();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        super.renderBackground(g, mouseX, mouseY, partialTick);
+        Panels.panel(g, left, top, panelW, panelH);
+        g.fill(left + listW + 4, top + 26, left + listW + 5, top + panelH - 6, 0x60E0B040);
+        g.fill(left + 6, top + 24, left + panelW - 6, top + 25, 0x60E0B040);
+    }
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        super.render(g, mouseX, mouseY, partialTick);
+        g.renderItem(ClientState.icon("minecraft:writable_book"), left + 8, top + 5);
+        g.drawString(font, "Quest log", left + 28, top + 9, 0xFFFFD84A, true);
+        String coins = ClientState.coins() + " coins";
+        g.drawString(font, coins, left + panelW - 8 - font.width(coins), top + 9, 0xFFFFD84A, true);
+        renderList(g, mouseX, mouseY);
+        renderDetail(g);
+    }
+
+    private void renderList(GuiGraphics g, int mouseX, int mouseY) {
+        rows.clear();
+        int y = top + 30;
+        int bottom = top + panelH - 8;
+        for (String[] group : GROUPS) {
+            List<JsonObject> in = new ArrayList<>();
+            for (JsonElement e : ClientState.quests()) {
+                if (ClientState.str(e.getAsJsonObject(), "status").equals(group[0])) in.add(e.getAsJsonObject());
+            }
+            if (in.isEmpty() || y + ROW > bottom) continue;
+            g.drawString(font, group[1] + " (" + in.size() + ")", left + 8, y, 0xFF7FD4FF, false);
+            y += ROW;
+            for (JsonObject q : in) {
+                if (y + ROW > bottom) break;
+                String id = ClientState.str(q, "id");
+                boolean sel = id.equals(selected);
+                boolean hover = mouseX >= left + 6 && mouseX < left + listW && mouseY >= y - 1 && mouseY < y + ROW - 1;
+                if (sel || hover) g.fill(left + 6, y - 2, left + listW, y + ROW - 2, sel ? 0x60E0B040 : 0x30FFFFFF);
+                String status = ClientState.str(q, "status");
+                int color = switch (status) {
+                    case "active" -> ClientState.bool(q, "ready") ? 0xFF7CFC7C : 0xFFFFFFFF;
+                    case "available" -> 0xFFFFE080;
+                    default -> 0xFF808080;
+                };
+                String prefix = id.equals(ClientState.tracked()) ? "» " : "";
+                g.drawString(font, font.plainSubstrByWidth(prefix + ClientState.str(q, "name"), listW - 14), left + 12, y, color, false);
+                rows.add(new Object[] {id, y});
+                y += ROW;
+            }
+            y += 3;
+        }
+        if (rows.isEmpty()) g.drawString(font, "No quests yet.", left + 8, y, 0xFF808080, false);
+    }
+
+    private void renderDetail(GuiGraphics g) {
+        int x = left + listW + 10;
+        int w = left + panelW - 10 - x;
+        int y = top + 30;
+        JsonObject q = quest(selected);
+        if (q == null) {
+            for (FormattedCharSequence line : font.split(Component.literal(
+                    "Pick a quest on the left. Get quests from the Tavern Keeper and bounties from the Bounty Master in town."), w)) {
+                g.drawString(font, line, x, y, 0xFFB0B0B0, false);
+                y += 10;
+            }
+            return;
+        }
+        String status = ClientState.str(q, "status");
+        g.drawString(font, ClientState.str(q, "name"), x, y, 0xFFFFD84A, true);
+        y += 11;
+        String sub = "From the " + ClientState.str(q, "giver") + (ClientState.bool(q, "repeatable") ? " · repeatable bounty" : "");
+        g.drawString(font, font.plainSubstrByWidth(sub, w), x, y, 0xFF9A9A9A, false);
+        y += 13;
+        String desc = ClientState.str(q, "description");
+        if (!desc.isEmpty()) {
+            for (FormattedCharSequence line : font.split(Component.literal(desc), w)) {
+                g.drawString(font, line, x, y, 0xFFE8E8E8, false);
+                y += 10;
+            }
+            y += 4;
+        }
+        g.drawString(font, "Objectives", x, y, 0xFF7FD4FF, false);
+        y += 11;
+        boolean active = status.equals("active");
+        for (JsonElement e : q.getAsJsonArray("objectives")) {
+            JsonObject o = e.getAsJsonObject();
+            int have = ClientState.integer(o, "have");
+            int count = ClientState.integer(o, "count");
+            boolean done = active && have >= count;
+            String text = (done ? "✔ " : "• ") + ClientState.str(o, "text") + (active ? "  " + have + "/" + count : "  x" + count);
+            for (FormattedCharSequence line : font.split(Component.literal(text), w - 6)) {
+                g.drawString(font, line, x + 4, y, done ? 0xFF7CFC7C : 0xFFE8E8E8, false);
+                y += 10;
+            }
+        }
+        y += 4;
+        StringBuilder reward = new StringBuilder("Reward: ");
+        int coins = ClientState.integer(q, "rewardCoins");
+        if (coins > 0) reward.append("§e").append(coins).append(" coins");
+        String companion = ClientState.str(q, "rewardCompanion");
+        if (!companion.isEmpty()) reward.append(coins > 0 ? "§7, " : "").append("§b").append(companion).append(" joins you");
+        g.drawString(font, reward.toString(), x, y, 0xFFB0B0B0, false);
+        y += 14;
+        String note = switch (status) {
+            case "active" -> ClientState.bool(q, "ready")
+                    ? "§aDone! Return to the " + ClientState.str(q, "giver") + " to turn it in."
+                    : "§7In progress.";
+            case "available" -> "§eTalk to the " + ClientState.str(q, "giver") + " to take it.";
+            case "cooldown" -> "§7Back in " + minutesLeft(q) + " min.";
+            case "locked" -> "§8Beat the " + ClientState.str(q, "requires") + " to unlock.";
+            default -> "§7Finished.";
+        };
+        for (FormattedCharSequence line : font.split(Component.literal(note), w)) {
+            if (y > top + panelH - 40) break;
+            g.drawString(font, line, x, y, 0xFFFFFFFF, false);
+            y += 10;
+        }
+    }
+
+    private static long minutesLeft(JsonObject q) {
+        Minecraft mc = Minecraft.getInstance();
+        long now = mc.level == null ? 0 : mc.level.getGameTime();
+        long ready = q.has("readyAt") ? q.get("readyAt").getAsLong() : 0;
+        return Math.max(1, (ready - now + 1199) / 1200);
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+}

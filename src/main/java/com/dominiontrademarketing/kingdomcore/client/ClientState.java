@@ -16,6 +16,8 @@ import net.minecraft.world.item.ItemStack;
 /** Client only: the last state the server sent (class, coins, skills, quests, goal), read by the HUD and screens. */
 public final class ClientState {
     private static JsonObject state = new JsonObject();
+    /** Quest the player chose to show on the HUD, or empty to show all active quests. Client side only. */
+    private static String tracked = "";
 
     private ClientState() {}
 
@@ -27,6 +29,7 @@ public final class ClientState {
             return;
         }
         if (Minecraft.getInstance().screen instanceof SkillScreen screen) screen.refresh();
+        if (Minecraft.getInstance().screen instanceof QuestLogScreen screen) screen.refresh();
     }
 
     public static void open(String screen, String json) {
@@ -47,6 +50,24 @@ public final class ClientState {
 
     public static void clear() {
         state = new JsonObject();
+        tracked = "";
+    }
+
+    public static String tracked() {
+        return tracked;
+    }
+
+    public static void track(String questId) {
+        tracked = questId;
+    }
+
+    /** Active quests, in order. */
+    public static java.util.List<JsonObject> activeQuests() {
+        java.util.List<JsonObject> out = new java.util.ArrayList<>();
+        for (JsonElement e : quests()) {
+            if (str(e.getAsJsonObject(), "status").equals("active")) out.add(e.getAsJsonObject());
+        }
+        return out;
     }
 
     public static JsonObject get() {

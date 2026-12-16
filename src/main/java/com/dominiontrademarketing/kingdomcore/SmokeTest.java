@@ -54,6 +54,7 @@ public final class SmokeTest {
         check(failures, "kingdom_core:dungeons dimension", server.getLevel(DungeonManager.DUNGEON_DIMENSION) != null);
         check(failures, "naga dungeon file", Definitions.dungeon("naga") != null);
         check(failures, "cleric quest file", Definitions.quests().containsKey("cleric"));
+        check(failures, "bounties for the Bounty Master", Definitions.quests().values().stream().filter(q -> q.repeatable() && q.giver().equals("quest_board")).count() >= 5);
         check(failures, "cleric companion file", Definitions.companions().containsKey("cleric"));
         check(failures, "5 classes", Definitions.classes().size() == 5);
         List<String> missing = new ArrayList<>();

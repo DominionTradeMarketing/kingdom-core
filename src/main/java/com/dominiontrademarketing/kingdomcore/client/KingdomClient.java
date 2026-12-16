@@ -34,6 +34,8 @@ public final class KingdomClient {
             new KeyMapping("key.kingdom_core.companion", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, CATEGORY));
     private static final KeyMapping SKILLS_KEY =
             new KeyMapping("key.kingdom_core.skills", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, CATEGORY);
+    private static final KeyMapping QUESTS_KEY =
+            new KeyMapping("key.kingdom_core.quests", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_J, CATEGORY);
     private static final KeyMapping GUIDE_KEY =
             new KeyMapping("key.kingdom_core.guide", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_H, CATEGORY);
 
@@ -55,6 +57,7 @@ public final class KingdomClient {
     private static void onRegisterKeys(RegisterKeyMappingsEvent event) {
         ACTION_KEYS.forEach(event::register);
         event.register(SKILLS_KEY);
+        event.register(QUESTS_KEY);
         event.register(GUIDE_KEY);
     }
 
@@ -81,6 +84,9 @@ public final class KingdomClient {
         }
         while (SKILLS_KEY.consumeClick()) {
             if (mc.screen == null) mc.setScreen(new SkillScreen(false));
+        }
+        while (QUESTS_KEY.consumeClick()) {
+            if (mc.screen == null) mc.setScreen(new QuestLogScreen());
         }
         while (GUIDE_KEY.consumeClick()) {
             if (mc.screen == null) mc.player.connection.sendCommand("kingdom guide");
