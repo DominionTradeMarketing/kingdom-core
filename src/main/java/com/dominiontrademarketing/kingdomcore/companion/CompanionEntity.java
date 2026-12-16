@@ -141,9 +141,9 @@ public class CompanionEntity extends PathfinderMob implements com.dominiontradem
 
     private void useAbility(CompanionDefinition def, ServerPlayer owner) {
         switch (def.ability()) {
-            case "heal" -> heal(def);
-            case "strength" -> buffAllies(def, MobEffects.DAMAGE_BOOST, ParticleTypes.ANGRY_VILLAGER, SoundEvents.BREWING_STAND_BREW);
-            case "resistance" -> buffAllies(def, MobEffects.DAMAGE_RESISTANCE, ParticleTypes.ENCHANTED_HIT, SoundEvents.ARMOR_EQUIP_NETHERITE.value());
+            case "heal" -> heal(def, owner);
+            case "strength" -> buffAllies(def, owner, MobEffects.DAMAGE_BOOST, ParticleTypes.ANGRY_VILLAGER, SoundEvents.BREWING_STAND_BREW);
+            case "resistance" -> buffAllies(def, owner, MobEffects.DAMAGE_RESISTANCE, ParticleTypes.ENCHANTED_HIT, SoundEvents.ARMOR_EQUIP_NETHERITE.value());
             case "lightning" -> lightning(def);
             case "burst" -> burst(def);
             default -> { }
@@ -151,9 +151,13 @@ public class CompanionEntity extends PathfinderMob implements com.dominiontradem
     }
 
     /** Players (not spectators) and companions near the companion. */
-    private List<LivingEntity> allies(CompanionDefinition def) {
-        return level().getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(def.radius() * reach),
-                e -> e.isAlive() && (e instanceof Player p && !p.isSpectator() || e instanceof CompanionEntity));
+    private List<LivingEntity> allies(CompanionDefinition def, ServerPlayer owner) {
+        var area = getBoundingBox().inflate(def.radius() * reach);
+        List<LivingEntity> out = new java.util.ArrayList<>(level().getEntitiesOfClass(LivingEntity.class, area,
+                e -> e.isAlive() && (e instanceof Player p && !p.isSpectator() || e instanceof CompanionEntity)));
+        // the owner always counts when in reach (also covers owners the area search can't see, like the boot check's fake player)
+        if (!out.contains(owner) && owner.isAlive() && !owner.isSpectator() && area.intersects(owner.getBoundingBox())) out.add(owner);
+        return out;
     }
 
     /**
@@ -175,12 +179,12 @@ public class CompanionEntity extends PathfinderMob implements com.dominiontradem
     }
 
     /** Alchemist and Vanguard: a potion effect on everyone near, a little longer than the interval so it never drops. */
-    private void buffAllies(CompanionDefinition def, net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect> effect,
+    private void buffAllies(CompanionDefinition def, ServerPlayer owner, net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect> effect,
                             net.minecraft.core.particles.SimpleParticleType particle, net.minecraft.sounds.SoundEvent sound) {
         ServerLevel level = (ServerLevel) level();
         int amplifier = Math.max(0, Math.round(def.amount() * power) - 1);
         int ticks = (def.intervalSeconds() + 2) * 20;
-        List<LivingEntity> allies = allies(def);
+        List<LivingEntity> allies = allies(def, owner);
         for (LivingEntity ally : allies) {
             ally.addEffect(new net.minecraft.world.effect.MobEffectInstance(effect, ticks, amplifier, true, true), this);
             level.sendParticles(particle, ally.getX(), ally.getY(1.0) + 0.3, ally.getZ(), 3, 0.3, 0.2, 0.3, 0);
@@ -226,10 +230,9 @@ public class CompanionEntity extends PathfinderMob implements com.dominiontradem
     }
 
     /** Cleric: heals the owner and nearby players and companions who are hurt. */
-    private void heal(CompanionDefinition def) {
+    private void heal(CompanionDefinition def, ServerPlayer owner) {
         ServerLevel level = (ServerLevel) level();
-        List<LivingEntity> allies = level.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(def.radius() * reach),
-                e -> e.isAlive() && (e instanceof Player p && !p.isSpectator() || e instanceof CompanionEntity) && e.getHealth() < e.getMaxHealth());
+        List<LivingEntity> allies = allies(def, owner).stream().filter(e -> e.getHealth() < e.getMaxHealth()).toList();
         if (allies.isEmpty()) return;
         for (LivingEntity ally : allies) {
             ally.heal(def.amount() * power);
