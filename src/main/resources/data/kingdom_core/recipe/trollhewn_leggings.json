@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "M": {
+      "item": "kingdom_core:troll_hide"
+    },
+    "F": {
+      "item": "minecraft:iron_ingot"
+    },
+    "N": {
+      "item": "kingdom_core:naga_steel"
+    }
+  },
+  "pattern": [
+    "MNM",
+    "M M",
+    "F F"
+  ],
+  "result": {
+    "id": "kingdom_core:trollhewn_leggings",
+    "count": 1
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "kingdom_core:gear_upgrade",
+  "template": {
+    "item": "kingdom_core:dusk_silk"
+  },
+  "base": {
+    "item": "kingdom_core:mirefang_leggings"
+  },
+  "addition": {
+    "item": "kingdom_core:hydrafire_bronze"
+  },
+  "result": {
+    "id": "kingdom_core:duskwoven_leggings",
+    "count": 1
+  }
+}

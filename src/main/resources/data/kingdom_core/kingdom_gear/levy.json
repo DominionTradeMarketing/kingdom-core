@@ -1,0 +1,29 @@
+{
+  "_comment": "Draft numbers. Item stats are read when the game starts; set_bonus.amount also reloads with /reload. damage and speed are what the tooltip shows.",
+  "name": "Levy",
+  "class": "warrior",
+  "tier": 1,
+  "armor": {
+    "helmet": 2,
+    "chestplate": 6,
+    "leggings": 5,
+    "boots": 2,
+    "toughness": 0,
+    "durability": 15,
+    "enchantability": 9,
+    "sound": "iron",
+    "repair": "minecraft:iron_ingot"
+  },
+  "weapon": {
+    "id": "levy_longsword",
+    "type": "longsword",
+    "damage": 6,
+    "speed": 1.6,
+    "durability": 400
+  },
+  "set_bonus": {
+    "type": "kill_heal",
+    "amount": 2,
+    "text": "Kills heal 1 heart"
+  }
+}

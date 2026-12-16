@@ -1,0 +1,29 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_material": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "kingdom_core:shale_gel"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_material"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "kingdom_core:shaleguard_helmet",
+      "kingdom_core:shaleguard_chestplate",
+      "kingdom_core:shaleguard_leggings",
+      "kingdom_core:shaleguard_boots",
+      "kingdom_core:shaleguard_maul"
+    ]
+  }
+}

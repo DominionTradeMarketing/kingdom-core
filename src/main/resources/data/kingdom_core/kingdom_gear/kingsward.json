@@ -1,0 +1,29 @@
+{
+  "_comment": "Draft numbers. Item stats are read when the game starts; set_bonus.amount also reloads with /reload. damage and speed are what the tooltip shows.",
+  "name": "Kingsward",
+  "class": "warrior",
+  "tier": 3,
+  "armor": {
+    "helmet": 3,
+    "chestplate": 8,
+    "leggings": 6,
+    "boots": 3,
+    "toughness": 2,
+    "durability": 35,
+    "enchantability": 12,
+    "sound": "iron",
+    "repair": "kingdom_core:moonfang"
+  },
+  "weapon": {
+    "id": "kingsward_longsword",
+    "type": "longsword",
+    "damage": 9,
+    "speed": 1.6,
+    "durability": 1600
+  },
+  "set_bonus": {
+    "type": "kill_heal",
+    "amount": 4,
+    "text": "Kills heal 2 hearts"
+  }
+}

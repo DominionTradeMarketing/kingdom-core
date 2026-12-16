@@ -1,0 +1,137 @@
+package com.dominiontrademarketing.kingdomcore.gear;
+
+import com.dominiontrademarketing.kingdomcore.KingdomCore;
+import com.dominiontrademarketing.kingdomcore.skills.Abilities;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.EquipmentSlotGroup;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BowItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.SwordItem;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.ItemAbilities;
+import net.neoforged.neoforge.common.ItemAbility;
+import net.neoforged.neoforge.common.SimpleTier;
+
+/** The weapon items. Their numbers come from the set's data file. */
+final class GearWeapons {
+    /** Staff bolt range in blocks, and ticks between bolts. Draft. */
+    static final double BOLT_RANGE = 16;
+    static final int BOLT_COOLDOWN = 20;
+
+    private GearWeapons() {}
+
+    private static Item.Properties properties(GearDefinition def) {
+        GearDefinition.Weapon w = def.weapon();
+        Item.Properties p = new Item.Properties().durability(w.durability());
+        if (w.type() == GearDefinition.WeaponType.BOW) return p;
+        // Players start with 1 attack damage and 4 attack speed, so store the difference.
+        return p.attributes(ItemAttributeModifiers.builder()
+                .add(Attributes.ATTACK_DAMAGE, new AttributeModifier(Item.BASE_ATTACK_DAMAGE_ID, w.damage() - 1,
+                        AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND)
+                .add(Attributes.ATTACK_SPEED, new AttributeModifier(Item.BASE_ATTACK_SPEED_ID, w.speed() - 4,
+                        AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND)
+                .build());
+    }
+
+    /** Longsword, dagger and hammer. Only the longsword sweeps. */
+    static final class Melee extends SwordItem {
+        private final boolean sweeps;
+
+        Melee(GearDefinition def) {
+            super(new SimpleTier(BlockTags.INCORRECT_FOR_IRON_TOOL, def.weapon().durability(), 6f, 0f,
+                    def.armor().enchantability(), () -> Gear.repair(def)), properties(def));
+            this.sweeps = def.weapon().type() == GearDefinition.WeaponType.LONGSWORD;
+        }
+
+        @Override
+        public boolean canPerformAction(ItemStack stack, ItemAbility ability) {
+            return (sweeps || ability != ItemAbilities.SWORD_SWEEP) && super.canPerformAction(stack, ability);
+        }
+    }
+
+    /** A bow. Its extra arrow damage is added in {@link GearBonuses}. */
+    static final class Bow extends BowItem {
+        private final GearDefinition def;
+
+        Bow(GearDefinition def) {
+            super(properties(def));
+            this.def = def;
+        }
+
+        @Override
+        public boolean isValidRepairItem(ItemStack stack, ItemStack repair) {
+            return Gear.repair(def).test(repair);
+        }
+
+        @Override
+        public int getEnchantmentValue() {
+            return def.armor().enchantability();
+        }
+    }
+
+    /** Right-click fires a short bolt. Only the set's class can use it. */
+    static final class Staff extends Item {
+        private final GearDefinition def;
+
+        Staff(GearDefinition def) {
+            super(properties(def));
+            this.def = def;
+        }
+
+        @Override
+        public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+            ItemStack stack = player.getItemInHand(hand);
+            if (player instanceof ServerPlayer p) {
+                if (!GearBonuses.isClass(p, def)) {
+                    p.displayClientMessage(Component.literal("Only a " + GearBonuses.className(def) + " can cast with this")
+                            .withStyle(ChatFormatting.GRAY), true);
+                    return InteractionResultHolder.fail(stack);
+                }
+                bolt(p);
+                stack.hurtAndBreak(1, p, LivingEntity.getSlotForHand(hand));
+            }
+            player.getCooldowns().addCooldown(this, BOLT_COOLDOWN);
+            return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
+        }
+
+        private void bolt(ServerPlayer p) {
+            LivingEntity target = Abilities.lookTarget(p, BOLT_RANGE);
+            Vec3 from = p.getEyePosition().subtract(0, 0.2, 0);
+            Vec3 to = target != null ? target.position().add(0, target.getBbHeight() / 2, 0) : Abilities.lookPoint(p, BOLT_RANGE);
+            Abilities.line(p.serverLevel(), ParticleTypes.ENCHANTED_HIT, from, to, 0.5);
+            if (target != null) GearBonuses.boltHit(p, target, def.weapon().boltDamage());
+            p.serverLevel().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1f, 1.4f);
+        }
+
+        @Override
+        public boolean isValidRepairItem(ItemStack stack, ItemStack repair) {
+            return Gear.repair(def).test(repair);
+        }
+
+        @Override
+        public int getEnchantmentValue() {
+            return def.armor().enchantability();
+        }
+    }
+
+    static ResourceLocation id(String path) {
+        return ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, path);
+    }
+}

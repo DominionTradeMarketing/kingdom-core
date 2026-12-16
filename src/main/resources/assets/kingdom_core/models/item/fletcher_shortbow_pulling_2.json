@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/bow",
+  "textures": {
+    "layer0": "kingdom_core:item/fletcher_shortbow_pulling_2"
+  }
+}

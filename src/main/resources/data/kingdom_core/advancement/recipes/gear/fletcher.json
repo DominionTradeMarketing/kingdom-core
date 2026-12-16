@@ -1,0 +1,29 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_material": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "minecraft:leather"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_material"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "kingdom_core:fletcher_helmet",
+      "kingdom_core:fletcher_chestplate",
+      "kingdom_core:fletcher_leggings",
+      "kingdom_core:fletcher_boots",
+      "kingdom_core:fletcher_shortbow"
+    ]
+  }
+}

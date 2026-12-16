@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "M": {
+      "item": "kingdom_core:elven_fletching"
+    },
+    "F": {
+      "item": "minecraft:leather"
+    },
+    "N": {
+      "item": "kingdom_core:naga_steel"
+    }
+  },
+  "pattern": [
+    "MNM",
+    "M M",
+    "F F"
+  ],
+  "result": {
+    "id": "kingdom_core:greenwood_leggings",
+    "count": 1
+  }
+}

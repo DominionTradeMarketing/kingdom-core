@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "T": {
+      "item": "kingdom_core:troll_tooth"
+    },
+    "J": {
+      "item": "kingdom_core:bog_jelly"
+    },
+    "S": {
+      "item": "minecraft:stick"
+    },
+    "N": {
+      "item": "kingdom_core:naga_steel"
+    }
+  },
+  "pattern": [
+    "TN",
+    "JN",
+    "S "
+  ],
+  "result": {
+    "id": "kingdom_core:mirefang_dagger",
+    "count": 1
+  }
+}

@@ -267,13 +267,14 @@ def swing(length, amp, phase=0.0, axis=0, base=(0, 0, 0)):
     return keyframes(length, 8, fn)
 
 
-def make_troll():
-    """Mossback Troll: grey stone-skinned troll, tusks, amber eyes, moss and red mushrooms on its back."""
-    g = Geo("mossback_troll", 128, 128, 11)
-    STONE = hexc("7a8070")
-    STONE_D = hexc("5a6052")
-    MOSS = hexc("4a7a2a")
-    MOSS_L = hexc("6a9a3a")
+def make_troll(name="mossback_troll", stone_c="7a8070", stone_d="5a6052", moss_c="4a7a2a", moss_l="6a9a3a", grimtooth=False, seed=11):
+    """Mossback Troll: grey stone-skinned troll, tusks, amber eyes, moss and red mushrooms on its back.
+    Grimtooth (rare boss) reuses it: river-weed green, barnacles, a broken tusk and a rusty toll chest."""
+    g = Geo(name, 256 if grimtooth else 128, 128, seed)
+    STONE = hexc(stone_c)
+    STONE_D = hexc(stone_d)
+    MOSS = hexc(moss_c)
+    MOSS_L = hexc(moss_l)
 
     def stone(geo, f):
         for name, r in f.items():
@@ -333,23 +334,48 @@ def make_troll():
         for name, r in f.items():
             geo.fill(r, MOSS_L if name == "top" else MOSS, 0.2)
 
+    def chest_box(geo, f):  # rusty iron toll chest
+        for name, r in f.items():
+            geo.fill(r, hexc("7a4a2a"), 0.12)
+            geo.speckle(r, hexc("a0582a"), r[2] * r[3] // 3)
+        x, y, w, h = f["north"]
+        geo.fill((x, y + h // 2, w, 1), hexc("5a5a5a"), 0.05)
+        geo.fill((x + w // 2 - 1, y + h // 2 - 1, 2, 2), hexc("c8a040"), 0)
+
+    def chain(geo, f):
+        for r in f.values():
+            geo.fill(r, hexc("6a6a6a"), 0.2)
+
+    def barnacle(geo, f):
+        for r in f.values():
+            geo.fill(r, hexc("d8d0c0"), 0.1)
+            geo.speckle(r, hexc("8a8070"), 2)
+
     root = g.bone("root", (0, 0, 0))
     body = g.bone("body", (0, 14, 0), root)
     g.cube(body, (-10, 13, -6), (20, 19, 13), torso)
     g.cube(body, (-9, 31, -3), (18, 4, 11), mossy)                    # mossy hump
-    g.cube(body, (-6, 35, -1), (5, 2, 6), grass)                       # grass tufts
+    g.cube(body, (-6, 35, -1), (5, 2, 6), grass)                       # grass tufts / river weed
     g.cube(body, (2, 35, 1), (4, 1, 5), grass)
-    g.cube(body, (-4, 35, 3), (1, 2, 1), stem)                         # mushrooms
-    g.cube(body, (-5, 37, 2), (3, 1, 3), cap)
-    g.cube(body, (4, 36, -1), (1, 2, 1), stem)
-    g.cube(body, (3, 38, -2), (3, 1, 3), cap)
-    g.cube(body, (-8, 32, 6), (1, 2, 1), stem)
-    g.cube(body, (-9, 34, 5), (3, 1, 3), cap)
+    if not grimtooth:
+        g.cube(body, (-4, 35, 3), (1, 2, 1), stem)                     # mushrooms
+        g.cube(body, (-5, 37, 2), (3, 1, 3), cap)
+        g.cube(body, (4, 36, -1), (1, 2, 1), stem)
+        g.cube(body, (3, 38, -2), (3, 1, 3), cap)
+        g.cube(body, (-8, 32, 6), (1, 2, 1), stem)
+        g.cube(body, (-9, 34, 5), (3, 1, 3), cap)
     head = g.bone("head", (0, 28, -6), body)
     g.cube(head, (-5, 24, -15), (10, 9, 9), head_p)
     g.cube(head, (-5, 21, -15), (10, 3, 8), jaw)
     g.cube(head, (-4, 23, -16), (1, 4, 1), tusk)
-    g.cube(head, (3, 23, -16), (1, 4, 1), tusk)
+    if grimtooth:
+        g.cube(head, (3, 25, -16), (1, 2, 1), tusk)                    # broken tusk
+        g.cube(body, (-5, 20, -9), (10, 7, 3), chest_box)              # toll chest on the chest
+        g.cube(body, (-8, 27, -7), (16, 1, 1), chain)
+        for bx, by, bz in ((-9, 30, 2), (6, 31, -2), (-3, 32, 5), (8, 28, 4)):
+            g.cube(body, (bx, by, bz), (2, 1, 2), barnacle)
+    else:
+        g.cube(head, (3, 23, -16), (1, 4, 1), tusk)
     rarm = g.bone("right_arm", (-10, 30, -1), body)
     g.cube(rarm, (-16, 7, -4), (6, 24, 7), stone)
     g.cube(rarm, (-16, 26, -4), (6, 5, 7), mossy, 0.3)
@@ -394,13 +420,13 @@ def make_troll():
     return g.img
 
 
-def make_werewolf():
-    """Werewolf at night: grey, yellow-eyed wolf-beast in cloak scraps."""
-    g = Geo("werewolf_beast", 128, 64, 21)
-    FUR = hexc("7a7a7a")
-    FUR_D = hexc("4e4e50")
-    FUR_L = hexc("a8a8a4")
-    CLOAK = hexc("6a4a2a")
+def make_werewolf(name="werewolf_beast", fur="7a7a7a", fur_d="4e4e50", fur_l="a8a8a4", cloak="6a4a2a", eyes="f0d020", seed=21):
+    """Werewolf at night: grey, yellow-eyed wolf-beast in cloak scraps. The Pale Alpha reuses it in silver-white."""
+    g = Geo(name, 128, 64, seed)
+    FUR = hexc(fur)
+    FUR_D = hexc(fur_d)
+    FUR_L = hexc(fur_l)
+    CLOAK = hexc(cloak) if cloak else None
 
     def fur(geo, f):
         for name, r in f.items():
@@ -412,20 +438,24 @@ def make_werewolf():
         fur(geo, f)
         x, y, w, h = f["north"]
         geo.fill((x + 2, y + 1, w - 4, h - 4), FUR_L, 0.12)
-        for name in ("south",):  # cloak scraps on the back
-            x, y, w, h = f[name]
+        if CLOAK:
+            x, y, w, h = f["south"]  # cloak scraps on the back
             geo.fill((x, y, w, h - 3), CLOAK, 0.12)
             for i in range(0, w, 3):
                 geo.fill((x + i, y + h - 3, 2, 2), CLOAK, 0.1)
-        x, y, w, h = f["north"]  # strap across the chest
-        for i in range(min(w, h)):
-            geo.img.putpixel((x + i, y + i), hexc("3a2a1e"))
+            x, y, w, h = f["north"]  # strap across the chest
+            for i in range(min(w, h)):
+                geo.img.putpixel((x + i, y + i), hexc("3a2a1e"))
+        else:
+            x, y, w, h = f["north"]  # old scars across the chest
+            for i in range(2, min(w, h) - 2):
+                geo.img.putpixel((x + i, y + i), hexc("b07a7a"))
 
     def head_p(geo, f):
         fur(geo, f)
         x, y, w, h = f["north"]
         for ex in (x + 1, x + w - 3):
-            geo.fill((ex, y + 2, 2, 1), hexc("f0d020"), 0)
+            geo.fill((ex, y + 2, 2, 1), hexc(eyes), 0)
             geo.img.putpixel((ex + (1 if ex == x + 1 else 0), y + 2), hexc("3a2a08"))
         geo.fill((x, y + 1, w, 1), FUR_D, 0.05)
 
@@ -631,6 +661,145 @@ def make_bleeding_icon():
     return img
 
 
+# --------------------------------------------------------------------------- rare bosses and secret items
+CONCEPT = os.environ.get("KINGDOM_CONCEPT_DIR", "/mnt/project-files/enemies/concept")
+
+
+def paint_boss_skins():
+    done = {}
+    # The Crimson Countess: black hair, tiara, red and black ballgown (her mirror copies use the same skin).
+    spec = dict(name="countess", skin="ece4e0", hair="141418", eyes="c01818", long_hair=True, fringe=2,
+                top="8a1a22", trim="1a1a1a", sleeve="1a1a1a", legs="8a1a22", boots="101014", robe=True,
+                cuffs=True, cape=None)
+    img = make_skins.paint(spec)
+    s = make_skins.Skin("countess-x")
+    s.img = img
+    hf = s.faces(*make_skins.HAT)
+    x, y, w, h = hf["front"]
+    for i in range(0, 8, 2):  # silver tiara
+        s.px(x + i, y + 1, hexc("d8d8e0"), 0)
+    s.px(x + 3, y, hexc("c01818"), 0)
+    s.px(x + 4, y, hexc("d8d8e0"), 0)
+    bx, by, bw, bh = s.faces(*make_skins.BODY)["front"]
+    for i in range(0, 8, 2):  # black lace bodice
+        s.rect(bx + i, by + 2, 1, 5, hexc("1a1a1a"))
+    s.rect(bx + 2, by, 4, 2, hexc("ece4e0"))
+    for leg in (make_skins.RLEG, make_skins.LLEG):  # gown layers
+        s.band(*leg, 4, 5, hexc("1a1a1a"))
+        s.band(*leg, 9, 10, hexc("1a1a1a"))
+    img.save(out("textures", "entity", "enemy", "crimson_countess.png"))
+    done["crimson_countess"] = img
+    # Mother Gloam: towering see-through green slime with bones and little slimes floating inside.
+    gloam = paint_slime("mother_gloam", hexc("3e8a2a"), hexc("2a5a1a"), hexc("d8f0a0"), hexc("10200a"), 150, 51,
+                        bubbles=(140, 200, 90, 180))
+    rnd = random.Random(52)
+    for fc in faces(0, 16, 6, 6, 6).values():  # bones and small slimes inside
+        x, y, w, h = fc
+        for _ in range(2):
+            px_, py_ = rnd.randrange(x, x + w), rnd.randrange(y, y + h)
+            gloam.putpixel((px_, py_), (230, 225, 210, 255))
+        gloam.putpixel((rnd.randrange(x, x + w), rnd.randrange(y, y + h)), (120, 200, 80, 255))
+    for fc in (faces(0, 0, 8, 8, 8)["top"],):  # rotten wood and lily crown on top
+        x, y, w, h = fc
+        for i in range(w):
+            gloam.putpixel((x + i, y), (90, 60, 30, 255))
+            gloam.putpixel((x + i, y + h - 1), (90, 60, 30, 255))
+        gloam.putpixel((x + 2, y + 3), (240, 240, 240, 255))
+        gloam.putpixel((x + 5, y + 4), (240, 180, 200, 255))
+    gloam.save(out("textures", "entity", "enemy", "mother_gloam.png"))
+    return done
+
+
+SECRET_ITEMS = ["tollbreaker_maul", "gelheart_chestplate", "crimson_kiss", "moonhide_hood", "hollowhorn",
+                "veilstep_boots", "wyrmscale_shield"]
+SECRET_CENTERS = [133, 316, 497, 678, 860, 1041, 1223]  # x of each frame on the half-size sheet
+
+
+def _key_icon(crop, rule):
+    px = crop.load()
+    w, h = crop.size
+    for yy in range(h):
+        for xx in range(w):
+            r, g, b, a = px[xx, yy]
+            if rule(r, g, b, xx, yy):
+                px[xx, yy] = (0, 0, 0, 0)
+    small = crop.resize((32, 32), Image.LANCZOS)
+    sp = small.load()
+    for yy in range(32):
+        for xx in range(32):
+            r, g, b, a = sp[xx, yy]
+            sp[xx, yy] = (r, g, b, 255 if a > 120 else 0)
+    return small
+
+
+def _radial_key(crop):
+    """Removes a radial glow background: per ring, the darker-quartile colour is the background."""
+    import collections
+    rgb = crop.convert("RGB")
+    px = rgb.load()
+    w, h = rgb.size
+    rings = collections.defaultdict(list)
+    for yy in range(0, h, 2):
+        for xx in range(0, w, 2):
+            rings[int(math.hypot(xx - w / 2, yy - h / 2) / 8)].append(px[xx, yy])
+    med = {d: sorted(v, key=sum)[len(v) // 4] for d, v in rings.items()}
+    outi = Image.new("RGBA", (w, h))
+    op = outi.load()
+    for yy in range(h):
+        for xx in range(w):
+            p = px[xx, yy]
+            bg = med[int(math.hypot(xx - w / 2, yy - h / 2) / 8)]
+            op[xx, yy] = p + ((255,) if math.dist(p, bg) > 60 else (0,))
+    from PIL import ImageFilter
+    return _key_icon(outi.filter(ImageFilter.ModeFilter(5)), lambda r, g, b, x, y: False)
+
+
+def make_secret_items():
+    """32x32 icons cut from the Gemini item sheet, plus armour layers. Skips icons if the sheet isn't here."""
+    done = {}
+    sheet_path = os.path.join(CONCEPT, "secret-items.png")
+    if os.path.exists(sheet_path):
+        sheet = Image.open(sheet_path).convert("RGBA")
+        for name, cx in zip(SECRET_ITEMS, SECRET_CENTERS):
+            if name in ("hollowhorn", "veilstep_boots", "wyrmscale_shield"):
+                continue  # their bosses aren't built yet (and the boots and shield need hand-painted icons)
+            x, y, h = cx * 2, 760, 118
+            crop = sheet.crop((x - h, y - h, x + h, y + h))
+            if name == "tollbreaker_maul":
+                img = _key_icon(crop, lambda r, g, b, xx, yy: max(r, g, b) < 75 or (b > r + 25 and max(r, g, b) < 120)
+                                or (b > r + 30 and g > r + 15 and max(r, g, b) - min(r, g, b) > 40 and not (90 <= xx < 200 and 40 <= yy < 140)))
+            elif name in ("crimson_kiss", "moonhide_hood", "hollowhorn"):
+                img = _radial_key(crop)
+            else:
+                img = _key_icon(crop, lambda r, g, b, xx, yy: max(r, g, b) < 70 or (max(r, g, b) - min(r, g, b) < 28 and max(r, g, b) < 110))
+            img.save(out("textures", "item", name + ".png"))
+            done[name] = img
+    # Armour worn on the player: Gelheart (chest + arms, layer 1) and Moonhide (head, layer 1).
+    rnd = random.Random(61)
+    gel = Image.new("RGBA", (64, 32), (0, 0, 0, 0))
+    for box in ((16, 16, 8, 12, 4), (40, 16, 4, 12, 4)):
+        for name, fc in faces(*box).items():
+            noise_rect(gel, rnd, *fc, hexc("4ab83a"), 0.15, 235)
+            x, y, w, h = fc
+            for _ in range(w * h // 6):
+                gel.putpixel((rnd.randrange(x, x + w), rnd.randrange(y, y + h)), (150, 230, 110, 235))
+    gel.save(out("textures", "models", "armor", "gelheart_layer_1.png"))
+    hood = Image.new("RGBA", (64, 32), (0, 0, 0, 0))
+    for name, fc in faces(0, 0, 8, 8, 8).items():
+        noise_rect(hood, rnd, *fc, hexc("c8ccd0"), 0.15)
+    x, y, w, h = faces(0, 0, 8, 8, 8)["north"]
+    noise_rect(hood, rnd, x + 1, y + 2, 6, 6, hexc("c8ccd0"), 0.1)
+    for xx in range(x + 1, x + 7):  # open face under the wolf's jaw
+        for yy in range(y + 3, y + 8):
+            hood.putpixel((xx, yy), (0, 0, 0, 0))
+    for xx in (x + 1, x + 2, x + 5, x + 6):  # fangs over the brow
+        hood.putpixel((xx, y + 3), (245, 245, 240, 255))
+    hood.putpixel((x + 1, y + 1), (90, 200, 240, 255))
+    hood.putpixel((x + 6, y + 1), (90, 200, 240, 255))
+    hood.save(out("textures", "models", "armor", "moonhide_layer_1.png"))
+    return done
+
+
 def preview(skins, slimes, models, icons, path):
     scale = 6
     sheet = Image.new("RGBA", (1100, 560), (40, 40, 48, 255))
@@ -662,8 +831,14 @@ def preview(skins, slimes, models, icons, path):
 if __name__ == "__main__":
     skins = paint_skins()
     slimes = paint_slimes()
-    models = {"mossback_troll": make_troll(), "werewolf_beast": make_werewolf()}
+    models = {"mossback_troll": make_troll(), "werewolf_beast": make_werewolf(),
+              "grimtooth": make_troll("grimtooth", "5e6e5a", "44523e", "3a6a3a", "5a8a4a", grimtooth=True, seed=31),
+              "pale_alpha": make_werewolf("pale_alpha", "d8dce0", "a8b0b8", "f4f6f8", None, "60d0f8", seed=41)}
+    boss_skins = paint_boss_skins()
+    secret = make_secret_items()
     icons = make_icons()
     icons["bleeding"] = make_bleeding_icon()
+    skins.update(boss_skins)
+    icons.update(secret)
     preview(skins, slimes, models, icons, sys.argv[1] if len(sys.argv) > 1 else "/tmp/enemy-preview.png")
     print("wrote", len(skins), "skins,", len(slimes), "slimes,", len(models), "models,", len(icons), "icons")
