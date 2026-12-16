@@ -96,6 +96,7 @@ public final class GameplaySelfTest {
         out.add(part("bestiary", () -> bestiary(hero)));
         out.add(part("screens and HUD data", () -> screens(level, hero, center)));
         out.add(part("discord bridge off without a config", GameplaySelfTest::discord));
+        out.add(part("pistons and monsters can't grief protected land", () -> landGuards(level, center)));
         out.add(part("every item, mob and effect has a name, model and icon", GameplaySelfTest::assets));
         server.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(spawning, server);
         return out;
@@ -596,6 +597,59 @@ public final class GameplaySelfTest {
         if (DiscordBridge.isEnabled()) return "FAIL enabled with no webhook set";
         DiscordBridge.announce("smoke test");
         return "OK";
+    }
+
+    // ------------------------------------------------------------ land guards
+
+    private static String landGuards(ServerLevel level, BlockPos center) {
+        List<String> bad = new ArrayList<>();
+        KingdomData data = KingdomData.get(level.getServer());
+        data.zones().put("smoke_guard", com.dominiontrademarketing.kingdomcore.rules.Area.box(
+                com.dominiontrademarketing.kingdomcore.rules.Area.OVERWORLD, 410_000, 410_000, 410_100, 410_100));
+        try {
+            // a piston just outside the zone pushing a block over the border: stopped
+            BlockPos piston = new BlockPos(409_998, 80, 410_050);
+            level.setBlock(piston, Blocks.PISTON.defaultBlockState().setValue(net.minecraft.world.level.block.piston.PistonBaseBlock.FACING,
+                    net.minecraft.core.Direction.EAST), 2);
+            level.setBlock(piston.east(), Blocks.COBBLESTONE.defaultBlockState(), 2);
+            level.setBlock(piston.east(2), Blocks.AIR.defaultBlockState(), 2);
+            var into = new net.neoforged.neoforge.event.level.PistonEvent.Pre(level, piston, net.minecraft.core.Direction.EAST,
+                    net.neoforged.neoforge.event.level.PistonEvent.PistonMoveType.EXTEND);
+            NeoForge.EVENT_BUS.post(into);
+            if (!into.isCanceled()) bad.add("piston pushed a block into a protected zone");
+            // the same piston further out, all in the wild: works
+            BlockPos wild = new BlockPos(409_980, 80, 410_050);
+            level.setBlock(wild, Blocks.PISTON.defaultBlockState().setValue(net.minecraft.world.level.block.piston.PistonBaseBlock.FACING,
+                    net.minecraft.core.Direction.EAST), 2);
+            level.setBlock(wild.east(), Blocks.COBBLESTONE.defaultBlockState(), 2);
+            level.setBlock(wild.east(2), Blocks.AIR.defaultBlockState(), 2);
+            var free = new net.neoforged.neoforge.event.level.PistonEvent.Pre(level, wild, net.minecraft.core.Direction.EAST,
+                    net.neoforged.neoforge.event.level.PistonEvent.PistonMoveType.EXTEND);
+            NeoForge.EVENT_BUS.post(free);
+            if (free.isCanceled()) bad.add("piston stopped in the wild");
+        } finally {
+            data.zones().remove("smoke_guard");
+        }
+        // an enderman at spawn can't take blocks; one in the wild can; a villager at spawn still farms
+        Entity enderman = EntityType.ENDERMAN.create(level);
+        Entity villager = EntityType.VILLAGER.create(level);
+        if (enderman == null || villager == null) return "FAIL no enderman or villager";
+        enderman.moveTo(center.getX() + 0.5, center.getY(), center.getZ() + 0.5);
+        villager.moveTo(center.getX() + 0.5, center.getY(), center.getZ() + 0.5);
+        boolean rule = level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING);
+        var e1 = new net.neoforged.neoforge.event.entity.EntityMobGriefingEvent(level, enderman);
+        NeoForge.EVENT_BUS.post(e1);
+        if (e1.canGrief()) bad.add("enderman can take blocks at spawn");
+        var v1 = new net.neoforged.neoforge.event.entity.EntityMobGriefingEvent(level, villager);
+        NeoForge.EVENT_BUS.post(v1);
+        if (v1.canGrief() != rule) bad.add("villager farming changed at spawn");
+        enderman.moveTo(520_000.5, 80, 520_000.5);
+        var e2 = new net.neoforged.neoforge.event.entity.EntityMobGriefingEvent(level, enderman);
+        NeoForge.EVENT_BUS.post(e2);
+        if (e2.canGrief() != rule) bad.add("enderman griefing changed in the wild");
+        enderman.discard();
+        villager.discard();
+        return verdict(bad, "mobGriefing=" + rule);
     }
 
     // ------------------------------------------------------------ assets
