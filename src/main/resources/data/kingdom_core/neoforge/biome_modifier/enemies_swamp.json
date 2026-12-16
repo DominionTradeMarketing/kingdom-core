@@ -18,6 +18,18 @@
       "weight": 10,
       "minCount": 1,
       "maxCount": 1
+    },
+    {
+      "type": "kingdom_core:marsh_wisp",
+      "weight": 12,
+      "minCount": 1,
+      "maxCount": 3
+    },
+    {
+      "type": "kingdom_core:mire_grabber",
+      "weight": 8,
+      "minCount": 1,
+      "maxCount": 1
     }
   ]
 }

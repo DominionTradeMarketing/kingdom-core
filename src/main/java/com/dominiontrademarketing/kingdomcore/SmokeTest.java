@@ -379,7 +379,7 @@ public final class SmokeTest {
         for (String drop : com.dominiontrademarketing.kingdomcore.registry.ModItems.DROPS) {
             if (KingdomCore.class.getResource("/assets/kingdom_core/textures/item/" + drop + ".png") == null) problems.add("texture " + drop);
         }
-        for (String geo : List.of("mossback_troll", "werewolf_beast", "hill_troll", "frost_troll")) {
+        for (String geo : List.of("mossback_troll", "werewolf_beast", "hill_troll", "frost_troll", "thornling", "moss_wolf", "thorn_boar", "marsh_wisp", "mire_grabber", "cliff_harpy", "crystal_golem", "dune_scorpion", "dune_burrower", "night_bat")) {
             if (KingdomCore.class.getResource("/assets/kingdom_core/geo/entity/" + geo + ".geo.json") == null) problems.add("model " + geo);
             if (KingdomCore.class.getResource("/assets/kingdom_core/animations/entity/" + geo + ".animation.json") == null) problems.add("animations " + geo);
         }

@@ -442,6 +442,14 @@ def make_troll(name="mossback_troll", stone_c="7a8070", stone_d="5a6052", moss_c
     if decor == "icicles":                                             # frost troll: ice spikes on the back
         for ix, iz, ih in ((-6, 2, 5), (-1, 4, 7), (4, 2, 5), (-4, 6, 4), (2, 7, 4)):
             g.cube(body, (ix, 35, iz), (2, ih, 2), ice)
+    def crystal(geo, f):
+        for name, r in f.items():
+            geo.fill(r, hexc("c8e8ff") if name == "top" else hexc("8ab8f0"), 0.1)
+            geo.speckle(r, hexc("b080f0"), max(1, r[2] * r[3] // 3))
+
+    if decor == "crystals":                                            # crystal golem: crystals out of shoulders and back
+        for cx, cz, ch in ((-8, -2, 6), (5, -1, 7), (-3, 3, 9), (2, 6, 5), (-7, 6, 4)):
+            g.cube(body, (cx, 35, cz), (3, ch, 3), crystal)
     if decor == "mushrooms" and not grimtooth:
         g.cube(body, (-4, 35, 3), (1, 2, 1), stem)                     # mushrooms
         g.cube(body, (-5, 37, 2), (3, 1, 3), cap)
@@ -742,6 +750,12 @@ def make_icons():
         "frost_shard": icon("frost_shard", fang((200, 230, 250, 255), (120, 190, 240, 255)), 20),
         "sand_gel": icon("sand_gel", blob((216, 192, 120, 255), (240, 224, 170, 255), (160, 130, 70, 255)), 21),
         "goblin_trinket": icon("goblin_trinket", signet, 22),
+        "thorn_hide": icon("thorn_hide", hide((90, 58, 38, 255), (120, 90, 58, 255)), 23),
+        "scorpion_stinger": icon("scorpion_stinger", fang((90, 42, 106, 255), (200, 170, 110, 255)), 24),
+        "golem_crystal": icon("golem_crystal", blob((138, 184, 240, 255), (200, 232, 255, 255), (176, 128, 240, 255)), 25),
+        "wisp_essence": icon("wisp_essence", vial((128, 224, 192, 255)), 26),
+        "harpy_feather": icon("harpy_feather", fang((122, 106, 88, 255), (74, 62, 48, 255)), 27),
+        "burrower_fang": icon("burrower_fang", fang((240, 232, 208, 255), (200, 168, 104, 255)), 28),
     }
 
 
@@ -932,6 +946,8 @@ if __name__ == "__main__":
                                        belly="d8b890", eye="3a2a1a"),
               "frost_troll": make_troll("frost_troll", "a8c8e0", "7898b8", "d8ecfa", "f4faff", seed=61, decor="icicles",
                                         belly="c8e0f0", eye="60c0f8")}
+    import creatures  # noqa: E402  (batch 2b creature models)
+    models.update(creatures.make_all())
     boss_skins = paint_boss_skins()
     secret = make_secret_items()
     icons = make_icons()

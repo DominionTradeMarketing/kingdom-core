@@ -55,6 +55,18 @@
       "weight": 4,
       "minCount": 1,
       "maxCount": 1
+    },
+    {
+      "type": "kingdom_core:night_bat",
+      "weight": 12,
+      "minCount": 3,
+      "maxCount": 6
+    },
+    {
+      "type": "kingdom_core:crystal_golem",
+      "weight": 4,
+      "minCount": 1,
+      "maxCount": 1
     }
   ]
 }
