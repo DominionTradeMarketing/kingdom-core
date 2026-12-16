@@ -251,7 +251,7 @@ public final class Raids {
                 if (level.isLoaded(p)) at = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p);
             }
             if (at == null) continue;
-            Entity e = spawn(level, id, at, clan.id);
+            Entity e = spawn(level, id, at, clan.id, raid.raiders.theme());
             if (e == null) continue;
             if (withCaptain && id.equals(raid.raiders.captain()) && raid.captain == null) {
                 raid.captain = e.getUUID();
@@ -266,11 +266,14 @@ public final class Raids {
     }
 
     @Nullable
-    static Entity spawn(ServerLevel level, String id, BlockPos at, String clanId) {
+    static Entity spawn(ServerLevel level, String id, BlockPos at, String clanId, String theme) {
         EntityType<?> type = EntityType.byString(id).orElse(null);
         if (type == null) return null;
         Entity e = type.create(level);
         if (e == null) return null;
+        // the theme's own captain model and troop skins
+        if (e instanceof RaidCaptain captain) captain.setVariant(theme);
+        if (e instanceof RaidTrooper trooper) trooper.setVariant(theme);
         e.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, level.random.nextFloat() * 360f, 0);
         if (e instanceof Mob mob) {
             mob.finalizeSpawn(level, level.getCurrentDifficultyAt(at), MobSpawnType.EVENT, null);

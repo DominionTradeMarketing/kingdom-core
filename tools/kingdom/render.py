@@ -36,7 +36,10 @@ EXTRA = [
     ("bone_block", (225, 220, 200)), ("quartz", (236, 232, 226)), ("calcite", (225, 225, 220)), ("diorite", (200, 200, 200)),
     ("mossy_stone", (110, 125, 95)), ("mossy_cobble", (100, 115, 85)), ("chiseled_deepslate", (60, 60, 64)),
     ("nether_bricks", (60, 30, 35)), ("white_terracotta", (215, 200, 185)), ("smooth_sandstone", (215, 195, 130)),
-    ("birch", (215, 205, 160)), ("coal_block", (25, 25, 25)), ("dirt_path", (150, 120, 70)), ("barrel", (120, 85, 45)),
+    ("birch", (215, 205, 160)), ("coal_block", (25, 25, 25)),
+    ("hay", (200, 170, 50)), ("turtle_egg", (230, 230, 200)), ("water", (60, 100, 220)), ("lava", (240, 110, 20)),
+    ("hanging_roots", (140, 100, 70)), ("rooted_dirt", (130, 95, 65)), ("dirt", (130, 95, 65)), ("chain", (60, 60, 70)),
+    ("bell", (230, 190, 60)), ("potted", (150, 90, 60)), ("glass", (200, 230, 240)), ("hay_block", (200, 170, 50)), ("dirt_path", (150, 120, 70)), ("barrel", (120, 85, 45)),
 ]
 COLS = EXTRA + COLORS
 THEMES = ["stone", "dread", "sylvan", "dwarven", "arcane"]

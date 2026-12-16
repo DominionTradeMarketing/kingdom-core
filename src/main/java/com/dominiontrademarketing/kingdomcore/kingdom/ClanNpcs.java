@@ -673,7 +673,8 @@ public final class ClanNpcs {
 
     // ------------------------------------------------------------ entities
 
-    private record Spot(String role, BlockPos pos) {}
+    /** @param theme the theme of the building the NPC stands in (the Steward dresses for the Keep's theme) */
+    private record Spot(String role, BlockPos pos, String theme) {}
 
     /** Where each clan NPC should stand right now, by key "clanId/role/index". */
     static Map<String, Spot> desired(Clan clan) {
@@ -682,7 +683,7 @@ public final class ClanNpcs {
         Clan.PlacedModule keep = clan.firstOf("keep");
         if (keep != null) {
             BlockPos p = mark(keep, STEWARD);
-            if (p != null) out.put(clan.id + "/" + STEWARD + "/0", new Spot(STEWARD, p));
+            if (p != null) out.put(clan.id + "/" + STEWARD + "/0", new Spot(STEWARD, p, keep.theme));
         }
         Map<String, Integer> index = new HashMap<>();
         for (Clan.Hire h : clan.hires) {
@@ -696,7 +697,7 @@ public final class ClanNpcs {
             BlockPos p = mark(home, "worker");
             if (p == null) continue;
             int[] o = OFFSETS[(i / homes.size()) % OFFSETS.length];
-            out.put(clan.id + "/" + h.role + "/" + i, new Spot(h.role, p.offset(o[0], 0, o[1])));
+            out.put(clan.id + "/" + h.role + "/" + i, new Spot(h.role, p.offset(o[0], 0, o[1]), home.theme));
         }
         return out;
     }
@@ -737,12 +738,26 @@ public final class ClanNpcs {
             Entity ent = id == null ? null : level.getEntity(id);
             if (ent != null && ent.isAlive()) {
                 if (ent.blockPosition().distSqr(p) > 2) ent.teleportTo(p.getX() + 0.5, p.getY(), p.getZ() + 0.5);
+                // a rethemed Keep re-dresses its Steward
+                ClanNpcSettings.Role role = settings().roles().get(w.getValue().role());
+                if (role != null && ent instanceof NpcEntity npc) {
+                    String skin = skin(w.getValue(), role);
+                    if (!skin.equals(npc.skin())) npc.setSkin(skin);
+                }
                 continue;
             }
             if (anyLoaded ? !level.isLoaded(p) : !level.isPositionEntityTicking(p)) continue;
             NpcEntity npc = spawn(level, w.getKey(), w.getValue());
             if (npc != null) SPAWNED.put(w.getKey(), npc.getUUID());
         }
+    }
+
+    /** The Steward wears its Keep's theme (art: kingdoms/concept/30-hearts-stewards.png); the rest use clan_npcs.json. */
+    static String skin(Spot spot, ClanNpcSettings.Role role) {
+        if (STEWARD.equals(spot.role()) && spot.theme() != null && Definitions.themes().containsKey(spot.theme())) {
+            return com.dominiontrademarketing.kingdomcore.KingdomCore.MODID + ":textures/entity/npc/steward_" + spot.theme() + ".png";
+        }
+        return role.skin();
     }
 
     @Nullable
@@ -754,7 +769,7 @@ public final class ClanNpcs {
         npc.moveTo(spot.pos().getX() + 0.5, spot.pos().getY(), spot.pos().getZ() + 0.5, level.random.nextFloat() * 360f, 0);
         npc.setCustomName(Component.literal(role.name()).withStyle(ChatFormatting.AQUA));
         npc.setCustomNameVisible(true);
-        npc.setSkin(role.skin());
+        npc.setSkin(skin(spot, role));
         var hand = BuiltInRegistries.ITEM.get(ResourceLocation.parse(role.hand()));
         npc.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(hand));
         for (EquipmentSlot slot : EquipmentSlot.values()) npc.setDropChance(slot, 0f);

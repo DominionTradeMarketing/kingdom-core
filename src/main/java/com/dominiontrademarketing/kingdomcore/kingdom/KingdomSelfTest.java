@@ -545,6 +545,7 @@ public final class KingdomSelfTest {
             long t = server.getTickCount();
             int firstWave = -1;
             int waves = 0;
+            boolean[] sawCaptain = {false};
             for (int i = 0; i < 40 && Raids.active(clan.id) != null; i++) {
                 Raids.Raid r = Raids.active(clan.id);
                 if (r.nextWaveAt > t) t = r.nextWaveAt;
@@ -563,12 +564,19 @@ public final class KingdomSelfTest {
                     var e = level.getEntity(id);
                     if (e != null) {
                         if (!e.getPersistentData().getString(Raids.TAG).equals(clan.id)) bad.add("raider not tagged");
+                        String theme = r.raiders.theme();
+                        if (e instanceof RaidTrooper tr && !tr.variant().equals(theme)) bad.add("trooper variant " + tr.variant() + " in a " + theme + " raid");
+                        if (e instanceof RaidCaptain cap) {
+                            sawCaptain[0] = true;
+                            if (!cap.variant().equals(theme)) bad.add("captain variant " + cap.variant() + " in a " + theme + " raid");
+                        }
                         e.kill();
                     }
                 }
                 t += 10;
             }
             clan.modules.remove(statue);
+            if (!sawCaptain[0]) bad.add("no raid captain in the last wave");
             if (firstWave <= 0) bad.add("no raiders spawned in wave 1");
             if (Raids.active(clan.id) != null) bad.add("raid didn't end after every wave was beaten (wave " + waves + ")");
             if (clan.raidsWon != 1) bad.add("raid win not counted: won=" + clan.raidsWon + " lost=" + clan.raidsLost);
