@@ -71,6 +71,11 @@ public final class Raids {
         int wave;
         int waveSize;
         final Set<UUID> alive = new HashSet<>();
+        /** Statues woken as guardians for this raid. */
+        final Set<UUID> guardians = new HashSet<>();
+        boolean guardiansUp;
+        @Nullable
+        UUID captain;
 
         Raid(String clanId, RaidSettings.Raiders raiders, int waves) {
             this.clanId = clanId;
@@ -173,6 +178,10 @@ public final class Raids {
             raid.bar.setProgress(1f - (float) (raid.fightAt - t) / Math.max(1, settings().warningSeconds() * 20f));
             return;
         }
+        if (!raid.guardiansUp) {
+            raid.guardiansUp = true;
+            wakeGuardians(level, clan, raid);
+        }
         if (raid.nextWaveAt > 0 && t >= raid.nextWaveAt) {
             spawnWave(level, clan, raid);
             raid.nextWaveAt = 0;
@@ -193,6 +202,10 @@ public final class Raids {
             }
         }
         if (t % settings().guardIntervalTicks() == 0) guardsShoot(level, clan, raid);
+        if (raid.captain != null && raid.raiders.theme().equals("dread")) {
+            Entity cap = level.getEntity(raid.captain);
+            if (cap != null && cap.isAlive()) level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, cap.getX(), cap.getY(1.0), cap.getZ(), 4, 0.4, 0.5, 0.4, 0.01);
+        }
         if (raid.nextWaveAt == 0) {
             raid.bar.setName(Component.literal("Raid: " + raid.raiders.name() + ", wave " + raid.wave + "/" + raid.waves
                     + " (" + Math.max(0, (raid.deadline - t) / 20) + "s)"));
@@ -225,7 +238,8 @@ public final class Raids {
         raid.raiders.wave().forEach((id, base) -> {
             for (int i = 0, n = settings().count(base, tier); i < n; i++) ids.add(id);
         });
-        if (raid.wave == raid.waves && !raid.raiders.captain().isEmpty() && tier >= 2) ids.add(raid.raiders.captain());
+        boolean withCaptain = raid.wave == raid.waves && !raid.raiders.captain().isEmpty() && tier >= 2;
+        if (withCaptain) ids.add(raid.raiders.captain());
         int spawned = 0;
         for (String id : ids) {
             double a = angle + (level.random.nextDouble() - 0.5) * 0.6;
@@ -239,6 +253,10 @@ public final class Raids {
             if (at == null) continue;
             Entity e = spawn(level, id, at, clan.id);
             if (e == null) continue;
+            if (withCaptain && id.equals(raid.raiders.captain()) && raid.captain == null) {
+                raid.captain = e.getUUID();
+                dressCaptain(e, raid.raiders);
+            }
             raid.alive.add(e.getUUID());
             spawned++;
         }
@@ -261,6 +279,51 @@ public final class Raids {
         e.getPersistentData().putString(TAG, clanId);
         level.addFreshEntity(e);
         return e;
+    }
+
+    /** The captain gets its name, weapon and extra health from raids.json (the Dread Reaver's scythe, ...). */
+    static void dressCaptain(Entity e, RaidSettings.Raiders r) {
+        if (!r.captainName().isEmpty()) {
+            e.setCustomName(Component.literal(r.captainName()).withStyle(ChatFormatting.DARK_RED));
+            e.setCustomNameVisible(true);
+        }
+        if (!(e instanceof Mob mob)) return;
+        if (!r.captainHand().isEmpty()) {
+            var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(r.captainHand()));
+            mob.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new net.minecraft.world.item.ItemStack(item));
+            mob.setDropChance(net.minecraft.world.entity.EquipmentSlot.MAINHAND, 0f);
+        }
+        var hp = mob.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH);
+        if (hp != null && r.captainHealth() > 1) {
+            hp.setBaseValue(hp.getBaseValue() * r.captainHealth());
+            mob.setHealth(mob.getMaxHealth());
+        }
+    }
+
+    /** Every Statue in the kingdom wakes as a guardian of its theme (up to max_guardians). */
+    static void wakeGuardians(ServerLevel level, Clan clan, Raid raid) {
+        RaidSettings s = settings();
+        int n = 0;
+        for (Clan.PlacedModule m : clan.modules) {
+            if (!m.module.equals("statue") || n >= s.maxGuardians()) continue;
+            BlockPos c = KingdomStations.center(m);
+            BlockPos at = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, c.offset(2, 0, 0));
+            if (!level.isLoaded(at)) continue;
+            KingdomGuardian g = com.dominiontrademarketing.kingdomcore.registry.ModEntities.GUARDIAN.get().create(level);
+            if (g == null) continue;
+            g.setTheme(m.theme);
+            g.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, level.random.nextFloat() * 360f, 0);
+            var hp = g.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH);
+            if (hp != null) hp.setBaseValue(s.guardianHealth(m.level));
+            g.setHealth(g.getMaxHealth());
+            g.setCustomName(Component.literal(s.guardianName(m.theme)).withStyle(ChatFormatting.AQUA));
+            g.setCustomNameVisible(true);
+            level.addFreshEntity(g);
+            level.sendParticles(ParticleTypes.CLOUD, g.getX(), g.getY(1.0), g.getZ(), 12, 0.6, 1.0, 0.6, 0.02);
+            raid.guardians.add(g.getUUID());
+            n++;
+        }
+        if (n > 0) Kingdoms.tell(level.getServer(), clan, Component.literal(n == 1 ? "A Statue wakes to defend the kingdom!" : n + " Statues wake to defend the kingdom!").withStyle(ChatFormatting.AQUA));
     }
 
     /** Guards at home hit the nearest raider in range. */
@@ -306,6 +369,14 @@ public final class Raids {
             }
         }
         raid.alive.clear();
+        for (UUID id : raid.guardians) {
+            Entity e = level.getEntity(id);
+            if (e != null) {
+                level.sendParticles(ParticleTypes.CLOUD, e.getX(), e.getY(0.5), e.getZ(), 10, 0.5, 0.8, 0.5, 0.02);
+                e.discard();
+            }
+        }
+        raid.guardians.clear();
         if (clan == null) return;
         RaidSettings s = settings();
         clan.nextRaidAt = s.nextRaidAt(System.currentTimeMillis(), level.random.nextDouble());

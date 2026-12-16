@@ -77,5 +77,6 @@
   "effect.kingdom_core.shadow_ward": "Shadow Ward",
   "effect.kingdom_core.blood_ward": "Blood Ward",
   "effect.kingdom_core.fire_ward": "Fire Ward",
-  "effect.kingdom_core.frost_ward": "Frost Ward"
+  "effect.kingdom_core.frost_ward": "Frost Ward",
+  "entity.kingdom_core.guardian": "Kingdom Guardian"
 }
