@@ -35,6 +35,21 @@ jobs:
           path: build/libs/*.jar
           if-no-files-found: error
 
+      # Friends' client pack: a Prism Launcher .mrpack plus a plain zip for the normal launcher.
+      # Mod versions are pinned in tools/clientpack/pack.json and must match the server.
+      - name: Build client pack
+        run: |
+          JAR=$(ls build/libs/kingdom_core-*.jar | grep -v -- '-sources' | head -1)
+          VER=$(sed -n 's/^mod_version=//p' gradle.properties)+${GITHUB_RUN_NUMBER}
+          python3 tools/clientpack/build_pack.py "$JAR" "$VER"
+
+      - name: Upload client pack
+        uses: actions/upload-artifact@v4
+        with:
+          name: client-pack
+          path: dist/*
+          if-no-files-found: error
+
       # Boots a real dedicated server with Kingdom Core + Twilight Forest,
       # checks both loaded and the Twilight Forest dimension exists, then stops.
       # This is a boot check only. It is not an in-game play test.

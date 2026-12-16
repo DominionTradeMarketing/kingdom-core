@@ -103,6 +103,68 @@ Keep it plugged in. Wi-Fi works; a cable is better if lag shows up.
   - Then put [Complementary Shaders - Reimagined](https://modrinth.com/shader/complementary-reimagined) (the .zip) in `shaderpacks`, and pick it under Options > Video Settings > Shader Packs.
 - Players on weak PCs can skip shaders; the texture pack alone is light.
 
+## 8. Backups
+
+`setup.sh` installs a cron job that runs `~/kingdom-core-server/backup.sh` every 6 hours
+(at :17 past 0, 6, 12 and 18). It works while people play: it pauses auto-save, flushes the world,
+packs it up, then turns auto-save back on.
+
+- Backups go to `~/kingdom-core-server-backups/` (`kingdom-<date>_<time>.tar.zst`, or `.tar.gz` without zstd).
+- Kept: every backup from the last 2 days, then one per day for 14 days. Older ones are deleted.
+- Skips if the disk has under 20 GB free. Log: `~/kingdom-core-server-backups/backup.log`.
+- Back up now: `bash ~/kingdom-core-server/backup.sh`. List: `bash ~/kingdom-core-server/backup.sh --list`.
+- Change timing in `~/kingdom-core-server/backup.conf` (`KEEP_ALL_DAYS=`, `KEEP_DAILY_DAYS=`, `MIN_FREE_GB=`).
+- Faster, smaller backups: `sudo apt install -y zstd`.
+
+### Restore a backup
+
+```bash
+tmux send-keys -t kingdom stop Enter            # stop the server, wait for it to exit
+cd ~/kingdom-core-server
+mv world world-broken-$(date +%F)               # keep the current world, just in case
+tar -xf ~/kingdom-core-server-backups/kingdom-<date>_<time>.tar.zst world   # or .tar.gz
+tmux new -s kingdom ~/kingdom-core-server/start.sh
+```
+
+## 9. Discord link
+
+The Kingdom Core mod posts to a Discord channel: chat, joins and leaves, deaths, advancements,
+and "server online / offline". It can also keep one status message up to date with who is playing,
+and bring Discord messages into the game. No extra mod or bot program.
+
+**Minecraft to Discord (webhook only):**
+
+1. In Discord: channel settings (gear), **Integrations**, **Webhooks**, **New Webhook**, **Copy Webhook URL**.
+2. Start the server once so it writes `~/kingdom-core-server/config/kingdom_core-discord.json`.
+3. Put the URL in `"webhookUrl"`, then restart the server.
+
+**Status message (optional):** make a webhook in a separate `#server-status` channel and put it in
+`"statusWebhookUrl"`. One message there is edited every minute with who is online.
+
+**Discord to Minecraft (optional):**
+
+1. https://discord.com/developers/applications, **New Application**, **Bot**, **Reset Token**, copy it.
+   On the same page turn on **Message Content Intent**.
+2. **OAuth2**, **URL Generator**: tick `bot`, then `View Channels` and `Read Message History`.
+   Open the link and add the bot to your server.
+3. In Discord, **Settings**, **Advanced**, turn on **Developer Mode**. Right-click the chat channel, **Copy Channel ID**.
+4. Put them in `"botToken"` and `"channelId"`, then restart.
+
+Typing `!online` in the channel lists who is playing. Nobody gets pinged by in-game chat (@everyone is blocked).
+Keep this file private: anyone with the webhook URL or bot token can post as it.
+
+## 10. Friends' client pack
+
+Every build makes a `client-pack` artifact (Actions tab, latest green **Build** on `main`):
+
+- `KingdomCore-<version>.mrpack`: friends drag it onto **Prism Launcher** and get NeoForge, every mod,
+  shaders and the server entry in one step. Send it with `tools/clientpack/SETUP-FRIENDS.md`.
+- `KingdomCore-client-files.zip`: the same files for the normal Minecraft launcher (unzip into the game folder).
+
+Mod versions are pinned in `tools/clientpack/pack.json`; the server address is in
+`tools/clientpack/server-address.txt`. Share the pack privately (Discord, Drive), not publicly:
+it contains the Twilight Forest jar.
+
 ## Settings
 
 Create `~/kingdom-core-server/start.conf` to change defaults, for example:

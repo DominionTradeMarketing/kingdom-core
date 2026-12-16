@@ -55,6 +55,8 @@ public final class SmokeTest {
         check(failures, "naga dungeon file", Definitions.dungeon("naga") != null);
         check(failures, "cleric quest file", Definitions.quests().containsKey("cleric"));
         check(failures, "cleric companion file", Definitions.companions().containsKey("cleric"));
+        check(failures, "discord config template", java.nio.file.Files.exists(
+                net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get().resolve("kingdom_core-discord.json")));
         check(failures, "5 classes", Definitions.classes().size() == 5);
         List<String> missing = new ArrayList<>();
         for (var cls : Definitions.classes().values()) {
