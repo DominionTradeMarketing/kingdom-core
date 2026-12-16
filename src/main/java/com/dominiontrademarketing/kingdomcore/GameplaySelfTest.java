@@ -993,6 +993,9 @@ public final class GameplaySelfTest {
             if (!msg.contains("no fast travel point")) bad.add("Xaero click in the wild: " + msg);
             var click = com.dominiontrademarketing.kingdomcore.rules.TravelSettings.parseTeleport("tp @s " + gate.getX() + " ~ " + gate.getZ(), 0, 0);
             if (click == null || click.x() != gate.getX()) bad.add("Xaero /tp line not understood");
+            for (String icon : List.of("town", "kingdom", "gate", "gate_locked")) {
+                if (travel.getResource("/assets/kingdom_core/textures/gui/travel/" + icon + ".png") == null) bad.add("missing map icon " + icon);
+            }
         } finally {
             com.dominiontrademarketing.kingdomcore.travel.FastTravel.cancel(hero);
             com.dominiontrademarketing.kingdomcore.travel.FastTravel.resetCooldown(hero);

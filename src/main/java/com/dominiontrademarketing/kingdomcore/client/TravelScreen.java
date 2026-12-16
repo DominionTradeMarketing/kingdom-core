@@ -22,6 +22,29 @@ import net.minecraft.network.chat.Component;
 public class TravelScreen extends Screen implements LayoutCheck {
     private static final int ROW = 22;
     private static final int GOLD = 0xFFE0B040;
+    private static final net.minecraft.resources.ResourceLocation TOWN = tex("town");
+    private static final net.minecraft.resources.ResourceLocation KINGDOM = tex("kingdom");
+    private static final net.minecraft.resources.ResourceLocation GATE = tex("gate");
+    private static final net.minecraft.resources.ResourceLocation GATE_LOCKED = tex("gate_locked");
+
+    private static net.minecraft.resources.ResourceLocation tex(String name) {
+        return net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("kingdom_core", "textures/gui/travel/" + name + ".png");
+    }
+
+    /** The painted icon for a point (64x64 textures from the person's Gemini art): bell, banner, open gate, locked gate. */
+    private static net.minecraft.resources.ResourceLocation iconFor(JsonObject p) {
+        return switch (ClientState.str(p, "kind")) {
+            case "town" -> TOWN;
+            case "kingdom" -> KINGDOM;
+            default -> ClientState.bool(p, "unlocked") ? GATE : GATE_LOCKED;
+        };
+    }
+
+    private static void drawIcon(GuiGraphics g, JsonObject p, int x, int y, int size) {
+        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+        g.blit(iconFor(p), x, y, size, size, 0f, 0f, 64, 64, 64, 64);
+        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+    }
 
     private final List<JsonObject> points = new ArrayList<>();
     private final int hereX;
@@ -243,14 +266,8 @@ public class TravelScreen extends Screen implements LayoutCheck {
                 g.fill(px - 10, py - 10, px + 10, py + 10, GOLD);
                 g.fill(px - 9, py - 9, px + 9, py + 9, 0xFF2B3A26);
             }
-            g.renderItem(ClientState.icon(ClientState.str(p, "icon")), px - 8, py - 8);
-            if (!unlocked) {
-                g.pose().pushPose();
-                g.pose().translate(0, 0, 200);
-                g.fill(px - 8, py - 8, px + 8, py + 8, 0xB0101010);
-                g.drawString(font, "?", px - 2, py - 4, 0xFFB0B0B0, true);
-                g.pose().popPose();
-            }
+            drawIcon(g, p, px - 9, py - 9, 18);
+            if (!unlocked) g.fill(px - 9, py - 9, px + 9, py + 9, 0x60101010);
             if (Math.abs(mouseX - px) <= 9 && Math.abs(mouseY - py) <= 9 && mouseX >= x0 && mouseX < x1 && mouseY >= y0 && mouseY < y1) hovered = p;
         }
         if (overworld) {
@@ -279,7 +296,7 @@ public class TravelScreen extends Screen implements LayoutCheck {
             if (i == selected) g.fill(listX, y, listX + listW, y + ROW - 2, 0x60E0B040);
             else if (hover) g.fill(listX, y, listX + listW, y + ROW - 2, 0x30FFFFFF);
             boolean unlocked = ClientState.bool(p, "unlocked");
-            g.renderItem(ClientState.icon(ClientState.str(p, "icon")), listX + 2, y + 2);
+            drawIcon(g, p, listX + 1, y + 1, 18);
             g.drawString(font, Panels.fit(font, ClientState.str(p, "name"), listW - 24), listX + 22, y + 2, unlocked ? 0xFFFFFFFF : 0xFF808080, true);
             int d = ClientState.integer(p, "distance");
             String sub = !unlocked ? "Locked: walk there once"
