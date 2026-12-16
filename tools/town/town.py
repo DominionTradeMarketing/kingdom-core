@@ -125,9 +125,14 @@ def hill_height(x, z):
         return HILL_H
     if d >= 1:
         return 0
-    t = (1 - d) / (1 - PLATEAU)
+    # rocky ledges like the concept map: uneven edge, terraces with cliff faces between them
+    wobble = 0.05 * math.sin(x * 0.21) + 0.04 * math.cos(z * 0.27) + 0.03 * math.sin((x + z) * 0.13)
+    t = (1 - d) / (1 - PLATEAU) + wobble
+    t = max(0.0, min(1.0, t))
     t = t * t * (3 - 2 * t)
-    return int(round(HILL_H * t))
+    h = HILL_H * t
+    step = 4
+    return int(min(HILL_H, round(h / step) * step + (1 if h % step > 2.5 else 0)))
 
 
 def build_terrain():
@@ -216,7 +221,7 @@ SQUARE_R = 30
 def build_roads():
     # main street: gate to square to the foot of the castle stairs
     road_line([(150, 292), (150, SQUARE_C[1])], 9)
-    road_line([(150, SQUARE_C[1]), (150, 84)], 7)
+    road_line([(150, SQUARE_C[1]), (150, 124), (158, 110), (174, 100), (188, 92), (192, 86)], 7)
     # east-west street
     road_line([(18, 172), (60, 170), (SQUARE_C[0], SQUARE_C[1])], 6)
     road_line([(SQUARE_C[0], SQUARE_C[1]), (230, 160), (282, 158)], 6)
@@ -230,6 +235,9 @@ def build_roads():
     road_line([(174, 150), (212, 112), (236, 92)], 5)
     # lane along the inside of the south wall
     road_line([(30, 278), (270, 278)], 4)
+    # into the Class Master's grounds and to the Clan Registrar's gate
+    road_line([(236, 92), (232, 66)], 3)
+    road_line([(222, 159), (222, 135), (240, 135)], 3)
     for x in range(SIZE):
         for z in range(SIZE):
             if ROAD_MASK[x, z]:
@@ -541,7 +549,7 @@ def front_door_pos(x0, z0, x1, z1, front):
 def cottage(x0, z0, w, d, front, storeys=1, roof=None, plaster=None):
     x1, z1 = x0 + w - 1, z0 + d - 1
     y0 = surface(x0, z0) + 1
-    roof = roof or mix(("deepslate_tile", 3), ("spruce", 2), ("dark_oak", 2))
+    roof = roof or mix(("spruce", 4), ("dark_oak", 2), ("deepslate_tile", 1))
     plaster = plaster or mix(("calcite", 3), ("white_terracotta", 1), ("mushroom_stem", 1))
     # foundation and floor
     fill(x0, y0 - 1, z0, x1, y0 - 1, z1, "spruce_planks")
@@ -643,9 +651,9 @@ def tavern(x0, z0):
     fill(x0 + 1, y0 + 5, z0 + 1, x1 - 1, y0 + 8, z1 - 1, "air")
     windows(x0, z0, x1, z1, y0 + 1, 3)
     windows(x0, z0, x1, z1, y0 + 6, 3)
-    gable_roof(x0, z0, x1, z1, y0 + 10, "deepslate_tile", "x", "calcite")
+    gable_roof(x0, z0, x1, z1, y0 + 10, "spruce", "x", "calcite")
     # cross gable over the entrance
-    gable_roof(x0 + 7, z1 - 4, x0 + 13, z1 + 2, y0 + 10, "deepslate_tile", "z", "calcite")
+    gable_roof(x0 + 7, z1 - 4, x0 + 13, z1 + 2, y0 + 10, "spruce", "z", "calcite")
     door(x0 + 10, y0, z1, "north")
     put(x0 + 10, y0 + 2, z1 + 1, "yellow_wall_banner[facing=north]")
     # bar, tables, barrels
@@ -740,7 +748,7 @@ def alchemist_tower(cx, cz):
     for dx, dz in ((r - 1, 0), (-r + 1, 0), (0, r - 1), (0, -r + 1)):
         put(cx + dx, y0 + 17, cz + dz, "light_blue_stained_glass")
         put(cx + dx, y0 + 18, cz + dz, "light_blue_stained_glass")
-    steep_spire(cx, cz, r - 1, y0 + 21, "deepslate_tiles", "gold_block")
+    steep_spire(cx, cz, r - 1, y0 + 21, "waxed_weathered_cut_copper", "gold_block")
     # door + purple accents
     door(cx + r, y0, cz, "east")
     for dz in (-2, 2):
@@ -774,6 +782,117 @@ def alchemist_tower(cx, cz):
     mark(cx - r - 2, cz - 10, gx0 + 14, cz + 10, 1)
 
 
+
+def alchemist_house(cx, cz):
+    """Timber house with a green copper roof, glass greenhouse and herb garden (concept map)."""
+    x0, z0 = cx - 6, cz - 5
+    cottage(x0, z0, 13, 11, "east", 2, roof="waxed_weathered_cut_copper", plaster="calcite")
+    y0 = surface(x0, z0) + 1
+    x1 = x0 + 12
+    put(x1 - 2, y0, cz - 2, "brewing_stand")
+    put(x1 - 2, y0, cz + 3, "cauldron")
+    put(x1 - 1, y0, cz - 3, "bookshelf")
+    put(x1 - 1, y0 + 1, cz - 3, "bookshelf")
+    for dz in (-2, 2):
+        put(x1 + 1, y0 + 2, cz + dz, "purple_wall_banner[facing=east]")
+    NPCS["alchemist"] = [x1 - 2, y0, cz]
+    # greenhouse north of the house
+    gx0, gz0, gx1, gz1 = x0, z0 - 11, x0 + 10, z0 - 3
+    gy = y0 - 1
+    for x in range(gx0, gx1 + 1):
+        for z in range(gz0, gz1 + 1):
+            for yy in range(GROUND - 2, gy):
+                put(x, yy, z, "dirt")
+            for yy in range(gy + 1, gy + 9):
+                put(x, yy, z, "air")
+            HMAP[x, z] = gy
+            edge = x in (gx0, gx1) or z in (gz0, gz1)
+            put(x, gy, z, "stone_bricks" if edge else ("moss_block" if (x + z) % 3 else "podzol"))
+            if edge:
+                for yy in range(gy + 1, gy + 5):
+                    corner = x in (gx0, gx1) and z in (gz0, gz1)
+                    put(x, yy, z, "dark_oak_log[axis=y]" if corner else "glass")
+            else:
+                put(x, gy + 1, z, mix(("fern", 2), ("allium", 1), ("azure_bluet", 1), ("short_grass", 2), ("air", 3)))
+    # stepped glass roof
+    for k in range(0, 4):
+        for x in range(gx0 + k, gx1 - k + 1):
+            for z in range(gz0 + k, gz1 - k + 1):
+                if x in (gx0 + k, gx1 - k) or z in (gz0 + k, gz1 - k):
+                    put(x, gy + 5 + k, z, "glass")
+    for yy in (gy + 1, gy + 2):
+        put((gx0 + gx1) // 2, yy, gz1, "air")
+    put((gx0 + gx1) // 2, gy + 3, (gz0 + gz1) // 2 - 1, "lantern[hanging=false]") if False else None
+    put((gx0 + gx1) // 2, gy + 8, (gz0 + gz1) // 2, "glass")
+    put((gx0 + gx1) // 2, gy + 7, (gz0 + gz1) // 2, "lantern[hanging=true]")
+    # herb garden east of the house
+    hx0, hz0 = x1 + 3, cz - 8
+    hy = surface(hx0 + 5, hz0 + 8)
+    for x in range(hx0, hx0 + 11):
+        for z in range(hz0, hz0 + 17):
+            for yy in range(hy + 1, hy + 4):
+                put(x, yy, z, "air")
+            for yy in range(GROUND - 2, hy):
+                put(x, yy, z, "dirt")
+            put(x, hy, z, "grass_block")
+            HMAP[x, z] = hy
+            if x in (hx0, hx0 + 10) or z in (hz0, hz0 + 16):
+                if not (x == hx0 and abs(z - cz) <= 1) and not (x == hx0 + 10 and abs(z - cz) <= 1):
+                    put(x, hy + 1, z, "spruce_fence")
+            elif (z - hz0) % 3 == 0:
+                put(x, hy, z, "water" if x == hx0 + 5 else "dirt_path")
+            else:
+                put(x, hy, z, "farmland[moisture=7]")
+                put(x, hy + 1, z, mix(("potatoes[age=7]", 1), ("carrots[age=7]", 1), ("beetroots[age=3]", 1)))
+    # path through the garden to the door
+    for x in range(x1 + 1, hx0 + 11):
+        put(x, hy, cz, "dirt_path")
+        put(x, hy + 1, cz, "air")
+    mark(gx0 - 2, gz0 - 2, hx0 + 12, cz + 9, 1)
+
+
+def compound(x0, z0, x1, z1, gates, yard=False):
+    """Low stone wall with pillars around a hall's grounds, iron-bar gates (concept map)."""
+    for x in range(x0, x1 + 1):
+        for z in range(z0, z1 + 1):
+            if not (x in (x0, x1) or z in (z0, z1)):
+                continue
+            if any(abs(x - gx) <= 1 and abs(z - gz) <= 1 for gx, gz in gates):
+                continue
+            y = surface(x, z)
+            if get(x, y + 1, z) != "minecraft:air" and "grass" not in get(x, y + 1, z) and "fern" not in get(x, y + 1, z):
+                continue
+            pillar = (x - x0) % 8 == 0 and (z - z0) % 8 == 0 or (x in (x0, x1) and z in (z0, z1))
+            put(x, y + 1, z, "stone_bricks")
+            put(x, y + 2, z, "stone_bricks" if pillar else "stone_brick_wall")
+            if pillar:
+                put(x, y + 3, z, "stone_brick_slab[type=bottom]")
+    for gx, gz in gates:
+        for d in (-2, 2):
+            px, pz = (gx + d, gz) if gz in (z0, z1) else (gx, gz + d)
+            y = surface(px, pz)
+            for yy in range(y + 1, y + 4):
+                put(px, yy, pz, "stone_bricks")
+            put(px, y + 4, pz, "lantern[hanging=false]")
+        # paved way in
+        for d in range(-1, 2):
+            px, pz = (gx + d, gz) if gz in (z0, z1) else (gx, gz + d)
+            put(px, surface(px, pz), pz, "stone_bricks")
+    if yard:
+        # training yard: practice posts and targets
+        tx, tz = yard
+        for i in range(3):
+            y = surface(tx + i * 4, tz)
+            put(tx + i * 4, y + 1, tz, "spruce_fence")
+            put(tx + i * 4, y + 2, tz, "hay_block")
+            put(tx + i * 4, y + 3, tz, "carved_pumpkin[facing=south]")
+        y = surface(tx + 4, tz + 6)
+        put(tx + 4, y + 1, tz + 6, "target")
+        for x in range(tx - 2, tx + 12):
+            for z in range(tz - 2, tz + 9):
+                if get(x, surface(x, z), z) == "minecraft:grass_block":
+                    put(x, surface(x, z), z, mix(("coarse_dirt", 2), ("gravel", 1), ("grass_block", 1)))
+
 def guard_tower(cx, cz, name=None, h=18, s=4):
     """Square stone tower with an open wooden lookout and a dark roof (style sheet)."""
     y0 = surface(cx, cz) + 1
@@ -802,7 +921,7 @@ def guard_tower(cx, cz, name=None, h=18, s=4):
                 for y in range(ly + 2, ly + 4):
                     if corner:
                         put(x, y, z, "dark_oak_log[axis=y]")
-    pyramid_roof(x0 - 1, z0 - 1, x1 + 1, z1 + 1, ly + 4, "deepslate_tile", 1, None)
+    pyramid_roof(x0 - 1, z0 - 1, x1 + 1, z1 + 1, ly + 4, "spruce", 1, None)
     top = ly + 4 + s + 3
     for y in range(ly + 4, top + 3):
         if get(cx, y, cz) == "minecraft:air" or y >= top:
@@ -1068,11 +1187,12 @@ def wall_tower(cx, cz):
             put(cx + dx * s, y, cz + dz * s, "air")
     crenels(x0, z0, x1, z1, y0 + h)
     fill(x0 + 1, y0 + h - 1, z0 + 1, x1 - 1, y0 + h - 1, z1 - 1, "spruce_planks")
-    # small pointed roof on 4 posts
-    for x, z in ((x0 + 1, z0 + 1), (x1 - 1, z0 + 1), (x0 + 1, z1 - 1), (x1 - 1, z1 - 1)):
-        for y in range(y0 + h, y0 + h + 3):
-            put(x, y, z, "dark_oak_log[axis=y]")
-    pyramid_roof(x0 + 1, z0 + 1, x1 - 1, z1 - 1, y0 + h + 3, "deepslate_tile", 1, "lightning_rod")
+    # flat crenellated top with a flag (concept art)
+    put(cx, y0 + h, cz, "spruce_fence")
+    put(cx, y0 + h + 1, cz, "spruce_fence")
+    put(cx, y0 + h + 2, cz, "spruce_fence")
+    put(cx + 1, y0 + h + 2, cz, "red_wool")
+    put(cx + 2, y0 + h + 2, cz, "orange_wool")
     # ladder up
     for y in range(y0, y0 + h):
         put(x0 + 1, y, cz + 1, "ladder[facing=east]")
@@ -1099,37 +1219,14 @@ def gatehouse():
         for y in (y0 + 6, y0 + 12):
             fill(x0 + 1, y, z0 + 1, x1 - 1, y, z1 - 1, "spruce_planks")
         crenels(x0, z0, x1, z1, y0 + h)
-        # timber-framed lookout + steep spruce spire like the gate concept
+        # flat crenellated top with a flag (concept art)
         fill(x0 + 1, y0 + h - 1, z0 + 1, x1 - 1, y0 + h - 1, z1 - 1, "spruce_planks")
-        for x, z in ((x0 + 1, z0 + 1), (x1 - 1, z0 + 1), (x0 + 1, z1 - 1), (x1 - 1, z1 - 1)):
-            for y in range(y0 + h, y0 + h + 3):
-                put(x, y, z, "dark_oak_log[axis=y]")
-        for x in range(x0 + 1, x1):
-            for z in (z0 + 1, z1 - 1):
-                if x not in (x0 + 1, x1 - 1):
-                    put(x, y0 + h, z, "spruce_fence")
-        for z in range(z0 + 1, z1):
-            for x in (x0 + 1, x1 - 1):
-                if z not in (z0 + 1, z1 - 1):
-                    put(x, y0 + h, z, "spruce_fence")
-        yy = y0 + h + 3
-        xa, za, xb, zb = x0, z0, x1, z1
-        while xa < xb and za < zb:
-            for _ in range(2):
-                for x in range(xa, xb + 1):
-                    put(x, yy, za, "spruce_stairs[facing=south]")
-                    put(x, yy, zb, "spruce_stairs[facing=north]")
-                for z in range(za + 1, zb):
-                    put(xa, yy, z, "spruce_stairs[facing=east]")
-                    put(xb, yy, z, "spruce_stairs[facing=west]")
-                for x, z in ((xa, za), (xb, za), (xa, zb), (xb, zb)):
-                    put(x, yy, z, "spruce_planks")
-                yy += 1
-            xa += 1; za += 1; xb -= 1; zb -= 1
         mx, mz = (x0 + x1) // 2, (z0 + z1) // 2
-        for y in range(yy, yy + 3):
-            put(mx, y, mz, "dark_oak_fence")
-        put(mx, yy + 3, mz, "lightning_rod")
+        for y in range(y0 + h, y0 + h + 4):
+            put(mx, y, mz, "spruce_fence")
+        put(mx + 1, y0 + h + 3, mz, "red_wool")
+        put(mx + 2, y0 + h + 3, mz, "orange_wool")
+        put(mx + 1, y0 + h + 2, mz, "red_wool")
         # windows, banners, torches
         for y in (y0 + 3, y0 + 9, y0 + 14):
             put(cx, y, z1, "air")
@@ -1189,7 +1286,7 @@ def castle():
             put(x, top, z, mix(("cobblestone", 3), ("gravel", 1), ("coarse_dirt", 1), ("grass_block", 2), ("stone_bricks", 1)))
     # corner towers with steep dark spires
     for cx, cz in ((x0 + 2, z0 + 2), (x1 - 2, z0 + 2), (x0 + 2, z1 - 2), (x1 - 2, z1 - 2)):
-        round_tower(cx, cz, 5, y0, 18)
+        round_tower(cx, cz, 5, y0, 18, roof=False)
         for dx, dz, f in ((6, 0, "east"), (-6, 0, "west"), (0, 6, "south"), (0, -6, "north")):
             banner(cx + dx, y0 + 12, cz + dz, f)
         # way in: a door from the courtyard, a ladder up to a floor at wall-walk height,
@@ -1266,13 +1363,13 @@ def castle():
     while xa < xb and za < zb:
         for _ in range(2):
             for x in range(xa, xb + 1):
-                put(x, yy, za, "deepslate_tile_stairs[facing=south]")
-                put(x, yy, zb, "deepslate_tile_stairs[facing=north]")
+                put(x, yy, za, "spruce_stairs[facing=south]")
+                put(x, yy, zb, "spruce_stairs[facing=north]")
             for z in range(za + 1, zb):
-                put(xa, yy, z, "deepslate_tile_stairs[facing=east]")
-                put(xb, yy, z, "deepslate_tile_stairs[facing=west]")
+                put(xa, yy, z, "spruce_stairs[facing=east]")
+                put(xb, yy, z, "spruce_stairs[facing=west]")
             for x, z in ((xa, za), (xb, za), (xa, zb), (xb, zb)):
-                put(x, yy, z, "deepslate_tiles")
+                put(x, yy, z, "spruce_planks")
             yy += 1
         xa += 1; za += 1; xb -= 1; zb -= 1
     # dormers on the keep roof
@@ -1310,7 +1407,7 @@ def castle():
     # great hall along the west curtain wall
     hx0, hz0, hx1, hz1 = x0 + 7, z0 + 14, x0 + 20, z1 - 9
     stone_box(hx0, y0, hz0, hx1, y0 + 7, hz1)
-    gable_roof(hx0, hz0, hx1, hz1, y0 + 8, "deepslate_tile", "z", "stone_bricks")
+    gable_roof(hx0, hz0, hx1, hz1, y0 + 8, "spruce", "z", "stone_bricks")
     door(hx1, y0, (hz0 + hz1) // 2, "west")
     for z in range(hz0 + 2, hz1 - 1, 4):
         put(hx1, y0 + 3, z, "glass_pane")
@@ -1349,31 +1446,90 @@ def castle():
     return
 
 
-def castle_stairs():
-    """Wide stone stairway up the south face of the hill to the castle gate."""
-    top = GROUND + HILL_H
-    # one block up per step going north; the top step sits flush with the gate floor (top)
-    for z in range(73, 88):
-        target = min(top, GROUND + 87 - z)
-        for x in range(146, 155):
-            for y in range(target + 1, top + 8):
-                if get(x, y, z) != "minecraft:air" and z > 72:
-                    put(x, y, z, "air")
-            for y in range(GROUND - 1, target):
-                put(x, y, z, "stone_bricks")
-            put(x, target, z, "stone_brick_stairs[facing=north]")
-            HMAP[x, z] = target
-            if x in (146, 154):
-                put(x, target + 1, z, "stone_brick_wall")
-            USED[x, z] = True
-    # lantern posts along the stairs
-    for z in range(74, 87, 4):
-        for x in (145, 155):
-            y = surface(x, z)
-            put(x, y + 1, z, "dark_oak_fence")
-            put(x, y + 2, z, "dark_oak_fence")
-            put(x, y + 3, z, "lantern")
+CASTLE_ROAD = [(192, 86), (188, 81), (176, 79), (164, 78), (155, 76), (150, 73)]
 
+
+def castle_stairs():
+    """Road winding up the south face of the castle hill (concept map): it leaves the main street, climbs
+    east to west along the hill face and ends level with the castle gate. Steps are stairs, never a jump."""
+    top = GROUND + HILL_H
+    # sample the centerline
+    pts = []
+    for (ax, az), (bx, bz) in zip(CASTLE_ROAD, CASTLE_ROAD[1:]):
+        n = int(math.hypot(bx - ax, bz - az) * 3) + 1
+        for i in range(n):
+            t = i / n
+            pts.append((ax + (bx - ax) * t, az + (bz - az) * t))
+    pts.append(CASTLE_ROAD[-1])
+    length = [0.0]
+    for (ax, az), (bx, bz) in zip(pts, pts[1:]):
+        length.append(length[-1] + math.hypot(bx - ax, bz - az))
+    total = length[-1]
+    start = surface(*CASTLE_ROAD[0])
+    flat = 4  # level landing in front of the gate
+    cells = {}
+    for (px, pz), s_ in zip(pts, length):
+        k = min(1.0, s_ / (total - flat))
+        h = int(math.floor(start + (top - start) * k + 0.5))
+        for dx in range(-3, 4):
+            for dz in range(-3, 4):
+                if dx * dx + dz * dz > 6.5:
+                    continue
+                c = (int(round(px + dx)), int(round(pz + dz)))
+                if c[1] > 72 and (c not in cells or cells[c][1] > s_):
+                    cells[c] = (h, s_)
+    height = {c: h for c, (h, _) in cells.items()}
+    # no step of more than one block between neighbouring road cells
+    for _ in range(4):
+        for (x, z), h in list(height.items()):
+            for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                o = height.get((x + dx, z + dz))
+                if o is not None and h - o > 1:
+                    height[(x, z)] = o + 1
+    for (x, z), h in height.items():
+        old = surface(x, z)
+        for y in range(h + 1, max(old, h) + 6):
+            put(x, y, z, "air")
+        for y in range(GROUND - 1, h):
+            put(x, y, z, "stone_bricks" if y >= old else get(x, y, z).replace("minecraft:", "") if get(x, y, z) != "minecraft:air" else "dirt")
+        lower = [(dx, dz) for dx, dz in DXZ.values() if height.get((x - dx, z - dz)) == h - 1]
+        if lower:
+            # walking up from the lower neighbour: a stair whose high side faces uphill
+            dx, dz = lower[0]
+            facing = [f for f, v in DXZ.items() if v == (dx, dz)][0]
+            put(x, h, z, f"stone_brick_stairs[facing={facing}]")
+        else:
+            put(x, h, z, mix(("cobblestone", 3), ("stone_bricks", 2), ("andesite", 1), ("gravel", 1)))
+        HMAP[x, z] = h
+        USED[x, z] = True
+        ROAD_MASK[x, z] = True
+    # rock faces where the road is cut into the hill, low walls where it drops away
+    for (x, z), h in height.items():
+        for dx, dz in DXZ.values():
+            n = (x + dx, z + dz)
+            if n in height or not (0 <= n[0] < SIZE and 0 <= n[1] < SIZE):
+                continue
+            ns = surface(*n)
+            if ns > h + 1:
+                for y in range(h + 1, ns + 1):
+                    put(n[0], y, n[1], mix(("stone", 3), ("andesite", 2), ("cobblestone", 1), ("mossy_cobblestone", 1)))
+            elif ns < h - 1 and n[1] > 72:
+                put(n[0], h + 1, n[1], "stone_brick_wall") if get(n[0], h + 1, n[1]) == "minecraft:air" else None
+                for y in range(ns + 1, h + 1):
+                    put(n[0], y, n[1], "stone_bricks")
+                HMAP[n] = h
+    # lanterns along the climb
+    for i in range(6, len(pts) - 6, 30):
+        px, pz = pts[i]
+        for side in (-4, 4):
+            x, z = int(round(px)), int(round(pz)) + side
+            if (x, z) in height or not (0 <= x < SIZE and 0 <= z < SIZE):
+                continue
+            y = surface(x, z)
+            if get(x, y + 1, z) == "minecraft:air":
+                put(x, y + 1, z, "spruce_fence")
+                put(x, y + 2, z, "spruce_fence")
+                put(x, y + 3, z, "lantern[hanging=false]")
 
 # ---------------------------------------------------------------- the rest
 
@@ -1572,20 +1728,24 @@ def build():
     market()
     tavern(56, 222)
     blacksmith(184, 186)
-    alchemist_tower(48, 186)
+    alchemist_house(48, 186)
     guard_tower(40, 44, "dungeon_scout")
     stone_hall(216, 46, 33, 19, "south", "class_master")
     stone_hall(240, 122, 21, 27, "west", "clan_registrar", colors=("red", "yellow"))
-    windmill(92, 62)
-    for (x, z, w, d) in ((22, 236, 13, 11), (264, 196, 13, 13), (100, 252, 15, 9), (200, 262, 15, 9), (24, 60, 13, 15)):
+    compound(206, 36, 264, 96, [(231, 96)], yard=(242, 76))
+    compound(228, 112, 268, 152, [(228, 135)])
+    mark(206, 36, 264, 96, 1)
+    mark(228, 112, 268, 152, 1)
+    for (x, z, w, d) in ((22, 236, 13, 11),):
         farm(x, z, w, d)
     n = place_houses()
     pens()
     decorate()
-    dark_theme()
+    storybook_theme()
     fix_support()
     connect_shapes()
     light_grid()
+    fix_mobs()
     return n
 
 
@@ -1615,6 +1775,28 @@ DARK = {
     "oak_leaves": "dark_oak_leaves", "cornflower": "wither_rose", "poppy": "red_tulip",
     "dandelion": "fern", "oxeye_daisy": "short_grass", "allium": "short_grass",
 }
+# Storybook look from the 2026-12-16 concept map: light stone, timber framing, brown and slate roofs,
+# red and orange banners and awnings.
+STORY = {
+    "blue_wall_banner": "red_wall_banner", "yellow_wall_banner": "orange_wall_banner",
+    "blue_carpet": "red_carpet", "blue_wool": "red_wool", "yellow_wool": "orange_wool",
+    "light_blue_wool": "white_wool", "purple_wool": "brown_wool",
+    "lime_wool": "white_wool", "green_wool": "brown_wool",
+    # mushroom stem faces change when neighbours update; terracotta stays as placed
+    "mushroom_stem": "white_terracotta",
+}
+
+
+def storybook_theme():
+    for i, st in enumerate(PALETTE):
+        name, br, props = st.partition("[")
+        base = name.replace("minecraft:", "")
+        PALETTE[i] = "minecraft:" + STORY.get(base, base) + br + props
+    _IDS.clear()
+    for i, st in enumerate(PALETTE):
+        _IDS.setdefault(st, i)
+
+
 SOUL = {"lantern": "soul_lantern", "torch": "soul_torch", "wall_torch": "soul_wall_torch", "campfire": "soul_campfire"}
 
 
@@ -1648,6 +1830,56 @@ def dark_theme():
         elif rng.random() < 0.06:
             W[x, y, z] = bid("minecraft:coarse_dirt")
 
+
+
+# ---------------------------------------------------------------- mob spots
+
+PASS = ("air", "light", "short_grass", "tall_grass", "fern", "poppy", "dandelion", "cornflower", "oxeye_daisy",
+        "allium", "azure_bluet", "blue_orchid", "tulip", "torch", "wall_banner", "wheat", "carrots", "potatoes",
+        "beetroots", "pressure_plate", "rail", "button", "lily_of_the_valley")
+WIDE = ("iron_golem", "horse", "cow", "sheep", "pig")
+
+
+def _passable(n):
+    return n in ("air", "light") or any(k in n for k in PASS[2:])
+
+
+def fix_mobs():
+    """Every mob gets a spot with room for its body (golems are 3x3 and 3 tall), or is moved/dropped."""
+    def room(kind, x, y, z):
+        r = 1 if kind in WIDE else 0
+        h = 3 if kind == "iron_golem" else 2
+        for dx in range(-r, r + 1):
+            for dz in range(-r, r + 1):
+                if not inb(x + dx, y - 1, z + dz):
+                    return False
+                for yy in range(y, y + h):
+                    if not _passable(_base(get(x + dx, yy, z + dz))):
+                        return False
+        below = _base(get(x, y - 1, z))
+        return not _passable(below) and "fence" not in below and "_wall" not in below and below != "water"
+    keep, moved, dropped = [], 0, 0
+    for m in MOBS:
+        kind = m["type"].split(":")[1]
+        x, y, z = m["pos"]
+        if room(kind, x, y, z):
+            keep.append(m)
+            continue
+        spot = None
+        for r in range(1, 7):
+            for dx in range(-r, r + 1):
+                for dz in range(-r, r + 1):
+                    for dy in (0, 1, -1, 2, -2):
+                        if spot is None and max(abs(dx), abs(dz)) == r and room(kind, x + dx, y + dy, z + dz):
+                            spot = [x + dx, y + dy, z + dz]
+        if spot:
+            m["pos"] = spot
+            keep.append(m)
+            moved += 1
+        else:
+            dropped += 1
+    MOBS[:] = keep
+    print(f"fix_mobs: moved={moved} dropped={dropped} kept={len(keep)}")
 
 # ---------------------------------------------------------------- support check
 
@@ -1736,6 +1968,14 @@ def fix_support():
             if other == "air" or other in PLANTS or other in CROPS:
                 put(x, y, z, "air"); note("lantern unsupported")
     # water must not run: every side and below needs water or something solid
+    # sand and gravel fall when the block under them is gone
+    for x, y, z in np.argwhere(np.isin(W, [i for i, n in enumerate(names) if n in ("sand", "gravel", "red_sand")])):
+        if y > 0 and not _sturdy(nm(x, y - 1, z)) and nm(x, y - 1, z) != "water":
+            put(x, y, z, "sandstone" if "sand" in names[int(W[x, y, z])] else "andesite"); note("falling block")
+    # water at the very edge of the town would run out into the world around it
+    for x, y, z in np.argwhere(W == bid("minecraft:water")):
+        if x in (0, SIZE - 1) or z in (0, SIZE - 1):
+            put(x, y, z, "stone_bricks"); note("edge water sealed")
     leaks = 0
     for x, y, z in np.argwhere(W == bid("minecraft:water")):
         for dx, dy, dz in ((1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1), (0, -1, 0)):

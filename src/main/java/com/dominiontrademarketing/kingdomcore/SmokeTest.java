@@ -146,6 +146,26 @@ public final class SmokeTest {
         }
         KingdomCore.LOGGER.info("{}town check: {}", RESULT_PREFIX, full);
         check(failures, "every town block placed and supported", full.startsWith("OK"));
+        // the real in-game build on real terrain: clear, blend the land around it, place, spawn, sweep
+        String real;
+        try {
+            var lvl = server.overworld();
+            var m = com.dominiontrademarketing.kingdomcore.town.TownBuilder.loadMeta(server);
+            int cx = 300_000, cz = 300_000;
+            int gy = com.dominiontrademarketing.kingdomcore.town.TownBuilder.groundFor(lvl, m, cx, cz);
+            var o = new net.minecraft.core.BlockPos(cx - m.sizeX() / 2, gy - m.groundY(), cz - m.sizeZ() / 2);
+            com.dominiontrademarketing.kingdomcore.town.TownBuilder.buildNow(lvl, m, o);
+            String placed = com.dominiontrademarketing.kingdomcore.town.TownCheck.check(server, o, false);
+            String edges = com.dominiontrademarketing.kingdomcore.town.TownCheck.edges(lvl, m, o);
+            int items = com.dominiontrademarketing.kingdomcore.town.TownBuilder.itemsAround(lvl, m, o);
+            real = (placed.startsWith("OK") && edges.startsWith("OK") && items == 0 ? "OK" : "FAIL")
+                    + " ground=" + gy + " town=[" + placed + "] edges=[" + edges + "] droppedItems=" + items;
+        } catch (RuntimeException e) {
+            KingdomCore.LOGGER.error("Real-terrain town build threw", e);
+            real = "FAIL " + e;
+        }
+        KingdomCore.LOGGER.info("{}town on real terrain: {}", RESULT_PREFIX, real);
+        check(failures, "town built on real terrain fits in", real.startsWith("OK"));
 
         String land;
         try {
@@ -192,9 +212,9 @@ public final class SmokeTest {
                 }
             }
         }
-        boolean ok = blocks > 12_000 && seen.getOrDefault("deepslate_bricks", 0) > 300 && seen.containsKey("dark_oak_stairs");
+        boolean ok = blocks > 12_000 && seen.getOrDefault("stone_bricks", 0) > 300 && seen.containsKey("spruce_stairs");
         return (ok ? "OK" : "FAIL") + " tiles=" + meta.tiles().size() + " npcs=" + meta.npcs().keySet() + " gateBlocks=" + blocks
-                + " deepslate_bricks=" + seen.getOrDefault("deepslate_bricks", 0) + " kinds=" + seen.size();
+                + " stone_bricks=" + seen.getOrDefault("stone_bricks", 0) + " kinds=" + seen.size();
     }
 
     /**
