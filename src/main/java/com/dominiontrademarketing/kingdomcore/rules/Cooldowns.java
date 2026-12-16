@@ -1,0 +1,42 @@
+package com.dominiontrademarketing.kingdomcore.rules;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Tracks when each ability is ready again, by game tick. No Minecraft code, so it can be unit tested.
+ */
+public final class Cooldowns {
+    private final Map<String, Long> readyAt = new HashMap<>();
+
+    /** Ticks left before {@code key} can be used, or 0 if it is ready. */
+    public long remaining(String key, long now) {
+        Long ready = readyAt.get(key);
+        return ready == null ? 0 : Math.max(0, ready - now);
+    }
+
+    public boolean isReady(String key, long now) {
+        return remaining(key, now) == 0;
+    }
+
+    /**
+     * Uses {@code key} if it is ready and starts its cooldown.
+     * @return true if it was used, false if it is still cooling down
+     */
+    public boolean tryUse(String key, long now, long cooldownTicks) {
+        if (!isReady(key, now)) {
+            return false;
+        }
+        readyAt.put(key, now + cooldownTicks);
+        return true;
+    }
+
+    public void clear() {
+        readyAt.clear();
+    }
+
+    /** Whole seconds left, rounded up, for messages. */
+    public static long ticksToSeconds(long ticks) {
+        return (ticks + 19) / 20;
+    }
+}

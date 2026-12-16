@@ -1,0 +1,9 @@
+{
+  "key.categories.kingdom_core": "Kingdom Core",
+  "key.kingdom_core.ability_1": "Ability 1",
+  "key.kingdom_core.ability_2": "Ability 2",
+  "key.kingdom_core.ability_3": "Ability 3",
+  "key.kingdom_core.ability_4": "Ability 4",
+  "key.kingdom_core.companion": "Call / dismiss companion",
+  "entity.kingdom_core.companion": "Companion"
+}
