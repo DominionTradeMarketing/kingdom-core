@@ -328,10 +328,10 @@ def roof_flat(g, x0, z0, x1, z1, y):
 
 # ------------------------------------------------------------------ module templates
 
-def tower(g, cx, cz, r, y0, h, style, door_side=None):
+def tower(g, cx, cz, r, y0, h, style, door_side=None, beam="BEAM"):
     """Square tower centered on cx cz, half-width r."""
     x0, z0, x1, z1 = cx - r, cz - r, cx + r, cz + r
-    walls(g, x0, z0, x1, z1, y0, h, windows=True)
+    walls(g, x0, z0, x1, z1, y0, h, beam=beam, windows=True)
     floor(g, x0 + 1, z0 + 1, x1 - 1, z1 - 1, y0, "FLOOR")
     for y in range(y0 + 1, y0 + h):
         g.put(x0 + 1, y, z0 + 1, "LADDER[facing=south]")
@@ -526,6 +526,145 @@ def int_keep(g, x0, z0, x1, z1, lvl):
     g.npcs["steward"] = [cx + 2, 1, cz + 2]
 
 
+def battlement(g, x0, z0, x1, z1, y, role="WALL"):
+    """A walk on top of walls x0..x1, z0..z1 at y, with crenels one up on every other block."""
+    band(g, x0, z0, x1, z1, y, "TRIM")
+    for x in range(x0, x1 + 1):
+        for z in (z0, z1):
+            if (x - x0) % 2 == 0:
+                g.put(x, y + 1, z, role)
+    for z in range(z0, z1 + 1):
+        for x in (x0, x1):
+            if (z - z0) % 2 == 0:
+                g.put(x, y + 1, z, role)
+
+
+def keep_shape():
+    """The Keep, after the person's Gemini concept (kingdoms/concept/06-keep-levels.png):
+    I Frontier Outpost (palisade, timber hall, wooden watchtower), II Fortified Keep (stone curtain wall,
+    four corner towers, square keep), III Grand Citadel (taller walls, roofed corner towers, tall keep)."""
+    def make(style, lvl):
+        g = Grid(16, 64, 16)
+        ground(g, 0, 0, 15, 15, "GRASS")
+        for x in range(2, 14):
+            for z in range(2, 14):
+                g.put(x, 0, z, "PATH")
+        for z in range(9, 16):
+            g.put(7, 0, z, "PATH")
+            g.put(6, 0, z, "PATH")
+            g.put(8, 0, z, "PATH")
+        clear_above(g, 0, 0, 15, 15, 1, 8)
+        hx, hz = 7, 6
+        if lvl == 1:
+            # palisade ring with a gate to the south
+            for x in range(1, 15):
+                for z in range(1, 15):
+                    if x in (1, 14) or z in (1, 14):
+                        if z == 14 and 6 <= x <= 8:
+                            continue
+                        for y in range(1, 4):
+                            g.put(x, y, z, "PALISADE")
+                        if (x + z) % 2 == 0:
+                            g.put(x, 4, z, "SPIKE")
+            # timber hall
+            x0, z0, x1, z1 = 4, 3, 10, 8
+            floor(g, x0, z0, x1, z1, 0, "FOUNDATION")
+            floor(g, x0 + 1, z0 + 1, x1 - 1, z1 - 1, 0, "FLOOR")
+            walls(g, x0, z0, x1, z1, 1, 4, wall="WALL2", beam="BEAM", door_at=7)
+            band(g, x0, z0, x1, z1, 5, "BEAM")
+            roof(g, style, x0, z0, x1, z1, 6)
+            lights_inside(g, x0, z0, x1, z1, 3)
+            # wooden watchtower in the south-east corner
+            for (x, z) in ((11, 11), (13, 11), (11, 13), (13, 13)):
+                for y in range(1, 7):
+                    g.put(x, y, z, "PALISADE")
+            for y in range(1, 7):
+                g.put(12, y, 11, "PALISADE")
+                g.put(12, y, 10, "LADDER[facing=north]")
+            floor(g, 11, 11, 13, 13, 7, "FLOOR")
+            for x in range(11, 14):
+                for z in range(11, 14):
+                    if (x in (11, 13) or z in (11, 13)) and not (x == 12 and z == 11):
+                        g.put(x, 8, z, "FENCE")
+            g.put(13, 9, 13, "FENCE")
+            g.put(13, 10, 13, "ACCENT")
+            g.put(12, 8, 12, "LIGHT")
+            g.put(4, 1, 11, "minecraft:campfire[lit=true,signal_fire=false]")
+            g.put(10, 1, 11, "minecraft:barrel[facing=up]")
+            g.put(9, 1, 11, "minecraft:barrel[facing=up]")
+        else:
+            wall_h = 4 if lvl == 2 else 6
+            # stone curtain wall with crenels and a portcullis gate
+            for x in range(1, 15):
+                for z in range(1, 15):
+                    if x in (1, 14) or z in (1, 14):
+                        for y in range(1, wall_h + 1):
+                            g.put(x, y, z, "WALL" if y < wall_h else "TRIM")
+            battlement(g, 1, 1, 14, 14, wall_h, "WALL")
+            for x in range(6, 9):
+                for y in range(1, 4):
+                    g.put(x, y, 14, "AIR")
+                g.put(x, 3, 14, "BARS")
+            g.put(5, 3, 15, "LIGHT_WALL")
+            g.put(9, 3, 15, "LIGHT_WALL")
+            # corner towers: crenellated at II, roofed at III
+            tower_h = wall_h + 3 if lvl == 2 else wall_h + 5
+            for (cx, cz) in ((2, 2), (13, 2), (2, 13), (13, 13)):
+                if lvl == 2:
+                    walls(g, cx - 1, cz - 1, cx + 1, cz + 1, 1, tower_h, beam="TRIM", windows=False)
+                    battlement(g, cx - 1, cz - 1, cx + 1, cz + 1, tower_h + 1, "WALL")
+                    g.put(cx, tower_h + 1, cz, "FLOOR")
+                else:
+                    tower(g, cx, cz, 1, 1, tower_h, style, beam="TRIM")
+                    g.put(cx, tower_h - 1, cz + 2 if cz < 8 else cz - 2, "BANNER_WALL[facing=south]" if cz < 8 else "BANNER_WALL[facing=north]")
+            # the keep itself
+            x0, z0, x1, z1 = 5, 4, 9, 8
+            floor(g, x0 - 1, z0 - 1, x1 + 1, z1 + 1, 0, "FOUNDATION")
+            floor(g, x0 + 1, z0 + 1, x1 - 1, z1 - 1, 0, "FLOOR")
+            storeys = 2 if lvl == 2 else 4
+            y = 1
+            for st in range(storeys):
+                h = 5 if st == 0 else 4
+                walls(g, x0, z0, x1, z1, y, h, wall="WALL" if st % 2 == 0 else "WALL2", door_at=7 if st == 0 else None)
+                if st > 0:
+                    floor(g, x0 + 1, z0 + 1, x1 - 1, z1 - 1, y - 1, "FLOOR")
+                    g.put(x1 - 1, y - 1, z0 + 1, "AIR")
+                    for yy in range(y - 4, y):
+                        g.put(x1 - 1, yy, z0 + 1, "LADDER[facing=south]")
+                lights_inside(g, x0, z0, x1, z1, y + h - 2)
+                y += h
+            if lvl == 2:
+                floor(g, x0, z0, x1, z1, y, "TRIM")
+                battlement(g, x0, z0, x1, z1, y, "WALL")
+                g.put(7, y + 1, 6, "FENCE")
+                g.put(7, y + 2, 6, "ACCENT")
+            else:
+                band(g, x0, z0, x1, z1, y, "TRIM")
+                roof(g, style, x0, z0, x1, z1, y + 1)
+                g.put(x0 + 1, y - 2, z1 + 1, "BANNER_WALL[facing=south]")
+                g.put(x1 - 1, y - 2, z1 + 1, "BANNER_WALL[facing=south]")
+                for (mx, mz) in ((0, 0), (15, 0), (0, 15), (15, 15)):
+                    g.put(mx, 1, mz, "FENCE")
+                    g.put(mx, 2, mz, "MAGIC")
+            # courtyard: a well and lanterns
+            g.put(11, 1, 6, "FENCE")
+            g.put(11, 2, 6, "LIGHT")
+            g.put(3, 1, 6, "FENCE")
+            g.put(3, 2, 6, "LIGHT")
+            g.put(11, 1, 10, "minecraft:barrel[facing=up]")
+            g.put(3, 1, 10, "minecraft:smithing_table" if lvl >= 3 else "minecraft:crafting_table")
+        # the Heart and the Steward
+        g.put(hx, 1, hz, "HEART")
+        for (dx, dz) in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+            g.put(hx + dx, 1, hz + dz, "CARPET")
+        g.put(hx, 4, hz, "MAGIC")
+        g.marks["heart"] = [hx, 1, hz]
+        g.npcs["steward"] = [8, 1, 7] if lvl > 1 else [9, 1, 7]
+        g.npcs["worker"] = [6, 1, 7]
+        return g
+    return same_for_styles(make)
+
+
 def building_set():
     mods = {}
 
@@ -533,7 +672,7 @@ def building_set():
         mods[mid] = kw
 
     add("keep", name="Keep", snap="cell", cells=(1, 1), tier=0, kind="core",
-        shape=building("keep", interior=int_keep, storeys=(1, 2, 3), body=(11, 11), tower_at_level=2),
+        shape=keep_shape(),
         names=["Keep", "Dread Spire", "Heartwood Hall", "Mountain Hold", "Spire of Stars"],
         about="Holds the Kingdom Heart. Grows by itself as the kingdom's tier rises.")
     add("barracks", name="Barracks", snap="cell", cells=(1, 1), tier=0,

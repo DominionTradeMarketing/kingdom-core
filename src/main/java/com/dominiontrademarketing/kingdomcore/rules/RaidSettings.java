@@ -11,13 +11,18 @@ import com.google.gson.JsonObject;
 /** Monster raids on clan kingdoms, from data/kingdom_core/kingdom_settings/raids.json. All Draft numbers. */
 public record RaidSettings(double perWeek, int minOnline, int minTier, int warningSeconds, int timeLimitMinutes,
                            int waveGapSeconds, double heartReach, double lossShare, float guardDamage, double guardRange,
-                           int guardIntervalTicks, long[] winCoins, int[] waves, double scalePerTier, Map<String, Raiders> raiders) {
+                           int guardIntervalTicks, long[] winCoins, int[] waves, double scalePerTier, Map<String, Raiders> raiders,
+                           Map<String, String> guardians, double guardianHealth, int maxGuardians) {
 
-    /** The raiders a theme's kingdom draws: one wave's mobs, a captain for the last wave, and loot on a win. */
-    public record Raiders(String theme, String name, Map<String, Integer> wave, String captain, Map<String, Integer> loot) {}
+    /**
+     * The raiders a theme's kingdom draws: one wave's mobs, a captain for the last wave, and loot on a win.
+     * The captain can get its own name, weapon and a health multiplier.
+     */
+    public record Raiders(String theme, String name, Map<String, Integer> wave, String captain, Map<String, Integer> loot,
+                          String captainName, String captainHand, double captainHealth) {}
 
     public static final RaidSettings DEFAULTS = new RaidSettings(2, 2, 1, 120, 10, 15, 3, 0.1, 4, 32, 30,
-            new long[] {0, 150, 250, 400, 600, 800}, new int[] {0, 2, 2, 3, 3, 4}, 0.5, Map.of());
+            new long[] {0, 150, 250, 400, 600, 800}, new int[] {0, 2, 2, 3, 3, 4}, 0.5, Map.of(), Map.of(), 100, 4);
 
     public static RaidSettings fromJson(String id, JsonObject json) {
         RaidSettings d = DEFAULTS;
@@ -26,9 +31,14 @@ public record RaidSettings(double perWeek, int minOnline, int minTier, int warni
             for (Map.Entry<String, JsonElement> e : json.getAsJsonObject("raiders").entrySet()) {
                 JsonObject o = e.getValue().getAsJsonObject();
                 raiders.put(e.getKey(), new Raiders(e.getKey(), o.has("name") ? o.get("name").getAsString() : e.getKey(),
-                        counts(o, "wave"), o.has("captain") ? o.get("captain").getAsString() : "", counts(o, "loot")));
+                        counts(o, "wave"), o.has("captain") ? o.get("captain").getAsString() : "", counts(o, "loot"),
+                        o.has("captain_name") ? o.get("captain_name").getAsString() : "",
+                        o.has("captain_hand") ? o.get("captain_hand").getAsString() : "",
+                        o.has("captain_health") ? Math.max(1, o.get("captain_health").getAsDouble()) : 1));
             }
         }
+        Map<String, String> guardians = new LinkedHashMap<>();
+        if (json.has("guardians")) for (Map.Entry<String, JsonElement> e : json.getAsJsonObject("guardians").entrySet()) guardians.put(e.getKey(), e.getValue().getAsString());
         return new RaidSettings(
                 num(json, "per_week", d.perWeek()), (int) num(json, "min_online", d.minOnline()), (int) num(json, "min_tier", d.minTier()),
                 (int) num(json, "warning_seconds", d.warningSeconds()), (int) num(json, "time_limit_minutes", d.timeLimitMinutes()),
@@ -37,7 +47,9 @@ public record RaidSettings(double perWeek, int minOnline, int minTier, int warni
                 num(json, "guard_range", d.guardRange()), (int) num(json, "guard_interval_ticks", d.guardIntervalTicks()),
                 json.has("win_coins") ? longs(json.getAsJsonArray("win_coins")) : d.winCoins(),
                 json.has("waves") ? ints(json.getAsJsonArray("waves")) : d.waves(),
-                num(json, "scale_per_tier", d.scalePerTier()), Collections.unmodifiableMap(raiders));
+                num(json, "scale_per_tier", d.scalePerTier()), Collections.unmodifiableMap(raiders),
+                Collections.unmodifiableMap(guardians), num(json, "guardian_health", d.guardianHealth()),
+                (int) num(json, "max_guardians", d.maxGuardians()));
     }
 
     private static double num(JsonObject o, String k, double fallback) {
@@ -63,6 +75,15 @@ public record RaidSettings(double perWeek, int minOnline, int minTier, int warni
         int[] out = new int[a.size()];
         for (int i = 0; i < out.length; i++) out[i] = a.get(i).getAsInt();
         return out;
+    }
+
+    /** A Statue's guardian health: more at higher Statue levels (+50% a level). */
+    public double guardianHealth(int statueLevel) {
+        return guardianHealth * (1 + 0.5 * Math.max(0, statueLevel - 1));
+    }
+
+    public String guardianName(String theme) {
+        return guardians.getOrDefault(theme, "Guardian");
     }
 
     public long winCoins(int tier) {

@@ -29,6 +29,13 @@ public final class ModEntities {
                     .clientTrackingRange(10)
                     .build("npc"));
 
+    /** Kingdom Statues woken as guardians during raids. */
+    public static final DeferredHolder<EntityType<?>, EntityType<com.dominiontrademarketing.kingdomcore.kingdom.KingdomGuardian>> GUARDIAN = ENTITY_TYPES.register("guardian",
+            () -> EntityType.Builder.<com.dominiontrademarketing.kingdomcore.kingdom.KingdomGuardian>of(com.dominiontrademarketing.kingdomcore.kingdom.KingdomGuardian::new, MobCategory.MISC)
+                    .sized(1.4f, 2.7f)
+                    .clientTrackingRange(10)
+                    .build("guardian"));
+
     private ModEntities() {}
 
     public static void register(IEventBus modBus) {
@@ -39,5 +46,6 @@ public final class ModEntities {
     private static void onAttributes(EntityAttributeCreationEvent event) {
         event.put(COMPANION.get(), CompanionEntity.createAttributes().build());
         event.put(NPC.get(), NpcEntity.createAttributes().build());
+        event.put(GUARDIAN.get(), net.minecraft.world.entity.animal.IronGolem.createAttributes().build());
     }
 }

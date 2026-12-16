@@ -40,6 +40,8 @@ public final class PlayerRecord {
     public final Map<String, Long> questReadyAt = new LinkedHashMap<>();
     /** True once the welcome guide has been shown. */
     public boolean guideSeen = false;
+    /** True once the town's map waypoints were sent to this player. */
+    public boolean mapShared = false;
     /** Where to send the player back to after a dungeon. Kept until they are home, so a disconnect or restart still returns them. */
     @Nullable
     public ReturnPoint returnPoint;
@@ -109,6 +111,7 @@ public final class PlayerRecord {
         t.put("completedQuests", strings(completedQuests));
         if (returnPoint != null) t.put("return", returnPoint.save());
         t.putBoolean("guideSeen", guideSeen);
+        t.putBoolean("mapShared", mapShared);
         CompoundTag ready = new CompoundTag();
         questReadyAt.forEach(ready::putLong);
         t.put("questReadyAt", ready);
@@ -141,6 +144,7 @@ public final class PlayerRecord {
         readStrings(t.getList("completedQuests", Tag.TAG_STRING), r.completedQuests);
         if (t.contains("return", Tag.TAG_COMPOUND)) r.returnPoint = ReturnPoint.load(t.getCompound("return"));
         r.guideSeen = t.getBoolean("guideSeen");
+        r.mapShared = t.getBoolean("mapShared");
         CompoundTag ready = t.getCompound("questReadyAt");
         for (String id : ready.getAllKeys()) r.questReadyAt.put(id, ready.getLong(id));
         return r;
