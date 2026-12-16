@@ -331,6 +331,10 @@ public final class QuestManager {
                 e.setValue(progress.counts());
                 data.setDirty();
                 player.displayClientMessage(questSummary(quest, progress, player), true);
+                // A short chime on progress, a brighter one when the quest is ready to hand in.
+                boolean ready = canTurnIn(player, quest, progress);
+                player.playNotifySound(ready ? net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP : net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP,
+                        net.minecraft.sounds.SoundSource.PLAYERS, ready ? 0.6f : 0.4f, ready ? 1.4f : 1.1f);
             }
         }
     }
