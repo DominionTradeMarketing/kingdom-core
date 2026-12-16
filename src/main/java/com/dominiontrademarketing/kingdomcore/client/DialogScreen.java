@@ -6,6 +6,8 @@ import java.util.List;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
+import com.dominiontrademarketing.kingdomcore.rules.DialogLayout;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -17,7 +19,7 @@ import net.minecraft.world.item.ItemStack;
 
 /** Client only: an NPC talking to the player, or the welcome guide. Buttons run /kingdom commands on the server. */
 public class DialogScreen extends Screen {
-    private static final int BUTTON_H = 20;
+    private static final int BUTTON_H = DialogLayout.BUTTON_H;
     private final JsonObject data;
     private final ItemStack icon;
     private final List<FormattedCharSequence> text = new ArrayList<>();
@@ -25,6 +27,8 @@ public class DialogScreen extends Screen {
     private int top;
     private int panelW;
     private int panelH;
+    private int scroll;
+    private int maxScroll;
 
     public DialogScreen(JsonObject data) {
         super(Component.literal(ClientState.str(data, "title")));
@@ -34,31 +38,54 @@ public class DialogScreen extends Screen {
 
     @Override
     protected void init() {
-        panelW = Math.min(320, width - 20);
+        List<JsonObject> buttons = new ArrayList<>();
+        for (JsonElement e : data.getAsJsonArray("buttons")) buttons.add(e.getAsJsonObject());
+        // wrap the text to the one-column width first; a two-column panel is wider, so it still fits
+        wrap(Math.min(320, width - 20));
+        DialogLayout.Fit fit = DialogLayout.fit(width, height, text.size(), buttons.size());
+        if (fit.columns() > 1) wrap(fit.panelW());
+        fit = DialogLayout.fit(width, height, text.size(), buttons.size());
+        panelW = fit.panelW();
+        panelH = fit.panelH();
+        left = fit.left();
+        top = fit.top();
+        scroll = Math.max(0, Math.min(scroll, fit.rows() - fit.visibleRows()));
+        maxScroll = fit.rows() - fit.visibleRows();
+        int by = fit.buttonsTop(text.size());
+        for (int i = 0; i < buttons.size(); i++) {
+            int row = i / fit.columns() - scroll, col = i % fit.columns();
+            if (row < 0 || row >= fit.visibleRows()) continue;
+            JsonObject b = buttons.get(i);
+            String command = ClientState.str(b, "command");
+            Button.Builder builder = Button.builder(Component.literal(ClientState.str(b, "label")), btn -> run(command))
+                    .bounds(left + 20 + col * (fit.buttonW() + DialogLayout.GAP), by + row * (BUTTON_H + DialogLayout.GAP), fit.buttonW(), BUTTON_H);
+            String hint = ClientState.str(b, "hint");
+            if (!hint.isEmpty()) builder.tooltip(Tooltip.create(Component.literal(hint)));
+            addRenderableWidget(builder.build());
+        }
+    }
+
+    private void wrap(int w) {
         text.clear();
         for (JsonElement e : data.getAsJsonArray("lines")) {
             String line = e.getAsString();
             if (line.isEmpty()) {
                 text.add(FormattedCharSequence.EMPTY);
             } else {
-                text.addAll(font.split(Component.literal(line), panelW - 20));
+                text.addAll(font.split(Component.literal(line), w - 20));
             }
         }
-        List<JsonObject> buttons = new ArrayList<>();
-        for (JsonElement e : data.getAsJsonArray("buttons")) buttons.add(e.getAsJsonObject());
-        panelH = 34 + text.size() * 10 + 6 + buttons.size() * (BUTTON_H + 4) + 6;
-        left = (width - panelW) / 2;
-        top = Math.max(6, (height - panelH) / 2);
-        int by = top + 34 + text.size() * 10 + 6;
-        for (JsonObject b : buttons) {
-            String command = ClientState.str(b, "command");
-            Button.Builder builder = Button.builder(Component.literal(ClientState.str(b, "label")), btn -> run(command))
-                    .bounds(left + 20, by, panelW - 40, BUTTON_H);
-            String hint = ClientState.str(b, "hint");
-            if (!hint.isEmpty()) builder.tooltip(Tooltip.create(Component.literal(hint)));
-            addRenderableWidget(builder.build());
-            by += BUTTON_H + 4;
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (maxScroll <= 0) return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        int next = Math.max(0, Math.min(maxScroll, scroll - (int) Math.signum(scrollY)));
+        if (next != scroll) {
+            scroll = next;
+            rebuildWidgets();
         }
+        return true;
     }
 
     private void run(String command) {
@@ -83,6 +110,10 @@ public class DialogScreen extends Screen {
         for (FormattedCharSequence line : text) {
             g.drawString(font, line, left + 10, y, 0xFFE8E8E8, true);
             y += 10;
+        }
+        if (maxScroll > 0) {
+            String more = (scroll > 0 ? "\u25B2 " : "") + "scroll for more" + (scroll < maxScroll ? " \u25BC" : "");
+            g.drawString(font, more, left + panelW - 10 - font.width(more), top + 13, 0xFFB0B0B0, true);
         }
     }
 
