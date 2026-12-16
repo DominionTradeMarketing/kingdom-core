@@ -1,0 +1,19 @@
+{
+  "_comment": "World enemy page. Text is Draft. Drops follow the loot table.",
+  "category": "enemy",
+  "name": "Carrion Ghoul",
+  "entity": "kingdom_core:carrion_ghoul",
+  "icon": "kingdom_core:carrion_ghoul_spawn_egg",
+  "order": 109,
+  "tier": 2,
+  "where": "Plains, savannas and hills, at night. Tier 2: from about 500 blocks out from town.",
+  "description": "A fast, thin ghoul that hunts in packs. Its claws make you hungry.",
+  "tips": [
+    "Bring food.",
+    "Fight with your back to a wall so the pack can't surround you."
+  ],
+  "drops": [
+    "Rotten flesh",
+    "Bones"
+  ]
+}

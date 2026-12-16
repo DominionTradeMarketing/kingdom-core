@@ -1,0 +1,21 @@
+{
+  "_comment": "World enemy page. Text is Draft. Drops follow the loot table.",
+  "category": "enemy",
+  "name": "Bog Crone",
+  "entity": "kingdom_core:bog_crone",
+  "icon": "kingdom_core:crone_brew",
+  "order": 108,
+  "tier": 2,
+  "where": "Swamps. Tier 2: from about 500 blocks out from town.",
+  "description": "A swamp witch who throws poison and slowness potions and drinks healing when she's hurt.",
+  "tips": [
+    "Rush her: she's weak up close.",
+    "Hit her while she drinks, or she heals right back.",
+    "Milk clears her poison."
+  ],
+  "drops": [
+    "Crone's Brew",
+    "Glass bottles",
+    "Redstone"
+  ]
+}

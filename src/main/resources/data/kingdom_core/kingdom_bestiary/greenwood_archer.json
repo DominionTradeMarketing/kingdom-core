@@ -1,0 +1,20 @@
+{
+  "_comment": "World enemy page. Text is Draft. Drops follow the loot table.",
+  "category": "enemy",
+  "name": "Greenwood Elf Archer",
+  "entity": "kingdom_core:greenwood_archer",
+  "icon": "kingdom_core:elven_fletching",
+  "order": 112,
+  "tier": 2,
+  "where": "Forests (elf groves). Tier 2: from about 500 blocks out from town.",
+  "description": "A blond elf in a green hood with a longbow. Leaves you alone until you chop trees in its grove or hit an elf; then patrols of three shoot you while backing away.",
+  "tips": [
+    "Don't chop trees near elves unless you want a fight.",
+    "Close the gap fast: it backs away to shoot.",
+    "A shield blocks its arrows."
+  ],
+  "drops": [
+    "Elven Fletching",
+    "Arrows"
+  ]
+}

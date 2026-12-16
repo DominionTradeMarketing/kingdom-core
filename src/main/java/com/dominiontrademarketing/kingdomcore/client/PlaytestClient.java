@@ -143,6 +143,17 @@ public final class PlaytestClient {
                 {"key.kingdom_core.guide", "DialogScreen", "guide"}}) {
             keyScreen(s, k[0], k[1], k[2]);
         }
+        // the bestiary's other tabs: rare bosses and world enemies
+        press(s, "key.kingdom_core.open_bestiary");
+        waitFor(s, "the bestiary", () -> screenName().equals("BestiaryScreen"), 60);
+        for (String[] t : new String[][] {{"Rare bosses", "bestiary-rare"}, {"Enemies", "bestiary-enemies"}}) {
+            click(s, t[0] + " tab", l -> l.equals(t[0]));
+            waitTicks(s, 10);
+            check(s, () -> Minecraft.getInstance().screen instanceof BestiaryScreen b && b.entryCount() > 0 ? null : "the " + t[0] + " tab is empty");
+            layout(s, t[1]);
+            shot(s, t[1]);
+        }
+        close(s);
         run(s, () -> chatMark = CHAT.size());
         press(s, "key.kingdom_core.open_kingdom_book");
         waitTicks(s, 30);
@@ -416,6 +427,14 @@ public final class PlaytestClient {
             List<String> missing = new ArrayList<>(ids);
             missing.removeAll(seen.keySet());
             note("enemies on screen: " + seen.size() + "/" + ids.size());
+            // enemies carry their own weapons, not vanilla stand-ins
+            for (Entity e : Minecraft.getInstance().level.entitiesForRendering()) {
+                String id = BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath();
+                if (!(e instanceof net.minecraft.world.entity.LivingEntity l)) continue;
+                String held = BuiltInRegistries.ITEM.getKey(l.getMainHandItem().getItem()).getPath();
+                if (id.equals("duskblade") && !held.equals("duskblade_dagger")) problem("the Duskblade holds " + held + ", not its daggers");
+                if (id.equals("greenwood_warden") && !held.equals("warden_glaive")) problem("the Greenwood Warden holds " + held + ", not its glaive");
+            }
             return missing.isEmpty() ? null : "these enemies never showed up: " + missing + " (chat: " + chatSince() + ")";
         });
         cmd(s, "kill @e[tag=pt_enemy]");

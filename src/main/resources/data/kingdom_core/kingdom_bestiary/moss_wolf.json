@@ -1,0 +1,19 @@
+{
+  "_comment": "World enemy page. Text is Draft. Drops follow the loot table.",
+  "category": "enemy",
+  "name": "Moss Wolf",
+  "entity": "kingdom_core:moss_wolf",
+  "icon": "kingdom_core:wolf_pelt",
+  "order": 115,
+  "tier": 2,
+  "where": "Forests. Tier 2: from about 500 blocks out from town.",
+  "description": "A grey wolf grown over with moss. Hunts in packs; hurt one and the whole pack comes for you.",
+  "tips": [
+    "Count the pack before you swing.",
+    "A shield and a sword with sweeping edge are your friends."
+  ],
+  "drops": [
+    "Wolf Pelt",
+    "Moss"
+  ]
+}

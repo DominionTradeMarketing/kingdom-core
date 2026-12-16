@@ -1,0 +1,20 @@
+{
+  "_comment": "World enemy page. Text is Draft. Drops follow the loot table.",
+  "category": "enemy",
+  "name": "Tunnel Goblin",
+  "entity": "kingdom_core:tunnel_goblin",
+  "icon": "kingdom_core:goblin_trinket",
+  "order": 106,
+  "tier": 1,
+  "where": "Caves below Y 40, in the dark. Tier 1: from about 200 blocks out from town.",
+  "description": "A small goblin with a miner's lamp. Quick, grabs coins and scurries off into the tunnels.",
+  "tips": [
+    "Kill it to get your coins back.",
+    "Light up the cave: it only comes out in the dark."
+  ],
+  "drops": [
+    "Goblin Trinket (50% chance)",
+    "Raw iron",
+    "Torches"
+  ]
+}

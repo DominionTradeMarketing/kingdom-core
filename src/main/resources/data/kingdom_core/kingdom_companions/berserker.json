@@ -1,0 +1,11 @@
+{
+  "_comment": "Leaps at the nearest monster in the fight (amount = damage, 40% splash).",
+  "name": "Berserker",
+  "ability": "burst",
+  "amount": 12,
+  "interval_seconds": 5,
+  "radius": 10,
+  "recall_seconds": 60,
+  "max_health": 36,
+  "skin": "minecraft:textures/entity/player/wide/makena.png"
+}

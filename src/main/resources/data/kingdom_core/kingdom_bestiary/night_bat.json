@@ -1,0 +1,18 @@
+{
+  "_comment": "World enemy page. Text is Draft. Drops follow the loot table.",
+  "category": "enemy",
+  "name": "Night Bat",
+  "entity": "kingdom_core:night_bat",
+  "icon": "kingdom_core:night_bat_spawn_egg",
+  "order": 102,
+  "tier": 1,
+  "where": "Anywhere at night. Tier 1: from about 200 blocks out from town.",
+  "description": "Small red-eyed bats that come in swarms. Weak alone, annoying together.",
+  "tips": [
+    "Sweep attacks hit several at once.",
+    "Stand still against a wall so they come to you."
+  ],
+  "drops": [
+    "Leather"
+  ]
+}

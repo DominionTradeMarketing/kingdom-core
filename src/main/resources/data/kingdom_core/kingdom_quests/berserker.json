@@ -1,0 +1,24 @@
+{
+  "name": "Thaw of the Berserker",
+  "giver": "tavern",
+  "requires_boss": "snow_queen",
+  "description": "A berserker frozen in the Snow Queen's ice woke when she fell. He wants a fight worth having: frost trolls, and arctic fur for a new cloak.",
+  "objectives": [
+    {
+      "type": "kill",
+      "target": "kingdom_core:frost_troll",
+      "count": 3,
+      "text": "Frost Trolls beaten"
+    },
+    {
+      "type": "deliver",
+      "target": "twilightforest:arctic_fur",
+      "count": 4,
+      "text": "Arctic Fur"
+    }
+  ],
+  "rewards": {
+    "companion": "berserker",
+    "coins": 150
+  }
+}

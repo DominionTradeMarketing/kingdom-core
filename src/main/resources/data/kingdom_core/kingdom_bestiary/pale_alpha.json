@@ -1,0 +1,22 @@
+{
+  "_comment": "Rare boss page. Text is Draft. Drops follow the loot table and RareBosses.",
+  "category": "rare",
+  "name": "The Pale Alpha",
+  "entity": "kingdom_core:pale_alpha",
+  "icon": "kingdom_core:moonhide_hood",
+  "order": 53,
+  "where": "Anywhere, at night. Gone at dawn. Comes about every 3 hours; a server message hints at the direction.",
+  "description": "A huge white werewolf. Hunts the strongest hunter nearby, howls to call werewolves to its side, leaps, and its bite makes you bleed.",
+  "tips": [
+    "It goes for whoever has killed the most monsters: protect them.",
+    "Kill the werewolves it calls, or you'll be swarmed.",
+    "Its bite can pass on the werewolf curse."
+  ],
+  "drops": [
+    "Moonhide Hood (secret item, for everyone who helped)",
+    "Wolf Pelt",
+    "Moonfang",
+    "Shaleguard Maul (10% chance)",
+    "150 coins for everyone who helped"
+  ]
+}

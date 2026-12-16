@@ -1,0 +1,19 @@
+{
+  "_comment": "World enemy page. Text is Draft. Drops follow the loot table.",
+  "category": "enemy",
+  "name": "Bone Caller",
+  "entity": "kingdom_core:bone_caller",
+  "icon": "kingdom_core:necrotic_bone",
+  "order": 127,
+  "tier": 4,
+  "where": "Anywhere in the open at night. Tier 4: from about 1,700 blocks out from town.",
+  "description": "A necromancer who keeps its distance and raises skeletons, up to four at a time.",
+  "tips": [
+    "Go for the Bone Caller, not the skeletons.",
+    "A bow or a charge gets you past its guards."
+  ],
+  "drops": [
+    "Necrotic Bone",
+    "Bones"
+  ]
+}

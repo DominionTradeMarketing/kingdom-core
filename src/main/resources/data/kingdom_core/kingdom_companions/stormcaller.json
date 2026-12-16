@@ -1,0 +1,11 @@
+{
+  "_comment": "Lightning on the nearest monster in the fight (amount = damage). Never starts fires.",
+  "name": "Stormcaller",
+  "ability": "lightning",
+  "amount": 8,
+  "interval_seconds": 6,
+  "radius": 14,
+  "recall_seconds": 60,
+  "max_health": 26,
+  "skin": "minecraft:textures/entity/player/wide/zuri.png"
+}

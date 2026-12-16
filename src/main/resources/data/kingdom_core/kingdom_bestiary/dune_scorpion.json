@@ -1,0 +1,19 @@
+{
+  "_comment": "World enemy page. Text is Draft. Drops follow the loot table.",
+  "category": "enemy",
+  "name": "Dune Scorpion",
+  "entity": "kingdom_core:dune_scorpion",
+  "icon": "kingdom_core:scorpion_stinger",
+  "order": 122,
+  "tier": 3,
+  "where": "Deserts and badlands. Tier 3: from about 1,000 blocks out from town.",
+  "description": "A big sand-coloured scorpion with a purple sting that poisons.",
+  "tips": [
+    "Bring milk or a healing potion for the poison.",
+    "Its sting has short reach: strike and step back."
+  ],
+  "drops": [
+    "Scorpion Stinger (60% chance)",
+    "String"
+  ]
+}
