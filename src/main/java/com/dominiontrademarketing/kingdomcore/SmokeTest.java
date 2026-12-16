@@ -99,6 +99,14 @@ public final class SmokeTest {
             }
         }
         check(failures, "every town NPC spot has a role " + noRole, spots != null && noRole.isEmpty());
+        List<String> missingSkins = new ArrayList<>();
+        for (var role : com.dominiontrademarketing.kingdomcore.npc.NpcManager.Role.values()) {
+            if (com.dominiontrademarketing.kingdomcore.npc.NpcManager.customSkin(role)
+                    && KingdomCore.class.getResource("/assets/kingdom_core/textures/entity/npc/" + role.id() + ".png") == null) {
+                missingSkins.add(role.id());
+            }
+        }
+        check(failures, "every painted NPC skin is in the jar " + missingSkins, missingSkins.isEmpty());
         check(failures, "npc entity", ModEntities.NPC.get().create(server.overworld()) != null);
         check(failures, "companion entity", ModEntities.COMPANION.get().create(server.overworld()) != null);
         check(failures, "progress_naga advancement", server.getAdvancements().get(ResourceLocation.parse("twilightforest:progress_naga")) != null);

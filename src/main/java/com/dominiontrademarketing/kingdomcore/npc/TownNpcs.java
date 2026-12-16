@@ -47,6 +47,43 @@ import net.minecraft.world.item.ItemStack;
 public final class TownNpcs {
     private TownNpcs() {}
 
+    /**
+     * What each NPC might say when you walk up, one picked at random. The first line of each comes from the
+     * Gemini character sheet (Draft); add more freely.
+     */
+    private static final Map<NpcManager.Role, List<String>> GREETINGS = Map.of(
+            NpcManager.Role.KING, List.of(
+                    "Keep our walls secure, champions. Grimtooth stirs in the river.",
+                    "The crown rewards those who slay the beasts that plague my realm."),
+            NpcManager.Role.CLAN_REGISTRAR, List.of(
+                    "Register your clan banners. Honor awaits the worthy.",
+                    "Names, sworn members, banner colours. In ink, please."),
+            NpcManager.Role.CLASS_MASTER, List.of(
+                    "Sharpen your steel! The dungeon shows no mercy.",
+                    "Every hero starts somewhere. Pick your path."),
+            NpcManager.Role.TAVERN, List.of(
+                    "A warm hearth and a cold brew for weary travelers!",
+                    "Pull up a chair. Word travels fast in here."),
+            NpcManager.Role.BLACKSMITH, List.of(
+                    "Armor patched, weapons honed. Ready for the hunt?",
+                    "Bent, chipped, cracked? Hand it over."),
+            NpcManager.Role.ALCHEMIST, List.of(
+                    "Need poison cure? The Naga venom is potent...",
+                    "Bubbling, fizzing, mostly safe. What ails you?"),
+            NpcManager.Role.DUNGEON_SCOUT, List.of(
+                    "I've scouted the bog. Mother Gloam is active tonight.",
+                    "I've mapped every boss gate I could find. Pick one and I'll point the way."),
+            NpcManager.Role.GATE_GUARD, List.of(
+                    "Welcome, traveller. Lost? Tell me who you're looking for.",
+                    "Keep your blade sheathed inside the walls."));
+
+    /** A random greeting for this NPC, in quotes, or an empty string if it has none. */
+    public static String greeting(NpcManager.Role role, ServerPlayer player) {
+        List<String> lines = GREETINGS.get(role);
+        if (lines == null || lines.isEmpty()) return "";
+        return "\"" + lines.get(player.getRandom().nextInt(lines.size())) + "\"";
+    }
+
     public static void talk(ServerPlayer player, NpcManager.Role role) {
         switch (role) {
             case MARKET_TRADER -> {
@@ -70,7 +107,7 @@ public final class TownNpcs {
 
     private static void alchemist(ServerPlayer player) {
         ClientSync.Dialog d = new ClientSync.Dialog(NpcManager.Role.ALCHEMIST.title(), "minecraft:brewing_stand");
-        d.line("\"Bubbling, fizzing, mostly safe. What ails you?\"");
+        d.line(greeting(NpcManager.Role.ALCHEMIST, player));
         d.line("");
         int bad = harmful(player).size();
         int cost = Definitions.town().cleanseCost();
@@ -121,7 +158,7 @@ public final class TownNpcs {
 
     private static void blacksmith(ServerPlayer player) {
         ClientSync.Dialog d = new ClientSync.Dialog(NpcManager.Role.BLACKSMITH.title(), "minecraft:anvil");
-        d.line("\"Bent, chipped, cracked? Hand it over.\"");
+        d.line(greeting(NpcManager.Role.BLACKSMITH, player));
         d.line("");
         TownSettings t = Definitions.town();
         ItemStack held = player.getMainHandItem();
@@ -167,7 +204,7 @@ public final class TownNpcs {
         ClientSync.Dialog d = new ClientSync.Dialog(NpcManager.Role.KING.title(), "minecraft:golden_helmet");
         Set<String> claimed = TownRecords.get(player.server).bounties(player.getUUID());
         PlayerRecord r = KingdomData.get(player.server).player(player.getUUID());
-        d.line("\"The crown rewards those who slay the beasts that plague my realm.\"");
+        d.line(greeting(NpcManager.Role.KING, player));
         d.line("");
         int unclaimed = 0;
         int beaten = 0;
@@ -217,7 +254,7 @@ public final class TownNpcs {
 
     private static void scout(ServerPlayer player) {
         ClientSync.Dialog d = new ClientSync.Dialog(NpcManager.Role.DUNGEON_SCOUT.title(), "minecraft:compass");
-        d.line("\"I've mapped every boss gate I could find. Pick one and I'll point the way.\"");
+        d.line(greeting(NpcManager.Role.DUNGEON_SCOUT, player));
         d.line("");
         KingdomData data = KingdomData.get(player.server);
         boolean any = false;
@@ -243,6 +280,8 @@ public final class TownNpcs {
     private static void registrar(ServerPlayer player) {
         PlayerRecord r = KingdomData.get(player.server).player(player.getUUID());
         List<String> intro = new ArrayList<>();
+        intro.add(greeting(NpcManager.Role.CLAN_REGISTRAR, player));
+        intro.add("");
         intro.add("\"Clans and their kingdoms are signed here. The charters aren't ready yet,");
         intro.add("but I can put you in a party today.\"");
         intro.add("");
@@ -257,7 +296,7 @@ public final class TownNpcs {
 
     private static void guard(ServerPlayer player) {
         ClientSync.Dialog d = new ClientSync.Dialog(NpcManager.Role.GATE_GUARD.title(), "minecraft:iron_helmet");
-        d.line("\"Welcome, traveller. Lost? Tell me who you're looking for.\"");
+        d.line(greeting(NpcManager.Role.GATE_GUARD, player));
         d.line("");
         Map<String, GlobalPos> npcs = KingdomData.get(player.server).npcs();
         for (NpcManager.Role role : NpcManager.Role.values()) {
