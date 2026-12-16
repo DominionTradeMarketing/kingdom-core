@@ -1,0 +1,685 @@
+package com.dominiontrademarketing.kingdomcore.dungeon;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
+import javax.annotation.Nullable;
+
+import com.dominiontrademarketing.kingdomcore.KingdomCore;
+import com.dominiontrademarketing.kingdomcore.data.Definitions;
+import com.dominiontrademarketing.kingdomcore.data.KingdomData;
+import com.dominiontrademarketing.kingdomcore.data.PlayerRecord;
+import com.dominiontrademarketing.kingdomcore.rules.CombatTimer;
+import com.dominiontrademarketing.kingdomcore.rules.Cooldowns;
+import com.dominiontrademarketing.kingdomcore.rules.DungeonDefinition;
+import com.dominiontrademarketing.kingdomcore.rules.DungeonRun;
+import com.dominiontrademarketing.kingdomcore.rules.Progression;
+import com.dominiontrademarketing.kingdomcore.util.Chat;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.advancements.AdvancementHolder;
+import net.minecraft.advancements.AdvancementProgress;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.neoforged.neoforge.event.EventHooks;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.LivingExperienceDropEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+
+/**
+ * Boss dungeons (Draft flow from the brief):
+ * walk up to the gate, choose Public or Private, public runs post a [JOIN] button in chat,
+ * 60 second lobby (or the leader starts early), everyone teleports to their own copy of the arena,
+ * a short loot window after a win, then everyone goes back to where they were.
+ */
+public final class DungeonManager {
+    public static final ResourceKey<Level> DUNGEON_DIMENSION = ResourceKey.create(Registries.DIMENSION,
+            ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "dungeons"));
+    /** Entity tag on everything a run spawns, plus a per-run token tag, so leftovers from a crash can be cleaned up. */
+    static final String RUN_TAG = "kingdom_core_run";
+    private static final String TOKEN_PREFIX = "kingdom_core_token:";
+    private static final int SLOT_SPACING = 1024;
+    private static final double GATE_RANGE = 4.0;
+    private static final int BOSS_MISSING_LIMIT_SECONDS = 10;
+
+    private static final Map<Integer, ActiveRun> RUNS = new LinkedHashMap<>();
+    private static final CombatTimer COMBAT = new CombatTimer();
+    private static final Map<UUID, Snapshot> KEPT_ITEMS = new HashMap<>();
+    private static final Map<UUID, String> LAST_GATE_PROMPT = new HashMap<>();
+    private static int nextRunId = 1;
+
+    /** One running dungeon: the rules object plus where its arena is. */
+    private static final class ActiveRun {
+        final DungeonRun run;
+        final DungeonDefinition def;
+        final String token = UUID.randomUUID().toString();
+        int slot = -1;
+        BlockPos center;
+        @Nullable UUID bossId;
+        int bossMissingSeconds;
+
+        ActiveRun(DungeonRun run, DungeonDefinition def) {
+            this.run = run;
+            this.def = def;
+        }
+    }
+
+    /** Inventory and XP kept through a death in a dungeon. */
+    private record Snapshot(List<ItemStack> items, int level, float progress, int total) {}
+
+    private DungeonManager() {}
+
+    // ---------------------------------------------------------------- queries
+
+    public static boolean isInRun(UUID player) {
+        return runOf(player) != null;
+    }
+
+    public static boolean inCombat(ServerPlayer player) {
+        return COMBAT.inCombat(player.getUUID(), now(player.server));
+    }
+
+    @Nullable
+    private static ActiveRun runOf(UUID player) {
+        for (ActiveRun ar : RUNS.values()) {
+            if (ar.run.phase() != DungeonRun.Phase.ENDED && ar.run.isMember(player)) return ar;
+        }
+        return null;
+    }
+
+    private static long now(MinecraftServer server) {
+        return server.overworld().getGameTime();
+    }
+
+    public static List<Component> describeRuns(MinecraftServer server) {
+        List<Component> lines = new ArrayList<>();
+        for (ActiveRun ar : RUNS.values()) {
+            ServerPlayer leader = server.getPlayerList().getPlayer(ar.run.leader());
+            String who = leader != null ? leader.getGameProfile().getName() : "?";
+            MutableComponent line = Chat.info("#" + ar.run.id() + " " + ar.def.name() + " led by " + who + ", "
+                    + ar.run.phase().name().toLowerCase() + " (" + ar.run.members().size() + "/" + ar.run.maxPlayers() + ") ");
+            if (ar.run.phase() == DungeonRun.Phase.LOBBY && ar.run.isPublic()) {
+                line.append(Chat.button("JOIN", "/kingdom dungeon join " + ar.run.id(), "Join this fight", ChatFormatting.GREEN));
+            }
+            lines.add(line);
+        }
+        return lines;
+    }
+
+    // ---------------------------------------------------------------- gates
+
+    public static Component setGate(ServerPlayer player, String dungeonId) {
+        if (Definitions.dungeon(dungeonId) == null) return Chat.error("No dungeon called " + dungeonId + ".");
+        KingdomData data = KingdomData.get(player.server);
+        data.gates().put(dungeonId, GlobalPos.of(player.level().dimension(), player.blockPosition()));
+        data.setDirty();
+        return Component.literal("Gate for " + dungeonId + " set here.").withStyle(ChatFormatting.GREEN);
+    }
+
+    public static Component removeGate(ServerPlayer player, String dungeonId) {
+        KingdomData data = KingdomData.get(player.server);
+        if (data.gates().remove(dungeonId) == null) return Chat.error("No gate set for " + dungeonId + ".");
+        data.setDirty();
+        return Chat.info("Gate for " + dungeonId + " removed.");
+    }
+
+    private static boolean nearGate(ServerPlayer player, String dungeonId) {
+        GlobalPos gate = KingdomData.get(player.server).gates().get(dungeonId);
+        return gate != null && gate.dimension().equals(player.level().dimension())
+                && player.position().distanceTo(gate.pos().getCenter()) <= GATE_RANGE + 2;
+    }
+
+    /** Every second: show particles at gates and offer the Enter buttons to anyone standing at one. */
+    private static void tickGates(MinecraftServer server) {
+        Map<String, GlobalPos> gates = KingdomData.get(server).gates();
+        if (gates.isEmpty()) return;
+        for (Map.Entry<String, GlobalPos> g : gates.entrySet()) {
+            ServerLevel level = server.getLevel(g.getValue().dimension());
+            if (level == null) continue;
+            BlockPos p = g.getValue().pos();
+            if (!level.getPlayers(pl -> pl.blockPosition().closerThan(p, 32)).isEmpty()) {
+                level.sendParticles(ParticleTypes.PORTAL, p.getX() + 0.5, p.getY() + 1, p.getZ() + 0.5, 30, 0.6, 1.0, 0.6, 0.3);
+            }
+        }
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            String at = null;
+            for (Map.Entry<String, GlobalPos> g : gates.entrySet()) {
+                if (g.getValue().dimension().equals(player.level().dimension())
+                        && player.position().distanceTo(g.getValue().pos().getCenter()) <= GATE_RANGE) {
+                    at = g.getKey();
+                    break;
+                }
+            }
+            if (at == null) {
+                LAST_GATE_PROMPT.remove(player.getUUID());
+                continue;
+            }
+            if (at.equals(LAST_GATE_PROMPT.get(player.getUUID())) || isInRun(player.getUUID())) continue;
+            LAST_GATE_PROMPT.put(player.getUUID(), at);
+            DungeonDefinition def = Definitions.dungeon(at);
+            if (def == null) continue;
+            player.sendSystemMessage(Component.literal("The " + def.name() + "'s lair. ").withStyle(ChatFormatting.DARK_PURPLE)
+                    .append(Chat.button("Enter: Public", "/kingdom dungeon enter " + at + " public", "Post a JOIN button in chat. 60 second lobby.", ChatFormatting.GREEN))
+                    .append(" ")
+                    .append(Chat.button("Enter: Private", "/kingdom dungeon enter " + at + " private", "Just you. Starts right away.", ChatFormatting.YELLOW)));
+            PlayerRecord record = KingdomData.get(server).player(player.getUUID());
+            if (!Progression.clearCounts(def.requires(), record.bossClears)) {
+                player.sendSystemMessage(Chat.info("You can help here, but it won't count for you until you've beaten the " + nameOf(def.requires()) + "."));
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- lobby
+
+    public static Component enter(ServerPlayer player, String dungeonId, boolean isPublic) {
+        DungeonDefinition def = Definitions.dungeon(dungeonId);
+        if (def == null) return Chat.error("No dungeon called " + dungeonId + ".");
+        if (EntityType.byString(def.boss()).isEmpty()) return Chat.error("Boss " + def.boss() + " isn't installed.");
+        if (player.server.getLevel(DUNGEON_DIMENSION) == null) return Chat.error("The dungeon dimension is missing. Check the server log.");
+        if (!nearGate(player, dungeonId)) return Chat.error("Walk up to the " + def.name() + "'s gate to enter.");
+        Component blocked = cantJoinReason(player);
+        if (blocked != null) return blocked;
+
+        long now = now(player.server);
+        int id = nextRunId++;
+        DungeonRun run = new DungeonRun(id, dungeonId, player.getUUID(), isPublic, def.maxPlayers(), now, def.lobbySeconds() * 20L);
+        ActiveRun ar = new ActiveRun(run, def);
+        RUNS.put(id, ar);
+
+        if (!isPublic) {
+            startFight(player.server, ar);
+            return Chat.info("Private challenge started.");
+        }
+        broadcastLobby(player.server, ar, player.getGameProfile().getName() + " is challenging the " + def.name());
+        player.sendSystemMessage(Chat.info("Lobby open for " + def.lobbySeconds() + "s. ")
+                .append(Chat.button("Start now", "/kingdom dungeon start", "Start without waiting", ChatFormatting.GOLD))
+                .append(" ")
+                .append(Chat.button("Leave", "/kingdom dungeon leave", "Leave the lobby", ChatFormatting.GRAY)));
+        return Component.empty();
+    }
+
+    public static Component join(ServerPlayer player, int runId) {
+        ActiveRun ar = RUNS.get(runId);
+        if (ar == null || ar.run.phase() == DungeonRun.Phase.ENDED) return Chat.error("That fight is over.");
+        if (ar.run.isMember(player.getUUID())) return Chat.info("You're already in this one.");
+        Component blocked = cantJoinReason(player);
+        if (blocked != null) return blocked;
+        return switch (ar.run.join(player.getUUID())) {
+            case OK -> {
+                broadcastLobby(player.server, ar, player.getGameProfile().getName() + " joined the fight against the " + ar.def.name());
+                PlayerRecord record = KingdomData.get(player.server).player(player.getUUID());
+                if (!Progression.clearCounts(ar.def.requires(), record.bossClears)) {
+                    player.sendSystemMessage(Chat.info("Thanks for helping. This won't count for you until you've beaten the " + nameOf(ar.def.requires()) + "."));
+                }
+                yield Chat.info("You're in. The fight starts in " + Cooldowns.ticksToSeconds(ar.run.lobbyTicksLeft(now(player.server))) + "s. ")
+                        .append(Chat.button("Leave", "/kingdom dungeon leave", "Leave the lobby", ChatFormatting.GRAY));
+            }
+            case FULL -> Chat.error("That fight is full.");
+            case PRIVATE -> Chat.error("That fight is private.");
+            case LOBBY_CLOSED -> Chat.error("That fight has already started.");
+            case ALREADY_IN -> Chat.info("You're already in this one.");
+        };
+    }
+
+    public static Component startNow(ServerPlayer player) {
+        ActiveRun ar = runOf(player.getUUID());
+        if (ar == null || ar.run.phase() != DungeonRun.Phase.LOBBY) return Chat.error("You aren't in a dungeon lobby.");
+        if (!ar.run.leader().equals(player.getUUID())) return Chat.error("Only the leader can start early.");
+        startFight(player.server, ar);
+        return Component.empty();
+    }
+
+    public static Component leave(ServerPlayer player) {
+        ActiveRun ar = runOf(player.getUUID());
+        if (ar == null) {
+            // Not in a run, but stranded in the dungeon dimension (for example after a crash): send them home.
+            if (player.level().dimension().equals(DUNGEON_DIMENSION)) {
+                sendHome(player);
+                return Chat.info("Sent you back.");
+            }
+            return Chat.error("You aren't in a dungeon.");
+        }
+        DungeonRun.Phase phase = ar.run.phase();
+        ar.run.leave(player.getUUID());
+        if (phase == DungeonRun.Phase.LOBBY) {
+            tellMembers(player.server, ar, Chat.info(player.getGameProfile().getName() + " left the lobby."));
+        } else {
+            sendHome(player);
+        }
+        afterChange(player.server, ar);
+        return Chat.info("You left the " + ar.def.name() + " fight.");
+    }
+
+    @Nullable
+    private static Component cantJoinReason(ServerPlayer player) {
+        if (isInRun(player.getUUID())) return Chat.error("You're already in a dungeon or lobby.");
+        if (player.level().dimension().equals(DUNGEON_DIMENSION)) return Chat.error("You're already in a dungeon.");
+        if (inCombat(player)) return Chat.error("You can't join while in combat. Try again in a few seconds.");
+        if (!player.isAlive() || player.isSpectator()) return Chat.error("You can't join right now.");
+        return null;
+    }
+
+    private static void broadcastLobby(MinecraftServer server, ActiveRun ar, String headline) {
+        MutableComponent msg = Component.literal(headline + " (" + ar.run.members().size() + "/" + ar.run.maxPlayers() + ") ")
+                .withStyle(ChatFormatting.LIGHT_PURPLE);
+        if (ar.run.members().size() < ar.run.maxPlayers()) {
+            msg.append(Chat.button("JOIN", "/kingdom dungeon join " + ar.run.id(), "Join the fight", ChatFormatting.GREEN));
+        }
+        server.getPlayerList().broadcastSystemMessage(msg, false);
+    }
+
+    // ---------------------------------------------------------------- fight
+
+    private static void startFight(MinecraftServer server, ActiveRun ar) {
+        ServerLevel level = server.getLevel(DUNGEON_DIMENSION);
+        // Drop members who went offline while waiting.
+        for (UUID id : new ArrayList<>(ar.run.members())) {
+            if (server.getPlayerList().getPlayer(id) == null) ar.run.leave(id);
+        }
+        if (level == null || ar.run.phase() == DungeonRun.Phase.ENDED) {
+            ar.run.end(DungeonRun.Result.CANCELLED);
+            afterChange(server, ar);
+            return;
+        }
+        ar.slot = freeSlot();
+        ar.center = new BlockPos(SLOT_SPACING / 2 + ar.slot * SLOT_SPACING, ArenaBuilder.FLOOR_Y, SLOT_SPACING / 2);
+        ArenaBuilder.build(level, ar.center, ar.def.arenaRadius());
+
+        Entity boss = spawnBoss(level, ar.def, ar.center, ar.token);
+        if (boss == null) {
+            ar.run.end(DungeonRun.Result.ABORTED);
+            tellMembers(server, ar, Chat.error("The " + ar.def.name() + " couldn't be spawned. Check the server log."));
+            afterChange(server, ar);
+            return;
+        }
+        ar.bossId = boss.getUUID();
+        ar.run.start();
+
+        KingdomData data = KingdomData.get(server);
+        int i = 0;
+        int count = ar.run.members().size();
+        for (UUID id : ar.run.members()) {
+            ServerPlayer p = server.getPlayerList().getPlayer(id);
+            if (p == null) continue;
+            data.player(id).returnPoint = new PlayerRecord.ReturnPoint(p.level().dimension().location().toString(),
+                    p.getX(), p.getY(), p.getZ(), p.getYRot(), p.getXRot());
+            // Spread players along the south edge, facing the boss.
+            double angle = Math.PI / 2 + (i - (count - 1) / 2.0) * 0.15;
+            double dist = ar.def.arenaRadius() - 4;
+            double x = ar.center.getX() + 0.5 + Math.cos(angle) * dist;
+            double z = ar.center.getZ() + 0.5 + Math.sin(angle) * dist;
+            p.teleportTo(level, x, ArenaBuilder.FLOOR_Y, z, 180f, 0f);
+            i++;
+        }
+        data.setDirty();
+        tellMembers(server, ar, Component.literal("Fight! Defeat the " + ar.def.name() + ".").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+    }
+
+    /** Spawns the boss by id, with its home point at the arena center so it stays in the arena. */
+    @Nullable
+    public static Entity spawnBoss(ServerLevel level, DungeonDefinition def, BlockPos center, String token) {
+        Optional<EntityType<?>> type = EntityType.byString(def.boss());
+        if (type.isEmpty()) {
+            KingdomCore.LOGGER.error("Dungeon {}: unknown boss {}", def.id(), def.boss());
+            return null;
+        }
+        Entity boss = type.get().create(level);
+        if (boss == null) return null;
+        boss.moveTo(center.getX() + 0.5, center.getY(), center.getZ() + 0.5, 0f, 0f);
+        // Twilight Forest bosses read their home point from "HomePos" (a GlobalPos). Their loot chest goes one block below it.
+        CompoundTag tag = new CompoundTag();
+        boss.saveWithoutId(tag);
+        GlobalPos home = GlobalPos.of(level.dimension(), center);
+        GlobalPos.CODEC.encodeStart(NbtOps.INSTANCE, home).result().ifPresent(t -> tag.put("HomePos", t));
+        boss.load(tag);
+        boss.moveTo(center.getX() + 0.5, center.getY(), center.getZ() + 0.5, 0f, 0f);
+        if (boss instanceof Mob mob) {
+            EventHooks.finalizeMobSpawn(mob, level, level.getCurrentDifficultyAt(center), MobSpawnType.EVENT, null);
+            mob.setPersistenceRequired();
+        }
+        boss.addTag(RUN_TAG);
+        boss.addTag(TOKEN_PREFIX + token);
+        if (!level.addFreshEntity(boss)) return null;
+        return boss;
+    }
+
+    private static int freeSlot() {
+        Set<Integer> used = new HashSet<>();
+        for (ActiveRun ar : RUNS.values()) {
+            if (ar.slot >= 0 && ar.run.phase() != DungeonRun.Phase.ENDED) used.add(ar.slot);
+        }
+        int slot = 0;
+        while (used.contains(slot)) slot++;
+        return slot;
+    }
+
+    @Nullable
+    private static ActiveRun runByToken(Entity entity) {
+        for (String tag : entity.getTags()) {
+            if (!tag.startsWith(TOKEN_PREFIX)) continue;
+            String token = tag.substring(TOKEN_PREFIX.length());
+            for (ActiveRun ar : RUNS.values()) {
+                if (ar.token.equals(token) && ar.run.phase() != DungeonRun.Phase.ENDED) return ar;
+            }
+        }
+        return null;
+    }
+
+    private static void onBossKilled(MinecraftServer server, ActiveRun ar) {
+        ar.run.bossKilled(now(server), ar.def.lootSeconds() * 20L);
+        KingdomData data = KingdomData.get(server);
+        List<String> names = new ArrayList<>();
+        for (UUID id : ar.run.fought()) {
+            PlayerRecord record = data.player(id);
+            ServerPlayer p = server.getPlayerList().getPlayer(id);
+            if (p != null) names.add(p.getGameProfile().getName());
+            if (!Progression.clearCounts(ar.def.requires(), record.bossClears)) {
+                if (p != null) p.sendSystemMessage(Chat.info("This clear doesn't count for you yet. Beat the " + nameOf(ar.def.requires()) + " first."));
+                continue;
+            }
+            boolean first = record.bossClears.add(ar.def.id());
+            if (p != null) {
+                grantAdvancement(p, ar.def.advancement());
+                if (first) p.sendSystemMessage(Component.literal("New clear: " + ar.def.name() + "! Something new may be waiting at the tavern.").withStyle(ChatFormatting.GOLD));
+            }
+        }
+        data.setDirty();
+        server.getPlayerList().broadcastSystemMessage(Component.literal("The " + ar.def.name() + " has been defeated by " + String.join(", ", names) + "!")
+                .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), false);
+        tellMembers(server, ar, Chat.info("Loot window: " + ar.def.lootSeconds() + "s. Grab the chest at the center. ")
+                .append(Chat.button("Leave now", "/kingdom dungeon leave", "Go back to where you were", ChatFormatting.GRAY)));
+    }
+
+    /** Grants every criterion of a Twilight Forest progress advancement, so its biomes unlock too. */
+    private static void grantAdvancement(ServerPlayer player, String id) {
+        if (id == null || id.isEmpty()) return;
+        ResourceLocation rl = ResourceLocation.tryParse(id);
+        if (rl == null) return;
+        AdvancementHolder holder = player.server.getAdvancements().get(rl);
+        if (holder == null) {
+            KingdomCore.LOGGER.warn("Advancement {} not found", id);
+            return;
+        }
+        AdvancementProgress progress = player.getAdvancements().getOrStartProgress(holder);
+        for (String criterion : progress.getRemainingCriteria()) {
+            player.getAdvancements().award(holder, criterion);
+        }
+    }
+
+    /** Ends a run if its rules say it's over, sends people home and clears the arena. */
+    private static void afterChange(MinecraftServer server, ActiveRun ar) {
+        if (ar.run.phase() != DungeonRun.Phase.ENDED) return;
+        switch (ar.run.result()) {
+            case WIPE -> tellFought(server, ar, Chat.error("Everyone fell. The " + ar.def.name() + " run is over and the arena resets. No items were lost."));
+            case CANCELLED -> server.getPlayerList().broadcastSystemMessage(Chat.info("The " + ar.def.name() + " challenge was called off."), false);
+            case ABORTED -> tellFought(server, ar, Chat.error("The " + ar.def.name() + " run was stopped."));
+            default -> { }
+        }
+        for (UUID id : ar.run.members()) {
+            ServerPlayer p = server.getPlayerList().getPlayer(id);
+            if (p != null && p.isAlive() && p.level().dimension().equals(DUNGEON_DIMENSION)) sendHome(p);
+        }
+        clearArena(server, ar);
+        RUNS.remove(ar.run.id());
+    }
+
+    private static void clearArena(MinecraftServer server, ActiveRun ar) {
+        ServerLevel level = server.getLevel(DUNGEON_DIMENSION);
+        if (level == null || ar.center == null) return;
+        for (Entity e : level.getEntitiesOfClass(Entity.class, ArenaBuilder.bounds(ar.center, ar.def.arenaRadius()), e -> !(e instanceof Player))) {
+            e.discard();
+        }
+        if (ar.bossId != null) {
+            Entity boss = level.getEntity(ar.bossId);
+            if (boss != null) boss.discard();
+        }
+    }
+
+    /** Sends a player back to where they entered from, and forgets the return point. */
+    public static void sendHome(ServerPlayer player) {
+        KingdomData data = KingdomData.get(player.server);
+        PlayerRecord record = data.player(player.getUUID());
+        PlayerRecord.ReturnPoint rp = record.returnPoint;
+        record.returnPoint = null;
+        data.setDirty();
+        ServerLevel target = null;
+        if (rp != null) {
+            ResourceLocation dim = ResourceLocation.tryParse(rp.dimension());
+            if (dim != null) target = player.server.getLevel(ResourceKey.create(Registries.DIMENSION, dim));
+        }
+        if (target == null || target.dimension().equals(DUNGEON_DIMENSION)) {
+            ServerLevel overworld = player.server.overworld();
+            BlockPos spawn = overworld.getSharedSpawnPos();
+            player.teleportTo(overworld, spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5, player.getYRot(), player.getXRot());
+            return;
+        }
+        player.teleportTo(target, rp.x(), rp.y(), rp.z(), rp.yaw(), rp.pitch());
+    }
+
+    private static void tellMembers(MinecraftServer server, ActiveRun ar, Component msg) {
+        for (UUID id : ar.run.members()) {
+            ServerPlayer p = server.getPlayerList().getPlayer(id);
+            if (p != null) p.sendSystemMessage(msg);
+        }
+    }
+
+    private static void tellFought(MinecraftServer server, ActiveRun ar, Component msg) {
+        tellMembers(server, ar, msg);
+    }
+
+    private static String nameOf(String dungeonId) {
+        DungeonDefinition def = Definitions.dungeon(dungeonId);
+        return def != null ? def.name() : dungeonId;
+    }
+
+    // ---------------------------------------------------------------- ticking
+
+    public static void tick(MinecraftServer server) {
+        if (server.getTickCount() % 20 != 0) return;
+        tickGates(server);
+        long now = now(server);
+        ServerLevel dungeons = server.getLevel(DUNGEON_DIMENSION);
+        for (ActiveRun ar : new ArrayList<>(RUNS.values())) {
+            DungeonRun run = ar.run;
+            switch (run.phase()) {
+                case LOBBY -> {
+                    long secs = Cooldowns.ticksToSeconds(run.lobbyTicksLeft(now));
+                    if (run.lobbyExpired(now)) {
+                        startFight(server, ar);
+                    } else if (secs == 30 || secs == 10) {
+                        tellMembers(server, ar, Chat.info("The fight starts in " + secs + "s."));
+                    }
+                }
+                case FIGHT -> {
+                    // Anyone who left the arena some other way is out.
+                    for (UUID id : new ArrayList<>(run.inFight())) {
+                        ServerPlayer p = server.getPlayerList().getPlayer(id);
+                        if (p == null || !p.isAlive()) continue;
+                        if (!p.level().dimension().equals(DUNGEON_DIMENSION)) {
+                            run.markOut(id);
+                            KingdomData data = KingdomData.get(server);
+                            data.player(id).returnPoint = null;
+                            data.setDirty();
+                        }
+                    }
+                    Entity boss = dungeons != null && ar.bossId != null ? dungeons.getEntity(ar.bossId) : null;
+                    if (boss == null) {
+                        if (++ar.bossMissingSeconds >= BOSS_MISSING_LIMIT_SECONDS) {
+                            KingdomCore.LOGGER.warn("Dungeon run {}: boss went missing, ending run", run.id());
+                            run.end(DungeonRun.Result.ABORTED);
+                        }
+                    } else {
+                        ar.bossMissingSeconds = 0;
+                    }
+                }
+                case LOOT -> {
+                    if (run.lootExpired(now)) {
+                        run.end(DungeonRun.Result.WIN);
+                    } else {
+                        long secs = Cooldowns.ticksToSeconds(run.lootTicksLeft(now));
+                        for (UUID id : run.members()) {
+                            ServerPlayer p = server.getPlayerList().getPlayer(id);
+                            if (p != null && p.level().dimension().equals(DUNGEON_DIMENSION)) {
+                                p.displayClientMessage(Component.literal("Returning in " + secs + "s").withStyle(ChatFormatting.GOLD), true);
+                            }
+                        }
+                    }
+                }
+                case ENDED -> { }
+            }
+            afterChange(server, ar);
+        }
+    }
+
+    // ---------------------------------------------------------------- events
+
+    public static void onLivingDeath(LivingDeathEvent event) {
+        LivingEntity dead = event.getEntity();
+        if (!(dead.level() instanceof ServerLevel level)) return;
+        MinecraftServer server = level.getServer();
+
+        if (dead.getTags().contains(RUN_TAG)) {
+            ActiveRun ar = runByToken(dead);
+            if (ar != null && ar.bossId != null && ar.bossId.equals(dead.getUUID())) onBossKilled(server, ar);
+            return;
+        }
+
+        if (dead instanceof ServerPlayer player && level.dimension().equals(DUNGEON_DIMENSION)) {
+            // No items are lost in a dungeon: keep the inventory and XP for the respawn.
+            List<ItemStack> items = new ArrayList<>();
+            for (int i = 0; i < player.getInventory().getContainerSize(); i++) items.add(player.getInventory().getItem(i).copy());
+            KEPT_ITEMS.put(player.getUUID(), new Snapshot(items, player.experienceLevel, player.experienceProgress, player.totalExperience));
+            player.getInventory().clearContent();
+            ActiveRun ar = runOf(player.getUUID());
+            if (ar != null) {
+                ar.run.markOut(player.getUUID());
+                afterChange(server, ar);
+            }
+        }
+    }
+
+    public static void onExperienceDrop(LivingExperienceDropEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player && KEPT_ITEMS.containsKey(player.getUUID())) event.setCanceled(true);
+    }
+
+    public static void onClone(PlayerEvent.Clone event) {
+        if (!event.isWasDeath() || !(event.getEntity() instanceof ServerPlayer player)) return;
+        Snapshot kept = KEPT_ITEMS.remove(player.getUUID());
+        if (kept == null) return;
+        for (int i = 0; i < kept.items().size() && i < player.getInventory().getContainerSize(); i++) {
+            player.getInventory().setItem(i, kept.items().get(i));
+        }
+        player.experienceLevel = kept.level();
+        player.experienceProgress = kept.progress();
+        player.totalExperience = kept.total();
+    }
+
+    public static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
+        if (event.isEndConquered() || !(event.getEntity() instanceof ServerPlayer player)) return;
+        if (KingdomData.get(player.server).player(player.getUUID()).returnPoint != null && !isFighting(player.getUUID())) {
+            sendHome(player);
+            player.sendSystemMessage(Chat.info("You fell in the dungeon and were sent back. Your items are safe."));
+        }
+    }
+
+    public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        boolean hasReturn = KingdomData.get(player.server).player(player.getUUID()).returnPoint != null;
+        if ((hasReturn || player.level().dimension().equals(DUNGEON_DIMENSION)) && !isFighting(player.getUUID())) {
+            sendHome(player);
+            player.sendSystemMessage(Chat.info("You were sent back from the dungeon."));
+        }
+    }
+
+    public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        UUID id = event.getEntity().getUUID();
+        LAST_GATE_PROMPT.remove(id);
+        COMBAT.forget(id);
+        ActiveRun ar = runOf(id);
+        if (ar == null || !(event.getEntity() instanceof ServerPlayer player)) return;
+        ar.run.leave(id);
+        if (ar.run.phase() == DungeonRun.Phase.LOBBY) {
+            tellMembers(player.server, ar, Chat.info(player.getGameProfile().getName() + " left the lobby."));
+        }
+        afterChange(player.server, ar);
+    }
+
+    private static boolean isFighting(UUID player) {
+        ActiveRun ar = runOf(player);
+        return ar != null && ar.run.isFighting(player);
+    }
+
+    /** Players are in combat for 10 seconds after dealing or taking damage from a mob or player. */
+    public static void onIncomingDamage(LivingIncomingDamageEvent event) {
+        Entity attacker = event.getSource().getEntity();
+        if (!(event.getEntity().level() instanceof ServerLevel level)) return;
+        long now = now(level.getServer());
+        if (event.getEntity() instanceof ServerPlayer victim && attacker instanceof LivingEntity) COMBAT.mark(victim.getUUID(), now);
+        if (attacker instanceof ServerPlayer hitter && event.getEntity() != hitter) COMBAT.mark(hitter.getUUID(), now);
+    }
+
+    /** Leftover bosses from a run that no longer exists (after a crash or restart) are removed when they load. */
+    public static void onEntityJoin(EntityJoinLevelEvent event) {
+        if (event.getLevel().isClientSide() || !event.getLevel().dimension().equals(DUNGEON_DIMENSION)) return;
+        Entity e = event.getEntity();
+        if (event.loadedFromDisk() && e.getTags().contains(RUN_TAG) && runByToken(e) == null) {
+            event.setCanceled(true);
+        }
+    }
+
+    /** For the CI boot check: build an arena and spawn a boss, then report what happened. */
+    public static String selfTest(MinecraftServer server, String dungeonId) {
+        DungeonDefinition def = Definitions.dungeon(dungeonId);
+        if (def == null) return "no dungeon definition '" + dungeonId + "'";
+        ServerLevel level = server.getLevel(DUNGEON_DIMENSION);
+        if (level == null) return "dungeon dimension missing";
+        BlockPos center = new BlockPos(SLOT_SPACING / 2 + 99 * SLOT_SPACING, ArenaBuilder.FLOOR_Y, SLOT_SPACING / 2);
+        ArenaBuilder.build(level, center, def.arenaRadius());
+        String token = UUID.randomUUID().toString();
+        Entity boss = spawnBoss(level, def, center, token);
+        if (boss == null) return "boss " + def.boss() + " did not spawn";
+        CompoundTag saved = new CompoundTag();
+        boss.saveWithoutId(saved);
+        boolean hasHome = saved.contains("HomePos");
+        String result = "boss=" + EntityType.getKey(boss.getType()) + " homePos=" + (hasHome ? saved.get("HomePos") : "MISSING")
+                + " floor=" + level.getBlockState(center.below()).getBlock();
+        boss.discard();
+        return (hasHome ? "OK " : "FAIL ") + result;
+    }
+
+    /** Clears all runs, for server stop. Players are returned on their next login. */
+    public static void reset() {
+        RUNS.clear();
+        KEPT_ITEMS.clear();
+        LAST_GATE_PROMPT.clear();
+        nextRunId = 1;
+    }
+}

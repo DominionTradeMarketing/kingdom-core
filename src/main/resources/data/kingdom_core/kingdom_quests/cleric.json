@@ -1,0 +1,11 @@
+{
+  "name": "The Wandering Cleric",
+  "giver": "tavern",
+  "requires_boss": "naga",
+  "description": "With the Naga gone, a cleric was seen near the courtyard, hiding from redcaps. Clear them out and bring proof of your victory, and she'll travel with you.",
+  "objectives": [
+    { "type": "kill", "target": "twilightforest:redcap", "count": 8, "text": "Redcaps defeated" },
+    { "type": "deliver", "target": "twilightforest:naga_scale", "count": 3, "text": "Naga Scales" }
+  ],
+  "rewards": { "companion": "cleric" }
+}

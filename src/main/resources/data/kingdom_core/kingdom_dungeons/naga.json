@@ -1,0 +1,11 @@
+{
+  "name": "Naga",
+  "boss": "twilightforest:naga",
+  "tier": 1,
+  "requires": "",
+  "arena_radius": 42,
+  "lobby_seconds": 60,
+  "loot_seconds": 45,
+  "max_players": 6,
+  "advancement": "twilightforest:progress_naga"
+}

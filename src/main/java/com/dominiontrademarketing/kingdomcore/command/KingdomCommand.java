@@ -1,0 +1,173 @@
+package com.dominiontrademarketing.kingdomcore.command;
+
+import java.util.function.Function;
+
+import com.dominiontrademarketing.kingdomcore.classes.ClassManager;
+import com.dominiontrademarketing.kingdomcore.classes.KingdomClass;
+import com.dominiontrademarketing.kingdomcore.companion.CompanionManager;
+import com.dominiontrademarketing.kingdomcore.data.Definitions;
+import com.dominiontrademarketing.kingdomcore.data.KingdomData;
+import com.dominiontrademarketing.kingdomcore.data.PlayerRecord;
+import com.dominiontrademarketing.kingdomcore.dungeon.DungeonManager;
+import com.dominiontrademarketing.kingdomcore.npc.NpcManager;
+import com.dominiontrademarketing.kingdomcore.quest.QuestManager;
+import com.dominiontrademarketing.kingdomcore.util.Chat;
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+
+/**
+ * /kingdom: everything players click in chat runs through here, so it can also be typed.
+ * Admin parts (gates, NPCs, test helpers) need operator level 2.
+ */
+public final class KingdomCommand {
+    private static final SuggestionProvider<CommandSourceStack> DUNGEONS =
+            (c, b) -> SharedSuggestionProvider.suggest(Definitions.dungeons().keySet(), b);
+    private static final SuggestionProvider<CommandSourceStack> QUESTS =
+            (c, b) -> SharedSuggestionProvider.suggest(Definitions.quests().keySet(), b);
+    private static final SuggestionProvider<CommandSourceStack> COMPANIONS =
+            (c, b) -> SharedSuggestionProvider.suggest(Definitions.companions().keySet(), b);
+
+    private KingdomCommand() {}
+
+    public static void register(RegisterCommandsEvent event) {
+        CommandDispatcher<CommandSourceStack> d = event.getDispatcher();
+        d.register(Commands.literal("kingdom")
+                .then(Commands.literal("status").executes(c -> reply(c, KingdomCommand::status)))
+                .then(classes())
+                .then(dungeon())
+                .then(Commands.literal("quest")
+                        .then(Commands.literal("accept").then(Commands.argument("id", StringArgumentType.word()).suggests(QUESTS)
+                                .executes(c -> reply(c, p -> QuestManager.accept(p, StringArgumentType.getString(c, "id"))))))
+                        .then(Commands.literal("turnin").then(Commands.argument("id", StringArgumentType.word()).suggests(QUESTS)
+                                .executes(c -> reply(c, p -> QuestManager.turnIn(p, StringArgumentType.getString(c, "id")))))))
+                .then(Commands.literal("companion")
+                        .then(Commands.literal("summon")
+                                .executes(c -> reply(c, p -> CompanionManager.summon(p, "")))
+                                .then(Commands.argument("id", StringArgumentType.word()).suggests(COMPANIONS)
+                                        .executes(c -> reply(c, p -> CompanionManager.summon(p, StringArgumentType.getString(c, "id"))))))
+                        .then(Commands.literal("dismiss").executes(c -> reply(c, CompanionManager::dismiss))))
+                .then(admin()));
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> classes() {
+        LiteralArgumentBuilder<CommandSourceStack> choose = Commands.literal("choose");
+        for (KingdomClass kc : KingdomClass.values()) {
+            choose.then(Commands.literal(kc.id()).executes(c -> reply(c, p -> ClassManager.choose(p, kc))));
+        }
+        return Commands.literal("class")
+                .executes(c -> reply(c, KingdomCommand::classList))
+                .then(choose);
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> dungeon() {
+        return Commands.literal("dungeon")
+                .executes(c -> {
+                    var lines = DungeonManager.describeRuns(c.getSource().getServer());
+                    if (lines.isEmpty()) c.getSource().sendSuccess(() -> Chat.info("No dungeon fights right now."), false);
+                    lines.forEach(l -> c.getSource().sendSuccess(() -> l, false));
+                    return lines.size();
+                })
+                .then(Commands.literal("enter").then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)
+                        .then(Commands.literal("public").executes(c -> reply(c, p -> DungeonManager.enter(p, StringArgumentType.getString(c, "id"), true))))
+                        .then(Commands.literal("private").executes(c -> reply(c, p -> DungeonManager.enter(p, StringArgumentType.getString(c, "id"), false))))))
+                .then(Commands.literal("join").then(Commands.argument("run", IntegerArgumentType.integer(1))
+                        .executes(c -> reply(c, p -> DungeonManager.join(p, IntegerArgumentType.getInteger(c, "run"))))))
+                .then(Commands.literal("start").executes(c -> reply(c, DungeonManager::startNow)))
+                .then(Commands.literal("leave").executes(c -> reply(c, DungeonManager::leave)));
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> admin() {
+        return Commands.literal("admin").requires(s -> s.hasPermission(2))
+                .then(Commands.literal("setgate").then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)
+                        .executes(c -> reply(c, p -> DungeonManager.setGate(p, StringArgumentType.getString(c, "id"))))))
+                .then(Commands.literal("removegate").then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)
+                        .executes(c -> reply(c, p -> DungeonManager.removeGate(p, StringArgumentType.getString(c, "id"))))))
+                .then(Commands.literal("npc")
+                        .then(Commands.literal("spawn").then(Commands.literal("tavern").executes(c -> reply(c, p -> {
+                            NpcManager.spawn(p.serverLevel(), p.getX(), p.getY(), p.getZ(), p.getYRot() + 180f, NpcManager.Role.TAVERN);
+                            return Component.literal("Tavern Keeper placed.").withStyle(ChatFormatting.GREEN);
+                        }))))
+                        .then(Commands.literal("remove").executes(c -> reply(c, p ->
+                                NpcManager.removeNearest(p) ? Chat.info("NPC removed.") : Chat.error("No NPC within 5 blocks.")))))
+                // Test helpers for play testing the quest without fighting the boss again.
+                .then(Commands.literal("grantclear").then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)
+                        .executes(c -> reply(c, p -> editRecord(p, r -> r.bossClears.add(StringArgumentType.getString(c, "id")), "Clear granted.")))))
+                .then(Commands.literal("resetplayer").executes(c -> reply(c, p -> editRecord(p, r -> {
+                    r.bossClears.clear();
+                    r.companions.clear();
+                    r.activeCompanion = "";
+                    r.companionOut = false;
+                    r.companionReadyAt = 0;
+                    r.activeQuests.clear();
+                    r.completedQuests.clear();
+                    return true;
+                }, "Your Kingdom Core progress was reset (class kept)."))));
+    }
+
+    private static Component editRecord(ServerPlayer player, Function<PlayerRecord, Boolean> edit, String done) {
+        KingdomData data = KingdomData.get(player.server);
+        edit.apply(data.player(player.getUUID()));
+        data.setDirty();
+        return Chat.info(done);
+    }
+
+    private static Component status(ServerPlayer player) {
+        PlayerRecord r = KingdomData.get(player.server).player(player.getUUID());
+        KingdomClass kc = KingdomClass.byId(r.classId);
+        MutableComponent msg = Component.literal("Kingdom Core\n").withStyle(ChatFormatting.GOLD);
+        msg.append(Chat.info("Class: " + (kc != null ? kc.displayName() : "none") + "\n"));
+        msg.append(Chat.info("Bosses beaten: " + (r.bossClears.isEmpty() ? "none" : String.join(", ", r.bossClears)) + "\n"));
+        msg.append(Chat.info("Companions: " + (r.companions.isEmpty() ? "none" : String.join(", ", r.companions))
+                + (r.activeCompanion.isEmpty() ? "" : " (active: " + r.activeCompanion + (r.companionOut ? ", out" : "") + ")") + "\n"));
+        msg.append(Chat.info("Quests: " + (r.activeQuests.isEmpty() ? "none active" : String.join(", ", r.activeQuests.keySet()))));
+        return msg;
+    }
+
+    private static Component classList(ServerPlayer player) {
+        MutableComponent msg = Component.literal("Classes (pick one, you can switch later):\n").withStyle(ChatFormatting.GOLD);
+        for (KingdomClass kc : KingdomClass.values()) {
+            msg.append(Component.literal(" " + kc.displayName() + " ").withStyle(kc.available() ? ChatFormatting.WHITE : ChatFormatting.DARK_GRAY));
+            msg.append(Chat.info("(" + kc.role() + ") "));
+            if (kc.available()) {
+                msg.append(Chat.button("Choose", "/kingdom class choose " + kc.id(), abilitiesText(kc), ChatFormatting.GREEN));
+            } else {
+                msg.append(Component.literal("coming soon").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
+            }
+            msg.append("\n");
+        }
+        return msg;
+    }
+
+    private static String abilitiesText(KingdomClass kc) {
+        StringBuilder sb = new StringBuilder();
+        String[] keys = {"Z", "X", "C", "V"};
+        for (int i = 0; i < kc.abilities().size(); i++) {
+            KingdomClass.Ability a = kc.abilities().get(i);
+            if (i > 0) sb.append("\n");
+            sb.append(keys[i]).append(": ").append(a.name()).append(" (").append(a.cooldownSeconds()).append("s)");
+        }
+        return sb.toString();
+    }
+
+    /** Runs {@code action} for the player who sent the command and shows its message. */
+    private static int reply(CommandContext<CommandSourceStack> c, Function<ServerPlayer, Component> action) throws CommandSyntaxException {
+        ServerPlayer player = c.getSource().getPlayerOrException();
+        Component msg = action.apply(player);
+        if (msg != null && !msg.getString().isEmpty()) c.getSource().sendSuccess(() -> msg, false);
+        return 1;
+    }
+}

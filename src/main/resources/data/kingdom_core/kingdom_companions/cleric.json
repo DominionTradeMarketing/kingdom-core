@@ -1,0 +1,10 @@
+{
+  "name": "Cleric",
+  "ability": "heal",
+  "amount": 4.0,
+  "interval_seconds": 5,
+  "radius": 8,
+  "recall_seconds": 60,
+  "max_health": 30,
+  "skin": "minecraft:textures/entity/player/wide/sunny.png"
+}

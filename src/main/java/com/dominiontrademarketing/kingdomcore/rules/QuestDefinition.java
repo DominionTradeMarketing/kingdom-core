@@ -1,0 +1,53 @@
+package com.dominiontrademarketing.kingdomcore.rules;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+
+/**
+ * A quest loaded from data/<namespace>/kingdom_quests/<id>.json.
+ */
+public record QuestDefinition(
+        String id,
+        String name,
+        String giver,
+        String description,
+        String requiresBoss,
+        List<Objective> objectives,
+        String rewardCompanion) {
+
+    public enum ObjectiveType { KILL, DELIVER }
+
+    /** KILL: defeat {@code count} of entity {@code target}. DELIVER: hand in {@code count} of item {@code target}. */
+    public record Objective(ObjectiveType type, String target, int count, String text) {}
+
+    public static QuestDefinition fromJson(String id, JsonObject json) {
+        List<Objective> objectives = new ArrayList<>();
+        JsonArray array = json.getAsJsonArray("objectives");
+        if (array != null) {
+            for (JsonElement element : array) {
+                JsonObject o = element.getAsJsonObject();
+                ObjectiveType type = ObjectiveType.valueOf(o.get("type").getAsString().toUpperCase(java.util.Locale.ROOT));
+                int count = o.has("count") ? o.get("count").getAsInt() : 1;
+                if (count < 1) throw new IllegalArgumentException("Quest " + id + ": count must be at least 1");
+                objectives.add(new Objective(type, o.get("target").getAsString(), count, string(o, "text", "")));
+            }
+        }
+        JsonObject rewards = json.has("rewards") ? json.getAsJsonObject("rewards") : new JsonObject();
+        return new QuestDefinition(
+                id,
+                string(json, "name", id),
+                string(json, "giver", ""),
+                string(json, "description", ""),
+                string(json, "requires_boss", ""),
+                List.copyOf(objectives),
+                string(rewards, "companion", ""));
+    }
+
+    static String string(JsonObject json, String key, String fallback) {
+        return json.has(key) ? json.get(key).getAsString() : fallback;
+    }
+}

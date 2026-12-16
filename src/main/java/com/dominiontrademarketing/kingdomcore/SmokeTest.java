@@ -1,5 +1,12 @@
 package com.dominiontrademarketing.kingdomcore;
 
+import java.util.ArrayList;
+import java.util.List;
+
+import com.dominiontrademarketing.kingdomcore.data.Definitions;
+import com.dominiontrademarketing.kingdomcore.dungeon.DungeonManager;
+import com.dominiontrademarketing.kingdomcore.registry.ModEntities;
+
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -12,7 +19,8 @@ import net.neoforged.neoforge.event.server.ServerStartedEvent;
 /**
  * Boot check used by CI (./gradlew runSmokeTestServer).
  * Only active when the JVM is started with -Dkingdom_core.smokeTest=true.
- * Once the server has fully started, it logs PASS or FAIL and shuts the server down.
+ * Once the server has fully started, it checks the mods, data files and dungeon setup,
+ * logs PASS or FAIL and shuts the server down. This is not a play test.
  */
 public final class SmokeTest {
     public static final String RESULT_PREFIX = "KINGDOM_CORE_SMOKE_TEST: ";
@@ -30,17 +38,37 @@ public final class SmokeTest {
     @SubscribeEvent
     public static void onServerStarted(ServerStartedEvent event) {
         MinecraftServer server = event.getServer();
+        List<String> failures = new ArrayList<>();
 
-        boolean coreLoaded = ModList.get().isLoaded(KingdomCore.MODID);
-        boolean tfLoaded = ModList.get().isLoaded("twilightforest");
-        boolean tfDimension = server.levelKeys().contains(TWILIGHT_FOREST);
+        check(failures, "kingdom_core loaded", ModList.get().isLoaded(KingdomCore.MODID));
+        check(failures, "twilightforest loaded", ModList.get().isLoaded("twilightforest"));
+        check(failures, "twilight_forest dimension", server.levelKeys().contains(TWILIGHT_FOREST));
+        check(failures, "kingdom_core:dungeons dimension", server.getLevel(DungeonManager.DUNGEON_DIMENSION) != null);
+        check(failures, "naga dungeon file", Definitions.dungeon("naga") != null);
+        check(failures, "cleric quest file", Definitions.quests().containsKey("cleric"));
+        check(failures, "cleric companion file", Definitions.companions().containsKey("cleric"));
+        check(failures, "companion entity", ModEntities.COMPANION.get().create(server.overworld()) != null);
+        check(failures, "progress_naga advancement", server.getAdvancements().get(ResourceLocation.parse("twilightforest:progress_naga")) != null);
 
-        KingdomCore.LOGGER.info("{}kingdom_core loaded={}, twilightforest loaded={}, twilight_forest dimension={}",
-                RESULT_PREFIX, coreLoaded, tfLoaded, tfDimension);
+        String arena;
+        try {
+            arena = DungeonManager.selfTest(server, "naga");
+        } catch (RuntimeException e) {
+            KingdomCore.LOGGER.error("Arena self test threw", e);
+            arena = "FAIL " + e;
+        }
+        KingdomCore.LOGGER.info("{}arena: {}", RESULT_PREFIX, arena);
+        check(failures, "naga arena and spawn", arena.startsWith("OK"));
 
-        boolean pass = coreLoaded && tfLoaded && tfDimension;
+        boolean pass = failures.isEmpty();
+        if (!pass) KingdomCore.LOGGER.error("{}failed checks: {}", RESULT_PREFIX, failures);
         KingdomCore.LOGGER.info("{}{}", RESULT_PREFIX, pass ? "PASS" : "FAIL");
 
         server.halt(false);
+    }
+
+    private static void check(List<String> failures, String name, boolean ok) {
+        KingdomCore.LOGGER.info("{}{}={}", RESULT_PREFIX, name, ok);
+        if (!ok) failures.add(name);
     }
 }
