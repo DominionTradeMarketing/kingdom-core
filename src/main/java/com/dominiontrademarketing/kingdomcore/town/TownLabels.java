@@ -50,6 +50,7 @@ public final class TownLabels {
             e.addTag(TAG);
             level.addFreshEntity(e);
             n++;
+            if (label.sign() != null) hangSign(level, origin.offset(label.sign()), label.signFacing(), label.name());
         }
         return n;
     }
@@ -66,16 +67,50 @@ public final class TownLabels {
         t.putString("text", Component.Serializer.toJson(text, level.registryAccess()));
         t.putString("billboard", "center");
         t.putString("alignment", "center"); // vanilla logs "Display entityNot a string" when this is missing
-        t.putInt("background", 0x50000000);
-        t.putFloat("view_range", 4.0f);
+        t.putInt("background", 0x90000000);
+        t.putFloat("view_range", 2.0f);
+        // always fully lit, so the name reads at night and in shade
+        CompoundTag light = new CompoundTag();
+        light.putInt("sky", 15);
+        light.putInt("block", 15);
+        t.put("brightness", light);
         t.putBoolean("shadow", true);
         CompoundTag tr = new CompoundTag();
         tr.put("left_rotation", floats(0, 0, 0, 1));
         tr.put("right_rotation", floats(0, 0, 0, 1));
         tr.put("translation", floats(0, 0, 0));
-        tr.put("scale", floats(3, 3, 3));
+        tr.put("scale", floats(2.5f, 2.5f, 2.5f));
         t.put("transformation", tr);
         return t;
+    }
+
+    /** A spruce hanging sign with the building's name, hung from the wall beside the door. */
+    private static void hangSign(ServerLevel level, BlockPos at, String facing, String name) {
+        net.minecraft.core.Direction dir = net.minecraft.core.Direction.byName(facing);
+        if (dir == null || !dir.getAxis().isHorizontal()) return;
+        level.getChunk(at);
+        if (!level.getBlockState(at).isAir() && !(level.getBlockState(at).getBlock() instanceof net.minecraft.world.level.block.WallHangingSignBlock)) return;
+        level.setBlock(at, net.minecraft.world.level.block.Blocks.SPRUCE_WALL_HANGING_SIGN.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.WallHangingSignBlock.FACING, dir), net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+        if (level.getBlockEntity(at) instanceof net.minecraft.world.level.block.entity.SignBlockEntity sign) {
+            net.minecraft.world.level.block.entity.SignText text = new net.minecraft.world.level.block.entity.SignText()
+                    .setMessage(1, Component.literal(name))
+                    .setColor(net.minecraft.world.item.DyeColor.YELLOW)
+                    .setHasGlowingText(true);
+            sign.setText(text, true);
+            sign.setText(text, false);
+            sign.setWaxed(true);
+            sign.setChanged();
+            level.sendBlockUpdated(at, level.getBlockState(at), level.getBlockState(at), net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+        }
+    }
+
+    /** The name on a building's hanging sign, or "" if there's no sign there (boot check). */
+    public static String signText(ServerLevel level, BlockPos at) {
+        if (level.getBlockEntity(at) instanceof net.minecraft.world.level.block.entity.SignBlockEntity sign) {
+            return sign.getFrontText().getMessage(1, false).getString();
+        }
+        return "";
     }
 
     /** The text a floating name shows, as saved (boot check). */
