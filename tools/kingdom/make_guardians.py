@@ -1,7 +1,7 @@
 """Paints the kingdom guardian textures (iron golem layout, 128x128), one per theme, after the Gemini guardian
-concept art (project files kingdoms/concept/07 and 08): moss-flecked castle stone with blue eyes, rusted forge
-iron with glowing orange seams and brass, bark with leaf tufts and green eyes, white marble with amethyst, and
-blackstone with bone ribs and soul-fire eyes.
+concept art (project files kingdoms/concept/19-guardians-all.png): a mossy stone gargoyle with blue runes, a bone
+knight in rusted armor with red fire, a birch and moss treant with green eyes, a copper clockwork golem with green
+patina and brass gears, and a suit of enchanted purple armor.
 
 Usage: python3 tools/kingdom/make_guardians.py
 """
@@ -74,11 +74,11 @@ class Theme:
 
 
 THEMES = {
-    "stone": Theme((128, 128, 124), (88, 88, 86), (86, 122, 52), (90, 200, 255)),
-    "dwarven": Theme((92, 72, 62), (52, 40, 36), (190, 140, 60), (255, 170, 40), glow=(255, 120, 30), pattern="plates"),
-    "sylvan": Theme((118, 82, 46), (78, 52, 28), (70, 140, 50), (110, 255, 90), pattern="bark"),
-    "arcane": Theme((226, 224, 232), (180, 170, 200), (160, 100, 230), (200, 150, 255), glow=(190, 120, 255), pattern="marble"),
-    "dread": Theme((44, 40, 48), (24, 22, 28), (220, 214, 196), (60, 230, 220), glow=(60, 220, 210), pattern="dark"),
+    "stone": Theme((122, 124, 120), (84, 86, 84), (86, 122, 52), (90, 200, 255), pattern="bricks"),
+    "dwarven": Theme((188, 104, 70), (130, 66, 44), (88, 160, 130), (255, 170, 40), glow=(255, 140, 30), pattern="plates"),
+    "sylvan": Theme((212, 196, 150), (168, 148, 100), (84, 140, 48), (110, 255, 90), pattern="bark"),
+    "arcane": Theme((150, 92, 208), (98, 58, 150), (205, 165, 250), (230, 200, 255), glow=(210, 150, 255), pattern="plates"),
+    "dread": Theme((222, 214, 190), (150, 140, 120), (118, 96, 84), (255, 50, 30), glow=(255, 110, 30), pattern="dark"),
 }
 
 
@@ -100,41 +100,67 @@ def paint(name, t):
     for x in range(2, 6):
         px[hx + x, hy + 7] = t.dark + (255,)
     # theme touches
+    body_front = (11, 51)  # body front: 18 wide, 12 tall
     if name == "stone":
-        # crenellations on the shoulders: lighter top edge, moss on the head top
-        for x in range(18):
-            px[11 + x, 51] = (150, 150, 146, 255)
+        # blue swirl runes on the chest and shoulders, moss on the head
+        for (cx, cy) in ((15, 54), (24, 54)):
+            for (dx, dy) in ((0, 0), (1, 0), (2, 0), (2, 1), (2, 2), (1, 2), (0, 2), (0, 1)):
+                if (dx, dy) != (0, 1):
+                    px[cx + dx, cy + dy] = (70, 190, 255, 255)
+        for box in ("right_arm", "left_arm"):
+            u, v, w, h, d = BOXES[box]
+            for y in range(v + d + 2, v + d + 6):
+                px[u + d + 1, y] = (70, 190, 255, 255)
+                px[u + d + 2, y] = (70, 190, 255, 255)
         for x in range(8, 16):
             if rnd.random() < 0.5:
                 px[x, rnd.randint(0, 7)] = (86, 122, 52, 255)
+        for p in ((8, 0), (15, 0)):
+            px[p] = (100, 100, 96, 255)
     if name == "sylvan":
-        # leaf tufts on head top and shoulders
-        for _ in range(40):
-            px[rnd.randint(8, 15), rnd.randint(0, 7)] = jitter((70, 140, 50), rnd, 25)
-        for _ in range(60):
-            px[rnd.randint(11, 28), rnd.randint(40, 50)] = jitter((70, 140, 50), rnd, 25)
+        # birch bark patches, moss vines and leaf tufts
+        for _ in range(140):
+            x, y = rnd.randint(0, 127), rnd.randint(0, 127)
+            if px[x, y][3]:
+                px[x, y] = jitter((236, 234, 226), rnd, 8) if rnd.random() < 0.6 else (40, 40, 36, 255)
+        for _ in range(120):
+            x, y = rnd.randint(0, 127), rnd.randint(0, 127)
+            if px[x, y][3]:
+                px[x, y] = jitter((84, 140, 48), rnd, 20)
+        for _ in range(50):
+            px[rnd.randint(8, 15), rnd.randint(0, 7)] = jitter((80, 150, 50), rnd, 25)
     if name == "arcane":
-        # crystal on the head top and chest gem
-        for x in range(10, 14):
-            for y in range(2, 6):
-                px[x, y] = (170, 110, 240, 255) if (x + y) % 2 else (215, 180, 255, 255)
+        # dark visor slit and violet sparkles
+        for x in range(8):
+            px[8 + x, 8 + 4] = (40, 20, 70, 255)
+        for _ in range(40):
+            x, y = rnd.randint(0, 127), rnd.randint(0, 127)
+            if px[x, y][3]:
+                px[x, y] = (235, 210, 255, 255)
     if name == "dread":
-        # bone ribs across the chest front (body front at (11, 51), 18 wide, 12 tall)
+        # dark gaps between the ribs with fire behind them, rusted shoulder plates, horns
         for r in range(4):
-            y = 51 + 2 + r * 2
+            y = body_front[1] + 2 + r * 2 + 1
             for x in range(13, 27):
                 if x not in (19, 20):
-                    px[x, y] = (220, 214, 196, 255)
-        # horns on the head top corners
-        for p in ((8, 0), (9, 1), (15, 0), (14, 1)):
-            px[p] = (220, 214, 196, 255)
-    if name == "dwarven":
-        # brass shoulder plates on the arm tops
+                    px[x, y] = (255, 90, 30, 255) if rnd.random() < 0.4 else (40, 30, 28, 255)
         for box in ("right_arm", "left_arm"):
             u, v, w, h, d = BOXES[box]
-            for x in range(u + d, u + d + w):
-                for y in range(v, v + d):
-                    px[x, y] = jitter((190, 140, 60), rnd, 12)
+            for x in range(u, u + 2 * d + 2 * w):
+                for y in range(v + d, v + d + 6):
+                    px[x, y] = jitter((118, 96, 84), rnd, 14)
+                    if rnd.random() < 0.08:
+                        px[x, y] = (255, 120, 30, 255)
+        for p in ((8, 0), (9, 1), (15, 0), (14, 1)):
+            px[p] = (235, 228, 210, 255)
+    if name == "dwarven":
+        # brass gears on the chest and shoulders
+        for (cx, cy) in ((20, 57), (64, 24), (64, 61)):
+            for dx in range(-2, 3):
+                for dy in range(-2, 3):
+                    if abs(dx) + abs(dy) <= 3 and (dx, dy) != (0, 0):
+                        px[cx + dx, cy + dy] = (220, 170, 60, 255)
+            px[cx, cy] = (90, 60, 30, 255)
     im.save(os.path.join(OUT, name + ".png"))
 
 

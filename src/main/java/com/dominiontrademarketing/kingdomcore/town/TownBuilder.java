@@ -53,7 +53,12 @@ public final class TownBuilder {
     /** How deep to fill under the town where the ground dips. */
     private static final int MAX_FOUNDATION = 48;
     private static final long TICK_BUDGET_NANOS = 30_000_000L;
-    private static final int FLAGS = Block.UPDATE_CLIENTS;
+    /**
+     * No shape updates to neighbours while building: the town's blocks are already shaped to fit each other,
+     * and an update mid-build would knock off blocks whose support or light isn't there yet (old ladders,
+     * crops before the light is worked out) and drop them as items.
+     */
+    private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
 
     private static Job job;
 
@@ -289,7 +294,7 @@ public final class TownBuilder {
     private static void remove(ServerLevel level, BlockPos pos) {
         net.minecraft.world.level.block.entity.BlockEntity be = level.getBlockEntity(pos);
         if (be != null) emptyQuietly(be);
-        level.setBlock(pos, Blocks.AIR.defaultBlockState(), FLAGS | Block.UPDATE_KNOWN_SHAPE);
+        level.setBlock(pos, Blocks.AIR.defaultBlockState(), FLAGS);
     }
 
     /** Empties a container, including loot it hasn't rolled yet (a ruin chest would roll and spill it on removal). */
@@ -338,6 +343,9 @@ public final class TownBuilder {
         int column;
         int tileIndex;
         final int ringX0, ringZ0, ringW, ringD;
+        private boolean startCleared;
+        /** Items that dropped during this build (after the old ones were cleared at the start). */
+        int droppedWhileBuilding;
 
         Job(ServerLevel level, Meta meta, BlockPos origin, @javax.annotation.Nullable CommandSourceStack source) {
             this.level = level;
@@ -366,7 +374,8 @@ public final class TownBuilder {
         }
 
         /** Re-placing the town: remove the old townsfolk, animals, NPCs and dropped items first. */
-        private void clearOldEntities() {
+        /** Removes old entities; returns how many dropped items it found. */
+        private int clearOldEntities() {
             Map<String, Integer> items = new java.util.TreeMap<>();
             for (Entity e : level.getEntities((Entity) null, area(BLEND + 8), e -> !(e instanceof Player))) {
                 if (e instanceof net.minecraft.world.entity.item.ItemEntity it) {
@@ -376,6 +385,7 @@ public final class TownBuilder {
                 e.discard();
             }
             if (!items.isEmpty()) KingdomCore.LOGGER.info("TOWN_SWEEP items on the ground while building (relative to the town corner): {}", items);
+            return items.values().stream().mapToInt(Integer::intValue).sum();
         }
 
         private void spawnMob(MobSpot m) {
@@ -517,6 +527,11 @@ public final class TownBuilder {
         /** Returns true when finished. */
         boolean step(long deadline) {
             int cols = meta.sizeX() * meta.sizeZ();
+            if (phase == 0 && column == 0 && !startCleared) {
+                // animals from an old town or the wild would be buried by the new one and drop their loot
+                clearOldEntities();
+                startCleared = true;
+            }
             while (phase == 0 && System.nanoTime() < deadline) {
                 if (column >= cols) {
                     phase = 1;
@@ -544,7 +559,7 @@ public final class TownBuilder {
             }
             if (phase == 3) {
                 reblendEdges();
-                clearOldEntities();
+                droppedWhileBuilding = clearOldEntities();
                 for (MobSpot spot : meta.mobs()) spawnMob(spot);
                 BlockPos spawn = origin.offset(meta.spawn());
                 level.setDefaultSpawnPos(spawn, 180f);
@@ -561,12 +576,13 @@ public final class TownBuilder {
         }
     }
 
-    /** Builds the whole town right now (boot check): same steps as the in-game build, no tick budget. */
-    public static void buildNow(ServerLevel level, Meta meta, BlockPos origin) {
+    /** Builds the whole town right now (boot check): same steps as the in-game build, no tick budget. Returns items dropped while building. */
+    public static int buildNow(ServerLevel level, Meta meta, BlockPos origin) {
         Job j = new Job(level, meta, origin, null);
         while (!j.step(Long.MAX_VALUE)) {
             // runs every phase to the end
         }
+        return j.droppedWhileBuilding;
     }
 
     /** Dropped items in and around a placed town right now (boot check). */
