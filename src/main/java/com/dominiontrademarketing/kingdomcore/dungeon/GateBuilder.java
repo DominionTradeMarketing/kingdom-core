@@ -42,6 +42,7 @@ public final class GateBuilder {
      * {@code bearingToTown} (compass degrees). Returns the gate point: the block players stand in at the center.
      */
     public static BlockPos build(ServerLevel level, int x, int floorY, int z, String theme, double bearingToTown) {
+        if ("naga".equals(theme)) return NagaShrine.build(level, x, floorY, z, bearingToTown);
         GateBuilder b = new GateBuilder(level, x, floorY, z, ArenaTheme.get(theme));
         b.yard();
         b.pillars();

@@ -314,6 +314,8 @@ public final class KingdomCommand {
                         .then(Commands.literal("build").executes(c -> server(c, s -> BossGates.buildMissing(s, c.getSource().getPlayer()))))
                         .then(Commands.literal("rebuild").then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)
                                 .executes(c -> server(c, s -> BossGates.rebuild(s, StringArgumentType.getString(c, "id"), c.getSource().getPlayer())))))
+                        .then(Commands.literal("restyle").then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)
+                                .executes(c -> server(c, s -> BossGates.restyle(s, StringArgumentType.getString(c, "id"))))))
                         .then(Commands.literal("here").then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)
                                 .executes(c -> reply(c, p -> BossGates.buildHere(p, StringArgumentType.getString(c, "id")))))))
                 .then(Commands.literal("setgate").then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)

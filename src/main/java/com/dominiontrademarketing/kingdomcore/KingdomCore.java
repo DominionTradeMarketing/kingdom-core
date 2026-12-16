@@ -169,6 +169,7 @@ public class KingdomCore {
         Land.tick(event.getServer());
         ClientSync.tick(event.getServer());
         EnemySpawns.tick(event.getServer());
+        com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.tick(event.getServer());
         TempBlocks.tick(event.getServer());
         RareBosses.tick(event.getServer());
     }
