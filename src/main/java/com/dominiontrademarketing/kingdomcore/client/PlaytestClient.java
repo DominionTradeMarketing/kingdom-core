@@ -388,27 +388,16 @@ public final class PlaytestClient {
             ids.add(key.toString());
         }
         note("summoning " + ids.size() + " enemy types: " + ids);
-        // a flat, open stone yard in front, so nobody spawns inside a hill; the whole yard must be loaded first or
-        // /fill refuses ("That position is not loaded") and big slimes end up suffocating in the hillside
+        // a flat, open stone yard in front, so nobody spawns inside a hill. The yard is force-loaded first and the
+        // fill is retried, because /fill refuses unloaded chunks ("That position is not loaded") and big slimes then
+        // suffocate in the hillside.
         int depth = 10 + 5 * ((ids.size() - 1) / 7) + 4;
-        waitFor(s, "the enemy yard's chunks", () -> {
-            var level = Minecraft.getInstance().level;
-            for (int dx : new int[] {-12, 12}) {
-                for (int dz : new int[] {-3, -depth}) {
-                    if (!level.hasChunk((w[0] + dx) >> 4, (w[2] + dz) >> 4)) return false;
-                }
-            }
-            return true;
-        }, 600);
-        waitTicks(s, 40);
-        run(s, () -> chatMark = CHAT.size());
-        cmd(s, "fill ~-12 ~-1 ~-3 ~12 ~-1 ~-" + (10 + 5 * ((ids.size() - 1) / 7) + 4) + " minecraft:stone");
-        cmd(s, "fill ~-12 ~ ~-3 ~12 ~10 ~-" + (10 + 5 * ((ids.size() - 1) / 7) + 4) + " minecraft:air");
+        int x1 = w[0] - 12, x2 = w[0] + 12, z1 = w[2] - depth, z2 = w[2] - 3;
+        cmd(s, "forceload add " + x1 + " " + z1 + " " + x2 + " " + z2);
+        waitTicks(s, 60);
+        fillYard(s, x1, x2, w[1], z1, z2, 1);
         for (int i = 0; i < ids.size(); i++) {
             int col = i % 7, row = i / 7;
-            if (i == 0) {
-                check(s, () -> chatSince().contains("not loaded") ? "could not clear the enemy yard (chat: " + chatSince() + ")" : null);
-            }
             cmd(s, "summon " + ids.get(i) + " ~" + (col * 3 - 9) + " ~ ~-" + (8 + row * 5)
                     + " {NoAI:1b,PersistenceRequired:1b,Tags:[\"pt_enemy\"],Rotation:[0f,0f]}");
         }
@@ -430,6 +419,30 @@ public final class PlaytestClient {
         });
         cmd(s, "kill @e[tag=pt_enemy]");
         cmd(s, "time set noon");
+        cmd(s, "forceload remove " + x1 + " " + z1 + " " + x2 + " " + z2);
+    }
+
+    /** Stone floor at y, air above it; retried while the server says the area isn't loaded yet. */
+    private static void fillYard(List<Step> s, int x1, int x2, int y, int z1, int z2, int attempt) {
+        run(s, () -> {
+            int mark = CHAT.size();
+            var conn = Minecraft.getInstance().player.connection;
+            conn.sendCommand("fill " + x1 + " " + y + " " + z1 + " " + x2 + " " + y + " " + z2 + " minecraft:stone");
+            conn.sendCommand("fill " + x1 + " " + (y + 1) + " " + z1 + " " + x2 + " " + (y + 11) + " " + z2 + " minecraft:air");
+            chatMark = mark;
+        });
+        waitFor(s, "the yard fill replies", () -> CHAT.size() - chatMark >= 2, 400);
+        later(s, x -> {
+            String reply = chatSince();
+            if (!reply.contains("not loaded")) return;
+            if (attempt >= 6) {
+                problem("could not clear the enemy yard (chat: " + reply + ")");
+                return;
+            }
+            note("yard not loaded yet (attempt " + attempt + "), retrying");
+            waitTicks(x, 100);
+            fillYard(x, x1, x2, y, z1, z2, attempt + 1);
+        });
     }
 
     private static void rareBosses(List<Step> s) {
@@ -480,7 +493,7 @@ public final class PlaytestClient {
             // stand on the ground a few blocks away and look at the Heart; hovering in the air made the player fall
             // during the wait, which swung the look (and the blueprint) off the Heart's cell
             var p = mc.player.blockPosition();
-            int gy = mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ() + 5);
+            int gy = mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, p.getX(), p.getZ() + 5);
             tp(x, p.getX() + 0.5, gy, p.getZ() + 5.5, p.getX() + 0.5, p.getY() - 0.5, p.getZ() + 0.5);
         });
         waitTicks(s, 40);

@@ -158,6 +158,7 @@ jobs:
           set_prop view-distance 8
           set_prop max-tick-time -1
           set_prop spawn-protection 0
+          set_prop allow-flight true
           ls -1 mods
           grep -E "resource-pack=|level-seed" server.properties
 
