@@ -11,13 +11,14 @@ import com.google.gson.JsonObject;
 /**
  * A class and its skill tree, loaded from data/kingdom_core/kingdom_classes/<id>.json.
  */
-public record ClassDefinition(String id, String name, String role, int order, List<Skill> skills) {
+/** {@code icon} is an item id shown in menus, like "minecraft:bow". */
+public record ClassDefinition(String id, String name, String role, String icon, int order, List<Skill> skills) {
 
     /**
      * One skill. Actives go in a key slot and have a cooldown; passives are always on once bought.
      * Cooldown is in seconds and only matters for actives.
      */
-    public record Skill(String id, String name, int tier, boolean active, int cooldownSeconds, String description) {
+    public record Skill(String id, String name, int tier, boolean active, int cooldownSeconds, String description, String icon) {
         /** Registry key used by the code that runs the skill, such as "warrior:charge". */
         public String key(String classId) {
             return classId + ":" + id;
@@ -42,9 +43,11 @@ public record ClassDefinition(String id, String name, String role, int order, Li
             boolean active = type.equals("active");
             if (!active && !type.equals("passive")) throw new IllegalArgumentException("Class " + id + ": type must be active or passive");
             skills.add(new Skill(o.get("id").getAsString(), QuestDefinition.string(o, "name", o.get("id").getAsString()), tier, active,
-                    o.has("cooldown") ? o.get("cooldown").getAsInt() : 0, QuestDefinition.string(o, "description", "")));
+                    o.has("cooldown") ? o.get("cooldown").getAsInt() : 0, QuestDefinition.string(o, "description", ""),
+                    QuestDefinition.string(o, "icon", "minecraft:book")));
         }
         return new ClassDefinition(id, QuestDefinition.string(json, "name", id), QuestDefinition.string(json, "role", ""),
+                QuestDefinition.string(json, "icon", "minecraft:book"),
                 json.has("order") ? json.get("order").getAsInt() : 99, List.copyOf(skills));
     }
 }

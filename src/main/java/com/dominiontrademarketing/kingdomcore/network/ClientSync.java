@@ -1,0 +1,298 @@
+package com.dominiontrademarketing.kingdomcore.network;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import javax.annotation.Nullable;
+
+import com.dominiontrademarketing.kingdomcore.data.Definitions;
+import com.dominiontrademarketing.kingdomcore.data.KingdomData;
+import com.dominiontrademarketing.kingdomcore.data.PlayerRecord;
+import com.dominiontrademarketing.kingdomcore.dungeon.DungeonManager;
+import com.dominiontrademarketing.kingdomcore.npc.NpcManager;
+import com.dominiontrademarketing.kingdomcore.quest.QuestManager;
+import com.dominiontrademarketing.kingdomcore.rules.ClassDefinition;
+import com.dominiontrademarketing.kingdomcore.rules.Cooldowns;
+import com.dominiontrademarketing.kingdomcore.rules.DungeonDefinition;
+import com.dominiontrademarketing.kingdomcore.rules.EconomySettings;
+import com.dominiontrademarketing.kingdomcore.rules.Progression;
+import com.dominiontrademarketing.kingdomcore.rules.QuestDefinition;
+import com.dominiontrademarketing.kingdomcore.rules.SkillTree;
+import com.dominiontrademarketing.kingdomcore.skills.Skills;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+
+import net.minecraft.core.GlobalPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+/**
+ * Keeps each player's HUD and screens up to date. Twice a second it builds the player's state as JSON
+ * and sends it only if something changed. Also opens screens on the client.
+ */
+public final class ClientSync {
+    private static final Map<UUID, String> LAST_SENT = new HashMap<>();
+    private static final Set<UUID> GUIDE_SHOWN = new HashSet<>();
+
+    private ClientSync() {}
+
+    public static void tick(MinecraftServer server) {
+        if (server.getTickCount() % 10 != 0) return;
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            sync(player, false);
+            PlayerRecord r = KingdomData.get(server).player(player.getUUID());
+            if (!r.guideSeen && player.tickCount > 60 && GUIDE_SHOWN.add(player.getUUID())) {
+                r.guideSeen = true;
+                KingdomData.get(server).setDirty();
+                openGuide(player);
+            }
+        }
+    }
+
+    public static void sync(ServerPlayer player, boolean force) {
+        String json = state(player).toString();
+        if (!force && json.equals(LAST_SENT.get(player.getUUID()))) return;
+        LAST_SENT.put(player.getUUID(), json);
+        PacketDistributor.sendToPlayer(player, new KingdomPayloads.Sync(json));
+    }
+
+    public static void forget(UUID player) {
+        LAST_SENT.remove(player);
+        GUIDE_SHOWN.remove(player);
+    }
+
+    // ------------------------------------------------------------ screens
+
+    /** Opens the skill tree. {@code atMaster} is true when opened by talking to the Class Master, so buying is allowed. */
+    public static void openSkills(ServerPlayer player, boolean atMaster) {
+        sync(player, true);
+        JsonObject o = new JsonObject();
+        o.addProperty("master", atMaster && NpcManager.isNear(player, NpcManager.Role.CLASS_MASTER));
+        PacketDistributor.sendToPlayer(player, new KingdomPayloads.OpenScreen("skills", o.toString()));
+    }
+
+    public static void openDialog(ServerPlayer player, Dialog dialog) {
+        sync(player, true);
+        PacketDistributor.sendToPlayer(player, new KingdomPayloads.OpenScreen("dialog", dialog.json.toString()));
+    }
+
+    public static void openGuide(ServerPlayer player) {
+        Dialog d = new Dialog("Welcome to the Kingdom", "minecraft:filled_map");
+        d.line("This is a fantasy RPG server. Here is how it works:");
+        d.line("");
+        d.line("§61. Pick a class§r at the §eClass Master§r in town. Your first class is free.");
+        d.line("§62. Learn skills§r there with coins. Your first skill is free. Skills go on keys §eZ X C V§r.");
+        d.line("§63. Earn coins§r by killing monsters, finishing quests and beating bosses.");
+        d.line("§64. Visit the Tavern Keeper§r for quests. Quests unlock companions (call them with §eG§r).");
+        d.line("§65. Beat the bosses.§r Walk into a boss gate to start a fight, alone or with friends.");
+        d.line("");
+        d.line("The box at the top right always shows your §enext step§r, with an arrow pointing the way.");
+        d.line("Press §eK§r for your skills and §eH§r to see this guide again.");
+        d.close("Let's go");
+        openDialog(player, d);
+    }
+
+    /** An NPC (or guide) screen: a title, lines of text and buttons that run /kingdom commands. */
+    public static final class Dialog {
+        final JsonObject json = new JsonObject();
+        private final JsonArray lines = new JsonArray();
+        private final JsonArray buttons = new JsonArray();
+
+        public Dialog(String title, String icon) {
+            json.addProperty("title", title);
+            json.addProperty("icon", icon);
+            json.add("lines", lines);
+            json.add("buttons", buttons);
+        }
+
+        public Dialog line(String text) {
+            lines.add(text);
+            return this;
+        }
+
+        /** A button that runs {@code command} (without the slash) and then closes the screen. */
+        public Dialog button(String label, String command, String hint) {
+            JsonObject b = new JsonObject();
+            b.addProperty("label", label);
+            b.addProperty("command", command);
+            b.addProperty("hint", hint);
+            buttons.add(b);
+            return this;
+        }
+
+        public Dialog close(String label) {
+            return button(label, "", "");
+        }
+
+        public boolean hasButtons() {
+            return !buttons.isEmpty();
+        }
+    }
+
+    // ------------------------------------------------------------ state
+
+    private static JsonObject state(ServerPlayer player) {
+        KingdomData data = KingdomData.get(player.server);
+        PlayerRecord r = data.player(player.getUUID());
+        EconomySettings eco = Definitions.economy();
+        JsonObject o = new JsonObject();
+        o.addProperty("coins", r.coins);
+        o.addProperty("class", r.classId);
+        o.addProperty("inDungeon", DungeonManager.isInRun(player.getUUID()));
+
+        JsonArray classes = new JsonArray();
+        for (ClassDefinition def : Definitions.classes().values()) {
+            JsonObject c = new JsonObject();
+            c.addProperty("id", def.id());
+            c.addProperty("name", def.name());
+            c.addProperty("role", def.role());
+            c.addProperty("icon", def.icon());
+            c.addProperty("switchCost", def.id().equals(r.classId) ? 0 : eco.classCost(r.classId, def.id()));
+            Set<String> owned = r.skillsFor(def.id());
+            JsonArray tiers = new JsonArray();
+            for (int t = 1; t <= ClassDefinition.MAX_TIER; t++) tiers.add(SkillTree.tierOpen(def, owned, t, eco.skillsPerTier()));
+            c.add("tierOpen", tiers);
+            JsonArray skills = new JsonArray();
+            for (ClassDefinition.Skill s : def.skills()) {
+                JsonObject k = new JsonObject();
+                k.addProperty("id", s.id());
+                k.addProperty("name", s.name());
+                k.addProperty("tier", s.tier());
+                k.addProperty("active", s.active());
+                k.addProperty("cooldown", s.cooldownSeconds());
+                k.addProperty("description", s.description());
+                k.addProperty("icon", s.icon());
+                boolean has = owned.contains(s.id());
+                k.addProperty("owned", has);
+                if (!has) k.addProperty("cost", SkillTree.cost(def, owned, s.id(), eco.tierCosts()));
+                skills.add(k);
+            }
+            c.add("skills", skills);
+            JsonArray slots = new JsonArray();
+            for (String id : r.slotsFor(def.id())) slots.add(id == null ? "" : id);
+            c.add("slots", slots);
+            classes.add(c);
+        }
+        o.add("classes", classes);
+        o.addProperty("skillsPerTier", eco.skillsPerTier());
+
+        JsonObject cds = new JsonObject();
+        Cooldowns cooldowns = Skills.cooldowns(player.getUUID());
+        ClassDefinition current = Skills.classOf(player);
+        if (cooldowns != null && current != null) {
+            for (ClassDefinition.Skill s : current.skills()) {
+                long ready = cooldowns.readyAt(s.id());
+                if (ready <= 0) continue;
+                JsonArray a = new JsonArray();
+                a.add(ready);
+                a.add(cooldowns.length(s.id()));
+                cds.add(s.id(), a);
+            }
+        }
+        o.add("cooldowns", cds);
+
+        JsonArray quests = new JsonArray();
+        for (Map.Entry<String, int[]> e : r.activeQuests.entrySet()) {
+            QuestDefinition quest = Definitions.quests().get(e.getKey());
+            if (quest == null) continue;
+            JsonObject q = new JsonObject();
+            q.addProperty("name", quest.name());
+            boolean done = true;
+            JsonArray objs = new JsonArray();
+            for (int i = 0; i < quest.objectives().size(); i++) {
+                QuestDefinition.Objective ob = quest.objectives().get(i);
+                int have = ob.type() == QuestDefinition.ObjectiveType.KILL
+                        ? (i < e.getValue().length ? e.getValue()[i] : 0)
+                        : Math.min(ob.count(), QuestManager.countItem(player, ob.target()));
+                have = Math.min(have, ob.count());
+                if (have < ob.count()) done = false;
+                JsonObject j = new JsonObject();
+                j.addProperty("text", ob.text());
+                j.addProperty("have", have);
+                j.addProperty("count", ob.count());
+                objs.add(j);
+            }
+            q.add("objectives", objs);
+            q.addProperty("ready", done);
+            q.addProperty("giver", giverTitle(quest));
+            quests.add(q);
+        }
+        o.add("quests", quests);
+        o.add("goal", goal(player, r, data));
+        return o;
+    }
+
+    private static String giverTitle(QuestDefinition quest) {
+        NpcManager.Role role = NpcManager.Role.byId(quest.giver());
+        return role != null ? role.title() : "quest giver";
+    }
+
+    /** The one thing the player should do next, and where, for the HUD. */
+    private static JsonObject goal(ServerPlayer player, PlayerRecord r, KingdomData data) {
+        if (DungeonManager.isInRun(player.getUUID())) return goalJson("Defeat the boss!", null, player);
+        ClassDefinition def = Definitions.classes().get(r.classId);
+        if (def == null) return goalJson("Pick a class at the Class Master", npc(data, NpcManager.Role.CLASS_MASTER), player);
+        if (r.skillsFor(def.id()).isEmpty()) {
+            return goalJson("Learn your first skill (free) at the Class Master", npc(data, NpcManager.Role.CLASS_MASTER), player);
+        }
+        for (Map.Entry<String, int[]> e : r.activeQuests.entrySet()) {
+            QuestDefinition quest = Definitions.quests().get(e.getKey());
+            if (quest == null) continue;
+            boolean ready = true;
+            for (int i = 0; i < quest.objectives().size(); i++) {
+                QuestDefinition.Objective ob = quest.objectives().get(i);
+                int have = ob.type() == QuestDefinition.ObjectiveType.KILL
+                        ? (i < e.getValue().length ? e.getValue()[i] : 0) : QuestManager.countItem(player, ob.target());
+                if (have < ob.count()) ready = false;
+            }
+            if (ready) {
+                NpcManager.Role role = NpcManager.Role.byId(quest.giver());
+                return goalJson("Turn in " + quest.name() + " at the " + giverTitle(quest),
+                        role == null ? null : npc(data, role), player);
+            }
+        }
+        for (QuestDefinition quest : Definitions.quests().values()) {
+            if (r.completedQuests.contains(quest.id()) || r.activeQuests.containsKey(quest.id())) continue;
+            if (!quest.requiresBoss().isEmpty() && !r.bossClears.contains(quest.requiresBoss())) continue;
+            NpcManager.Role role = NpcManager.Role.byId(quest.giver());
+            if (role == null) continue;
+            return goalJson("The " + role.title() + " has a quest for you", npc(data, role), player);
+        }
+        for (DungeonDefinition dungeon : Definitions.dungeons().values()) {
+            if (r.bossClears.contains(dungeon.id())) continue;
+            if (!Progression.clearCounts(dungeon.requires(), r.bossClears)) continue;
+            GlobalPos gate = data.gates().get(dungeon.id());
+            if (gate == null) continue;
+            return goalJson("Defeat the " + dungeon.name() + " at its gate", gate, player);
+        }
+        if (!r.activeQuests.isEmpty()) {
+            QuestDefinition quest = Definitions.quests().get(r.activeQuests.keySet().iterator().next());
+            if (quest != null) return goalJson("Work on " + quest.name(), null, player);
+        }
+        return goalJson("Earn coins and learn new skills", npc(data, NpcManager.Role.CLASS_MASTER), player);
+    }
+
+    @Nullable
+    private static GlobalPos npc(KingdomData data, NpcManager.Role role) {
+        return data.npcs().get(role.id());
+    }
+
+    private static JsonObject goalJson(String text, @Nullable GlobalPos where, ServerPlayer player) {
+        JsonObject g = new JsonObject();
+        g.addProperty("text", text);
+        if (where != null) {
+            if (where.dimension().equals(player.level().dimension())) {
+                g.addProperty("x", where.pos().getX() + 0.5);
+                g.addProperty("y", where.pos().getY());
+                g.addProperty("z", where.pos().getZ() + 0.5);
+            } else {
+                g.addProperty("elsewhere", true);
+            }
+        }
+        return g;
+    }
+}

@@ -8,6 +8,7 @@ import java.util.Map;
  */
 public final class Cooldowns {
     private final Map<String, Long> readyAt = new HashMap<>();
+    private final Map<String, Long> length = new HashMap<>();
 
     /** Ticks left before {@code key} can be used, or 0 if it is ready. */
     public long remaining(String key, long now) {
@@ -28,7 +29,18 @@ public final class Cooldowns {
             return false;
         }
         readyAt.put(key, now + cooldownTicks);
+        length.put(key, cooldownTicks);
         return true;
+    }
+
+    /** Game tick when {@code key} is ready again, or 0 if it was never used. */
+    public long readyAt(String key) {
+        return readyAt.getOrDefault(key, 0L);
+    }
+
+    /** Length in ticks of the last cooldown started for {@code key}. */
+    public long length(String key) {
+        return length.getOrDefault(key, 0L);
     }
 
     /** Makes {@code key} ready right away. */
@@ -38,6 +50,7 @@ public final class Cooldowns {
 
     public void clear() {
         readyAt.clear();
+        length.clear();
     }
 
     /** Whole seconds left, rounded up, for messages. */

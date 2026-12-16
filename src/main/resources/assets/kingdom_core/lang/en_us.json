@@ -5,5 +5,7 @@
   "key.kingdom_core.ability_3": "Ability 3",
   "key.kingdom_core.ability_4": "Ability 4",
   "key.kingdom_core.companion": "Call / dismiss companion",
-  "entity.kingdom_core.companion": "Companion"
+  "entity.kingdom_core.companion": "Companion",
+  "key.kingdom_core.skills": "Open skills",
+  "key.kingdom_core.guide": "Open the guide"
 }

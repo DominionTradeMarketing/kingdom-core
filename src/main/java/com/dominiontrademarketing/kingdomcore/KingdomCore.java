@@ -8,7 +8,8 @@ import com.dominiontrademarketing.kingdomcore.companion.CompanionManager;
 import com.dominiontrademarketing.kingdomcore.data.Definitions;
 import com.dominiontrademarketing.kingdomcore.dungeon.DungeonManager;
 import com.dominiontrademarketing.kingdomcore.economy.Coins;
-import com.dominiontrademarketing.kingdomcore.network.KingdomActionPayload;
+import com.dominiontrademarketing.kingdomcore.network.ClientSync;
+import com.dominiontrademarketing.kingdomcore.network.KingdomPayloads;
 import com.dominiontrademarketing.kingdomcore.npc.NpcManager;
 import com.dominiontrademarketing.kingdomcore.quest.QuestManager;
 import com.dominiontrademarketing.kingdomcore.registry.ModEntities;
@@ -46,7 +47,7 @@ public class KingdomCore {
 
         ModEntities.register(modEventBus);
         SkillRegistry.init();
-        modEventBus.addListener(KingdomActionPayload::register);
+        modEventBus.addListener(KingdomPayloads::register);
         if (FMLEnvironment.dist == Dist.CLIENT) {
             KingdomClient.init(modEventBus);
         }
@@ -88,6 +89,7 @@ public class KingdomCore {
         DungeonManager.tick(event.getServer());
         CompanionManager.tick(event.getServer());
         TownBuilder.tick(event.getServer());
+        ClientSync.tick(event.getServer());
     }
 
     private static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
@@ -95,6 +97,7 @@ public class KingdomCore {
         if (event.getEntity() instanceof ServerPlayer player) {
             CompanionManager.onLogout(player);
             Skills.forget(player.getUUID());
+            ClientSync.forget(player.getUUID());
         }
     }
 

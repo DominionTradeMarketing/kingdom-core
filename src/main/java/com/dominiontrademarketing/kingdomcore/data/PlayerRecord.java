@@ -30,6 +30,8 @@ public final class PlayerRecord {
     /** Active quests: quest id to per-objective counts. */
     public final Map<String, int[]> activeQuests = new LinkedHashMap<>();
     public final Set<String> completedQuests = new LinkedHashSet<>();
+    /** True once the welcome guide has been shown. */
+    public boolean guideSeen = false;
     /** Where to send the player back to after a dungeon. Kept until they are home, so a disconnect or restart still returns them. */
     @Nullable
     public ReturnPoint returnPoint;
@@ -88,6 +90,7 @@ public final class PlayerRecord {
         t.put("activeQuests", quests);
         t.put("completedQuests", strings(completedQuests));
         if (returnPoint != null) t.put("return", returnPoint.save());
+        t.putBoolean("guideSeen", guideSeen);
         return t;
     }
 
@@ -112,6 +115,7 @@ public final class PlayerRecord {
         for (String id : quests.getAllKeys()) r.activeQuests.put(id, quests.getIntArray(id));
         readStrings(t.getList("completedQuests", Tag.TAG_STRING), r.completedQuests);
         if (t.contains("return", Tag.TAG_COMPOUND)) r.returnPoint = ReturnPoint.load(t.getCompound("return"));
+        r.guideSeen = t.getBoolean("guideSeen");
         return r;
     }
 

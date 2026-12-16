@@ -27,6 +27,8 @@ public final class KingdomData extends SavedData {
     private final Map<UUID, PlayerRecord> players = new HashMap<>();
     /** Dungeon id to the gate players walk up to. */
     private final Map<String, GlobalPos> gates = new HashMap<>();
+    /** NPC role id to where that NPC stands, for the HUD's "go here" arrow. */
+    private final Map<String, GlobalPos> npcs = new HashMap<>();
 
     public static KingdomData get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(
@@ -41,19 +43,17 @@ public final class KingdomData extends SavedData {
         return gates;
     }
 
+    public Map<String, GlobalPos> npcs() {
+        return npcs;
+    }
+
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         CompoundTag p = new CompoundTag();
         players.forEach((id, record) -> p.put(id.toString(), record.save()));
         tag.put("players", p);
-        CompoundTag g = new CompoundTag();
-        gates.forEach((id, pos) -> {
-            CompoundTag t = new CompoundTag();
-            t.putString("dim", pos.dimension().location().toString());
-            t.put("pos", NbtUtils.writeBlockPos(pos.pos()));
-            g.put(id, t);
-        });
-        tag.put("gates", g);
+        tag.put("gates", writePlaces(gates));
+        tag.put("npcs", writePlaces(npcs));
         return tag;
     }
 
@@ -67,13 +67,30 @@ public final class KingdomData extends SavedData {
                 KingdomCore.LOGGER.warn("Skipping bad player entry {} in kingdom_core.dat", key);
             }
         }
-        CompoundTag g = tag.getCompound("gates");
+        readPlaces(tag.getCompound("gates"), data.gates);
+        readPlaces(tag.getCompound("npcs"), data.npcs);
+        return data;
+    }
+
+    private static CompoundTag writePlaces(Map<String, GlobalPos> places) {
+        CompoundTag g = new CompoundTag();
+        places.forEach((id, pos) -> {
+            CompoundTag t = new CompoundTag();
+            t.putString("dim", pos.dimension().location().toString());
+            t.put("pos", NbtUtils.writeBlockPos(pos.pos()));
+            g.put(id, t);
+        });
+        return g;
+    }
+
+    private static void readPlaces(CompoundTag g, Map<String, GlobalPos> into) {
         for (String id : g.getAllKeys()) {
             CompoundTag t = g.getCompound(id);
-            ResourceKey<net.minecraft.world.level.Level> dim = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(t.getString("dim")));
+            ResourceLocation dimId = ResourceLocation.tryParse(t.getString("dim"));
+            if (dimId == null) continue;
+            ResourceKey<net.minecraft.world.level.Level> dim = ResourceKey.create(Registries.DIMENSION, dimId);
             BlockPos pos = NbtUtils.readBlockPos(t, "pos").orElse(BlockPos.ZERO);
-            data.gates.put(id, GlobalPos.of(dim, pos));
+            into.put(id, GlobalPos.of(dim, pos));
         }
-        return data;
     }
 }

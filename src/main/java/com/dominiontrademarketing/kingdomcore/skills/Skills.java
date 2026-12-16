@@ -68,8 +68,7 @@ public final class Skills {
         COOLDOWNS.remove(player.getUUID());
         Passives.refresh(player);
         player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.8f, 1.2f);
-        MutableComponent msg = Component.literal("You are now a " + def.name() + "." + (cost > 0 ? " (-" + cost + " coins)" : "") + " ").withStyle(ChatFormatting.GOLD);
-        return msg.append(Chat.button("Skill tree", "/kingdom skills", "See and buy " + def.name() + " skills", ChatFormatting.AQUA));
+        return Component.literal("You are now a " + def.name() + "." + (cost > 0 ? " (-" + cost + " coins)" : "")).withStyle(ChatFormatting.GOLD);
     }
 
     public static Component buy(ServerPlayer player, String skillId) {
@@ -96,8 +95,7 @@ public final class Skills {
         data.setDirty();
         Passives.refresh(player);
         player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.PLAYERS, 1f, 1.2f);
-        player.sendSystemMessage(Component.literal("Learned " + skill.name() + "!" + (cost > 0 ? " (-" + cost + " coins)" : " (free)")).withStyle(ChatFormatting.GOLD));
-        return tree(player);
+        return Component.literal("Learned " + skill.name() + "!" + (cost > 0 ? " (-" + cost + " coins)" : " (free)")).withStyle(ChatFormatting.GOLD);
     }
 
     public static Component equip(ServerPlayer player, String skillId, int slot) {
@@ -112,38 +110,10 @@ public final class Skills {
             return Chat.error("You can only put skills you know, and only actives, in a key.");
         }
         data.setDirty();
-        return tree(player);
+        return Chat.info(def.skill(skillId).name() + " is on key " + KEYS[slot] + ".");
     }
 
     // ------------------------------------------------------------ menus
-
-    public static Component masterGreeting(ServerPlayer player) {
-        PlayerRecord r = record(player);
-        EconomySettings eco = Definitions.economy();
-        MutableComponent msg = Chat.npc(NpcManager.Role.CLASS_MASTER.title(), "Choose your path. You have " + r.coins + " coins.\n");
-        for (ClassDefinition def : Definitions.classes().values()) {
-            boolean current = def.id().equals(r.classId);
-            msg.append(Component.literal(" " + def.name() + " ").withStyle(current ? ChatFormatting.GREEN : ChatFormatting.WHITE));
-            msg.append(Chat.info("(" + def.role() + ") "));
-            if (current) {
-                msg.append(Component.literal("your class ").withStyle(ChatFormatting.GREEN, ChatFormatting.ITALIC));
-                msg.append(Chat.button("Skill tree", "/kingdom skills", "See and buy skills", ChatFormatting.AQUA));
-            } else {
-                int cost = eco.classCost(r.classId, def.id());
-                msg.append(Chat.button(cost == 0 ? "Choose (free)" : "Choose (" + cost + " coins)", "/kingdom class choose " + def.id(),
-                        skillPreview(def), ChatFormatting.GREEN));
-            }
-            msg.append("\n");
-        }
-        msg.append(Chat.info("Skills you bought stay with a class if you switch away and back."));
-        return msg;
-    }
-
-    private static String skillPreview(ClassDefinition def) {
-        StringBuilder sb = new StringBuilder(def.name() + " skills:");
-        for (ClassDefinition.Skill s : def.skills()) sb.append("\nT").append(s.tier()).append(" ").append(s.name()).append(s.active() ? "" : " (passive)");
-        return sb.toString();
-    }
 
     /** The skill tree for the player's class, with buy and key buttons. */
     public static Component tree(ServerPlayer player) {
@@ -225,6 +195,11 @@ public final class Skills {
         double scale = r.has("mage", "mana_flow") ? 0.85 : 1.0;
         cooldowns.tryUse(skill.id(), now, Math.round(skill.cooldownSeconds() * 20L * scale));
         player.displayClientMessage(Component.literal(skill.name() + "!").withStyle(ChatFormatting.GOLD), true);
+    }
+
+    @Nullable
+    public static Cooldowns cooldowns(UUID player) {
+        return COOLDOWNS.get(player);
     }
 
     static void resetCooldown(ServerPlayer player, String skillId) {

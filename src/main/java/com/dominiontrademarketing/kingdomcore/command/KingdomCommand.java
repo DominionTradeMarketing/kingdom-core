@@ -7,6 +7,7 @@ import com.dominiontrademarketing.kingdomcore.data.Definitions;
 import com.dominiontrademarketing.kingdomcore.data.KingdomData;
 import com.dominiontrademarketing.kingdomcore.data.PlayerRecord;
 import com.dominiontrademarketing.kingdomcore.dungeon.DungeonManager;
+import com.dominiontrademarketing.kingdomcore.network.ClientSync;
 import com.dominiontrademarketing.kingdomcore.npc.NpcManager;
 import com.dominiontrademarketing.kingdomcore.quest.QuestManager;
 import com.dominiontrademarketing.kingdomcore.town.TownBuilder;
@@ -58,12 +59,14 @@ public final class KingdomCommand {
                 .then(classes())
                 .then(Commands.literal("coins").executes(c -> reply(c, p -> Chat.info("You have " + KingdomData.get(p.server).player(p.getUUID()).coins + " coins."))))
                 .then(Commands.literal("skills")
-                        .executes(c -> reply(c, Skills::tree))
+                        .executes(c -> reply(c, p -> { ClientSync.openSkills(p, true); return Component.empty(); }))
+                        .then(Commands.literal("list").executes(c -> reply(c, Skills::tree)))
                         .then(Commands.literal("buy").then(Commands.argument("skill", StringArgumentType.word()).suggests(SKILLS)
                                 .executes(c -> reply(c, p -> Skills.buy(p, StringArgumentType.getString(c, "skill"))))))
                         .then(Commands.literal("equip").then(Commands.argument("skill", StringArgumentType.word()).suggests(SKILLS)
                                 .then(Commands.argument("key", IntegerArgumentType.integer(1, 4))
                                         .executes(c -> reply(c, p -> Skills.equip(p, StringArgumentType.getString(c, "skill"), IntegerArgumentType.getInteger(c, "key") - 1)))))))
+                .then(Commands.literal("guide").executes(c -> reply(c, p -> { ClientSync.openGuide(p); return Component.empty(); })))
                 .then(dungeon())
                 .then(Commands.literal("quest")
                         .then(Commands.literal("accept").then(Commands.argument("id", StringArgumentType.word()).suggests(QUESTS)
@@ -81,7 +84,7 @@ public final class KingdomCommand {
 
     private static LiteralArgumentBuilder<CommandSourceStack> classes() {
         return Commands.literal("class")
-                .executes(c -> reply(c, Skills::masterGreeting))
+                .executes(c -> reply(c, p -> { ClientSync.openSkills(p, true); return Component.empty(); }))
                 .then(Commands.literal("choose").then(Commands.argument("id", StringArgumentType.word()).suggests(CLASSES)
                         .executes(c -> reply(c, p -> Skills.choose(p, StringArgumentType.getString(c, "id"))))));
     }
