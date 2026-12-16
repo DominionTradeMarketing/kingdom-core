@@ -37,7 +37,7 @@
   "CRYSTAL": "minecraft:end_rod",
   "CRYSTAL_BLOCK": "minecraft:light_blue_stained_glass",
   "SPIKE": "minecraft:stone_brick_wall",
-  "HEART": "minecraft:lodestone",
+  "HEART": "kingdom_core:heart_pedestal[theme=stone]",
   "STATUE": "minecraft:chiseled_stone_bricks",
   "HEDGE": "minecraft:oak_leaves[persistent=true]",
   "TREE_LOG": "minecraft:oak_log",

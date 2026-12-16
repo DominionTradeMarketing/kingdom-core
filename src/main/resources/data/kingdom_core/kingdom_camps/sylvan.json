@@ -1,0 +1,34 @@
+{
+ "_comment": "War camp for sylvan raids. Made by tools/kingdom/make_camps.py; y 0 = ground cover.",
+ "theme": "sylvan",
+ "size": [
+  21,
+  13
+ ],
+ "palette": [
+  "minecraft:coarse_dirt",
+  "minecraft:rooted_dirt",
+  "minecraft:moss_block",
+  "minecraft:podzol",
+  "minecraft:mossy_cobblestone",
+  "minecraft:mossy_cobblestone_slab[type=bottom]",
+  "minecraft:oak_log[axis=z]",
+  "minecraft:oak_log[axis=x]",
+  "minecraft:poppy",
+  "minecraft:cobblestone_slab[type=bottom]",
+  "minecraft:campfire[lit=true,signal_fire=false]",
+  "minecraft:oak_fence",
+  "minecraft:oak_trapdoor[half=bottom,facing=north,open=true]",
+  "minecraft:stripped_oak_log[axis=z]",
+  "minecraft:moss_carpet",
+  "minecraft:azalea_leaves[persistent=true]",
+  "minecraft:brown_carpet"
+ ],
+ "layers": [
+  "......ab.............|....a.caddcbabacd....|..d.cdbddabdbccab.c..|.cdacdbacaabcaadadcb.|..acdacdbdcbbcccdacd.|.cccdddcddcbaadcabdb.|dbcccacaacaaacdaacaa.|.cdbcabdabdccdbbcddb.|..bbdcccabccccadabcd.|.ddbcacccbcabcbbcdbc.|...cdbcbbbbccdcccc...|....c.bcbccaddac.....|......bcc..b.cb......",
+  ".....................|..............ef.....|.ggggg..h...hi.ccccc.|.c...c.........g...g.|.g...g.........c...c.|.c...c.........g...g.|.g...g.........c...c.|.c...c...jkj...g...g.|.g...gi........c...c.|.....................|l......el.l.ief.....l|.....................|.....................",
+  ".....................|.....................|..ggg...hhhhh...ccc..|..c.c...........g.g..|..g.g...........c.c..|..c.c...........g.g..|..g.g...........c.c..|..c.c...........g.g..|..g.g...........c.c..|.....................|m.......lll.........m|.....................|.....................",
+  ".....................|.....................|...n....ooooo....n...|...n............pn...|..pn.............n...|...n.............n...|...n.............np..|...p.............n...|...n.............n...|.....................|.........q...........|.....................|.....................",
+  ".....................|.....................|...l.............l...|.....................|.....................|.....................|.....................|.....................|...l.............l...|.....................|.....................|.....................|....................."
+ ]
+}

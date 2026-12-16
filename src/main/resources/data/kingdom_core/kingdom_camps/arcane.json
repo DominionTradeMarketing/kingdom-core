@@ -1,0 +1,32 @@
+{
+ "_comment": "War camp for arcane raids. Made by tools/kingdom/make_camps.py; y 0 = ground cover.",
+ "theme": "arcane",
+ "size": [
+  21,
+  13
+ ],
+ "palette": [
+  "minecraft:polished_tuff",
+  "minecraft:cobblestone",
+  "minecraft:tuff",
+  "minecraft:moss_block",
+  "minecraft:purple_terracotta",
+  "minecraft:amethyst_block",
+  "minecraft:birch_fence",
+  "minecraft:purple_wool",
+  "minecraft:chiseled_stone_bricks",
+  "minecraft:soul_lantern",
+  "minecraft:blue_wool",
+  "minecraft:soul_campfire[lit=true,signal_fire=false]",
+  "minecraft:end_rod[facing=up]",
+  "minecraft:purple_carpet",
+  "minecraft:amethyst_cluster[facing=up]"
+ ],
+ "layers": [
+  "......ab.............|....a.caddcbabacd....|..d.cdbddabdbccab.c..|.cdacdbacaabcaadadcb.|..acdacdbeeebcccdacd.|.cccdddcedcbeadcabdb.|dbcccaceacaaaedaacaa.|.cdbcabeabfccebbcddb.|..bbdcceabccceadabcd.|.ddbcaccebcaecbbcdbc.|...cdbcbbeeecdcccc...|....c.bcbccaddac.....|......bcc..b.cb......",
+  ".....................|.......g.....g.......|.hhhhh...iji...kkkkk.|.k...k.........h...h.|.h...h.........k...k.|.k...k.........h...h.|.h...h.........k...k.|.k...k.........h...h.|.h...h.........k...k.|.....................|....l...........m....|......g.......g......|.....................",
+  ".....................|.......g.....g.......|..hhh....n.n....kkk..|..k.k...........h.h..|..h.h...........k.k..|..k.k...........h.h..|..h.h...........k.k..|..k.k...........h.h..|..h.h...........k.k..|.....................|.....................|......g.......g......|.....................",
+  ".....................|.......o.....o.......|...h.............k...|...k.............h...|...h.............k...|...k.............h...|...h.............k...|...k.............h...|...h.............k...|.....................|.....................|......o.......o......|.....................",
+  ".....................|.....................|...m.............m...|.....................|.....................|.....................|.....................|.....................|...m.............m...|.....................|.....................|.....................|....................."
+ ]
+}
