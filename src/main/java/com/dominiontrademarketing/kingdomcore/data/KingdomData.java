@@ -59,6 +59,10 @@ public final class KingdomData extends SavedData {
         return clans;
     }
 
+    /** Rare roaming boss: the one out in the world now ("" if none) and when the next one may appear (game time). */
+    public String rareBoss = "";
+    public long rareBossNextAt;
+
     public Map<String, Area> zones() {
         return zones;
     }
@@ -90,6 +94,8 @@ public final class KingdomData extends SavedData {
             z.put(id, t);
         });
         tag.put("zones", z);
+        tag.putString("rareBoss", rareBoss);
+        tag.putLong("rareBossNextAt", rareBossNextAt);
         return tag;
     }
 
@@ -119,6 +125,8 @@ public final class KingdomData extends SavedData {
             int[] b = t.getIntArray("box");
             if (b.length == 4) data.zones.put(id, new Area(t.getString("dim"), b[0], b[1], b[2], b[3]));
         }
+        data.rareBoss = tag.getString("rareBoss");
+        data.rareBossNextAt = tag.getLong("rareBossNextAt");
         return data;
     }
 
