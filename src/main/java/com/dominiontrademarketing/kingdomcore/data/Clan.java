@@ -55,6 +55,10 @@ public final class Clan {
         /** What was paid in total (coins and materials), for refunds. */
         public long paidCoins;
         public final Map<String, Integer> paidMaterials = new LinkedHashMap<>();
+        /** Real time (ms) production last ran for this module, 0 = not yet. */
+        public long lastProduced;
+        /** Part-made items carried over between production runs. */
+        public final Map<String, Double> carry = new LinkedHashMap<>();
 
         public PlacedModule(int uid, String module, String theme, int level, BlockPos origin, int rot, long placedAt) {
             this.uid = uid;
@@ -77,6 +81,10 @@ public final class Clan {
             t.putLong("placedAt", placedAt);
             t.putLong("paidCoins", paidCoins);
             t.put("paidMaterials", writeCounts(paidMaterials));
+            t.putLong("lastProduced", lastProduced);
+            CompoundTag c = new CompoundTag();
+            carry.forEach(c::putDouble);
+            t.put("carry", c);
             return t;
         }
 
@@ -85,6 +93,9 @@ public final class Clan {
                     NbtUtils.readBlockPos(t, "origin").orElse(BlockPos.ZERO), t.getInt("rot"), t.getLong("placedAt"));
             m.paidCoins = t.getLong("paidCoins");
             readCounts(t.getCompound("paidMaterials"), m.paidMaterials);
+            m.lastProduced = t.getLong("lastProduced");
+            CompoundTag c = t.getCompound("carry");
+            for (String k : c.getAllKeys()) m.carry.put(k, c.getDouble(k));
             return m;
         }
     }

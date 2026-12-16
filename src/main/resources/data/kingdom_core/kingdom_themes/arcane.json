@@ -44,6 +44,7 @@
   "TREE_LEAVES": "minecraft:warped_wart_block",
   "BEAM_LIFT": "minecraft:purple_stained_glass",
   "PATH": "minecraft:end_stone",
-  "ROAD_EDGE": "minecraft:purpur_block"
+  "ROAD_EDGE": "minecraft:purpur_block",
+  "COMPONENT": "kingdom_core:mana_crystal"
  }
 }

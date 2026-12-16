@@ -44,6 +44,7 @@
   "TREE_LEAVES": "minecraft:nether_wart_block",
   "BEAM_LIFT": "minecraft:red_stained_glass",
   "PATH": "minecraft:soul_soil",
-  "ROAD_EDGE": "minecraft:polished_blackstone"
+  "ROAD_EDGE": "minecraft:polished_blackstone",
+  "COMPONENT": "kingdom_core:soul_ash"
  }
 }

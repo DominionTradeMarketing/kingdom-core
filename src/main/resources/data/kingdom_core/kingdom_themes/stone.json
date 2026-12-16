@@ -44,6 +44,7 @@
   "TREE_LEAVES": "minecraft:oak_leaves[persistent=true]",
   "BEAM_LIFT": "minecraft:light_blue_stained_glass",
   "PATH": "minecraft:gravel",
-  "ROAD_EDGE": "minecraft:cobblestone"
+  "ROAD_EDGE": "minecraft:cobblestone",
+  "COMPONENT": "kingdom_core:royal_seal"
  }
 }
