@@ -71,7 +71,7 @@ public final class SmokeTest {
         KingdomCore.LOGGER.info("{}skills without code: {}", RESULT_PREFIX, missing);
         check(failures, "every skill has code", missing.isEmpty());
         // Shops, bestiary and town NPC spots: every item, potion and icon must exist.
-        check(failures, "market and alchemist shops", Definitions.shops().containsKey("market") && Definitions.shops().containsKey("alchemist"));
+        check(failures, "market, alchemist and blacksmith shops", Definitions.shops().containsKey("market") && Definitions.shops().containsKey("alchemist") && Definitions.shops().containsKey("blacksmith"));
         List<String> badShop = new ArrayList<>();
         for (var shop : Definitions.shops().values()) {
             if (com.dominiontrademarketing.kingdomcore.npc.NpcManager.Role.byId(shop.npc()) == null) badShop.add(shop.id() + " npc " + shop.npc());
