@@ -1,0 +1,19 @@
+{
+  "_comment": "World enemy page. Text is Draft. Drops follow the loot table.",
+  "category": "enemy",
+  "name": "Marsh Wisp",
+  "entity": "kingdom_core:marsh_wisp",
+  "icon": "kingdom_core:wisp_essence",
+  "order": 101,
+  "tier": 1,
+  "where": "Swamps, at night. Tier 1: from about 200 blocks out from town.",
+  "description": "A floating ball of pale light. Its touch slows you and drains a little health.",
+  "tips": [
+    "It flies: a bow is the easy way.",
+    "Don't let several touch you at once."
+  ],
+  "drops": [
+    "Wisp Essence",
+    "Glowstone dust"
+  ]
+}

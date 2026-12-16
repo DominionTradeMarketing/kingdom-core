@@ -92,6 +92,25 @@ public final class SmokeTest {
         }
         KingdomCore.LOGGER.info("{}bad bestiary entries: {}", RESULT_PREFIX, badBoss);
         check(failures, "8 bestiary bosses with real icons and entities", Definitions.bestiary().size() == 8 && badBoss.isEmpty());
+        // every rare boss and world enemy has a bestiary page (summons, raiders and town folk don't)
+        List<String> badCreature = new ArrayList<>();
+        java.util.Set<String> noPage = java.util.Set.of("spirit_wolf", "ilvrae_shade", "countess_mirror", "raid_captain", "raid_trooper",
+                "roost_beast", "guardian", "companion", "npc", "boulder");
+        for (var type : net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE) {
+            var key = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(type);
+            if (!key.getNamespace().equals(KingdomCore.MODID) || noPage.contains(key.getPath())) continue;
+            if (type.getCategory() == net.minecraft.world.entity.MobCategory.MISC) continue;
+            if (!Definitions.creatures().containsKey(key.getPath())) badCreature.add(key.getPath() + " has no page");
+        }
+        for (var b : Definitions.creatures().values()) {
+            if (!net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(ResourceLocation.parse(b.icon()))) badCreature.add(b.id() + " icon " + b.icon());
+            if (!net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.containsKey(ResourceLocation.parse(b.entity()))) badCreature.add(b.id() + " entity " + b.entity());
+            if (b.description().isEmpty() || b.tips().isEmpty() || b.drops().isEmpty()) badCreature.add(b.id() + " page is missing text");
+        }
+        long rare = Definitions.creatures().values().stream().filter(b -> b.category().equals("rare")).count();
+        KingdomCore.LOGGER.info("{}bestiary creatures: {} ({} rare), problems: {}", RESULT_PREFIX, Definitions.creatures().size(), rare, badCreature);
+        check(failures, "every rare boss and world enemy has a bestiary page", badCreature.isEmpty()
+                && rare == com.dominiontrademarketing.kingdomcore.boss.RareBosses.BOSSES.size());
         var spots = TownBuilder.loadMeta(server);
         List<String> noRole = new ArrayList<>();
         if (spots != null) {
@@ -288,6 +307,15 @@ public final class SmokeTest {
         }
         KingdomCore.LOGGER.info("{}enemies: {}", RESULT_PREFIX, enemies);
         check(failures, "world enemies spawn, drop loot and have spawn rules", enemies.startsWith("OK"));
+        String wilds;
+        try {
+            wilds = wildsSelfTest(server);
+        } catch (RuntimeException e) {
+            KingdomCore.LOGGER.error("Wilds spawn self test threw", e);
+            wilds = "FAIL " + e;
+        }
+        KingdomCore.LOGGER.info("{}natural spawning: {}", RESULT_PREFIX, wilds);
+        check(failures, "world enemies spawn naturally out in the wilds (not in town)", wilds.startsWith("OK"));
         check(failures, "geckolib loaded", ModList.get().isLoaded("geckolib"));
         check(failures, "enemy bounties", Definitions.quests().containsKey("troll_trouble")
                 && Definitions.quests().containsKey("wolf_at_the_door") && Definitions.quests().containsKey("knives_in_the_dark"));
@@ -347,7 +375,36 @@ public final class SmokeTest {
         net.minecraft.core.BlockPos g = com.dominiontrademarketing.kingdomcore.dungeon.GateBuilder.build(level, x, ground, z, "hydra", 45);
         var stone = level.getBlockState(g.below());
         boolean ok = stone.is(net.minecraft.world.level.block.Blocks.CRYING_OBSIDIAN) && level.getBlockState(g).isAir();
-        return (ok ? "OK" : "FAIL") + " gate=" + g.toShortString() + " stone=" + stone.getBlock() + " sites: " + sites;
+        // The Naga's serpent shrine (to the Gemini concept): gate stone in a portal frame, a clear way in, the head reared up on the right.
+        int nx = -250_200;
+        level.getChunk(nx >> 4, z >> 4);
+        int nGround = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, nx, z) - 1;
+        net.minecraft.core.BlockPos n = com.dominiontrademarketing.kingdomcore.dungeon.GateBuilder.build(level, nx, nGround, z, "naga", 0);
+        List<String> naga = new ArrayList<>();
+        if (!level.getBlockState(n.below()).is(net.minecraft.world.level.block.Blocks.CRYING_OBSIDIAN)) naga.add("no gate stone");
+        for (int f = 1; f <= 14; f++) {
+            for (int y = 0; y < 5; y++) {
+                if (!level.getBlockState(n.offset(0, y, -f)).isAir()) naga.add("way in blocked at " + f + "," + y);
+            }
+        }
+        // Bearing 0: the shrine faces north, so local f is -z and local s is +x; n sits one above the floor.
+        if (!level.getBlockState(n.offset(2, 1, 0)).is(net.minecraft.world.level.block.Blocks.CRYING_OBSIDIAN)) naga.add("no portal frame");
+        if (!level.getBlockState(n.offset(0, 6, 0)).is(net.minecraft.world.level.block.Blocks.CRYING_OBSIDIAN)) naga.add("no portal lintel");
+        if (!level.getBlockState(n.offset(-5, 15, -6)).is(net.minecraft.world.level.block.Blocks.OCHRE_FROGLIGHT)) naga.add("no snake eye");
+        if (!level.getBlockState(n.offset(-7, 8, -13)).is(net.minecraft.world.level.block.Blocks.RED_CONCRETE)) naga.add("no tongue");
+        if (!level.getBlockState(n.offset(-7, 12, -8)).isAir()) naga.add("jaws not open");
+        if (!level.getBlockState(n.offset(3, -1, -3)).is(net.minecraft.world.level.block.Blocks.LIME_STAINED_GLASS)) naga.add("no venom pool");
+        int body = 0;
+        for (int dx = -12; dx <= 12; dx++) {
+            for (int dz = -12; dz <= 12; dz++) {
+                for (int y = 0; y < 8; y++) {
+                    if (level.getBlockState(n.offset(dx, y, dz)).is(net.minecraft.world.level.block.Blocks.GREEN_TERRACOTTA)) body++;
+                }
+            }
+        }
+        if (body < 150) naga.add("serpent body only " + body + " blocks");
+        if (!naga.isEmpty()) ok = false;
+        return (ok ? "OK" : "FAIL") + " gate=" + g.toShortString() + " stone=" + stone.getBlock() + " naga=" + (naga.isEmpty() ? "OK body" : naga.toString()) + " sites: " + sites;
     }
 
     /**
@@ -390,6 +447,100 @@ public final class SmokeTest {
         // The rings work out the right tier around town.
         int tierNear = com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns.tierAt(server, level.getSharedSpawnPos());
         return (problems.isEmpty() ? "OK" : "FAIL " + problems) + " spawned=" + spawned + " tierAtSpawn=" + tierNear;
+    }
+
+    /**
+     * Natural spawning, the way players meet enemies: every biome spawn file reaches its biomes, every overworld
+     * biome lists some of our enemies, and the wilds spawner really puts enemies down far from town (day and night)
+     * but never in town.
+     */
+    private static String wildsSelfTest(MinecraftServer server) {
+        var level = server.overworld();
+        List<String> problems = new ArrayList<>();
+        var biomes = server.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.BIOME);
+        // One enemy from each biome spawn file, and a tag its file targets.
+        String[][] files = {{"minecraft:is_forest", "greenwood_archer"}, {"c:is_swamp", "bog_slime"}, {"minecraft:is_mountain", "cliff_harpy"},
+                {"c:is_desert", "dune_scorpion"}, {"c:is_plains", "road_bandit"}, {"c:is_snowy", "frost_troll"}, {"minecraft:is_overworld", "werewolf"}};
+        for (String[] f : files) {
+            var tag = net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.BIOME, ResourceLocation.parse(f[0]));
+            var type = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, f[1]));
+            boolean found = false;
+            for (var holder : biomes.getTagOrEmpty(tag)) {
+                if (holder.value().getMobSettings().getMobs(net.minecraft.world.entity.MobCategory.MONSTER).unwrap().stream().anyMatch(d -> d.type == type)) {
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) problems.add(f[1] + " not on any #" + f[0] + " biome");
+        }
+        int bare = 0;
+        for (var holder : biomes.getTagOrEmpty(net.minecraft.tags.BiomeTags.IS_OVERWORLD)) {
+            if (holder.value().getMobSettings().getMobs(net.minecraft.world.entity.MobCategory.MONSTER).unwrap().stream()
+                    .noneMatch(d -> net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(d.type).getNamespace().equals(KingdomCore.MODID))) bare++;
+        }
+        if (bare > 0) problems.add(bare + " overworld biomes with none of our enemies");
+
+        net.minecraft.core.BlockPos town = com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns.center(server);
+        long time = level.getDayTime();
+        var random = net.minecraft.util.RandomSource.create(42);
+        StringBuilder seen = new StringBuilder();
+        int day = 0, night = 0;
+        try {
+            // Tier 3 lands, about 1,300 blocks out: the first dry spot (preferring one with a biome group's enemies).
+            net.minecraft.core.BlockPos wild = null;
+            boolean group = false;
+            for (int i = 0; i < 16 && !group; i++) {
+                double a = i * Math.PI / 8;
+                int px = town.getX() + (int) (Math.cos(a) * 1300), pz = town.getZ() + (int) (Math.sin(a) * 1300);
+                level.getChunk(px >> 4, pz >> 4);
+                net.minecraft.core.BlockPos p = new net.minecraft.core.BlockPos(px,
+                        level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, px, pz), pz);
+                if (!level.getFluidState(p.below()).isEmpty()) continue;
+                int choices = com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.candidates(level, p).size();
+                if (wild == null || choices > 11) {
+                    wild = p;
+                    group = choices > 11;
+                }
+            }
+            if (wild == null) return "FAIL no dry land 1300 blocks from town";
+            int x = wild.getX(), z = wild.getZ();
+            for (int cx = (x >> 4) - 3; cx <= (x >> 4) + 3; cx++) {
+                for (int cz = (z >> 4) - 3; cz <= (z >> 4) + 3; cz++) level.getChunk(cx, cz);
+            }
+            seen.append("biome=").append(level.getBiome(wild).unwrapKey().map(k -> k.location().getPath()).orElse("?"));
+            seen.append(" choices=").append(com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.candidates(level, wild).size());
+            level.setDayTime(24_000L * 10 + 6_000);
+            for (int i = 0; i < 40 && day == 0; i++) day += com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.trySpawn(level, wild, random);
+            seen.append(" day=").append(names(level, wild));
+            clearOurs(level, wild);
+            level.setDayTime(24_000L * 10 + 18_000);
+            for (int i = 0; i < 40 && night == 0; i++) night += com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.trySpawn(level, wild, random);
+            seen.append(" night=").append(names(level, wild));
+            clearOurs(level, wild);
+            if (day == 0 && group) problems.add("nothing spawned by day in the wilds");
+            if (night == 0) problems.add("nothing spawned at night in the wilds");
+            // Never in the safe ring around town.
+            net.minecraft.core.BlockPos inTown = new net.minecraft.core.BlockPos(town.getX(), level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, town.getX(), town.getZ()), town.getZ());
+            level.getChunk(inTown);
+            int inSafe = 0;
+            for (int i = 0; i < 20; i++) inSafe += com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.trySpawn(level, inTown, random);
+            if (inSafe > 0) problems.add(inSafe + " spawned in the safe ring");
+        } finally {
+            level.setDayTime(time);
+        }
+        return (problems.isEmpty() ? "OK" : "FAIL " + problems) + " " + seen + " difficulty=" + level.getDifficulty().getKey();
+    }
+
+    private static String names(net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos at) {
+        return level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(at).inflate(64),
+                m -> net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(m.getType()).getNamespace().equals(KingdomCore.MODID))
+                .stream().map(m -> net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(m.getType()).getPath()).distinct().toList().toString();
+    }
+
+    private static void clearOurs(net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos at) {
+        level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(at).inflate(64),
+                m -> net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(m.getType()).getNamespace().equals(KingdomCore.MODID))
+                .forEach(net.minecraft.world.entity.Entity::discard);
     }
 
     /**

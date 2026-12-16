@@ -1,0 +1,21 @@
+{
+  "_comment": "World enemy page. Text is Draft. Drops follow the loot table.",
+  "category": "enemy",
+  "name": "Greenwood Warden",
+  "entity": "kingdom_core:greenwood_warden",
+  "icon": "kingdom_core:warden_bark",
+  "order": 124,
+  "tier": 3,
+  "where": "Forests (elf groves), leading patrols. Tier 3: from about 1,000 blocks out from town.",
+  "description": "An elf in bark-and-gold armour with a vine-wrapped glaive. Leads elf patrols. In a fight it raises short-lived walls of flowering leaves and shields nearby elves.",
+  "tips": [
+    "Its leaf walls break on their own; walk around them.",
+    "Take out the archers first, or the Warden keeps shielding them.",
+    "Leaves the grove alone if you do."
+  ],
+  "drops": [
+    "Warden Bark",
+    "Elven Fletching",
+    "Greenwood Longbow (2% chance)"
+  ]
+}

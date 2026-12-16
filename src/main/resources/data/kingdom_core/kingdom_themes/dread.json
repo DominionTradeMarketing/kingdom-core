@@ -37,7 +37,7 @@
   "CRYSTAL": "minecraft:soul_campfire[lit=true]",
   "CRYSTAL_BLOCK": "minecraft:obsidian",
   "SPIKE": "minecraft:crimson_fence",
-  "HEART": "minecraft:lodestone",
+  "HEART": "kingdom_core:heart_pedestal[theme=dread]",
   "STATUE": "minecraft:bone_block",
   "HEDGE": "minecraft:nether_wart_block",
   "TREE_LOG": "minecraft:crimson_stem",

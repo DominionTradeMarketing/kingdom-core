@@ -1,0 +1,35 @@
+{
+ "_comment": "War camp for dwarven raids. Made by tools/kingdom/make_camps.py; y 0 = ground cover.",
+ "theme": "dwarven",
+ "size": [
+  21,
+  13
+ ],
+ "palette": [
+  "minecraft:cobblestone",
+  "minecraft:coarse_dirt",
+  "minecraft:andesite",
+  "minecraft:orange_wool",
+  "minecraft:coal_block",
+  "minecraft:light_gray_wool",
+  "minecraft:spruce_fence",
+  "minecraft:grindstone[face=wall,facing=west]",
+  "minecraft:copper_block",
+  "minecraft:iron_block",
+  "minecraft:waxed_cut_copper",
+  "minecraft:lightning_rod[facing=south]",
+  "minecraft:campfire[lit=true,signal_fire=false]",
+  "minecraft:barrel[facing=up]",
+  "minecraft:chain[axis=y]",
+  "minecraft:rail[shape=east_west]",
+  "minecraft:copper_bulb[lit=true]",
+  "minecraft:lantern"
+ ],
+ "layers": [
+  "......ab.............|....b.cbbacbbacbb....|..b.abbcabbcabbca.b..|.bbacbbacbbacbbacbba.|..abbcabbcabbcabbcab.|.acbbacbbacbbacbbacb.|abbcabbcabbcabbcabbc.|.bbacbbacbbacbbacbba.|..abbcabbcabbcabbcab.|.acbbacbbacbbacbbacb.|...cabbcabbcabbcab...|....c.bacbbacbba.....|......abb..b.ca......",
+  ".....................|.....................|.ddddd..e......ddddd.|.f...f.g..hijk.f...f.|.d...d.....ll..d...d.|.f...f.........f...f.|.d...d.........d...d.|.f...f...m..en.f...f.|.d...d.e.....n.d...d.|.......o.............|.............g.......|..ppppppppppppppppp..|.....................",
+  ".....................|.....................|..ddd...........ddd..|..f.f..g...ji...f.f..|..d.d...........d.d..|..f.f...........f.f..|..d.d...........d.d..|..f.f........n..f.f..|..d.d...........d.d..|.....................|.............g.......|.....................|.....................",
+  ".....................|.....................|...d.............d...|...f...g....q....f...|...d.............d...|...f.............f...|...d.............d...|...f.............f...|...d.............d...|.....................|.............g.......|.....................|.....................",
+  ".....................|.....................|...g.............g...|.......r.............|.....................|.....................|.....................|.....................|...g.............g...|.....................|.............r.......|.....................|....................."
+ ]
+}

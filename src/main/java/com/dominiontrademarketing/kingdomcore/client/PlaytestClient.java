@@ -143,6 +143,17 @@ public final class PlaytestClient {
                 {"key.kingdom_core.guide", "DialogScreen", "guide"}}) {
             keyScreen(s, k[0], k[1], k[2]);
         }
+        // the bestiary's other tabs: rare bosses and world enemies
+        press(s, "key.kingdom_core.open_bestiary");
+        waitFor(s, "the bestiary", () -> screenName().equals("BestiaryScreen"), 60);
+        for (String[] t : new String[][] {{"Rare bosses", "bestiary-rare"}, {"Enemies", "bestiary-enemies"}}) {
+            click(s, t[0] + " tab", l -> l.equals(t[0]));
+            waitTicks(s, 10);
+            check(s, () -> Minecraft.getInstance().screen instanceof BestiaryScreen b && b.entryCount() > 0 ? null : "the " + t[0] + " tab is empty");
+            layout(s, t[1]);
+            shot(s, t[1]);
+        }
+        close(s);
         run(s, () -> chatMark = CHAT.size());
         press(s, "key.kingdom_core.open_kingdom_book");
         waitTicks(s, 30);
@@ -355,7 +366,8 @@ public final class PlaytestClient {
             return;
         }
         int[] g = arr(gates.getAsJsonArray("naga"));
-        tp(s, g[0] + 0.5, g[1] + 1, g[2] + 6.5, g[0], g[1] + 2, g[2]);
+        // Stand 3 blocks from the gate stone: inside the enter range (6), clear of the shrine's posts, stumps and frame.
+        tp(s, g[0] + 0.5, g[1], g[2] + 3.5, g[0], g[1] + 2, g[2]);
         shot(s, "naga-gate");
         cmd(s, "kingdom dungeon enter naga private");
         waitFor(s, "the Naga arena", () -> Minecraft.getInstance().level.dimension().location().toString().equals("kingdom_core:dungeons"), 400);
@@ -416,6 +428,14 @@ public final class PlaytestClient {
             List<String> missing = new ArrayList<>(ids);
             missing.removeAll(seen.keySet());
             note("enemies on screen: " + seen.size() + "/" + ids.size());
+            // enemies carry their own weapons, not vanilla stand-ins
+            for (Entity e : Minecraft.getInstance().level.entitiesForRendering()) {
+                String id = BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath();
+                if (!(e instanceof net.minecraft.world.entity.LivingEntity l)) continue;
+                String held = BuiltInRegistries.ITEM.getKey(l.getMainHandItem().getItem()).getPath();
+                if (id.equals("duskblade") && !held.equals("duskblade_dagger")) problem("the Duskblade holds " + held + ", not its daggers");
+                if (id.equals("greenwood_warden") && !held.equals("warden_glaive")) problem("the Greenwood Warden holds " + held + ", not its glaive");
+            }
             return missing.isEmpty() ? null : "these enemies never showed up: " + missing + " (chat: " + chatSince() + ")";
         });
         cmd(s, "kill @e[tag=pt_enemy]");
@@ -481,7 +501,7 @@ public final class PlaytestClient {
             var mc = Minecraft.getInstance();
             var at = mc.player.blockPosition();
             for (var p : net.minecraft.core.BlockPos.betweenClosed(at.offset(-10, -4, -10), at.offset(10, 4, 10))) {
-                if (mc.level.getBlockState(p).is(net.minecraft.world.level.block.Blocks.LODESTONE)) {
+                if (com.dominiontrademarketing.kingdomcore.kingdom.HeartPedestal.isHeart(mc.level.getBlockState(p))) {
                     w[0] = p.getX();
                     w[1] = p.getY();
                     w[2] = p.getZ();

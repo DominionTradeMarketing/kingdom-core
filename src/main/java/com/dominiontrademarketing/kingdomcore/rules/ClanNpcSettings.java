@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
@@ -39,7 +40,16 @@ public record ClanNpcSettings(Map<String, Role> roles, Map<String, Double> merch
      * @param hours how long it takes
      * @param loot  item id to count brought back
      */
-    public record Expedition(String boss, String name, double hours, Map<String, Integer> loot) {}
+    /** {@code mapX}, {@code mapY}: where its flag sits on the painted expedition map, 0..1 across and down (-1 = not on it). */
+    public record Expedition(String boss, String name, double hours, Map<String, Integer> loot, double mapX, double mapY) {
+        public Expedition(String boss, String name, double hours, Map<String, Integer> loot) {
+            this(boss, name, hours, loot, -1, -1);
+        }
+
+        public boolean onMap() {
+            return mapX >= 0 && mapY >= 0;
+        }
+    }
 
     /**
      * Companion training at the Barracks or Training Grounds.
@@ -104,8 +114,14 @@ public record ClanNpcSettings(Map<String, Role> roles, Map<String, Double> merch
                 JsonObject o = e.getAsJsonObject();
                 Map<String, Integer> loot = new LinkedHashMap<>();
                 for (Map.Entry<String, JsonElement> l : o.getAsJsonObject("loot").entrySet()) loot.put(l.getKey(), l.getValue().getAsInt());
+                double mx = -1, my = -1;
+                if (o.has("map")) {
+                    JsonArray at = o.getAsJsonArray("map");
+                    mx = at.get(0).getAsDouble();
+                    my = at.get(1).getAsDouble();
+                }
                 trips.add(new Expedition(o.get("boss").getAsString(), str(o, "name", o.get("boss").getAsString()),
-                        o.get("hours").getAsDouble(), Collections.unmodifiableMap(loot)));
+                        o.get("hours").getAsDouble(), Collections.unmodifiableMap(loot), mx, my));
             }
         }
         Training t = Training.DEFAULTS;

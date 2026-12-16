@@ -1,0 +1,19 @@
+{
+  "_comment": "World enemy page. Text is Draft. Drops follow the loot table.",
+  "category": "enemy",
+  "name": "Thornling",
+  "entity": "kingdom_core:thornling",
+  "icon": "kingdom_core:thornling_spawn_egg",
+  "order": 105,
+  "tier": 1,
+  "where": "Forests. Tier 1: from about 200 blocks out from town.",
+  "description": "A round thorny bush on twig legs. Comes in little groups.",
+  "tips": [
+    "Hitting it pricks you back. Wear armour or use a bow.",
+    "Weak alone; clear the group one at a time."
+  ],
+  "drops": [
+    "Sweet berries",
+    "Sticks"
+  ]
+}

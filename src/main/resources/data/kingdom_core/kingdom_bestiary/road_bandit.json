@@ -1,0 +1,19 @@
+{
+  "_comment": "World enemy page. Text is Draft. Drops follow the loot table.",
+  "category": "enemy",
+  "name": "Road Bandit",
+  "entity": "kingdom_core:road_bandit",
+  "icon": "kingdom_core:road_bandit_spawn_egg",
+  "order": 103,
+  "tier": 1,
+  "where": "Plains, savannas and hills, by day or night. Tier 1: from about 200 blocks out from town.",
+  "description": "A hooded bandit with a short sword. Snatches a few of your coins on a hit and runs for it.",
+  "tips": [
+    "Kill it before it gets away: you get your coins back, plus its own.",
+    "It runs once it has stolen; a bow or a quick sprint catches it."
+  ],
+  "drops": [
+    "Leather",
+    "Gold nuggets"
+  ]
+}

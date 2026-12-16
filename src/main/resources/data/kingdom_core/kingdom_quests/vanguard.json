@@ -1,0 +1,24 @@
+{
+  "name": "The Last Shield",
+  "giver": "tavern",
+  "requires_boss": "hydra",
+  "description": "A shield-bearer survived the Hydra's fen and swore to guard whoever ended it. First, she wants the grave knights haunting her fallen company laid to rest, and a vial of the Hydra's fiery blood as proof.",
+  "objectives": [
+    {
+      "type": "kill",
+      "target": "kingdom_core:grave_knight",
+      "count": 6,
+      "text": "Grave Knights laid to rest"
+    },
+    {
+      "type": "deliver",
+      "target": "twilightforest:fiery_blood",
+      "count": 1,
+      "text": "Fiery Blood"
+    }
+  ],
+  "rewards": {
+    "companion": "vanguard",
+    "coins": 100
+  }
+}

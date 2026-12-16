@@ -12,6 +12,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
@@ -38,6 +39,11 @@ public class DialogScreen extends Screen implements LayoutCheck {
     private int contentH;
     private int scroll;
     private boolean dragging;
+    /** The painted picture at the top of the text (round 8 art: the expedition map, chronicle scenes), or null. */
+    private ResourceLocation picture;
+    private int picW;
+    private int picH;
+    private int picBlock;
 
     public DialogScreen(JsonObject data) {
         super(Component.literal(ClientState.str(data, "title")));
@@ -61,7 +67,24 @@ public class DialogScreen extends Screen implements LayoutCheck {
         }
         List<JsonObject> defs = new ArrayList<>();
         for (JsonElement e : data.getAsJsonArray("buttons")) defs.add(e.getAsJsonObject());
-        int textH = text.size() * LINE + 6;
+        picture = null;
+        picBlock = 0;
+        if (data.has("picture")) {
+            JsonObject p = data.getAsJsonObject("picture");
+            ResourceLocation id = ResourceLocation.tryParse(ClientState.str(p, "texture"));
+            int texW = Math.max(1, ClientState.integer(p, "w"));
+            int texH = Math.max(1, ClientState.integer(p, "h"));
+            if (id != null && Minecraft.getInstance().getResourceManager().getResource(id).isPresent()) {
+                // as big as fits the panel, but never more than half the screen's height, so the words still show
+                int maxH = Math.max(40, Math.min(150, (height - 12 - HEADER - FOOTER) / 2));
+                double scale = Math.min((panelW - 20) / (double) texW, maxH / (double) texH);
+                picture = id;
+                picW = Math.max(1, (int) Math.round(texW * scale));
+                picH = Math.max(1, (int) Math.round(texH * scale));
+                picBlock = picH + 8;
+            }
+        }
+        int textH = picBlock + text.size() * LINE + 6;
         contentH = textH + defs.size() * BUTTON_STEP;
         panelH = Math.min(HEADER + contentH + FOOTER, height - 12);
         left = (width - panelW) / 2;
@@ -159,6 +182,13 @@ public class DialogScreen extends Screen implements LayoutCheck {
         return Math.max(12, viewH() * viewH() / Math.max(1, contentH));
     }
 
+    /** The speaker's painted portrait, if the server named one and the client has it. */
+    private ResourceLocation portrait() {
+        String path = ClientState.str(data, "portrait");
+        ResourceLocation id = path.isEmpty() ? null : ResourceLocation.tryParse(path);
+        return id != null && Minecraft.getInstance().getResourceManager().getResource(id).isPresent() ? id : null;
+    }
+
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.renderBackground(g, mouseX, mouseY, partialTick);
@@ -168,13 +198,21 @@ public class DialogScreen extends Screen implements LayoutCheck {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
-        g.renderItem(icon, left + 10, top + 9);
-        g.drawString(font, title, left + 32, top + 13, 0xFFFFD84A, true);
+        ResourceLocation face = portrait();
+        if (face != null) {
+            // the painted portrait sits in a small gold frame
+            g.fill(left + 7, top + 3, left + 31, top + 27, 0xFFC9A04A);
+            g.blit(face, left + 8, top + 4, 0, 0, 22, 22, 22, 22);
+        } else {
+            g.renderItem(icon, left + 10, top + 9);
+        }
+        g.drawString(font, title, left + 36, top + 13, 0xFFFFD84A, true);
         g.fill(left + 10, top + 28, left + panelW - 10, top + 29, 0x80E0B040);
         int vTop = viewTop();
         int vBottom = vTop + viewH();
         g.enableScissor(left, vTop, left + panelW, vBottom);
-        int y = vTop - scroll;
+        JsonObject pinOver = picture == null ? null : drawPicture(g, vTop - scroll, vTop, vBottom, mouseX, mouseY);
+        int y = vTop - scroll + picBlock;
         for (FormattedCharSequence line : text) {
             if (y + LINE > vTop && y < vBottom) g.drawString(font, line, left + 10, y, 0xFFE8E8E8, true);
             y += LINE;
@@ -189,6 +227,40 @@ public class DialogScreen extends Screen implements LayoutCheck {
             String hint = "scroll ↕";
             g.drawString(font, hint, left + panelW - 12 - font.width(hint), top + 13, 0xFF909090, true);
         }
+        if (pinOver != null) {
+            List<Component> tip = new ArrayList<>();
+            tip.add(Component.literal(ClientState.str(pinOver, "label")).withStyle(net.minecraft.ChatFormatting.GOLD));
+            for (String part : ClientState.str(pinOver, "hint").split("\n")) if (!part.isEmpty()) tip.add(Component.literal(part));
+            g.renderTooltip(font, tip, java.util.Optional.empty(), mouseX, mouseY);
+        }
+    }
+
+    /** Draws the picture in a thin gold frame, with its pins and their names. Returns the pin under the mouse, if any. */
+    private JsonObject drawPicture(GuiGraphics g, int y, int vTop, int vBottom, int mouseX, int mouseY) {
+        int x = left + (panelW - picW) / 2;
+        g.fill(x - 1, y - 1, x + picW + 1, y + picH + 1, 0xFFC9A04A);
+        g.blit(picture, x, y, picW, picH, 0f, 0f, 1, 1, 1, 1);
+        JsonObject over = null;
+        if (!data.has("pins")) return null;
+        for (JsonElement e : data.getAsJsonArray("pins")) {
+            JsonObject pin = e.getAsJsonObject();
+            int px = x + (int) Math.round(pin.get("x").getAsDouble() * picW);
+            int py = y + (int) Math.round(pin.get("y").getAsDouble() * picH);
+            boolean lit = ClientState.bool(pin, "lit");
+            // a little banner on a pole: dark outline, gold (or grey when not open yet) flag
+            g.fill(px, py - 8, px + 1, py + 1, 0xFF2A1A08);
+            g.fill(px + 1, py - 8, px + 7, py - 3, 0xFF2A1A08);
+            g.fill(px + 2, py - 7, px + 6, py - 4, lit ? 0xFFFFD84A : 0xFF8A8A8A);
+            String label = ClientState.str(pin, "label");
+            g.pose().pushPose();
+            g.pose().translate(px + 4, py + 2, 0);
+            g.pose().scale(0.75f, 0.75f, 1f);
+            g.drawString(font, label, -font.width(label) / 2, 0, lit ? 0xFFFFFFFF : 0xFFB0B0B0, true);
+            g.pose().popPose();
+            boolean inView = mouseY >= vTop && mouseY < vBottom;
+            if (inView && mouseX >= px - 3 && mouseX <= px + 8 && mouseY >= py - 9 && mouseY <= py + 9) over = pin;
+        }
+        return over;
     }
 
     @Override
