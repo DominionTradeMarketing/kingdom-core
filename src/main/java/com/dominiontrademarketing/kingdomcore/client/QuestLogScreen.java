@@ -148,7 +148,7 @@ public class QuestLogScreen extends Screen implements LayoutCheck {
                 };
                 JsonObject shownQ = ClientState.shownQuest();
                 String prefix = shownQ != null && id.equals(ClientState.str(shownQ, "id")) ? "» " : "";
-                g.drawString(font, font.plainSubstrByWidth(prefix + ClientState.str(q, "name"), listW - 14), left + 12, y, color, false);
+                g.drawString(font, Panels.fit(font, prefix + ClientState.str(q, "name"), listW - 14), left + 12, y, color, false);
                 rows.add(new Object[] {id, y});
                 y += ROW;
             }
@@ -171,10 +171,10 @@ public class QuestLogScreen extends Screen implements LayoutCheck {
             return;
         }
         String status = ClientState.str(q, "status");
-        g.drawString(font, ClientState.str(q, "name"), x, y, 0xFFFFD84A, true);
+        g.drawString(font, Panels.fit(font, ClientState.str(q, "name"), w), x, y, 0xFFFFD84A, true);
         y += 11;
         String sub = "From the " + ClientState.str(q, "giver") + (ClientState.bool(q, "repeatable") ? " · repeatable bounty" : "");
-        g.drawString(font, font.plainSubstrByWidth(sub, w), x, y, 0xFF9A9A9A, false);
+        g.drawString(font, Panels.fit(font, sub, w), x, y, 0xFF9A9A9A, false);
         y += 13;
         String desc = ClientState.str(q, "description");
         if (!desc.isEmpty()) {

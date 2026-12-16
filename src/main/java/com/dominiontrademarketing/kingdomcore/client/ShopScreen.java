@@ -39,6 +39,7 @@ public class ShopScreen extends Screen implements LayoutCheck {
     private int panelW;
     private int panelH;
     private int gridX;
+    private int greetingLines = 1;
     private int gridY;
     private int cols;
     private int visibleRows;
@@ -72,7 +73,9 @@ public class ShopScreen extends Screen implements LayoutCheck {
         panelH = Math.min(250, height - 12);
         left = (width - panelW) / 2;
         top = (height - panelH) / 2;
-        int tabY = top + 44;
+        // the shopkeeper's line wraps onto a second line if it's long; tabs and shelves move down to make room
+        greetingLines = Math.max(1, Math.min(2, font.split(Component.literal(ClientState.str(data, "greeting")), panelW - 20).size()));
+        int tabY = top + 34 + 10 * greetingLines;
         int tx = left + 10;
         if (categories.size() > 1) {
             List<String> tabs = new ArrayList<>();
@@ -118,7 +121,21 @@ public class ShopScreen extends Screen implements LayoutCheck {
         if (!atNpc) {
             g.drawString(font, "Stand next to the " + ClientState.str(data, "npcTitle") + " to buy.", left + 10, top + 32, 0xFFFF7070, true);
         } else if (!greeting.isEmpty()) {
-            g.drawString(font, font.plainSubstrByWidth(greeting, panelW - 20), left + 10, top + 32, 0xFFB0B0B0, true);
+            var lines = font.split(Component.literal(greeting), panelW - 20);
+            for (int i = 0; i < lines.size() && i < greetingLines; i++) {
+                boolean last = i == greetingLines - 1 && lines.size() > greetingLines;
+                if (last) {
+                    // more than two lines: end the second one with "..."
+                    StringBuilder rest = new StringBuilder();
+                    for (int k = i; k < lines.size(); k++) {
+                        lines.get(k).accept((idx, style, cp) -> { rest.appendCodePoint(cp); return true; });
+                        rest.append(' ');
+                    }
+                    g.drawString(font, Panels.fit(font, rest.toString().trim(), panelW - 20), left + 10, top + 32 + 10 * i, 0xFFB0B0B0, true);
+                } else {
+                    g.drawString(font, lines.get(i), left + 10, top + 32 + 10 * i, 0xFFB0B0B0, true);
+                }
+            }
         }
 
         List<Item> shown = shown();

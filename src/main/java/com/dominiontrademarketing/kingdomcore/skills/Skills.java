@@ -68,7 +68,7 @@ public final class Skills {
         COOLDOWNS.remove(player.getUUID());
         Passives.refresh(player);
         player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.8f, 1.2f);
-        return Component.literal("You are now a " + def.name() + "." + (cost > 0 ? " (-" + cost + " coins)" : "")).withStyle(ChatFormatting.GOLD);
+        return Component.literal("You are now " + (def.name().matches("(?i)^[aeiou].*") ? "an " : "a ") + def.name() + "." + (cost > 0 ? " (-" + cost + " coins)" : "")).withStyle(ChatFormatting.GOLD);
     }
 
     public static Component buy(ServerPlayer player, String skillId) {

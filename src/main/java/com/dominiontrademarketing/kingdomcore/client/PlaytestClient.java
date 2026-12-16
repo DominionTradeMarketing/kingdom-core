@@ -116,8 +116,10 @@ public final class PlaytestClient {
             int[] c = pos("center");
             tp(x, sp[0] + 0.5, sp[1], sp[2] + 0.5, c[0], c[1] + 4, c[2]);
             shot(x, "town-main-gate");
+            cmd(x, "gamemode spectator"); // hang in the air for the overview
             tp(x, c[0] + 0.5, c[1] + 45, c[2] + 70.5, c[0], c[1], c[2]);
             shot(x, "town-from-above");
+            cmd(x, "gamemode survival");
             tp(x, c[0] + 0.5, c[1] + 2, c[2] + 0.5, c[0], c[1] + 2, c[2] - 20);
             shot(x, "town-center-hud");
             run(x, () -> {
@@ -155,6 +157,7 @@ public final class PlaytestClient {
         waitTicks(s, 20);
         run(s, () -> note("Party with one real player only: inviting needs a second client. The boot check covers parties with two fake players. Chat: " + chatSince()));
         shot(s, "party-chat");
+        close(s);
 
         section(s, "Naga gate and arena");
         later(s, PlaytestClient::nagaGate);
@@ -277,6 +280,9 @@ public final class PlaytestClient {
             if (classes.isEmpty()) problem("no classes reached the client");
             for (JsonElement e : classes) {
                 String id = ClientState.str(e.getAsJsonObject(), "id");
+                // skills like Shadow Step move you, so walk back to the Class Master first
+                talkTo(x, NpcManager.Role.CLASS_MASTER.title(), p);
+                close(x);
                 cmd(x, "kingdom class choose " + id);
                 waitFor(x, "class " + id + " to be chosen", () -> id.equals(ClientState.classId()), 100);
                 later(x, y -> learnAndCast(y, id));
@@ -348,7 +354,6 @@ public final class PlaytestClient {
         waitFor(s, "the Naga arena", () -> Minecraft.getInstance().level.dimension().location().toString().equals("kingdom_core:dungeons"), 400);
         waitTicks(s, 60);
         shot(s, "naga-arena-lobby");
-        cmd(s, "kingdom dungeon start");
         waitTicks(s, 200);
         check(s, () -> {
             int bosses = 0;
@@ -372,6 +377,7 @@ public final class PlaytestClient {
             var key = BuiltInRegistries.ENTITY_TYPE.getKey(type);
             if (!key.getNamespace().equals(KingdomCore.MODID) || type.getCategory() == MobCategory.MISC) continue;
             if (RareBosses.BOSSES.stream().anyMatch(b -> b.type().get() == type)) continue;
+            if (key.getPath().endsWith("_mirror")) continue; // the Countess's mirror copies only live next to her
             ids.add(key.toString());
         }
         note("summoning " + ids.size() + " enemy types: " + ids);
@@ -421,17 +427,16 @@ public final class PlaytestClient {
 
     private static void clan(List<Step> s) {
         int[] w = wild();
-        int hx = w[0] + 40, hz = w[2] + 40;
         cmd(s, "kingdom admin grantclear naga");
         cmd(s, "kingdom clan create Playtesters");
         cmd(s, "kingdom admin clan bank playtesters 500000");
         cmd(s, "kingdom admin clan settier playtesters 2");
-        cmd(s, "tp @s " + hx + " " + (w[1] + 2) + " " + hz);
-        waitTicks(s, 60);
+        tp(s, w[0] + 0.5, w[1], w[2] + 0.5, w[0], w[1], w[2] - 10);
         cmd(s, "kingdom clan heart");
         waitFor(s, "the Heart to be planted", () -> chatSince().contains("is planted"), 100);
         shot(s, "clan-heart");
         // build the Keep from a blueprint, looking at the ground next to the Heart
+        cmd(s, "kingdom clan theme stone");
         cmd(s, "kingdom clan blueprint keep stone");
         waitTicks(s, 20);
         run(s, () -> {

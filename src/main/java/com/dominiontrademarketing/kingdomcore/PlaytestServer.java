@@ -113,6 +113,7 @@ public final class PlaytestServer {
         o.addProperty("ready", true);
         o.addProperty("allGates", allGates);
         int[] c = BossGates.townCenter(server);
+        level.getChunk(c[0] >> 4, c[1] >> 4); // getHeight answers the world bottom for chunks that aren't loaded
         o.add("center", pos(new BlockPos(c[0], level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, c[0], c[1]), c[1])));
         o.add("spawn", pos(level.getSharedSpawnPos()));
         JsonObject npcs = new JsonObject();
@@ -130,14 +131,19 @@ public final class PlaytestServer {
         Land.protectedZones(server).forEach((k, v) -> zones.put(Land.zoneLabel(k), v));
         BlockPos wild = null;
         for (int r = 900; r <= 4000 && wild == null; r += 300) {
-            for (int i = 0; i < 12 && wild == null; i++) {
-                double a = Math.PI * 2 * i / 12;
+            for (int i = 0; i < 24 && wild == null; i++) {
+                double a = Math.PI * 2 * i / 24;
                 int x = c[0] + (int) Math.round(Math.cos(a) * r);
                 int z = c[1] + (int) Math.round(Math.sin(a) * r);
                 var biome = level.getBiome(new BlockPos(x, 64, z));
                 if (biome.is(BiomeTags.IS_OCEAN) || biome.is(BiomeTags.IS_RIVER) || biome.is(BiomeTags.IS_BEACH)) continue;
                 if (KingdomTiers.plantProblem("minecraft:overworld", x, z, zones, java.util.List.of()) != null) continue;
-                wild = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
+                level.getChunk(x >> 4, z >> 4); // generate it, so the height is real
+                int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
+                // open ground: no tree overhead, not water
+                if (y != level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z)) continue;
+                if (!level.getFluidState(new BlockPos(x, y - 1, z)).isEmpty() || y <= level.getSeaLevel() - 2) continue;
+                wild = new BlockPos(x, y, z);
             }
         }
         if (wild != null) o.add("wild", pos(wild));

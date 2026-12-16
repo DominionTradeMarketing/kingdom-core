@@ -233,7 +233,9 @@ public final class RareBosses {
     }
 
     public static Component clearCommand(MinecraftServer server) {
+        int gone = RareBossCore.sendAllAway();
         clear(server);
-        return Component.literal("Rare boss slot cleared; the next one comes in about 3 hours.").withStyle(ChatFormatting.YELLOW);
+        return Component.literal("Rare boss slot cleared" + (gone > 0 ? " and " + gone + " rare boss" + (gone == 1 ? "" : "es") + " sent away" : "")
+                + "; the next one comes in about 3 hours.").withStyle(ChatFormatting.YELLOW);
     }
 }

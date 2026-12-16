@@ -29,6 +29,8 @@ public final class RareBossCore {
     private final String id;
     private final ServerBossEvent bar;
     private final Set<UUID> helpers = new LinkedHashSet<>();
+    /** Rare bosses alive and ticking on the server, so the admin clear command can send them all away. */
+    private static final Set<RareBossCore> LIVE = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
     private long leaveAt;
     private boolean done;
 
@@ -50,6 +52,7 @@ public final class RareBossCore {
     /** Call every server tick. */
     public void tick() {
         if (!(boss.level() instanceof ServerLevel level)) return;
+        if (!done) LIVE.add(this);
         bar.setProgress(boss.getHealth() / boss.getMaxHealth());
         if (leaveAt == 0) leaveAt = level.getGameTime() + LIFETIME_TICKS;
         if (level.getGameTime() > leaveAt && boss.getTarget() == null) leave();
@@ -64,9 +67,24 @@ public final class RareBossCore {
     public void leave() {
         if (done || !(boss.level() instanceof ServerLevel level)) return;
         done = true;
+        LIVE.remove(this);
         RareBosses.onLeft(level.getServer(), id, bornAt());
         bar.removeAllPlayers();
         boss.discard();
+    }
+
+    /** Admin clear: every rare boss still out vanishes quietly (no "moved on" message, no rewards). Returns how many. */
+    public static int sendAllAway() {
+        int n = 0;
+        for (RareBossCore c : new java.util.ArrayList<>(LIVE)) {
+            LIVE.remove(c);
+            if (c.done || c.boss.isRemoved()) continue;
+            c.done = true;
+            c.bar.removeAllPlayers();
+            c.boss.discard();
+            n++;
+        }
+        return n;
     }
 
     /** Remembers who hurt it: players, their arrows and their companions all count. */
@@ -78,6 +96,7 @@ public final class RareBossCore {
     public void onDeath() {
         if (done || !(boss.level() instanceof ServerLevel level)) return;
         done = true;
+        LIVE.remove(this);
         bar.removeAllPlayers();
         RareBosses.onKilled(level.getServer(), id, helpers, boss, bornAt());
     }

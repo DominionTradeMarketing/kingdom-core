@@ -255,7 +255,7 @@ jobs:
         run: |
           cat playtest-out/playtest-report.md 2>/dev/null | head -200 || true
           ok=1
-          grep -q "KINGDOM_CORE_PLAYTEST: PASS" playtest.log || { echo "::error::The play test failed or didn't finish. See the report above."; ok=0; }
+          grep -qE "KINGDOM_CORE_PLAYTEST: PASS\s*$" playtest.log || { echo "::error::The play test failed or didn't finish. See the report above."; ok=0; }
           if [ -s playtest-out/log-errors.txt ]; then
             echo "::error::Kingdom Core logged errors during the play test:"; cat playtest-out/log-errors.txt | head -60; ok=0
           fi

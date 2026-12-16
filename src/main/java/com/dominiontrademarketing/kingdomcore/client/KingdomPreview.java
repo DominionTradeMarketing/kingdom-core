@@ -35,6 +35,11 @@ public final class KingdomPreview {
     private static final KeyMapping BOOK_KEY =
             new KeyMapping("key.kingdom_core.open_kingdom_book", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_I, CATEGORY);
 
+    /** The key bound to the Blueprint book, like "I". */
+    public static String bookKeyName() {
+        return BOOK_KEY.getTranslatedKeyMessage().getString();
+    }
+
     private static double[] box;
     private static double[] door;
     private static boolean ok;
