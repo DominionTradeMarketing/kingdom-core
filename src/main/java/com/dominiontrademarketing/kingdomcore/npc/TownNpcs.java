@@ -53,7 +53,7 @@ public final class TownNpcs {
      */
     private static final Map<NpcManager.Role, List<String>> GREETINGS = Map.of(
             NpcManager.Role.KING, List.of(
-                    "Keep our walls secure, champions. Grimtooth stirs in the river.",
+                    "Keep our walls secure, champions. The Naga stirs beyond the hedges.",
                     "The crown rewards those who slay the beasts that plague my realm."),
             NpcManager.Role.CLAN_REGISTRAR, List.of(
                     "Register your clan banners. Honor awaits the worthy.",
@@ -71,7 +71,7 @@ public final class TownNpcs {
                     "Need poison cure? The Naga venom is potent...",
                     "Bubbling, fizzing, mostly safe. What ails you?"),
             NpcManager.Role.DUNGEON_SCOUT, List.of(
-                    "I've scouted the bog. Mother Gloam is active tonight.",
+                    "I've scouted the woods. The Naga is restless tonight.",
                     "I've mapped every boss gate I could find. Pick one and I'll point the way."),
             NpcManager.Role.GATE_GUARD, List.of(
                     "Welcome, traveller. Lost? Tell me who you're looking for.",
