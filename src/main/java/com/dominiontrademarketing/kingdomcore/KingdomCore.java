@@ -26,6 +26,10 @@ import com.dominiontrademarketing.kingdomcore.party.PartyManager;
 import com.dominiontrademarketing.kingdomcore.quest.QuestManager;
 import com.dominiontrademarketing.kingdomcore.registry.ModEffects;
 import com.dominiontrademarketing.kingdomcore.registry.ModEnemies;
+import com.dominiontrademarketing.kingdomcore.registry.ModBosses;
+import com.dominiontrademarketing.kingdomcore.boss.RareBossCommands;
+import com.dominiontrademarketing.kingdomcore.boss.RareBosses;
+import com.dominiontrademarketing.kingdomcore.item.SecretItems;
 import com.dominiontrademarketing.kingdomcore.registry.ModEntities;
 import com.dominiontrademarketing.kingdomcore.registry.ModItems;
 import com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns;
@@ -65,6 +69,7 @@ public class KingdomCore {
 
         ModEntities.register(modEventBus);
         ModEnemies.register(modEventBus);
+        ModBosses.register(modEventBus);
         ModEffects.register(modEventBus);
         ModItems.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.gear.Gear.register(modEventBus);
@@ -104,6 +109,9 @@ public class KingdomCore {
         bus.addListener(Land::onBreak);
         // World enemies: Greenwood elves get angry when you chop their trees.
         bus.addListener(Grove::onBreak);
+        bus.addListener(SecretItems::onIncomingDamage);
+        bus.addListener(SecretItems::onPlayerTick);
+        bus.addListener(RareBossCommands::register);
         bus.addListener(Land::onPlace);
         bus.addListener(Land::onTrample);
         bus.addListener(Land::onRightClickBlock);
@@ -150,6 +158,7 @@ public class KingdomCore {
         ClientSync.tick(event.getServer());
         EnemySpawns.tick(event.getServer());
         TempBlocks.tick(event.getServer());
+        RareBosses.tick(event.getServer());
     }
 
     private static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
@@ -163,6 +172,7 @@ public class KingdomCore {
             PartyManager.onLogout(player);
             Blueprints.forget(player.getUUID());
             EnemySpawns.forget(player.getUUID());
+            SecretItems.forget(player.getUUID());
         }
     }
 

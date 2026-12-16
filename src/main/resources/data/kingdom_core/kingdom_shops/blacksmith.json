@@ -1,0 +1,133 @@
+{
+  "_comment": "Blacksmith gear shop: tier 1 class sets from the gear data (kingdom_gear). Prices are Draft (190 coins for a full set and weapon).",
+  "title": "Blacksmith's Racks",
+  "npc": "blacksmith",
+  "greeting": "Sworn steel for every calling. Set bonuses only work for your own class.",
+  "items": [
+    {
+      "item": "kingdom_core:levy_longsword",
+      "price": 40,
+      "category": "Warrior"
+    },
+    {
+      "item": "kingdom_core:levy_helmet",
+      "price": 30,
+      "category": "Warrior"
+    },
+    {
+      "item": "kingdom_core:levy_chestplate",
+      "price": 50,
+      "category": "Warrior"
+    },
+    {
+      "item": "kingdom_core:levy_leggings",
+      "price": 45,
+      "category": "Warrior"
+    },
+    {
+      "item": "kingdom_core:levy_boots",
+      "price": 25,
+      "category": "Warrior"
+    },
+    {
+      "item": "kingdom_core:alley_knife",
+      "price": 40,
+      "category": "Assassin"
+    },
+    {
+      "item": "kingdom_core:alley_helmet",
+      "price": 30,
+      "category": "Assassin"
+    },
+    {
+      "item": "kingdom_core:alley_chestplate",
+      "price": 50,
+      "category": "Assassin"
+    },
+    {
+      "item": "kingdom_core:alley_leggings",
+      "price": 45,
+      "category": "Assassin"
+    },
+    {
+      "item": "kingdom_core:alley_boots",
+      "price": 25,
+      "category": "Assassin"
+    },
+    {
+      "item": "kingdom_core:fletcher_shortbow",
+      "price": 40,
+      "category": "Archer"
+    },
+    {
+      "item": "kingdom_core:fletcher_helmet",
+      "price": 30,
+      "category": "Archer"
+    },
+    {
+      "item": "kingdom_core:fletcher_chestplate",
+      "price": 50,
+      "category": "Archer"
+    },
+    {
+      "item": "kingdom_core:fletcher_leggings",
+      "price": 45,
+      "category": "Archer"
+    },
+    {
+      "item": "kingdom_core:fletcher_boots",
+      "price": 25,
+      "category": "Archer"
+    },
+    {
+      "item": "kingdom_core:gatekeeper_hammer",
+      "price": 40,
+      "category": "Bastion"
+    },
+    {
+      "item": "kingdom_core:gatekeeper_helmet",
+      "price": 30,
+      "category": "Bastion"
+    },
+    {
+      "item": "kingdom_core:gatekeeper_chestplate",
+      "price": 50,
+      "category": "Bastion"
+    },
+    {
+      "item": "kingdom_core:gatekeeper_leggings",
+      "price": 45,
+      "category": "Bastion"
+    },
+    {
+      "item": "kingdom_core:gatekeeper_boots",
+      "price": 25,
+      "category": "Bastion"
+    },
+    {
+      "item": "kingdom_core:hedge_wand",
+      "price": 40,
+      "category": "Mage"
+    },
+    {
+      "item": "kingdom_core:hedge_helmet",
+      "price": 30,
+      "category": "Mage"
+    },
+    {
+      "item": "kingdom_core:hedge_chestplate",
+      "price": 50,
+      "category": "Mage"
+    },
+    {
+      "item": "kingdom_core:hedge_leggings",
+      "price": 45,
+      "category": "Mage"
+    },
+    {
+      "item": "kingdom_core:hedge_boots",
+      "price": 25,
+      "category": "Mage"
+    }
+  ]
+}
