@@ -74,6 +74,7 @@ public class KingdomCore {
         ModItems.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.gear.Gear.register(modEventBus);
         KingdomItems.register(modEventBus);
+        com.dominiontrademarketing.kingdomcore.kingdom.HeartPedestal.register(modEventBus);
         SkillRegistry.init();
         modEventBus.addListener(KingdomPayloads::register);
         if (FMLEnvironment.dist == Dist.CLIENT) {

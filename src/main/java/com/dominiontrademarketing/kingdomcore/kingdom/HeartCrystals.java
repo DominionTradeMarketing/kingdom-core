@@ -36,7 +36,7 @@ public final class HeartCrystals {
     private HeartCrystals() {}
 
     /** The theme the crystal shows: the Keep's, else the clan's first theme, else Stone. */
-    static String theme(Clan clan) {
+    public static String theme(Clan clan) {
         Clan.PlacedModule keep = clan.firstOf("keep");
         if (keep != null) return keep.theme;
         return clan.themes.isEmpty() ? "stone" : clan.themes.iterator().next();

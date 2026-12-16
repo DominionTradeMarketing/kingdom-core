@@ -37,7 +37,7 @@
   "CRYSTAL": "minecraft:amethyst_cluster[facing=up]",
   "CRYSTAL_BLOCK": "minecraft:amethyst_block",
   "SPIKE": "minecraft:end_rod",
-  "HEART": "minecraft:lodestone",
+  "HEART": "kingdom_core:heart_pedestal[theme=arcane]",
   "STATUE": "minecraft:purpur_pillar",
   "HEDGE": "minecraft:warped_wart_block",
   "TREE_LOG": "minecraft:warped_stem",

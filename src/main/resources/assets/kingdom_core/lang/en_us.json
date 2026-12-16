@@ -243,5 +243,6 @@
   "item.kingdom_core.wyrmscale_shield": "Wyrmscale Shield",
   "key.kingdom_core.curse": "Curse power (wolf form / bat dash)",
   "item.kingdom_core.blueprint": "Blueprint",
-  "item.kingdom_core.kingdom_heart": "Kingdom Heart"
+  "item.kingdom_core.kingdom_heart": "Kingdom Heart",
+  "block.kingdom_core.heart_pedestal": "Kingdom Heart"
 }

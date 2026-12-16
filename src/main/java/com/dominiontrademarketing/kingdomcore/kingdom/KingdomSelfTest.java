@@ -58,6 +58,23 @@ public final class KingdomSelfTest {
             Map<String, Integer> m = Definitions.kingdom().tierMaterials().get(tier);
             if (ModuleBlocks.materials(m, null).size() != m.size()) bad.add("tier " + tier + " materials " + m.keySet());
         }
+        // round 7 art: crests, tier badges, worker portraits and the Heart pedestal faces are in the jar
+        List<String> art = new ArrayList<>();
+        Kingdoms.CRESTS.forEach(c -> art.add("gui/kingdom/crest/" + c));
+        for (int i = 0; i <= 5; i++) art.add("gui/kingdom/tier/" + i);
+        Definitions.clanNpcs().roles().keySet().forEach(r -> art.add("gui/kingdom/portrait/" + r));
+        for (HeartPedestal.Look l : HeartPedestal.Look.values()) {
+            art.add("block/heart_pedestal_" + l.getSerializedName() + "_top");
+            art.add("block/heart_pedestal_" + l.getSerializedName() + "_side");
+        }
+        for (String a : art) {
+            if (KingdomCore.class.getResource("/assets/kingdom_core/textures/" + a + ".png") == null) bad.add("missing art " + a);
+        }
+        for (ThemeDefinition t : Definitions.themes().values()) {
+            String heart = t.roles().get("HEART");
+            BlockState hs = heart == null ? null : ModuleBlocks.parse(heart);
+            if (hs == null || !hs.is(HeartPedestal.BLOCK.get())) bad.add("theme " + t.id() + " Heart isn't the pedestal: " + heart);
+        }
         boolean ok = bad.isEmpty() && Definitions.modules().size() >= 40 && Definitions.themes().size() == 5;
         return (ok ? "OK" : "FAIL " + bad.subList(0, Math.min(20, bad.size()))) + " modules=" + Definitions.modules().size()
                 + " themes=" + Definitions.themes().keySet() + " tokens=" + tokens;
@@ -99,12 +116,17 @@ public final class KingdomSelfTest {
             if (clan.themes.size() != Definitions.themes().size()) bad.add("themes not all unlocked " + clan.themes);
             if (clan.bank != before - 1000L * (Definitions.themes().size() - 1)) notes.add("theme cost bank=" + clan.bank);
 
+            // the King picks a crest; a made-up one is refused
+            Kingdoms.setCrest(king, "wolf");
+            Kingdoms.setCrest(king, "unicorn");
+            if (!clan.crest.equals("wolf")) bad.add("crest: " + clan.crest);
+
             // Keep on the Heart's cell takes the Heart in
             Kingdoms.Placed keep = Kingdoms.placeResult(king, "keep", "stone", new BlockPos(baseX + 3, Y, baseZ + 3), 0, 0);
             ModuleBuilder.finishAll();
             if (!keep.ok()) bad.add("keep: " + keep.message().getString());
             else {
-                if (!level.getBlockState(clan.heart).is(Blocks.LODESTONE)) bad.add("heart not in keep at " + clan.heart);
+                if (!level.getBlockState(clan.heart).is(HeartPedestal.BLOCK.get())) bad.add("heart pedestal not in keep at " + clan.heart + ": " + level.getBlockState(clan.heart));
                 if (!clan.heart.equals(new BlockPos(baseX + 8, Y + 1, baseZ + 8)) && clan.heart.getX() >> 4 != cx) bad.add("heart left its cell");
                 check(level, clan.firstOf("keep"), bad);
                 // the Heart's crystal floats over it in the Keep's theme, once

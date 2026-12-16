@@ -201,6 +201,21 @@ public final class Kingdoms {
 
     // ------------------------------------------------------------ themes and tiers
 
+    /** Crests a clan can fly (art kingdoms/concept/47; textures/gui/kingdom/crest/<id>.png). */
+    public static final List<String> CRESTS = List.of("lion", "wolf", "dragon", "griffin", "eagle", "stag", "bear", "serpent",
+            "raven", "tower", "swords", "anvil", "tree", "sun", "moon", "skull");
+
+    /** The King picks the clan's crest. Free, and it can be changed any time. */
+    public static Component setCrest(ServerPlayer player, String crest) {
+        Clan clan = clanOf(player);
+        if (clan == null) return Chat.error("You're not in a clan.");
+        if (!isKing(clan, player)) return Chat.error("Only the King can pick the clan's crest.");
+        if (!CRESTS.contains(crest)) return Chat.error("No crest called " + crest + ". Crests: " + String.join(", ", CRESTS) + ".");
+        clan.crest = crest;
+        KingdomData.get(player.server).setDirty();
+        return Chat.info(clan.name + " now flies the " + crest + " crest.");
+    }
+
     public static Component unlockTheme(ServerPlayer player, String themeId) {
         Clan clan = clanOf(player);
         if (clan == null) return Chat.error("You're not in a clan.");
@@ -363,7 +378,7 @@ public final class Kingdoms {
         BlockPos heart = ModuleBlocks.toWorld(def, m.origin, m.rot, h[0], h[1], h[2]);
         if (heart.equals(clan.heart)) return;
         ServerLevel level = server.overworld();
-        if (level.getBlockState(clan.heart).is(net.minecraft.world.level.block.Blocks.LODESTONE)) {
+        if (HeartPedestal.isHeart(level.getBlockState(clan.heart))) {
             level.setBlockAndUpdate(clan.heart, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
         }
         HeartCrystals.remove(level, clan.heart);

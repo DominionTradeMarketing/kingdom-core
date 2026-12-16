@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "theme=stone": {
+      "model": "kingdom_core:block/heart_pedestal_stone"
+    },
+    "theme=dread": {
+      "model": "kingdom_core:block/heart_pedestal_dread"
+    },
+    "theme=sylvan": {
+      "model": "kingdom_core:block/heart_pedestal_sylvan"
+    },
+    "theme=dwarven": {
+      "model": "kingdom_core:block/heart_pedestal_dwarven"
+    },
+    "theme=arcane": {
+      "model": "kingdom_core:block/heart_pedestal_arcane"
+    }
+  }
+}
