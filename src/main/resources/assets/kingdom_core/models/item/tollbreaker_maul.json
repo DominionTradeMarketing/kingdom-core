@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "kingdom_core:item/tollbreaker_maul"
+  }
+}

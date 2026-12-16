@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.function.Supplier;
 
 import com.dominiontrademarketing.kingdomcore.KingdomCore;
+import com.dominiontrademarketing.kingdomcore.item.SecretItems;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.EntityType;
@@ -26,6 +27,9 @@ public final class ModItems {
             "elven_fletching", "warden_bark", "troll_hide", "troll_tooth", "bog_jelly", "shale_gel", "gloom_gel",
             "tainted_blood", "manor_key", "blood_vial", "nobles_signet", "wolf_pelt", "moonfang", "dusk_silk");
 
+    /** Secret items from the rare bosses (not craftable, not in the creative tabs). */
+    public static final List<String> SECRETS = List.of("tollbreaker_maul", "gelheart_chestplate", "crimson_kiss", "moonhide_hood");
+
     private static final List<DeferredItem<Item>> DROP_ITEMS = new ArrayList<>();
     private static final List<DeferredItem<DeferredSpawnEggItem>> EGGS = new ArrayList<>();
 
@@ -41,6 +45,14 @@ public final class ModItems {
         egg("vampire_noble", ModEnemies.VAMPIRE_NOBLE, 0x8a1a22, 0xece4e0);
         egg("bloodthrall", ModEnemies.BLOODTHRALL, 0x7a7a72, 0xd02020);
         egg("werewolf", ModEnemies.WEREWOLF, 0x6a4a2a, 0x7a7a7a);
+        egg("grimtooth", ModBosses.GRIMTOOTH, 0x5a6a50, 0x8a6a3a);
+        egg("mother_gloam", ModBosses.MOTHER_GLOAM, 0x4a6a2a, 0x9ad060);
+        egg("crimson_countess", ModBosses.CRIMSON_COUNTESS, 0x6a0a14, 0xf0e8e0);
+        egg("pale_alpha", ModBosses.PALE_ALPHA, 0xd8dce0, 0x60d0f8);
+        ITEMS.register("tollbreaker_maul", SecretItems.TollbreakerMaul::new);
+        ITEMS.register("crimson_kiss", SecretItems.CrimsonKiss::new);
+        ITEMS.register("gelheart_chestplate", SecretItems::gelheart);
+        ITEMS.register("moonhide_hood", SecretItems::moonhide);
     }
 
     private ModItems() {}
@@ -55,6 +67,7 @@ public final class ModItems {
 
     public static void register(IEventBus modBus) {
         ITEMS.register(modBus);
+        SecretItems.register(modBus);
         modBus.addListener(ModItems::onCreativeTabs);
     }
 

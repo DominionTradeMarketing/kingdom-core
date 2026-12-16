@@ -255,6 +255,15 @@ public final class SmokeTest {
         check(failures, "geckolib loaded", ModList.get().isLoaded("geckolib"));
         check(failures, "enemy bounties", Definitions.quests().containsKey("troll_trouble")
                 && Definitions.quests().containsKey("wolf_at_the_door") && Definitions.quests().containsKey("knives_in_the_dark"));
+        String bosses;
+        try {
+            bosses = bossSelfTest(server);
+        } catch (RuntimeException e) {
+            KingdomCore.LOGGER.error("Rare boss self test threw", e);
+            bosses = "FAIL " + e;
+        }
+        KingdomCore.LOGGER.info("{}rare bosses: {}", RESULT_PREFIX, bosses);
+        check(failures, "rare bosses spawn, die cleanly and have their secret items", bosses.startsWith("OK"));
 
         String gear = com.dominiontrademarketing.kingdomcore.gear.GearSelfTest.run(server);
         KingdomCore.LOGGER.info("{}gear: {}", RESULT_PREFIX, gear);
@@ -327,6 +336,52 @@ public final class SmokeTest {
         // The rings work out the right tier around town.
         int tierNear = com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns.tierAt(server, level.getSharedSpawnPos());
         return (problems.isEmpty() ? "OK" : "FAIL " + problems) + " spawned=" + spawned + " tierAtSpawn=" + tierNear;
+    }
+
+    /**
+     * Spawns each rare boss the way the timer does (then kills it), and checks loot tables, spawn eggs,
+     * models, and that every secret item exists with a texture.
+     */
+    private static String bossSelfTest(MinecraftServer server) {
+        var level = server.overworld();
+        List<String> problems = new ArrayList<>();
+        net.minecraft.core.BlockPos at = level.getSharedSpawnPos().offset(6, 2, 6);
+        int killed = 0;
+        for (var boss : com.dominiontrademarketing.kingdomcore.boss.RareBosses.BOSSES) {
+            var mob = com.dominiontrademarketing.kingdomcore.boss.RareBosses.spawn(level, boss, at, false);
+            if (mob == null || !mob.isAlive()) {
+                problems.add(boss.id() + " did not spawn");
+            } else {
+                if (!boss.id().equals(com.dominiontrademarketing.kingdomcore.data.KingdomData.get(server).rareBoss)) problems.add(boss.id() + " not tracked");
+                mob.tick();
+                mob.kill();
+                if (mob.isAlive()) problems.add(boss.id() + " did not die");
+                else killed++;
+                if (!com.dominiontrademarketing.kingdomcore.data.KingdomData.get(server).rareBoss.isEmpty()) problems.add(boss.id() + " slot not cleared");
+                mob.discard();
+            }
+            var table = server.reloadableRegistries().getLootTable(boss.type().get().getDefaultLootTable());
+            if (table == net.minecraft.world.level.storage.loot.LootTable.EMPTY) problems.add(boss.id() + " loot table");
+            if (!net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, boss.id() + "_spawn_egg"))) {
+                problems.add(boss.id() + " spawn egg");
+            }
+            if (com.dominiontrademarketing.kingdomcore.registry.ModItems.drop(boss.item()) == net.minecraft.world.item.Items.AIR) problems.add("item " + boss.item());
+        }
+        for (String item : com.dominiontrademarketing.kingdomcore.registry.ModItems.SECRETS) {
+            if (KingdomCore.class.getResource("/assets/kingdom_core/textures/item/" + item + ".png") == null) problems.add("texture " + item);
+        }
+        for (String geo : List.of("grimtooth", "pale_alpha")) {
+            if (KingdomCore.class.getResource("/assets/kingdom_core/geo/entity/" + geo + ".geo.json") == null) problems.add("model " + geo);
+        }
+        for (String layer : List.of("gelheart", "moonhide")) {
+            if (KingdomCore.class.getResource("/assets/kingdom_core/textures/models/armor/" + layer + "_layer_1.png") == null) problems.add("armor " + layer);
+        }
+        // Leave the timer as a fresh server would have it.
+        var data = com.dominiontrademarketing.kingdomcore.data.KingdomData.get(server);
+        data.rareBoss = "";
+        data.rareBossNextAt = 0;
+        data.setDirty();
+        return (problems.isEmpty() ? "OK" : "FAIL " + problems) + " killed=" + killed;
     }
 
     /** Loads every town tile and places the gate tile far away in the overworld, then looks for its blocks. */
