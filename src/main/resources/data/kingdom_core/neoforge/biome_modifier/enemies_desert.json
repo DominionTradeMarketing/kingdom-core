@@ -19,6 +19,18 @@
       "weight": 15,
       "minCount": 1,
       "maxCount": 2
+    },
+    {
+      "type": "kingdom_core:dune_scorpion",
+      "weight": 10,
+      "minCount": 1,
+      "maxCount": 2
+    },
+    {
+      "type": "kingdom_core:dune_burrower",
+      "weight": 5,
+      "minCount": 1,
+      "maxCount": 1
     }
   ]
 }

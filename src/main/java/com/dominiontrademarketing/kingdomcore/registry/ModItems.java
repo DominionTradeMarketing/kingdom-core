@@ -26,7 +26,8 @@ public final class ModItems {
     public static final List<String> DROPS = List.of(
             "elven_fletching", "warden_bark", "troll_hide", "troll_tooth", "bog_jelly", "shale_gel", "gloom_gel",
             "tainted_blood", "manor_key", "blood_vial", "nobles_signet", "wolf_pelt", "moonfang", "dusk_silk",
-            "crone_brew", "grave_iron", "necrotic_bone", "cursed_wrap", "banshee_veil", "frost_shard", "sand_gel", "goblin_trinket");
+            "crone_brew", "grave_iron", "necrotic_bone", "cursed_wrap", "banshee_veil", "frost_shard", "sand_gel", "goblin_trinket",
+            "thorn_hide", "scorpion_stinger", "golem_crystal", "wisp_essence", "harpy_feather", "burrower_fang");
 
     /** Secret items from the rare bosses (not craftable, not in the creative tabs). */
     public static final List<String> SECRETS = List.of("tollbreaker_maul", "gelheart_chestplate", "crimson_kiss", "moonhide_hood");
@@ -58,6 +59,16 @@ public final class ModItems {
         egg("sand_slime", ModEnemies.SAND_SLIME, 0xd8c078, 0x5a4a2a);
         egg("hill_troll", ModEnemies.HILL_TROLL, 0xc8a070, 0x6a4a2a);
         egg("frost_troll", ModEnemies.FROST_TROLL, 0xa8c8e0, 0xf4faff);
+        egg("thornling", ModEnemies.THORNLING, 0x4a8a2e, 0xe02020);
+        egg("moss_wolf", ModEnemies.MOSS_WOLF, 0x5e6a58, 0x5a8a2e);
+        egg("thorn_boar", ModEnemies.THORN_BOAR, 0x5a3a26, 0xe8e0c8);
+        egg("marsh_wisp", ModEnemies.MARSH_WISP, 0xd0fff0, 0x80e0c0);
+        egg("mire_grabber", ModEnemies.MIRE_GRABBER, 0x6a5236, 0xf0e040);
+        egg("cliff_harpy", ModEnemies.CLIFF_HARPY, 0x7a6a58, 0xd8b090);
+        egg("crystal_golem", ModEnemies.CRYSTAL_GOLEM, 0x3a3a44, 0x8ab8f0);
+        egg("dune_scorpion", ModEnemies.DUNE_SCORPION, 0xd8b878, 0x5a2a6a);
+        egg("dune_burrower", ModEnemies.DUNE_BURROWER, 0xc8a868, 0x5a2a2a);
+        egg("night_bat", ModEnemies.NIGHT_BAT, 0x1e1a1e, 0xe02020);
         egg("grimtooth", ModBosses.GRIMTOOTH, 0x5a6a50, 0x8a6a3a);
         egg("mother_gloam", ModBosses.MOTHER_GLOAM, 0x4a6a2a, 0x9ad060);
         egg("crimson_countess", ModBosses.CRIMSON_COUNTESS, 0x6a0a14, 0xf0e8e0);

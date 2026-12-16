@@ -51,6 +51,16 @@ public final class EnemyRenderers {
         event.registerEntityRenderer(ModEnemies.SAND_SLIME.get(), KingdomSlimeRenderer::new);
         event.registerEntityRenderer(ModEnemies.HILL_TROLL.get(), c -> scaledGeo(c, "hill_troll", 1.1f, 1.0f));
         event.registerEntityRenderer(ModEnemies.FROST_TROLL.get(), c -> scaledGeo(c, "frost_troll", 1.2f, 1.1f));
+        event.registerEntityRenderer(ModEnemies.THORNLING.get(), c -> scaledGeo(c, "thornling", 1.0f, 0.42f));
+        event.registerEntityRenderer(ModEnemies.MOSS_WOLF.get(), c -> scaledGeo(c, "moss_wolf", 1.0f, 0.54f));
+        event.registerEntityRenderer(ModEnemies.THORN_BOAR.get(), c -> scaledGeo(c, "thorn_boar", 1.0f, 0.66f));
+        event.registerEntityRenderer(ModEnemies.MARSH_WISP.get(), c -> new GlowGeoRenderer<>(c, "marsh_wisp"));
+        event.registerEntityRenderer(ModEnemies.MIRE_GRABBER.get(), c -> scaledGeo(c, "mire_grabber", 1.0f, 0.60f));
+        event.registerEntityRenderer(ModEnemies.CLIFF_HARPY.get(), c -> scaledGeo(c, "cliff_harpy", 1.0f, 0.42f));
+        event.registerEntityRenderer(ModEnemies.CRYSTAL_GOLEM.get(), c -> scaledGeo(c, "crystal_golem", 1.1f, 0.96f));
+        event.registerEntityRenderer(ModEnemies.DUNE_SCORPION.get(), c -> scaledGeo(c, "dune_scorpion", 1.0f, 0.78f));
+        event.registerEntityRenderer(ModEnemies.DUNE_BURROWER.get(), c -> scaledGeo(c, "dune_burrower", 1.0f, 0.60f));
+        event.registerEntityRenderer(ModEnemies.NIGHT_BAT.get(), c -> scaledGeo(c, "night_bat", 1.0f, 0.30f));
         event.registerEntityRenderer(ModEnemies.BOULDER.get(), c -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(c, 2.0f, false));
         // Rare bosses
         event.registerEntityRenderer(ModBosses.GRIMTOOTH.get(), c -> scaledGeo(c, "grimtooth", 1.5f, 1.6f));
@@ -72,6 +82,19 @@ public final class EnemyRenderers {
             super(context, new DefaultedEntityGeoModel<>(id(name), true));
             withScale(scale);
             this.shadowRadius = shadow;
+        }
+    }
+
+    /** Always drawn at full brightness (the marsh wisp glows). */
+    static class GlowGeoRenderer<T extends net.minecraft.world.entity.Entity & software.bernie.geckolib.animatable.GeoAnimatable>
+            extends ScaledGeoRenderer<T> {
+        GlowGeoRenderer(EntityRendererProvider.Context context, String name) {
+            super(context, name, 1.0f, 0.0f);
+        }
+
+        @Override
+        protected int getBlockLightLevel(T entity, net.minecraft.core.BlockPos pos) {
+            return 15;
         }
     }
 

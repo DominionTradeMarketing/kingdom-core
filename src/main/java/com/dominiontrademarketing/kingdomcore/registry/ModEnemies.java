@@ -15,6 +15,7 @@ import com.dominiontrademarketing.kingdomcore.enemy.VampireNoble;
 import com.dominiontrademarketing.kingdomcore.enemy.Werewolf;
 import com.dominiontrademarketing.kingdomcore.enemy.Wilds;
 import com.dominiontrademarketing.kingdomcore.enemy.Trolls;
+import com.dominiontrademarketing.kingdomcore.enemy.Creatures;
 
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.EntityType;
@@ -83,6 +84,27 @@ public final class ModEnemies {
             monster("hill_troll", Trolls.HillTroll::new, 1.6f, 2.6f);
     public static final DeferredHolder<EntityType<?>, EntityType<Trolls.FrostTroll>> FROST_TROLL =
             monster("frost_troll", Trolls.FrostTroll::new, 1.7f, 2.9f);
+    // Batch 2b creatures (GeckoLib)
+    public static final DeferredHolder<EntityType<?>, EntityType<Creatures.Thornling>> THORNLING =
+            monster("thornling", Creatures.Thornling::new, 0.7f, 0.9f);
+    public static final DeferredHolder<EntityType<?>, EntityType<Creatures.MossWolf>> MOSS_WOLF =
+            monster("moss_wolf", Creatures.MossWolf::new, 0.9f, 1.1f);
+    public static final DeferredHolder<EntityType<?>, EntityType<Creatures.ThornBoar>> THORN_BOAR =
+            monster("thorn_boar", Creatures.ThornBoar::new, 1.1f, 1.2f);
+    public static final DeferredHolder<EntityType<?>, EntityType<Creatures.MarshWisp>> MARSH_WISP =
+            monster("marsh_wisp", Creatures.MarshWisp::new, 0.5f, 0.6f);
+    public static final DeferredHolder<EntityType<?>, EntityType<Creatures.MireGrabber>> MIRE_GRABBER =
+            monster("mire_grabber", Creatures.MireGrabber::new, 1.0f, 1.0f);
+    public static final DeferredHolder<EntityType<?>, EntityType<Creatures.CliffHarpy>> CLIFF_HARPY =
+            monster("cliff_harpy", Creatures.CliffHarpy::new, 0.7f, 1.9f);
+    public static final DeferredHolder<EntityType<?>, EntityType<Creatures.CrystalGolem>> CRYSTAL_GOLEM =
+            monster("crystal_golem", Creatures.CrystalGolem::new, 1.6f, 2.6f);
+    public static final DeferredHolder<EntityType<?>, EntityType<Creatures.DuneScorpion>> DUNE_SCORPION =
+            monster("dune_scorpion", Creatures.DuneScorpion::new, 1.3f, 0.7f);
+    public static final DeferredHolder<EntityType<?>, EntityType<Creatures.DuneBurrower>> DUNE_BURROWER =
+            monster("dune_burrower", Creatures.DuneBurrower::new, 1.0f, 2.6f);
+    public static final DeferredHolder<EntityType<?>, EntityType<Creatures.NightBat>> NIGHT_BAT =
+            monster("night_bat", Creatures.NightBat::new, 0.5f, 0.5f);
     /** The hill troll's thrown rock. */
     public static final DeferredHolder<EntityType<?>, EntityType<Trolls.Boulder>> BOULDER =
             TYPES.register("boulder", () -> EntityType.Builder.<Trolls.Boulder>of(Trolls.Boulder::new, MobCategory.MISC)
@@ -93,7 +115,8 @@ public final class ModEnemies {
         return List.of(GREENWOOD_ARCHER, GREENWOOD_WARDEN, MOSSBACK_TROLL, BOG_SLIME, GLOOM_SLIME, SHALE_SLIME,
                 DUSKBLADE, VAMPIRE_NOBLE, BLOODTHRALL, WEREWOLF,
                 ROAD_BANDIT, TUNNEL_GOBLIN, CARRION_GHOUL, BOG_CRONE, GRAVE_KNIGHT, BONE_CALLER, SUN_CURSED,
-                WAILING_BANSHEE, BLIZZARD_WRAITH, SAND_SLIME, HILL_TROLL, FROST_TROLL);
+                WAILING_BANSHEE, BLIZZARD_WRAITH, SAND_SLIME, HILL_TROLL, FROST_TROLL,
+                THORNLING, MOSS_WOLF, THORN_BOAR, MARSH_WISP, MIRE_GRABBER, CLIFF_HARPY, CRYSTAL_GOLEM, DUNE_SCORPION, DUNE_BURROWER, NIGHT_BAT);
     }
 
     private ModEnemies() {}
@@ -143,5 +166,15 @@ public final class ModEnemies {
         event.put(SAND_SLIME.get(), Monster.createMonsterAttributes().build());
         event.put(HILL_TROLL.get(), Trolls.HillTroll.createAttributes().build());
         event.put(FROST_TROLL.get(), Trolls.FrostTroll.createAttributes().build());
+        event.put(THORNLING.get(), Creatures.Thornling.createAttributes().build());
+        event.put(MOSS_WOLF.get(), Creatures.MossWolf.createAttributes().build());
+        event.put(THORN_BOAR.get(), Creatures.ThornBoar.createAttributes().build());
+        event.put(MARSH_WISP.get(), Creatures.MarshWisp.createAttributes().build());
+        event.put(MIRE_GRABBER.get(), Creatures.MireGrabber.createAttributes().build());
+        event.put(CLIFF_HARPY.get(), Creatures.CliffHarpy.createAttributes().build());
+        event.put(CRYSTAL_GOLEM.get(), Creatures.CrystalGolem.createAttributes().build());
+        event.put(DUNE_SCORPION.get(), Creatures.DuneScorpion.createAttributes().build());
+        event.put(DUNE_BURROWER.get(), Creatures.DuneBurrower.createAttributes().build());
+        event.put(NIGHT_BAT.get(), Creatures.NightBat.createAttributes().build());
     }
 }
