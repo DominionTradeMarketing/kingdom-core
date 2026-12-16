@@ -53,7 +53,8 @@ public final class TownBuilder {
     /** How deep to fill under the town where the ground dips. */
     private static final int MAX_FOUNDATION = 48;
     private static final long TICK_BUDGET_NANOS = 30_000_000L;
-    private static final int FLAGS = Block.UPDATE_CLIENTS;
+    /** No neighbour drops: a block that loses its support while we rebuild (an old ladder, a plant) just goes. */
+    private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_SUPPRESS_DROPS;
 
     private static Job job;
 
@@ -333,6 +334,7 @@ public final class TownBuilder {
         int column;
         int tileIndex;
         final int ringX0, ringZ0, ringW, ringD;
+        private boolean startCleared;
 
         Job(ServerLevel level, Meta meta, BlockPos origin, @javax.annotation.Nullable CommandSourceStack source) {
             this.level = level;
@@ -512,6 +514,11 @@ public final class TownBuilder {
         /** Returns true when finished. */
         boolean step(long deadline) {
             int cols = meta.sizeX() * meta.sizeZ();
+            if (phase == 0 && column == 0 && !startCleared) {
+                // animals from an old town or the wild would be buried by the new one and drop their loot
+                clearOldEntities();
+                startCleared = true;
+            }
             while (phase == 0 && System.nanoTime() < deadline) {
                 if (column >= cols) {
                     phase = 1;

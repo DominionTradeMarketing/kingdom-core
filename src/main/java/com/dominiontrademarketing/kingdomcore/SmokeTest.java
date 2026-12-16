@@ -179,7 +179,24 @@ public final class SmokeTest {
             int cx = 300_000, cz = 300_000;
             int gy = com.dominiontrademarketing.kingdomcore.town.TownBuilder.groundFor(lvl, m, cx, cz);
             var o = new net.minecraft.core.BlockPos(cx - m.sizeX() / 2, gy - m.groundY(), cz - m.sizeZ() / 2);
+            // any error logged while building (e.g. a bad floating name) fails the check
+            java.util.List<String> logged = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+            var ctx = (org.apache.logging.log4j.core.LoggerContext) org.apache.logging.log4j.LogManager.getContext(false);
+            var catcher = new org.apache.logging.log4j.core.appender.AbstractAppender("kingdom_core_smoke", null, null, true,
+                    org.apache.logging.log4j.core.config.Property.EMPTY_ARRAY) {
+                @Override
+                public void append(org.apache.logging.log4j.core.LogEvent e) {
+                    if (e.getLevel().isMoreSpecificThan(org.apache.logging.log4j.Level.ERROR)) {
+                        logged.add(e.getLoggerName() + ": " + e.getMessage().getFormattedMessage());
+                    }
+                }
+            };
+            catcher.start();
+            ctx.getRootLogger().addAppender(catcher);
+            // an older town 2 blocks higher first, like re-placing the town on the live server: nothing may drop
+            com.dominiontrademarketing.kingdomcore.town.TownBuilder.buildNow(lvl, m, o.above(2));
             com.dominiontrademarketing.kingdomcore.town.TownBuilder.buildNow(lvl, m, o);
+            ctx.getRootLogger().removeAppender(catcher);
             clearHostiles(server);
             String placed = com.dominiontrademarketing.kingdomcore.town.TownCheck.check(server, o, false);
             String edges = com.dominiontrademarketing.kingdomcore.town.TownCheck.edges(lvl, m, o);
@@ -195,8 +212,13 @@ public final class SmokeTest {
             }
             // building names floating over the town, and each town NPC exactly once even after re-placing them
             var area = new net.minecraft.world.phys.AABB(o).inflate(m.sizeX() + 40, 400, m.sizeZ() + 40);
-            int labels = lvl.getEntities((net.minecraft.world.entity.Entity) null, area,
-                    e -> e.getTags().contains(com.dominiontrademarketing.kingdomcore.town.TownLabels.TAG)).size();
+            var labelEntities = lvl.getEntities((net.minecraft.world.entity.Entity) null, area,
+                    e -> e.getTags().contains(com.dominiontrademarketing.kingdomcore.town.TownLabels.TAG));
+            int labels = labelEntities.size();
+            java.util.Set<String> shown = new java.util.TreeSet<>();
+            for (var e : labelEntities) shown.add(com.dominiontrademarketing.kingdomcore.town.TownLabels.savedText(e));
+            boolean textsOk = true;
+            for (var l : m.labels()) textsOk &= shown.stream().anyMatch(t -> t.contains(l.name()));
             com.dominiontrademarketing.kingdomcore.town.TownNpcSpots.placeMissing(server);
             com.dominiontrademarketing.kingdomcore.npc.NpcManager.spawn(lvl, o.getX() + 0.5, o.getY() + 10, o.getZ() + 0.5, 0f,
                     com.dominiontrademarketing.kingdomcore.npc.NpcManager.Role.TAVERN);
@@ -206,10 +228,11 @@ public final class SmokeTest {
                 if (!e.isRemoved()) roles.merge(com.dominiontrademarketing.kingdomcore.npc.NpcManager.roleOf(e).id(), 1, Integer::sum);
             }
             boolean once = !roles.isEmpty() && roles.values().stream().allMatch(c -> c == 1);
-            boolean labelsOk = labels == m.labels().size() && labels > 0;
-            real = (placed.startsWith("OK") && edges.startsWith("OK") && items == 0 && once && labelsOk ? "OK" : "FAIL")
+            boolean labelsOk = labels == m.labels().size() && labels > 0 && textsOk;
+            real = (placed.startsWith("OK") && edges.startsWith("OK") && items == 0 && once && labelsOk && logged.isEmpty() ? "OK" : "FAIL")
                     + " ground=" + gy + " town=[" + placed + "] edges=[" + edges + "] droppedItems=" + items
-                    + " labels=" + labels + "/" + m.labels().size() + " npcsPerRole=" + roles;
+                    + " labels=" + labels + "/" + m.labels().size() + (textsOk ? "" : " texts=" + shown) + " npcsPerRole=" + roles
+                    + " errorsLogged=" + logged.size() + (logged.isEmpty() ? "" : " e.g. " + logged.subList(0, Math.min(3, logged.size())));
         } catch (RuntimeException e) {
             KingdomCore.LOGGER.error("Real-terrain town build threw", e);
             real = "FAIL " + e;
