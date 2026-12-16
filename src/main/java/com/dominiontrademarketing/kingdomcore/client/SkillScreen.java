@@ -277,7 +277,7 @@ public class SkillScreen extends Screen implements LayoutCheck {
             int border = owned ? 0xFF4CC24C : buyable ? 0xFFE0B040 : open ? 0xFF6A6A6A : 0xFF333333;
             if (id.equals(selected)) border = 0xFFFFFFFF;
             Panels.slot(g, x, y, TILE, border, 0xFF101018);
-            g.renderItem(ClientState.icon(ClientState.str(s, "icon")), x + 2, y + 2);
+            ClientState.drawSkillIcon(g, s, x + 2, y + 2);
             if (!owned) {
                 g.pose().pushPose();
                 g.pose().translate(0, 0, 200);
