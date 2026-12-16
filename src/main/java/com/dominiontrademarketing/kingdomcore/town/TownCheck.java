@@ -165,7 +165,9 @@ public final class TownCheck {
                 n++;
                 if (Math.abs(top - ground) > 3) {
                     bad++;
-                    if (example.isEmpty()) example = " e.g. " + x + "," + z + " top=" + top + " ground=" + ground;
+                    if (example.isEmpty()) example = " e.g. " + x + "," + z + " top=" + top + " ground=" + ground
+                            + " block=" + level.getBlockState(new BlockPos(x, top, z)).getBlock().getDescriptionId()
+                            + " under=" + level.getBlockState(new BlockPos(x, top - 1, z)).getBlock().getDescriptionId();
                 }
             }
         }

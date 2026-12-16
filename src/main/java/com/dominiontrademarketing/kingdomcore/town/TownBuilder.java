@@ -270,15 +270,21 @@ public final class TownBuilder {
     /** Removes a block without dropping anything (containers are emptied first). */
     private static void remove(ServerLevel level, BlockPos pos) {
         net.minecraft.world.level.block.entity.BlockEntity be = level.getBlockEntity(pos);
-        if (be != null) net.minecraft.world.Clearable.tryClear(be);
+        if (be != null) emptyQuietly(be);
         level.setBlock(pos, Blocks.AIR.defaultBlockState(), FLAGS | Block.UPDATE_KNOWN_SHAPE);
+    }
+
+    /** Empties a container, including loot it hasn't rolled yet (a ruin chest would roll and spill it on removal). */
+    private static void emptyQuietly(net.minecraft.world.level.block.entity.BlockEntity be) {
+        if (be instanceof net.minecraft.world.RandomizableContainer rc) rc.setLootTable(null);
+        net.minecraft.world.Clearable.tryClear(be);
     }
 
     /** Sets a block without the old one dropping anything (a chest from a ruin would spill its loot). */
     private static void setQuiet(ServerLevel level, BlockPos pos, BlockState state) {
         if (level.getBlockState(pos).hasBlockEntity()) {
             net.minecraft.world.level.block.entity.BlockEntity be = level.getBlockEntity(pos);
-            if (be != null) net.minecraft.world.Clearable.tryClear(be);
+            if (be != null) emptyQuietly(be);
         }
         level.setBlock(pos, state, FLAGS);
     }
@@ -404,7 +410,7 @@ public final class TownBuilder {
                 m.set(x, y, z);
                 if (level.getBlockState(m).hasBlockEntity()) {
                     net.minecraft.world.level.block.entity.BlockEntity be = level.getBlockEntity(m);
-                    if (be != null) net.minecraft.world.Clearable.tryClear(be);
+                    if (be != null) emptyQuietly(be);
                 }
             }
             // foundation: fill down to solid ground so nothing floats
