@@ -10,12 +10,15 @@
     },
     "S": {
       "item": "minecraft:stick"
+    },
+    "N": {
+      "item": "kingdom_core:naga_steel"
     }
   },
   "pattern": [
-    "T",
-    "J",
-    "S"
+    "T ",
+    "JN",
+    "S "
   ],
   "result": {
     "id": "kingdom_core:mirefang_dagger",

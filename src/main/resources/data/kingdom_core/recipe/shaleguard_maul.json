@@ -5,15 +5,15 @@
     "G": {
       "item": "kingdom_core:shale_gel"
     },
-    "I": {
-      "item": "minecraft:iron_ingot"
-    },
     "S": {
       "item": "minecraft:stick"
+    },
+    "N": {
+      "item": "kingdom_core:naga_steel"
     }
   },
   "pattern": [
-    "GIG",
+    "GNG",
     " S ",
     " S "
   ],

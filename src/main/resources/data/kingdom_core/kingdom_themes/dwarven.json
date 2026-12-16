@@ -44,6 +44,7 @@
   "TREE_LEAVES": "minecraft:waxed_copper_grate",
   "BEAM_LIFT": "minecraft:waxed_copper_grate",
   "PATH": "minecraft:polished_andesite",
-  "ROAD_EDGE": "minecraft:polished_deepslate"
+  "ROAD_EDGE": "minecraft:polished_deepslate",
+  "COMPONENT": "kingdom_core:brass_gear"
  }
 }

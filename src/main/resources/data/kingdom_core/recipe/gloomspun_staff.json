@@ -10,10 +10,13 @@
     },
     "S": {
       "item": "minecraft:stick"
+    },
+    "N": {
+      "item": "kingdom_core:naga_steel"
     }
   },
   "pattern": [
-    "  G",
+    " NG",
     " B ",
     "S  "
   ],

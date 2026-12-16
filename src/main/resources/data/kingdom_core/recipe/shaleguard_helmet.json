@@ -7,10 +7,13 @@
     },
     "F": {
       "item": "minecraft:iron_ingot"
+    },
+    "N": {
+      "item": "kingdom_core:naga_steel"
     }
   },
   "pattern": [
-    "MFM",
+    "MNM",
     "F F"
   ],
   "result": {

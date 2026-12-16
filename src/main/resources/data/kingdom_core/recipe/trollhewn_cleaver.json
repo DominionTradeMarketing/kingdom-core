@@ -5,19 +5,19 @@
     "T": {
       "item": "kingdom_core:troll_tooth"
     },
-    "I": {
-      "item": "minecraft:iron_ingot"
-    },
     "H": {
       "item": "kingdom_core:troll_hide"
     },
     "S": {
       "item": "minecraft:stick"
+    },
+    "N": {
+      "item": "kingdom_core:naga_steel"
     }
   },
   "pattern": [
     " T ",
-    " I ",
+    " N ",
     "HSH"
   ],
   "result": {

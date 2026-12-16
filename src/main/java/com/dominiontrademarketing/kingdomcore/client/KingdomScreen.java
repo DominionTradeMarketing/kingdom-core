@@ -175,8 +175,16 @@ public class KingdomScreen extends Screen {
             String title = ClientState.str(m, "name") + " §7" + roman(level);
             String where = ClientState.str(m, "themeName") + " at " + ClientState.integer(m, "x") + " " + ClientState.integer(m, "z");
             lines.add(new Line(left + 10, ry + 3, title, 0xFFFFFFFF, "", ItemStack.EMPTY));
-            lines.add(new Line(left + 10, ry + 12, where, 0xFF909090, "", ItemStack.EMPTY));
+            String makes = ClientState.str(m, "makes");
+            if (!makes.isEmpty()) where = "Makes " + makes;
+            lines.add(new Line(left + 10, ry + 12, where, makes.isEmpty() ? 0xFF909090 : 0xFF8FD18F, makes.isEmpty() ? "" : "Goes into the clan stock, offline too. Crystal Pylons add more.", ItemStack.EMPTY));
             int bx = left + panelW - 10;
+            if (ClientState.bool(m, "station")) {
+                bx -= 40;
+                addRenderableWidget(Button.builder(Component.literal("§bUse"), b -> run("kingdom clan module " + uid + " use", false))
+                        .bounds(bx, ry + 2, 38, 16).tooltip(Tooltip.create(Component.literal("Open its crafting station. You need to be near it. "
+                                + "You can also right-click its anvil, brewing stand or enchanting table."))).build());
+            }
             boolean core = ClientState.bool(m, "core");
             if (!core && king) {
                 bx -= 56;
@@ -238,7 +246,8 @@ public class KingdomScreen extends Screen {
     private void initTreasury() {
         int y = listTop;
         lines.add(new Line(left + 10, y + 4, "Clan bank: " + data.get("bank").getAsLong() + " coins", 0xFFFFD84A, "", ItemStack.EMPTY));
-        lines.add(new Line(left + 10, y + 16, "Your coins: " + data.get("coins").getAsLong(), 0xFFB0B0B0, "", ItemStack.EMPTY));
+        lines.add(new Line(left + 10, y + 16, "Your coins: " + data.get("coins").getAsLong(), 0xFFB0B0B0,
+                "Production fills the stock up to " + ClientState.integer(data, "stockCap") + " of each item. A bigger Storehouse holds more.", ItemStack.EMPTY));
         int bx = left + 160;
         for (int amount : new int[] {10, 100, 1000}) {
             Button b = Button.builder(Component.literal("+" + amount), btn -> run("kingdom clan bank deposit " + amount, true))
@@ -249,7 +258,7 @@ public class KingdomScreen extends Screen {
         }
         addRenderableWidget(Button.builder(Component.literal("Deposit my building materials"), b -> run("kingdom clan stock deposit", true))
                 .bounds(left + 10, y + 30, 180, 16)
-                .tooltip(Tooltip.create(Component.literal("Moves every block and boss material that kingdom buildings use from your inventory into the clan stock. Building costs take from the stock first.")))
+                .tooltip(Tooltip.create(Component.literal("Moves every block and boss material that kingdom buildings and stations use from your inventory into the clan stock. Building costs and crafting take from the stock first.")))
                 .build());
         lines.add(new Line(left + 10, y + 52, "Clan stock", 0xFFFFD84A, "", ItemStack.EMPTY));
         List<JsonObject> stock = new ArrayList<>();

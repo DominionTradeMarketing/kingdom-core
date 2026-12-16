@@ -1,0 +1,35 @@
+{
+  "_comment": "What kingdom buildings put into the clan stock, per real hour, at levels I, II, III. Runs while you're offline up to max_hours. A worker NPC (later) adds more. Draft numbers.",
+  "stock_cap": 512,
+  "storehouse_cap": [1024, 2048, 4096],
+  "pylon_bonus": 0.1,
+  "pylon_bonus_max": 0.5,
+  "max_hours": 48,
+  "modules": {
+    "farm": [
+      {"minecraft:wheat": 16, "minecraft:carrot": 8, "minecraft:potato": 8},
+      {"minecraft:wheat": 32, "minecraft:carrot": 16, "minecraft:potato": 16, "minecraft:beetroot": 8},
+      {"minecraft:wheat": 48, "minecraft:carrot": 24, "minecraft:potato": 24, "minecraft:beetroot": 16, "minecraft:golden_carrot": 2}
+    ],
+    "lumber_yard": [
+      {"minecraft:oak_log": 16, "minecraft:spruce_log": 8},
+      {"minecraft:oak_log": 32, "minecraft:spruce_log": 16, "minecraft:birch_log": 8},
+      {"minecraft:oak_log": 48, "minecraft:spruce_log": 24, "minecraft:birch_log": 16, "minecraft:dark_oak_log": 16}
+    ],
+    "mine_shaft": [
+      {"minecraft:cobbled_deepslate": 32, "minecraft:coal": 8, "minecraft:raw_iron": 4, "kingdom_core:ley_crystal": 0.5},
+      {"minecraft:cobbled_deepslate": 64, "minecraft:coal": 16, "minecraft:raw_iron": 8, "minecraft:raw_copper": 8, "minecraft:raw_gold": 2, "kingdom_core:ley_crystal": 1},
+      {"minecraft:cobbled_deepslate": 96, "minecraft:coal": 24, "minecraft:raw_iron": 16, "minecraft:raw_copper": 16, "minecraft:raw_gold": 6, "minecraft:diamond": 0.5, "kingdom_core:ley_crystal": 2}
+    ],
+    "crystal_pylon": [
+      {"minecraft:amethyst_shard": 4, "kingdom_core:ley_crystal": 0.5},
+      {"minecraft:amethyst_shard": 8, "kingdom_core:ley_crystal": 1},
+      {"minecraft:amethyst_shard": 12, "kingdom_core:ley_crystal": 2}
+    ],
+    "beast_roost": [
+      {"minecraft:feather": 8, "minecraft:leather": 4},
+      {"minecraft:feather": 12, "minecraft:leather": 8, "minecraft:egg": 8},
+      {"minecraft:feather": 16, "minecraft:leather": 12, "minecraft:egg": 12, "minecraft:phantom_membrane": 1}
+    ]
+  }
+}

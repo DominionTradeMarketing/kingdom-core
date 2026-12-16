@@ -151,6 +151,10 @@ public final class Kingdoms {
             }
         }
         for (Map<String, Integer> m : Definitions.kingdom().tierMaterials()) out.addAll(ModuleBlocks.materials(m, null).keySet());
+        // boss materials and kingdom items used at crafting stations (not everyday vanilla items like apples)
+        for (com.dominiontrademarketing.kingdomcore.rules.StationRecipe r : Definitions.recipes().values()) {
+            for (String id : r.inputs().keySet()) if (!id.startsWith("minecraft:")) out.add(id);
+        }
         return out;
     }
 

@@ -7,11 +7,14 @@
     },
     "F": {
       "item": "minecraft:leather"
+    },
+    "N": {
+      "item": "kingdom_core:naga_steel"
     }
   },
   "pattern": [
     "M M",
-    "FMF",
+    "FNF",
     "FMF"
   ],
   "result": {

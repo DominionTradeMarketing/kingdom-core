@@ -45,6 +45,28 @@ class GearTest {
         }
     }
 
+    /** Owner's rule: gear past tier 1 needs a clan Forge alloy, and tier 1 must not. */
+    @Test
+    void onlyHigherTiersNeedAForgeAlloy() throws IOException {
+        Path recipes = Path.of("src/main/resources/data/kingdom_core/recipe");
+        JsonObject forge = JsonParser.parseString(Files.readString(
+                Path.of("src/main/resources/data/kingdom_core/kingdom_recipes/forge.json"))).getAsJsonObject();
+        Set<String> alloys = new HashSet<>();
+        forge.getAsJsonArray("recipes").forEach(r -> alloys.add(r.getAsJsonObject().get("output").getAsString()));
+        List<Path> files;
+        try (Stream<Path> s = Files.list(DIR)) {
+            files = s.toList();
+        }
+        for (Path p : files) {
+            String id = p.getFileName().toString().replace(".json", "");
+            GearDefinition g = GearDefinition.fromJson(id, json(id));
+            for (String item : List.of(id + "_helmet", id + "_chestplate", id + "_leggings", id + "_boots", g.weapon().id())) {
+                String recipe = Files.readString(recipes.resolve(item + ".json"));
+                assertEquals(g.tier() > 1, alloys.stream().anyMatch(a -> recipe.contains('"' + a + '"')), item);
+            }
+        }
+    }
+
     /** A higher tier is never worse than the one below it for the same class. */
     @Test
     void higherTiersAreBetter() throws IOException {

@@ -7,11 +7,14 @@
     },
     "F": {
       "item": "minecraft:string"
+    },
+    "N": {
+      "item": "kingdom_core:naga_steel"
     }
   },
   "pattern": [
     "M M",
-    "F F"
+    "FNF"
   ],
   "result": {
     "id": "kingdom_core:gloomspun_boots",
