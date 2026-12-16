@@ -26,7 +26,7 @@ bash ~/kingdom-core/server/xelabrain/setup.sh
 ```
 
 This creates `~/kingdom-core-server` with the NeoForge 21.1.268 server, Twilight Forest
-4.8.3344, Regions Unexplored 0.6 with its library Lithostitched 1.8.1, `start.sh`, an accepted EULA and starter `server.properties`
+4.8.3344, Regions Unexplored 0.6 with its library Lithostitched 1.8.1, Tectonic 3.0.12 (server only), `start.sh`, an accepted EULA and starter `server.properties`
 (whitelist on, view distance 8 to save CPU).
 
 ## 3. Add the Kingdom Core jar
@@ -42,8 +42,8 @@ Otherwise, on your Windows PC:
 scp kingdom_core-*.jar funny@192.168.4.129:~/kingdom-core-server/mods/
 ```
 
-`~/kingdom-core-server/mods/` should then hold exactly four jars: `kingdom_core-…`, `twilightforest-…`,
-`regions-unexplored-…` and `lithostitched-…`.
+`~/kingdom-core-server/mods/` should then hold exactly five jars: `kingdom_core-…`, `twilightforest-…`,
+`regions-unexplored-…`, `lithostitched-…` and `tectonic-…`.
 
 ## 4. Start, stop, check
 
@@ -77,8 +77,8 @@ sudo ufw allow in on tailscale0 to any port 25565 proto tcp
 sudo ufw allow from 192.168.4.0/24 to any port 25565 proto tcp
 ```
 
-Every player needs the NeoForge 21.1.268 client with the same four jars
-(Regions Unexplored adds new blocks, so clients need it too).
+Every player needs the NeoForge 21.1.268 client with kingdom_core, twilightforest,
+regions-unexplored and lithostitched (Regions Unexplored adds new blocks). Tectonic is server only.
 
 ## 6. Keep the laptop awake
 

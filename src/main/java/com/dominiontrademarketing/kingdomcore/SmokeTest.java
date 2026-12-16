@@ -46,6 +46,7 @@ public final class SmokeTest {
         check(failures, "kingdom_core loaded", ModList.get().isLoaded(KingdomCore.MODID));
         check(failures, "twilightforest loaded", ModList.get().isLoaded("twilightforest"));
         check(failures, "regions_unexplored loaded", ModList.get().isLoaded("regions_unexplored"));
+        check(failures, "tectonic loaded", ModList.get().isLoaded("tectonic"));
         check(failures, "regions_unexplored biomes in overworld", server.overworld().getChunkSource().getGenerator()
                 .getBiomeSource().possibleBiomes().stream()
                 .anyMatch(b -> b.unwrapKey().map(k -> k.location().getNamespace().equals("regions_unexplored")).orElse(false)));

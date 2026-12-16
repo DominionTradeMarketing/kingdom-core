@@ -13,6 +13,7 @@ NEOFORGE_VERSION="21.1.268"
 TF_VERSION="4.8.3344"
 RU_VERSION="0.6-neoforge-21.1"
 LITHO_VERSION="1.8.1-neoforge-21.1"
+TECTONIC_VERSION="bI5cwLwn"   # Tectonic 3.0.12 (Modrinth version id)
 REPO="DominionTradeMarketing/kingdom-core"
 SERVER_DIR="${1:-$HOME/kingdom-core-server}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -65,6 +66,7 @@ get_modrinth() { # slug version
 }
 get_modrinth regions-unexplored "$RU_VERSION"
 get_modrinth lithostitched "$LITHO_VERSION"
+get_modrinth tectonic "$TECTONIC_VERSION"
 
 # 3. Kingdom Core jar: latest green build of main, via the GitHub CLI if it is signed in
 if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
