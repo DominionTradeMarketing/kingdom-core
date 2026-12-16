@@ -1,0 +1,18 @@
+{
+  "name": "Tavern: Stolen Kegs",
+  "giver": "quest_board",
+  "repeatable": true,
+  "cooldown_minutes": 30,
+  "description": "Bandits ran off with half the tavern's kegs. Bring barrels back before the regulars riot.",
+  "objectives": [
+    {
+      "type": "deliver",
+      "target": "minecraft:barrel",
+      "text": "Barrels",
+      "count": 10
+    }
+  ],
+  "rewards": {
+    "coins": 35
+  }
+}

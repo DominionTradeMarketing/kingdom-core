@@ -102,4 +102,19 @@ class QuestTest {
         assertEquals(QuestDefinition.Status.COOLDOWN, q.status(false, Set.of("zombie_cull"), Set.of(), 1000, 500));
         assertEquals(QuestDefinition.Status.AVAILABLE, q.status(false, Set.of("zombie_cull"), Set.of(), 1000, 1000));
     }
+
+    @Test
+    void storyChainAndBossObjective() {
+        JsonObject json = JsonParser.parseString("""
+                {"name": "Slay the Naga Queen", "giver": "tavern", "requires_quest": "the_poison_coil",
+                 "objectives": [{"type": "boss", "target": "naga", "text": "Defeat the Naga Queen"}]}
+                """).getAsJsonObject();
+        QuestDefinition q = QuestDefinition.fromJson("slay_the_naga", json);
+        assertEquals(QuestDefinition.Status.LOCKED, q.status(false, Set.of(), Set.of(), 0, 0));
+        assertEquals(QuestDefinition.Status.AVAILABLE, q.status(false, Set.of("the_poison_coil"), Set.of(), 0, 0));
+        assertEquals(1, q.objectives().get(0).count());
+        QuestProgress p = new QuestProgress(1);
+        assertFalse(p.canTurnIn(q, id -> 0, boss -> false));
+        assertTrue(p.canTurnIn(q, id -> 0, boss -> boss.equals("naga")));
+    }
 }

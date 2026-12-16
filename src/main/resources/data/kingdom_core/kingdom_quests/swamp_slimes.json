@@ -1,0 +1,18 @@
+{
+  "name": "Bounty: Swamp Slimes",
+  "giver": "quest_board",
+  "repeatable": true,
+  "cooldown_minutes": 30,
+  "description": "Slimes are bouncing out of the swamp and into the crops. Squash them.",
+  "objectives": [
+    {
+      "type": "kill",
+      "target": "minecraft:slime",
+      "text": "Slimes squashed",
+      "count": 10
+    }
+  ],
+  "rewards": {
+    "coins": 30
+  }
+}

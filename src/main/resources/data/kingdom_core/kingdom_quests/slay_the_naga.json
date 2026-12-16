@@ -1,0 +1,16 @@
+{
+  "name": "Slay the Naga Queen",
+  "giver": "tavern",
+  "requires_quest": "the_poison_coil",
+  "description": "You're as ready as anyone will ever be. Find the Naga's gate and end this. Take friends if you have any.",
+  "objectives": [
+    {
+      "type": "boss",
+      "target": "naga",
+      "text": "Defeat the Naga Queen"
+    }
+  ],
+  "rewards": {
+    "coins": 120
+  }
+}

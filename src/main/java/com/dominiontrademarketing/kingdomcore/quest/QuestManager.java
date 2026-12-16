@@ -44,6 +44,21 @@ public final class QuestManager {
                 record.questReadyAt.getOrDefault(quest.id(), 0L), now(player));
     }
 
+    /** Progress on one objective, capped at its count. {@code kills} is the saved count for kill objectives. */
+    public static int have(ServerPlayer player, QuestDefinition.Objective o, int kills) {
+        int have = switch (o.type()) {
+            case KILL -> kills;
+            case DELIVER -> countItem(player, o.target());
+            case BOSS -> KingdomData.get(player.server).player(player.getUUID()).bossClears.contains(o.target()) ? 1 : 0;
+        };
+        return Math.min(have, o.count());
+    }
+
+    public static boolean canTurnIn(ServerPlayer player, QuestDefinition quest, QuestProgress progress) {
+        java.util.Set<String> clears = KingdomData.get(player.server).player(player.getUUID()).bossClears;
+        return progress.canTurnIn(quest, id -> countItem(player, id), clears::contains);
+    }
+
     /** Opens an NPC's quest screen: quests to take or hand in (and, at the tavern, companions to call). */
     public static void talk(ServerPlayer player, NpcManager.Role role) {
         KingdomData data = KingdomData.get(player.server);
@@ -64,8 +79,9 @@ public final class QuestManager {
             switch (st) {
                 case DONE -> { continue; }
                 case LOCKED -> {
-                    DungeonDefinition boss = Definitions.dungeon(quest.requiresBoss());
-                    d.line("§8" + quest.name() + ": come back once you've beaten the " + (boss != null ? boss.name() : quest.requiresBoss()) + ".");
+                    // Story chains: only hint at the next locked step, not every later one.
+                    if (!quest.requiresQuest().isEmpty() && !record.activeQuests.containsKey(quest.requiresQuest())) continue;
+                    d.line("§8" + quest.name() + ": " + lockedReason(quest) + ".");
                 }
                 case COOLDOWN -> {
                     long mins = Math.max(1, (record.questReadyAt.getOrDefault(quest.id(), 0L) - now + 1199) / 1200);
@@ -81,7 +97,7 @@ public final class QuestManager {
                 }
                 case ACTIVE -> {
                     QuestProgress progress = new QuestProgress(record.activeQuests.get(quest.id()));
-                    boolean ready = progress.canTurnIn(quest, id -> countItem(player, id));
+                    boolean ready = canTurnIn(player, quest, progress);
                     d.line("§6" + quest.name() + (ready ? " §a(ready to turn in)" : " §7(in progress)"));
                     objectiveLines(d, quest, progress, player);
                     d.line("");
@@ -110,10 +126,20 @@ public final class QuestManager {
     private static void objectiveLines(ClientSync.Dialog d, QuestDefinition quest, QuestProgress progress, ServerPlayer player) {
         for (int i = 0; i < quest.objectives().size(); i++) {
             QuestDefinition.Objective o = quest.objectives().get(i);
-            int have = o.type() == QuestDefinition.ObjectiveType.KILL ? progress.count(i) : Math.min(o.count(), countItem(player, o.target()));
+            int have = have(player, o, progress.count(i));
             boolean done = have >= o.count();
             d.line((done ? "§a ✔ " : "§f • ") + o.text() + " " + Math.min(have, o.count()) + "/" + o.count());
         }
+    }
+
+    /** Why a locked quest can't be taken yet, like "beat the Naga first". */
+    public static String lockedReason(QuestDefinition quest) {
+        if (!quest.requiresQuest().isEmpty()) {
+            QuestDefinition before = Definitions.quests().get(quest.requiresQuest());
+            return "finish " + (before != null ? before.name() : quest.requiresQuest()) + " first";
+        }
+        DungeonDefinition boss = Definitions.dungeon(quest.requiresBoss());
+        return "beat the " + (boss != null ? boss.name() : quest.requiresBoss()) + " first";
     }
 
     private static String rewardLine(QuestDefinition quest) {
@@ -130,7 +156,7 @@ public final class QuestManager {
         MutableComponent text = Component.literal(quest.name() + ": ").withStyle(ChatFormatting.YELLOW);
         for (int i = 0; i < quest.objectives().size(); i++) {
             QuestDefinition.Objective o = quest.objectives().get(i);
-            int have = o.type() == QuestDefinition.ObjectiveType.KILL ? progress.count(i) : Math.min(o.count(), countItem(player, o.target()));
+            int have = have(player, o, progress.count(i));
             boolean done = have >= o.count();
             if (i > 0) text.append(Component.literal(", ").withStyle(ChatFormatting.GRAY));
             text.append(Component.literal(o.text() + " " + have + "/" + o.count())
@@ -150,7 +176,7 @@ public final class QuestManager {
         switch (status(player, record, quest)) {
             case DONE -> { return Chat.info("You've already finished " + quest.name() + "."); }
             case ACTIVE -> { return Chat.info("You're already on " + quest.name() + "."); }
-            case LOCKED -> { return Chat.error("You need to beat the " + quest.requiresBoss() + " first."); }
+            case LOCKED -> { return Chat.error(quest.name() + ": " + lockedReason(quest) + "."); }
             case COOLDOWN -> { return Chat.info(quest.name() + " isn't available again yet."); }
             case AVAILABLE -> { }
         }
@@ -175,7 +201,7 @@ public final class QuestManager {
         int[] counts = record.activeQuests.get(questId);
         if (counts == null) return Chat.error("You aren't on " + quest.name() + ".");
         QuestProgress progress = new QuestProgress(counts);
-        if (!progress.canTurnIn(quest, id -> countItem(player, id))) {
+        if (!canTurnIn(player, quest, progress)) {
             return Chat.error("Not done yet. ").append(questSummary(quest, progress, player));
         }
         for (QuestDefinition.Objective o : quest.objectives()) {

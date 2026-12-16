@@ -55,6 +55,7 @@ public final class SmokeTest {
         check(failures, "naga dungeon file", Definitions.dungeon("naga") != null);
         check(failures, "cleric quest file", Definitions.quests().containsKey("cleric"));
         check(failures, "bounties for the Bounty Master", Definitions.quests().values().stream().filter(q -> q.repeatable() && q.giver().equals("quest_board")).count() >= 5);
+        check(failures, "Naga story chain links up", Definitions.quests().containsKey("slay_the_naga") && Definitions.quests().values().stream().allMatch(q -> q.requiresQuest().isEmpty() || Definitions.quests().containsKey(q.requiresQuest())));
         check(failures, "cleric companion file", Definitions.companions().containsKey("cleric"));
         check(failures, "discord config template", java.nio.file.Files.exists(
                 net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get().resolve("kingdom_core-discord.json")));

@@ -1,0 +1,16 @@
+{
+  "name": "Venom Tracks",
+  "giver": "tavern",
+  "description": "Hunters found strange tracks and dried venom on the forest floor. Something big is stirring out in the swamps. Bring me spider eyes so the alchemist can study the venom.",
+  "objectives": [
+    {
+      "type": "deliver",
+      "target": "minecraft:spider_eye",
+      "text": "Spider eyes",
+      "count": 6
+    }
+  ],
+  "rewards": {
+    "coins": 40
+  }
+}

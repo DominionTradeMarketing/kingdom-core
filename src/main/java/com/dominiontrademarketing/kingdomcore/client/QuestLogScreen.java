@@ -192,7 +192,8 @@ public class QuestLogScreen extends Screen {
             int have = ClientState.integer(o, "have");
             int count = ClientState.integer(o, "count");
             boolean done = active && have >= count;
-            String text = (done ? "✔ " : "• ") + ClientState.str(o, "text") + (active ? "  " + have + "/" + count : "  x" + count);
+            String amount = count == 1 ? "" : active ? "  " + have + "/" + count : "  x" + count;
+            String text = (done ? "✔ " : "• ") + ClientState.str(o, "text") + amount;
             for (FormattedCharSequence line : font.split(Component.literal(text), w - 6)) {
                 g.drawString(font, line, x + 4, y, done ? 0xFF7CFC7C : 0xFFE8E8E8, false);
                 y += 10;
@@ -212,7 +213,7 @@ public class QuestLogScreen extends Screen {
                     : "§7In progress.";
             case "available" -> "§eTalk to the " + ClientState.str(q, "giver") + " to take it.";
             case "cooldown" -> "§7Back in " + minutesLeft(q) + " min.";
-            case "locked" -> "§8Beat the " + ClientState.str(q, "requires") + " to unlock.";
+            case "locked" -> "§8Locked: " + ClientState.str(q, "locked") + ".";
             default -> "§7Finished.";
         };
         for (FormattedCharSequence line : font.split(Component.literal(note), w)) {
