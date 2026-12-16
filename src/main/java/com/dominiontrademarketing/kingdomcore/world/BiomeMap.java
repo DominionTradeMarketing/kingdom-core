@@ -82,8 +82,8 @@ public final class BiomeMap {
                 int[] c = at.matches("-?\\d+,-?\\d+")
                         ? java.util.Arrays.stream(at.split(",")).mapToInt(Integer::parseInt).toArray()
                         : BossGates.townCenter(server);
-                write(server, out, "wide", c[0], c[1], 6144, 16);
-                write(server, out, "near", c[0], c[1], 2048, 4);
+                write(server, out, "wide", c[0], c[1], 6144, 16, Boolean.getBoolean("kingdom_core.biomemap.heights"));
+                write(server, out, "near", c[0], c[1], 2048, 4, false);
                 KingdomCore.LOGGER.info("{}PASS wrote {}", RESULT_PREFIX, out.toAbsolutePath());
             } catch (Exception ex) {
                 KingdomCore.LOGGER.error("{}FAIL", RESULT_PREFIX, ex);
@@ -100,7 +100,7 @@ public final class BiomeMap {
         int[] c = BossGates.townCenter(server);
         Thread t = new Thread(() -> {
             try {
-                write(server, out, "map", c[0], c[1], radius, step);
+                write(server, out, "map", c[0], c[1], radius, step, false);
                 server.execute(() -> server.getPlayerList().broadcastSystemMessage(
                         Component.literal("Biome map written to " + out.toAbsolutePath()), false));
             } catch (Exception ex) {
@@ -116,7 +116,7 @@ public final class BiomeMap {
     }
 
     /** Samples a square of side 2*radius around (cx, cz), one biome every {@code step} blocks. */
-    public static void write(MinecraftServer server, Path dir, String name, int cx, int cz, int radius, int step) throws IOException {
+    public static void write(MinecraftServer server, Path dir, String name, int cx, int cz, int radius, int step, boolean heights) throws IOException {
         ServerLevel level = server.overworld();
         BiomeSource source = level.getChunkSource().getGenerator().getBiomeSource();
         Climate.Sampler sampler = level.getChunkSource().randomState().sampler();
@@ -126,6 +126,10 @@ public final class BiomeMap {
         Map<Holder<Biome>, Integer> index = new ConcurrentHashMap<>();
         List<Holder<Biome>> order = java.util.Collections.synchronizedList(new ArrayList<>());
         short[] grid = new short[size * size];
+        // Optional ground height (ocean floor heightmap from the generator, no chunks made), for picking town sites.
+        short[] height = heights ? new short[size * size] : null;
+        var gen = level.getChunkSource().getGenerator();
+        var random = level.getChunkSource().randomState();
         long start = System.currentTimeMillis();
         IntStream.range(0, size).parallel().forEach(row -> {
             int z = cz - radius + row * step;
@@ -139,6 +143,8 @@ public final class BiomeMap {
                     }
                 });
                 grid[row * size + col] = (short) i;
+                if (height != null) height[row * size + col] = (short) gen.getBaseHeight(x, z,
+                        net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG, level, random);
             }
         });
 
@@ -146,6 +152,11 @@ public final class BiomeMap {
         ByteBuffer buf = ByteBuffer.allocate(grid.length * 2).order(ByteOrder.LITTLE_ENDIAN);
         for (short s : grid) buf.putShort(s);
         Files.write(dir.resolve(name + ".bin"), buf.array());
+        if (height != null) {
+            ByteBuffer hb = ByteBuffer.allocate(height.length * 2).order(ByteOrder.LITTLE_ENDIAN);
+            for (short h : height) hb.putShort(h);
+            Files.write(dir.resolve(name + ".height.bin"), hb.array());
+        }
 
         JsonObject json = new JsonObject();
         json.addProperty("name", name);
@@ -155,6 +166,7 @@ public final class BiomeMap {
         json.addProperty("radius", radius);
         json.addProperty("step", step);
         json.addProperty("size", size);
+        json.addProperty("sea_level", gen.getSeaLevel());
         JsonArray biomes = new JsonArray();
         for (Holder<Biome> b : order) {
             JsonObject o = new JsonObject();

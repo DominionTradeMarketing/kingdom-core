@@ -59,6 +59,9 @@ jobs:
           dirs=$(python3 -c "import json; print(' '.join('out/' + k for k in json.load(open('tools/worldgen/variants.json'))['variants']))")
           python3 tools/worldgen/biomemap.py render $dirs --out out/pictures
           cat out/pictures/stats.md >> "$GITHUB_STEP_SUMMARY"
+          live=$(python3 -c "import json; print(json.load(open('tools/worldgen/variants.json'))['live'])")
+          python3 tools/worldgen/townsite.py "out/$live" --out out/pictures/townsite
+          { echo; echo "### Town sites ($live)"; cat out/pictures/townsite/townsites.md; } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         if: always()

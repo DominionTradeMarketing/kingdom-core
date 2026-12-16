@@ -21,9 +21,13 @@ set_prop online-mode false
 set_prop max-tick-time -1
 set_prop view-distance 4
 
+LIVE="$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['live'])" "$VARIANTS")"
+
 run_server() { # label
   rm -rf world
-  java -Xms2G -Xmx4G -Djava.awt.headless=true -Dkingdom_core.biomemap="$OUT/$1" -Dkingdom_core.biomemap.center="$CENTER" \
+  local heights=false
+  [ "$1" = "$LIVE" ] && heights=true   # ground heights for the town site finder (live setting only)
+  java -Xms2G -Xmx4G -Djava.awt.headless=true -Dkingdom_core.biomemap="$OUT/$1" -Dkingdom_core.biomemap.center="$CENTER" -Dkingdom_core.biomemap.heights=$heights \
     @libraries/net/neoforged/neoforge/21.1.268/unix_args.txt nogui > "$OUT/$1.log" 2>&1 < /dev/null || true
   grep "KINGDOM_CORE_BIOMEMAP" "$OUT/$1.log" || true
   grep -q "KINGDOM_CORE_BIOMEMAP: PASS" "$OUT/$1.log" || { tail -80 "$OUT/$1.log"; echo "::error::Biome map failed for $1"; exit 1; }
