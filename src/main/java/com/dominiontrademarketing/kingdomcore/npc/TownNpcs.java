@@ -117,6 +117,11 @@ public final class TownNpcs {
         } else {
             d.line("§7You have no bad effects right now. Come back if you're poisoned, slowed or cursed.");
         }
+        String curse = com.dominiontrademarketing.kingdomcore.curse.Curses.curseOf(player);
+        if (!curse.isEmpty()) {
+            d.line("§4You carry the " + com.dominiontrademarketing.kingdomcore.curse.Curses.title(curse).toLowerCase() + " curse.§r I can brew the cure.");
+            d.button("Lift my curse (" + com.dominiontrademarketing.kingdomcore.curse.Curses.CURE_COST + " coins)", "kingdom town curecurse", "Ends the " + com.dominiontrademarketing.kingdomcore.curse.Curses.title(curse).toLowerCase() + " curse for good (you can catch it again)");
+        }
         if (Definitions.shops().containsKey("alchemist")) d.button("Buy potions", "kingdom shop open alchemist", "See the potion shelf");
         d.close("Goodbye");
         ClientSync.openDialog(player, d);
@@ -139,6 +144,11 @@ public final class TownNpcs {
         bad.forEach(player::removeEffect);
         player.level().playSound(null, player.blockPosition(), SoundEvents.BREWING_STAND_BREW, SoundSource.NEUTRAL, 0.8f, 1.2f);
         return Component.literal("Cleansed for " + cost + " coins. You feel better.").withStyle(ChatFormatting.GREEN);
+    }
+
+    public static Component cureCurse(ServerPlayer player) {
+        if (!NpcManager.isNear(player, NpcManager.Role.ALCHEMIST)) return tooFar(NpcManager.Role.ALCHEMIST);
+        return com.dominiontrademarketing.kingdomcore.curse.Curses.cure(player);
     }
 
     // ------------------------------------------------------------ Blacksmith

@@ -1,0 +1,336 @@
+package com.dominiontrademarketing.kingdomcore.curse;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import com.dominiontrademarketing.kingdomcore.boss.CrimsonCountess;
+import com.dominiontrademarketing.kingdomcore.boss.PaleAlpha;
+import com.dominiontrademarketing.kingdomcore.data.KingdomData;
+import com.dominiontrademarketing.kingdomcore.data.PlayerRecord;
+import com.dominiontrademarketing.kingdomcore.economy.Coins;
+import com.dominiontrademarketing.kingdomcore.enemy.VampireNoble;
+import com.dominiontrademarketing.kingdomcore.enemy.Werewolf;
+import com.dominiontrademarketing.kingdomcore.registry.ModEffects;
+import com.dominiontrademarketing.kingdomcore.registry.ModItems;
+import com.dominiontrademarketing.kingdomcore.util.Chat;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.food.FoodProperties;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+
+/**
+ * Werewolf and vampire curses (Draft numbers, tuned in play testing).
+ *
+ * <ul>
+ * <li>Caught from bites: werewolf beasts and the Pale Alpha give the werewolf curse, vampire nobles and the
+ * Crimson Countess the vampire curse. Only one curse at a time.</li>
+ * <li>Werewolf: on a full moon night you turn by force; on other nights the curse key (Y) turns you. Wolf form gives
+ * speed, leap, strength, night vision, and bare-handed hits make enemies bleed. In wolf form you can't use weapons
+ * or class skills, and you get hungry fast. Dawn turns you back.</li>
+ * <li>Vampire: melee hits heal you, night vision at night, and at night the curse key (Y) is a bat dash. Sunlight
+ * burns you unless you wear a helmet; food fills you half as much; blood vials heal you.</li>
+ * <li>Cure: the town Alchemist lifts a curse for coins.</li>
+ * </ul>
+ */
+public final class Curses {
+    public static final String WEREWOLF = "werewolf";
+    public static final String VAMPIRE = "vampire";
+
+    /** Chance a bite gives the curse (Draft). Rare bosses bite harder. */
+    public static final double CATCH_CHANCE = 0.05;
+    public static final double BOSS_CATCH_CHANCE = 0.15;
+    /** Coins for the Alchemist's cure (Draft). */
+    public static final int CURE_COST = 250;
+    private static final int DASH_COOLDOWN_TICKS = 8 * 20;
+
+    private static final Set<UUID> wolves = new HashSet<>();
+    private static final Map<UUID, Long> dashReadyAt = new HashMap<>();
+
+    private Curses() {}
+
+    private static PlayerRecord record(ServerPlayer player) {
+        return KingdomData.get(player.server).player(player.getUUID());
+    }
+
+    public static String curseOf(ServerPlayer player) {
+        return record(player).curse;
+    }
+
+    public static boolean inWolfForm(Player player) {
+        return wolves.contains(player.getUUID());
+    }
+
+    public static String title(String curse) {
+        return switch (curse) {
+            case WEREWOLF -> "Werewolf";
+            case VAMPIRE -> "Vampire";
+            default -> "None";
+        };
+    }
+
+    /** Gives (or with "" removes) a curse. */
+    public static void set(ServerPlayer player, String curse) {
+        if (!curse.isEmpty() && !curse.equals(WEREWOLF) && !curse.equals(VAMPIRE)) return;
+        if (inWolfForm(player)) turnBack(player, false);
+        PlayerRecord r = record(player);
+        r.curse = curse;
+        KingdomData.get(player.server).setDirty();
+    }
+
+    // ------------------------------------------------------------------ catching
+
+    /** After a hit lands: maybe pass on a curse. */
+    public static void onDamaged(LivingDamageEvent.Post event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || event.getNewDamage() <= 0) return;
+        if (!record(player).curse.isEmpty()) return;
+        Entity biter = event.getSource().getDirectEntity();
+        String curse = null;
+        double chance = CATCH_CHANCE;
+        if (biter instanceof Werewolf w && w.isBeast()) curse = WEREWOLF;
+        else if (biter instanceof PaleAlpha) {
+            curse = WEREWOLF;
+            chance = BOSS_CATCH_CHANCE;
+        } else if (biter instanceof VampireNoble) curse = VAMPIRE;
+        else if (biter instanceof CrimsonCountess) {
+            curse = VAMPIRE;
+            chance = BOSS_CATCH_CHANCE;
+        }
+        if (curse == null || player.getRandom().nextDouble() >= chance) return;
+        catchCurse(player, curse);
+    }
+
+    public static void catchCurse(ServerPlayer player, String curse) {
+        set(player, curse);
+        player.level().playSound(null, player.blockPosition(), SoundEvents.ZOMBIE_VILLAGER_CURE, SoundSource.PLAYERS, 0.8f, 0.6f);
+        player.sendSystemMessage(Component.literal(curse.equals(WEREWOLF)
+                ? "The bite burns... you feel the moon pulling at you. You carry the werewolf curse."
+                : "Your blood runs cold... you thirst. You carry the vampire curse.").withStyle(ChatFormatting.DARK_RED, ChatFormatting.ITALIC));
+        player.sendSystemMessage(Component.literal(curse.equals(WEREWOLF)
+                ? "Full moons turn you by force; other nights press Y to turn. No weapons or skills as a wolf. The town Alchemist can lift it."
+                : "Melee hits heal you, Y dashes at night, sunlight burns without a helmet, food fills less. The town Alchemist can lift it.")
+                .withStyle(ChatFormatting.GRAY));
+    }
+
+    // ------------------------------------------------------------------ the curse key
+
+    /** The curse key (Y): werewolf turns (or turns back), vampire dashes. Night only. */
+    public static void usePower(ServerPlayer player) {
+        String curse = record(player).curse;
+        if (curse.isEmpty()) {
+            player.displayClientMessage(Component.literal("You carry no curse.").withStyle(ChatFormatting.GRAY), true);
+            return;
+        }
+        boolean night = isNight(player.level());
+        if (curse.equals(WEREWOLF)) {
+            if (inWolfForm(player)) {
+                if (fullMoon(player.level()) && night) {
+                    player.displayClientMessage(Component.literal("The full moon won't let you go.").withStyle(ChatFormatting.RED), true);
+                } else {
+                    turnBack(player, true);
+                }
+            } else if (night) {
+                turn(player);
+            } else {
+                player.displayClientMessage(Component.literal("The wolf only wakes at night.").withStyle(ChatFormatting.GRAY), true);
+            }
+            return;
+        }
+        if (!night) {
+            player.displayClientMessage(Component.literal("Bat form only works at night.").withStyle(ChatFormatting.GRAY), true);
+            return;
+        }
+        long now = player.level().getGameTime();
+        if (now < dashReadyAt.getOrDefault(player.getUUID(), 0L)) {
+            player.displayClientMessage(Component.literal("Bat dash ready in " + (dashReadyAt.get(player.getUUID()) - now + 19) / 20 + "s").withStyle(ChatFormatting.GRAY), true);
+            return;
+        }
+        dashReadyAt.put(player.getUUID(), now + DASH_COOLDOWN_TICKS);
+        Vec3 look = player.getLookAngle();
+        player.setDeltaMovement(look.x * 1.8, Math.max(0.25, look.y * 1.2), look.z * 1.8);
+        player.hurtMarked = true;
+        player.resetFallDistance();
+        player.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 40, 0, true, false, true));
+        ServerLevel level = player.serverLevel();
+        level.playSound(null, player.blockPosition(), SoundEvents.BAT_TAKEOFF, SoundSource.PLAYERS, 1.0f, 0.8f);
+        level.sendParticles(ParticleTypes.LARGE_SMOKE, player.getX(), player.getY() + 1, player.getZ(), 20, 0.4, 0.6, 0.4, 0.02);
+    }
+
+    private static void turn(ServerPlayer player) {
+        wolves.add(player.getUUID());
+        ServerLevel level = player.serverLevel();
+        level.playSound(null, player.blockPosition(), SoundEvents.WOLF_HOWL, SoundSource.PLAYERS, 2.0f, 0.7f);
+        level.sendParticles(ParticleTypes.CLOUD, player.getX(), player.getY() + 1, player.getZ(), 25, 0.4, 0.8, 0.4, 0.02);
+        player.displayClientMessage(Component.literal("You become the wolf.").withStyle(ChatFormatting.DARK_RED), true);
+        wolfEffects(player);
+    }
+
+    private static void turnBack(ServerPlayer player, boolean announce) {
+        if (!wolves.remove(player.getUUID())) return;
+        for (var holder : java.util.List.of(MobEffects.MOVEMENT_SPEED, MobEffects.JUMP, MobEffects.DAMAGE_BOOST, MobEffects.NIGHT_VISION)) {
+            MobEffectInstance inst = player.getEffect(holder);
+            if (inst != null && inst.isAmbient()) player.removeEffect(holder);
+        }
+        if (announce) player.displayClientMessage(Component.literal("You are yourself again.").withStyle(ChatFormatting.GRAY), true);
+    }
+
+    private static void wolfEffects(ServerPlayer player) {
+        player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 60, 1, true, false, true));
+        player.addEffect(new MobEffectInstance(MobEffects.JUMP, 60, 1, true, false, true));
+        player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 60, 0, true, false, true));
+        player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 300, 0, true, false, true));
+    }
+
+    // ------------------------------------------------------------------ every second
+
+    public static void onPlayerTick(PlayerTickEvent.Post event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || player.tickCount % 20 != 0 || !player.isAlive()) return;
+        String curse = record(player).curse;
+        if (curse.isEmpty()) {
+            if (inWolfForm(player)) turnBack(player, false);
+            return;
+        }
+        boolean night = isNight(player.level());
+        if (curse.equals(WEREWOLF)) {
+            if (!night && inWolfForm(player)) {
+                turnBack(player, true);
+            } else if (night && fullMoon(player.level()) && !inWolfForm(player) && !player.isSpectator()) {
+                player.sendSystemMessage(Component.literal("The full moon rises. You can't hold the wolf back.").withStyle(ChatFormatting.DARK_RED));
+                turn(player);
+            }
+            if (inWolfForm(player)) {
+                wolfEffects(player);
+                player.causeFoodExhaustion(1.2f); // hungry fast
+            } else {
+                player.causeFoodExhaustion(0.1f);
+            }
+        } else {
+            if (night) player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 300, 0, true, false, true));
+            if (inSunlight(player) && player.getItemBySlot(EquipmentSlot.HEAD).isEmpty()
+                    && !player.hasEffect(MobEffects.FIRE_RESISTANCE) && !player.isCreative() && !player.isSpectator()) {
+                player.igniteForSeconds(3);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ fighting
+
+    /** Wolves can't fight with weapons; bare paws make enemies bleed. */
+    public static void onIncomingDamage(LivingIncomingDamageEvent event) {
+        if (!(event.getSource().getDirectEntity() instanceof ServerPlayer attacker) || !inWolfForm(attacker)) return;
+        if (!attacker.getMainHandItem().isEmpty()) {
+            event.setCanceled(true);
+            attacker.displayClientMessage(Component.literal("Wolves can't hold weapons. Fight with your claws.").withStyle(ChatFormatting.RED), true);
+            return;
+        }
+        event.setAmount(event.getAmount() + 3.0f);
+        event.getEntity().addEffect(new MobEffectInstance(ModEffects.BLEEDING, 80, 0), attacker);
+    }
+
+    /** Vampires heal a fifth of the melee damage they deal. */
+    public static void onDamageDealt(LivingDamageEvent.Post event) {
+        if (!(event.getSource().getDirectEntity() instanceof ServerPlayer attacker) || event.getNewDamage() <= 0) return;
+        if (!VAMPIRE.equals(record(attacker).curse) || event.getEntity() == attacker) return;
+        attacker.heal(event.getNewDamage() * 0.2f);
+        attacker.serverLevel().sendParticles(VampireNoble.BLOOD, event.getEntity().getX(), event.getEntity().getY() + 1,
+                event.getEntity().getZ(), 6, 0.3, 0.4, 0.3, 0);
+    }
+
+    // ------------------------------------------------------------------ food and blood
+
+    /** Vampires get half the hunger back from food. */
+    public static void onFinishEating(LivingEntityUseItemEvent.Finish event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || !VAMPIRE.equals(record(player).curse)) return;
+        FoodProperties food = event.getItem().getFoodProperties(player);
+        if (food == null) return;
+        var data = player.getFoodData();
+        data.setFoodLevel(Math.max(0, data.getFoodLevel() - food.nutrition() / 2));
+        data.setSaturation(Math.max(0, data.getSaturationLevel() - food.saturation() / 2));
+    }
+
+    /** Vampires drink blood vials: heals 6 and fills 6 hunger. */
+    public static void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        ItemStack stack = event.getItemStack();
+        if (stack.getItem() != ModItems.drop("blood_vial") || !VAMPIRE.equals(record(player).curse)) return;
+        stack.consume(1, player);
+        player.heal(6.0f);
+        player.getFoodData().eat(6, 0.6f);
+        player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.GENERIC_DRINK, SoundSource.PLAYERS, 1.0f, 0.8f);
+        event.setCanceled(true);
+        event.setCancellationResult(InteractionResult.SUCCESS);
+    }
+
+    // ------------------------------------------------------------------ cure
+
+    /** The town Alchemist lifts a curse for coins. Call only when the player is next to the Alchemist. */
+    public static Component cure(ServerPlayer player) {
+        String curse = record(player).curse;
+        if (curse.isEmpty()) return Chat.info("You carry no curse.");
+        if (!Coins.spend(player, CURE_COST)) return Chat.error("Lifting a curse costs " + CURE_COST + " coins.");
+        set(player, "");
+        player.level().playSound(null, player.blockPosition(), SoundEvents.ZOMBIE_VILLAGER_CONVERTED, SoundSource.PLAYERS, 1.0f, 1.2f);
+        player.serverLevel().sendParticles(ParticleTypes.HAPPY_VILLAGER, player.getX(), player.getY() + 1, player.getZ(), 20, 0.4, 0.6, 0.4, 0);
+        return Component.literal("The " + title(curse).toLowerCase() + " curse is lifted (" + CURE_COST + " coins).").withStyle(ChatFormatting.GREEN);
+    }
+
+    public static Component status(ServerPlayer player) {
+        String curse = record(player).curse;
+        if (curse.isEmpty()) return Chat.info("You carry no curse.");
+        return Component.literal("Curse: " + title(curse) + (inWolfForm(player) ? " (wolf form)" : "")
+                + ". Press Y at night to use it. The town Alchemist can lift it for " + CURE_COST + " coins.").withStyle(ChatFormatting.DARK_RED);
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    static boolean isNight(Level level) {
+        if (!level.dimensionType().hasSkyLight() || level.dimensionType().hasFixedTime()) return false;
+        long t = level.getDayTime() % 24_000L; // from the clock, so it's right the moment the time changes
+        return t >= 13_000L && t < 23_000L;
+    }
+
+    static boolean fullMoon(Level level) {
+        return level.getMoonPhase() == 0;
+    }
+
+    private static boolean inSunlight(ServerPlayer player) {
+        Level level = player.level();
+        if (isNight(level) || level.isRaining() || !level.dimensionType().hasSkyLight() || level.dimensionType().hasFixedTime()) return false;
+        if (player.isInWaterOrRain() || player.isInPowderSnow) return false;
+        BlockPos head = BlockPos.containing(player.getX(), player.getEyeY(), player.getZ());
+        return level.canSeeSky(head);
+    }
+
+    public static void forget(UUID player) {
+        wolves.remove(player);
+        dashReadyAt.remove(player);
+    }
+
+    /** Clears wolf forms (server stop). */
+    public static void reset() {
+        wolves.clear();
+        dashReadyAt.clear();
+    }
+}

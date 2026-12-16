@@ -42,6 +42,8 @@ public final class PlayerRecord {
     public boolean guideSeen = false;
     /** True once the town's map waypoints were sent to this player. */
     public boolean mapShared = false;
+    /** "", "werewolf" or "vampire" (curse/Curses). */
+    public String curse = "";
     /** Where to send the player back to after a dungeon. Kept until they are home, so a disconnect or restart still returns them. */
     @Nullable
     public ReturnPoint returnPoint;
@@ -112,6 +114,7 @@ public final class PlayerRecord {
         if (returnPoint != null) t.put("return", returnPoint.save());
         t.putBoolean("guideSeen", guideSeen);
         t.putBoolean("mapShared", mapShared);
+        t.putString("curse", curse);
         CompoundTag ready = new CompoundTag();
         questReadyAt.forEach(ready::putLong);
         t.put("questReadyAt", ready);
@@ -145,6 +148,7 @@ public final class PlayerRecord {
         if (t.contains("return", Tag.TAG_COMPOUND)) r.returnPoint = ReturnPoint.load(t.getCompound("return"));
         r.guideSeen = t.getBoolean("guideSeen");
         r.mapShared = t.getBoolean("mapShared");
+        r.curse = t.getString("curse");
         CompoundTag ready = t.getCompound("questReadyAt");
         for (String id : ready.getAllKeys()) r.questReadyAt.put(id, ready.getLong(id));
         return r;

@@ -112,7 +112,15 @@ public class KingdomCore {
         bus.addListener(Grove::onBreak);
         bus.addListener(SecretItems::onIncomingDamage);
         bus.addListener(SecretItems::onPlayerTick);
+        // Werewolf and vampire curses.
+        bus.addListener(com.dominiontrademarketing.kingdomcore.curse.Curses::onDamaged);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.curse.Curses::onDamageDealt);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.curse.Curses::onIncomingDamage);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.curse.Curses::onPlayerTick);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.curse.Curses::onFinishEating);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.curse.Curses::onRightClickItem);
         bus.addListener(RareBossCommands::register);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.curse.CurseCommands::register);
         bus.addListener(Land::onPlace);
         bus.addListener(Land::onTrample);
         bus.addListener(Land::onRightClickBlock);
@@ -176,6 +184,7 @@ public class KingdomCore {
             Blueprints.forget(player.getUUID());
             EnemySpawns.forget(player.getUUID());
             SecretItems.forget(player.getUUID());
+            com.dominiontrademarketing.kingdomcore.curse.Curses.forget(player.getUUID());
         }
     }
 
@@ -190,6 +199,7 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.kingdom.Raids.reset();
         PartyManager.reset();
         Abilities.reset();
+        com.dominiontrademarketing.kingdomcore.curse.Curses.reset();
         Abilities.Timers.reset();
         TempBlocks.reset();
         EnemySpawns.reset();

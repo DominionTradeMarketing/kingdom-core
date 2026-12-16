@@ -167,6 +167,10 @@ public final class Skills {
     /** Called when the player presses key slot {@code slot} (0 to 3). */
     public static void useSlot(ServerPlayer player, int slot) {
         if (player.isSpectator() || !player.isAlive() || slot < 0 || slot >= SkillTree.SLOTS) return;
+        if (com.dominiontrademarketing.kingdomcore.curse.Curses.inWolfForm(player)) {
+            player.displayClientMessage(Component.literal("Wolves can't use class skills").withStyle(ChatFormatting.RED), true);
+            return;
+        }
         ClassDefinition def = classOf(player);
         if (def == null) {
             player.displayClientMessage(Component.literal("Pick a class at the Class Master").withStyle(ChatFormatting.YELLOW), true);
