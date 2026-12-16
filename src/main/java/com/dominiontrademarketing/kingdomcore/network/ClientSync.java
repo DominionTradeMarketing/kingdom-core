@@ -98,6 +98,7 @@ public final class ClientSync {
         d.line("");
         d.line("The box on the right always shows your §enext step§r, with an arrow pointing the way.");
         d.line("Press §eK§r for skills, §eJ§r for your quest log, §eN§r for the bestiary, §eO§r for your party, §eM§r for the map and §eH§r for this guide.");
+        d.line("§eAlt+M§r (or the §eFast Travel§r button on the map) takes you back to town, to your kingdom, or to any boss gate you have walked to.");
         d.close("Let's go");
         openDialog(player, d);
     }

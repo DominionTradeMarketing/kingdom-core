@@ -415,7 +415,7 @@ public final class ClanNpcs {
     }
 
     /** A spot 12 blocks from a gate toward town, on the ground, so travelling doesn't walk you into the fight. */
-    static BlockPos besideGate(MinecraftServer server, ServerLevel level, BlockPos gate) {
+    public static BlockPos besideGate(MinecraftServer server, ServerLevel level, BlockPos gate) {
         int[] town = BossGates.townCenter(server);
         double dx = town[0] - gate.getX(), dz = town[1] - gate.getZ();
         double len = Math.max(1, Math.sqrt(dx * dx + dz * dz));
