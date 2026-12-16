@@ -13,6 +13,8 @@ import com.dominiontrademarketing.kingdomcore.enemy.KingdomSlime;
 import com.dominiontrademarketing.kingdomcore.enemy.MossbackTroll;
 import com.dominiontrademarketing.kingdomcore.enemy.VampireNoble;
 import com.dominiontrademarketing.kingdomcore.enemy.Werewolf;
+import com.dominiontrademarketing.kingdomcore.enemy.Wilds;
+import com.dominiontrademarketing.kingdomcore.enemy.Trolls;
 
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.EntityType;
@@ -56,10 +58,42 @@ public final class ModEnemies {
     public static final DeferredHolder<EntityType<?>, EntityType<Werewolf>> WEREWOLF =
             monster("werewolf", Werewolf::new, 0.6f, 1.95f);
 
+    // Batch 2 (round 2 art)
+    public static final DeferredHolder<EntityType<?>, EntityType<Wilds.RoadBandit>> ROAD_BANDIT =
+            monster("road_bandit", Wilds.RoadBandit::new, 0.6f, 1.95f);
+    public static final DeferredHolder<EntityType<?>, EntityType<Wilds.TunnelGoblin>> TUNNEL_GOBLIN =
+            monster("tunnel_goblin", Wilds.TunnelGoblin::new, 0.6f, 1.95f);
+    public static final DeferredHolder<EntityType<?>, EntityType<Wilds.CarrionGhoul>> CARRION_GHOUL =
+            monster("carrion_ghoul", Wilds.CarrionGhoul::new, 0.6f, 1.95f);
+    public static final DeferredHolder<EntityType<?>, EntityType<Wilds.BogCrone>> BOG_CRONE =
+            monster("bog_crone", Wilds.BogCrone::new, 0.6f, 1.95f);
+    public static final DeferredHolder<EntityType<?>, EntityType<Wilds.GraveKnight>> GRAVE_KNIGHT =
+            monster("grave_knight", Wilds.GraveKnight::new, 0.6f, 1.99f);
+    public static final DeferredHolder<EntityType<?>, EntityType<Wilds.BoneCaller>> BONE_CALLER =
+            monster("bone_caller", Wilds.BoneCaller::new, 0.6f, 1.95f);
+    public static final DeferredHolder<EntityType<?>, EntityType<Wilds.SunCursed>> SUN_CURSED =
+            monster("sun_cursed", Wilds.SunCursed::new, 0.6f, 1.95f);
+    public static final DeferredHolder<EntityType<?>, EntityType<Wilds.WailingBanshee>> WAILING_BANSHEE =
+            monster("wailing_banshee", Wilds.WailingBanshee::new, 0.6f, 1.95f);
+    public static final DeferredHolder<EntityType<?>, EntityType<Wilds.BlizzardWraith>> BLIZZARD_WRAITH =
+            monster("blizzard_wraith", Wilds.BlizzardWraith::new, 0.6f, 1.95f);
+    public static final DeferredHolder<EntityType<?>, EntityType<KingdomSlime.Sand>> SAND_SLIME =
+            slime("sand_slime", KingdomSlime.Sand::new);
+    public static final DeferredHolder<EntityType<?>, EntityType<Trolls.HillTroll>> HILL_TROLL =
+            monster("hill_troll", Trolls.HillTroll::new, 1.6f, 2.6f);
+    public static final DeferredHolder<EntityType<?>, EntityType<Trolls.FrostTroll>> FROST_TROLL =
+            monster("frost_troll", Trolls.FrostTroll::new, 1.7f, 2.9f);
+    /** The hill troll's thrown rock. */
+    public static final DeferredHolder<EntityType<?>, EntityType<Trolls.Boulder>> BOULDER =
+            TYPES.register("boulder", () -> EntityType.Builder.<Trolls.Boulder>of(Trolls.Boulder::new, MobCategory.MISC)
+                    .sized(0.5f, 0.5f).clientTrackingRange(4).updateInterval(10).build("boulder"));
+
     /** Every enemy type, for spawn eggs and the boot check. */
     public static List<Supplier<? extends EntityType<? extends Mob>>> all() {
         return List.of(GREENWOOD_ARCHER, GREENWOOD_WARDEN, MOSSBACK_TROLL, BOG_SLIME, GLOOM_SLIME, SHALE_SLIME,
-                DUSKBLADE, VAMPIRE_NOBLE, BLOODTHRALL, WEREWOLF);
+                DUSKBLADE, VAMPIRE_NOBLE, BLOODTHRALL, WEREWOLF,
+                ROAD_BANDIT, TUNNEL_GOBLIN, CARRION_GHOUL, BOG_CRONE, GRAVE_KNIGHT, BONE_CALLER, SUN_CURSED,
+                WAILING_BANSHEE, BLIZZARD_WRAITH, SAND_SLIME, HILL_TROLL, FROST_TROLL);
     }
 
     private ModEnemies() {}
@@ -97,5 +131,17 @@ public final class ModEnemies {
         event.put(VAMPIRE_NOBLE.get(), VampireNoble.createAttributes().build());
         event.put(BLOODTHRALL.get(), Bloodthrall.createAttributes().build());
         event.put(WEREWOLF.get(), Werewolf.createAttributes().build());
+        event.put(ROAD_BANDIT.get(), Wilds.RoadBandit.createAttributes().build());
+        event.put(TUNNEL_GOBLIN.get(), Wilds.TunnelGoblin.createAttributes().build());
+        event.put(CARRION_GHOUL.get(), Wilds.CarrionGhoul.createAttributes().build());
+        event.put(BOG_CRONE.get(), Wilds.BogCrone.createAttributes().build());
+        event.put(GRAVE_KNIGHT.get(), Wilds.GraveKnight.createAttributes().build());
+        event.put(BONE_CALLER.get(), Wilds.BoneCaller.createAttributes().build());
+        event.put(SUN_CURSED.get(), Wilds.SunCursed.createAttributes().build());
+        event.put(WAILING_BANSHEE.get(), Wilds.WailingBanshee.createAttributes().build());
+        event.put(BLIZZARD_WRAITH.get(), Wilds.BlizzardWraith.createAttributes().build());
+        event.put(SAND_SLIME.get(), Monster.createMonsterAttributes().build());
+        event.put(HILL_TROLL.get(), Trolls.HillTroll.createAttributes().build());
+        event.put(FROST_TROLL.get(), Trolls.FrostTroll.createAttributes().build());
     }
 }

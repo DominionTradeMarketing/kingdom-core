@@ -38,6 +38,20 @@ public final class EnemyRenderers {
         event.registerEntityRenderer(ModEnemies.SHALE_SLIME.get(), KingdomSlimeRenderer::new);
         event.registerEntityRenderer(ModEnemies.MOSSBACK_TROLL.get(), TrollRenderer::new);
         event.registerEntityRenderer(ModEnemies.WEREWOLF.get(), WerewolfRenderer::new);
+        // Batch 2
+        event.registerEntityRenderer(ModEnemies.ROAD_BANDIT.get(), SkinnedHumanoidRenderer::new);
+        event.registerEntityRenderer(ModEnemies.TUNNEL_GOBLIN.get(), SkinnedHumanoidRenderer::new);
+        event.registerEntityRenderer(ModEnemies.CARRION_GHOUL.get(), SkinnedHumanoidRenderer::new);
+        event.registerEntityRenderer(ModEnemies.BOG_CRONE.get(), SkinnedHumanoidRenderer::new);
+        event.registerEntityRenderer(ModEnemies.GRAVE_KNIGHT.get(), SkinnedHumanoidRenderer::new);
+        event.registerEntityRenderer(ModEnemies.BONE_CALLER.get(), SkinnedHumanoidRenderer::new);
+        event.registerEntityRenderer(ModEnemies.SUN_CURSED.get(), SkinnedHumanoidRenderer::new);
+        event.registerEntityRenderer(ModEnemies.WAILING_BANSHEE.get(), SkinnedHumanoidRenderer::new);
+        event.registerEntityRenderer(ModEnemies.BLIZZARD_WRAITH.get(), SkinnedHumanoidRenderer::new);
+        event.registerEntityRenderer(ModEnemies.SAND_SLIME.get(), KingdomSlimeRenderer::new);
+        event.registerEntityRenderer(ModEnemies.HILL_TROLL.get(), c -> scaledGeo(c, "hill_troll", 1.1f, 1.0f));
+        event.registerEntityRenderer(ModEnemies.FROST_TROLL.get(), c -> scaledGeo(c, "frost_troll", 1.2f, 1.1f));
+        event.registerEntityRenderer(ModEnemies.BOULDER.get(), c -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(c, 2.0f, false));
         // Rare bosses
         event.registerEntityRenderer(ModBosses.GRIMTOOTH.get(), c -> scaledGeo(c, "grimtooth", 1.5f, 1.6f));
         event.registerEntityRenderer(ModBosses.PALE_ALPHA.get(), c -> scaledGeo(c, "pale_alpha", 1.35f, 1.0f));

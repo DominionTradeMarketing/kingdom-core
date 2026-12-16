@@ -62,6 +62,18 @@ public final class EnemySpawns {
         slime(event, ModEnemies.BOG_SLIME.get(), 1, ANYWHERE, false);
         slime(event, ModEnemies.SHALE_SLIME.get(), 2, ANYWHERE, false);
         slime(event, ModEnemies.GLOOM_SLIME.get(), 2, CAVES, true);
+        monster(event, ModEnemies.ROAD_BANDIT.get(), 1, SURFACE, false);
+        monster(event, ModEnemies.TUNNEL_GOBLIN.get(), 1, CAVES, true);
+        monster(event, ModEnemies.CARRION_GHOUL.get(), 2, SURFACE, true);
+        monster(event, ModEnemies.BOG_CRONE.get(), 2, SURFACE, false);
+        monster(event, ModEnemies.SUN_CURSED.get(), 2, SURFACE, false);
+        monster(event, ModEnemies.HILL_TROLL.get(), 2, SURFACE, false);
+        monster(event, ModEnemies.GRAVE_KNIGHT.get(), 3, SURFACE, true);
+        monster(event, ModEnemies.WAILING_BANSHEE.get(), 3, SURFACE, true);
+        monster(event, ModEnemies.BLIZZARD_WRAITH.get(), 3, SURFACE, false);
+        monster(event, ModEnemies.BONE_CALLER.get(), 4, SURFACE, true);
+        monster(event, ModEnemies.FROST_TROLL.get(), 4, SURFACE, false);
+        slime(event, ModEnemies.SAND_SLIME.get(), 1, SURFACE, false);
     }
 
     /** Monsters: vanilla monster rules (dark enough) when {@code needsDark}, otherwise any light, plus the ring. */

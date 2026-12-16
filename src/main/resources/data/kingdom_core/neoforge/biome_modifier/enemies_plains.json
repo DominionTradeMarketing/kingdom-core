@@ -1,0 +1,31 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": {
+    "type": "neoforge:or",
+    "values": [
+      "#c:is_plains",
+      "#c:is_savanna",
+      "#minecraft:is_hill"
+    ]
+  },
+  "spawners": [
+    {
+      "type": "kingdom_core:road_bandit",
+      "weight": 20,
+      "minCount": 1,
+      "maxCount": 3
+    },
+    {
+      "type": "kingdom_core:carrion_ghoul",
+      "weight": 15,
+      "minCount": 2,
+      "maxCount": 3
+    },
+    {
+      "type": "kingdom_core:hill_troll",
+      "weight": 6,
+      "minCount": 1,
+      "maxCount": 1
+    }
+  ]
+}
