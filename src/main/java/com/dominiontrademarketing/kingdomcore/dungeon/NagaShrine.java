@@ -64,6 +64,7 @@ final class NagaShrine {
         b.yard();
         b.venomPools();
         b.candles();
+        b.hedgeRing();
         b.serpent();
         b.head();
         b.gateStone();
@@ -145,12 +146,28 @@ final class NagaShrine {
 
     /** Green candles on little mossy posts at the four diagonals. */
     private void candles() {
-        BlockState post = Blocks.MOSSY_STONE_BRICK_WALL.defaultBlockState();
+        BlockState post = ArenaTheme.tf("nagastone_pillar", Blocks.MOSSY_STONE_BRICK_WALL);
         BlockState candle = Blocks.GREEN_CANDLE.defaultBlockState().setValue(CandleBlock.CANDLES, 4).setValue(CandleBlock.LIT, true);
         for (int sf = -1; sf <= 1; sf += 2) {
             for (int ss = -1; ss <= 1; ss += 2) {
                 set(sf * 5, 1, ss * 5, post);
                 set(sf * 5, 2, ss * 5, candle);
+            }
+        }
+    }
+
+    /**
+     * A low hedge round the yard's rim like the Twilight Forest's Naga courtyard walls, open toward town.
+     * The serpent's body passes through it.
+     */
+    private void hedgeRing() {
+        BlockState hedge = ArenaTheme.tf("hedge", Blocks.OAK_LEAVES);
+        for (int f = -RADIUS; f <= RADIUS; f++) {
+            for (int s = -RADIUS; s <= RADIUS; s++) {
+                double d = Math.sqrt(f * f + s * s);
+                if (d < RADIUS - 0.5 || d > RADIUS + 0.5) continue;
+                if (f > 6 && Math.abs(s) <= 5) continue; // the way in
+                if (get(f, 1, s).isAir()) set(f, 1, s, hedge);
             }
         }
     }
