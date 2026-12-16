@@ -47,6 +47,8 @@ import net.neoforged.neoforge.event.server.ServerStartedEvent;
 public final class BiomeMap {
     public static final String RESULT_PREFIX = "KINGDOM_CORE_BIOMEMAP: ";
     private static volatile boolean running;
+    /** Ground heights are sampled on every 3rd biome cell in each direction (48 blocks on the wide map). */
+    private static final int HEIGHT_EVERY = 3;
 
     private BiomeMap() {}
 
@@ -127,7 +129,9 @@ public final class BiomeMap {
         List<Holder<Biome>> order = java.util.Collections.synchronizedList(new ArrayList<>());
         short[] grid = new short[size * size];
         // Optional ground height (ocean floor heightmap from the generator, no chunks made), for picking town sites.
-        short[] height = heights ? new short[size * size] : null;
+        // It is slow (a whole noise column per sample), so it is sampled every HEIGHT_EVERY cells only.
+        int hsize = size / HEIGHT_EVERY;
+        short[] height = heights ? new short[hsize * hsize] : null;
         var gen = level.getChunkSource().getGenerator();
         var random = level.getChunkSource().randomState();
         long start = System.currentTimeMillis();
@@ -143,8 +147,9 @@ public final class BiomeMap {
                     }
                 });
                 grid[row * size + col] = (short) i;
-                if (height != null) height[row * size + col] = (short) gen.getBaseHeight(x, z,
-                        net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG, level, random);
+                if (height != null && row % HEIGHT_EVERY == 0 && col % HEIGHT_EVERY == 0 && row / HEIGHT_EVERY < hsize && col / HEIGHT_EVERY < hsize)
+                    height[(row / HEIGHT_EVERY) * hsize + col / HEIGHT_EVERY] = (short) gen.getBaseHeight(x, z,
+                            net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG, level, random);
             }
         });
 
@@ -167,6 +172,10 @@ public final class BiomeMap {
         json.addProperty("step", step);
         json.addProperty("size", size);
         json.addProperty("sea_level", gen.getSeaLevel());
+        if (height != null) {
+            json.addProperty("height_every", HEIGHT_EVERY);
+            json.addProperty("height_size", hsize);
+        }
         JsonArray biomes = new JsonArray();
         for (Holder<Biome> b : order) {
             JsonObject o = new JsonObject();

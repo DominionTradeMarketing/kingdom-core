@@ -39,7 +39,13 @@ def main():
 
     meta, grid = biomemap.load(a.dir, "wide")
     n, step = meta["size"], meta["step"]
-    height = np.fromfile(os.path.join(a.dir, "wide.height.bin"), dtype="<i2").reshape(n, n)
+    hs, he = meta["height_size"], meta["height_every"]
+    coarse = np.fromfile(os.path.join(a.dir, "wide.height.bin"), dtype="<i2").reshape(hs, hs)
+    height = np.zeros((n, n), dtype=np.int16)
+    fine = np.repeat(np.repeat(coarse, he, axis=0), he, axis=1)
+    height[:fine.shape[0], :fine.shape[1]] = fine
+    height[fine.shape[0]:, :] = height[fine.shape[0] - 1:fine.shape[0], :]
+    height[:, fine.shape[1]:] = height[:, fine.shape[1] - 1:fine.shape[1]]
     sea = meta.get("sea_level", 63)
     biomes = meta["biomes"]
     fam = np.array([b["family"] for b in biomes])[grid]
