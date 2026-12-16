@@ -1,0 +1,20 @@
+{
+  "_comment": "Bestiary entry. Text is Draft. dungeon links to kingdom_dungeons; king_bounty is the King's one-time reward.",
+  "name": "Minoshroom",
+  "entity": "twilightforest:minoshroom",
+  "icon": "twilightforest:minoshroom_trophy",
+  "order": 3,
+  "dungeon": "minoshroom",
+  "where": "Not open yet.",
+  "description": "A mushroom-crowned bull that guards the heart of a twisting labyrinth. It swings a heavy axe and charges anything that moves.",
+  "tips": [
+    "Dodge the charge, then punish it while it recovers.",
+    "Keep your armor repaired: its axe hits hard."
+  ],
+  "drops": [
+    "Minotaur axe",
+    "Meef stroganoff",
+    "Minoshroom trophy"
+  ],
+  "king_bounty": 75
+}

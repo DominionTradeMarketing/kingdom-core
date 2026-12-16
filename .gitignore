@@ -39,3 +39,4 @@ run-smoke/
 **/src/generated/**/.cache/
 repo/
 !**/src/**/repo/
+dist/
