@@ -36,6 +36,12 @@ W = np.zeros((SIZE, HEIGHT, SIZE), dtype=np.uint16)
 # what each column is used for, so buildings don't land on roads etc.
 USED = np.zeros((SIZE, SIZE), dtype=bool)
 NPCS = {}
+# mobs the mod spawns after placing the town: villagers, golems, cats, animals
+MOBS = []
+
+
+def mob(kind, x, y, z, **extra):
+    MOBS.append(dict({"type": "minecraft:" + kind, "pos": [int(x), int(y), int(z)]}, **extra))
 
 
 def bid(state):
@@ -591,7 +597,38 @@ def cottage(x0, z0, w, d, front, storeys=1, roof=None, plaster=None):
         put(cx, y, cz, "cobblestone" if rng.random() < .7 else "stone_bricks")
     put(cx, top + max(w, d) // 2 + 2, cz, "campfire[lit=true,signal_fire=false]")
     interior(x0, z0, x1, z1, y0, "house")
+    beds(x0, z0, x1, z1, y0, front, 2 if (w >= 9 or storeys > 1) else 1)
     mark(x0, z0, x1, z1, 2)
+
+
+BED_COLORS = ("red", "brown", "gray", "black", "white", "light_gray")
+
+
+def beds(x0, z0, x1, z1, y, front, n):
+    """Beds against the back wall, so villagers can settle here."""
+    back = OPP[front]
+    bx, bz = DXZ[back]
+    cx, cz = (x0 + x1) // 2, (z0 + z1) // 2
+    offs = (-2, 2) if n == 2 else (-2,)
+    placed = 0
+    for o in offs:
+        if back in ("north", "south"):
+            hx = cx + o
+            hz = z0 + 1 if back == "north" else z1 - 1
+        else:
+            hz = cz + o
+            hx = x0 + 1 if back == "west" else x1 - 1
+        fx, fz = hx - bx, hz - bz
+        if get(hx, y, hz) != "minecraft:air" or get(fx, y, fz) != "minecraft:air":
+            continue
+        color = rng.choice(BED_COLORS)
+        put(hx, y, hz, f"{color}_bed[part=head,facing={back},occupied=false]")
+        put(fx, y, fz, f"{color}_bed[part=foot,facing={back},occupied=false]")
+        placed += 1
+        mob("villager", fx - bx * 1, y, fz - bz * 1)
+    # a light under the ceiling so nothing spawns inside
+    put(cx, y + 2, cz, "lantern[hanging=true]") if get(cx, y + 3, cz) != "minecraft:air" else None
+    return placed
 
 
 def tavern(x0, z0):
@@ -715,8 +752,15 @@ def alchemist_tower(cx, cz):
     NPCS["alchemist"] = [cx + 1, y0, cz]
     # herb garden with greenhouse
     gx0, gz0 = cx + 8, cz - 9
+    gy = surface(gx0 + 7, gz0 + 9)
     for x in range(gx0, gx0 + 14):
         for z in range(gz0, gz0 + 18):
+            for yy in range(gy + 1, gy + 4):
+                put(x, yy, z, "air")
+            for yy in range(GROUND - 2, gy):
+                put(x, yy, z, "dirt")
+            put(x, gy, z, "grass_block")
+            HMAP[x, z] = gy
             if x in (gx0, gx0 + 13) or z in (gz0, gz0 + 17):
                 if not (x == gx0 and abs(z - cz) <= 1):
                     put(x, surface(x, z) + 1, z, "spruce_fence")
@@ -872,8 +916,10 @@ def stall(x, z, c1, c2):
     for dx in range(-1, 5):
         for dz in range(-1, 5):
             put(x + dx, y + 2, z + dz, f"{c1 if (dx + 1) % 2 == 0 else c2}_wool")
-    put(x + 1, y, z, "barrel[facing=up]")
+    put(x + 1, y, z, rng.choice(["barrel[facing=up]", "composter", "cartography_table", "loom[facing=south]",
+                                  "stonecutter[facing=south]", "fletching_table", "smoker[facing=south]", "cauldron"]))
     put(x + 2, y, z, "spruce_slab[type=top]")
+    mob("villager", x + 1, y, z + 1)
     put(x + 1, y, z + 3, mix(("composter", 1), ("hay_block", 1), ("melon", 1), ("pumpkin", 1)))
     put(x + 2, y, z + 3, "spruce_slab[type=top]")
     put(x + 2, y + 1, z + 3, mix(("cake", 1), ("flower_pot", 1), ("candle[lit=true]", 1), ("air", 1)))
@@ -934,6 +980,12 @@ def market():
         put(x, y + 4, z + 1, "blue_wall_banner[facing=south]")
         put(x, y + 4, z - 1, "yellow_wall_banner[facing=north]")
     NPCS["market_trader"] = [cx + 8, GROUND + 1, cz]
+    # village bell: the townsfolk gather here during the day
+    put(cx, GROUND + 1, cz + 9, "polished_andesite")
+    put(cx, GROUND + 2, cz + 9, "bell[attachment=floor,facing=north]")
+    mob("iron_golem", cx - 9, GROUND + 1, cz + 9, name="Town Guard")
+    for i in range(3):
+        mob("cat", cx + rng.randint(-12, 12), GROUND + 1, cz + rng.randint(-12, 12))
 
 
 # ---------------------------------------------------------------- town wall
@@ -1021,10 +1073,10 @@ def wall_tower(cx, cz):
             put(x, y, z, "dark_oak_log[axis=y]")
     pyramid_roof(x0 + 1, z0 + 1, x1 - 1, z1 - 1, y0 + h + 3, "deepslate_tile", 1, "lightning_rod")
     # ladder up
-    for y in range(y0, y0 + h - 1):
-        put(x0 + 1, y, cz, "ladder[facing=east]")
+    for y in range(y0, y0 + h):
+        put(x0 + 1, y, cz + 1, "ladder[facing=east]")
         if y in (y0 + 5, y0 + WALL_H):
-            put(x0 + 1, y, cz, "ladder[facing=east]")
+            put(x0 + 1, y, cz + 1, "ladder[facing=east]")
 
 
 def gatehouse():
@@ -1110,6 +1162,8 @@ def gatehouse():
         put(x, GROUND + 1, SIZE - 1, "dark_oak_fence")
         put(x, GROUND + 2, SIZE - 1, "torch")
     NPCS["gate_guard"] = [GATE_X + 5, GROUND + 1, zc - 9]
+    mob("iron_golem", GATE_X - 6, GROUND + 1, zc - 9, name="Gate Guard")
+    mob("iron_golem", GATE_X + 7, GROUND + 1, zc - 9, name="Gate Guard")
 
 
 # ---------------------------------------------------------------- castle
@@ -1228,6 +1282,10 @@ def castle():
         for z in range(kz0 + 3, kz1 - 2, 6):
             put(x, y0 + 7, z, "lantern[hanging=true]")
     NPCS["king"] = [150, y0, kz0 + 5]
+    mob("iron_golem", 140, y0, z1 - 8, name="Castle Guard")
+    mob("iron_golem", 160, y0, z1 - 8, name="Castle Guard")
+    for i in range(3):
+        mob("horse", x1 - 10, y0, z0 + 18 + i * 5)
     # great hall along the west curtain wall
     hx0, hz0, hx1, hz1 = x0 + 7, z0 + 14, x0 + 20, z1 - 9
     stone_box(hx0, y0, hz0, hx1, y0 + 7, hz1)
@@ -1305,11 +1363,17 @@ def castle_stairs():
 def farm(x0, z0, w, d):
     if not free(x0, z0, x0 + w - 1, z0 + d - 1, 1):
         return False
+    y = surface(x0, z0)   # flat, so the water channel can't spill over the crops
     for x in range(x0, x0 + w):
         for z in range(z0, z0 + d):
-            y = surface(x, z)
+            for yy in range(surface(x, z) + 1, y + 4):
+                put(x, yy, z, "air")
+            for yy in range(GROUND - 2, y):
+                put(x, yy, z, "dirt")
+            HMAP[x, z] = y
             edge = x in (x0, x0 + w - 1) or z in (z0, z0 + d - 1)
             if edge:
+                put(x, y, z, "grass_block")
                 put(x, y + 1, z, "oak_fence")
             elif (x - x0) == w // 2:
                 put(x, y, z, "water")
@@ -1319,6 +1383,60 @@ def farm(x0, z0, w, d):
     put(x0 + w // 2, surface(x0, z0) + 1, z0 + d - 1, "oak_fence_gate[facing=south]")
     mark(x0, z0, x0 + w - 1, z0 + d - 1, 1)
     return True
+
+
+def pen(x0, z0, w, d, animal, n):
+    """Fenced grass pen with a trough and some animals."""
+    if not free(x0, z0, x0 + w - 1, z0 + d - 1, 1):
+        return False
+    for x in range(x0, x0 + w):
+        for z in range(z0, z0 + d):
+            y = surface(x, z)
+            if x in (x0, x0 + w - 1) or z in (z0, z0 + d - 1):
+                put(x, y + 1, z, "oak_fence")
+    y = surface(x0, z0)
+    put(x0 + w // 2, y + 1, z0 + d - 1, "oak_fence_gate[facing=south]")
+    put(x0 + 1, y + 1, z0 + 1, "hay_block")
+    put(x0 + 2, y + 1, z0 + 1, "water_cauldron[level=3]")
+    put(x0 + w - 2, y + 1, z0 + 1, "oak_fence")
+    put(x0 + w - 2, y + 2, z0 + 1, "lantern")
+    for i in range(n):
+        mob(animal, x0 + 2 + (i * 2) % (w - 4), y + 1, z0 + 3 + (i // max(1, (w - 4) // 2)) % (d - 4))
+    mark(x0, z0, x0 + w - 1, z0 + d - 1, 1)
+    return True
+
+
+def pens():
+    spots = [(250, 236, "sheep"), (30, 254, "cow"), (240, 270, "pig"), (110, 236, "chicken"),
+             (270, 120, "sheep"), (30, 160, "chicken"), (200, 240, "cow")]
+    for x, z, animal in spots:
+        for _ in range(40):
+            tx, tz = x + rng.randint(-14, 14), z + rng.randint(-14, 14)
+            if pen(tx, tz, 11, 9, animal, 4 if animal != "chicken" else 6):
+                break
+
+
+def light_grid():
+    """Invisible light blocks (level 6) on every walkable surface so monsters can't spawn in town.
+
+    Spaced 5 apart, so every spot gets at least a little light but nights stay dark.
+    """
+    light = bid("minecraft:light[level=6,waterlogged=false]")
+    soft = ("air", "water", "leaves", "short_grass", "fern", "poppy", "dandelion", "cornflower", "daisy", "allium",
+            "orchid", "torch", "lantern", "carpet", "wheat", "potatoes", "carrots", "beetroots", "berry", "banner",
+            "bed", "door", "plate", "pane", "fence", "rail", "wart", "tulip", "rose", "mushroom", "snow")
+    solid = {}
+    for x in range(2, SIZE - 2, 5):
+        for z in range(2, SIZE - 2, 5):
+            for y in range(1, HEIGHT - 1):
+                below, here = int(W[x, y - 1, z]), int(W[x, y, z])
+                if here != 0 or below == 0:
+                    continue
+                if below not in solid:
+                    name = PALETTE[below]
+                    solid[below] = not any(k in name for k in soft)
+                if solid[below]:
+                    W[x, y, z] = light
 
 
 def windmill(cx, cz):
@@ -1445,9 +1563,12 @@ def build():
     for (x, z, w, d) in ((22, 236, 13, 11), (264, 196, 13, 13), (100, 252, 15, 9), (200, 262, 15, 9), (24, 60, 13, 15)):
         farm(x, z, w, d)
     n = place_houses()
+    pens()
     decorate()
     dark_theme()
+    fix_support()
     connect_shapes()
+    light_grid()
     return n
 
 
@@ -1475,7 +1596,7 @@ DARK = {
     "gold_block": "blackstone", "quartz_stairs": "polished_blackstone_stairs",
     "birch_log": "dark_oak_log", "birch_leaves": "dark_oak_leaves", "oak_log": "dark_oak_log",
     "oak_leaves": "dark_oak_leaves", "cornflower": "wither_rose", "poppy": "red_tulip",
-    "dandelion": "brown_mushroom", "oxeye_daisy": "short_grass", "allium": "short_grass",
+    "dandelion": "fern", "oxeye_daisy": "short_grass", "allium": "short_grass",
 }
 SOUL = {"lantern": "soul_lantern", "torch": "soul_torch", "wall_torch": "soul_wall_torch", "campfire": "soul_campfire"}
 
@@ -1511,10 +1632,112 @@ def dark_theme():
             W[x, y, z] = bid("minecraft:coarse_dirt")
 
 
+# ---------------------------------------------------------------- support check
+
+SOIL = ("grass_block", "dirt", "podzol", "coarse_dirt", "rooted_dirt", "moss_block", "mycelium", "farmland", "mud")
+PLANTS = ("short_grass", "tall_grass", "fern", "poppy", "dandelion", "cornflower", "oxeye_daisy", "allium",
+          "blue_orchid", "azure_bluet", "lily_of_the_valley", "red_tulip", "white_tulip", "orange_tulip",
+          "pink_tulip", "sweet_berry_bush", "brown_mushroom", "red_mushroom", "dead_bush", "_sapling", "wither_rose")
+CROPS = ("wheat", "carrots", "potatoes", "beetroots")
+# blocks that don't count as "solid" on top of farmland and dirt paths
+LIGHT_ON_TOP = ("air", "light", "torch", "lantern", "carpet", "banner", "pressure_plate", "rail", "button",
+                "snow", "sign") + PLANTS + CROPS
+
+
+def _props(state):
+    if "[" not in state:
+        return {}
+    return dict(kv.split("=") for kv in state.split("[", 1)[1].rstrip("]").split(","))
+
+
+def _sturdy(name):
+    return name != "air" and _is_full(name)
+
+
+def fix_support():
+    """Remove or repair blocks the game would pop off (plants on stone, banners on air, crops off farmland...)."""
+    names = [_base(s) for s in PALETTE]
+    counts = {}
+
+    def note(k):
+        counts[k] = counts.get(k, 0) + 1
+
+    def nm(x, y, z):
+        return _base(get(x, y, z)) if inb(x, y, z) else "air"
+
+    def is_plant(n):
+        return any(n == k or (k.startswith("_") and n.endswith(k)) for k in PLANTS)
+
+    kinds = {}
+    for i, n in enumerate(names):
+        if n in CROPS:
+            kinds[i] = "crop"
+        elif is_plant(n):
+            kinds[i] = "plant"
+        elif n in ("dirt_path", "farmland"):
+            kinds[i] = "path"
+        elif n.endswith("wall_banner") or n == "ladder" or n.endswith("wall_torch"):
+            kinds[i] = "wall"
+        elif n in ("lantern", "soul_lantern"):
+            kinds[i] = "lantern"
+    for x, y, z in np.argwhere(np.isin(W, list(kinds))):
+        state = PALETTE[W[x, y, z]]
+        n = _base(state)
+        k = kinds[int(W[x, y, z])]
+        if k == "crop":
+            if nm(x, y - 1, z) != "farmland":
+                put(x, y, z, "air"); note("crop off farmland")
+        elif k == "plant":
+            if nm(x, y - 1, z) not in SOIL or nm(x, y - 1, z) == "farmland" and n != "sweet_berry_bush":
+                put(x, y, z, "air"); note("plant off soil")
+        elif k == "path":
+            above = nm(x, y + 1, z)
+            if not any(above == a or a in above for a in LIGHT_ON_TOP):
+                put(x, y, z, "coarse_dirt" if n == "dirt_path" else "dirt"); note(n + " covered")
+        elif k == "wall":
+            dx, dz = DXZ[_props(state)["facing"]]
+            sx, sz = x - dx, z - dz
+            sup = nm(sx, y, sz)
+            if n != "ladder":
+                # banners and torches only need a "solid" block: anything with a real collision box
+                ok = sup not in ("air", "water", "light") and not is_plant(sup) and sup not in CROPS and not any(
+                    k in sup for k in ("carpet", "torch", "lantern", "banner", "ladder", "button", "plate"))
+                if sup.endswith("_slab"):
+                    ok = False
+                if not ok:
+                    print("  unsupported", n, "on", sup, "at", x, y, z)
+            else:
+                ok = _sturdy(sup)
+            if not ok:
+                if n == "ladder" and inb(sx, y, sz) and nm(sx, y, sz) == "air":
+                    put(sx, y, sz, "deepslate_bricks"); note("ladder support added")
+                else:
+                    put(x, y, z, "air"); note(n + " unsupported")
+        elif k == "lantern":
+            hanging = _props(state).get("hanging") == "true"
+            other = nm(x, y + 1, z) if hanging else nm(x, y - 1, z)
+            if other == "air" or other in PLANTS or other in CROPS:
+                put(x, y, z, "air"); note("lantern unsupported")
+    # water must not run: every side and below needs water or something solid
+    leaks = 0
+    for x, y, z in np.argwhere(W == bid("minecraft:water")):
+        for dx, dy, dz in ((1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1), (0, -1, 0)):
+            if not inb(x + dx, y + dy, z + dz):
+                continue
+            o = nm(x + dx, y + dy, z + dz)
+            if o == "air" or is_plant(o) or o in CROPS:
+                leaks += 1
+                put(x + dx, y + dy, z + dz, "water" if dy == 0 and o != "air" and False else
+                    ("mud" if dy < 0 else "mossy_cobblestone"))
+    if leaks:
+        counts["water leak plugged"] = leaks
+    print("fix_support:", counts)
+
+
 # ---------------------------------------------------------------- connections
 
 NOT_FULL = ("air", "water", "lava", "stairs", "slab", "fence", "pane", "bars", "_wall", "door", "banner", "torch",
-            "lantern", "ladder", "carpet", "grass", "fern", "poppy", "dandelion", "cornflower", "daisy", "allium",
+            "lantern", "ladder", "carpet", "short_grass", "tall_grass", "fern", "poppy", "dandelion", "cornflower", "daisy", "allium",
             "orchid", "leaves", "campfire", "chest", "cauldron", "anvil", "grindstone", "lectern", "brewing",
             "wheat", "potatoes", "carrots", "beetroots", "berry", "farmland", "dirt_path", "plate", "rod",
             "cake", "candle", "pot", "lily", "composter", "bell")
@@ -1529,10 +1752,10 @@ def _is_full(name):
 
 
 def _family(name):
-    if name.endswith("_fence"):
-        return "fence"
     if name.endswith("fence_gate"):
         return "gate"
+    if name.endswith("_fence"):
+        return "fence"
     if name.endswith("glass_pane") or name == "iron_bars":
         return "pane"
     if name.endswith("_wall") and "banner" not in name and "torch" not in name:
@@ -1567,6 +1790,8 @@ def connect_shapes():
         state = PALETTE[W[x, y, z]]
         name = _base(state)
         f = _family(name)
+        if f == "gate":
+            continue
         props = {}
         for d, dx, dz in dirs:
             nx, nz = x + dx, z + dz
@@ -1667,6 +1892,7 @@ def export(out_dir):
         "ground_y": GROUND,
         "tiles": tiles,
         "npcs": NPCS,
+        "mobs": MOBS,
         "spawn": [GATE_X, GROUND + 1, SIZE - 20],
     }
     with open(os.path.join(out_dir, "town.json"), "w") as f:

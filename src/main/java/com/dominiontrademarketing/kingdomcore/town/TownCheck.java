@@ -40,6 +40,7 @@ public final class TownCheck {
         Map<String, Integer> changed = new TreeMap<>();
         Map<String, Integer> cantSurvive = new TreeMap<>();
         Map<String, String> example = new TreeMap<>();
+        Map<String, Integer> cosmetic = new TreeMap<>();
         int total = 0;
         List<Object[]> placed = new ArrayList<>();
         for (TownBuilder.Tile t : meta.tiles()) {
@@ -62,7 +63,7 @@ public final class TownCheck {
                 CompoundTag props = p.getCompound("Properties");
                 for (String k : props.getAllKeys()) {
                     Property<?> prop = s.getBlock().getStateDefinition().getProperty(k);
-                    if (prop == null || !s.getValue(prop).toString().equals(props.getString(k))) ok = false;
+                    if (prop == null || !valueName(s, prop).equals(props.getString(k))) ok = false;
                 }
                 if (!ok) {
                     badState.merge(written, 1, Integer::sum);
@@ -84,7 +85,9 @@ public final class TownCheck {
             BlockState got = level.getBlockState(at);
             BlockPos rel = at.subtract(origin);
             String key = want.toString().replace("Block{minecraft:", "").replace("}", "");
-            if (!got.equals(want)) {
+            if (!got.equals(want) && cosmetic(want, got)) {
+                cosmetic.merge(key, 1, Integer::sum);
+            } else if (!got.equals(want)) {
                 changed.merge(key + " -> " + got.toString().replace("Block{minecraft:", "").replace("}", ""), 1, Integer::sum);
                 example.putIfAbsent("changed " + key, rel.toShortString());
             } else if (!got.isAir() && !got.canSurvive(level, at)) {
@@ -95,12 +98,29 @@ public final class TownCheck {
         report("bad state", badState);
         report("changed", changed);
         report("can't survive", cantSurvive);
+        report("ok (only connections or water changed)", cosmetic);
         example.forEach((k, v) -> KingdomCore.LOGGER.info("TOWN_CHECK example {} at {}", k, v));
         int problems = badState.values().stream().mapToInt(Integer::intValue).sum()
                 + changed.values().stream().mapToInt(Integer::intValue).sum()
                 + cantSurvive.values().stream().mapToInt(Integer::intValue).sum();
         return (problems == 0 ? "OK" : "FAIL") + " blocks=" + total + " badStates=" + badState.size()
                 + " changed=" + changed.size() + " cantSurvive=" + cantSurvive.size() + " problems=" + problems;
+    }
+
+    /** Same block, and only side connections, stair shape or waterlogging differ: the game fixed those up itself. */
+    private static boolean cosmetic(BlockState want, BlockState got) {
+        if (want.getBlock() != got.getBlock()) return false;
+        for (Property<?> p : want.getProperties()) {
+            if (want.getValue(p).equals(got.getValue(p))) continue;
+            if (!COSMETIC.contains(p.getName())) return false;
+        }
+        return true;
+    }
+
+    private static final java.util.Set<String> COSMETIC = java.util.Set.of("north", "south", "east", "west", "up", "shape", "waterlogged");
+
+    private static <T extends Comparable<T>> String valueName(BlockState s, Property<T> p) {
+        return p.getName(s.getValue(p));
     }
 
     private static String describe(CompoundTag p) {

@@ -94,6 +94,15 @@ sudo systemctl restart systemd-logind
 
 Keep it plugged in. Wi-Fi works; a cable is better if lag shows up.
 
+## 7. Better looks (optional, per player)
+
+- **Texture pack:** setup.sh sets `resource-pack=` in server.properties to Excalibur, so the game offers it when you join. Click **Yes**.
+- **Shaders (client only, NeoForge 1.21.1):** put these in the client `mods` folder, from Modrinth:
+  - [Sodium](https://modrinth.com/mod/sodium) (NeoForge build for 1.21.1)
+  - [Iris](https://modrinth.com/mod/iris) (NeoForge build for 1.21.1)
+  - Then put [Complementary Shaders - Reimagined](https://modrinth.com/shader/complementary-reimagined) (the .zip) in `shaderpacks`, and pick it under Options > Video Settings > Shader Packs.
+- Players on weak PCs can skip shaders; the texture pack alone is light.
+
 ## Settings
 
 Create `~/kingdom-core-server/start.conf` to change defaults, for example:

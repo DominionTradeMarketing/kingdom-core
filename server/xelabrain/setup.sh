@@ -100,6 +100,32 @@ enforce-whitelist=true
 PROPS
 fi
 
+# 5. Texture pack: the server offers Excalibur (Modrinth "excal") to everyone who joins.
+#    Looks up the newest file for 1.21.1 and writes its link + checksum into server.properties.
+set_prop() { # key value
+  if grep -q "^$1=" server.properties; then
+    sed -i "s|^$1=.*|$1=$2|" server.properties
+  else
+    echo "$1=$2" >> server.properties
+  fi
+}
+PACK="$(curl -fsS 'https://api.modrinth.com/v2/project/excal/version?game_versions=%5B%221.21.1%22%5D' | python3 -c '
+import json, sys
+v = json.load(sys.stdin)
+f = next(x for x in v[0]["files"] if x.get("primary")) if any(x.get("primary") for x in v[0]["files"]) else v[0]["files"][0]
+print(v[0]["version_number"], f["url"], f["hashes"]["sha1"])
+' 2>/dev/null || true)"
+if [ -n "$PACK" ]; then
+  read -r PACK_VER PACK_URL PACK_SHA1 <<<"$PACK"
+  log "Texture pack: Excalibur $PACK_VER"
+  set_prop resource-pack "$PACK_URL"
+  set_prop resource-pack-sha1 "$PACK_SHA1"
+  set_prop require-resource-pack false
+  set_prop resource-pack-prompt '{"text":"Kingdom Core look: Excalibur texture pack (recommended)","color":"gold"}'
+else
+  log "NOTE: couldn't look up the Excalibur texture pack; server.properties left as is."
+fi
+
 log "Done. Mods installed:"
 ls -1 mods/
 log "Start the server with:  tmux new -s kingdom $SERVER_DIR/start.sh"

@@ -24,6 +24,12 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -54,7 +60,10 @@ public final class TownBuilder {
 
     /** Parsed town.json. */
     public record Meta(int sizeX, int height, int sizeZ, int groundY, List<Tile> tiles,
-                       Map<String, BlockPos> npcs, BlockPos spawn) {}
+                       Map<String, BlockPos> npcs, BlockPos spawn, List<MobSpot> mobs) {}
+
+    /** A townsperson, guard or animal to spawn once the town is placed. */
+    public record MobSpot(String type, BlockPos pos, String name) {}
 
     public record Tile(String name, int x, int z) {}
 
@@ -73,8 +82,16 @@ public final class TownBuilder {
             for (Map.Entry<String, JsonElement> e : o.getAsJsonObject("npcs").entrySet()) {
                 npcs.put(e.getKey(), pos(e.getValue().getAsJsonArray()));
             }
+            List<MobSpot> mobs = new ArrayList<>();
+            if (o.has("mobs")) {
+                for (JsonElement e : o.getAsJsonArray("mobs")) {
+                    JsonObject m = e.getAsJsonObject();
+                    mobs.add(new MobSpot(m.get("type").getAsString(), pos(m.getAsJsonArray("pos")),
+                            m.has("name") ? m.get("name").getAsString() : null));
+                }
+            }
             return new Meta(size.get(0).getAsInt(), size.get(1).getAsInt(), size.get(2).getAsInt(),
-                    o.get("ground_y").getAsInt(), tiles, npcs, pos(o.getAsJsonArray("spawn")));
+                    o.get("ground_y").getAsInt(), tiles, npcs, pos(o.getAsJsonArray("spawn")), mobs);
         } catch (Exception e) {
             KingdomCore.LOGGER.error("Could not read town.json", e);
             return null;
@@ -202,6 +219,32 @@ public final class TownBuilder {
             };
         }
 
+        /** Re-placing the town: remove the old townsfolk, animals, NPCs and dropped items first. */
+        private void clearOldEntities() {
+            AABB box = new AABB(origin.getX(), origin.getY() - 8, origin.getZ(),
+                    origin.getX() + meta.sizeX(), origin.getY() + meta.height() + CLEAR_ABOVE, origin.getZ() + meta.sizeZ());
+            for (Entity e : level.getEntities((Entity) null, box, e -> !(e instanceof Player))) {
+                e.discard();
+            }
+        }
+
+        private void spawnMob(MobSpot m) {
+            Optional<EntityType<?>> type = EntityType.byString(m.type());
+            if (type.isEmpty()) return;
+            Entity e = type.get().create(level);
+            if (e == null) return;
+            BlockPos p = origin.offset(m.pos());
+            e.moveTo(p.getX() + 0.5, p.getY(), p.getZ() + 0.5, level.random.nextFloat() * 360f, 0f);
+            if (e instanceof Mob mob) {
+                mob.setPersistenceRequired();
+                mob.finalizeSpawn(level, level.getCurrentDifficultyAt(p), MobSpawnType.STRUCTURE, null);
+            }
+            if (m.name() != null) {
+                e.setCustomName(Component.literal(m.name()));
+            }
+            level.addFreshEntity(e);
+        }
+
         private void spawnNpc(String spot, NpcManager.Role role) {
             BlockPos at = meta.npcs().get(spot);
             if (at == null) return;
@@ -245,6 +288,8 @@ public final class TownBuilder {
                 tileIndex++;
             }
             if (phase == 2) {
+                clearOldEntities();
+                for (MobSpot m : meta.mobs()) spawnMob(m);
                 BlockPos spawn = origin.offset(meta.spawn());
                 level.setDefaultSpawnPos(spawn, 180f);
                 spawnNpc("tavern_keeper", NpcManager.Role.TAVERN);
