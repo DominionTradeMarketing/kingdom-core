@@ -476,6 +476,20 @@ public final class PlaytestClient {
         tp(s, w[0] + 0.5, w[1], w[2] + 0.5, w[0], w[1], w[2] - 10);
         cmd(s, "kingdom clan heart");
         waitFor(s, "the Heart to be planted", () -> chatSince().contains("is planted"), 100);
+        // the Heart goes where the player stood when the command ran; in snow they may have slid a little first
+        waitFor(s, "the Heart block", () -> {
+            var mc = Minecraft.getInstance();
+            var at = mc.player.blockPosition();
+            for (var p : net.minecraft.core.BlockPos.betweenClosed(at.offset(-10, -4, -10), at.offset(10, 4, 10))) {
+                if (mc.level.getBlockState(p).is(net.minecraft.world.level.block.Blocks.LODESTONE)) {
+                    w[0] = p.getX();
+                    w[1] = p.getY();
+                    w[2] = p.getZ();
+                    return true;
+                }
+            }
+            return false;
+        }, 100);
         shot(s, "clan-heart");
         // build the Keep from a blueprint, looking at the ground next to the Heart
         cmd(s, "kingdom clan theme stone");
