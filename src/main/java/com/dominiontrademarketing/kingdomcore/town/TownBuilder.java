@@ -274,6 +274,15 @@ public final class TownBuilder {
         level.setBlock(pos, Blocks.AIR.defaultBlockState(), FLAGS | Block.UPDATE_KNOWN_SHAPE);
     }
 
+    /** Sets a block without the old one dropping anything (a chest from a ruin would spill its loot). */
+    private static void setQuiet(ServerLevel level, BlockPos pos, BlockState state) {
+        if (level.getBlockState(pos).hasBlockEntity()) {
+            net.minecraft.world.level.block.entity.BlockEntity be = level.getBlockEntity(pos);
+            if (be != null) net.minecraft.world.Clearable.tryClear(be);
+        }
+        level.setBlock(pos, state, FLAGS);
+    }
+
     /** Removes the rest of a tree we cut into, so its leaves don't hang in the air and decay into drops. */
     private static int removeTree(ServerLevel level, BlockPos start) {
         ArrayDeque<BlockPos> q = new ArrayDeque<>();
@@ -334,9 +343,15 @@ public final class TownBuilder {
 
         /** Re-placing the town: remove the old townsfolk, animals, NPCs and dropped items first. */
         private void clearOldEntities() {
-            for (Entity e : level.getEntities((Entity) null, area(BLEND), e -> !(e instanceof Player))) {
+            Map<String, Integer> items = new java.util.TreeMap<>();
+            for (Entity e : level.getEntities((Entity) null, area(BLEND + 8), e -> !(e instanceof Player))) {
+                if (e instanceof net.minecraft.world.entity.item.ItemEntity it) {
+                    items.merge(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(it.getItem().getItem()).getPath()
+                            + "@" + it.blockPosition().subtract(origin).toShortString(), 1, Integer::sum);
+                }
                 e.discard();
             }
+            if (!items.isEmpty()) KingdomCore.LOGGER.info("TOWN_SWEEP items on the ground while building (relative to the town corner): {}", items);
         }
 
         private void spawnMob(MobSpot m) {
@@ -384,12 +399,20 @@ public final class TownBuilder {
                 if (isTree(s)) removeTree(level, m.immutable());
                 else remove(level, m);
             }
+            // the tiles overwrite everything from the town's floor up to its ground: empty containers there first
+            for (int y = origin.getY(); y <= ground; y++) {
+                m.set(x, y, z);
+                if (level.getBlockState(m).hasBlockEntity()) {
+                    net.minecraft.world.level.block.entity.BlockEntity be = level.getBlockEntity(m);
+                    if (be != null) net.minecraft.world.Clearable.tryClear(be);
+                }
+            }
             // foundation: fill down to solid ground so nothing floats
             for (int y = origin.getY() - 1, n = 0; n < MAX_FOUNDATION; y--, n++) {
                 m.set(x, y, z);
                 BlockState s = level.getBlockState(m);
                 if (!s.isAir() && s.getFluidState().isEmpty() && s.isCollisionShapeFullBlock(level, m)) break;
-                level.setBlock(m, n < 3 ? Blocks.DIRT.defaultBlockState() : Blocks.STONE.defaultBlockState(), FLAGS);
+                setQuiet(level, m, n < 3 ? Blocks.DIRT.defaultBlockState() : Blocks.STONE.defaultBlockState());
             }
         }
 
@@ -430,12 +453,12 @@ public final class TownBuilder {
                     else if (!s.isAir() && (s.canBeReplaced() || !s.getFluidState().isEmpty())) remove(level, m);
                 }
                 for (int y = natural; y < target; y++) {
-                    level.setBlock(m.setY(y), target - y > 4 ? Blocks.STONE.defaultBlockState() : Blocks.DIRT.defaultBlockState(), FLAGS);
+                    setQuiet(level, m.setY(y), target - y > 4 ? Blocks.STONE.defaultBlockState() : Blocks.DIRT.defaultBlockState());
                 }
             }
-            level.setBlock(m.setY(target), surface, FLAGS);
+            setQuiet(level, m.setY(target), surface);
             if (surface.is(Blocks.GRASS_BLOCK) || surface.is(Blocks.PODZOL) || surface.is(Blocks.MYCELIUM)) {
-                level.setBlock(m.setY(target - 1), Blocks.DIRT.defaultBlockState(), FLAGS);
+                setQuiet(level, m.setY(target - 1), Blocks.DIRT.defaultBlockState());
             }
         }
 

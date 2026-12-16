@@ -158,6 +158,15 @@ public final class SmokeTest {
             String placed = com.dominiontrademarketing.kingdomcore.town.TownCheck.check(server, o, false);
             String edges = com.dominiontrademarketing.kingdomcore.town.TownCheck.edges(lvl, m, o);
             int items = com.dominiontrademarketing.kingdomcore.town.TownBuilder.itemsAround(lvl, m, o);
+            if (items > 0) {
+                var box = new net.minecraft.world.phys.AABB(o).inflate(400);
+                java.util.Map<String, Integer> kinds = new java.util.TreeMap<>();
+                for (var it : lvl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, box)) {
+                    kinds.merge(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(it.getItem().getItem()).getPath()
+                            + "@" + it.blockPosition().subtract(o).toShortString(), 1, Integer::sum);
+                }
+                KingdomCore.LOGGER.info("{}dropped items near the real-terrain town: {}", RESULT_PREFIX, kinds);
+            }
             real = (placed.startsWith("OK") && edges.startsWith("OK") && items == 0 ? "OK" : "FAIL")
                     + " ground=" + gy + " town=[" + placed + "] edges=[" + edges + "] droppedItems=" + items;
         } catch (RuntimeException e) {
