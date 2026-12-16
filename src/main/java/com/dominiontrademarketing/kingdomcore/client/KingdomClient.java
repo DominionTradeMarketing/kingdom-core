@@ -4,41 +4,58 @@ import java.util.List;
 
 import org.lwjgl.glfw.GLFW;
 
+import com.dominiontrademarketing.kingdomcore.KingdomCore;
 import com.dominiontrademarketing.kingdomcore.network.KingdomActionPayload;
 import com.dominiontrademarketing.kingdomcore.registry.ModEntities;
 import com.mojang.blaze3d.platform.InputConstants;
 
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-/** Client only: keybinds and the companion renderer. */
+/** Client only: keybinds, the HUD, screens and the NPC/companion renderer. */
 public final class KingdomClient {
     private static final String CATEGORY = "key.categories.kingdom_core";
 
     /** Ability keys Z, X, C, V and companion key G. Players can change them in Controls. */
-    private static final List<KeyMapping> KEYS = List.of(
+    private static final List<KeyMapping> ACTION_KEYS = List.of(
             new KeyMapping("key.kingdom_core.ability_1", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Z, CATEGORY),
             new KeyMapping("key.kingdom_core.ability_2", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_X, CATEGORY),
             new KeyMapping("key.kingdom_core.ability_3", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_C, CATEGORY),
             new KeyMapping("key.kingdom_core.ability_4", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_V, CATEGORY),
             new KeyMapping("key.kingdom_core.companion", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, CATEGORY));
+    private static final KeyMapping SKILLS_KEY =
+            new KeyMapping("key.kingdom_core.skills", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, CATEGORY);
+    private static final KeyMapping GUIDE_KEY =
+            new KeyMapping("key.kingdom_core.guide", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_H, CATEGORY);
 
     private KingdomClient() {}
 
     public static void init(IEventBus modBus) {
         modBus.addListener(KingdomClient::onRegisterKeys);
         modBus.addListener(KingdomClient::onRegisterRenderers);
+        modBus.addListener(KingdomClient::onRegisterGuiLayers);
         NeoForge.EVENT_BUS.addListener(KingdomClient::onClientTick);
+        NeoForge.EVENT_BUS.addListener(KingdomClient::onLoggingOut);
+    }
+
+    /** The key currently bound to skill slot {@code slot} (0 to 3), like "Z". */
+    public static String keyName(int slot) {
+        return ACTION_KEYS.get(slot).getTranslatedKeyMessage().getString();
     }
 
     private static void onRegisterKeys(RegisterKeyMappingsEvent event) {
-        KEYS.forEach(event::register);
+        ACTION_KEYS.forEach(event::register);
+        event.register(SKILLS_KEY);
+        event.register(GUIDE_KEY);
     }
 
     private static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
@@ -46,13 +63,27 @@ public final class KingdomClient {
         event.registerEntityRenderer(ModEntities.NPC.get(), SkinnedHumanoidRenderer::new);
     }
 
+    private static void onRegisterGuiLayers(RegisterGuiLayersEvent event) {
+        event.registerAboveAll(ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "hud"), HudLayer::render);
+    }
+
+    private static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+        ClientState.clear();
+    }
+
     private static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.getConnection() == null) return;
-        for (int i = 0; i < KEYS.size(); i++) {
-            while (KEYS.get(i).consumeClick()) {
+        for (int i = 0; i < ACTION_KEYS.size(); i++) {
+            while (ACTION_KEYS.get(i).consumeClick()) {
                 PacketDistributor.sendToServer(new KingdomActionPayload(i));
             }
+        }
+        while (SKILLS_KEY.consumeClick()) {
+            if (mc.screen == null) mc.setScreen(new SkillScreen(false));
+        }
+        while (GUIDE_KEY.consumeClick()) {
+            if (mc.screen == null) mc.player.connection.sendCommand("kingdom guide");
         }
     }
 }

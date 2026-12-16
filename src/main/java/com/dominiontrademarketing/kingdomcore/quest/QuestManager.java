@@ -6,6 +6,7 @@ import com.dominiontrademarketing.kingdomcore.companion.CompanionManager;
 import com.dominiontrademarketing.kingdomcore.data.Definitions;
 import com.dominiontrademarketing.kingdomcore.data.KingdomData;
 import com.dominiontrademarketing.kingdomcore.data.PlayerRecord;
+import com.dominiontrademarketing.kingdomcore.network.ClientSync;
 import com.dominiontrademarketing.kingdomcore.npc.NpcManager;
 import com.dominiontrademarketing.kingdomcore.rules.CompanionDefinition;
 import com.dominiontrademarketing.kingdomcore.rules.DungeonDefinition;
@@ -31,54 +32,77 @@ import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 public final class QuestManager {
     private QuestManager() {}
 
-    /** What the Tavern Keeper says when right-clicked. */
+    /** Opens the Tavern Keeper's screen: quests to take or hand in, and companions to call. */
     public static void talkToTavern(ServerPlayer player) {
         KingdomData data = KingdomData.get(player.server);
         PlayerRecord record = data.player(player.getUUID());
-        String keeper = NpcManager.Role.TAVERN.title();
+        ClientSync.Dialog d = new ClientSync.Dialog(NpcManager.Role.TAVERN.title(), "minecraft:honey_bottle");
         boolean saidSomething = false;
 
         for (QuestDefinition quest : Definitions.quests().values()) {
             if (!quest.giver().equals(NpcManager.Role.TAVERN.id())) continue;
             if (record.completedQuests.contains(quest.id())) continue;
-            saidSomething = true;
             int[] counts = record.activeQuests.get(quest.id());
             if (counts == null) {
                 if (!quest.requiresBoss().isEmpty() && !record.bossClears.contains(quest.requiresBoss())) {
                     DungeonDefinition boss = Definitions.dungeon(quest.requiresBoss());
                     String bossName = boss != null ? boss.name() : quest.requiresBoss();
-                    player.sendSystemMessage(Chat.npc(keeper, "There's talk of a healer lost in the woods. Come back once you've beaten the " + bossName + "."));
-                } else {
-                    player.sendSystemMessage(Chat.npc(keeper, quest.description()));
-                    player.sendSystemMessage(Component.literal("  ").append(questSummary(quest, new QuestProgress(quest.objectives().size()), player))
-                            .append(Component.literal(" "))
-                            .append(Chat.button("Accept", "/kingdom quest accept " + quest.id(), "Start " + quest.name(), ChatFormatting.GREEN)));
+                    d.line("\"There's talk of a healer lost in the woods. Come back once you've beaten the " + bossName + ".\"");
+                    d.line("");
+                    saidSomething = true;
+                    continue;
                 }
+                d.line("§6" + quest.name());
+                d.line("\"" + quest.description() + "\"");
+                objectiveLines(d, quest, new QuestProgress(quest.objectives().size()), player);
+                d.line(rewardLine(quest));
+                d.line("");
+                d.button("Accept: " + quest.name(), "kingdom quest accept " + quest.id(), "Start this quest");
             } else {
                 QuestProgress progress = new QuestProgress(counts);
-                player.sendSystemMessage(Chat.npc(keeper, "How goes " + quest.name() + "?"));
-                player.sendSystemMessage(Component.literal("  ").append(questSummary(quest, progress, player))
-                        .append(Component.literal(" "))
-                        .append(Chat.button("Turn in", "/kingdom quest turnin " + quest.id(), "Hand in and finish the quest", ChatFormatting.GREEN)));
+                boolean ready = progress.canTurnIn(quest, id -> countItem(player, id));
+                d.line("§6" + quest.name() + (ready ? " §a(ready to turn in)" : " §7(in progress)"));
+                d.line(ready ? "\"You did it! Hand it over.\"" : "\"How goes it?\"");
+                objectiveLines(d, quest, progress, player);
+                d.line("");
+                if (ready) d.button("Turn in: " + quest.name(), "kingdom quest turnin " + quest.id(), "Hand in and get your reward");
             }
+            saidSomething = true;
         }
 
-        // Companions the player owns: choose which one is active and call it out.
         if (!record.companions.isEmpty()) {
             saidSomething = true;
-            MutableComponent line = Chat.npc(keeper, "Your companions: ");
+            d.line("§6Your companions§r: call one to fight beside you. Press §eG§r anywhere to call or dismiss.");
             for (String id : record.companions) {
                 CompanionDefinition def = Definitions.companions().get(id);
                 String name = def != null ? def.name() : id;
-                line.append(Chat.button(name, "/kingdom companion summon " + id, "Make " + name + " your active companion and call them", ChatFormatting.AQUA)).append(" ");
+                d.button("Call " + name, "kingdom companion summon " + id, "Make " + name + " your active companion and call them");
             }
-            line.append(Chat.button("Dismiss", "/kingdom companion dismiss", "Send your companion back to the tavern", ChatFormatting.GRAY));
-            player.sendSystemMessage(line);
+            d.button("Dismiss companion", "kingdom companion dismiss", "Send your companion back to the tavern");
         }
 
-        if (!saidSomething) {
-            player.sendSystemMessage(Chat.npc(keeper, "Pull up a chair. No work for you today."));
+        if (!saidSomething) d.line("\"Pull up a chair. No work for you today.\"");
+        d.close("Goodbye");
+        ClientSync.openDialog(player, d);
+    }
+
+    private static void objectiveLines(ClientSync.Dialog d, QuestDefinition quest, QuestProgress progress, ServerPlayer player) {
+        for (int i = 0; i < quest.objectives().size(); i++) {
+            QuestDefinition.Objective o = quest.objectives().get(i);
+            int have = o.type() == QuestDefinition.ObjectiveType.KILL ? progress.count(i) : Math.min(o.count(), countItem(player, o.target()));
+            boolean done = have >= o.count();
+            d.line((done ? "§a ✔ " : "§f • ") + o.text() + " " + Math.min(have, o.count()) + "/" + o.count());
         }
+    }
+
+    private static String rewardLine(QuestDefinition quest) {
+        StringBuilder sb = new StringBuilder("§7Reward:");
+        if (quest.rewardCoins() > 0) sb.append(" §e").append(quest.rewardCoins()).append(" coins");
+        if (!quest.rewardCompanion().isEmpty()) {
+            CompanionDefinition c = Definitions.companions().get(quest.rewardCompanion());
+            sb.append(quest.rewardCoins() > 0 ? "§7," : "").append(" §b").append(c != null ? c.name() : quest.rewardCompanion()).append(" joins you");
+        }
+        return sb.toString();
     }
 
     private static MutableComponent questSummary(QuestDefinition quest, QuestProgress progress, ServerPlayer player) {
@@ -173,7 +197,7 @@ public final class QuestManager {
         return rl == null ? Items.AIR : BuiltInRegistries.ITEM.get(rl);
     }
 
-    static int countItem(ServerPlayer player, String id) {
+    public static int countItem(ServerPlayer player, String id) {
         Item item = item(id);
         if (item == Items.AIR) return 0;
         Inventory inv = player.getInventory();

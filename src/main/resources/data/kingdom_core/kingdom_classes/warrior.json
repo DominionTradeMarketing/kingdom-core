@@ -1,6 +1,7 @@
 {
   "name": "Warrior",
   "role": "Melee damage",
+  "icon": "minecraft:iron_sword",
   "order": 1,
   "skills": [
     {
@@ -9,7 +10,8 @@
       "tier": 1,
       "type": "active",
       "cooldown": 8,
-      "description": "Dash forward. Enemies in your path take 6 damage and are knocked aside."
+      "description": "Dash forward. Enemies in your path take 6 damage and are knocked aside.",
+      "icon": "minecraft:leather_horse_armor"
     },
     {
       "id": "cleave",
@@ -17,7 +19,8 @@
       "tier": 1,
       "type": "active",
       "cooldown": 6,
-      "description": "Wide swing hitting every enemy in front of you within 4 blocks."
+      "description": "Wide swing hitting every enemy in front of you within 4 blocks.",
+      "icon": "minecraft:iron_axe"
     },
     {
       "id": "war_cry",
@@ -25,7 +28,8 @@
       "tier": 2,
       "type": "active",
       "cooldown": 30,
-      "description": "Strength I for 10s to you, nearby players and companions."
+      "description": "Strength I for 10s to you, nearby players and companions.",
+      "icon": "minecraft:bell"
     },
     {
       "id": "ground_slam",
@@ -33,14 +37,16 @@
       "tier": 2,
       "type": "active",
       "cooldown": 12,
-      "description": "Slam the ground: enemies within 5 blocks take 5 damage and are thrown up."
+      "description": "Slam the ground: enemies within 5 blocks take 5 damage and are thrown up.",
+      "icon": "minecraft:mace"
     },
     {
       "id": "toughness",
       "name": "Toughness",
       "tier": 2,
       "type": "passive",
-      "description": "+2 hearts."
+      "description": "+2 hearts.",
+      "icon": "minecraft:iron_helmet"
     },
     {
       "id": "rage",
@@ -48,7 +54,8 @@
       "tier": 3,
       "type": "active",
       "cooldown": 45,
-      "description": "Strength II and Speed I for 8s."
+      "description": "Strength II and Speed I for 8s.",
+      "icon": "minecraft:redstone"
     },
     {
       "id": "whirlwind",
@@ -56,14 +63,16 @@
       "tier": 3,
       "type": "active",
       "cooldown": 20,
-      "description": "Spin for 3s, hitting everything within 3.5 blocks."
+      "description": "Spin for 3s, hitting everything within 3.5 blocks.",
+      "icon": "minecraft:diamond_axe"
     },
     {
       "id": "bloodlust",
       "name": "Bloodlust",
       "tier": 3,
       "type": "passive",
-      "description": "Ability hits heal you for 15% of the damage."
+      "description": "Ability hits heal you for 15% of the damage.",
+      "icon": "minecraft:red_dye"
     },
     {
       "id": "earthshatter",
@@ -71,21 +80,24 @@
       "tier": 4,
       "type": "active",
       "cooldown": 35,
-      "description": "A shockwave runs 12 blocks forward along the ground, hitting and launching enemies."
+      "description": "A shockwave runs 12 blocks forward along the ground, hitting and launching enemies.",
+      "icon": "minecraft:cracked_stone_bricks"
     },
     {
       "id": "last_stand",
       "name": "Last Stand",
       "tier": 4,
       "type": "passive",
-      "description": "Below 25% health you get Resistance II for 5s. Once a minute."
+      "description": "Below 25% health you get Resistance II for 5s. Once a minute.",
+      "icon": "minecraft:netherite_scrap"
     },
     {
       "id": "weapon_master",
       "name": "Weapon Master",
       "tier": 4,
       "type": "passive",
-      "description": "+15% melee damage."
+      "description": "+15% melee damage.",
+      "icon": "minecraft:netherite_sword"
     }
   ]
 }

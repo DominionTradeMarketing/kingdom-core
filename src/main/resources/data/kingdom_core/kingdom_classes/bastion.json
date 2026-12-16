@@ -1,6 +1,7 @@
 {
   "name": "Bastion",
   "role": "Tank, support",
+  "icon": "minecraft:shield",
   "order": 4,
   "skills": [
     {
@@ -9,7 +10,8 @@
       "tier": 1,
       "type": "active",
       "cooldown": 12,
-      "description": "Enemies within 12 blocks attack you. You get Resistance I for 4s."
+      "description": "Enemies within 12 blocks attack you. You get Resistance I for 4s.",
+      "icon": "minecraft:goat_horn"
     },
     {
       "id": "shield_wall",
@@ -17,7 +19,8 @@
       "tier": 1,
       "type": "active",
       "cooldown": 25,
-      "description": "Resistance III for 5s. Allies within 6 blocks get Resistance I."
+      "description": "Resistance III for 5s. Allies within 6 blocks get Resistance I.",
+      "icon": "minecraft:shield"
     },
     {
       "id": "guardian_link",
@@ -25,7 +28,8 @@
       "tier": 2,
       "type": "active",
       "cooldown": 30,
-      "description": "Link to the nearest ally for 10s. You take half of the damage they would take."
+      "description": "Link to the nearest ally for 10s. You take half of the damage they would take.",
+      "icon": "minecraft:chain"
     },
     {
       "id": "shield_bash",
@@ -33,14 +37,16 @@
       "tier": 2,
       "type": "active",
       "cooldown": 12,
-      "description": "Stun the enemy in front of you for 2s."
+      "description": "Stun the enemy in front of you for 2s.",
+      "icon": "minecraft:iron_block"
     },
     {
       "id": "fortitude",
       "name": "Fortitude",
       "tier": 2,
       "type": "passive",
-      "description": "+3 hearts."
+      "description": "+3 hearts.",
+      "icon": "minecraft:iron_chestplate"
     },
     {
       "id": "holy_ground",
@@ -48,7 +54,8 @@
       "tier": 3,
       "type": "active",
       "cooldown": 35,
-      "description": "Healing zone around you for 8s."
+      "description": "Healing zone around you for 8s.",
+      "icon": "minecraft:glowstone_dust"
     },
     {
       "id": "rallying_banner",
@@ -56,14 +63,16 @@
       "tier": 3,
       "type": "active",
       "cooldown": 40,
-      "description": "Rally point for 10s: allies within 6 blocks get Regeneration and Resistance."
+      "description": "Rally point for 10s: allies within 6 blocks get Regeneration and Resistance.",
+      "icon": "minecraft:white_banner"
     },
     {
       "id": "thorns",
       "name": "Thorns",
       "tier": 3,
       "type": "passive",
-      "description": "Attackers take 20% of the damage back."
+      "description": "Attackers take 20% of the damage back.",
+      "icon": "minecraft:sweet_berries"
     },
     {
       "id": "divine_shield",
@@ -71,21 +80,24 @@
       "tier": 4,
       "type": "active",
       "cooldown": 45,
-      "description": "You and allies within 8 blocks gain 6 absorption hearts."
+      "description": "You and allies within 8 blocks gain 6 absorption hearts.",
+      "icon": "minecraft:totem_of_undying"
     },
     {
       "id": "bulwark",
       "name": "Bulwark",
       "tier": 4,
       "type": "passive",
-      "description": "Immune to knockback."
+      "description": "Immune to knockback.",
+      "icon": "minecraft:anvil"
     },
     {
       "id": "second_wind",
       "name": "Second Wind",
       "tier": 4,
       "type": "passive",
-      "description": "Healing you receive is 25% stronger."
+      "description": "Healing you receive is 25% stronger.",
+      "icon": "minecraft:golden_apple"
     }
   ]
 }

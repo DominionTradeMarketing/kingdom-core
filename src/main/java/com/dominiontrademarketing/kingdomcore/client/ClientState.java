@@ -1,0 +1,132 @@
+package com.dominiontrademarketing.kingdomcore.client;
+
+import javax.annotation.Nullable;
+
+import com.dominiontrademarketing.kingdomcore.KingdomCore;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
+
+/** Client only: the last state the server sent (class, coins, skills, quests, goal), read by the HUD and screens. */
+public final class ClientState {
+    private static JsonObject state = new JsonObject();
+
+    private ClientState() {}
+
+    public static void receive(String json) {
+        try {
+            state = JsonParser.parseString(json).getAsJsonObject();
+        } catch (RuntimeException e) {
+            KingdomCore.LOGGER.warn("Bad Kingdom Core state from server", e);
+            return;
+        }
+        if (Minecraft.getInstance().screen instanceof SkillScreen screen) screen.refresh();
+    }
+
+    public static void open(String screen, String json) {
+        JsonObject o;
+        try {
+            o = JsonParser.parseString(json).getAsJsonObject();
+        } catch (RuntimeException e) {
+            KingdomCore.LOGGER.warn("Bad Kingdom Core screen from server", e);
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        switch (screen) {
+            case "skills" -> mc.setScreen(new SkillScreen(bool(o, "master")));
+            case "dialog" -> mc.setScreen(new DialogScreen(o));
+            default -> KingdomCore.LOGGER.warn("Unknown Kingdom Core screen {}", screen);
+        }
+    }
+
+    public static void clear() {
+        state = new JsonObject();
+    }
+
+    public static JsonObject get() {
+        return state;
+    }
+
+    public static boolean hasData() {
+        return state.has("classes");
+    }
+
+    public static long coins() {
+        return state.has("coins") ? state.get("coins").getAsLong() : 0;
+    }
+
+    public static String classId() {
+        return str(state, "class");
+    }
+
+    public static JsonArray classes() {
+        return state.has("classes") ? state.getAsJsonArray("classes") : new JsonArray();
+    }
+
+    @Nullable
+    public static JsonObject classDef(String id) {
+        for (JsonElement e : classes()) {
+            if (str(e.getAsJsonObject(), "id").equals(id)) return e.getAsJsonObject();
+        }
+        return null;
+    }
+
+    @Nullable
+    public static JsonObject currentClass() {
+        return classDef(classId());
+    }
+
+    @Nullable
+    public static JsonObject skill(JsonObject classDef, String skillId) {
+        if (skillId.isEmpty()) return null;
+        for (JsonElement e : classDef.getAsJsonArray("skills")) {
+            if (str(e.getAsJsonObject(), "id").equals(skillId)) return e.getAsJsonObject();
+        }
+        return null;
+    }
+
+    /** Cooldown left for a skill of the current class, as {remaining ticks, total ticks}, or null if ready. */
+    @Nullable
+    public static long[] cooldown(String skillId) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || !state.has("cooldowns")) return null;
+        JsonObject cds = state.getAsJsonObject("cooldowns");
+        if (!cds.has(skillId)) return null;
+        JsonArray a = cds.getAsJsonArray(skillId);
+        long left = a.get(0).getAsLong() - mc.level.getGameTime();
+        long total = Math.max(1, a.get(1).getAsLong());
+        return left > 0 ? new long[] {left, total} : null;
+    }
+
+    public static JsonArray quests() {
+        return state.has("quests") ? state.getAsJsonArray("quests") : new JsonArray();
+    }
+
+    @Nullable
+    public static JsonObject goal() {
+        return state.has("goal") ? state.getAsJsonObject("goal") : null;
+    }
+
+    public static String str(JsonObject o, String key) {
+        return o.has(key) && !o.get(key).isJsonNull() ? o.get(key).getAsString() : "";
+    }
+
+    public static boolean bool(JsonObject o, String key) {
+        return o.has(key) && o.get(key).getAsBoolean();
+    }
+
+    public static int integer(JsonObject o, String key) {
+        return o.has(key) ? o.get(key).getAsInt() : 0;
+    }
+
+    public static ItemStack icon(String itemId) {
+        ResourceLocation id = ResourceLocation.tryParse(itemId);
+        return id == null ? ItemStack.EMPTY : new ItemStack(BuiltInRegistries.ITEM.get(id));
+    }
+}

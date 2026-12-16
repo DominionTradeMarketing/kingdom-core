@@ -1,6 +1,7 @@
 {
   "name": "Archer",
   "role": "Ranged",
+  "icon": "minecraft:bow",
   "order": 3,
   "skills": [
     {
@@ -9,7 +10,8 @@
       "tier": 1,
       "type": "active",
       "cooldown": 5,
-      "description": "Fire 3 arrows in a spread. No arrows needed."
+      "description": "Fire 3 arrows in a spread. No arrows needed.",
+      "icon": "minecraft:arrow"
     },
     {
       "id": "roll",
@@ -17,7 +19,8 @@
       "tier": 1,
       "type": "active",
       "cooldown": 6,
-      "description": "Quick dodge backwards with a moment of protection."
+      "description": "Quick dodge backwards with a moment of protection.",
+      "icon": "minecraft:feather"
     },
     {
       "id": "snare_arrow",
@@ -25,7 +28,8 @@
       "tier": 2,
       "type": "active",
       "cooldown": 12,
-      "description": "Arrow that roots the target for 3s."
+      "description": "Arrow that roots the target for 3s.",
+      "icon": "minecraft:cobweb"
     },
     {
       "id": "explosive_arrow",
@@ -33,14 +37,16 @@
       "tier": 2,
       "type": "active",
       "cooldown": 14,
-      "description": "Arrow that bursts on impact for area damage. No block damage."
+      "description": "Arrow that bursts on impact for area damage. No block damage.",
+      "icon": "minecraft:tnt"
     },
     {
       "id": "eagle_eye",
       "name": "Eagle Eye",
       "tier": 2,
       "type": "passive",
-      "description": "+20% arrow damage."
+      "description": "+20% arrow damage.",
+      "icon": "minecraft:spyglass"
     },
     {
       "id": "arrow_rain",
@@ -48,7 +54,8 @@
       "tier": 3,
       "type": "active",
       "cooldown": 30,
-      "description": "Rain arrows on the spot you look at for 3s."
+      "description": "Rain arrows on the spot you look at for 3s.",
+      "icon": "minecraft:spectral_arrow"
     },
     {
       "id": "piercing_shot",
@@ -56,14 +63,16 @@
       "tier": 3,
       "type": "active",
       "cooldown": 15,
-      "description": "A shot that passes through every enemy in a 30 block line."
+      "description": "A shot that passes through every enemy in a 30 block line.",
+      "icon": "minecraft:crossbow"
     },
     {
       "id": "full_quiver",
       "name": "Full Quiver",
       "tier": 3,
       "type": "passive",
-      "description": "30% chance for a bow shot to not use an arrow."
+      "description": "30% chance for a bow shot to not use an arrow.",
+      "icon": "minecraft:tipped_arrow"
     },
     {
       "id": "barrage",
@@ -71,21 +80,24 @@
       "tier": 4,
       "type": "active",
       "cooldown": 35,
-      "description": "Fire 10 arrows rapidly."
+      "description": "Fire 10 arrows rapidly.",
+      "icon": "minecraft:bow"
     },
     {
       "id": "wind_step",
       "name": "Wind Step",
       "tier": 4,
       "type": "passive",
-      "description": "Roll also gives Speed II for 3s."
+      "description": "Roll also gives Speed II for 3s.",
+      "icon": "minecraft:phantom_membrane"
     },
     {
       "id": "hunters_instinct",
       "name": "Hunter's Instinct",
       "tier": 4,
       "type": "passive",
-      "description": "Your arrow hits make the target glow for 6s."
+      "description": "Your arrow hits make the target glow for 6s.",
+      "icon": "minecraft:compass"
     }
   ]
 }

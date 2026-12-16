@@ -8,9 +8,11 @@ import javax.annotation.Nullable;
 
 import com.dominiontrademarketing.kingdomcore.quest.QuestManager;
 import com.dominiontrademarketing.kingdomcore.registry.ModEntities;
-import com.dominiontrademarketing.kingdomcore.skills.Skills;
+import com.dominiontrademarketing.kingdomcore.data.KingdomData;
+import com.dominiontrademarketing.kingdomcore.network.ClientSync;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -31,7 +33,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 /**
  * Town NPCs: a still, unkillable figure with a player-style look and an outfit for its job.
- * Right-clicking it opens a chat dialogue. NPCs placed as villagers before this change are
+ * Right-clicking it opens its screen. NPCs placed as villagers before this change are
  * swapped for the new look automatically when their chunk loads.
  */
 public final class NpcManager {
@@ -106,7 +108,18 @@ public final class NpcManager {
         npc.setSilent(true);
         npc.getPersistentData().putString(ROLE_TAG, role.id());
         level.addFreshEntity(npc);
+        remember(level, npc, role);
         return npc;
+    }
+
+    /** Saves where an NPC stands so the HUD can point players to it. */
+    private static void remember(ServerLevel level, Entity npc, Role role) {
+        KingdomData data = KingdomData.get(level.getServer());
+        GlobalPos here = GlobalPos.of(level.dimension(), npc.blockPosition());
+        if (!here.equals(data.npcs().get(role.id()))) {
+            data.npcs().put(role.id(), here);
+            data.setDirty();
+        }
     }
 
     /** Removes the nearest NPC within 5 blocks. */
@@ -117,6 +130,12 @@ public final class NpcManager {
             if (nearest == null || e.distanceToSqr(player) < nearest.distanceToSqr(player)) nearest = e;
         }
         if (nearest == null) return false;
+        Role role = roleOf(nearest);
+        KingdomData data = KingdomData.get(player.server);
+        if (role != null && GlobalPos.of(player.level().dimension(), nearest.blockPosition()).equals(data.npcs().get(role.id()))) {
+            data.npcs().remove(role.id());
+            data.setDirty();
+        }
         nearest.discard();
         return true;
     }
@@ -135,7 +154,7 @@ public final class NpcManager {
         if (event.getHand() != InteractionHand.MAIN_HAND || !(event.getEntity() instanceof ServerPlayer player)) return;
         switch (role) {
             case TAVERN -> QuestManager.talkToTavern(player);
-            case CLASS_MASTER -> player.sendSystemMessage(Skills.masterGreeting(player));
+            case CLASS_MASTER -> ClientSync.openSkills(player, true);
         }
     }
 
@@ -146,8 +165,12 @@ public final class NpcManager {
 
     /** Queues villager NPCs from before the new look, to be replaced next tick. */
     public static void onEntityJoin(EntityJoinLevelEvent event) {
-        if (!event.getLevel().isClientSide() && event.getEntity() instanceof Villager v && isNpc(v)) {
+        if (event.getLevel().isClientSide()) return;
+        if (event.getEntity() instanceof Villager v && isNpc(v)) {
             TO_UPGRADE.add(v);
+        } else if (event.getEntity() instanceof NpcEntity npc && event.getLevel() instanceof ServerLevel level) {
+            Role role = roleOf(npc);
+            if (role != null) remember(level, npc, role);
         }
     }
 

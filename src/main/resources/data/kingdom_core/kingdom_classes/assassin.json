@@ -1,6 +1,7 @@
 {
   "name": "Assassin",
   "role": "Burst, mobility",
+  "icon": "minecraft:shears",
   "order": 2,
   "skills": [
     {
@@ -9,7 +10,8 @@
       "tier": 1,
       "type": "active",
       "cooldown": 6,
-      "description": "Heavy strike on the enemy in front. Much stronger from behind."
+      "description": "Heavy strike on the enemy in front. Much stronger from behind.",
+      "icon": "minecraft:iron_sword"
     },
     {
       "id": "shadow_step",
@@ -17,7 +19,8 @@
       "tier": 1,
       "type": "active",
       "cooldown": 10,
-      "description": "Teleport behind the enemy you are looking at (16 blocks)."
+      "description": "Teleport behind the enemy you are looking at (16 blocks).",
+      "icon": "minecraft:ender_pearl"
     },
     {
       "id": "smoke_bomb",
@@ -25,7 +28,8 @@
       "tier": 2,
       "type": "active",
       "cooldown": 20,
-      "description": "Go invisible for 5s. Nearby enemies are blinded, slowed and lose track of you."
+      "description": "Go invisible for 5s. Nearby enemies are blinded, slowed and lose track of you.",
+      "icon": "minecraft:gunpowder"
     },
     {
       "id": "poison_blade",
@@ -33,14 +37,16 @@
       "tier": 2,
       "type": "active",
       "cooldown": 18,
-      "description": "Your next 5 melee hits poison."
+      "description": "Your next 5 melee hits poison.",
+      "icon": "minecraft:spider_eye"
     },
     {
       "id": "light_feet",
       "name": "Light Feet",
       "tier": 2,
       "type": "passive",
-      "description": "Permanent Speed I."
+      "description": "Permanent Speed I.",
+      "icon": "minecraft:leather_boots"
     },
     {
       "id": "execute",
@@ -48,7 +54,8 @@
       "tier": 3,
       "type": "active",
       "cooldown": 25,
-      "description": "Big hit. Huge against enemies under 30% health."
+      "description": "Big hit. Huge against enemies under 30% health.",
+      "icon": "minecraft:wither_skeleton_skull"
     },
     {
       "id": "fan_of_knives",
@@ -56,14 +63,16 @@
       "tier": 3,
       "type": "active",
       "cooldown": 12,
-      "description": "Throw knives in a cone 8 blocks ahead."
+      "description": "Throw knives in a cone 8 blocks ahead.",
+      "icon": "minecraft:shears"
     },
     {
       "id": "evasion",
       "name": "Evasion",
       "tier": 3,
       "type": "passive",
-      "description": "15% chance to dodge a hit."
+      "description": "15% chance to dodge a hit.",
+      "icon": "minecraft:rabbit_foot"
     },
     {
       "id": "death_mark",
@@ -71,21 +80,24 @@
       "tier": 4,
       "type": "active",
       "cooldown": 30,
-      "description": "Marked target takes 50% more damage from you for 8s."
+      "description": "Marked target takes 50% more damage from you for 8s.",
+      "icon": "minecraft:fermented_spider_eye"
     },
     {
       "id": "vanish",
       "name": "Vanish",
       "tier": 4,
       "type": "passive",
-      "description": "Kills reset Shadow Step."
+      "description": "Kills reset Shadow Step.",
+      "icon": "minecraft:glass_pane"
     },
     {
       "id": "assassins_focus",
       "name": "Assassin's Focus",
       "tier": 4,
       "type": "passive",
-      "description": "+25% damage when hitting from behind."
+      "description": "+25% damage when hitting from behind.",
+      "icon": "minecraft:ender_eye"
     }
   ]
 }

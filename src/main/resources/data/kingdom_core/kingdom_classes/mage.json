@@ -1,6 +1,7 @@
 {
   "name": "Mage",
   "role": "Area damage",
+  "icon": "minecraft:blaze_rod",
   "order": 5,
   "skills": [
     {
@@ -9,7 +10,8 @@
       "tier": 1,
       "type": "active",
       "cooldown": 4,
-      "description": "Fire bolt (24 blocks) that bursts on impact and sets enemies alight."
+      "description": "Fire bolt (24 blocks) that bursts on impact and sets enemies alight.",
+      "icon": "minecraft:fire_charge"
     },
     {
       "id": "frost_nova",
@@ -17,7 +19,8 @@
       "tier": 1,
       "type": "active",
       "cooldown": 12,
-      "description": "Damage, slow and freeze enemies within 6 blocks."
+      "description": "Damage, slow and freeze enemies within 6 blocks.",
+      "icon": "minecraft:packed_ice"
     },
     {
       "id": "blink",
@@ -25,7 +28,8 @@
       "tier": 2,
       "type": "active",
       "cooldown": 8,
-      "description": "Teleport up to 8 blocks forward."
+      "description": "Teleport up to 8 blocks forward.",
+      "icon": "minecraft:chorus_fruit"
     },
     {
       "id": "chain_lightning",
@@ -33,14 +37,16 @@
       "tier": 2,
       "type": "active",
       "cooldown": 14,
-      "description": "Lightning that jumps between up to 5 enemies."
+      "description": "Lightning that jumps between up to 5 enemies.",
+      "icon": "minecraft:lightning_rod"
     },
     {
       "id": "mana_flow",
       "name": "Mana Flow",
       "tier": 2,
       "type": "passive",
-      "description": "15% shorter cooldowns."
+      "description": "15% shorter cooldowns.",
+      "icon": "minecraft:lapis_lazuli"
     },
     {
       "id": "meteor",
@@ -48,7 +54,8 @@
       "tier": 3,
       "type": "active",
       "cooldown": 40,
-      "description": "Call a meteor onto the spot you look at. Lands after 1.5s."
+      "description": "Call a meteor onto the spot you look at. Lands after 1.5s.",
+      "icon": "minecraft:magma_block"
     },
     {
       "id": "arcane_barrier",
@@ -56,14 +63,16 @@
       "tier": 3,
       "type": "active",
       "cooldown": 30,
-      "description": "Shield yourself with 6 absorption hearts for 10s."
+      "description": "Shield yourself with 6 absorption hearts for 10s.",
+      "icon": "minecraft:amethyst_shard"
     },
     {
       "id": "ignite",
       "name": "Ignite",
       "tier": 3,
       "type": "passive",
-      "description": "Your fire burns twice as long and fire skills hit harder."
+      "description": "Your fire burns twice as long and fire skills hit harder.",
+      "icon": "minecraft:blaze_powder"
     },
     {
       "id": "blizzard",
@@ -71,21 +80,24 @@
       "tier": 4,
       "type": "active",
       "cooldown": 45,
-      "description": "Freezing storm on the spot you look at for 6s."
+      "description": "Freezing storm on the spot you look at for 6s.",
+      "icon": "minecraft:snowball"
     },
     {
       "id": "frostbite",
       "name": "Frostbite",
       "tier": 4,
       "type": "passive",
-      "description": "Frozen enemies take 20% more damage from you."
+      "description": "Frozen enemies take 20% more damage from you.",
+      "icon": "minecraft:blue_ice"
     },
     {
       "id": "arcane_mastery",
       "name": "Arcane Mastery",
       "tier": 4,
       "type": "passive",
-      "description": "+15% skill damage."
+      "description": "+15% skill damage.",
+      "icon": "minecraft:enchanted_book"
     }
   ]
 }

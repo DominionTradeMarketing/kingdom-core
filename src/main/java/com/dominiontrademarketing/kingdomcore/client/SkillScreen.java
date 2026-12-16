@@ -1,0 +1,375 @@
+package com.dominiontrademarketing.kingdomcore.client;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import javax.annotation.Nullable;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
+
+/**
+ * Client only: classes and skill trees. Left: the five classes. Right: the viewed class's skills by tier.
+ * Click a skill to see it, learn it (at the Class Master) or put it on a key. Opened by talking to the
+ * Class Master, or anywhere with K (to look and change keys, not to buy).
+ */
+public class SkillScreen extends Screen {
+    private static final int TILE = 20;
+    private static final int CLASS_ROW = 26;
+    private static final int TIER_ROW = 30;
+
+    private final boolean atMaster;
+    private String viewClass = "";
+    private String selected = "";
+    private int left;
+    private int top;
+    private int panelW;
+    private int panelH;
+    private int treeX;
+    private int treeY;
+    private int cellW;
+    private int detailY;
+
+    public SkillScreen(boolean atMaster) {
+        super(Component.literal("Skills"));
+        this.atMaster = atMaster;
+        String current = ClientState.classId();
+        if (!current.isEmpty()) {
+            viewClass = current;
+        } else if (!ClientState.classes().isEmpty()) {
+            viewClass = ClientState.str(ClientState.classes().get(0).getAsJsonObject(), "id");
+        }
+    }
+
+    /** Called when new state arrives from the server. */
+    void refresh() {
+        rebuildWidgets();
+    }
+
+    @Nullable
+    private JsonObject viewed() {
+        return ClientState.classDef(viewClass);
+    }
+
+    private boolean viewingOwnClass() {
+        return !viewClass.isEmpty() && viewClass.equals(ClientState.classId());
+    }
+
+    @Override
+    protected void init() {
+        panelW = Math.min(430, width - 12);
+        panelH = Math.min(262, height - 12);
+        left = (width - panelW) / 2;
+        top = (height - panelH) / 2;
+        treeX = left + 124;
+        treeY = top + 34;
+        cellW = Math.max(60, (left + panelW - 8 - treeX) / 3);
+        detailY = treeY + 4 * TIER_ROW + 4;
+
+        JsonObject cls = viewed();
+        if (cls == null) return;
+        JsonObject skill = ClientState.skill(cls, selected);
+        int by = top + panelH - 26;
+
+        if (!viewingOwnClass()) {
+            int cost = ClientState.integer(cls, "switchCost");
+            boolean first = ClientState.classId().isEmpty();
+            String label = (first ? "Become a " : "Switch to ") + ClientState.str(cls, "name") + (cost == 0 ? " (free)" : " (" + cost + " coins)");
+            Button b = Button.builder(Component.literal(label), btn -> command("kingdom class choose " + viewClass))
+                    .bounds(treeX, by, Math.min(200, left + panelW - 8 - treeX), 20).build();
+            if (!atMaster) {
+                b.active = false;
+                b.setTooltip(Tooltip.create(Component.literal("Talk to the Class Master to pick a class.")));
+            } else if (ClientState.coins() < cost) {
+                b.active = false;
+                b.setTooltip(Tooltip.create(Component.literal("You need " + cost + " coins. You have " + ClientState.coins() + ".")));
+            } else if (!first) {
+                b.setTooltip(Tooltip.create(Component.literal("Skills you bought stay with each class, so you can come back to it later.")));
+            }
+            addRenderableWidget(b);
+            return;
+        }
+        if (skill == null) return;
+
+        boolean owned = ClientState.bool(skill, "owned");
+        if (!owned) {
+            int cost = ClientState.integer(skill, "cost");
+            boolean open = tierOpen(cls, ClientState.integer(skill, "tier"));
+            Button b = Button.builder(Component.literal(cost == 0 ? "Learn (free)" : "Learn (" + cost + " coins)"),
+                    btn -> command("kingdom skills buy " + selected)).bounds(treeX, by, 120, 20).build();
+            String why = null;
+            if (!open) why = "Learn " + ClientState.integer(ClientState.get(), "skillsPerTier") + " skills from each tier below first.";
+            else if (!atMaster) why = "Skills are learned at the Class Master.";
+            else if (ClientState.coins() < cost) why = "You need " + cost + " coins. You have " + ClientState.coins() + ".";
+            if (why != null) {
+                b.active = false;
+                b.setTooltip(Tooltip.create(Component.literal(why)));
+            }
+            addRenderableWidget(b);
+        } else if (ClientState.bool(skill, "active")) {
+            JsonArray slots = cls.getAsJsonArray("slots");
+            for (int i = 0; i < 4; i++) {
+                int slot = i + 1;
+                boolean here = i < slots.size() && selected.equals(slots.get(i).getAsString());
+                Button b = Button.builder(Component.literal((here ? "§6" : "") + KingdomClient.keyName(i)),
+                        btn -> command("kingdom skills equip " + selected + " " + slot)).bounds(treeX + 52 + i * 26, by, 22, 20).build();
+                b.setTooltip(Tooltip.create(Component.literal(here ? "On this key" : "Put on key " + KingdomClient.keyName(i))));
+                addRenderableWidget(b);
+            }
+        }
+    }
+
+    private static boolean tierOpen(JsonObject cls, int tier) {
+        JsonArray tiers = cls.getAsJsonArray("tierOpen");
+        return tier >= 1 && tier <= tiers.size() && tiers.get(tier - 1).getAsBoolean();
+    }
+
+    private void command(String command) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null) mc.player.connection.sendCommand(command);
+    }
+
+    // ------------------------------------------------------------ input
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (super.mouseClicked(mouseX, mouseY, button)) return true;
+        JsonArray classes = ClientState.classes();
+        for (int i = 0; i < classes.size(); i++) {
+            int y = treeY + i * CLASS_ROW;
+            if (inside(mouseX, mouseY, left + 6, y, 112, CLASS_ROW - 2)) {
+                viewClass = ClientState.str(classes.get(i).getAsJsonObject(), "id");
+                selected = "";
+                rebuildWidgets();
+                return true;
+            }
+        }
+        String hit = skillAt(mouseX, mouseY);
+        if (hit != null) {
+            selected = hit;
+            rebuildWidgets();
+            return true;
+        }
+        return false;
+    }
+
+    private static boolean inside(double mx, double my, int x, int y, int w, int h) {
+        return mx >= x && mx < x + w && my >= y && my < y + h;
+    }
+
+    /** Positions of the skill tiles: [x, y] per skill, in the order of the class's skill list. */
+    private List<int[]> tilePositions(JsonObject cls) {
+        List<int[]> out = new ArrayList<>();
+        int[] perTier = new int[5];
+        for (JsonElement e : cls.getAsJsonArray("skills")) {
+            int tier = Math.max(1, Math.min(4, ClientState.integer(e.getAsJsonObject(), "tier")));
+            int col = perTier[tier]++;
+            out.add(new int[] {treeX + col * cellW, treeY + (tier - 1) * TIER_ROW + 10});
+        }
+        return out;
+    }
+
+    @Nullable
+    private String skillAt(double mx, double my) {
+        JsonObject cls = viewed();
+        if (cls == null) return null;
+        JsonArray skills = cls.getAsJsonArray("skills");
+        List<int[]> pos = tilePositions(cls);
+        for (int i = 0; i < skills.size(); i++) {
+            if (inside(mx, my, pos.get(i)[0] - 1, pos.get(i)[1] - 1, cellW - 4, TILE + 2)) {
+                return ClientState.str(skills.get(i).getAsJsonObject(), "id");
+            }
+        }
+        return null;
+    }
+
+    // ------------------------------------------------------------ drawing
+
+    @Override
+    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        super.renderBackground(g, mouseX, mouseY, partialTick);
+        Panels.panel(g, left, top, panelW, panelH);
+        g.fill(left + 120, top + 30, left + 121, top + panelH - 6, 0x60E0B040);
+        g.fill(left + 6, top + 28, left + panelW - 6, top + 29, 0x60E0B040);
+    }
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        super.render(g, mouseX, mouseY, partialTick);
+        String header = atMaster ? "Class Master" : "Your skills";
+        g.drawString(font, header, left + 10, top + 10, 0xFFFFD84A, true);
+        String coins = ClientState.coins() + " coins";
+        g.renderItem(ClientState.icon("minecraft:gold_nugget"), left + panelW - 26 - font.width(coins), top + 5);
+        g.drawString(font, coins, left + panelW - 8 - font.width(coins), top + 10, 0xFFFFD84A, true);
+
+        renderClasses(g, mouseX, mouseY);
+        JsonObject cls = viewed();
+        if (cls == null) {
+            g.drawString(font, "No classes loaded.", treeX, treeY, 0xFFFF8080, true);
+            return;
+        }
+        String title = ClientState.str(cls, "name") + "  §7" + ClientState.str(cls, "role");
+        g.drawString(font, title, treeX, top + 10 + 0, 0xFFFFFFFF, true);
+        String tooltipSkill = renderTree(g, cls, mouseX, mouseY);
+        renderDetail(g, cls);
+        if (tooltipSkill != null) {
+            JsonObject s = ClientState.skill(cls, tooltipSkill);
+            if (s != null) g.renderComponentTooltip(font, tooltip(cls, s), mouseX, mouseY);
+        }
+    }
+
+    private void renderClasses(GuiGraphics g, int mouseX, int mouseY) {
+        JsonArray classes = ClientState.classes();
+        for (int i = 0; i < classes.size(); i++) {
+            JsonObject c = classes.get(i).getAsJsonObject();
+            String id = ClientState.str(c, "id");
+            int y = treeY + i * CLASS_ROW;
+            boolean viewing = id.equals(viewClass);
+            boolean mine = id.equals(ClientState.classId());
+            boolean hover = inside(mouseX, mouseY, left + 6, y, 112, CLASS_ROW - 2);
+            g.fill(left + 6, y, left + 118, y + CLASS_ROW - 2, viewing ? 0x60E0B040 : hover ? 0x30FFFFFF : 0x20000000);
+            g.renderItem(ClientState.icon(ClientState.str(c, "icon")), left + 9, y + 3);
+            g.drawString(font, ClientState.str(c, "name"), left + 28, y + 3, mine ? 0xFF7CFC7C : 0xFFFFFFFF, true);
+            String sub = mine ? "Your class" : ClientState.str(c, "role");
+            g.drawString(font, font.plainSubstrByWidth(sub, 88), left + 28, y + 13, mine ? 0xFF7CFC7C : 0xFF9A9A9A, false);
+        }
+        if (ClientState.classId().isEmpty()) {
+            int y = treeY + classes.size() * CLASS_ROW + 4;
+            for (FormattedCharSequence line : font.split(Component.literal("Pick a class to start. Your first one is free."), 108)) {
+                g.drawString(font, line, left + 8, y, 0xFFFFE080, false);
+                y += 10;
+            }
+        }
+    }
+
+    /** Draws the skill tiles. Returns the id of the skill under the mouse, if any. */
+    @Nullable
+    private String renderTree(GuiGraphics g, JsonObject cls, int mouseX, int mouseY) {
+        boolean own = viewingOwnClass();
+        for (int tier = 1; tier <= 4; tier++) {
+            boolean open = tierOpen(cls, tier);
+            int y = treeY + (tier - 1) * TIER_ROW;
+            String label = "Tier " + tier + (own && !open ? "  (locked)" : "");
+            g.drawString(font, label, treeX, y, own && !open ? 0xFF707070 : 0xFFE0B040, false);
+        }
+        String hovered = null;
+        JsonArray skills = cls.getAsJsonArray("skills");
+        List<int[]> pos = tilePositions(cls);
+        JsonArray slots = cls.getAsJsonArray("slots");
+        for (int i = 0; i < skills.size(); i++) {
+            JsonObject s = skills.get(i).getAsJsonObject();
+            String id = ClientState.str(s, "id");
+            int x = pos.get(i)[0];
+            int y = pos.get(i)[1];
+            boolean owned = ClientState.bool(s, "owned");
+            boolean open = tierOpen(cls, ClientState.integer(s, "tier"));
+            int cost = ClientState.integer(s, "cost");
+            boolean buyable = own && !owned && open && ClientState.coins() >= cost;
+            int border = owned ? 0xFF4CC24C : buyable ? 0xFFE0B040 : open ? 0xFF6A6A6A : 0xFF333333;
+            if (id.equals(selected)) border = 0xFFFFFFFF;
+            Panels.slot(g, x, y, TILE, border, 0xFF101018);
+            g.renderItem(ClientState.icon(ClientState.str(s, "icon")), x + 2, y + 2);
+            if (!owned) {
+                g.pose().pushPose();
+                g.pose().translate(0, 0, 200);
+                g.fill(x, y, x + TILE, y + TILE, open ? 0x70000000 : 0xB0000000);
+                g.pose().popPose();
+            }
+            int keyIndex = -1;
+            for (int k = 0; k < slots.size(); k++) if (own && id.equals(slots.get(k).getAsString())) keyIndex = k;
+            int nameColor = owned ? 0xFFFFFFFF : open ? 0xFFB0B0B0 : 0xFF6A6A6A;
+            g.drawString(font, font.plainSubstrByWidth(ClientState.str(s, "name"), cellW - TILE - 8), x + TILE + 4, y + 1, nameColor, false);
+            String sub;
+            int subColor;
+            if (owned) {
+                sub = !ClientState.bool(s, "active") ? "Passive" : keyIndex >= 0 ? "Key " + KingdomClient.keyName(keyIndex) : "Learned";
+                subColor = keyIndex >= 0 ? 0xFFFFD84A : 0xFF4CC24C;
+            } else {
+                sub = (cost == 0 ? "Free" : cost + "c") + (ClientState.bool(s, "active") ? "" : " · passive");
+                subColor = buyable ? 0xFFFFD84A : 0xFF7A7A7A;
+            }
+            g.drawString(font, font.plainSubstrByWidth(sub, cellW - TILE - 8), x + TILE + 4, y + 11, subColor, false);
+            if (inside(mouseX, mouseY, x - 1, y - 1, cellW - 4, TILE + 2)) hovered = id;
+        }
+        return hovered;
+    }
+
+    private void renderDetail(GuiGraphics g, JsonObject cls) {
+        int x = treeX;
+        int y = detailY;
+        int w = left + panelW - 8 - treeX;
+        g.fill(x - 2, y - 2, x + w, y - 1, 0x40E0B040);
+        JsonObject s = ClientState.skill(cls, selected);
+        if (s == null) {
+            String hint = viewingOwnClass()
+                    ? (atMaster ? "Click a skill to see it and learn it." : "Click a skill to put it on a key. Learn new skills at the Class Master.")
+                    : "Look through this class's skills. " + (atMaster ? "Pick it with the button below." : "Pick classes at the Class Master.");
+            int ly = y + 2;
+            for (FormattedCharSequence line : font.split(Component.literal(hint), w)) {
+                g.drawString(font, line, x, ly, 0xFFB0B0B0, false);
+                ly += 10;
+            }
+            return;
+        }
+        boolean active = ClientState.bool(s, "active");
+        g.drawString(font, ClientState.str(s, "name"), x, y + 2, 0xFFFFD84A, true);
+        String kind = active ? "Active · " + ClientState.integer(s, "cooldown") + "s cooldown" : "Passive · always on";
+        g.drawString(font, kind, x + font.width(ClientState.str(s, "name")) + 8, y + 2, 0xFF9A9A9A, false);
+        int ly = y + 14;
+        int maxY = top + panelH - 30;
+        for (FormattedCharSequence line : font.split(Component.literal(ClientState.str(s, "description")), w)) {
+            if (ly + 9 > maxY) break;
+            g.drawString(font, line, x, ly, 0xFFE8E8E8, false);
+            ly += 10;
+        }
+        if (viewingOwnClass() && ClientState.bool(s, "owned") && active) {
+            g.drawString(font, "Put on key:", x, top + panelH - 20, 0xFFB0B0B0, false);
+        } else if (viewingOwnClass() && ClientState.bool(s, "owned")) {
+            g.drawString(font, "Learned. Passives are always on.", x, top + panelH - 20, 0xFF4CC24C, false);
+        }
+    }
+
+    private List<Component> tooltip(JsonObject cls, JsonObject s) {
+        List<Component> lines = new ArrayList<>();
+        lines.add(Component.literal("§6" + ClientState.str(s, "name")));
+        lines.add(Component.literal(ClientState.bool(s, "active")
+                ? "§7Active, " + ClientState.integer(s, "cooldown") + "s cooldown" : "§7Passive, always on"));
+        String desc = ClientState.str(s, "description");
+        // Wrap long descriptions by hand so the tooltip stays narrow.
+        StringBuilder line = new StringBuilder();
+        for (String word : desc.split(" ")) {
+            if (font.width(line + " " + word) > 200 && line.length() > 0) {
+                lines.add(Component.literal("§f" + line));
+                line.setLength(0);
+            }
+            if (line.length() > 0) line.append(' ');
+            line.append(word);
+        }
+        if (line.length() > 0) lines.add(Component.literal("§f" + line));
+        if (viewingOwnClass()) {
+            if (ClientState.bool(s, "owned")) {
+                lines.add(Component.literal("§aLearned"));
+            } else if (!tierOpen(cls, ClientState.integer(s, "tier"))) {
+                lines.add(Component.literal("§8Locked: learn more skills from lower tiers"));
+            } else {
+                int cost = ClientState.integer(s, "cost");
+                lines.add(Component.literal("§e" + (cost == 0 ? "Free" : cost + " coins")));
+            }
+        }
+        return lines;
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+}
