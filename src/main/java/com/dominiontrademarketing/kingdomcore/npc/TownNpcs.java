@@ -39,7 +39,7 @@ import net.minecraft.world.item.ItemStack;
  * <li>Blacksmith: repairs your held item or worn armor for coins</li>
  * <li>King: pays a one-time royal bounty for each boss you've beaten</li>
  * <li>Dungeon Scout: boss gates (with a HUD arrow to each) and the bestiary</li>
- * <li>Clan Registrar: parties now; clan kingdoms when they're built</li>
+ * <li>Clan Registrar: parties and clan kingdoms (Blueprint book)</li>
  * <li>Gate Guard: points the HUD arrow at any town NPC</li>
  * </ul>
  * Every button runs a /kingdom command that checks the player is still next to the NPC.
@@ -269,7 +269,7 @@ public final class TownNpcs {
             d.line("• " + e.name() + ": " + (status == Bestiary.Status.BEATEN ? "§abeaten" : status == Bestiary.Status.OPEN ? "§egate open" : "§7locked") + extra
                     + (away.isEmpty() ? "" : " §7- " + away));
             if (gate != null) {
-                d.button("Show me the " + e.name() + " gate", "kingdom town track gate " + dungeon.id(), "The arrow in the top left will point there");
+                d.button("Show me the " + e.name() + " gate", "kingdom town track gate " + dungeon.id(), "The arrow on the right will point there");
             }
         }
         if (!any) d.line("§7No boss gates are set up yet.");
@@ -285,8 +285,8 @@ public final class TownNpcs {
         List<String> intro = new ArrayList<>();
         intro.add(greeting(NpcManager.Role.CLAN_REGISTRAR, player));
         intro.add("");
-        intro.add("\"Clans and their kingdoms are signed here. The charters aren't ready yet,");
-        intro.add("but I can put you in a party today.\"");
+        intro.add("\"Clans and their kingdoms are signed here. Plant your Heart, then open the");
+        intro.add("Blueprint book (U, or click your Heart) to build. I can also put you in a party.\"");
         intro.add("");
         intro.add(r.bossClears.contains("naga")
                 ? "§aYou've beaten the Naga, so you'll be able to found a clan kingdom."
@@ -304,7 +304,7 @@ public final class TownNpcs {
         Map<String, GlobalPos> npcs = KingdomData.get(player.server).npcs();
         for (NpcManager.Role role : NpcManager.Role.values()) {
             if (role == NpcManager.Role.GATE_GUARD || !npcs.containsKey(role.id())) continue;
-            d.button(role.title() + ": " + role.job(), "kingdom town track npc " + role.id(), "The arrow in the top left will point to the " + role.title());
+            d.button(role.title() + ": " + role.job(), "kingdom town track npc " + role.id(), "The arrow on the right will point to the " + role.title());
         }
         d.close("Thanks");
         ClientSync.openDialog(player, d);
@@ -317,7 +317,7 @@ public final class TownNpcs {
         if (pos == null) return Chat.error("Nobody by that name in town.");
         Waypoints.set(player, "Go to the " + role.title(), pos);
         ClientSync.sync(player, true);
-        return Chat.info("Follow the arrow in the top left to the " + role.title() + ".");
+        return Chat.info("Follow the arrow on the right to the " + role.title() + ".");
     }
 
     public static Component trackGate(ServerPlayer player, String dungeonId) {
@@ -326,6 +326,6 @@ public final class TownNpcs {
         if (pos == null) return Chat.error("That gate isn't set up.");
         Waypoints.set(player, "Go to the " + d.name() + " gate", pos);
         ClientSync.sync(player, true);
-        return Chat.info("Follow the arrow in the top left to the " + d.name() + " gate.");
+        return Chat.info("Follow the arrow on the right to the " + d.name() + " gate.");
     }
 }

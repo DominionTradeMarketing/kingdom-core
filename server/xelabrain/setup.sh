@@ -14,6 +14,7 @@ TF_VERSION="4.8.3344"
 RU_VERSION="0.6-neoforge-21.1"
 LITHO_VERSION="1.8.1-neoforge-21.1"
 TECTONIC_VERSION="bI5cwLwn"   # Tectonic 3.0.12 (Modrinth version id)
+GECKOLIB_VERSION="4.7.1"      # same as gradle.properties (animated enemies)
 REPO="DominionTradeMarketing/kingdom-core"
 SERVER_DIR="${1:-$HOME/kingdom-core-server}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -67,6 +68,17 @@ get_modrinth() { # slug version
 get_modrinth regions-unexplored "$RU_VERSION"
 get_modrinth lithostitched "$LITHO_VERSION"
 get_modrinth tectonic "$TECTONIC_VERSION"
+
+# 2c. GeckoLib (animated enemy models; every client needs it too)
+GECKO_JAR="mods/geckolib-neoforge-1.21.1-${GECKOLIB_VERSION}.jar"
+if [ ! -f "$GECKO_JAR" ]; then
+  log "Downloading GeckoLib ${GECKOLIB_VERSION}..."
+  rm -f mods/geckolib-*.jar
+  curl -fL -o "$GECKO_JAR" \
+    "https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/software/bernie/geckolib/geckolib-neoforge-1.21.1/${GECKOLIB_VERSION}/geckolib-neoforge-1.21.1-${GECKOLIB_VERSION}.jar"
+else
+  log "GeckoLib ${GECKOLIB_VERSION} already present."
+fi
 
 # 3. Kingdom Core jar: latest green build of main, via the GitHub CLI if it is signed in
 if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then

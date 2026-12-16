@@ -22,11 +22,20 @@ public final class ClientState {
     private ClientState() {}
 
     public static void receive(String json) {
+        java.util.Set<String> before = new java.util.HashSet<>();
+        for (JsonObject q : activeQuests()) before.add(str(q, "id"));
+        boolean first = !hasData();
         try {
             state = JsonParser.parseString(json).getAsJsonObject();
         } catch (RuntimeException e) {
             KingdomCore.LOGGER.warn("Bad Kingdom Core state from server", e);
             return;
+        }
+        // A quest just taken becomes the tracked one, like most RPGs.
+        if (!first) {
+            for (JsonObject q : activeQuests()) {
+                if (!before.contains(str(q, "id"))) tracked = str(q, "id");
+            }
         }
         if (Minecraft.getInstance().screen instanceof SkillScreen screen) screen.refresh();
         if (Minecraft.getInstance().screen instanceof QuestLogScreen screen) screen.refresh();
@@ -46,6 +55,7 @@ public final class ClientState {
             case "dialog" -> mc.setScreen(new DialogScreen(o));
             case "shop" -> mc.setScreen(new ShopScreen(o));
             case "bestiary" -> mc.setScreen(new BestiaryScreen(o));
+            case "kingdom" -> mc.setScreen(new KingdomScreen(o));
             default -> KingdomCore.LOGGER.warn("Unknown Kingdom Core screen {}", screen);
         }
     }
@@ -61,6 +71,14 @@ public final class ClientState {
 
     public static void track(String questId) {
         tracked = questId;
+    }
+
+    /** The one quest the HUD shows: the tracked one if it is still active, otherwise the first active one. */
+    @Nullable
+    public static JsonObject shownQuest() {
+        java.util.List<JsonObject> active = activeQuests();
+        for (JsonObject q : active) if (str(q, "id").equals(tracked)) return q;
+        return active.isEmpty() ? null : active.get(0);
     }
 
     /** Active quests, in order. */

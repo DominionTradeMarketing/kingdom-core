@@ -46,12 +46,27 @@ public final class KingdomPayloads {
         }
     }
 
+    /** The ghost box for the blueprint a player holds: {"box":[x0,y0,z0,x1,y1,z1],"door":[x,y,z],"ok":true}, or {} for none. */
+    public record Preview(String json) implements CustomPacketPayload {
+        public static final Type<Preview> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "preview"));
+        public static final StreamCodec<ByteBuf, Preview> STREAM_CODEC =
+                ByteBufCodecs.stringUtf8(4096).map(Preview::new, Preview::json);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("2");
+        PayloadRegistrar registrar = event.registrar("3");
         KingdomActionPayload.register(registrar);
         // The client classes are only touched when a packet arrives, which only happens on a client.
         registrar.playToClient(Sync.TYPE, Sync.STREAM_CODEC, (payload, context) -> context.enqueueWork(() -> {
             if (FMLEnvironment.dist.isClient()) com.dominiontrademarketing.kingdomcore.client.ClientState.receive(payload.json());
+        }));
+        registrar.playToClient(Preview.TYPE, Preview.STREAM_CODEC, (payload, context) -> context.enqueueWork(() -> {
+            if (FMLEnvironment.dist.isClient()) com.dominiontrademarketing.kingdomcore.client.KingdomPreview.receive(payload.json());
         }));
         registrar.playToClient(OpenScreen.TYPE, OpenScreen.STREAM_CODEC, (payload, context) -> context.enqueueWork(() -> {
             if (FMLEnvironment.dist.isClient()) com.dominiontrademarketing.kingdomcore.client.ClientState.open(payload.screen(), payload.json());

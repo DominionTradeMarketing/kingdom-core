@@ -1,0 +1,159 @@
+package com.dominiontrademarketing.kingdomcore.kingdom;
+
+import java.util.Map;
+
+import com.dominiontrademarketing.kingdomcore.data.Clan;
+import com.dominiontrademarketing.kingdomcore.data.Definitions;
+import com.dominiontrademarketing.kingdomcore.data.KingdomData;
+import com.dominiontrademarketing.kingdomcore.network.ClientSync;
+import com.dominiontrademarketing.kingdomcore.network.KingdomPayloads;
+import com.dominiontrademarketing.kingdomcore.rules.KingdomSettings;
+import com.dominiontrademarketing.kingdomcore.rules.KingdomTiers;
+import com.dominiontrademarketing.kingdomcore.rules.ModuleDefinition;
+import com.dominiontrademarketing.kingdomcore.rules.ThemeDefinition;
+import com.dominiontrademarketing.kingdomcore.util.Chat;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+/**
+ * The Blueprint book: the clan kingdom screen. Tabs: Build (blueprints), Buildings (upgrade, move, re-theme,
+ * demolish), Treasury (clan bank and stock) and Kingdom (tier and themes). The server sends everything as JSON.
+ */
+public final class KingdomBook {
+    private KingdomBook() {}
+
+    public static void open(ServerPlayer player, String tab) {
+        Clan clan = Kingdoms.clanOf(player);
+        if (clan == null) {
+            player.sendSystemMessage(Chat.error("You're not in a clan. Found one with /kingdom clan create <name>, or visit the Clan Registrar in town."));
+            return;
+        }
+        ClientSync.sync(player, true);
+        PacketDistributor.sendToPlayer(player, new KingdomPayloads.OpenScreen("kingdom", json(player, clan, tab).toString()));
+    }
+
+    static JsonObject json(ServerPlayer player, Clan clan, String tab) {
+        KingdomSettings k = Definitions.kingdom();
+        JsonObject o = new JsonObject();
+        o.addProperty("tab", tab);
+        o.addProperty("clan", clan.name);
+        o.addProperty("king", Kingdoms.isKing(clan, player));
+        o.addProperty("tier", clan.tier);
+        o.addProperty("tierName", KingdomTiers.name(clan.tier));
+        o.addProperty("bank", clan.bank);
+        o.addProperty("coins", KingdomData.get(player.server).player(player.getUUID()).coins);
+        o.addProperty("heart", clan.hasHeart());
+        o.addProperty("maxLevel", k.maxLevelAt(clan.tier));
+        if (clan.territory() != null) o.addProperty("land", clan.territory().describe());
+
+        JsonArray themes = new JsonArray();
+        for (ThemeDefinition t : Definitions.themes().values()) {
+            JsonObject j = new JsonObject();
+            j.addProperty("id", t.id());
+            j.addProperty("name", t.name());
+            j.addProperty("about", t.about());
+            j.addProperty("icon", t.icon());
+            boolean have = clan.themes.contains(t.id());
+            j.addProperty("unlocked", have);
+            if (!have) {
+                j.addProperty("cost", clan.themes.isEmpty() ? 0 : k.themeCost());
+                if (!clan.themes.isEmpty() && clan.tier < k.themeUnlockTier()) j.addProperty("locked", "Unlocks at " + KingdomTiers.name(k.themeUnlockTier()));
+            }
+            themes.add(j);
+        }
+        o.add("themes", themes);
+
+        JsonArray modules = new JsonArray();
+        for (ModuleDefinition def : Definitions.modules().values()) {
+            JsonObject j = new JsonObject();
+            j.addProperty("id", def.id());
+            j.addProperty("name", def.name());
+            j.addProperty("about", def.about());
+            j.addProperty("kind", def.kind());
+            j.addProperty("snap", def.snap().name().toLowerCase(java.util.Locale.ROOT));
+            j.addProperty("tier", def.tier());
+            j.addProperty("tierName", KingdomTiers.name(def.tier()));
+            j.addProperty("size", Kingdoms.sizeText(def));
+            j.addProperty("themeOnly", def.themeOnly());
+            JsonObject names = new JsonObject();
+            def.themeNames().forEach((a, b) -> names.addProperty(a, b));
+            j.add("names", names);
+            j.addProperty("coins", def.cost(1).coins());
+            JsonObject mats = new JsonObject();
+            for (String themeId : Definitions.themes().keySet()) {
+                mats.addProperty(themeId, Kingdoms.describe(ModuleBlocks.materials(def.cost(1).materials(), Definitions.themes().get(themeId))));
+            }
+            j.add("materials", mats);
+            JsonObject locked = new JsonObject();
+            for (String themeId : Definitions.themes().keySet()) {
+                String why = Kingdoms.lockedReason(clan, def, themeId, 1);
+                if (why != null) locked.addProperty(themeId, why);
+            }
+            j.add("locked", locked);
+            int count = 0;
+            for (Clan.PlacedModule m : clan.modules) if (m.module.equals(def.id())) count++;
+            j.addProperty("built", count);
+            modules.add(j);
+        }
+        o.add("modules", modules);
+
+        JsonArray built = new JsonArray();
+        for (Clan.PlacedModule m : clan.modules) {
+            ModuleDefinition def = Definitions.modules().get(m.module);
+            if (def == null) continue;
+            JsonObject j = new JsonObject();
+            j.addProperty("uid", m.uid);
+            j.addProperty("module", m.module);
+            j.addProperty("name", def.nameIn(m.theme));
+            j.addProperty("theme", m.theme);
+            ThemeDefinition t = Definitions.themes().get(m.theme);
+            j.addProperty("themeName", t == null ? m.theme : t.name());
+            j.addProperty("level", m.level);
+            j.addProperty("x", m.origin.getX());
+            j.addProperty("z", m.origin.getZ());
+            j.addProperty("core", def.isCore());
+            j.addProperty("decor", def.isDecor());
+            j.addProperty("signature", !def.themeOnly().isEmpty());
+            if (!def.isCore() && m.level < def.maxLevel()) {
+                int next = m.level + 1;
+                int need = k.tierForLevel(next);
+                ModuleDefinition.Cost c = def.cost(next);
+                j.addProperty("upgradeCost", Kingdoms.costText(c.coins(), ModuleBlocks.materials(c.materials(), t)).getString());
+                if (clan.tier < need) j.addProperty("upgradeLocked", "Level " + Kingdoms.roman(next) + " at " + KingdomTiers.name(need));
+            }
+            j.addProperty("rethemeCost", (long) Math.ceil(m.paidCoins * k.rethemeShare()));
+            long minutes = (player.serverLevel().getGameTime() - m.placedAt) / 1200L;
+            j.addProperty("refund", (int) Math.round(k.refundShare(minutes) * 100));
+            built.add(j);
+        }
+        o.add("built", built);
+
+        JsonArray stock = new JsonArray();
+        for (Map.Entry<String, Integer> e : clan.stock.entrySet()) {
+            JsonObject j = new JsonObject();
+            j.addProperty("item", e.getKey());
+            j.addProperty("count", e.getValue());
+            stock.add(j);
+        }
+        o.add("stock", stock);
+
+        if (clan.tier < KingdomTiers.MAX_TIER) {
+            int next = clan.tier + 1;
+            JsonObject n = new JsonObject();
+            n.addProperty("name", KingdomTiers.name(next));
+            String boss = k.bossFor(next);
+            n.addProperty("boss", Kingdoms.bossName(boss));
+            n.addProperty("bossBeaten", boss.isEmpty() || Kingdoms.bossBeaten(player.server, clan, boss));
+            n.addProperty("cost", Kingdoms.costText(k.coinsFor(next), ModuleBlocks.materials(k.materialsFor(next), null)).getString());
+            n.addProperty("cells", KingdomTiers.cells(next));
+            String problem = Kingdoms.tierUpProblem(player.server, clan);
+            if (problem != null) n.addProperty("problem", problem);
+            o.add("next", n);
+        }
+        o.addProperty("cells", KingdomTiers.cells(clan.tier));
+        return o;
+    }
+}

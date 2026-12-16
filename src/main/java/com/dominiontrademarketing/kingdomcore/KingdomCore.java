@@ -10,6 +10,9 @@ import com.dominiontrademarketing.kingdomcore.data.Definitions;
 import com.dominiontrademarketing.kingdomcore.discord.DiscordBridge;
 import com.dominiontrademarketing.kingdomcore.dungeon.DungeonManager;
 import com.dominiontrademarketing.kingdomcore.economy.Coins;
+import com.dominiontrademarketing.kingdomcore.kingdom.Blueprints;
+import com.dominiontrademarketing.kingdomcore.kingdom.KingdomEvents;
+import com.dominiontrademarketing.kingdomcore.kingdom.ModuleBuilder;
 import com.dominiontrademarketing.kingdomcore.land.Clans;
 import com.dominiontrademarketing.kingdomcore.land.Land;
 import com.dominiontrademarketing.kingdomcore.network.ClientSync;
@@ -18,7 +21,13 @@ import com.dominiontrademarketing.kingdomcore.npc.NpcManager;
 import com.dominiontrademarketing.kingdomcore.npc.Waypoints;
 import com.dominiontrademarketing.kingdomcore.party.PartyManager;
 import com.dominiontrademarketing.kingdomcore.quest.QuestManager;
+import com.dominiontrademarketing.kingdomcore.registry.ModEffects;
+import com.dominiontrademarketing.kingdomcore.registry.ModEnemies;
 import com.dominiontrademarketing.kingdomcore.registry.ModEntities;
+import com.dominiontrademarketing.kingdomcore.registry.ModItems;
+import com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns;
+import com.dominiontrademarketing.kingdomcore.enemy.Grove;
+import com.dominiontrademarketing.kingdomcore.enemy.TempBlocks;
 import com.dominiontrademarketing.kingdomcore.town.TownBuilder;
 import com.dominiontrademarketing.kingdomcore.skills.Abilities;
 import com.dominiontrademarketing.kingdomcore.skills.Passives;
@@ -52,6 +61,9 @@ public class KingdomCore {
         LOGGER.info("Kingdom Core loading");
 
         ModEntities.register(modEventBus);
+        ModEnemies.register(modEventBus);
+        ModEffects.register(modEventBus);
+        ModItems.register(modEventBus);
         SkillRegistry.init();
         modEventBus.addListener(KingdomPayloads::register);
         if (FMLEnvironment.dist == Dist.CLIENT) {
@@ -84,6 +96,8 @@ public class KingdomCore {
         bus.addListener(DungeonManager::onEntityJoin);
         // Land protection: town, spawn, boss gates, dungeons and clan kingdoms.
         bus.addListener(Land::onBreak);
+        // World enemies: Greenwood elves get angry when you chop their trees.
+        bus.addListener(Grove::onBreak);
         bus.addListener(Land::onPlace);
         bus.addListener(Land::onTrample);
         bus.addListener(Land::onRightClickBlock);
@@ -93,6 +107,11 @@ public class KingdomCore {
         bus.addListener(Land::onAttack);
         bus.addListener(Land::onIncomingDamage);
         bus.addListener(Land::onExplosion);
+        // Clan kingdoms: blueprints (before land protection so building works), template blocks, watchtowers.
+        bus.addListener(EventPriority.HIGH, Blueprints::onRightClickBlock);
+        bus.addListener(EventPriority.HIGH, Blueprints::onRightClickItem);
+        bus.addListener(EventPriority.LOW, KingdomEvents::onBreak);
+        bus.addListener(KingdomEvents::onFinalizeSpawn);
         bus.addListener(KingdomCore::onLogout);
         bus.addListener(KingdomCore::onServerTick);
         bus.addListener(KingdomCore::onServerStopped);
@@ -111,8 +130,12 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.dungeon.BossGates.tick(event.getServer());
         CompanionManager.tick(event.getServer());
         TownBuilder.tick(event.getServer());
+        ModuleBuilder.tick(event.getServer());
+        Blueprints.tick(event.getServer());
         Land.tick(event.getServer());
         ClientSync.tick(event.getServer());
+        EnemySpawns.tick(event.getServer());
+        TempBlocks.tick(event.getServer());
     }
 
     private static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
@@ -124,6 +147,8 @@ public class KingdomCore {
             Land.forget(player.getUUID());
             Waypoints.forget(player.getUUID());
             PartyManager.onLogout(player);
+            Blueprints.forget(player.getUUID());
+            EnemySpawns.forget(player.getUUID());
         }
     }
 
@@ -131,10 +156,13 @@ public class KingdomCore {
         DungeonManager.reset();
         com.dominiontrademarketing.kingdomcore.dungeon.BossGates.reset();
         TownBuilder.reset();
+        ModuleBuilder.reset();
         Land.reset();
         Clans.reset();
         PartyManager.reset();
         Abilities.reset();
         Abilities.Timers.reset();
+        TempBlocks.reset();
+        EnemySpawns.reset();
     }
 }

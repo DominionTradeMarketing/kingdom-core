@@ -1,6 +1,10 @@
 package com.dominiontrademarketing.kingdomcore.data;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -28,6 +32,98 @@ public final class Clan {
     public BlockPos heart;
     /** 0 = Camp ... 5 = Crown. */
     public int tier = 0;
+    /** Clan coins (separate from each player's own coins). */
+    public long bank = 0;
+    /** Themes the clan can build in. The first one is free. */
+    public final Set<String> themes = new LinkedHashSet<>();
+    /** Shared building materials: item id to count. Building costs take from here first. */
+    public final Map<String, Integer> stock = new LinkedHashMap<>();
+    /** Every module placed in the kingdom. */
+    public final List<PlacedModule> modules = new ArrayList<>();
+    public int nextModuleId = 1;
+
+    /** One placed kingdom module: which one, its theme and level, and where it stands. */
+    public static final class PlacedModule {
+        public final int uid;
+        public String module;
+        public String theme;
+        public int level;
+        public BlockPos origin;
+        public int rot;
+        /** Game time it was placed, for demolish refunds. */
+        public long placedAt;
+        /** What was paid in total (coins and materials), for refunds. */
+        public long paidCoins;
+        public final Map<String, Integer> paidMaterials = new LinkedHashMap<>();
+
+        public PlacedModule(int uid, String module, String theme, int level, BlockPos origin, int rot, long placedAt) {
+            this.uid = uid;
+            this.module = module;
+            this.theme = theme;
+            this.level = level;
+            this.origin = origin;
+            this.rot = rot;
+            this.placedAt = placedAt;
+        }
+
+        CompoundTag save() {
+            CompoundTag t = new CompoundTag();
+            t.putInt("uid", uid);
+            t.putString("module", module);
+            t.putString("theme", theme);
+            t.putInt("level", level);
+            t.put("origin", NbtUtils.writeBlockPos(origin));
+            t.putInt("rot", rot);
+            t.putLong("placedAt", placedAt);
+            t.putLong("paidCoins", paidCoins);
+            t.put("paidMaterials", writeCounts(paidMaterials));
+            return t;
+        }
+
+        static PlacedModule load(CompoundTag t) {
+            PlacedModule m = new PlacedModule(t.getInt("uid"), t.getString("module"), t.getString("theme"), Math.max(1, t.getInt("level")),
+                    NbtUtils.readBlockPos(t, "origin").orElse(BlockPos.ZERO), t.getInt("rot"), t.getLong("placedAt"));
+            m.paidCoins = t.getLong("paidCoins");
+            readCounts(t.getCompound("paidMaterials"), m.paidMaterials);
+            return m;
+        }
+    }
+
+    @Nullable
+    public PlacedModule module(int uid) {
+        for (PlacedModule m : modules) if (m.uid == uid) return m;
+        return null;
+    }
+
+    @Nullable
+    public PlacedModule firstOf(String moduleId) {
+        for (PlacedModule m : modules) if (m.module.equals(moduleId)) return m;
+        return null;
+    }
+
+    public boolean has(String moduleId) {
+        return firstOf(moduleId) != null;
+    }
+
+    /** Highest level of any built module of this kind, or 0 if none is built. */
+    public int levelOf(String moduleId) {
+        int best = 0;
+        for (PlacedModule m : modules) if (m.module.equals(moduleId)) best = Math.max(best, m.level);
+        return best;
+    }
+
+    static CompoundTag writeCounts(Map<String, Integer> counts) {
+        CompoundTag t = new CompoundTag();
+        counts.forEach(t::putInt);
+        return t;
+    }
+
+    static void readCounts(CompoundTag t, Map<String, Integer> into) {
+        for (String k : t.getAllKeys()) {
+            int v = t.getInt(k);
+            if (v > 0) into.put(k, v);
+        }
+    }
 
     public Clan(String id, String name, UUID king) {
         this.id = id;
@@ -60,6 +156,15 @@ public final class Clan {
         for (UUID m : members) list.add(StringTag.valueOf(m.toString()));
         t.put("members", list);
         t.putInt("tier", tier);
+        t.putLong("bank", bank);
+        ListTag th = new ListTag();
+        for (String id : themes) th.add(StringTag.valueOf(id));
+        t.put("themes", th);
+        t.put("stock", writeCounts(stock));
+        ListTag mods = new ListTag();
+        for (PlacedModule m : modules) mods.add(m.save());
+        t.put("modules", mods);
+        t.putInt("nextModuleId", nextModuleId);
         if (heart != null) {
             t.putString("heartDim", heartDim);
             t.put("heart", NbtUtils.writeBlockPos(heart));
@@ -77,6 +182,12 @@ public final class Clan {
             }
         }
         c.tier = t.getInt("tier");
+        c.bank = t.getLong("bank");
+        for (Tag x : t.getList("themes", Tag.TAG_STRING)) c.themes.add(x.getAsString());
+        readCounts(t.getCompound("stock"), c.stock);
+        for (Tag x : t.getList("modules", Tag.TAG_COMPOUND)) c.modules.add(PlacedModule.load((CompoundTag) x));
+        c.nextModuleId = Math.max(1, t.getInt("nextModuleId"));
+        for (PlacedModule m : c.modules) c.nextModuleId = Math.max(c.nextModuleId, m.uid + 1);
         if (t.contains("heart")) {
             c.heartDim = t.getString("heartDim");
             c.heart = NbtUtils.readBlockPos(t, "heart").orElse(null);
