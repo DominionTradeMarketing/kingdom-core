@@ -1,6 +1,7 @@
 package com.dominiontrademarketing.kingdomcore.town;
 
 import java.io.Reader;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -48,7 +49,7 @@ public final class TownBuilder {
     public static final String NAMESPACE = KingdomCore.MODID;
     private static final ResourceLocation META = ResourceLocation.fromNamespaceAndPath(NAMESPACE, "structure/town/town.json");
     /** Extra air cleared above the town so tall trees from world generation don't poke through. */
-    private static final int CLEAR_ABOVE = 24;
+    private static final int CLEAR_ABOVE = 40;
     /** How deep to fill under the town where the ground dips. */
     private static final int MAX_FOUNDATION = 48;
     private static final long TICK_BUDGET_NANOS = 30_000_000L;
@@ -143,7 +144,7 @@ public final class TownBuilder {
         Meta meta = loadMeta(source.getServer());
         if (meta == null) return Chat.error("Town files are missing from the mod.");
         ServerLevel level = source.getServer().overworld();
-        int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
+        int top = groundFor(level, meta, x, z);
         BlockPos origin = new BlockPos(x - meta.sizeX() / 2, top - meta.groundY(), z - meta.sizeZ() / 2);
         return start(source, level, origin, meta);
     }
@@ -172,25 +173,27 @@ public final class TownBuilder {
     }
 
     public static void tick(MinecraftServer server) {
+        sweepTick(server);
         if (job == null) return;
         try {
             if (job.step(System.nanoTime() + TICK_BUDGET_NANOS)) {
                 BlockPos gate = job.origin.offset(job.meta.spawn());
                 Component done = Chat.info("The town is built. World spawn is now at the main gate ("
                         + gate.getX() + " " + gate.getY() + " " + gate.getZ() + ").");
-                job.source.sendSystemMessage(done);
+                if (job.source != null) job.source.sendSystemMessage(done);
                 KingdomCore.LOGGER.info("Town build finished at {}", job.origin);
                 job = null;
             }
         } catch (RuntimeException e) {
             KingdomCore.LOGGER.error("Town build failed", e);
-            job.source.sendSystemMessage(Chat.error("Town build failed: " + e.getMessage()));
+            if (job.source != null) job.source.sendSystemMessage(Chat.error("Town build failed: " + e.getMessage()));
             job = null;
         }
     }
 
     public static void reset() {
         job = null;
+        SWEEPS.clear();
     }
 
     /** Places one tile right away. Used by the CI boot check. */
@@ -206,36 +209,132 @@ public final class TownBuilder {
         return new StructurePlaceSettings().setIgnoreEntities(true).setKnownShape(true);
     }
 
+    /** Ring of land outside the town walls that is sloped to meet the town's ground. */
+    public static final int BLEND = 24;
+    private static final int TREE_REACH = 7;
+
+    /** After the town is placed, dropped items in and around it are swept up for a few minutes. */
+    private record Sweep(ServerLevel level, AABB box, long until) {}
+    private static final List<Sweep> SWEEPS = new ArrayList<>();
+
+    private static void sweepTick(MinecraftServer server) {
+        if (SWEEPS.isEmpty() || server.getTickCount() % 100 != 0) return;
+        SWEEPS.removeIf(sw -> {
+            Map<String, Integer> kinds = new java.util.TreeMap<>();
+            for (net.minecraft.world.entity.item.ItemEntity it : sw.level().getEntitiesOfClass(
+                    net.minecraft.world.entity.item.ItemEntity.class, sw.box())) {
+                kinds.merge(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(it.getItem().getItem()).getPath()
+                        + "@" + it.blockPosition().toShortString(), 1, Integer::sum);
+                it.discard();
+            }
+            if (!kinds.isEmpty()) KingdomCore.LOGGER.info("TOWN_SWEEP removed dropped items: {}", kinds);
+            return sw.level().getGameTime() > sw.until();
+        });
+    }
+
+    /** Ground height for a town centered on x z: the median of the natural land just outside its walls. */
+    public static int groundFor(ServerLevel level, Meta meta, int cx, int cz) {
+        List<Integer> hs = new ArrayList<>();
+        int hx = meta.sizeX() / 2 + 12, hz = meta.sizeZ() / 2 + 12;
+        for (int i = -hx; i <= hx; i += 8) {
+            hs.add(naturalTop(level, cx + i, cz - hz));
+            hs.add(naturalTop(level, cx + i, cz + hz));
+        }
+        for (int i = -hz; i <= hz; i += 8) {
+            hs.add(naturalTop(level, cx - hx, cz + i));
+            hs.add(naturalTop(level, cx + hx, cz + i));
+        }
+        hs.sort(Integer::compare);
+        return Math.max(hs.get(hs.size() / 2), level.getSeaLevel());
+    }
+
+    /** Top solid (or water) block of a column, ignoring leaves and plants. */
+    private static int naturalTop(ServerLevel level, int x, int z) {
+        int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(x, y, z);
+        while (y > level.getMinBuildHeight()) {
+            BlockState s = level.getBlockState(m.setY(y));
+            if (!s.is(net.minecraft.tags.BlockTags.LOGS) && !s.is(net.minecraft.tags.BlockTags.LEAVES)
+                    && !s.canBeReplaced()) break;
+            if (!s.getFluidState().isEmpty()) break;
+            y--;
+        }
+        return y;
+    }
+
+    private static boolean isTree(BlockState s) {
+        return s.is(net.minecraft.tags.BlockTags.LOGS) || s.is(net.minecraft.tags.BlockTags.LEAVES)
+                || s.is(Blocks.VINE) || s.is(Blocks.BEE_NEST) || s.is(Blocks.COCOA);
+    }
+
+    /** Removes a block without dropping anything (containers are emptied first). */
+    private static void remove(ServerLevel level, BlockPos pos) {
+        net.minecraft.world.level.block.entity.BlockEntity be = level.getBlockEntity(pos);
+        if (be != null) net.minecraft.world.Clearable.tryClear(be);
+        level.setBlock(pos, Blocks.AIR.defaultBlockState(), FLAGS | Block.UPDATE_KNOWN_SHAPE);
+    }
+
+    /** Removes the rest of a tree we cut into, so its leaves don't hang in the air and decay into drops. */
+    private static int removeTree(ServerLevel level, BlockPos start) {
+        ArrayDeque<BlockPos> q = new ArrayDeque<>();
+        java.util.HashSet<BlockPos> seen = new java.util.HashSet<>();
+        q.add(start);
+        seen.add(start);
+        int n = 0;
+        while (!q.isEmpty() && n < 3000) {
+            BlockPos p = q.poll();
+            if (!isTree(level.getBlockState(p))) continue;
+            remove(level, p);
+            n++;
+            for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
+                BlockPos o = p.relative(d);
+                if (Math.abs(o.getX() - start.getX()) > TREE_REACH || Math.abs(o.getZ() - start.getZ()) > TREE_REACH
+                        || o.getY() < start.getY() - 2 || o.getY() > start.getY() + 32) continue;
+                if (seen.add(o) && isTree(level.getBlockState(o))) q.add(o);
+            }
+        }
+        return n;
+    }
+
     private static final class Job {
         final ServerLevel level;
         final Meta meta;
         final BlockPos origin;
-        final CommandSourceStack source;
-        int phase;      // 0 clear + foundation, 1 tiles, 2 npcs + spawn
+        @javax.annotation.Nullable final CommandSourceStack source;
+        int phase;      // 0 clear + foundation, 1 blend the land around, 2 tiles, 3 npcs + spawn
         int column;
         int tileIndex;
+        final int ringX0, ringZ0, ringW, ringD;
 
-        Job(ServerLevel level, Meta meta, BlockPos origin, CommandSourceStack source) {
+        Job(ServerLevel level, Meta meta, BlockPos origin, @javax.annotation.Nullable CommandSourceStack source) {
             this.level = level;
             this.meta = meta;
             this.origin = origin;
             this.source = source;
+            ringX0 = origin.getX() - BLEND;
+            ringZ0 = origin.getZ() - BLEND;
+            ringW = meta.sizeX() + 2 * BLEND;
+            ringD = meta.sizeZ() + 2 * BLEND;
         }
 
         String progress() {
-            int cols = meta.sizeX() * meta.sizeZ();
             return switch (phase) {
-                case 0 -> "clearing " + (100 * column / cols) + "%";
-                case 1 -> "placing " + tileIndex + "/" + meta.tiles().size();
+                case 0 -> "clearing " + (100 * column / (meta.sizeX() * meta.sizeZ())) + "%";
+                case 1 -> "shaping the land around it " + (100 * column / (ringW * ringD)) + "%";
+                case 2 -> "placing " + tileIndex + "/" + meta.tiles().size();
                 default -> "finishing";
             };
         }
 
+        AABB area(int margin) {
+            return new AABB(origin.getX() - margin, origin.getY() - MAX_FOUNDATION, origin.getZ() - margin,
+                    origin.getX() + meta.sizeX() + margin, origin.getY() + meta.height() + CLEAR_ABOVE + 64,
+                    origin.getZ() + meta.sizeZ() + margin);
+        }
+
         /** Re-placing the town: remove the old townsfolk, animals, NPCs and dropped items first. */
         private void clearOldEntities() {
-            AABB box = new AABB(origin.getX(), origin.getY() - 8, origin.getZ(),
-                    origin.getX() + meta.sizeX(), origin.getY() + meta.height() + CLEAR_ABOVE, origin.getZ() + meta.sizeZ());
-            for (Entity e : level.getEntities((Entity) null, box, e -> !(e instanceof Player))) {
+            for (Entity e : level.getEntities((Entity) null, area(BLEND), e -> !(e instanceof Player))) {
                 e.discard();
             }
         }
@@ -247,6 +346,10 @@ public final class TownBuilder {
             if (e == null) return;
             BlockPos p = origin.offset(m.pos());
             e.moveTo(p.getX() + 0.5, p.getY(), p.getZ() + 0.5, level.random.nextFloat() * 360f, 0f);
+            if (!level.noCollision(e)) {
+                KingdomCore.LOGGER.warn("Town mob {} skipped: no room at {}", m.type(), p.toShortString());
+                return;
+            }
             if (e instanceof Mob mob) {
                 mob.setPersistenceRequired();
                 mob.finalizeSpawn(level, level.getCurrentDifficultyAt(p), MobSpawnType.STRUCTURE, null);
@@ -269,42 +372,102 @@ public final class TownBuilder {
             NpcManager.spawn(level, p.getX() + 0.5, p.getY(), p.getZ() + 0.5, 0f, role);
         }
 
+        private void clearColumn(int x, int z) {
+            BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+            int ground = origin.getY() + meta.groundY();
+            int top = Math.max(origin.getY() + meta.height() + CLEAR_ABOVE,
+                    level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) + 1);
+            for (int y = ground + 1; y < top; y++) {
+                m.set(x, y, z);
+                BlockState s = level.getBlockState(m);
+                if (s.isAir()) continue;
+                if (isTree(s)) removeTree(level, m.immutable());
+                else remove(level, m);
+            }
+            // foundation: fill down to solid ground so nothing floats
+            for (int y = origin.getY() - 1, n = 0; n < MAX_FOUNDATION; y--, n++) {
+                m.set(x, y, z);
+                BlockState s = level.getBlockState(m);
+                if (!s.isAir() && s.getFluidState().isEmpty() && s.isCollisionShapeFullBlock(level, m)) break;
+                level.setBlock(m, n < 3 ? Blocks.DIRT.defaultBlockState() : Blocks.STONE.defaultBlockState(), FLAGS);
+            }
+        }
+
+        /** Slopes the land just outside the walls from the town's ground level to the natural height. */
+        private void blendColumn(int x, int z) {
+            int ox0 = origin.getX(), oz0 = origin.getZ();
+            int ox1 = ox0 + meta.sizeX() - 1, oz1 = oz0 + meta.sizeZ() - 1;
+            int dx = Math.max(0, Math.max(ox0 - x, x - ox1));
+            int dz = Math.max(0, Math.max(oz0 - z, z - oz1));
+            if (dx == 0 && dz == 0) return;
+            double d = Math.sqrt(dx * dx + dz * dz);
+            if (d > BLEND) return;
+            int ground = origin.getY() + meta.groundY();
+            int natural = naturalTop(level, x, z);
+            double t = Math.max(0, Math.min(1, (d - 2) / (BLEND - 2)));
+            t = t * t * (3 - 2 * t);
+            int target = (int) Math.round(ground + (natural - ground) * t);
+            if (target == natural) return;
+            BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(x, natural, z);
+            BlockState top = level.getBlockState(m);
+            BlockState surface = (!top.getFluidState().isEmpty() || top.is(net.minecraft.tags.BlockTags.LOGS)
+                    || top.canBeReplaced()) ? Blocks.GRASS_BLOCK.defaultBlockState() : top;
+            if (natural > target) {
+                int roof = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) + 1;
+                for (int y = target + 1; y < roof; y++) {
+                    m.setY(y);
+                    BlockState s = level.getBlockState(m);
+                    if (s.isAir()) continue;
+                    if (isTree(s)) removeTree(level, m.immutable());
+                    else remove(level, m);
+                }
+            } else {
+                // plants on the old surface go first, then fill up
+                for (int y = natural + 1; y <= target + 2; y++) {
+                    m.setY(y);
+                    BlockState s = level.getBlockState(m);
+                    if (isTree(s)) removeTree(level, m.immutable());
+                    else if (!s.isAir() && (s.canBeReplaced() || !s.getFluidState().isEmpty())) remove(level, m);
+                }
+                for (int y = natural; y < target; y++) {
+                    level.setBlock(m.setY(y), target - y > 4 ? Blocks.STONE.defaultBlockState() : Blocks.DIRT.defaultBlockState(), FLAGS);
+                }
+            }
+            level.setBlock(m.setY(target), surface, FLAGS);
+            if (surface.is(Blocks.GRASS_BLOCK) || surface.is(Blocks.PODZOL) || surface.is(Blocks.MYCELIUM)) {
+                level.setBlock(m.setY(target - 1), Blocks.DIRT.defaultBlockState(), FLAGS);
+            }
+        }
+
         /** Returns true when finished. */
         boolean step(long deadline) {
-            BlockState air = Blocks.AIR.defaultBlockState();
-            BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
             int cols = meta.sizeX() * meta.sizeZ();
-            int top = origin.getY() + meta.height() + CLEAR_ABOVE;
-            int ground = origin.getY() + meta.groundY();
             while (phase == 0 && System.nanoTime() < deadline) {
                 if (column >= cols) {
                     phase = 1;
+                    column = 0;
                     break;
                 }
-                int x = origin.getX() + column % meta.sizeX();
-                int z = origin.getZ() + column / meta.sizeX();
-                for (int y = ground + 1; y < top; y++) {
-                    m.set(x, y, z);
-                    if (!level.getBlockState(m).isAir()) level.setBlock(m, air, FLAGS);
-                }
-                // foundation: fill down to solid ground so nothing floats
-                for (int y = origin.getY() - 1, n = 0; n < MAX_FOUNDATION; y--, n++) {
-                    m.set(x, y, z);
-                    BlockState s = level.getBlockState(m);
-                    if (!s.isAir() && s.getFluidState().isEmpty() && s.isCollisionShapeFullBlock(level, m)) break;
-                    level.setBlock(m, n < 3 ? Blocks.DIRT.defaultBlockState() : Blocks.STONE.defaultBlockState(), FLAGS);
-                }
+                clearColumn(origin.getX() + column % meta.sizeX(), origin.getZ() + column / meta.sizeX());
                 column++;
             }
             while (phase == 1 && System.nanoTime() < deadline) {
-                if (tileIndex >= meta.tiles().size()) {
+                if (column >= ringW * ringD) {
                     phase = 2;
+                    break;
+                }
+                blendColumn(ringX0 + column % ringW, ringZ0 + column / ringW);
+                column++;
+            }
+            while (phase == 2 && System.nanoTime() < deadline) {
+                if (tileIndex >= meta.tiles().size()) {
+                    phase = 3;
                     break;
                 }
                 placeTile(level, meta, meta.tiles().get(tileIndex), origin);
                 tileIndex++;
             }
-            if (phase == 2) {
+            if (phase == 3) {
                 clearOldEntities();
                 for (MobSpot spot : meta.mobs()) spawnMob(spot);
                 BlockPos spawn = origin.offset(meta.spawn());
@@ -314,9 +477,26 @@ public final class TownBuilder {
                     if (role != null) spawnNpc(spot, role);
                 }
                 spawnNpc("market_trader", NpcManager.Role.QUEST_BOARD, 4, 0);
+                SWEEPS.add(new Sweep(level, area(BLEND + 8), level.getGameTime() + 20 * 60 * 5));
                 return true;
             }
             return false;
         }
+    }
+
+    /** Builds the whole town right now (boot check): same steps as the in-game build, no tick budget. */
+    public static void buildNow(ServerLevel level, Meta meta, BlockPos origin) {
+        Job j = new Job(level, meta, origin, null);
+        while (!j.step(Long.MAX_VALUE)) {
+            // runs every phase to the end
+        }
+    }
+
+    /** Dropped items in and around a placed town right now (boot check). */
+    public static int itemsAround(ServerLevel level, Meta meta, BlockPos origin) {
+        AABB box = new AABB(origin.getX() - BLEND - 8, origin.getY() - MAX_FOUNDATION, origin.getZ() - BLEND - 8,
+                origin.getX() + meta.sizeX() + BLEND + 8, origin.getY() + meta.height() + CLEAR_ABOVE + 64,
+                origin.getZ() + meta.sizeZ() + BLEND + 8);
+        return level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, box).size();
     }
 }
