@@ -193,8 +193,8 @@ public final class GameplaySelfTest {
                     boolean touched = dummies.stream().anyMatch(d -> !d.isAlive() || d.getHealth() < healthBefore || !d.getActiveEffects().isEmpty()
                             || d.getDeltaMovement().lengthSqr() > 1.0E-4 || d.getRemainingFireTicks() > 0);
                     if (!touched) noEffect.add(s.key(cls.id()));
-                    // leave the delayed ones (meteor, arrow rain) to land on their own dummies while the server ticks
-                    if (touched) dummies.forEach(Entity::discard);
+                    // delayed effects (meteor, arrow rain) still run while the server ticks, just on empty ground
+                    dummies.forEach(Entity::discard);
                     if (ally != null) ally.discard();
                 }
 
