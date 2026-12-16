@@ -6,7 +6,7 @@ Several people (each with their own Claude Code) work on this repo at once. **Re
 
 | Area | Owner |
 |---|---|
-| Weapons and armor (items, stats, recipes, textures) | **mateotrapgawd11** |
+| Weapons and armor (items, stats, recipes, textures) | **blacklaminatebayonet** (the owner's friend) |
 | World enemies and bosses, boss gates and arenas | Owner's Claude threads |
 | Clan kingdoms | Owner's Claude threads |
 | Main town (layout, NPCs, shops, town life) | Owner's Claude threads |
@@ -25,3 +25,9 @@ If your work needs a change in someone else's area, open a small PR for just tha
 - **Put new code in your own package** (for example `com.dominiontrademarketing.kingdomcore.gear` for weapons and armor) and register it from there.
 - **Nothing counts as working until it's tested in game.** Say "not play tested" in the PR if it isn't.
 - Deploying to the server is the owner's job. Don't touch `xelabrain`, `start.sh` or server config.
+
+## Gear decisions (owner, 2026-12-16)
+
+- Any class can wear any gear. Set bonuses and staff power only work for the matching class.
+- Normal enemies drop materials, not finished gear. Only certain bosses and rare enemies drop finished gear pieces.
+- Better gear needs clan kingdom stations: tier 2 and 3 recipes use that tier's Forge alloy (`kingdom_recipes`), and Altar runes socket into gear.
