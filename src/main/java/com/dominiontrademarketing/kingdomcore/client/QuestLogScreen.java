@@ -37,9 +37,8 @@ public class QuestLogScreen extends Screen {
 
     public QuestLogScreen() {
         super(Component.literal("Quest log"));
-        List<JsonObject> active = ClientState.activeQuests();
-        if (!ClientState.tracked().isEmpty()) selected = ClientState.tracked();
-        else if (!active.isEmpty()) selected = ClientState.str(active.get(0), "id");
+        JsonObject shown = ClientState.shownQuest();
+        if (shown != null) selected = ClientState.str(shown, "id");
     }
 
     void refresh() {
@@ -66,14 +65,14 @@ public class QuestLogScreen extends Screen {
         if (q == null || !ClientState.str(q, "status").equals("active")) return;
         int bx = left + listW + 10;
         int by = top + panelH - 26;
-        boolean tracking = selected.equals(ClientState.tracked());
-        Button track = Button.builder(Component.literal(tracking ? "Show all on screen" : "Track on screen"), b -> {
-            ClientState.track(tracking ? "" : selected);
+        JsonObject shown = ClientState.shownQuest();
+        boolean tracking = shown != null && selected.equals(ClientState.str(shown, "id"));
+        Button track = Button.builder(Component.literal(tracking ? "§aTracked" : "Track"), b -> {
+            ClientState.track(selected);
             rebuildWidgets();
         }).bounds(bx, by, 110, 20).build();
-        track.setTooltip(Tooltip.create(Component.literal(tracking
-                ? "Show every active quest in the top-left box."
-                : "Show only this quest in the top-left box.")));
+        track.active = !tracking;
+        track.setTooltip(Tooltip.create(Component.literal("Show this quest on screen. Only one quest is shown at a time.")));
         addRenderableWidget(track);
         Button drop = Button.builder(Component.literal(confirmDrop ? "§cClick again to drop" : "Drop quest"), b -> {
             if (!confirmDrop) {
@@ -147,7 +146,8 @@ public class QuestLogScreen extends Screen {
                     case "available" -> 0xFFFFE080;
                     default -> 0xFF808080;
                 };
-                String prefix = id.equals(ClientState.tracked()) ? "» " : "";
+                JsonObject shownQ = ClientState.shownQuest();
+                String prefix = shownQ != null && id.equals(ClientState.str(shownQ, "id")) ? "» " : "";
                 g.drawString(font, font.plainSubstrByWidth(prefix + ClientState.str(q, "name"), listW - 14), left + 12, y, color, false);
                 rows.add(new Object[] {id, y});
                 y += ROW;

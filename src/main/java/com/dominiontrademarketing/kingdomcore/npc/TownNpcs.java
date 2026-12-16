@@ -229,7 +229,7 @@ public final class TownNpcs {
             String extra = status == Bestiary.Status.LOCKED ? " §7(beat the " + Bestiary.requiresText(dungeon.requires()) + " first)" : "";
             d.line("• " + e.name() + ": " + (status == Bestiary.Status.BEATEN ? "§abeaten" : status == Bestiary.Status.OPEN ? "§egate open" : "§7locked") + extra);
             if (data.gates().containsKey(dungeon.id())) {
-                d.button("Show me the " + e.name() + " gate", "kingdom town track gate " + dungeon.id(), "The arrow in the top left will point there");
+                d.button("Show me the " + e.name() + " gate", "kingdom town track gate " + dungeon.id(), "The arrow on the right will point there");
             }
         }
         if (!any) d.line("§7No boss gates are set up yet.");
@@ -262,7 +262,7 @@ public final class TownNpcs {
         Map<String, GlobalPos> npcs = KingdomData.get(player.server).npcs();
         for (NpcManager.Role role : NpcManager.Role.values()) {
             if (role == NpcManager.Role.GATE_GUARD || !npcs.containsKey(role.id())) continue;
-            d.button(role.title() + ": " + role.job(), "kingdom town track npc " + role.id(), "The arrow in the top left will point to the " + role.title());
+            d.button(role.title() + ": " + role.job(), "kingdom town track npc " + role.id(), "The arrow on the right will point to the " + role.title());
         }
         d.close("Thanks");
         ClientSync.openDialog(player, d);
@@ -275,7 +275,7 @@ public final class TownNpcs {
         if (pos == null) return Chat.error("Nobody by that name in town.");
         Waypoints.set(player, "Go to the " + role.title(), pos);
         ClientSync.sync(player, true);
-        return Chat.info("Follow the arrow in the top left to the " + role.title() + ".");
+        return Chat.info("Follow the arrow on the right to the " + role.title() + ".");
     }
 
     public static Component trackGate(ServerPlayer player, String dungeonId) {
@@ -284,6 +284,6 @@ public final class TownNpcs {
         if (pos == null) return Chat.error("That gate isn't set up.");
         Waypoints.set(player, "Go to the " + d.name() + " gate", pos);
         ClientSync.sync(player, true);
-        return Chat.info("Follow the arrow in the top left to the " + d.name() + " gate.");
+        return Chat.info("Follow the arrow on the right to the " + d.name() + " gate.");
     }
 }
