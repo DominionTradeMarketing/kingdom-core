@@ -13,6 +13,7 @@ import com.dominiontrademarketing.kingdomcore.network.KingdomActionPayload;
 import com.dominiontrademarketing.kingdomcore.npc.NpcManager;
 import com.dominiontrademarketing.kingdomcore.quest.QuestManager;
 import com.dominiontrademarketing.kingdomcore.registry.ModEntities;
+import com.dominiontrademarketing.kingdomcore.town.TownBuilder;
 import com.mojang.logging.LogUtils;
 
 import net.minecraft.server.level.ServerPlayer;
@@ -75,6 +76,7 @@ public class KingdomCore {
         WarriorAbilities.tick(event.getServer());
         DungeonManager.tick(event.getServer());
         CompanionManager.tick(event.getServer());
+        TownBuilder.tick(event.getServer());
     }
 
     private static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
@@ -87,5 +89,6 @@ public class KingdomCore {
 
     private static void onServerStopped(ServerStoppedEvent event) {
         DungeonManager.reset();
+        TownBuilder.reset();
     }
 }

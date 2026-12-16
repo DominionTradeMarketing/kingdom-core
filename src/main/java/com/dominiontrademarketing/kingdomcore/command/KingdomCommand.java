@@ -11,6 +11,7 @@ import com.dominiontrademarketing.kingdomcore.data.PlayerRecord;
 import com.dominiontrademarketing.kingdomcore.dungeon.DungeonManager;
 import com.dominiontrademarketing.kingdomcore.npc.NpcManager;
 import com.dominiontrademarketing.kingdomcore.quest.QuestManager;
+import com.dominiontrademarketing.kingdomcore.town.TownBuilder;
 import com.dominiontrademarketing.kingdomcore.util.Chat;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
@@ -92,6 +93,10 @@ public final class KingdomCommand {
 
     private static LiteralArgumentBuilder<CommandSourceStack> admin() {
         return Commands.literal("admin").requires(s -> s.hasPermission(2))
+                .then(Commands.literal("town")
+                        .then(Commands.literal("place")
+                                .executes(c -> reply(c, TownBuilder::preview))
+                                .then(Commands.literal("confirm").executes(c -> reply(c, TownBuilder::start)))))
                 .then(Commands.literal("setgate").then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)
                         .executes(c -> reply(c, p -> DungeonManager.setGate(p, StringArgumentType.getString(c, "id"))))))
                 .then(Commands.literal("removegate").then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)

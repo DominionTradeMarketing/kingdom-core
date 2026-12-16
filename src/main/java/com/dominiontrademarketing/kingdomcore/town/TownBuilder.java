@@ -1,0 +1,234 @@
+package com.dominiontrademarketing.kingdomcore.town;
+
+import java.io.Reader;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import com.dominiontrademarketing.kingdomcore.KingdomCore;
+import com.dominiontrademarketing.kingdomcore.npc.NpcManager;
+import com.dominiontrademarketing.kingdomcore.util.Chat;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+
+/**
+ * Places the generated town (tools/town/town.py) into the world.
+ *
+ * The town ships as 50x50 structure tiles in data/kingdom_core/structure/town plus a town.json
+ * with tile offsets and NPC spots. Building runs a little every tick so the server never freezes:
+ * clear the area, fill any gap under it, place the tiles, then put the NPCs and world spawn in.
+ */
+public final class TownBuilder {
+    public static final String NAMESPACE = KingdomCore.MODID;
+    private static final ResourceLocation META = ResourceLocation.fromNamespaceAndPath(NAMESPACE, "structure/town/town.json");
+    /** Extra air cleared above the town so tall trees from world generation don't poke through. */
+    private static final int CLEAR_ABOVE = 24;
+    /** How deep to fill under the town where the ground dips. */
+    private static final int MAX_FOUNDATION = 48;
+    private static final long TICK_BUDGET_NANOS = 30_000_000L;
+    private static final int FLAGS = Block.UPDATE_CLIENTS;
+
+    private static Job job;
+
+    private TownBuilder() {}
+
+    /** Parsed town.json. */
+    public record Meta(int sizeX, int height, int sizeZ, int groundY, List<Tile> tiles,
+                       Map<String, BlockPos> npcs, BlockPos spawn) {}
+
+    public record Tile(String name, int x, int z) {}
+
+    public static Meta loadMeta(MinecraftServer server) {
+        Optional<Resource> res = server.getResourceManager().getResource(META);
+        if (res.isEmpty()) return null;
+        try (Reader reader = res.get().openAsReader()) {
+            JsonObject o = JsonParser.parseReader(reader).getAsJsonObject();
+            JsonArray size = o.getAsJsonArray("size");
+            List<Tile> tiles = new ArrayList<>();
+            for (JsonElement e : o.getAsJsonArray("tiles")) {
+                JsonObject t = e.getAsJsonObject();
+                tiles.add(new Tile(t.get("name").getAsString(), t.get("x").getAsInt(), t.get("z").getAsInt()));
+            }
+            Map<String, BlockPos> npcs = new LinkedHashMap<>();
+            for (Map.Entry<String, JsonElement> e : o.getAsJsonObject("npcs").entrySet()) {
+                npcs.put(e.getKey(), pos(e.getValue().getAsJsonArray()));
+            }
+            return new Meta(size.get(0).getAsInt(), size.get(1).getAsInt(), size.get(2).getAsInt(),
+                    o.get("ground_y").getAsInt(), tiles, npcs, pos(o.getAsJsonArray("spawn")));
+        } catch (Exception e) {
+            KingdomCore.LOGGER.error("Could not read town.json", e);
+            return null;
+        }
+    }
+
+    private static BlockPos pos(JsonArray a) {
+        return new BlockPos(a.get(0).getAsInt(), a.get(1).getAsInt(), a.get(2).getAsInt());
+    }
+
+    public static Optional<StructureTemplate> tile(ServerLevel level, Tile tile) {
+        return level.getStructureManager().get(ResourceLocation.fromNamespaceAndPath(NAMESPACE, "town/" + tile.name()));
+    }
+
+    /** Town corner (min x, min z, template y 0) so the town's grass lines up with the block under the player. */
+    public static BlockPos originFor(ServerPlayer player, Meta meta) {
+        BlockPos p = player.blockPosition();
+        return new BlockPos(p.getX() - meta.sizeX() / 2, p.getY() - 1 - meta.groundY(), p.getZ() - meta.sizeZ() / 2);
+    }
+
+    public static Component preview(ServerPlayer player) {
+        Meta meta = loadMeta(player.server);
+        if (meta == null) return Chat.error("Town files are missing from the mod.");
+        BlockPos o = originFor(player, meta);
+        return Component.empty()
+                .append(Chat.info("This builds the " + meta.sizeX() + "x" + meta.sizeZ() + " town centered on you, from "
+                        + o.getX() + " " + o.getZ() + " to " + (o.getX() + meta.sizeX() - 1) + " " + (o.getZ() + meta.sizeZ() - 1)
+                        + ". Everything in that area is replaced and it can't be undone. Stand on flat ground where the market square should be. "))
+                .append(Chat.button("Build it here", "/kingdom admin town place confirm", "Start building the town", net.minecraft.ChatFormatting.RED));
+    }
+
+    public static Component start(ServerPlayer player) {
+        if (job != null) return Chat.error("The town is already being built (" + job.progress() + ").");
+        Meta meta = loadMeta(player.server);
+        if (meta == null) return Chat.error("Town files are missing from the mod.");
+        ServerLevel level = player.serverLevel();
+        for (Tile t : meta.tiles()) {
+            if (tile(level, t).isEmpty()) return Chat.error("Town tile " + t.name() + " is missing.");
+        }
+        BlockPos origin = originFor(player, meta);
+        if (origin.getY() < level.getMinBuildHeight() + 8
+                || origin.getY() + meta.height() + CLEAR_ABOVE > level.getMaxBuildHeight()) {
+            return Chat.error("Too high or too low here. Try nearer sea level.");
+        }
+        job = new Job(level, meta, origin, player.getUUID());
+        KingdomCore.LOGGER.info("Town build started at {} by {}", origin, player.getName().getString());
+        return Chat.info("Building the town. This takes a minute or two; you'll get a message when it's done.");
+    }
+
+    public static void tick(MinecraftServer server) {
+        if (job == null) return;
+        try {
+            if (job.step(System.nanoTime() + TICK_BUDGET_NANOS)) {
+                Component done = Chat.info("The town is built. World spawn is now at the main gate. "
+                        + "NPC spots: " + String.join(", ", job.meta.npcs().keySet()) + ".");
+                ServerPlayer p = server.getPlayerList().getPlayer(job.owner);
+                if (p != null) p.sendSystemMessage(done);
+                KingdomCore.LOGGER.info("Town build finished at {}", job.origin);
+                job = null;
+            }
+        } catch (RuntimeException e) {
+            KingdomCore.LOGGER.error("Town build failed", e);
+            ServerPlayer p = server.getPlayerList().getPlayer(job.owner);
+            if (p != null) p.sendSystemMessage(Chat.error("Town build failed: " + e.getMessage()));
+            job = null;
+        }
+    }
+
+    public static void reset() {
+        job = null;
+    }
+
+    /** Places one tile right away. Used by the CI boot check. */
+    public static boolean placeTile(ServerLevel level, Meta meta, Tile t, BlockPos origin) {
+        Optional<StructureTemplate> tpl = tile(level, t);
+        if (tpl.isEmpty()) return false;
+        BlockPos at = origin.offset(t.x(), 0, t.z());
+        return tpl.get().placeInWorld(level, at, at, settings(), RandomSource.create(1216), FLAGS);
+    }
+
+    private static StructurePlaceSettings settings() {
+        // Shapes (fence and pane connections) are already worked out by the generator.
+        return new StructurePlaceSettings().setIgnoreEntities(true).setKnownShape(true);
+    }
+
+    private static final class Job {
+        final ServerLevel level;
+        final Meta meta;
+        final BlockPos origin;
+        final java.util.UUID owner;
+        int phase;      // 0 clear + foundation, 1 tiles, 2 npcs + spawn
+        int column;
+        int tileIndex;
+
+        Job(ServerLevel level, Meta meta, BlockPos origin, java.util.UUID owner) {
+            this.level = level;
+            this.meta = meta;
+            this.origin = origin;
+            this.owner = owner;
+        }
+
+        String progress() {
+            int cols = meta.sizeX() * meta.sizeZ();
+            return switch (phase) {
+                case 0 -> "clearing " + (100 * column / cols) + "%";
+                case 1 -> "placing " + tileIndex + "/" + meta.tiles().size();
+                default -> "finishing";
+            };
+        }
+
+        /** Returns true when finished. */
+        boolean step(long deadline) {
+            BlockState air = Blocks.AIR.defaultBlockState();
+            BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+            int cols = meta.sizeX() * meta.sizeZ();
+            int top = origin.getY() + meta.height() + CLEAR_ABOVE;
+            int ground = origin.getY() + meta.groundY();
+            while (phase == 0 && System.nanoTime() < deadline) {
+                if (column >= cols) {
+                    phase = 1;
+                    break;
+                }
+                int x = origin.getX() + column % meta.sizeX();
+                int z = origin.getZ() + column / meta.sizeX();
+                for (int y = ground + 1; y < top; y++) {
+                    m.set(x, y, z);
+                    if (!level.getBlockState(m).isAir()) level.setBlock(m, air, FLAGS);
+                }
+                // foundation: fill down to solid ground so nothing floats
+                for (int y = origin.getY() - 1, n = 0; n < MAX_FOUNDATION; y--, n++) {
+                    m.set(x, y, z);
+                    BlockState s = level.getBlockState(m);
+                    if (!s.isAir() && s.getFluidState().isEmpty() && s.isCollisionShapeFullBlock(level, m)) break;
+                    level.setBlock(m, n < 3 ? Blocks.DIRT.defaultBlockState() : Blocks.STONE.defaultBlockState(), FLAGS);
+                }
+                column++;
+            }
+            while (phase == 1 && System.nanoTime() < deadline) {
+                if (tileIndex >= meta.tiles().size()) {
+                    phase = 2;
+                    break;
+                }
+                placeTile(level, meta, meta.tiles().get(tileIndex), origin);
+                tileIndex++;
+            }
+            if (phase == 2) {
+                BlockPos spawn = origin.offset(meta.spawn());
+                level.setDefaultSpawnPos(spawn, 180f);
+                BlockPos tavern = meta.npcs().get("tavern_keeper");
+                if (tavern != null) {
+                    BlockPos p = origin.offset(tavern);
+                    NpcManager.spawn(level, p.getX() + 0.5, p.getY(), p.getZ() + 0.5, 0f, NpcManager.Role.TAVERN);
+                }
+                return true;
+            }
+            return false;
+        }
+    }
+}
