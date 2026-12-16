@@ -157,6 +157,13 @@ public final class SmokeTest {
         KingdomCore.LOGGER.info("{}land: {}", RESULT_PREFIX, land);
         check(failures, "land protection and kingdom claims", land.startsWith("OK"));
 
+        String kingdomData = com.dominiontrademarketing.kingdomcore.kingdom.KingdomSelfTest.dataCheck();
+        KingdomCore.LOGGER.info("{}kingdom modules: {}", RESULT_PREFIX, kingdomData);
+        check(failures, "every kingdom module has real blocks in every theme", kingdomData.startsWith("OK"));
+        String kingdomBuild = com.dominiontrademarketing.kingdomcore.kingdom.KingdomSelfTest.buildCheck(server);
+        KingdomCore.LOGGER.info("{}kingdom build: {}", RESULT_PREFIX, kingdomBuild);
+        check(failures, "kingdom modules build, upgrade, re-theme, move and demolish", kingdomBuild.startsWith("OK"));
+
         boolean pass = failures.isEmpty();
         if (!pass) KingdomCore.LOGGER.error("{}failed checks: {}", RESULT_PREFIX, failures);
         KingdomCore.LOGGER.info("{}{}", RESULT_PREFIX, pass ? "PASS" : "FAIL");

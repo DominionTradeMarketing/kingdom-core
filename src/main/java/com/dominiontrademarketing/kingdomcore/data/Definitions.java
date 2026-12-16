@@ -13,6 +13,9 @@ import com.dominiontrademarketing.kingdomcore.rules.ClassDefinition;
 import com.dominiontrademarketing.kingdomcore.rules.CompanionDefinition;
 import com.dominiontrademarketing.kingdomcore.rules.DungeonDefinition;
 import com.dominiontrademarketing.kingdomcore.rules.EconomySettings;
+import com.dominiontrademarketing.kingdomcore.rules.KingdomSettings;
+import com.dominiontrademarketing.kingdomcore.rules.ModuleDefinition;
+import com.dominiontrademarketing.kingdomcore.rules.ThemeDefinition;
 import com.dominiontrademarketing.kingdomcore.rules.QuestDefinition;
 import com.dominiontrademarketing.kingdomcore.rules.ShopDefinition;
 import com.dominiontrademarketing.kingdomcore.rules.TownSettings;
@@ -40,6 +43,9 @@ public final class Definitions {
     private static Map<String, ShopDefinition> shops = Map.of();
     private static Map<String, BestiaryEntry> bestiary = Map.of();
     private static TownSettings town = TownSettings.DEFAULTS;
+    private static KingdomSettings kingdom = KingdomSettings.DEFAULTS;
+    private static Map<String, ModuleDefinition> modules = Map.of();
+    private static Map<String, ThemeDefinition> themes = Map.of();
 
     private Definitions() {}
 
@@ -58,6 +64,13 @@ public final class Definitions {
     /** Town service prices and party rules from kingdom_settings/town.json. */
     public static TownSettings town() { return town; }
 
+    /** Clan kingdom prices and rules from kingdom_settings/kingdom.json. */
+    public static KingdomSettings kingdom() { return kingdom; }
+    /** Clan kingdom modules (kingdom_modules), in catalog order. */
+    public static Map<String, ModuleDefinition> modules() { return modules; }
+    /** Clan kingdom themes (kingdom_themes), in display order. */
+    public static Map<String, ThemeDefinition> themes() { return themes; }
+
     /** Dungeon whose boss is {@code bossId} (a dungeon id like "naga"), if any. */
     public static DungeonDefinition dungeon(String id) { return dungeons.get(id); }
 
@@ -73,10 +86,22 @@ public final class Definitions {
         event.addListener(new Loader<Object>("kingdom_settings", (id, json) -> switch (id) {
             case "economy" -> EconomySettings.fromJson(id, json);
             case "town" -> TownSettings.fromJson(id, json);
+            case "kingdom" -> KingdomSettings.fromJson(id, json);
             default -> null;
         }, m -> {
             economy = m.get("economy") instanceof EconomySettings e ? e : EconomySettings.DEFAULTS;
             town = m.get("town") instanceof TownSettings t ? t : TownSettings.DEFAULTS;
+            kingdom = m.get("kingdom") instanceof KingdomSettings k ? k : KingdomSettings.DEFAULTS;
+        }));
+        event.addListener(new Loader<>("kingdom_modules", ModuleDefinition::fromJson, m -> {
+            Map<String, ModuleDefinition> sorted = new LinkedHashMap<>();
+            m.values().stream().sorted(java.util.Comparator.comparingInt(ModuleDefinition::order)).forEach(d -> sorted.put(d.id(), d));
+            modules = Collections.unmodifiableMap(sorted);
+        }));
+        event.addListener(new Loader<>("kingdom_themes", ThemeDefinition::fromJson, m -> {
+            Map<String, ThemeDefinition> sorted = new LinkedHashMap<>();
+            m.values().stream().sorted(java.util.Comparator.comparingInt(ThemeDefinition::order)).forEach(d -> sorted.put(d.id(), d));
+            themes = Collections.unmodifiableMap(sorted);
         }));
         event.addListener(new Loader<>("kingdom_shops", ShopDefinition::fromJson, m -> shops = m));
         event.addListener(new Loader<>("kingdom_bestiary", BestiaryEntry::fromJson, m -> {
