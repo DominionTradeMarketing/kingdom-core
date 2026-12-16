@@ -45,6 +45,7 @@ public final class KingdomClient {
         modBus.addListener(KingdomClient::onRegisterKeys);
         modBus.addListener(KingdomClient::onRegisterRenderers);
         modBus.addListener(KingdomClient::onRegisterGuiLayers);
+        TownClient.init(modBus);
         NeoForge.EVENT_BUS.addListener(KingdomClient::onClientTick);
         NeoForge.EVENT_BUS.addListener(KingdomClient::onLoggingOut);
     }

@@ -1,0 +1,104 @@
+package com.dominiontrademarketing.kingdomcore.command;
+
+import java.util.List;
+import java.util.function.Function;
+
+import com.dominiontrademarketing.kingdomcore.bestiary.Bestiary;
+import com.dominiontrademarketing.kingdomcore.data.Definitions;
+import com.dominiontrademarketing.kingdomcore.network.ClientSync;
+import com.dominiontrademarketing.kingdomcore.npc.NpcManager;
+import com.dominiontrademarketing.kingdomcore.npc.TownNpcs;
+import com.dominiontrademarketing.kingdomcore.npc.Waypoints;
+import com.dominiontrademarketing.kingdomcore.party.PartyManager;
+import com.dominiontrademarketing.kingdomcore.shop.ShopManager;
+import com.dominiontrademarketing.kingdomcore.town.TownNpcSpots;
+import com.dominiontrademarketing.kingdomcore.util.Chat;
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
+
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+
+/**
+ * /kingdom commands for shops, town NPC services, parties and the bestiary. Brigadier merges these into
+ * the same /kingdom command as {@link KingdomCommand}. Buttons in NPC screens run these.
+ */
+public final class TownCommands {
+    private static final SuggestionProvider<CommandSourceStack> SHOPS =
+            (c, b) -> SharedSuggestionProvider.suggest(Definitions.shops().keySet(), b);
+    private static final SuggestionProvider<CommandSourceStack> BOSSES =
+            (c, b) -> SharedSuggestionProvider.suggest(Definitions.bestiary().keySet(), b);
+    private static final SuggestionProvider<CommandSourceStack> DUNGEONS =
+            (c, b) -> SharedSuggestionProvider.suggest(Definitions.dungeons().keySet(), b);
+    private static final SuggestionProvider<CommandSourceStack> ROLES = (c, b) -> SharedSuggestionProvider.suggest(
+            java.util.Arrays.stream(NpcManager.Role.values()).map(NpcManager.Role::id).toList(), b);
+
+    private TownCommands() {}
+
+    public static void register(RegisterCommandsEvent event) {
+        CommandDispatcher<CommandSourceStack> d = event.getDispatcher();
+        d.register(Commands.literal("kingdom")
+                .then(Commands.literal("shop")
+                        .then(Commands.literal("open").then(Commands.argument("shop", StringArgumentType.word()).suggests(SHOPS)
+                                .executes(c -> reply(c, p -> ShopManager.open(p, StringArgumentType.getString(c, "shop"))))))
+                        .then(Commands.literal("buy").then(Commands.argument("shop", StringArgumentType.word()).suggests(SHOPS)
+                                .then(Commands.argument("item", IntegerArgumentType.integer(0))
+                                        .executes(c -> reply(c, p -> ShopManager.buy(p, StringArgumentType.getString(c, "shop"),
+                                                IntegerArgumentType.getInteger(c, "item"), 1)))
+                                        .then(Commands.argument("times", IntegerArgumentType.integer(1, 64))
+                                                .executes(c -> reply(c, p -> ShopManager.buy(p, StringArgumentType.getString(c, "shop"),
+                                                        IntegerArgumentType.getInteger(c, "item"), IntegerArgumentType.getInteger(c, "times")))))))))
+                .then(Commands.literal("town")
+                        .then(Commands.literal("cleanse").executes(c -> reply(c, TownNpcs::cleanse)))
+                        .then(Commands.literal("repair")
+                                .then(Commands.literal("hand").executes(c -> reply(c, p -> TownNpcs.repair(p, false))))
+                                .then(Commands.literal("armor").executes(c -> reply(c, p -> TownNpcs.repair(p, true)))))
+                        .then(Commands.literal("bounty").then(Commands.argument("boss", StringArgumentType.word()).suggests(BOSSES)
+                                .executes(c -> reply(c, p -> TownNpcs.claimBounty(p, StringArgumentType.getString(c, "boss"))))))
+                        .then(Commands.literal("track")
+                                .then(Commands.literal("npc").then(Commands.argument("role", StringArgumentType.word()).suggests(ROLES)
+                                        .executes(c -> reply(c, p -> TownNpcs.trackNpc(p, StringArgumentType.getString(c, "role"))))))
+                                .then(Commands.literal("gate").then(Commands.argument("boss", StringArgumentType.word()).suggests(DUNGEONS)
+                                        .executes(c -> reply(c, p -> TownNpcs.trackGate(p, StringArgumentType.getString(c, "boss"))))))))
+                .then(Commands.literal("waypoint").then(Commands.literal("clear").executes(c -> reply(c, p -> {
+                    boolean had = Waypoints.clear(p);
+                    ClientSync.sync(p, true);
+                    return Chat.info(had ? "Waypoint cleared." : "You have no waypoint.");
+                }))))
+                .then(Commands.literal("bestiary").executes(c -> reply(c, p -> { Bestiary.open(p); return Component.empty(); })))
+                .then(Commands.literal("party")
+                        .executes(c -> reply(c, p -> { PartyManager.openScreen(p, "Party", "minecraft:totem_of_undying", List.of()); return Component.empty(); }))
+                        .then(Commands.literal("invite").then(Commands.argument("player", EntityArgument.player())
+                                .executes(c -> {
+                                    ServerPlayer target = EntityArgument.getPlayer(c, "player");
+                                    return reply(c, p -> PartyManager.invite(p, target));
+                                })))
+                        .then(Commands.literal("accept").executes(c -> reply(c, PartyManager::accept)))
+                        .then(Commands.literal("decline").executes(c -> reply(c, PartyManager::decline)))
+                        .then(Commands.literal("leave").executes(c -> reply(c, PartyManager::leave)))
+                        .then(Commands.literal("kick").then(Commands.argument("name", StringArgumentType.word())
+                                .executes(c -> reply(c, p -> PartyManager.kick(p, StringArgumentType.getString(c, "name")))))))
+                .then(Commands.literal("admin").requires(s -> s.hasPermission(2))
+                        .then(Commands.literal("town").then(Commands.literal("npcs").executes(c -> {
+                            Component msg = TownNpcSpots.placeMissing(c.getSource().getServer());
+                            c.getSource().sendSuccess(() -> msg, true);
+                            return 1;
+                        })))));
+    }
+
+    private static int reply(CommandContext<CommandSourceStack> c, Function<ServerPlayer, Component> action) throws CommandSyntaxException {
+        ServerPlayer player = c.getSource().getPlayerOrException();
+        Component msg = action.apply(player);
+        if (msg != null && !msg.getString().isEmpty()) c.getSource().sendSuccess(() -> msg, false);
+        return 1;
+    }
+}

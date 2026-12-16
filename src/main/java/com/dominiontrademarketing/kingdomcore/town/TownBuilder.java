@@ -303,8 +303,10 @@ public final class TownBuilder {
                 for (MobSpot spot : meta.mobs()) spawnMob(spot);
                 BlockPos spawn = origin.offset(meta.spawn());
                 level.setDefaultSpawnPos(spawn, 180f);
-                spawnNpc("tavern_keeper", NpcManager.Role.TAVERN);
-                spawnNpc("class_master", NpcManager.Role.CLASS_MASTER);
+                for (String spot : meta.npcs().keySet()) {
+                    NpcManager.Role role = TownNpcSpots.roleForSpot(spot);
+                    if (role != null) spawnNpc(spot, role);
+                }
                 spawnNpc("market_trader", NpcManager.Role.QUEST_BOARD, 4, 0);
                 return true;
             }

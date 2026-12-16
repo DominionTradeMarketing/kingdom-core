@@ -1,0 +1,20 @@
+{
+  "_comment": "Bestiary entry. Text is Draft. dungeon links to kingdom_dungeons; king_bounty is the King's one-time reward.",
+  "name": "Twilight Lich",
+  "entity": "twilightforest:lich",
+  "icon": "twilightforest:lich_trophy",
+  "order": 2,
+  "dungeon": "lich",
+  "where": "Not open yet. The Dungeon Scout will know when its gate is found.",
+  "description": "A sorcerer-king who refused to die. He hides behind spinning shields and splits into shadow copies of himself.",
+  "tips": [
+    "Break his shields before you can hurt him.",
+    "Only the real Lich drops loot: ignore the shadow copies when you can.",
+    "Stay mobile once he starts throwing bolts."
+  ],
+  "drops": [
+    "A Lich wand or scepter",
+    "Lich trophy"
+  ],
+  "king_bounty": 75
+}

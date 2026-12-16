@@ -1,0 +1,20 @@
+{
+  "_comment": "Bestiary entry. Text is Draft. dungeon links to kingdom_dungeons; king_bounty is the King's one-time reward.",
+  "name": "Ur-Ghast",
+  "entity": "twilightforest:ur_ghast",
+  "icon": "twilightforest:ur_ghast_trophy",
+  "order": 6,
+  "dungeon": "ur_ghast",
+  "where": "Not open yet.",
+  "description": "The weeping king of the ghasts, floating above the Dark Tower. Its tears are fire.",
+  "tips": [
+    "Bring bows and lots of arrows.",
+    "Fire resistance helps against the fireball rain."
+  ],
+  "drops": [
+    "Fiery tears",
+    "Carminite",
+    "Ur-Ghast trophy"
+  ],
+  "king_bounty": 125
+}

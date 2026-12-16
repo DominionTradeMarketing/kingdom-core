@@ -1,0 +1,19 @@
+{
+  "_comment": "Bestiary entry. Text is Draft. dungeon links to kingdom_dungeons; king_bounty is the King's one-time reward.",
+  "name": "Snow Queen",
+  "entity": "twilightforest:snow_queen",
+  "icon": "twilightforest:snow_queen_trophy",
+  "order": 8,
+  "dungeon": "snow_queen",
+  "where": "Not open yet.",
+  "description": "Ruler of the glacier palace, guarded by spinning ice crystals. Beating her is the last step before the final boss.",
+  "tips": [
+    "Destroy the ice crystals around her.",
+    "Keep moving: standing still is how you freeze."
+  ],
+  "drops": [
+    "Triple bow or Seeker bow",
+    "Snow Queen trophy"
+  ],
+  "king_bounty": 150
+}

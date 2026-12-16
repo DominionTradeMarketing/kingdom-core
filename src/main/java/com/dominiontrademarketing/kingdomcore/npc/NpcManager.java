@@ -45,7 +45,21 @@ public final class NpcManager {
         CLASS_MASTER("Class Master", "Classes and skills",
                 "minecraft:textures/entity/player/wide/zuri.png", 0x7A1F1F, Items.IRON_SWORD, Items.IRON_BOOTS),
         QUEST_BOARD("Bounty Master", "Repeatable bounties for coins",
-                "minecraft:textures/entity/player/wide/kai.png", 0x2F3B2A, Items.WRITABLE_BOOK, Items.CHAINMAIL_BOOTS);
+                "minecraft:textures/entity/player/wide/kai.png", 0x2F3B2A, Items.WRITABLE_BOOK, Items.CHAINMAIL_BOOTS),
+        MARKET_TRADER("Market Trader", "Gear, potions and supplies for coins",
+                "minecraft:textures/entity/player/wide/alex.png", 0x8A6D1E, Items.EMERALD, Items.LEATHER_BOOTS),
+        KING("The King", "Royal bounties for beaten bosses",
+                "minecraft:textures/entity/player/wide/kai.png", 0x4A1A5B, Items.GOLDEN_SWORD, Items.GOLDEN_BOOTS),
+        CLAN_REGISTRAR("Clan Registrar", "Parties now, clan kingdoms later",
+                "minecraft:textures/entity/player/wide/noor.png", 0x2A4A7A, Items.WRITABLE_BOOK, Items.LEATHER_BOOTS),
+        DUNGEON_SCOUT("Dungeon Scout", "Boss gates and the bestiary",
+                "minecraft:textures/entity/player/wide/ari.png", 0x3B5323, Items.COMPASS, Items.CHAINMAIL_BOOTS),
+        BLACKSMITH("Blacksmith", "Repairs gear for coins",
+                "minecraft:textures/entity/player/wide/efe.png", 0x3A3A3A, Items.MACE, Items.IRON_BOOTS),
+        ALCHEMIST("Alchemist", "Potions and cures",
+                "minecraft:textures/entity/player/wide/sunny.png", 0x4B2D6B, Items.POTION, Items.LEATHER_BOOTS),
+        GATE_GUARD("Gate Guard", "Directions around town",
+                "minecraft:textures/entity/player/wide/steve.png", 0x7A1F1F, Items.CROSSBOW, Items.IRON_BOOTS);
 
         private final String title;
         private final String job;
@@ -66,6 +80,16 @@ public final class NpcManager {
         public String id() { return name().toLowerCase(Locale.ROOT); }
         public String title() { return title; }
         public String job() { return job; }
+
+        /** Hat for roles that wear one (the King's crown, the guard's helmet). */
+        @Nullable
+        public Item head() {
+            return switch (this) {
+                case KING -> Items.GOLDEN_HELMET;
+                case GATE_GUARD -> Items.IRON_HELMET;
+                default -> null;
+            };
+        }
 
         @Nullable
         public static Role byId(String id) {
@@ -105,6 +129,7 @@ public final class NpcManager {
         apron.set(DataComponents.DYED_COLOR, new DyedItemColor(role.apronColor, false));
         npc.setItemSlot(EquipmentSlot.CHEST, apron);
         npc.setItemSlot(EquipmentSlot.FEET, new ItemStack(role.feet));
+        if (role.head() != null) npc.setItemSlot(EquipmentSlot.HEAD, new ItemStack(role.head()));
         for (EquipmentSlot slot : EquipmentSlot.values()) npc.setDropChance(slot, 0f);
         npc.setInvulnerable(true);
         npc.setSilent(true);
@@ -157,6 +182,7 @@ public final class NpcManager {
         switch (role) {
             case TAVERN, QUEST_BOARD -> QuestManager.talk(player, role);
             case CLASS_MASTER -> ClientSync.openSkills(player, true);
+            default -> TownNpcs.talk(player, role);
         }
     }
 

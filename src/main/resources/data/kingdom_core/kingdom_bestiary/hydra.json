@@ -1,0 +1,21 @@
+{
+  "_comment": "Bestiary entry. Text is Draft. dungeon links to kingdom_dungeons; king_bounty is the King's one-time reward.",
+  "name": "Hydra",
+  "entity": "twilightforest:hydra",
+  "icon": "twilightforest:hydra_trophy",
+  "order": 4,
+  "dungeon": "hydra",
+  "where": "Not open yet.",
+  "description": "A three-headed fire beast in the swamp's burning lair. Every head bites, breathes fire and throws fireballs.",
+  "tips": [
+    "Fire resistance potions are a must.",
+    "Hit the heads when their mouths are open.",
+    "Spread out so one head can't hit the whole party."
+  ],
+  "drops": [
+    "Fiery blood",
+    "Hydra chops",
+    "Hydra trophy"
+  ],
+  "king_bounty": 100
+}

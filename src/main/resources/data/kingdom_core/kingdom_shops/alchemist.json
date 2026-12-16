@@ -1,0 +1,22 @@
+{
+  "_comment": "Alchemist potion shelf. Prices are Draft.",
+  "title": "Alchemist's Shelf",
+  "npc": "alchemist",
+  "greeting": "Don't shake them. Please don't shake them.",
+  "items": [
+    {"item": "minecraft:potion", "potion": "minecraft:healing", "price": 15, "category": "Healing"},
+    {"item": "minecraft:potion", "potion": "minecraft:strong_healing", "price": 30, "category": "Healing"},
+    {"item": "minecraft:splash_potion", "potion": "minecraft:healing", "price": 20, "category": "Healing"},
+    {"item": "minecraft:potion", "potion": "minecraft:regeneration", "price": 25, "category": "Healing"},
+    {"item": "minecraft:milk_bucket", "price": 10, "category": "Healing"},
+    {"item": "minecraft:potion", "potion": "minecraft:strength", "price": 30, "category": "Battle"},
+    {"item": "minecraft:potion", "potion": "minecraft:swiftness", "price": 15, "category": "Battle"},
+    {"item": "minecraft:potion", "potion": "minecraft:fire_resistance", "price": 25, "category": "Battle"},
+    {"item": "minecraft:splash_potion", "potion": "minecraft:weakness", "price": 20, "category": "Battle"},
+    {"item": "minecraft:potion", "potion": "minecraft:night_vision", "price": 15, "category": "Travel"},
+    {"item": "minecraft:potion", "potion": "minecraft:water_breathing", "price": 15, "category": "Travel"},
+    {"item": "minecraft:potion", "potion": "minecraft:leaping", "price": 15, "category": "Travel"},
+    {"item": "minecraft:potion", "potion": "minecraft:slow_falling", "price": 20, "category": "Travel"},
+    {"item": "minecraft:potion", "potion": "minecraft:invisibility", "price": 30, "category": "Travel"}
+  ]
+}
