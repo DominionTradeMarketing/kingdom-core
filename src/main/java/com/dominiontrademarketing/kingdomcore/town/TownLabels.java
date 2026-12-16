@@ -65,6 +65,7 @@ public final class TownLabels {
         Component text = Component.literal(name).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD);
         t.putString("text", Component.Serializer.toJson(text, level.registryAccess()));
         t.putString("billboard", "center");
+        t.putString("alignment", "center"); // vanilla logs "Display entityNot a string" when this is missing
         t.putInt("background", 0x50000000);
         t.putFloat("view_range", 4.0f);
         t.putBoolean("shadow", true);
@@ -75,6 +76,11 @@ public final class TownLabels {
         tr.put("scale", floats(3, 3, 3));
         t.put("transformation", tr);
         return t;
+    }
+
+    /** The text a floating name shows, as saved (boot check). */
+    public static String savedText(Entity e) {
+        return e.saveWithoutId(new CompoundTag()).getString("text");
     }
 
     private static ListTag floats(float... v) {
