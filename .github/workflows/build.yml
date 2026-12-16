@@ -51,6 +51,45 @@ jobs:
           python3 tools/clientpack/build_packwiz.py tools/clientpack/pack.json "$JAR" "$GITHUB_SHA" packwiz-check
           python3 -c "import tomllib,glob; [tomllib.load(open(p,'rb')) for p in glob.glob('packwiz-check/**/*.toml', recursive=True)]; print('pack files OK')"
 
+      # Installs the pack the way a friend's Prism does (same zip, same pre-launch updater, no GUI),
+      # then publishes a changed jar and checks the second start picks it up.
+      - name: Test the friend install and auto-update
+        run: |
+          set -e
+          JAR=$(ls build/libs/kingdom_core-*.jar | grep -v -- '-sources' | head -1)
+          (cd packwiz-check && python3 -m http.server 8765 >/dev/null 2>&1 &)
+          sleep 2
+          rm -rf friend && mkdir friend && unzip -q packwiz-check/KingdomCore-Prism.zip -d friend
+          cmd=$(sed -n 's/^PreLaunchCommand=//p' friend/instance.cfg)
+          echo "Prism runs: $cmd"
+          url="http://localhost:8765/pack.toml"
+          cd friend/.minecraft
+          java -jar packwiz-installer-bootstrap.jar -g -s client "$url"
+          python3 - <<'PY'
+          import hashlib, os, tomllib
+          idx = tomllib.load(open("../../packwiz-check/index.toml", "rb"))
+          want = []
+          for f in idx["files"]:
+              if f.get("metafile"):
+                  m = tomllib.load(open("../../packwiz-check/" + f["file"], "rb"))
+                  path = os.path.join(os.path.dirname(f["file"]), m["filename"])
+                  algo, h = m["download"]["hash-format"], m["download"]["hash"]
+              else:
+                  path, algo, h = f["file"], "sha256", f["hash"]
+              data = open(path, "rb").read()
+              assert hashlib.new(algo, data).hexdigest() == h, "wrong file: " + path
+              want.append(path)
+          print("Installed and verified %d files:" % len(want))
+          for p in sorted(want): print("  " + p)
+          PY
+          # Second start after a deploy: a new jar must replace the old one.
+          cd ../..
+          cp "$JAR" /tmp/new.jar && printf 'x' >> /tmp/new.jar
+          mkdir -p /tmp/newjar && cp /tmp/new.jar "/tmp/newjar/$(basename "$JAR")"
+          python3 tools/clientpack/build_packwiz.py tools/clientpack/pack.json "/tmp/newjar/$(basename "$JAR")" "$GITHUB_SHA" packwiz-check
+          (cd friend/.minecraft && java -jar packwiz-installer-bootstrap.jar -g -s client "$url")
+          cmp "friend/.minecraft/mods/$(basename "$JAR")" /tmp/new.jar && echo "Auto-update picked up the new jar."
+
       - name: Upload client pack
         uses: actions/upload-artifact@v4
         with:
