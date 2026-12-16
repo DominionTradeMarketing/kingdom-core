@@ -49,16 +49,24 @@ public final class ClientState {
             KingdomCore.LOGGER.warn("Bad Kingdom Core screen from server", e);
             return;
         }
-        Minecraft mc = Minecraft.getInstance();
-        switch (screen) {
-            case "skills" -> mc.setScreen(new SkillScreen(bool(o, "master")));
-            case "dialog" -> mc.setScreen(new DialogScreen(o));
-            case "shop" -> mc.setScreen(new ShopScreen(o));
-            case "bestiary" -> mc.setScreen(new BestiaryScreen(o));
-            case "kingdom" -> mc.setScreen(new KingdomScreen(o));
-            case "station" -> mc.setScreen(new StationScreen(o));
-            default -> KingdomCore.LOGGER.warn("Unknown Kingdom Core screen {}", screen);
-        }
+        net.minecraft.client.gui.screens.Screen s = create(screen, o);
+        if (s != null) Minecraft.getInstance().setScreen(s);
+        else KingdomCore.LOGGER.warn("Unknown Kingdom Core screen {}", screen);
+    }
+
+    /** The screen the server asked for, or null if this client doesn't know it. */
+    @javax.annotation.Nullable
+    static net.minecraft.client.gui.screens.Screen create(String screen, JsonObject o) {
+        return switch (screen) {
+            case "skills" -> new SkillScreen(bool(o, "master"));
+            case "dialog" -> new DialogScreen(o);
+            case "shop" -> new ShopScreen(o);
+            case "bestiary" -> new BestiaryScreen(o);
+            case "kingdom" -> new KingdomScreen(o);
+            case "station" -> new StationScreen(o);
+            case "questlog" -> new QuestLogScreen();
+            default -> null;
+        };
     }
 
     public static void clear() {

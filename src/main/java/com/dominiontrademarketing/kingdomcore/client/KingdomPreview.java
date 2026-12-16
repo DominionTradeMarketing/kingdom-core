@@ -33,7 +33,7 @@ public final class KingdomPreview {
     private static final KeyMapping ROTATE_KEY =
             new KeyMapping("key.kingdom_core.rotate", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, CATEGORY);
     private static final KeyMapping BOOK_KEY =
-            new KeyMapping("key.kingdom_core.kingdom_book", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_U, CATEGORY);
+            new KeyMapping("key.kingdom_core.open_kingdom_book", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_I, CATEGORY);
 
     private static double[] box;
     private static double[] door;

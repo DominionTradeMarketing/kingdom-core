@@ -14,7 +14,6 @@ import com.google.gson.JsonObject;
 
 import net.minecraft.core.GlobalPos;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 /** The boss bestiary: every boss, whether you've beaten it, where to find it and how to fight it. Opened with B. */
 public final class Bestiary {
@@ -82,7 +81,7 @@ public final class Bestiary {
             list.add(j);
         }
         o.add("bosses", list);
-        PacketDistributor.sendToPlayer(player, new KingdomPayloads.OpenScreen("bestiary", o.toString()));
+        KingdomPayloads.send(player, new KingdomPayloads.OpenScreen("bestiary", o.toString()));
     }
 
     /** "naga" or "naga,lich" as boss names. */
