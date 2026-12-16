@@ -133,6 +133,7 @@ public final class QuestManager {
         record.completedQuests.add(questId);
         data.setDirty();
         MutableComponent msg = Component.literal("Quest complete: " + quest.name() + "!").withStyle(ChatFormatting.GOLD);
+        com.dominiontrademarketing.kingdomcore.economy.Coins.give(player, quest.rewardCoins(), quest.name());
         if (!quest.rewardCompanion().isEmpty()) {
             msg.append(Component.literal(" ")).append(CompanionManager.unlock(player, quest.rewardCompanion()));
         }

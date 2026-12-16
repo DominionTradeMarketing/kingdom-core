@@ -1,0 +1,91 @@
+{
+  "name": "Mage",
+  "role": "Area damage",
+  "order": 5,
+  "skills": [
+    {
+      "id": "fireball",
+      "name": "Fireball",
+      "tier": 1,
+      "type": "active",
+      "cooldown": 4,
+      "description": "Fire bolt (24 blocks) that bursts on impact and sets enemies alight."
+    },
+    {
+      "id": "frost_nova",
+      "name": "Frost Nova",
+      "tier": 1,
+      "type": "active",
+      "cooldown": 12,
+      "description": "Damage, slow and freeze enemies within 6 blocks."
+    },
+    {
+      "id": "blink",
+      "name": "Blink",
+      "tier": 2,
+      "type": "active",
+      "cooldown": 8,
+      "description": "Teleport up to 8 blocks forward."
+    },
+    {
+      "id": "chain_lightning",
+      "name": "Chain Lightning",
+      "tier": 2,
+      "type": "active",
+      "cooldown": 14,
+      "description": "Lightning that jumps between up to 5 enemies."
+    },
+    {
+      "id": "mana_flow",
+      "name": "Mana Flow",
+      "tier": 2,
+      "type": "passive",
+      "description": "15% shorter cooldowns."
+    },
+    {
+      "id": "meteor",
+      "name": "Meteor",
+      "tier": 3,
+      "type": "active",
+      "cooldown": 40,
+      "description": "Call a meteor onto the spot you look at. Lands after 1.5s."
+    },
+    {
+      "id": "arcane_barrier",
+      "name": "Arcane Barrier",
+      "tier": 3,
+      "type": "active",
+      "cooldown": 30,
+      "description": "Shield yourself with 6 absorption hearts for 10s."
+    },
+    {
+      "id": "ignite",
+      "name": "Ignite",
+      "tier": 3,
+      "type": "passive",
+      "description": "Your fire burns twice as long and fire skills hit harder."
+    },
+    {
+      "id": "blizzard",
+      "name": "Blizzard",
+      "tier": 4,
+      "type": "active",
+      "cooldown": 45,
+      "description": "Freezing storm on the spot you look at for 6s."
+    },
+    {
+      "id": "frostbite",
+      "name": "Frostbite",
+      "tier": 4,
+      "type": "passive",
+      "description": "Frozen enemies take 20% more damage from you."
+    },
+    {
+      "id": "arcane_mastery",
+      "name": "Arcane Mastery",
+      "tier": 4,
+      "type": "passive",
+      "description": "+15% skill damage."
+    }
+  ]
+}

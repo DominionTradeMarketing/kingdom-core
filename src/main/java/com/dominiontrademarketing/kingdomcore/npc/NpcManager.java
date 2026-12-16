@@ -8,6 +8,7 @@ import javax.annotation.Nullable;
 
 import com.dominiontrademarketing.kingdomcore.quest.QuestManager;
 import com.dominiontrademarketing.kingdomcore.registry.ModEntities;
+import com.dominiontrademarketing.kingdomcore.skills.Skills;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
@@ -38,7 +39,9 @@ public final class NpcManager {
 
     public enum Role {
         TAVERN("Tavern Keeper", "Companions and their quests",
-                "minecraft:textures/entity/player/wide/makena.png", 0x6B4226, Items.HONEY_BOTTLE, Items.LEATHER_BOOTS);
+                "minecraft:textures/entity/player/wide/makena.png", 0x6B4226, Items.HONEY_BOTTLE, Items.LEATHER_BOOTS),
+        CLASS_MASTER("Class Master", "Classes and skills",
+                "minecraft:textures/entity/player/wide/zuri.png", 0x7A1F1F, Items.IRON_SWORD, Items.IRON_BOOTS);
 
         private final String title;
         private final String job;
@@ -132,6 +135,7 @@ public final class NpcManager {
         if (event.getHand() != InteractionHand.MAIN_HAND || !(event.getEntity() instanceof ServerPlayer player)) return;
         switch (role) {
             case TAVERN -> QuestManager.talkToTavern(player);
+            case CLASS_MASTER -> player.sendSystemMessage(Skills.masterGreeting(player));
         }
     }
 
