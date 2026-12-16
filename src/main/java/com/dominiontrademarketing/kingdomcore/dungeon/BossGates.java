@@ -6,6 +6,7 @@ import java.util.Comparator;
 import java.util.Deque;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 
 import javax.annotation.Nullable;
 
@@ -18,6 +19,7 @@ import com.dominiontrademarketing.kingdomcore.rules.GateSites;
 import com.dominiontrademarketing.kingdomcore.util.Chat;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Holder;
@@ -41,12 +43,12 @@ import net.minecraft.world.level.levelgen.RandomState;
  * Boss gate sites in the overworld. {@code /kingdom admin gates build} finds a spot for every dungeon's gate
  * (at its gate_distance and gate_bearing from town, on dry, fairly flat land, in its gate_biome when one is near),
  * builds a themed shrine there and saves the gate. The Dungeon Scout, the bestiary and land protection all read
- * the saved gates. One site is built per couple of seconds so the server doesn't stall.
+ * the saved gates. The site search runs in the background; one shrine is built at a time.
  */
 public final class BossGates {
     /** How far from the aimed-for point a site may move to find land or the right biome. */
     private static final int SEARCH_RADIUS = 480;
-    private static final int GRID = 32;
+    private static final int GRID = 48;
     /** Gates keep at least this far apart. */
     private static final int MIN_SPACING = 200;
     private static final int TICKS_BETWEEN_SITES = 40;
@@ -54,6 +56,9 @@ public final class BossGates {
     private record Job(String dungeonId, @Nullable ServerPlayer requester) {}
 
     private static final Deque<Job> QUEUE = new ArrayDeque<>();
+    /** The site search runs off the main thread (it only reads terrain noise), then the shrine is built on it. */
+    @Nullable private static CompletableFuture<BlockPos> search;
+    @Nullable private static Job searching;
 
     private BossGates() {}
 
@@ -98,7 +103,7 @@ public final class BossGates {
             queued++;
         }
         if (queued == 0) return Chat.info("Every boss already has a gate. Use /kingdom admin gates rebuild <boss> to move one.");
-        return Chat.info("Building " + queued + " boss gate" + (queued == 1 ? "" : "s") + ", one every couple of seconds. The server may hitch a little.");
+        return Chat.info("Building " + queued + " boss gate" + (queued == 1 ? "" : "s") + ". Each takes a few seconds to find a spot; you get a message as each one is done.");
     }
 
     /** Forgets a gate and finds it a new site. The old shrine stays where it was. */
@@ -138,17 +143,38 @@ public final class BossGates {
 
     public static void reset() {
         QUEUE.clear();
+        if (search != null) search.cancel(true);
+        search = null;
+        searching = null;
     }
 
 
     public static void tick(MinecraftServer server) {
-        if (QUEUE.isEmpty() || server.getTickCount() % TICKS_BETWEEN_SITES != 0) return;
-        Job job = QUEUE.poll();
+        if (server.getTickCount() % 20 != 0) return;
+        if (search == null) {
+            if (QUEUE.isEmpty() || server.getTickCount() % TICKS_BETWEEN_SITES != 0) return;
+            Job job = QUEUE.poll();
+            DungeonDefinition d = Definitions.dungeon(job.dungeonId());
+            if (d == null) return;
+            // Read everything the search needs here, on the main thread.
+            ServerLevel level = server.overworld();
+            int[] town = townCenter(server);
+            List<BlockPos> others = otherGates(server, d);
+            Area townArea = KingdomData.get(server).zones().get("town");
+            searching = job;
+            search = CompletableFuture.supplyAsync(() -> findSite(level, d, town[0], town[1], others, townArea), Util.backgroundExecutor());
+            return;
+        }
+        if (!search.isDone()) return;
+        Job job = searching;
+        CompletableFuture<BlockPos> done = search;
+        search = null;
+        searching = null;
         DungeonDefinition d = Definitions.dungeon(job.dungeonId());
         if (d == null) return;
         Component result;
         try {
-            result = buildOne(server, d);
+            result = buildAt(server, d, done.join());
         } catch (RuntimeException e) {
             KingdomCore.LOGGER.error("Building the {} gate failed", d.id(), e);
             result = Chat.error("Building the " + d.name() + " gate failed: " + e.getMessage());
@@ -160,11 +186,18 @@ public final class BossGates {
         }
     }
 
-    /** Finds a site for one dungeon's gate, builds the shrine and saves the gate. */
-    public static Component buildOne(MinecraftServer server, DungeonDefinition d) {
+    private static List<BlockPos> otherGates(MinecraftServer server, DungeonDefinition d) {
+        List<BlockPos> others = new ArrayList<>();
+        for (Map.Entry<String, GlobalPos> g : KingdomData.get(server).gates().entrySet()) {
+            if (!g.getKey().equals(d.id()) && g.getValue().dimension().equals(net.minecraft.world.level.Level.OVERWORLD)) others.add(g.getValue().pos());
+        }
+        return others;
+    }
+
+    /** Builds the shrine at a found site and saves the gate. Main thread only. */
+    private static Component buildAt(MinecraftServer server, DungeonDefinition d, BlockPos site) {
         ServerLevel level = server.overworld();
         int[] town = townCenter(server);
-        BlockPos site = findSite(level, d, town[0], town[1]);
         int x = site.getX();
         int z = site.getZ();
         // Load the chunks for real now, then stand the shrine on the actual ground.
@@ -206,18 +239,13 @@ public final class BossGates {
      * Picks a site without generating chunks: works from the world generator's terrain heights and biomes.
      * Prefers dry land in the dungeon's biome, closest to the aimed-for point, then the flattest of those.
      */
-    public static BlockPos findSite(ServerLevel level, DungeonDefinition d, int townX, int townZ) {
+    public static BlockPos findSite(ServerLevel level, DungeonDefinition d, int townX, int townZ, List<BlockPos> others, @Nullable Area town) {
         int[] target = GateSites.target(townX, townZ, d.gateDistance(), d.gateBearing());
         ChunkGenerator gen = level.getChunkSource().getGenerator();
         RandomState random = level.getChunkSource().randomState();
         int sea = gen.getSeaLevel();
         TagKey<Biome> want = d.gateBiome().isEmpty() ? null
                 : TagKey.create(Registries.BIOME, ResourceLocation.parse(d.gateBiome()));
-        List<BlockPos> others = new ArrayList<>();
-        for (Map.Entry<String, GlobalPos> g : KingdomData.get(level.getServer()).gates().entrySet()) {
-            if (!g.getKey().equals(d.id()) && g.getValue().dimension().equals(level.dimension())) others.add(g.getValue().pos());
-        }
-        Area town = KingdomData.get(level.getServer()).zones().get("town");
 
         List<Candidate> dry = new ArrayList<>();
         for (int dx = -SEARCH_RADIUS; dx <= SEARCH_RADIUS; dx += GRID) {
@@ -229,8 +257,7 @@ public final class BossGates {
                 if (town != null && town.grow(64).contains(Area.OVERWORLD, x, z)) continue;
                 if (others.stream().anyMatch(o -> Math.hypot(o.getX() - x, o.getZ() - z) < MIN_SPACING)) continue;
                 int floor = gen.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, level, random);
-                int surface = gen.getBaseHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, level, random);
-                if (surface > floor || floor <= sea) continue; // water here
+                if (floor <= sea) continue; // sea, river or a dip under sea level: water here
                 Holder<Biome> biome = gen.getBiomeSource().getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(floor), QuartPos.fromBlock(z), random.sampler());
                 if (biome.is(BiomeTags.IS_OCEAN) || biome.is(BiomeTags.IS_RIVER) || biome.is(BiomeTags.IS_BEACH)) continue;
                 dry.add(new Candidate(x, z, floor, want != null && biome.is(want), off));
@@ -242,16 +269,16 @@ public final class BossGates {
         }
         boolean anyMatch = dry.stream().anyMatch(Candidate::biomeMatch);
         if (want != null && !anyMatch) KingdomCore.LOGGER.info("Boss gate {}: no {} biome near the aimed-for point, using any dry land", d.id(), d.gateBiome());
-        // The 40 nearest in the right biome, then the flattest of them (with a small pull toward the aimed-for point).
+        // The 24 nearest in the right biome, then the flattest of them (with a small pull toward the aimed-for point).
         List<Candidate> pool = dry.stream().filter(c -> !anyMatch || c.biomeMatch())
-                .sorted(Comparator.comparingDouble(Candidate::fromTarget)).limit(40).toList();
+                .sorted(Comparator.comparingDouble(Candidate::fromTarget)).limit(24).toList();
         Candidate best = null;
         double bestScore = Double.MAX_VALUE;
         for (Candidate c : pool) {
             int min = c.height();
             int max = c.height();
-            boolean wet = false;
-            for (int[] o : new int[][] {{9, 0}, {-9, 0}, {0, 9}, {0, -9}, {7, 7}, {-7, -7}, {7, -7}, {-7, 7}}) {
+            boolean wet = gen.getBaseHeight(c.x(), c.z(), Heightmap.Types.WORLD_SURFACE_WG, level, random) > c.height();
+            for (int[] o : new int[][] {{9, 0}, {-9, 0}, {0, 9}, {0, -9}}) {
                 int h = gen.getBaseHeight(c.x() + o[0], c.z() + o[1], Heightmap.Types.OCEAN_FLOOR_WG, level, random);
                 int w = gen.getBaseHeight(c.x() + o[0], c.z() + o[1], Heightmap.Types.WORLD_SURFACE_WG, level, random);
                 if (w > h) wet = true;

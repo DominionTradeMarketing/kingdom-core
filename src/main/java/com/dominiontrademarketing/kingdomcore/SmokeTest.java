@@ -210,7 +210,9 @@ public final class SmokeTest {
         var level = server.overworld();
         StringBuilder sites = new StringBuilder();
         for (var def : Definitions.dungeons().values()) {
-            var p = com.dominiontrademarketing.kingdomcore.dungeon.BossGates.findSite(level, def, 0, 0);
+            long t0 = System.currentTimeMillis();
+            var p = com.dominiontrademarketing.kingdomcore.dungeon.BossGates.findSite(level, def, 0, 0, List.of(), null);
+            sites.append(System.currentTimeMillis() - t0).append("ms ");
             sites.append(def.id()).append('@').append(p.getX()).append(',').append(p.getZ()).append(' ');
         }
         int x = -250_000;
