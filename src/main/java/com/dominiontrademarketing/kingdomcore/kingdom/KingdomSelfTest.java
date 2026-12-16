@@ -67,6 +67,17 @@ public final class KingdomSelfTest {
             art.add("block/heart_pedestal_" + l.getSerializedName() + "_top");
             art.add("block/heart_pedestal_" + l.getSerializedName() + "_side");
         }
+        // round 8 art: raid banners, theme cards, the expedition map and chronicle scenes
+        art.add("gui/kingdom/raid/victory");
+        art.add("gui/kingdom/raid/defeat");
+        art.add("gui/kingdom/expedition_map");
+        for (String theme : Definitions.themes().keySet()) {
+            art.add("gui/kingdom/card/" + theme);
+            art.add("gui/kingdom/scene/" + theme);
+        }
+        for (var e : Definitions.clanNpcs().expeditions()) {
+            if (!e.onMap() || e.mapX() > 1 || e.mapY() > 1) bad.add("expedition " + e.boss() + " not on the map: " + e.mapX() + "," + e.mapY());
+        }
         for (String a : art) {
             if (KingdomCore.class.getResource("/assets/kingdom_core/textures/" + a + ".png") == null) bad.add("missing art " + a);
         }

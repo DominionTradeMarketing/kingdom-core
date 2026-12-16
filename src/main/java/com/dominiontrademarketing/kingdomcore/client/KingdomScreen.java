@@ -60,6 +60,14 @@ public class KingdomScreen extends Screen implements LayoutCheck {
     }
 
     private final List<Pic> pics = new ArrayList<>();
+    /** A theme card in the Kingdom tab (art kingdoms/concept/50): owned cards are bright, the rest a little shaded. */
+    private record Card(int x, int y, int w, int h, ResourceLocation texture, String tip, boolean owned) {
+        boolean over(double mx, double my) {
+            return mx >= x && mx < x + w && my >= y && my < y + h;
+        }
+    }
+
+    private final List<Card> cards = new ArrayList<>();
 
     private static ResourceLocation moduleIcon(String module) {
         ResourceLocation tex = ResourceLocation.fromNamespaceAndPath(com.dominiontrademarketing.kingdomcore.KingdomCore.MODID,
@@ -91,6 +99,7 @@ public class KingdomScreen extends Screen implements LayoutCheck {
     protected void init() {
         lines.clear();
         pics.clear();
+        cards.clear();
         panelW = Math.min(420, width - 20);
         panelH = Math.min(270, height - 16);
         left = (width - panelW) / 2;
@@ -362,6 +371,7 @@ public class KingdomScreen extends Screen implements LayoutCheck {
         }
         int ty = cy + 32;
         lines.add(new Line(left + 10, ty - 10, "Themes", 0xFFFFD84A, "", ItemStack.EMPTY));
+        if (themeCards(ty, king)) return;
         for (JsonElement e : data.getAsJsonArray("themes")) {
             JsonObject t = e.getAsJsonObject();
             String id = ClientState.str(t, "id");
@@ -381,6 +391,50 @@ public class KingdomScreen extends Screen implements LayoutCheck {
             }
             ty += 20;
         }
+    }
+
+    /**
+     * The themes as a row of painted cards, each with its button underneath. Returns false when the screen is too
+     * small for cards that can be seen, and the plain list is used instead.
+     */
+    private boolean themeCards(int ty, boolean king) {
+        List<JsonObject> themes = new ArrayList<>();
+        for (JsonElement e : data.getAsJsonArray("themes")) themes.add(e.getAsJsonObject());
+        if (themes.isEmpty()) return false;
+        for (JsonObject t : themes) {
+            if (Minecraft.getInstance().getResourceManager().getResource(gui("card/" + ClientState.str(t, "id"))).isEmpty()) return false;
+        }
+        int gap = 6;
+        int cardH = Math.min(120, listBottom() - ty - 20);
+        int cardW = Math.round(cardH * 80f / 138f);
+        int room = (panelW - 20 - gap * (themes.size() - 1)) / themes.size();
+        if (cardW > room) {
+            cardW = room;
+            cardH = Math.round(cardW * 138f / 80f);
+        }
+        if (cardH < 60 || cardW < 40) return false;
+        int x = left + (panelW - (themes.size() * cardW + (themes.size() - 1) * gap)) / 2;
+        for (JsonObject t : themes) {
+            String id = ClientState.str(t, "id");
+            boolean have = ClientState.bool(t, "unlocked");
+            ResourceLocation tex = gui("card/" + id);
+            cards.add(new Card(x, ty, cardW, cardH, tex, ClientState.str(t, "name") + (have ? " (unlocked)" : "") + "\n" + ClientState.str(t, "about"), have));
+            if (have) {
+                lines.add(new Line(x + (cardW - font.width("✔ Yours")) / 2, ty + cardH + 5, "✔ Yours", 0xFF2E7D32, "", ItemStack.EMPTY));
+            } else {
+                int cost = ClientState.integer(t, "cost");
+                String locked = ClientState.str(t, "locked");
+                Button b = Button.builder(Component.literal(cost == 0 ? "Choose" : "Unlock"), btn -> run("kingdom clan theme " + id, true))
+                        .bounds(x, ty + cardH + 2, cardW, 16)
+                        .tooltip(Tooltip.create(Component.literal(ClientState.str(t, "name") + ": " + (!king ? "only the King can pick themes." : !locked.isEmpty() ? locked
+                                : cost == 0 ? "your clan's free starting theme." : cost + " clan coins."))))
+                        .build();
+                b.active = king && locked.isEmpty();
+                addRenderableWidget(b);
+            }
+            x += cardW + gap;
+        }
+        return true;
     }
 
     // ------------------------------------------------------------ drawing
@@ -412,6 +466,15 @@ public class KingdomScreen extends Screen implements LayoutCheck {
         // a gold flourish under the title
         g.fill(left + 10, top + 26, left + panelW - 10, top + 27, 0xFFC9A04A);
         g.fill(left + panelW / 2 - 20, top + 25, left + panelW / 2 + 20, top + 28, 0xFFC9A04A);
+        Card cardTip = null;
+        for (Card c : cards) {
+            boolean over = c.over(mouseX, mouseY);
+            if (over) g.fill(c.x() - 2, c.y() - 2, c.x() + c.w() + 2, c.y() + c.h() + 2, 0xFFC9A04A);
+            g.blit(c.texture(), c.x(), c.y(), c.w(), c.h(), 0f, 0f, 80, 138, 80, 138);
+            // themes the clan doesn't have yet are shaded until hovered
+            if (!c.owned() && !over) g.fill(c.x(), c.y(), c.x() + c.w(), c.y() + c.h(), 0x58000000);
+            if (over) cardTip = c;
+        }
         Pic picTip = null;
         for (Pic p : pics) {
             if (!p.command().isEmpty() || p.tip().startsWith("Your crest")) {
@@ -440,7 +503,11 @@ public class KingdomScreen extends Screen implements LayoutCheck {
             if (over && !l.tip().isEmpty()) hovered = l;
             else if (over && cut) hovered = new Line(l.x(), l.y(), l.text(), l.color(), l.text(), l.icon());
         }
-        if (hovered == null && picTip != null) {
+        if (hovered == null && cardTip != null) {
+            List<Component> tip = new ArrayList<>();
+            for (String part : cardTip.tip().split("\n")) tip.add(Component.literal(part));
+            g.renderTooltip(font, tip, Optional.empty(), mouseX, mouseY);
+        } else if (hovered == null && picTip != null) {
             g.renderTooltip(font, List.of(Component.literal(picTip.tip())), Optional.empty(), mouseX, mouseY);
         }
         if (hovered != null) {
