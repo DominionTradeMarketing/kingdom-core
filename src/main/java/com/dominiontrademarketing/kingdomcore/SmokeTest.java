@@ -222,9 +222,12 @@ public final class SmokeTest {
         String npcData = com.dominiontrademarketing.kingdomcore.kingdom.KingdomSelfTest.npcDataCheck();
         KingdomCore.LOGGER.info("{}clan npc data: {}", RESULT_PREFIX, npcData);
         check(failures, "every clan NPC role, price and expedition is real", npcData.startsWith("OK"));
+        String raidData = com.dominiontrademarketing.kingdomcore.kingdom.KingdomSelfTest.raidDataCheck();
+        KingdomCore.LOGGER.info("{}kingdom raid data: {}", RESULT_PREFIX, raidData);
+        check(failures, "every raider is a real mob and every theme has a chronicle", raidData.startsWith("OK"));
         String kingdomBuild = com.dominiontrademarketing.kingdomcore.kingdom.KingdomSelfTest.buildCheck(server);
         KingdomCore.LOGGER.info("{}kingdom build: {}", RESULT_PREFIX, kingdomBuild);
-        check(failures, "kingdom modules build, upgrade, re-theme, move, demolish, craft, produce and hire NPCs", kingdomBuild.startsWith("OK"));
+        check(failures, "kingdom modules build, upgrade, re-theme, move, demolish, craft, produce, hire NPCs, raids and chronicles", kingdomBuild.startsWith("OK"));
         String enemies;
         try {
             enemies = enemySelfTest(server);

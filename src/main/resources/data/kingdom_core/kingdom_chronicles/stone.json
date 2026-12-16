@@ -1,0 +1,11 @@
+{
+  "name": "The King's Charter",
+  "intro": "An old charter names your hill the seat of a new realm. Prove it to the people.",
+  "steps": [
+    {"name": "Raise the Banners", "text": "Fly the clan's colors: build a Banner Pole in Stone Castle style.", "type": "build", "target": "banner_pole", "reward": {"coins": 100}},
+    {"name": "Bread for the Realm", "text": "Fill the stores: hand in 64 Wheat from the clan stock.", "type": "stock", "target": "minecraft:wheat", "count": 64, "reward": {"coins": 150, "stock": {"kingdom_core:royal_seal": 1}}},
+    {"name": "Hold the Walls", "text": "Beat back a raid on the kingdom.", "type": "raids", "count": 1, "reward": {"coins": 250}},
+    {"name": "The Lists Open", "text": "Build Jousting Lists in Stone Castle style.", "type": "build", "target": "jousting_lists", "reward": {"coins": 300, "stock": {"kingdom_core:royal_seal": 2}}},
+    {"name": "The Great Hall", "text": "Seat the court: build a level II Great Hall in Stone Castle style.", "type": "build", "target": "great_hall", "level": 2, "reward": {"coins": 600, "stock": {"kingdom_core:royal_seal": 4}}}
+  ]
+}
