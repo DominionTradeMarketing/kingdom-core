@@ -221,7 +221,7 @@ SQUARE_R = 30
 def build_roads():
     # main street: gate to square to the foot of the castle stairs
     road_line([(150, 292), (150, SQUARE_C[1])], 9)
-    road_line([(150, SQUARE_C[1]), (150, 84)], 7)
+    road_line([(150, SQUARE_C[1]), (150, 124), (158, 110), (174, 100), (188, 92), (192, 86)], 7)
     # east-west street
     road_line([(18, 172), (60, 170), (SQUARE_C[0], SQUARE_C[1])], 6)
     road_line([(SQUARE_C[0], SQUARE_C[1]), (230, 160), (282, 158)], 6)
@@ -1446,31 +1446,90 @@ def castle():
     return
 
 
-def castle_stairs():
-    """Wide stone stairway up the south face of the hill to the castle gate."""
-    top = GROUND + HILL_H
-    # one block up per step going north; the top step sits flush with the gate floor (top)
-    for z in range(73, 88):
-        target = min(top, GROUND + 87 - z)
-        for x in range(146, 155):
-            for y in range(target + 1, top + 8):
-                if get(x, y, z) != "minecraft:air" and z > 72:
-                    put(x, y, z, "air")
-            for y in range(GROUND - 1, target):
-                put(x, y, z, "stone_bricks")
-            put(x, target, z, "stone_brick_stairs[facing=north]")
-            HMAP[x, z] = target
-            if x in (146, 154):
-                put(x, target + 1, z, "stone_brick_wall")
-            USED[x, z] = True
-    # lantern posts along the stairs
-    for z in range(74, 87, 4):
-        for x in (145, 155):
-            y = surface(x, z)
-            put(x, y + 1, z, "dark_oak_fence")
-            put(x, y + 2, z, "dark_oak_fence")
-            put(x, y + 3, z, "lantern")
+CASTLE_ROAD = [(192, 86), (188, 81), (176, 79), (164, 78), (155, 76), (150, 73)]
 
+
+def castle_stairs():
+    """Road winding up the south face of the castle hill (concept map): it leaves the main street, climbs
+    east to west along the hill face and ends level with the castle gate. Steps are stairs, never a jump."""
+    top = GROUND + HILL_H
+    # sample the centerline
+    pts = []
+    for (ax, az), (bx, bz) in zip(CASTLE_ROAD, CASTLE_ROAD[1:]):
+        n = int(math.hypot(bx - ax, bz - az) * 3) + 1
+        for i in range(n):
+            t = i / n
+            pts.append((ax + (bx - ax) * t, az + (bz - az) * t))
+    pts.append(CASTLE_ROAD[-1])
+    length = [0.0]
+    for (ax, az), (bx, bz) in zip(pts, pts[1:]):
+        length.append(length[-1] + math.hypot(bx - ax, bz - az))
+    total = length[-1]
+    start = surface(*CASTLE_ROAD[0])
+    flat = 4  # level landing in front of the gate
+    cells = {}
+    for (px, pz), s_ in zip(pts, length):
+        k = min(1.0, s_ / (total - flat))
+        h = int(math.floor(start + (top - start) * k + 0.5))
+        for dx in range(-3, 4):
+            for dz in range(-3, 4):
+                if dx * dx + dz * dz > 6.5:
+                    continue
+                c = (int(round(px + dx)), int(round(pz + dz)))
+                if c[1] > 72 and (c not in cells or cells[c][1] > s_):
+                    cells[c] = (h, s_)
+    height = {c: h for c, (h, _) in cells.items()}
+    # no step of more than one block between neighbouring road cells
+    for _ in range(4):
+        for (x, z), h in list(height.items()):
+            for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                o = height.get((x + dx, z + dz))
+                if o is not None and h - o > 1:
+                    height[(x, z)] = o + 1
+    for (x, z), h in height.items():
+        old = surface(x, z)
+        for y in range(h + 1, max(old, h) + 6):
+            put(x, y, z, "air")
+        for y in range(GROUND - 1, h):
+            put(x, y, z, "stone_bricks" if y >= old else get(x, y, z).replace("minecraft:", "") if get(x, y, z) != "minecraft:air" else "dirt")
+        lower = [(dx, dz) for dx, dz in DXZ.values() if height.get((x - dx, z - dz)) == h - 1]
+        if lower:
+            # walking up from the lower neighbour: a stair whose high side faces uphill
+            dx, dz = lower[0]
+            facing = [f for f, v in DXZ.items() if v == (dx, dz)][0]
+            put(x, h, z, f"stone_brick_stairs[facing={facing}]")
+        else:
+            put(x, h, z, mix(("cobblestone", 3), ("stone_bricks", 2), ("andesite", 1), ("gravel", 1)))
+        HMAP[x, z] = h
+        USED[x, z] = True
+        ROAD_MASK[x, z] = True
+    # rock faces where the road is cut into the hill, low walls where it drops away
+    for (x, z), h in height.items():
+        for dx, dz in DXZ.values():
+            n = (x + dx, z + dz)
+            if n in height or not (0 <= n[0] < SIZE and 0 <= n[1] < SIZE):
+                continue
+            ns = surface(*n)
+            if ns > h + 1:
+                for y in range(h + 1, ns + 1):
+                    put(n[0], y, n[1], mix(("stone", 3), ("andesite", 2), ("cobblestone", 1), ("mossy_cobblestone", 1)))
+            elif ns < h - 1 and n[1] > 72:
+                put(n[0], h + 1, n[1], "stone_brick_wall") if get(n[0], h + 1, n[1]) == "minecraft:air" else None
+                for y in range(ns + 1, h + 1):
+                    put(n[0], y, n[1], "stone_bricks")
+                HMAP[n] = h
+    # lanterns along the climb
+    for i in range(6, len(pts) - 6, 30):
+        px, pz = pts[i]
+        for side in (-4, 4):
+            x, z = int(round(px)), int(round(pz)) + side
+            if (x, z) in height or not (0 <= x < SIZE and 0 <= z < SIZE):
+                continue
+            y = surface(x, z)
+            if get(x, y + 1, z) == "minecraft:air":
+                put(x, y + 1, z, "spruce_fence")
+                put(x, y + 2, z, "spruce_fence")
+                put(x, y + 3, z, "lantern[hanging=false]")
 
 # ---------------------------------------------------------------- the rest
 
@@ -1686,6 +1745,7 @@ def build():
     fix_support()
     connect_shapes()
     light_grid()
+    fix_mobs()
     return n
 
 
@@ -1770,6 +1830,56 @@ def dark_theme():
         elif rng.random() < 0.06:
             W[x, y, z] = bid("minecraft:coarse_dirt")
 
+
+
+# ---------------------------------------------------------------- mob spots
+
+PASS = ("air", "light", "short_grass", "tall_grass", "fern", "poppy", "dandelion", "cornflower", "oxeye_daisy",
+        "allium", "azure_bluet", "blue_orchid", "tulip", "torch", "wall_banner", "wheat", "carrots", "potatoes",
+        "beetroots", "pressure_plate", "rail", "button", "lily_of_the_valley")
+WIDE = ("iron_golem", "horse", "cow", "sheep", "pig")
+
+
+def _passable(n):
+    return n in ("air", "light") or any(k in n for k in PASS[2:])
+
+
+def fix_mobs():
+    """Every mob gets a spot with room for its body (golems are 3x3 and 3 tall), or is moved/dropped."""
+    def room(kind, x, y, z):
+        r = 1 if kind in WIDE else 0
+        h = 3 if kind == "iron_golem" else 2
+        for dx in range(-r, r + 1):
+            for dz in range(-r, r + 1):
+                if not inb(x + dx, y - 1, z + dz):
+                    return False
+                for yy in range(y, y + h):
+                    if not _passable(_base(get(x + dx, yy, z + dz))):
+                        return False
+        below = _base(get(x, y - 1, z))
+        return not _passable(below) and "fence" not in below and "_wall" not in below and below != "water"
+    keep, moved, dropped = [], 0, 0
+    for m in MOBS:
+        kind = m["type"].split(":")[1]
+        x, y, z = m["pos"]
+        if room(kind, x, y, z):
+            keep.append(m)
+            continue
+        spot = None
+        for r in range(1, 7):
+            for dx in range(-r, r + 1):
+                for dz in range(-r, r + 1):
+                    for dy in (0, 1, -1, 2, -2):
+                        if spot is None and max(abs(dx), abs(dz)) == r and room(kind, x + dx, y + dy, z + dz):
+                            spot = [x + dx, y + dy, z + dz]
+        if spot:
+            m["pos"] = spot
+            keep.append(m)
+            moved += 1
+        else:
+            dropped += 1
+    MOBS[:] = keep
+    print(f"fix_mobs: moved={moved} dropped={dropped} kept={len(keep)}")
 
 # ---------------------------------------------------------------- support check
 
@@ -1858,6 +1968,14 @@ def fix_support():
             if other == "air" or other in PLANTS or other in CROPS:
                 put(x, y, z, "air"); note("lantern unsupported")
     # water must not run: every side and below needs water or something solid
+    # sand and gravel fall when the block under them is gone
+    for x, y, z in np.argwhere(np.isin(W, [i for i, n in enumerate(names) if n in ("sand", "gravel", "red_sand")])):
+        if y > 0 and not _sturdy(nm(x, y - 1, z)) and nm(x, y - 1, z) != "water":
+            put(x, y, z, "sandstone" if "sand" in names[int(W[x, y, z])] else "andesite"); note("falling block")
+    # water at the very edge of the town would run out into the world around it
+    for x, y, z in np.argwhere(W == bid("minecraft:water")):
+        if x in (0, SIZE - 1) or z in (0, SIZE - 1):
+            put(x, y, z, "stone_bricks"); note("edge water sealed")
     leaks = 0
     for x, y, z in np.argwhere(W == bid("minecraft:water")):
         for dx, dy, dz in ((1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1), (0, -1, 0)):
