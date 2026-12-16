@@ -388,11 +388,27 @@ public final class PlaytestClient {
             ids.add(key.toString());
         }
         note("summoning " + ids.size() + " enemy types: " + ids);
-        // a flat, open stone yard in front, so nobody spawns inside a hill
+        // a flat, open stone yard in front, so nobody spawns inside a hill; the whole yard must be loaded first or
+        // /fill refuses ("That position is not loaded") and big slimes end up suffocating in the hillside
+        int depth = 10 + 5 * ((ids.size() - 1) / 7) + 4;
+        waitFor(s, "the enemy yard's chunks", () -> {
+            var level = Minecraft.getInstance().level;
+            for (int dx : new int[] {-12, 12}) {
+                for (int dz : new int[] {-3, -depth}) {
+                    if (!level.hasChunk((w[0] + dx) >> 4, (w[2] + dz) >> 4)) return false;
+                }
+            }
+            return true;
+        }, 600);
+        waitTicks(s, 40);
+        run(s, () -> chatMark = CHAT.size());
         cmd(s, "fill ~-12 ~-1 ~-3 ~12 ~-1 ~-" + (10 + 5 * ((ids.size() - 1) / 7) + 4) + " minecraft:stone");
         cmd(s, "fill ~-12 ~ ~-3 ~12 ~10 ~-" + (10 + 5 * ((ids.size() - 1) / 7) + 4) + " minecraft:air");
         for (int i = 0; i < ids.size(); i++) {
             int col = i % 7, row = i / 7;
+            if (i == 0) {
+                check(s, () -> chatSince().contains("not loaded") ? "could not clear the enemy yard (chat: " + chatSince() + ")" : null);
+            }
             cmd(s, "summon " + ids.get(i) + " ~" + (col * 3 - 9) + " ~ ~-" + (8 + row * 5)
                     + " {NoAI:1b,PersistenceRequired:1b,Tags:[\"pt_enemy\"],Rotation:[0f,0f]}");
         }
@@ -461,8 +477,11 @@ public final class PlaytestClient {
         });
         later(s, x -> {
             Minecraft mc = Minecraft.getInstance();
+            // stand on the ground a few blocks away and look at the Heart; hovering in the air made the player fall
+            // during the wait, which swung the look (and the blueprint) off the Heart's cell
             var p = mc.player.blockPosition();
-            tp(x, p.getX() + 0.5, p.getY() + 4, p.getZ() + 12.5, p.getX(), p.getY() - 1, p.getZ());
+            int gy = mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ() + 5);
+            tp(x, p.getX() + 0.5, gy, p.getZ() + 5.5, p.getX() + 0.5, p.getY() - 0.5, p.getZ() + 0.5);
         });
         waitTicks(s, 40);
         shot(s, "keep-blueprint-preview");
