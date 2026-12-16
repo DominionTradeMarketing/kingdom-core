@@ -55,11 +55,16 @@ public final class RareBossCore {
         if (level.getGameTime() > leaveAt && boss.getTarget() == null) leave();
     }
 
+    /** Game time this boss first ticked (about when it appeared), or -1 if it never ticked. */
+    private long bornAt() {
+        return leaveAt == 0 ? -1 : leaveAt - LIFETIME_TICKS;
+    }
+
     /** The boss wanders off (time's up, or daylight for the night bosses). */
     public void leave() {
         if (done || !(boss.level() instanceof ServerLevel level)) return;
         done = true;
-        RareBosses.onLeft(level.getServer(), id);
+        RareBosses.onLeft(level.getServer(), id, bornAt());
         bar.removeAllPlayers();
         boss.discard();
     }
@@ -74,7 +79,7 @@ public final class RareBossCore {
         if (done || !(boss.level() instanceof ServerLevel level)) return;
         done = true;
         bar.removeAllPlayers();
-        RareBosses.onKilled(level.getServer(), id, helpers, boss);
+        RareBosses.onKilled(level.getServer(), id, helpers, boss, bornAt());
     }
 
     public void startSeenBy(ServerPlayer player) {

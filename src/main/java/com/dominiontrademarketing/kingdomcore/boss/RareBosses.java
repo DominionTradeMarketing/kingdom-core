@@ -82,7 +82,11 @@ public final class RareBosses {
             data.setDirty();
             return;
         }
-        if (!data.rareBoss.isEmpty() || now < data.rareBossNextAt) return;
+        if (!data.rareBoss.isEmpty()) {
+            checkLost(server, now);
+            return;
+        }
+        if (now < data.rareBossNextAt) return;
         List<ServerPlayer> players = level.players().stream().filter(p -> !p.isSpectator()).toList();
         if (players.isEmpty()) return;
         String spawned = spawnRandom(level, players.get(level.getRandom().nextInt(players.size())));
@@ -90,6 +94,27 @@ public final class RareBosses {
             data.rareBossNextAt = now + RETRY_TICKS;
             data.setDirty();
         }
+    }
+
+    /** How long after a boss's lifetime the slot is freed if the boss never came back (its chunk was left behind). */
+    public static final long LOST_GRACE_TICKS = 10 * 60 * 20;
+
+    /**
+     * A boss in a chunk nobody is near never ticks, so it never leaves and would block every later boss.
+     * While a boss is out, rareBossNextAt holds when it appeared; once its lifetime and a grace period have passed, free the slot.
+     * @return true if the slot was freed
+     */
+    public static boolean checkLost(MinecraftServer server, long now) {
+        KingdomData data = KingdomData.get(server);
+        if (data.rareBoss.isEmpty() || now <= data.rareBossNextAt + RareBossCore.LIFETIME_TICKS + LOST_GRACE_TICKS) return false;
+        KingdomCore.LOGGER.info("Rare boss {} was left far away and never came back; freeing the slot", data.rareBoss);
+        clear(server);
+        return true;
+    }
+
+    /** True if this boss entity is the one the slot is waiting on (not an old one that was given up on and loaded again later). */
+    static boolean isCurrent(KingdomData data, String id, long bornAt) {
+        return data.rareBoss.equals(id) && (bornAt < 0 || bornAt >= data.rareBossNextAt);
     }
 
     /** Tries each boss that fits right now (in random order) near this player. @return the boss id, or null */
@@ -133,6 +158,7 @@ public final class RareBosses {
         if (mob == null) return null;
         KingdomData data = KingdomData.get(level.getServer());
         data.rareBoss = boss.id();
+        data.rareBossNextAt = level.getGameTime(); // while it's out: when it appeared
         data.setDirty();
         KingdomCore.LOGGER.info("Rare boss {} appeared at {}", boss.id(), at);
         if (announce) {
@@ -150,15 +176,17 @@ public final class RareBosses {
         return names[(int) Math.round(deg / 45.0) % 8];
     }
 
-    static void onLeft(MinecraftServer server, String id) {
+    static void onLeft(MinecraftServer server, String id, long bornAt) {
         Boss b = byId(id);
+        if (!isCurrent(KingdomData.get(server), id, bornAt)) return; // an old lost boss: the slot already moved on
         clear(server);
         if (b != null) broadcast(server, Component.literal(b.name() + " has moved on. Maybe next time...").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
     }
 
-    static void onKilled(MinecraftServer server, String id, Collection<UUID> hitters, Mob boss) {
+    static void onKilled(MinecraftServer server, String id, Collection<UUID> hitters, Mob boss, long bornAt) {
         Boss b = byId(id);
-        clear(server);
+        // an old lost boss found and killed later still pays out, but doesn't touch the current slot
+        if (isCurrent(KingdomData.get(server), id, bornAt)) clear(server);
         if (b == null) return;
         // Everyone who hit it, plus their party members within 64 blocks.
         Set<UUID> helpers = new LinkedHashSet<>(hitters);
