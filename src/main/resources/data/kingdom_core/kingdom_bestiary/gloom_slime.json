@@ -1,0 +1,18 @@
+{
+  "_comment": "World enemy page. Text is Draft. Drops follow the loot table.",
+  "category": "enemy",
+  "name": "Gloom Slime",
+  "entity": "kingdom_core:gloom_slime",
+  "icon": "kingdom_core:gloom_gel",
+  "order": 111,
+  "tier": 2,
+  "where": "Caves below Y 40, in the dark. Tier 2: from about 500 blocks out from town.",
+  "description": "A pitch-black slime with purple eyes. Eats the torches and lanterns around you, then fights in the dark.",
+  "tips": [
+    "Bring spare torches.",
+    "Its touch can bring the Darkness for a moment."
+  ],
+  "drops": [
+    "Gloom Gel"
+  ]
+}

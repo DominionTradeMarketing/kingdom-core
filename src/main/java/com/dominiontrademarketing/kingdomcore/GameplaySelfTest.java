@@ -619,6 +619,33 @@ public final class GameplaySelfTest {
             CompanionManager.summon(hero, id);
             List<Entity> out = level.getEntities((Entity) null, hero.getBoundingBox().inflate(6), e -> e.getType() == ModEntities.COMPANION.get());
             if (out.size() != 1) bad.add(id + " summoned " + out.size());
+            // its ability does what it says: a hurt hero, a zombie after the hero
+            if (out.size() == 1 && out.get(0) instanceof com.dominiontrademarketing.kingdomcore.companion.CompanionEntity c) {
+                String ability = Definitions.companions().get(id).ability();
+                hero.removeAllEffects();
+                hero.setHealth(hero.getMaxHealth() - 6);
+                var zombie = net.minecraft.world.entity.EntityType.ZOMBIE.create(level);
+                if (zombie != null) {
+                    zombie.moveTo(c.getX() + 3, c.getY(), c.getZ());
+                    zombie.setNoAi(true);
+                    zombie.setTarget(hero);
+                    level.addFreshEntity(zombie);
+                }
+                float before = zombie != null ? zombie.getHealth() : 0;
+                float heroBefore = hero.getHealth();
+                c.useAbilityNow(hero);
+                String miss = switch (ability) {
+                    case "heal" -> hero.getHealth() > heroBefore ? null : "did not heal";
+                    case "strength" -> hero.hasEffect(net.minecraft.world.effect.MobEffects.DAMAGE_BOOST) ? null : "gave no strength";
+                    case "resistance" -> hero.hasEffect(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE) ? null : "gave no resistance";
+                    case "lightning", "burst" -> zombie != null && (!zombie.isAlive() || zombie.getHealth() < before) ? null : "did not hurt the zombie";
+                    default -> "unknown ability " + ability;
+                };
+                if (miss != null) bad.add(id + " " + miss);
+                if (zombie != null) zombie.discard();
+                hero.removeAllEffects();
+                hero.setHealth(hero.getMaxHealth());
+            }
             CompanionManager.dismiss(hero);
             List<Entity> left = level.getEntities((Entity) null, hero.getBoundingBox().inflate(6), e -> e.getType() == ModEntities.COMPANION.get() && e.isAlive());
             if (!left.isEmpty()) bad.add(id + " still out after dismiss");

@@ -242,5 +242,10 @@
   "item.kingdom_core.hollowhorn": "Hollowhorn",
   "item.kingdom_core.veilstep_boots": "Veilstep Boots",
   "item.kingdom_core.wyrmscale_shield": "Wyrmscale Shield",
-  "key.kingdom_core.curse": "Curse power (wolf form / bat dash)"
+  "key.kingdom_core.curse": "Curse power (wolf form / bat dash)",
+  "item.kingdom_core.duskblade_dagger": "Duskblade Dagger",
+  "item.kingdom_core.warden_glaive": "Warden Glaive",
+  "item.kingdom_core.blueprint": "Blueprint",
+  "item.kingdom_core.kingdom_heart": "Kingdom Heart",
+  "block.kingdom_core.heart_pedestal": "Kingdom Heart"
 }

@@ -1,0 +1,22 @@
+{
+  "_comment": "World enemy page. Text is Draft. Drops follow the loot table.",
+  "category": "enemy",
+  "name": "Mossback Troll",
+  "entity": "kingdom_core:mossback_troll",
+  "icon": "kingdom_core:troll_hide",
+  "order": 116,
+  "tier": 2,
+  "where": "Forests, in the open. Tier 2: from about 500 blocks out from town.",
+  "description": "A grey stone-skinned troll with moss and red mushrooms on its back. Sleeps curled up as a mossy mound until you get close or hit it.",
+  "tips": [
+    "Big, slow and heals fast: keep hitting it so it can't heal.",
+    "Fire stops its healing.",
+    "Look out for mossy mounds that have eyes."
+  ],
+  "drops": [
+    "Troll Hide",
+    "Troll Tooth",
+    "Red mushrooms",
+    "Moss"
+  ]
+}

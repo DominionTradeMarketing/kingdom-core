@@ -1,0 +1,19 @@
+{
+  "_comment": "World enemy page. Text is Draft. Drops follow the loot table.",
+  "category": "enemy",
+  "name": "Thorn Boar",
+  "entity": "kingdom_core:thorn_boar",
+  "icon": "kingdom_core:thorn_hide",
+  "order": 119,
+  "tier": 2,
+  "where": "Forests. Tier 2: from about 500 blocks out from town.",
+  "description": "A brown boar with thorny sticks on its back. Charges from range.",
+  "tips": [
+    "Sidestep the charge, then hit it from the side.",
+    "Hitting it pricks you back."
+  ],
+  "drops": [
+    "Thorn Hide",
+    "Raw porkchops"
+  ]
+}

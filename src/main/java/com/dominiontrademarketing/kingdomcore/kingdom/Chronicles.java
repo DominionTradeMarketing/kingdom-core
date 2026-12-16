@@ -75,10 +75,29 @@ public final class Chronicles {
     public static Component complete(ServerPlayer player, String theme) {
         Clan clan = Kingdoms.clanOf(player);
         if (clan == null) return Chat.error("You're not in a clan.");
+        Chronicle c = Definitions.chronicles().get(theme);
+        Chronicle.Step step = c == null ? null : c.current(clan.chronicles.getOrDefault(theme, 0));
         String problem = complete(player.server, clan, theme);
         if (problem != null) return Chat.error(problem);
         player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 0.7f, 1f);
+        if (c != null && step != null) {
+            // a story page: the theme's painted scene, the step's name and what it brought
+            boolean finished = c.current(clan.chronicles.getOrDefault(theme, 0)) == null;
+            ClientSync.Dialog d = new ClientSync.Dialog(c.name(), "minecraft:writable_book");
+            scene(d, theme);
+            d.line("§6" + step.name() + (finished ? " §a(the chronicle is complete!)" : ""));
+            d.line("§7§o" + step.text());
+            d.line("Reward: +" + step.coins() + " clan coins" + (step.stock().isEmpty() ? "" : " and " + Kingdoms.describe(step.stock()) + " for the stock") + ".");
+            d.button("Back to the chronicles", "kingdom clan chronicle", "");
+            d.close("Close");
+            ClientSync.openDialog(player, d);
+        }
         return Component.empty();
+    }
+
+    /** The theme's painted chronicle scene (art kingdoms/concept/52), 128x132. */
+    static void scene(ClientSync.Dialog d, String theme) {
+        d.picture("kingdom_core:textures/gui/kingdom/scene/" + theme + ".png", 128, 132);
     }
 
     static String themeName(String theme) {
@@ -95,6 +114,16 @@ public final class Chronicles {
         }
         ClientSync.Dialog d = new ClientSync.Dialog("Kingdom Chronicles", "minecraft:writable_book");
         d.line("Each theme you unlock has a story for your kingdom. Finish its steps for clan coins and theme components.");
+        // the scene of the first story still being told (or the first theme's, when all are done)
+        String shown = clan.themes.isEmpty() ? "" : clan.themes.iterator().next();
+        for (String theme : clan.themes) {
+            Chronicle c = Definitions.chronicles().get(theme);
+            if (c != null && c.current(clan.chronicles.getOrDefault(theme, 0)) != null) {
+                shown = theme;
+                break;
+            }
+        }
+        if (Definitions.chronicles().containsKey(shown)) scene(d, shown);
         int buttons = 0;
         for (String theme : clan.themes) {
             Chronicle c = Definitions.chronicles().get(theme);

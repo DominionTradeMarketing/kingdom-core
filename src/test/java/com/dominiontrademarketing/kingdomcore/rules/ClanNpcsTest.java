@@ -54,6 +54,15 @@ class ClanNpcsTest {
             assertTrue(dungeons.contains(e.boss()), "expedition boss " + e.boss());
             assertTrue(e.hours() > 0);
             assertFalse(e.loot().isEmpty());
+            // every expedition has a flag on the painted map, inside it and away from the kingdom in the middle
+            assertTrue(e.onMap() && e.mapX() <= 1 && e.mapY() <= 1, "expedition " + e.boss() + " map spot");
+            assertTrue(Math.hypot(e.mapX() - 0.5, e.mapY() - 0.57) > 0.1, "expedition " + e.boss() + " flag on top of the kingdom");
+        }
+        // two flags never sit on the same spot
+        for (ClanNpcSettings.Expedition a : s.expeditions()) {
+            for (ClanNpcSettings.Expedition b : s.expeditions()) {
+                if (a != b) assertTrue(Math.hypot(a.mapX() - b.mapX(), a.mapY() - b.mapY()) > 0.08, a.boss() + " and " + b.boss() + " overlap");
+            }
         }
         assertNotNull(s.expedition("naga"));
         assertNull(s.expedition("nobody"));

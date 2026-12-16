@@ -1,0 +1,19 @@
+{
+  "_comment": "World enemy page. Text is Draft. Drops follow the loot table.",
+  "category": "enemy",
+  "name": "Sun-Cursed",
+  "entity": "kingdom_core:sun_cursed",
+  "icon": "kingdom_core:cursed_wrap",
+  "order": 118,
+  "tier": 2,
+  "where": "Deserts and badlands. Tier 2: from about 500 blocks out from town.",
+  "description": "A mummy with ember eyes. Its touch sets you on fire; it doesn't burn itself.",
+  "tips": [
+    "Fire resistance potions make it harmless.",
+    "Fight near water so you can put yourself out."
+  ],
+  "drops": [
+    "Cursed Wrap",
+    "Blaze powder (30% chance)"
+  ]
+}

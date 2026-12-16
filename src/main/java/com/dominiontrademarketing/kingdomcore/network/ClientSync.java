@@ -86,6 +86,15 @@ public final class ClientSync {
         KingdomPayloads.send(player, new KingdomPayloads.OpenScreen("dialog", dialog.json.toString()));
     }
 
+    /** The painted raid banner across the top of the player's screen: victory or defeat, a title and one line. */
+    public static void raidBanner(ServerPlayer player, boolean won, String title, String line) {
+        JsonObject o = new JsonObject();
+        o.addProperty("won", won);
+        o.addProperty("title", title);
+        o.addProperty("line", line);
+        KingdomPayloads.send(player, new KingdomPayloads.OpenScreen("raid_banner", o.toString()));
+    }
+
     public static void openGuide(ServerPlayer player) {
         Dialog d = new Dialog("Welcome to the Kingdom", "minecraft:filled_map");
         d.line("This is a fantasy RPG server. Here is how it works:");
@@ -114,6 +123,39 @@ public final class ClientSync {
             json.addProperty("icon", icon);
             json.add("lines", lines);
             json.add("buttons", buttons);
+        }
+
+        /** A painted portrait (a texture path like kingdom_core:textures/gui/kingdom/portrait/guard.png) instead of the item icon. */
+        public Dialog portrait(String texture) {
+            json.addProperty("portrait", texture);
+            return this;
+        }
+
+        /**
+         * A painted picture at the top of the text (a texture path), drawn at most {@code maxW} x {@code maxH} GUI pixels
+         * and shrunk to fit the dialog. {@code texW} x {@code texH} is the texture file's size.
+         */
+        public Dialog picture(String texture, int texW, int texH) {
+            JsonObject p = new JsonObject();
+            p.addProperty("texture", texture);
+            p.addProperty("w", texW);
+            p.addProperty("h", texH);
+            json.add("picture", p);
+            return this;
+        }
+
+        /** A marked spot on the picture: {@code x}, {@code y} are 0..1 across and down it. Lit pins are gold, others grey. */
+        public Dialog pin(double x, double y, String label, String hint, boolean lit) {
+            JsonArray pins = json.has("pins") ? json.getAsJsonArray("pins") : new JsonArray();
+            JsonObject p = new JsonObject();
+            p.addProperty("x", x);
+            p.addProperty("y", y);
+            p.addProperty("label", label);
+            p.addProperty("hint", hint);
+            p.addProperty("lit", lit);
+            pins.add(p);
+            json.add("pins", pins);
+            return this;
         }
 
         public Dialog line(String text) {

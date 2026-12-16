@@ -33,6 +33,13 @@ public final class ModItems {
     public static final List<String> SECRETS = List.of("tollbreaker_maul", "gelheart_chestplate", "crimson_kiss", "moonhide_hood",
             "hollowhorn", "veilstep_boots", "wyrmscale_shield");
 
+    /**
+     * The enemies' own weapons, only ever held by them (drop chance 0, not craftable, not in the creative tabs). Damage
+     * comes from the enemy, not the item. Textures: tools/enemies/make_mob_weapons.py.
+     */
+    public static final DeferredItem<Item> DUSKBLADE_DAGGER = ITEMS.registerSimpleItem("duskblade_dagger", new Item.Properties().stacksTo(1));
+    public static final DeferredItem<Item> WARDEN_GLAIVE = ITEMS.registerSimpleItem("warden_glaive", new Item.Properties().stacksTo(1));
+
     private static final List<DeferredItem<Item>> DROP_ITEMS = new ArrayList<>();
     private static final List<DeferredItem<DeferredSpawnEggItem>> EGGS = new ArrayList<>();
 

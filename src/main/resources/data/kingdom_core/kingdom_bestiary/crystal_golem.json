@@ -1,0 +1,19 @@
+{
+  "_comment": "World enemy page. Text is Draft. Drops follow the loot table.",
+  "category": "enemy",
+  "name": "Crystal Golem",
+  "entity": "kingdom_core:crystal_golem",
+  "icon": "kingdom_core:golem_crystal",
+  "order": 128,
+  "tier": 4,
+  "where": "Deep caves below Y 40, in the dark. Tier 4: from about 1,700 blocks out from town.",
+  "description": "A slow dark-stone golem grown with crystals. Shrugs off swords.",
+  "tips": [
+    "Swords barely scratch it. Use a pickaxe or a mace.",
+    "It's slow: hit and step back."
+  ],
+  "drops": [
+    "Golem Crystal",
+    "Amethyst shards"
+  ]
+}

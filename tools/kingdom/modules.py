@@ -437,7 +437,17 @@ def int_storehouse(g, x0, z0, x1, z1, lvl):
     g.marks["storage"] = [x0 + 2, 1, z0 + 2]
 
 
-def int_forge(g, x0, z0, x1, z1, lvl):
+def fur(g, x, y, z, token, keep=()):
+    """Furniture: only goes into empty room (AIR), never over walls, doors, ladders or kept spots."""
+    if (x, z) in keep or (x, y, z) in keep:
+        return
+    if g.get(x, y, z) == "AIR":
+        g.put(x, y, z, token)
+
+
+def int_forge(g, x0, z0, x1, z1, lvl, keep=()):
+    """Smithy after kingdoms/concept/43 (top left): anvils on stumps, ingot piles, a quench trough, coal and ore
+    barrels, a fenced magma pit (level II+), hanging lanterns and a storeroom upstairs."""
     g.put(x0 + 1, 1, z0 + 1, "minecraft:anvil[facing=east]")
     g.put(x0 + 2, 1, z0 + 1, "minecraft:smithing_table")
     g.put(x0 + 3, 1, z0 + 1, "minecraft:blast_furnace[facing=south]")
@@ -448,23 +458,110 @@ def int_forge(g, x0, z0, x1, z1, lvl):
         g.put(x0 + 1, 1, z1 - 1, "minecraft:smoker[facing=north]")
     if lvl >= 3:
         g.put(x1 - 3, 1, z0 + 1, "minecraft:anvil[facing=east]")
+    # ingot piles and a quench trough along the west wall
+    fur(g, x0 + 1, 1, z0 + 3, "minecraft:iron_block", keep)
+    fur(g, x0 + 1, 1, z0 + 4, "minecraft:raw_copper_block" if lvl == 1 else "minecraft:copper_block", keep)
+    fur(g, x0 + 1, 1, z0 + 5, "minecraft:water_cauldron[level=3]", keep)
+    fur(g, x0 + 1, 1, z0 + 6, "minecraft:barrel[facing=up]", keep)
+    fur(g, x0 + 1, 2, z0 + 3, "minecraft:heavy_weighted_pressure_plate", keep)
+    # a work anvil on a stump in the middle
+    fur(g, x0 + 3, 1, z0 + 4, "minecraft:stripped_spruce_log", keep)
+    fur(g, x0 + 4, 1, z0 + 4, "minecraft:chipped_anvil[facing=north]", keep)
+    if lvl >= 2:
+        # magma pit behind iron bars (magma doesn't spread fire like lava)
+        px0, pz0 = x1 - 4, z0 + 3
+        for x in range(px0, px0 + 4):
+            for z in range(pz0, pz0 + 4):
+                inner = px0 < x < px0 + 3 and pz0 < z < pz0 + 3
+                if inner:
+                    g.put(x, 0, z, "minecraft:magma_block")
+                    if g.get(x, 1, z) == "AIR":
+                        g.put(x, 1, z, "AIR")
+                else:
+                    fur(g, x, 1, z, "minecraft:iron_bars", keep)
+        fur(g, x0 + 2, 1, z0 + 6, "minecraft:coal_block", keep)
+        fur(g, x0 + 2, 1, z0 + 5, "minecraft:barrel[facing=up]", keep)
+        for (x, z) in ((x0 + 4, z0 + 3), ((x0 + x1) // 2 + 1, z0 + 6)):
+            fur(g, x, 4, z, "minecraft:lantern[hanging=true]", keep)
+        # storeroom upstairs
+        for z in range(z0 + 1, z0 + 4):
+            fur(g, x0 + 1, 6, z, "minecraft:barrel[facing=east]", keep)
+        fur(g, x0 + 2, 6, z0 + 1, "minecraft:crafting_table", keep)
+        fur(g, x0 + 3, 6, z0 + 1, "minecraft:chest[facing=south]", keep)
+        fur(g, x0 + 1, 6, z0 + 5, "minecraft:iron_block", keep)
+        fur(g, x0 + 1, 7, z0 + 5, "minecraft:chain", keep)
     g.marks["station"] = [x0 + 1, 1, z0 + 1]
 
 
-def int_apothecary(g, x0, z0, x1, z1, lvl):
+def int_apothecary(g, x0, z0, x1, z1, lvl, keep=()):
+    """Herb shop after kingdoms/concept/43 (top right): brewing stands, brew pots bubbling over fires, potted herbs on
+    barrels, a counter with candles, herbs hanging from the beams and a greenhouse shelf upstairs."""
     for i in range(lvl):
         g.put(x0 + 1 + i * 2, 1, z0 + 1, "minecraft:brewing_stand")
     g.put(x1 - 1, 1, z0 + 1, "minecraft:water_cauldron[level=3]")
-    g.put(x1 - 1, 1, z1 - 1, "minecraft:flower_pot")
+    fur(g, x1 - 1, 1, z1 - 1, "minecraft:flower_pot", keep)
+    # brew pots over little fires against both side walls
+    fur(g, x0 + 1, 1, z0 + 3, "minecraft:campfire[lit=true,signal_fire=false]", keep)
+    fur(g, x0 + 1, 2, z0 + 3, "minecraft:water_cauldron[level=2]", keep)
+    if lvl >= 2:
+        fur(g, x1 - 1, 1, z0 + 3, "minecraft:campfire[lit=true,signal_fire=false]", keep)
+        fur(g, x1 - 1, 2, z0 + 3, "minecraft:water_cauldron[level=3]", keep)
+    # potted herbs on barrels
+    for (x, z, pot) in ((x0 + 1, z1 - 2, "minecraft:potted_red_tulip"), (x0 + 1, z1 - 1, "minecraft:potted_fern"),
+                        (x1 - 1, z0 + 5, "minecraft:potted_allium")):
+        if g.get(x, 1, z) == "AIR" and (x, z) not in keep:
+            g.put(x, 1, z, "minecraft:barrel[facing=up]")
+            fur(g, x, 2, z, pot, keep)
+    # counter with candles
+    for x in (x0 + 2, x0 + 3):
+        fur(g, x, 1, z0 + 4, "minecraft:spruce_slab[type=top]", keep)
+    fur(g, x0 + 2, 2, z0 + 4, "minecraft:candle[candles=3,lit=true]", keep)
+    fur(g, x0 + 3, 2, z0 + 4, "minecraft:decorated_pot", keep)
+    fur(g, x1 - 2, 1, z1 - 1, "minecraft:composter", keep)
+    # herbs drying from the beams
+    for (x, z) in ((x0 + 1, z0 + 1), (x0 + 3, z0 + 3), (x1 - 2, z0 + 2), (x1 - 1, z1 - 2)):
+        fur(g, x, 4, z, "minecraft:flowering_azalea_leaves[persistent=true]", keep)
+    if lvl >= 2:
+        for x in range(x0 + 1, x0 + 4):
+            fur(g, x, 6, z0 + 1, "minecraft:barrel[facing=south]", keep)
+            fur(g, x, 7, z0 + 1, "minecraft:potted_azure_bluet" if x % 2 else "minecraft:potted_oxeye_daisy", keep)
+        fur(g, x0 + 1, 6, z0 + 3, "minecraft:brewing_stand", keep)
+        fur(g, x0 + 2, 6, z0 + 3, "minecraft:spruce_slab[type=top]", keep)
+        fur(g, x0 + 2, 7, z0 + 3, "minecraft:candle[candles=2,lit=true]", keep)
     g.marks["station"] = [x0 + 1, 1, z0 + 1]
 
 
-def int_library(g, x0, z0, x1, z1, lvl):
-    for x in range(x0 + 1, x1):
-        for y in range(1, 4):
-            g.put(x, y, z0 + 1, "minecraft:bookshelf")
-    g.put((x0 + x1) // 2, 1, (z0 + z1) // 2, "minecraft:lectern[facing=south]")
-    g.marks["station"] = [(x0 + x1) // 2, 1, (z0 + z1) // 2]
+def int_library(g, x0, z0, x1, z1, lvl, keep=()):
+    """Library after kingdoms/concept/43 (bottom left): shelves floor to ceiling on every storey, a reading table on a
+    red rug with candles and chairs, a lectern, and hanging lanterns under each upper floor."""
+    cx, cz = (x0 + x1) // 2, (z0 + z1) // 2
+    bases = [1] if lvl == 1 else ([1, 6] if lvl == 2 else [1, 6, 11])
+    for i, yb in enumerate(bases):
+        for x in range(x0 + 1, x1):
+            for y in range(yb, yb + 3):
+                fur(g, x, y, z0 + 1, "minecraft:bookshelf", keep)
+        for z in range(z0 + 2, z1 - 1):
+            for xw, xi in ((x0, x0 + 1), (x1, x1 - 1)):
+                if g.get(xw, yb + 1, z) == "WINDOW" or (xi, z1 - 1) == (xi, z):
+                    continue
+                for y in range(yb, yb + 3):
+                    fur(g, xi, y, z, "minecraft:bookshelf", keep)
+        # reading table on a rug, chairs on both long sides
+        tz = cz + 1
+        for x in range(cx - 3, cx + 3):
+            for z in range(tz - 2, tz + 3):
+                fur(g, x, yb, z, "minecraft:red_carpet", keep)
+        for x in range(cx - 2, cx + 2):
+            g.put(x, yb, tz, "minecraft:spruce_slab[type=top]") if (x, tz) not in keep else None
+            g.put(x, yb, tz - 1, "minecraft:spruce_stairs[facing=north]") if (x, tz - 1) not in keep and x % 2 else None
+            g.put(x, yb, tz + 1, "minecraft:spruce_stairs[facing=south]") if (x, tz + 1) not in keep and not x % 2 else None
+        fur(g, cx - 2, yb + 1, tz, "minecraft:candle[candles=3,lit=true]", keep)
+        fur(g, cx + 1, yb + 1, tz, "minecraft:candle[candles=2,lit=true]", keep)
+        if i < len(bases) - 1:
+            for x in (cx - 4, cx + 3):
+                fur(g, x, yb + 3, cz, "minecraft:lantern[hanging=true]", keep)
+    g.put(cx, 1, cz - 1, "minecraft:lectern[facing=south]")
+    g.marks["station"] = [cx, 1, cz - 1]
 
 
 def int_chapel(g, x0, z0, x1, z1, lvl):
@@ -505,15 +602,41 @@ def int_trading(g, x0, z0, x1, z1, lvl):
     g.marks["station"] = [x0 + 2, 1, z0 + 2]
 
 
-def int_hall(g, x0, z0, x1, z1, lvl):
+def int_hall(g, x0, z0, x1, z1, lvl, keep=()):
+    """Feast hall after kingdoms/concept/43 (bottom right): a raised throne under banners on a red runner, feast
+    tables with benches, candles and lanterns, barrels and chests along the walls, hides by the hearth."""
     cx = (x0 + x1) // 2
     for z in range(z0 + 3, z1 - 2):
         g.put(cx, 1, z, "CARPET")
         g.put(cx - 2, 1, z, slab("TRIM_SLAB", "top"))
         g.put(cx + 2, 1, z, slab("TRIM_SLAB", "top"))
+    # dais and throne
+    for x in range(cx - 2, cx + 3):
+        for z in (z0 + 1, z0 + 2):
+            fur(g, x, 1, z, slab("TRIM_SLAB"), keep)
     g.put(cx, 1, z0 + 1, "ACCENT")
     g.put(cx, 2, z0 + 1, stairs("TRIM_STAIRS", "south"))
+    for x in (cx - 2, cx + 2):
+        if g.get(x, 3, z0) not in ("WINDOW", "AIR", None):
+            fur(g, x, 3, z0 + 1, "BANNER_WALL[facing=south]", keep)
+    # barrels, chests and hides along the walls
+    for z in range(z0 + 4, z1 - 3, 4):
+        fur(g, x0 + 1, 1, z, "minecraft:barrel[facing=up]", keep)
+        fur(g, x1 - 1, 1, z, "minecraft:chest[facing=west]" if lvl >= 2 else "minecraft:barrel[facing=up]", keep)
+    for (x, z) in ((x1 - 4, z0 + 2), (x1 - 2, z0 + 2), (x1 - 3, z0 + 3)):
+        fur(g, x, 1, z, "minecraft:brown_carpet", keep)
     g.marks["station"] = [cx, 1, z0 + 2]
+
+
+def hall_tables(g, x0, z0, x1, z1, lvl, keep=()):
+    """Long feast tables either side of the runner, with benches, candles and lanterns."""
+    cx = (x0 + x1) // 2
+    for z in range(z0 + 5, z1 - 3):
+        for x, bench, face in ((cx - 4, cx - 5, "west"), (cx + 5, cx + 6, "east")):
+            g.put(x, 1, z, "minecraft:spruce_slab[type=top]" if lvl == 1 else slab("TRIM_SLAB", "top"))
+            if (z - z0) % 4 == 1:
+                fur(g, x, 2, z, "minecraft:lantern" if (z - z0) % 8 == 1 else "minecraft:candle[candles=3,lit=true]", keep)
+            fur(g, bench, 1, z, stairs("TRIM_STAIRS", face), keep)
 
 
 def int_keep(g, x0, z0, x1, z1, lvl):
@@ -760,8 +883,8 @@ def forge_shape():
                     g.put(mx, 1, mz, "FENCE")
                     g.put(mx, 2, mz, "MAGIC")
             g.put(dx - 1, 3, z1 + 1, "LIGHT_WALL")
-        int_forge(g, x0, z0, x1, z1, lvl)
         g.npcs["worker"] = [dx, 1, z0 + 3]
+        int_forge(g, x0, z0, x1, z1, lvl, {(dx, z0 + 3), (dx, z1 - 1), (dx, z1 - 2), (x1 - 1, z1 - 1)})
         return g
     return same_for_styles(make)
 
@@ -1077,8 +1200,8 @@ def apothecary_shape():
         g.put(x0 + 1, 1, z1 + 1, "minecraft:water_cauldron[level=3]")
         g.put(x1 - 1, 1, z1 + 1, "minecraft:flower_pot")
         g.put(6, 3, z1 + 1, "LIGHT_WALL")
-        int_apothecary(g, x0, z0, x1, z1, lvl)
         g.npcs["worker"] = [7, 1, 5]
+        int_apothecary(g, x0, z0, x1, z1, lvl, {(7, 5), (7, 8), (7, 7), (6, 8), (8, 8), (x1 - 1, z1 - 1)})
         return g
     return same_for_styles(make)
 
@@ -1145,8 +1268,8 @@ def library_shape():
                 g.put(x1 - 2, yy, z0 - 1, "CHIMNEY")
             g.put(x1 - 2, 9, z0 - 1, "SMOKE")
             g.put(x0 + 2, 1, z1 + 1, slab("TRIM_SLAB"))
-            int_library(g, x0, z0, x1, z1, lvl)
             g.npcs["worker"] = [14, 1, 6]
+            int_library(g, x0, z0, x1, z1, lvl, {(14, 6), (15, 8), (15, 7)})
             return g
         x0, z0, x1, z1 = 5, 2, 26, 11
         floor(g, x0, z0, x1, z1, 0, "FOUNDATION")
@@ -1204,8 +1327,8 @@ def library_shape():
             for (mx, mz) in ((0, 0), (31, 0), (0, 15), (31, 15)):
                 g.put(mx, 1, mz, "FENCE")
                 g.put(mx, 2, mz, "MAGIC")
-        int_library(g, x0, z0, x1, z1, lvl)
-        g.npcs["worker"] = [15, 1, 6]
+        g.npcs["worker"] = [13, 1, 6]
+        int_library(g, x0, z0, x1, z1, lvl, {(13, 6), (15, 10), (15, 9), (14, 10), (16, 10), (x1 - 1, z1 - 1)})
         return g
     return same_for_styles(make)
 
@@ -3128,12 +3251,10 @@ def great_hall_shape():
             g.put(chx, y, z0, "CHIMNEY")
         g.put(chx, (top or 12) + 3, z0, "SMOKE")
         g.put(chx, 1, z0 + 1, "minecraft:campfire[lit=true,signal_fire=false]")
-        int_hall(g, x0, z0, x1, z1, lvl)
-        # long feast tables either side of the carpet
-        for z in range(z0 + 5, z1 - 3):
-            for x in (cx - 4, cx + 5):
-                g.put(x, 1, z, "minecraft:spruce_slab[type=top]" if lvl == 1 else slab("TRIM_SLAB", "top"))
         g.npcs.setdefault("worker", [cx, 1, z0 + 3])
+        keep = {(cx, z0 + 3), (cx, z1 - 1), (cx + 1, z1 - 1), (chx, z0 + 1)}
+        int_hall(g, x0, z0, x1, z1, lvl, keep)
+        hall_tables(g, x0, z0, x1, z1, lvl, keep)
         return g
     return same_for_styles(make)
 

@@ -92,6 +92,25 @@ public final class SmokeTest {
         }
         KingdomCore.LOGGER.info("{}bad bestiary entries: {}", RESULT_PREFIX, badBoss);
         check(failures, "8 bestiary bosses with real icons and entities", Definitions.bestiary().size() == 8 && badBoss.isEmpty());
+        // every rare boss and world enemy has a bestiary page (summons, raiders and town folk don't)
+        List<String> badCreature = new ArrayList<>();
+        java.util.Set<String> noPage = java.util.Set.of("spirit_wolf", "ilvrae_shade", "countess_mirror", "raid_captain", "raid_trooper",
+                "roost_beast", "guardian", "companion", "npc", "boulder");
+        for (var type : net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE) {
+            var key = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(type);
+            if (!key.getNamespace().equals(KingdomCore.MODID) || noPage.contains(key.getPath())) continue;
+            if (type.getCategory() == net.minecraft.world.entity.MobCategory.MISC) continue;
+            if (!Definitions.creatures().containsKey(key.getPath())) badCreature.add(key.getPath() + " has no page");
+        }
+        for (var b : Definitions.creatures().values()) {
+            if (!net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(ResourceLocation.parse(b.icon()))) badCreature.add(b.id() + " icon " + b.icon());
+            if (!net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.containsKey(ResourceLocation.parse(b.entity()))) badCreature.add(b.id() + " entity " + b.entity());
+            if (b.description().isEmpty() || b.tips().isEmpty() || b.drops().isEmpty()) badCreature.add(b.id() + " page is missing text");
+        }
+        long rare = Definitions.creatures().values().stream().filter(b -> b.category().equals("rare")).count();
+        KingdomCore.LOGGER.info("{}bestiary creatures: {} ({} rare), problems: {}", RESULT_PREFIX, Definitions.creatures().size(), rare, badCreature);
+        check(failures, "every rare boss and world enemy has a bestiary page", badCreature.isEmpty()
+                && rare == com.dominiontrademarketing.kingdomcore.boss.RareBosses.BOSSES.size());
         var spots = TownBuilder.loadMeta(server);
         List<String> noRole = new ArrayList<>();
         if (spots != null) {

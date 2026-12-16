@@ -1,0 +1,19 @@
+{
+  "_comment": "World enemy page. Text is Draft. Drops follow the loot table.",
+  "category": "enemy",
+  "name": "Wailing Banshee",
+  "entity": "kingdom_core:wailing_banshee",
+  "icon": "kingdom_core:banshee_veil",
+  "order": 125,
+  "tier": 3,
+  "where": "Anywhere in the open at night. Tier 3: from about 1,000 blocks out from town.",
+  "description": "A floating ghost. Every few seconds she screams: everyone close is slowed, weakened and hurt.",
+  "tips": [
+    "Back off when she draws breath, then go in again.",
+    "A bow keeps you outside her scream."
+  ],
+  "drops": [
+    "Banshee Veil",
+    "Phantom membranes (40% chance)"
+  ]
+}

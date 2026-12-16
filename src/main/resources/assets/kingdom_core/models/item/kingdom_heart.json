@@ -1,0 +1,38 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "kingdom_core:item/kingdom_heart_stone"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "custom_model_data": 1
+      },
+      "model": "kingdom_core:item/kingdom_heart_stone"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 2
+      },
+      "model": "kingdom_core:item/kingdom_heart_dread"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 3
+      },
+      "model": "kingdom_core:item/kingdom_heart_sylvan"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 4
+      },
+      "model": "kingdom_core:item/kingdom_heart_dwarven"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 5
+      },
+      "model": "kingdom_core:item/kingdom_heart_arcane"
+    }
+  ]
+}

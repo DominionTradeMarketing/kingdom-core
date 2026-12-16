@@ -24,12 +24,13 @@
   },
   "blessing_minutes": 10,
   "blessing_cooldown_minutes": 30,
+  "_expeditions_map": "map = where the expedition flag sits on the painted map (textures/gui/kingdom/expedition_map.png, concept 51), 0..1 across and down.",
   "expeditions": [
-    {"boss": "naga", "name": "Naga Courtyard", "hours": 2, "loot": {"twilightforest:naga_scale": 4, "twilightforest:liveroot": 4}},
-    {"boss": "lich", "name": "Lich Tower", "hours": 3, "loot": {"twilightforest:ironwood_ingot": 4, "twilightforest:steeleaf_ingot": 4, "minecraft:ender_pearl": 2}},
-    {"boss": "hydra", "name": "Fire Swamp", "hours": 4, "loot": {"twilightforest:fiery_blood": 2, "twilightforest:torchberries": 6}},
-    {"boss": "ur_ghast", "name": "Dark Tower", "hours": 6, "loot": {"twilightforest:fiery_tears": 2, "twilightforest:carminite": 3}},
-    {"boss": "snow_queen", "name": "Aurora Palace", "hours": 8, "loot": {"twilightforest:arctic_fur": 6, "twilightforest:alpha_yeti_fur": 1, "twilightforest:ice_bomb": 2}}
+    {"boss": "naga", "map": [0.61, 0.85], "name": "Naga Courtyard", "hours": 2, "loot": {"twilightforest:naga_scale": 4, "twilightforest:liveroot": 4}},
+    {"boss": "lich", "map": [0.83, 0.68], "name": "Lich Tower", "hours": 3, "loot": {"twilightforest:ironwood_ingot": 4, "twilightforest:steeleaf_ingot": 4, "minecraft:ender_pearl": 2}},
+    {"boss": "hydra", "map": [0.175, 0.34], "name": "Fire Swamp", "hours": 4, "loot": {"twilightforest:fiery_blood": 2, "twilightforest:torchberries": 6}},
+    {"boss": "ur_ghast", "map": [0.75, 0.26], "name": "Dark Tower", "hours": 6, "loot": {"twilightforest:fiery_tears": 2, "twilightforest:carminite": 3}},
+    {"boss": "snow_queen", "map": [0.513, 0.13], "name": "Aurora Palace", "hours": 8, "loot": {"twilightforest:arctic_fur": 6, "twilightforest:alpha_yeti_fur": 1, "twilightforest:ice_bomb": 2}}
   ],
   "training": {"max_level": 5, "minutes_per_level": 20, "coins_per_level": 100, "grounds_speed": 2, "health_per_level": 0.2, "power_per_level": 0.2, "empowered_level": 3}
 }

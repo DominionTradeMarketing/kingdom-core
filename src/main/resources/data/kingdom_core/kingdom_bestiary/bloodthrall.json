@@ -1,0 +1,18 @@
+{
+  "_comment": "World enemy page. Text is Draft. Drops follow the loot table.",
+  "category": "enemy",
+  "name": "Bloodthrall",
+  "entity": "kingdom_core:bloodthrall",
+  "icon": "kingdom_core:tainted_blood",
+  "order": 107,
+  "tier": 2,
+  "where": "Anywhere at night, often near a Vampire Noble. Tier 2: from about 500 blocks out from town.",
+  "description": "A grey, hunched servant of the vampires. Weak, but each hit it lands heals the nearest Vampire Noble.",
+  "tips": [
+    "Kill the thralls first, or the Noble keeps healing."
+  ],
+  "drops": [
+    "Tainted Blood",
+    "Manor Key (5% chance)"
+  ]
+}

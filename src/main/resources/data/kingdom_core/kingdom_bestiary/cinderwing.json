@@ -1,0 +1,21 @@
+{
+  "_comment": "Rare boss page. Text is Draft. Drops follow the loot table and RareBosses.",
+  "category": "rare",
+  "name": "Cinderwing",
+  "entity": "kingdom_core:cinderwing",
+  "icon": "kingdom_core:wyrmscale_shield",
+  "order": 56,
+  "where": "Badlands, by day. Comes about every 3 hours; a server message hints at the direction.",
+  "description": "A young ember dragon. Strafes high above its target with volleys of fire bolts, then swoops down to fight up close.",
+  "tips": [
+    "Fire resistance potions make the fire bolts harmless.",
+    "Hit hard when it lands; bows work while it circles.",
+    "Its fire burns players, never the land."
+  ],
+  "drops": [
+    "Wyrmscale Shield (secret item, for everyone who helped)",
+    "Blaze rods",
+    "Magma cream",
+    "150 coins for everyone who helped"
+  ]
+}

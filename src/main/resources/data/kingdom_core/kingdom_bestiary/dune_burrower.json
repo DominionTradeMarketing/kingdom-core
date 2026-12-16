@@ -1,0 +1,19 @@
+{
+  "_comment": "World enemy page. Text is Draft. Drops follow the loot table.",
+  "category": "enemy",
+  "name": "Dune Burrower",
+  "entity": "kingdom_core:dune_burrower",
+  "icon": "kingdom_core:burrower_fang",
+  "order": 121,
+  "tier": 3,
+  "where": "Deserts and badlands. Tier 3: from about 1,000 blocks out from town.",
+  "description": "A giant sand worm that waits buried, bursts up when you get close, and burrows away when hurt.",
+  "tips": [
+    "Watch for shifting sand.",
+    "Hit it hard while it's up; it digs away when hurt."
+  ],
+  "drops": [
+    "Burrower Fang",
+    "Sand"
+  ]
+}

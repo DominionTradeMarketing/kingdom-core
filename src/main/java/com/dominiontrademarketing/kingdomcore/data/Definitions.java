@@ -49,6 +49,7 @@ public final class Definitions {
     private static Map<String, ClassDefinition> classes = Map.of();
     private static Map<String, ShopDefinition> shops = Map.of();
     private static Map<String, BestiaryEntry> bestiary = Map.of();
+    private static Map<String, BestiaryEntry> creatures = Map.of();
     private static TownSettings town = TownSettings.DEFAULTS;
     private static KingdomSettings kingdom = KingdomSettings.DEFAULTS;
     private static Map<String, ModuleDefinition> modules = Map.of();
@@ -60,6 +61,7 @@ public final class Definitions {
     private static RaidSettings raids = RaidSettings.DEFAULTS;
     private static TravelSettings travel = TravelSettings.DEFAULTS;
     private static Map<String, Chronicle> chronicles = Map.of();
+    private static Map<String, com.dominiontrademarketing.kingdomcore.rules.CampLayout> camps = Map.of();
 
     private Definitions() {}
 
@@ -75,6 +77,9 @@ public final class Definitions {
     public static Map<String, ShopDefinition> shops() { return shops; }
     /** Bosses for the bestiary (kingdom_bestiary), in display order. */
     public static Map<String, BestiaryEntry> bestiary() { return bestiary; }
+
+    /** Rare bosses and world enemies for the bestiary (kingdom_bestiary with a category), in display order. */
+    public static Map<String, BestiaryEntry> creatures() { return creatures; }
     /** Town service prices and party rules from kingdom_settings/town.json. */
     public static TownSettings town() { return town; }
 
@@ -98,6 +103,8 @@ public final class Definitions {
     public static TravelSettings travel() { return travel; }
     /** Theme story chains for kingdoms (kingdom_chronicles), by theme id. */
     public static Map<String, Chronicle> chronicles() { return chronicles; }
+    /** Raid war camps (kingdom_camps), by theme id. */
+    public static Map<String, com.dominiontrademarketing.kingdomcore.rules.CampLayout> camps() { return camps; }
 
     /** Dungeon whose boss is {@code bossId} (a dungeon id like "naga"), if any. */
     public static DungeonDefinition dungeon(String id) { return dungeons.get(id); }
@@ -132,6 +139,7 @@ public final class Definitions {
             travel = m.get("travel") instanceof TravelSettings v ? v : TravelSettings.DEFAULTS;
         }));
         event.addListener(new Loader<>("kingdom_chronicles", Chronicle::fromJson, m -> chronicles = m));
+        event.addListener(new Loader<>("kingdom_camps", com.dominiontrademarketing.kingdomcore.rules.CampLayout::fromJson, m -> camps = m));
         event.addListener(new Loader<>("kingdom_recipes", StationRecipe::listFromJson, m -> {
             Map<String, StationRecipe> all = new LinkedHashMap<>();
             m.keySet().stream().sorted().forEach(file -> m.get(file).forEach(r -> all.put(r.id(), r)));
@@ -149,9 +157,12 @@ public final class Definitions {
         }));
         event.addListener(new Loader<>("kingdom_shops", ShopDefinition::fromJson, m -> shops = m));
         event.addListener(new Loader<>("kingdom_bestiary", BestiaryEntry::fromJson, m -> {
-            Map<String, BestiaryEntry> sorted = new LinkedHashMap<>();
-            m.values().stream().sorted(java.util.Comparator.comparingInt(BestiaryEntry::order)).forEach(b -> sorted.put(b.id(), b));
-            bestiary = Collections.unmodifiableMap(sorted);
+            Map<String, BestiaryEntry> bosses = new LinkedHashMap<>();
+            Map<String, BestiaryEntry> others = new LinkedHashMap<>();
+            m.values().stream().sorted(java.util.Comparator.comparingInt(BestiaryEntry::order))
+                    .forEach(b -> (b.isBoss() ? bosses : others).put(b.id(), b));
+            bestiary = Collections.unmodifiableMap(bosses);
+            creatures = Collections.unmodifiableMap(others);
         }));
     }
 

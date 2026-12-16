@@ -1,0 +1,19 @@
+{
+  "_comment": "World enemy page. Text is Draft. Drops follow the loot table.",
+  "category": "enemy",
+  "name": "Blizzard Wraith",
+  "entity": "kingdom_core:blizzard_wraith",
+  "icon": "kingdom_core:frost_shard",
+  "order": 120,
+  "tier": 3,
+  "where": "Snowy lands. Tier 3: from about 1,000 blocks out from town.",
+  "description": "A spirit of snow that throws freezing snowballs and chills you on a hit.",
+  "tips": [
+    "Leather boots stop you sinking in powder snow while you fight.",
+    "Fire and fire aspect work well."
+  ],
+  "drops": [
+    "Frost Shard",
+    "Snowballs"
+  ]
+}

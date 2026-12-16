@@ -1,0 +1,24 @@
+{
+  "name": "The Lich's Apprentice",
+  "giver": "tavern",
+  "requires_boss": "lich",
+  "description": "With the Lich gone, his old apprentice has left the tower. She studies potions now, but bog crones keep stealing her brews. Deal with them and bring her torchberries for her lamps, and she'll travel with you.",
+  "objectives": [
+    {
+      "type": "kill",
+      "target": "kingdom_core:bog_crone",
+      "count": 4,
+      "text": "Bog Crones defeated"
+    },
+    {
+      "type": "deliver",
+      "target": "twilightforest:torchberries",
+      "count": 8,
+      "text": "Torchberries"
+    }
+  ],
+  "rewards": {
+    "companion": "alchemist",
+    "coins": 75
+  }
+}
