@@ -194,8 +194,8 @@ public final class SmokeTest {
             catcher.start();
             ctx.getRootLogger().addAppender(catcher);
             // an older town 2 blocks higher first, like re-placing the town on the live server: nothing may drop
-            com.dominiontrademarketing.kingdomcore.town.TownBuilder.buildNow(lvl, m, o.above(2));
-            com.dominiontrademarketing.kingdomcore.town.TownBuilder.buildNow(lvl, m, o);
+            int dropped = com.dominiontrademarketing.kingdomcore.town.TownBuilder.buildNow(lvl, m, o.above(2));
+            dropped += com.dominiontrademarketing.kingdomcore.town.TownBuilder.buildNow(lvl, m, o);
             ctx.getRootLogger().removeAppender(catcher);
             clearHostiles(server);
             String placed = com.dominiontrademarketing.kingdomcore.town.TownCheck.check(server, o, false);
@@ -229,8 +229,8 @@ public final class SmokeTest {
             }
             boolean once = !roles.isEmpty() && roles.values().stream().allMatch(c -> c == 1);
             boolean labelsOk = labels == m.labels().size() && labels > 0 && textsOk;
-            real = (placed.startsWith("OK") && edges.startsWith("OK") && items == 0 && once && labelsOk && logged.isEmpty() ? "OK" : "FAIL")
-                    + " ground=" + gy + " town=[" + placed + "] edges=[" + edges + "] droppedItems=" + items
+            real = (placed.startsWith("OK") && edges.startsWith("OK") && items == 0 && dropped == 0 && once && labelsOk && logged.isEmpty() ? "OK" : "FAIL")
+                    + " ground=" + gy + " town=[" + placed + "] edges=[" + edges + "] droppedItems=" + items + " droppedWhileBuilding=" + dropped
                     + " labels=" + labels + "/" + m.labels().size() + (textsOk ? "" : " texts=" + shown) + " npcsPerRole=" + roles
                     + " errorsLogged=" + logged.size() + (logged.isEmpty() ? "" : " e.g. " + logged.subList(0, Math.min(3, logged.size())));
         } catch (RuntimeException e) {
