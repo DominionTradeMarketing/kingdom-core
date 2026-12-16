@@ -307,6 +307,13 @@ public final class KingdomCommand {
                                     c.getSource().sendSuccess(() -> msg, true);
                                     return 1;
                                 })))))
+                // Biome map around town from the world generator (no chunks generated); tools/worldgen/biomemap.py draws it.
+                .then(Commands.literal("biomemap")
+                        .executes(c -> server(c, s -> com.dominiontrademarketing.kingdomcore.world.BiomeMap.command(s, 4096, 8)))
+                        .then(Commands.argument("radius", IntegerArgumentType.integer(256, 16384))
+                                .then(Commands.argument("step", IntegerArgumentType.integer(4, 64))
+                                        .executes(c -> server(c, s -> com.dominiontrademarketing.kingdomcore.world.BiomeMap.command(s,
+                                                IntegerArgumentType.getInteger(c, "radius"), IntegerArgumentType.getInteger(c, "step")))))))
                 // Boss gate sites: build all missing ones (works from the console), move one, or build one where you stand.
                 .then(Commands.literal("gates")
                         .executes(c -> server(c, BossGates::list))
