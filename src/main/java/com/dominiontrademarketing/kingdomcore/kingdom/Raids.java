@@ -244,17 +244,21 @@ public final class Raids {
         for (String id : ids) {
             double a = angle + (level.random.nextDouble() - 0.5) * 0.6;
             double dist = 36 + level.random.nextDouble() * 8;
-            BlockPos at = null;
-            // come from out past the walls, or closer in if that far isn't loaded
-            // (the last try is just outside the Heart's reach, so a wave never comes empty and the captain always comes)
-            for (double d = dist; at == null; d /= 2) {
-                double step = Math.max(d, settings().heartReach() + 5);
+            Entity e = null;
+            // come from out past the walls, or closer in when that ground isn't live; the last try is just outside the
+            // Heart's reach, where clan members are home, so a wave never comes empty and the captain always comes
+            double close = settings().heartReach() + 5;
+            for (double d = dist; e == null; d /= 2) {
+                double step = Math.max(d, close);
                 BlockPos p = new BlockPos(clan.heart.getX() + (int) Math.round(Math.cos(a) * step), 0, clan.heart.getZ() + (int) Math.round(Math.sin(a) * step));
-                if (level.isLoaded(p)) at = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p);
-                if (step <= settings().heartReach() + 5) break;
+                if (level.isLoaded(p)) {
+                    Entity tried = spawn(level, id, level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p), clan.id, raid.raiders.theme());
+                    // a mob added to a chunk that is loaded but not live never really joins the world
+                    if (tried != null && level.getEntity(tried.getUUID()) != null) e = tried;
+                    else if (tried != null) tried.discard();
+                }
+                if (step <= close) break;
             }
-            if (at == null) continue;
-            Entity e = spawn(level, id, at, clan.id, raid.raiders.theme());
             if (e == null) continue;
             if (withCaptain && id.equals(raid.raiders.captain()) && raid.captain == null) {
                 raid.captain = e.getUUID();
