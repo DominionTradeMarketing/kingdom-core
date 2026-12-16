@@ -1,0 +1,61 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build mod jar
+        run: ./gradlew build
+
+      - name: Upload mod jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: kingdom_core-jar
+          path: build/libs/*.jar
+          if-no-files-found: error
+
+      # Boots a real dedicated server with Kingdom Core + Twilight Forest,
+      # checks both loaded and the Twilight Forest dimension exists, then stops.
+      # This is a boot check only. It is not an in-game play test.
+      - name: Server boot check (Kingdom Core + Twilight Forest)
+        run: |
+          mkdir -p run-smoke
+          echo "eula=true" > run-smoke/eula.txt
+          ./gradlew runSmokeTestServer 2>&1 | tee smoke.log
+          if grep -q "KINGDOM_CORE_SMOKE_TEST: PASS" smoke.log; then
+            echo "Server booted with Twilight Forest."
+          else
+            echo "::error::Server boot check failed. See the log above or the smoke-test-logs artifact."
+            exit 1
+          fi
+
+      - name: Upload server logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-test-logs
+          path: |
+            smoke.log
+            run-smoke/logs/
+          if-no-files-found: ignore
