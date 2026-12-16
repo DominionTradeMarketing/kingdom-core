@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "M": {
+      "item": "kingdom_core:gloom_gel"
+    },
+    "F": {
+      "item": "minecraft:string"
+    }
+  },
+  "pattern": [
+    "FMF",
+    "M M",
+    "F F"
+  ],
+  "result": {
+    "id": "kingdom_core:gloomspun_leggings",
+    "count": 1
+  }
+}

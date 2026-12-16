@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "M": {
+      "item": "kingdom_core:gloom_gel"
+    },
+    "F": {
+      "item": "minecraft:string"
+    }
+  },
+  "pattern": [
+    "MFM",
+    "F F"
+  ],
+  "result": {
+    "id": "kingdom_core:gloomspun_helmet",
+    "count": 1
+  }
+}

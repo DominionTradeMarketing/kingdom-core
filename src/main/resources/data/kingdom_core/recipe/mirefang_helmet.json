@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "M": {
+      "item": "kingdom_core:bog_jelly"
+    },
+    "F": {
+      "item": "minecraft:leather"
+    }
+  },
+  "pattern": [
+    "MFM",
+    "F F"
+  ],
+  "result": {
+    "id": "kingdom_core:mirefang_helmet",
+    "count": 1
+  }
+}

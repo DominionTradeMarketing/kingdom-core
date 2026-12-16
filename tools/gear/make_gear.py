@@ -38,6 +38,12 @@ LOOKS = {
     "fletcher": dict(head="hood", base="#5c6b35", trim="#b98a4a", blade="#8a5a30", grip="#4a3220", gem="#e8e0cc"),
     "gatekeeper": dict(head="great", base="#7d858c", trim="#c07840", blade="#8d959c", grip="#5a4028", gem="#c07840"),
     "hedge": dict(head="hood", base="#3f5a8c", trim="#d8c070", blade="#7a5632", grip="#5c3f24", gem="#5a9cf0"),
+    # tier 2: pattern = chest pattern (fur, scales, leaf, plates); teeth = jagged blade; big = larger staff tip
+    "trollhewn": dict(head="horned", base="#6c7462", trim="#e0d6b8", blade="#d9d2bb", grip="#4a3522", gem="#5f8a3a", pattern="fur", teeth=True),
+    "mirefang": dict(head="hood", base="#2f4028", trim="#9ccf4a", blade="#dfe6c0", grip="#2b2a1e", gem="#9ccf4a", pattern="scales", teeth=True),
+    "greenwood": dict(head="hood", base="#2f6b45", trim="#e3c766", blade="#b07c44", grip="#2f6b45", gem="#f3efdc", pattern="leaf"),
+    "shaleguard": dict(head="great", base="#5d6168", trim="#b9c2c9", blade="#6d727a", grip="#3d3a3a", gem="#b9c2c9", pattern="plates"),
+    "gloomspun": dict(head="hood", base="#2a2036", trim="#b65cf0", blade="#3a2c3c", grip="#3a2c3c", gem="#c86cff", pattern="scales", big=True),
 }
 
 # Left half of each 16x16 icon; the right half is its mirror.
@@ -45,6 +51,8 @@ LOOKS = {
 HALF = {
     "helm": (3, ["....oooo", "...ohhbt", "..ohhbbt", "..ohbbbt", "..obbbbt", "..tttttt", "..obdoot",
                  "..obdo.o", "..obdo..", "..oddo..", "...oo..."]),
+    "horned": (2, [".t......", ".tt.oooo", ".ttohhbb", "..thhbbb", "..ohbbbb", "..obbbbb", "..tttttt", "..obdoot",
+                   "..obdo.t", "..obdo..", "..oddo..", "...oo..."]),
     "great": (2, ["...ooooo", "..ohhhbt", "..ohbbbt", "..obbbbt", "..oxxxxt", "..obbbbt", "..obxbxt",
                   "..obbbbt", "..obxbxt", "..oddddt", "...ooooo"]),
     "hood": (2, ["......oo", "....oohh", "...ohhbb", "..ohbbbb", "..ohbbtt", "..obbtxx", "..obbtxx",
@@ -116,6 +124,8 @@ def weapon_icon(look, kind, rnd):
             if i < length - 1:
                 dots(img, [(sx + i, sy - i - 1)], hi)
                 dots(img, [(sx + i + 1, sy - i)], lo)
+        if look.get("teeth"):
+            dots(img, [(sx + i, sy - i - 2) for i in range(1, length - 2, 2)], hi)
         reach = 2 if kind == "longsword" else 1
         dots(img, [(sx - 1 + d, sy + 1 + d) for d in range(-reach, reach + 1)], trim)
         dots(img, [(sx - 2, sy + 2), (sx - 3, sy + 3)], grip)
@@ -132,6 +142,9 @@ def weapon_icon(look, kind, rnd):
         dots(img, [(3 + i, 13 - i) for i in range(8)], shade(grip, 0.75))
         dots(img, [(9, 4), (10, 3), (12, 6), (11, 6), (13, 5)], trim)
         dots(img, [(11, 3), (12, 3), (11, 4), (12, 4), (13, 4), (12, 5)], gem)
+        if look.get("big"):
+            dots(img, [(10, 4), (12, 2), (13, 3), (13, 2)], gem)
+            dots(img, [(12, 2), (9, 3), (11, 7)], trim)
         dots(img, [(11, 3), (12, 3)], shade(gem, 1.35))
     jitter(img, rnd)
     outline(img)
@@ -199,7 +212,7 @@ def head(style):
                 if y in (5, 6) and x in (1, 2, 5, 6):
                     return "x" if (x + y) % 2 else "b"
             return "t" if y == 7 else "h" if y == 0 else "b"
-        if style == "helm":
+        if style in ("helm", "horned"):
             if face == "front":
                 if y <= 1:
                     return "t" if mid else "b"
@@ -222,8 +235,26 @@ def head(style):
     return fn
 
 
-def body(style):
+def patterned(pattern, face, x, y):
+    """Extra chest detail for higher tiers, or None to fall back to the plain look."""
+    if y > 8 or face in ("top", "bottom"):
+        return None
+    if pattern == "fur":
+        return "t" if y == 0 or (y == 1 and x % 2 == 0) else "d" if (x * 3 + y * 5) % 7 == 0 else None
+    if pattern == "scales":
+        return "h" if (x + (y // 2) * 2) % 4 == 0 and y % 2 == 0 else "d" if y % 2 else "b"
+    if pattern == "leaf":
+        return "t" if face == "front" and abs(x - 3.5) + 0.5 == 8 - y else "h" if (x + y) % 4 == 0 else "b"
+    if pattern == "plates":
+        return "x" if y in (3, 6) else "t" if y in (1, 4, 7) and x in (1, 6) else "h" if y in (0, 4, 7) else "b"
+    return None
+
+
+def body(style, pattern=None):
     def fn(face, x, y, w):
+        extra = patterned(pattern, face, x, y)
+        if extra:
+            return extra
         if face in ("top", "bottom"):
             return "b"
         if y == 9:
@@ -280,7 +311,7 @@ def worn(set_id, look):
     style = look["head"]
     one = Layer(look, set_id + "1")
     one.box(0, 0, 8, 8, 8, head(style))
-    one.box(16, 16, 8, 12, 4, body(style))
+    one.box(16, 16, 8, 12, 4, body(style, look.get("pattern")))
     one.box(40, 16, 4, 12, 4, arm(style))
     one.box(0, 16, 4, 12, 4, boot)
     two = Layer(look, set_id + "2")

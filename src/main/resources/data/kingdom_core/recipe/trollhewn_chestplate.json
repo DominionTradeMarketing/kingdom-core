@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "M": {
+      "item": "kingdom_core:troll_hide"
+    },
+    "F": {
+      "item": "minecraft:iron_ingot"
+    }
+  },
+  "pattern": [
+    "M M",
+    "FMF",
+    "FMF"
+  ],
+  "result": {
+    "id": "kingdom_core:trollhewn_chestplate",
+    "count": 1
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "G": {
+      "item": "kingdom_core:shale_gel"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "S": {
+      "item": "minecraft:stick"
+    }
+  },
+  "pattern": [
+    "GIG",
+    " S ",
+    " S "
+  ],
+  "result": {
+    "id": "kingdom_core:shaleguard_maul",
+    "count": 1
+  }
+}

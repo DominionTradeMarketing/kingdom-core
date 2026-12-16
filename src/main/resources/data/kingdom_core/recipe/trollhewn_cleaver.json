@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "T": {
+      "item": "kingdom_core:troll_tooth"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "H": {
+      "item": "kingdom_core:troll_hide"
+    },
+    "S": {
+      "item": "minecraft:stick"
+    }
+  },
+  "pattern": [
+    " T ",
+    " I ",
+    "HSH"
+  ],
+  "result": {
+    "id": "kingdom_core:trollhewn_cleaver",
+    "count": 1
+  }
+}

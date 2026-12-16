@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "M": {
+      "item": "kingdom_core:bog_jelly"
+    },
+    "F": {
+      "item": "minecraft:leather"
+    }
+  },
+  "pattern": [
+    "M M",
+    "FMF",
+    "FMF"
+  ],
+  "result": {
+    "id": "kingdom_core:mirefang_chestplate",
+    "count": 1
+  }
+}

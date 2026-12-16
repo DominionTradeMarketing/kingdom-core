@@ -1,0 +1,29 @@
+{
+  "_comment": "Draft numbers. Item stats are read when the game starts; set_bonus.amount also reloads with /reload. damage and speed are what the tooltip shows.",
+  "name": "Mirefang",
+  "class": "assassin",
+  "tier": 2,
+  "armor": {
+    "helmet": 2,
+    "chestplate": 5,
+    "leggings": 5,
+    "boots": 2,
+    "toughness": 0,
+    "durability": 24,
+    "enchantability": 14,
+    "sound": "leather",
+    "repair": "kingdom_core:bog_jelly"
+  },
+  "weapon": {
+    "id": "mirefang_dagger",
+    "type": "dagger",
+    "damage": 5,
+    "speed": 2.4,
+    "durability": 900
+  },
+  "set_bonus": {
+    "type": "speed",
+    "amount": 0.08,
+    "text": "8% faster movement"
+  }
+}
