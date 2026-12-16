@@ -1,6 +1,6 @@
 {
   "_comment": "World-gen settings the biome map job compares on the same seed ('seed', blank = kingdom-core-ci). 'tectonic' is deep-merged into config/tectonic.json. 'default' is the mods' own defaults. 'live' names the setting server/xelabrain/config/ should match. 'seed' and 'center' are the live xelabrain world and its town.",
-  "live": "default",
+  "live": "biomes_x2",
   "seed": "-3474306486590721355",
   "center": "-1232,-1136",
   "variants": {

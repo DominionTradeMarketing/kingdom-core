@@ -50,3 +50,15 @@ for label in $(python3 -c "import json,sys; print(' '.join(k for k in json.load(
   fi
 done
 cp "$OUT/configs/tectonic.default.json" config/tectonic.json
+
+# The server's own config (server/xelabrain/config/tectonic.json) must be the 'live' setting.
+live="$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['live'])" "$VARIANTS")"
+cp "$OUT/configs/tectonic.default.json" "$OUT/configs/tectonic.$live.json"
+python3 "$HERE/apply_variant.py" "$VARIANTS" "$live" "$OUT/configs/tectonic.$live.json" > /dev/null
+python3 - "$OUT/configs/tectonic.$live.json" "$HERE/../../server/xelabrain/config/tectonic.json" <<'PY'
+import json, sys
+a, b = (json.load(open(p)) for p in sys.argv[1:3])
+if a != b:
+    sys.exit("::error::server/xelabrain/config/tectonic.json is not the 'live' setting in tools/worldgen/variants.json")
+print("server config matches the live setting")
+PY

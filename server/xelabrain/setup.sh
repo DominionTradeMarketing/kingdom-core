@@ -138,6 +138,15 @@ else
   log "NOTE: couldn't look up the Excalibur texture pack; server.properties left as is."
 fi
 
+# 5b. World-gen settings: Tectonic with 2x bigger biome regions (see tools/worldgen/, biome map job).
+#     Only chunks generated after this see it, so it's meant for a fresh world.
+mkdir -p config
+if ! cmp -s "$HERE/config/tectonic.json" config/tectonic.json; then
+  [ -f config/tectonic.json ] && cp config/tectonic.json config/tectonic.json.bak
+  cp "$HERE/config/tectonic.json" config/tectonic.json
+  log "World-gen: installed config/tectonic.json (bigger biomes; applies to newly generated land)."
+fi
+
 # 6. Automatic world backups: backup.sh every 6 hours via cron (no sudo needed).
 cp "$HERE/backup.sh" "$SERVER_DIR/backup.sh"
 chmod +x "$SERVER_DIR/backup.sh"
