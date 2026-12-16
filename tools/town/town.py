@@ -1722,6 +1722,8 @@ STORY = {
     "blue_carpet": "red_carpet", "blue_wool": "red_wool", "yellow_wool": "orange_wool",
     "light_blue_wool": "white_wool", "purple_wool": "brown_wool",
     "lime_wool": "white_wool", "green_wool": "brown_wool",
+    # mushroom stem faces change when neighbours update; terracotta stays as placed
+    "mushroom_stem": "white_terracotta",
 }
 
 
