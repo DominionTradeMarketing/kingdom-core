@@ -289,7 +289,7 @@ public final class TownBuilder {
             }
             if (phase == 2) {
                 clearOldEntities();
-                for (MobSpot m : meta.mobs()) spawnMob(m);
+                for (MobSpot spot : meta.mobs()) spawnMob(spot);
                 BlockPos spawn = origin.offset(meta.spawn());
                 level.setDefaultSpawnPos(spawn, 180f);
                 spawnNpc("tavern_keeper", NpcManager.Role.TAVERN);
