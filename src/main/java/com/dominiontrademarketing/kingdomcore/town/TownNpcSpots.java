@@ -68,7 +68,9 @@ public final class TownNpcSpots {
             NpcManager.spawn(level, p.getX() + 0.5, p.getY(), p.getZ() + 0.5, 0f, role);
             placed++;
         }
-        return Component.literal(placed == 0 ? "Every town NPC is already in place." : "Placed " + placed + " town NPCs.")
+        int labels = TownLabels.place(level, meta, origin);
+        return Component.literal((placed == 0 ? "Every town NPC is already in place." : "Placed " + placed + " town NPCs.")
+                        + " Put up " + labels + " building names.")
                 .withStyle(ChatFormatting.GREEN);
     }
 }

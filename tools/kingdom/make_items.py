@@ -14,6 +14,11 @@ EFFECT = os.path.join(ROOT, "textures", "mob_effect")
 MODEL = os.path.join(ROOT, "models", "item")
 
 
+# Icons cut from the person's Gemini theme materials sheet (project file kingdoms/concept/10-theme-materials.png),
+# scaled to 16x16. This script leaves them alone.
+FROM_ART = {"royal_seal", "soul_ash", "moonpetal", "mana_crystal", "hydrafire_bronze"}
+
+
 def rgb(h):
     return ((h >> 16) & 255, (h >> 8) & 255, h & 255, 255)
 
@@ -197,7 +202,8 @@ def main():
     os.makedirs(EFFECT, exist_ok=True)
     os.makedirs(MODEL, exist_ok=True)
     for name, im in ITEMS.items():
-        im.save(os.path.join(ITEM, name + ".png"))
+        if name not in FROM_ART:
+            im.save(os.path.join(ITEM, name + ".png"))
         with open(os.path.join(MODEL, name + ".json"), "w") as f:
             json.dump({"parent": "minecraft:item/generated", "textures": {"layer0": "kingdom_core:item/" + name}}, f, indent=2)
     for w in WARDS:

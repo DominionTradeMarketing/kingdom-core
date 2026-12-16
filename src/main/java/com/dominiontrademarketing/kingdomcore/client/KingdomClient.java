@@ -71,6 +71,7 @@ public final class KingdomClient {
     private static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ModEntities.COMPANION.get(), SkinnedHumanoidRenderer::new);
         event.registerEntityRenderer(ModEntities.NPC.get(), SkinnedHumanoidRenderer::new);
+        event.registerEntityRenderer(ModEntities.GUARDIAN.get(), GuardianRenderer::new);
         EnemyRenderers.register(event);
     }
 

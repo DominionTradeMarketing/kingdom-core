@@ -1,0 +1,124 @@
+package com.dominiontrademarketing.kingdomcore.town;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import com.dominiontrademarketing.kingdomcore.KingdomCore;
+import com.dominiontrademarketing.kingdomcore.data.KingdomData;
+import com.dominiontrademarketing.kingdomcore.data.PlayerRecord;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.DoubleTag;
+import net.minecraft.nbt.FloatTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.phys.AABB;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+
+/**
+ * Building names for the main town: big floating names above each building (text displays, no mod needed),
+ * and waypoints for Xaero's map, shared in chat in the format Xaero's Minimap turns into an "add" button.
+ */
+public final class TownLabels {
+    /** Tag on every floating name, so re-placing them removes the old ones. */
+    public static final String TAG = "kingdom_core_town_label";
+
+    private TownLabels() {}
+
+    /** Puts up the floating building names (old ones in the town are removed first). Returns how many. */
+    public static int place(ServerLevel level, TownBuilder.Meta meta, BlockPos origin) {
+        if (level.dimension().equals(net.minecraft.world.level.Level.OVERWORLD)) {
+            KingdomData.get(level.getServer()).setTownOrigin(origin);
+        }
+        AABB box = new AABB(origin.getX() - 8, level.getMinBuildHeight(), origin.getZ() - 8,
+                origin.getX() + meta.sizeX() + 8, level.getMaxBuildHeight(), origin.getZ() + meta.sizeZ() + 8);
+        List<Entity> old = new ArrayList<>(level.getEntities((Entity) null, box, e -> e.getTags().contains(TAG)));
+        old.forEach(Entity::discard);
+        int n = 0;
+        for (TownBuilder.Label label : meta.labels()) {
+            BlockPos p = origin.offset(label.pos());
+            level.getChunk(p);
+            Entity e = EntityType.loadEntityRecursive(display(level, label.name(), p), level, x -> x);
+            if (e == null) continue;
+            e.addTag(TAG);
+            level.addFreshEntity(e);
+            n++;
+        }
+        return n;
+    }
+
+    private static CompoundTag display(ServerLevel level, String name, BlockPos p) {
+        CompoundTag t = new CompoundTag();
+        t.putString("id", "minecraft:text_display");
+        ListTag pos = new ListTag();
+        pos.add(DoubleTag.valueOf(p.getX() + 0.5));
+        pos.add(DoubleTag.valueOf(p.getY()));
+        pos.add(DoubleTag.valueOf(p.getZ() + 0.5));
+        t.put("Pos", pos);
+        Component text = Component.literal(name).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD);
+        t.putString("text", Component.Serializer.toJson(text, level.registryAccess()));
+        t.putString("billboard", "center");
+        t.putInt("background", 0x50000000);
+        t.putFloat("view_range", 4.0f);
+        t.putBoolean("shadow", true);
+        CompoundTag tr = new CompoundTag();
+        tr.put("left_rotation", floats(0, 0, 0, 1));
+        tr.put("right_rotation", floats(0, 0, 0, 1));
+        tr.put("translation", floats(0, 0, 0));
+        tr.put("scale", floats(3, 3, 3));
+        t.put("transformation", tr);
+        return t;
+    }
+
+    private static ListTag floats(float... v) {
+        ListTag l = new ListTag();
+        for (float f : v) l.add(FloatTag.valueOf(f));
+        return l;
+    }
+
+    /**
+     * Sends the town's buildings as Xaero's Minimap waypoints. Xaero's shows each line with an "Add" button,
+     * which puts that building on the minimap and world map. Returns an error message when there's no town yet.
+     */
+    public static Component shareWaypoints(ServerPlayer player) {
+        MinecraftServer server = player.server;
+        BlockPos origin = KingdomData.get(server).townOrigin();
+        TownBuilder.Meta meta = TownBuilder.loadMeta(server);
+        if (origin == null || meta == null) {
+            return Component.literal("The town isn't placed yet.").withStyle(ChatFormatting.RED);
+        }
+        player.sendSystemMessage(Component.literal("Town buildings for your map (click Add on each, Xaero's Minimap):")
+                .withStyle(ChatFormatting.GOLD));
+        int color = 0;
+        for (TownBuilder.Label label : meta.labels()) {
+            BlockPos p = origin.offset(label.ground());
+            String initials = label.name().substring(0, 1).toUpperCase(java.util.Locale.ROOT);
+            // name:initials:x:y:z:color:rotate on teleport:yaw:waypoint set
+            player.sendSystemMessage(Component.literal("xaero-waypoint:" + label.name() + ":" + initials + ":"
+                    + p.getX() + ":" + p.getY() + ":" + p.getZ() + ":" + (6 + color++ % 8) + ":false:0:Internal-overworld-waypoints"));
+        }
+        return Component.literal("Type /kingdom town map to see these again.").withStyle(ChatFormatting.GRAY);
+    }
+
+    /** Shares the town map waypoints once with each player, the first time they log in after the town exists. */
+    public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        KingdomData data = KingdomData.get(player.server);
+        PlayerRecord record = data.player(player.getUUID());
+        if (record.mapShared || data.townOrigin() == null) return;
+        try {
+            player.sendSystemMessage(shareWaypoints(player));
+            record.mapShared = true;
+            data.setDirty();
+        } catch (RuntimeException e) {
+            KingdomCore.LOGGER.warn("Could not share town waypoints", e);
+        }
+    }
+}
