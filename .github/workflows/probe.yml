@@ -1,0 +1,17 @@
+name: Probe
+on: push
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for s in xaeros-minimap; do
+            url=$(curl -s "https://api.modrinth.com/v2/project/$s/version" | python3 -c 'import json,sys;print(next(f["url"] for v in json.load(sys.stdin) for f in v["files"] if f["filename"]=="xaerominimap-neoforge-1.21.1-26.6.0.jar"))')
+            curl -sL -o m.jar "$url"
+          done
+          mkdir x && cd x && unzip -q ../m.jar
+          find . -iname '*categor*' | head -40
+          find . -name '*.json' | grep -v lang | head -40
+          for f in $(find . -iname '*.json' -path '*categor*' -o -iname '*default*.json' | head -10); do echo "== $f"; head -c 3000 $f; echo; done
+          strings -n 6 $(grep -rl "entity-category" --include=*.class . | head -5) 2>/dev/null | grep -iE 'categor|\.json|config|hostile|friendly|passive|living|exclude|include' | sort -u | head -150
+          grep -rl "entity-category\|entity_category\|EntityRadarCategory" --include=*.class . | head -20
