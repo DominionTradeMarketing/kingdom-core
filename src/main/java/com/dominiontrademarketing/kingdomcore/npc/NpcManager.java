@@ -43,7 +43,9 @@ public final class NpcManager {
         TAVERN("Tavern Keeper", "Companions and their quests",
                 "minecraft:textures/entity/player/wide/makena.png", 0x6B4226, Items.HONEY_BOTTLE, Items.LEATHER_BOOTS),
         CLASS_MASTER("Class Master", "Classes and skills",
-                "minecraft:textures/entity/player/wide/zuri.png", 0x7A1F1F, Items.IRON_SWORD, Items.IRON_BOOTS);
+                "minecraft:textures/entity/player/wide/zuri.png", 0x7A1F1F, Items.IRON_SWORD, Items.IRON_BOOTS),
+        QUEST_BOARD("Bounty Master", "Repeatable bounties for coins",
+                "minecraft:textures/entity/player/wide/kai.png", 0x2F3B2A, Items.WRITABLE_BOOK, Items.CHAINMAIL_BOOTS);
 
         private final String title;
         private final String job;
@@ -153,7 +155,7 @@ public final class NpcManager {
         event.setCancellationResult(InteractionResult.SUCCESS);
         if (event.getHand() != InteractionHand.MAIN_HAND || !(event.getEntity() instanceof ServerPlayer player)) return;
         switch (role) {
-            case TAVERN -> QuestManager.talkToTavern(player);
+            case TAVERN, QUEST_BOARD -> QuestManager.talk(player, role);
             case CLASS_MASTER -> ClientSync.openSkills(player, true);
         }
     }

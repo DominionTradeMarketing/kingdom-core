@@ -87,11 +87,11 @@ public final class ClientSync {
         d.line("§61. Pick a class§r at the §eClass Master§r in town. Your first class is free.");
         d.line("§62. Learn skills§r there with coins. Your first skill is free. Skills go on keys §eZ X C V§r.");
         d.line("§63. Earn coins§r by killing monsters, finishing quests and beating bosses.");
-        d.line("§64. Visit the Tavern Keeper§r for quests. Quests unlock companions (call them with §eG§r).");
+        d.line("§64. Visit the Tavern Keeper§r for quests that unlock companions (call them with §eG§r), and the §eBounty Master§r for repeatable bounties.");
         d.line("§65. Beat the bosses.§r Walk into a boss gate to start a fight, alone or with friends.");
         d.line("");
         d.line("The box at the top right always shows your §enext step§r, with an arrow pointing the way.");
-        d.line("Press §eK§r for your skills and §eH§r to see this guide again.");
+        d.line("Press §eK§r for skills, §eJ§r for your quest log, §eM§r for the map and §eH§r for this guide.");
         d.close("Let's go");
         openDialog(player, d);
     }
@@ -195,19 +195,38 @@ public final class ClientSync {
         }
         o.add("cooldowns", cds);
 
+        // Every quest with where the player stands on it, for the quest log (J) and the HUD tracker.
         JsonArray quests = new JsonArray();
-        for (Map.Entry<String, int[]> e : r.activeQuests.entrySet()) {
-            QuestDefinition quest = Definitions.quests().get(e.getKey());
-            if (quest == null) continue;
+        for (QuestDefinition quest : Definitions.quests().values()) {
+            QuestDefinition.Status status = QuestManager.status(player, r, quest);
+            int[] counts = r.activeQuests.get(quest.id());
             JsonObject q = new JsonObject();
+            q.addProperty("id", quest.id());
             q.addProperty("name", quest.name());
-            boolean done = true;
+            q.addProperty("status", status.name().toLowerCase(java.util.Locale.ROOT));
+            q.addProperty("description", quest.description());
+            q.addProperty("giver", giverTitle(quest));
+            q.addProperty("repeatable", quest.repeatable());
+            q.addProperty("rewardCoins", quest.rewardCoins());
+            if (!quest.rewardCompanion().isEmpty()) {
+                var c = Definitions.companions().get(quest.rewardCompanion());
+                q.addProperty("rewardCompanion", c != null ? c.name() : quest.rewardCompanion());
+            }
+            if (status == QuestDefinition.Status.COOLDOWN) q.addProperty("readyAt", r.questReadyAt.getOrDefault(quest.id(), 0L));
+            if (status == QuestDefinition.Status.LOCKED) {
+                DungeonDefinition boss = Definitions.dungeon(quest.requiresBoss());
+                q.addProperty("requires", boss != null ? boss.name() : quest.requiresBoss());
+            }
+            boolean done = counts != null;
             JsonArray objs = new JsonArray();
             for (int i = 0; i < quest.objectives().size(); i++) {
                 QuestDefinition.Objective ob = quest.objectives().get(i);
-                int have = ob.type() == QuestDefinition.ObjectiveType.KILL
-                        ? (i < e.getValue().length ? e.getValue()[i] : 0)
-                        : Math.min(ob.count(), QuestManager.countItem(player, ob.target()));
+                int have = 0;
+                if (counts != null) {
+                    have = ob.type() == QuestDefinition.ObjectiveType.KILL
+                            ? (i < counts.length ? counts[i] : 0)
+                            : QuestManager.countItem(player, ob.target());
+                }
                 have = Math.min(have, ob.count());
                 if (have < ob.count()) done = false;
                 JsonObject j = new JsonObject();
@@ -218,7 +237,6 @@ public final class ClientSync {
             }
             q.add("objectives", objs);
             q.addProperty("ready", done);
-            q.addProperty("giver", giverTitle(quest));
             quests.add(q);
         }
         o.add("quests", quests);
@@ -256,8 +274,7 @@ public final class ClientSync {
             }
         }
         for (QuestDefinition quest : Definitions.quests().values()) {
-            if (r.completedQuests.contains(quest.id()) || r.activeQuests.containsKey(quest.id())) continue;
-            if (!quest.requiresBoss().isEmpty() && !r.bossClears.contains(quest.requiresBoss())) continue;
+            if (quest.repeatable() || QuestManager.status(player, r, quest) != QuestDefinition.Status.AVAILABLE) continue;
             NpcManager.Role role = NpcManager.Role.byId(quest.giver());
             if (role == null) continue;
             return goalJson("The " + role.title() + " has a quest for you", npc(data, role), player);
@@ -272,6 +289,9 @@ public final class ClientSync {
         if (!r.activeQuests.isEmpty()) {
             QuestDefinition quest = Definitions.quests().get(r.activeQuests.keySet().iterator().next());
             if (quest != null) return goalJson("Work on " + quest.name(), null, player);
+        }
+        if (r.activeQuests.isEmpty() && npc(data, NpcManager.Role.QUEST_BOARD) != null) {
+            return goalJson("Earn coins: take a bounty from the Bounty Master", npc(data, NpcManager.Role.QUEST_BOARD), player);
         }
         return goalJson("Earn coins and learn new skills", npc(data, NpcManager.Role.CLASS_MASTER), player);
     }

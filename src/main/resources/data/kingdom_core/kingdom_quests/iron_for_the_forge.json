@@ -1,0 +1,18 @@
+{
+  "name": "Iron for the Forge",
+  "giver": "quest_board",
+  "repeatable": true,
+  "cooldown_minutes": 30,
+  "description": "The smiths are short on iron. Bring ingots.",
+  "objectives": [
+    {
+      "type": "deliver",
+      "target": "minecraft:iron_ingot",
+      "count": 12,
+      "text": "Iron ingots"
+    }
+  ],
+  "rewards": {
+    "coins": 40
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "name": "Creeper Control",
+  "giver": "quest_board",
+  "repeatable": true,
+  "cooldown_minutes": 20,
+  "description": "Three craters in the wheat field this week. Find the creepers before they find the houses.",
+  "objectives": [
+    {
+      "type": "kill",
+      "target": "minecraft:creeper",
+      "count": 5,
+      "text": "Creepers slain"
+    }
+  ],
+  "rewards": {
+    "coins": 35
+  }
+}

@@ -27,50 +27,71 @@ import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 
 /**
- * Companion quests, given by the Tavern Keeper. Quest content is in data/kingdom_core/kingdom_quests.
+ * Quests from town NPCs: Tavern Keeper companion quests and Bounty Master bounties. Quest content is in data/kingdom_core/kingdom_quests.
  */
 public final class QuestManager {
     private QuestManager() {}
 
-    /** Opens the Tavern Keeper's screen: quests to take or hand in, and companions to call. */
-    public static void talkToTavern(ServerPlayer player) {
+    /** Most bounties a player can have at once from the Bounty Master. */
+    public static final int MAX_BOUNTIES = 3;
+
+    public static long now(ServerPlayer player) {
+        return player.server.overworld().getGameTime();
+    }
+
+    public static QuestDefinition.Status status(ServerPlayer player, PlayerRecord record, QuestDefinition quest) {
+        return quest.status(record.activeQuests.containsKey(quest.id()), record.completedQuests, record.bossClears,
+                record.questReadyAt.getOrDefault(quest.id(), 0L), now(player));
+    }
+
+    /** Opens an NPC's quest screen: quests to take or hand in (and, at the tavern, companions to call). */
+    public static void talk(ServerPlayer player, NpcManager.Role role) {
         KingdomData data = KingdomData.get(player.server);
         PlayerRecord record = data.player(player.getUUID());
-        ClientSync.Dialog d = new ClientSync.Dialog(NpcManager.Role.TAVERN.title(), "minecraft:honey_bottle");
-        boolean saidSomething = false;
+        boolean board = role == NpcManager.Role.QUEST_BOARD;
+        ClientSync.Dialog d = new ClientSync.Dialog(role.title(), board ? "minecraft:writable_book" : "minecraft:honey_bottle");
+        if (board) {
+            d.line("\"Monsters near town, supplies for the smiths. Pick a job, get paid. Jobs come back after a while.\"");
+            d.line("§7You can hold " + MAX_BOUNTIES + " bounties at once. Press §eJ§7 for your quest log.");
+            d.line("");
+        }
+        boolean saidSomething = board;
+        long now = now(player);
 
         for (QuestDefinition quest : Definitions.quests().values()) {
-            if (!quest.giver().equals(NpcManager.Role.TAVERN.id())) continue;
-            if (record.completedQuests.contains(quest.id())) continue;
-            int[] counts = record.activeQuests.get(quest.id());
-            if (counts == null) {
-                if (!quest.requiresBoss().isEmpty() && !record.bossClears.contains(quest.requiresBoss())) {
+            if (!quest.giver().equals(role.id())) continue;
+            QuestDefinition.Status st = status(player, record, quest);
+            switch (st) {
+                case DONE -> { continue; }
+                case LOCKED -> {
                     DungeonDefinition boss = Definitions.dungeon(quest.requiresBoss());
-                    String bossName = boss != null ? boss.name() : quest.requiresBoss();
-                    d.line("\"There's talk of a healer lost in the woods. Come back once you've beaten the " + bossName + ".\"");
-                    d.line("");
-                    saidSomething = true;
-                    continue;
+                    d.line("§8" + quest.name() + ": come back once you've beaten the " + (boss != null ? boss.name() : quest.requiresBoss()) + ".");
                 }
-                d.line("§6" + quest.name());
-                d.line("\"" + quest.description() + "\"");
-                objectiveLines(d, quest, new QuestProgress(quest.objectives().size()), player);
-                d.line(rewardLine(quest));
-                d.line("");
-                d.button("Accept: " + quest.name(), "kingdom quest accept " + quest.id(), "Start this quest");
-            } else {
-                QuestProgress progress = new QuestProgress(counts);
-                boolean ready = progress.canTurnIn(quest, id -> countItem(player, id));
-                d.line("§6" + quest.name() + (ready ? " §a(ready to turn in)" : " §7(in progress)"));
-                d.line(ready ? "\"You did it! Hand it over.\"" : "\"How goes it?\"");
-                objectiveLines(d, quest, progress, player);
-                d.line("");
-                if (ready) d.button("Turn in: " + quest.name(), "kingdom quest turnin " + quest.id(), "Hand in and get your reward");
+                case COOLDOWN -> {
+                    long mins = Math.max(1, (record.questReadyAt.getOrDefault(quest.id(), 0L) - now + 1199) / 1200);
+                    d.line("§8" + quest.name() + ": done. Back in " + mins + " min.");
+                }
+                case AVAILABLE -> {
+                    d.line("§6" + quest.name() + (quest.repeatable() ? " §7(bounty)" : ""));
+                    if (!quest.description().isEmpty()) d.line("\"" + quest.description() + "\"");
+                    objectiveLines(d, quest, new QuestProgress(quest.objectives().size()), player);
+                    d.line(rewardLine(quest));
+                    d.line("");
+                    d.button("Accept: " + quest.name(), "kingdom quest accept " + quest.id(), "Start this quest");
+                }
+                case ACTIVE -> {
+                    QuestProgress progress = new QuestProgress(record.activeQuests.get(quest.id()));
+                    boolean ready = progress.canTurnIn(quest, id -> countItem(player, id));
+                    d.line("§6" + quest.name() + (ready ? " §a(ready to turn in)" : " §7(in progress)"));
+                    objectiveLines(d, quest, progress, player);
+                    d.line("");
+                    if (ready) d.button("Turn in: " + quest.name(), "kingdom quest turnin " + quest.id(), "Hand in and get your reward");
+                }
             }
             saidSomething = true;
         }
 
-        if (!record.companions.isEmpty()) {
+        if (role == NpcManager.Role.TAVERN && !record.companions.isEmpty()) {
             saidSomething = true;
             d.line("§6Your companions§r: call one to fight beside you. Press §eG§r anywhere to call or dismiss.");
             for (String id : record.companions) {
@@ -126,10 +147,17 @@ public final class QuestManager {
         }
         KingdomData data = KingdomData.get(player.server);
         PlayerRecord record = data.player(player.getUUID());
-        if (record.completedQuests.contains(questId)) return Chat.info("You've already finished " + quest.name() + ".");
-        if (record.activeQuests.containsKey(questId)) return Chat.info("You're already on " + quest.name() + ".");
-        if (!quest.requiresBoss().isEmpty() && !record.bossClears.contains(quest.requiresBoss())) {
-            return Chat.error("You need to beat the " + quest.requiresBoss() + " first.");
+        switch (status(player, record, quest)) {
+            case DONE -> { return Chat.info("You've already finished " + quest.name() + "."); }
+            case ACTIVE -> { return Chat.info("You're already on " + quest.name() + "."); }
+            case LOCKED -> { return Chat.error("You need to beat the " + quest.requiresBoss() + " first."); }
+            case COOLDOWN -> { return Chat.info(quest.name() + " isn't available again yet."); }
+            case AVAILABLE -> { }
+        }
+        if (quest.repeatable()) {
+            long held = record.activeQuests.keySet().stream()
+                    .map(id -> Definitions.quests().get(id)).filter(q -> q != null && q.repeatable()).count();
+            if (held >= MAX_BOUNTIES) return Chat.error("You already have " + MAX_BOUNTIES + " bounties. Finish or drop one first (J).");
         }
         record.activeQuests.put(questId, new int[quest.objectives().size()]);
         data.setDirty();
@@ -155,6 +183,7 @@ public final class QuestManager {
         }
         record.activeQuests.remove(questId);
         record.completedQuests.add(questId);
+        if (quest.repeatable()) record.questReadyAt.put(questId, now(player) + quest.cooldownMinutes() * 1200L);
         data.setDirty();
         MutableComponent msg = Component.literal("Quest complete: " + quest.name() + "!").withStyle(ChatFormatting.GOLD);
         com.dominiontrademarketing.kingdomcore.economy.Coins.give(player, quest.rewardCoins(), quest.name());
@@ -162,6 +191,16 @@ public final class QuestManager {
             msg.append(Component.literal(" ")).append(CompanionManager.unlock(player, quest.rewardCompanion()));
         }
         return msg;
+    }
+
+    /** Drops an active quest. Kill progress is lost; nothing else changes. */
+    public static Component abandon(ServerPlayer player, String questId) {
+        QuestDefinition quest = Definitions.quests().get(questId);
+        KingdomData data = KingdomData.get(player.server);
+        PlayerRecord record = data.player(player.getUUID());
+        if (record.activeQuests.remove(questId) == null) return Chat.error("You aren't on that quest.");
+        data.setDirty();
+        return Chat.info("Dropped " + (quest != null ? quest.name() : questId) + ".");
     }
 
     /** Counts kills toward active kill objectives. */
