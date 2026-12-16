@@ -1,0 +1,314 @@
+{
+ "size": [
+  300,
+  72,
+  300
+ ],
+ "ground_y": 3,
+ "tiles": [
+  {
+   "name": "tile_0_0",
+   "x": 0,
+   "z": 0,
+   "height": 36,
+   "blocks": 15539
+  },
+  {
+   "name": "tile_0_1",
+   "x": 0,
+   "z": 50,
+   "height": 30,
+   "blocks": 12964
+  },
+  {
+   "name": "tile_0_2",
+   "x": 0,
+   "z": 100,
+   "height": 28,
+   "blocks": 12479
+  },
+  {
+   "name": "tile_0_3",
+   "x": 0,
+   "z": 150,
+   "height": 39,
+   "blocks": 14159
+  },
+  {
+   "name": "tile_0_4",
+   "x": 0,
+   "z": 200,
+   "height": 30,
+   "blocks": 12661
+  },
+  {
+   "name": "tile_0_5",
+   "x": 0,
+   "z": 250,
+   "height": 30,
+   "blocks": 15222
+  },
+  {
+   "name": "tile_1_0",
+   "x": 50,
+   "z": 0,
+   "height": 30,
+   "blocks": 13882
+  },
+  {
+   "name": "tile_1_1",
+   "x": 50,
+   "z": 50,
+   "height": 24,
+   "blocks": 11333
+  },
+  {
+   "name": "tile_1_2",
+   "x": 50,
+   "z": 100,
+   "height": 14,
+   "blocks": 10790
+  },
+  {
+   "name": "tile_1_3",
+   "x": 50,
+   "z": 150,
+   "height": 33,
+   "blocks": 11483
+  },
+  {
+   "name": "tile_1_4",
+   "x": 50,
+   "z": 200,
+   "height": 24,
+   "blocks": 12260
+  },
+  {
+   "name": "tile_1_5",
+   "x": 50,
+   "z": 250,
+   "height": 30,
+   "blocks": 13412
+  },
+  {
+   "name": "tile_2_0",
+   "x": 100,
+   "z": 0,
+   "height": 65,
+   "blocks": 38141
+  },
+  {
+   "name": "tile_2_1",
+   "x": 100,
+   "z": 50,
+   "height": 52,
+   "blocks": 29355
+  },
+  {
+   "name": "tile_2_2",
+   "x": 100,
+   "z": 100,
+   "height": 16,
+   "blocks": 11305
+  },
+  {
+   "name": "tile_2_3",
+   "x": 100,
+   "z": 150,
+   "height": 16,
+   "blocks": 10576
+  },
+  {
+   "name": "tile_2_4",
+   "x": 100,
+   "z": 200,
+   "height": 15,
+   "blocks": 11605
+  },
+  {
+   "name": "tile_2_5",
+   "x": 100,
+   "z": 250,
+   "height": 37,
+   "blocks": 13673
+  },
+  {
+   "name": "tile_3_0",
+   "x": 150,
+   "z": 0,
+   "height": 68,
+   "blocks": 38626
+  },
+  {
+   "name": "tile_3_1",
+   "x": 150,
+   "z": 50,
+   "height": 52,
+   "blocks": 29571
+  },
+  {
+   "name": "tile_3_2",
+   "x": 150,
+   "z": 100,
+   "height": 19,
+   "blocks": 11899
+  },
+  {
+   "name": "tile_3_3",
+   "x": 150,
+   "z": 150,
+   "height": 20,
+   "blocks": 11303
+  },
+  {
+   "name": "tile_3_4",
+   "x": 150,
+   "z": 200,
+   "height": 19,
+   "blocks": 11812
+  },
+  {
+   "name": "tile_3_5",
+   "x": 150,
+   "z": 250,
+   "height": 37,
+   "blocks": 13803
+  },
+  {
+   "name": "tile_4_0",
+   "x": 200,
+   "z": 0,
+   "height": 30,
+   "blocks": 14419
+  },
+  {
+   "name": "tile_4_1",
+   "x": 200,
+   "z": 50,
+   "height": 25,
+   "blocks": 12979
+  },
+  {
+   "name": "tile_4_2",
+   "x": 200,
+   "z": 100,
+   "height": 24,
+   "blocks": 12265
+  },
+  {
+   "name": "tile_4_3",
+   "x": 200,
+   "z": 150,
+   "height": 20,
+   "blocks": 10914
+  },
+  {
+   "name": "tile_4_4",
+   "x": 200,
+   "z": 200,
+   "height": 15,
+   "blocks": 10926
+  },
+  {
+   "name": "tile_4_5",
+   "x": 200,
+   "z": 250,
+   "height": 30,
+   "blocks": 13563
+  },
+  {
+   "name": "tile_5_0",
+   "x": 250,
+   "z": 0,
+   "height": 30,
+   "blocks": 14582
+  },
+  {
+   "name": "tile_5_1",
+   "x": 250,
+   "z": 50,
+   "height": 30,
+   "blocks": 13429
+  },
+  {
+   "name": "tile_5_2",
+   "x": 250,
+   "z": 100,
+   "height": 28,
+   "blocks": 13422
+  },
+  {
+   "name": "tile_5_3",
+   "x": 250,
+   "z": 150,
+   "height": 30,
+   "blocks": 12618
+  },
+  {
+   "name": "tile_5_4",
+   "x": 250,
+   "z": 200,
+   "height": 30,
+   "blocks": 13160
+  },
+  {
+   "name": "tile_5_5",
+   "x": 250,
+   "z": 250,
+   "height": 30,
+   "blocks": 14725
+  }
+ ],
+ "npcs": {
+  "gate_guard": [
+   155,
+   4,
+   287
+  ],
+  "king": [
+   150,
+   18,
+   31
+  ],
+  "market_trader": [
+   158,
+   4,
+   168
+  ],
+  "tavern_keeper": [
+   62,
+   4,
+   226
+  ],
+  "blacksmith": [
+   193,
+   4,
+   196
+  ],
+  "alchemist": [
+   49,
+   4,
+   186
+  ],
+  "dungeon_scout": [
+   41,
+   4,
+   45
+  ],
+  "class_master": [
+   232,
+   4,
+   50
+  ],
+  "clan_registrar": [
+   256,
+   4,
+   135
+  ]
+ },
+ "spawn": [
+  150,
+  4,
+  280
+ ]
+}

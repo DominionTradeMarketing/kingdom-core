@@ -6,6 +6,7 @@ import java.util.List;
 import com.dominiontrademarketing.kingdomcore.data.Definitions;
 import com.dominiontrademarketing.kingdomcore.dungeon.DungeonManager;
 import com.dominiontrademarketing.kingdomcore.registry.ModEntities;
+import com.dominiontrademarketing.kingdomcore.town.TownBuilder;
 import com.dominiontrademarketing.kingdomcore.skills.Passives;
 import com.dominiontrademarketing.kingdomcore.skills.SkillRegistry;
 
@@ -78,11 +79,54 @@ public final class SmokeTest {
         KingdomCore.LOGGER.info("{}arena: {}", RESULT_PREFIX, arena);
         check(failures, "naga arena and spawn", arena.startsWith("OK"));
 
+        String town;
+        try {
+            town = townSelfTest(server);
+        } catch (RuntimeException e) {
+            KingdomCore.LOGGER.error("Town self test threw", e);
+            town = "FAIL " + e;
+        }
+        KingdomCore.LOGGER.info("{}town: {}", RESULT_PREFIX, town);
+        check(failures, "town tiles load and place", town.startsWith("OK"));
+
         boolean pass = failures.isEmpty();
         if (!pass) KingdomCore.LOGGER.error("{}failed checks: {}", RESULT_PREFIX, failures);
         KingdomCore.LOGGER.info("{}{}", RESULT_PREFIX, pass ? "PASS" : "FAIL");
 
         server.halt(false);
+    }
+
+    /** Loads every town tile and places the gate tile far away in the overworld, then looks for its blocks. */
+    private static String townSelfTest(MinecraftServer server) {
+        TownBuilder.Meta meta = TownBuilder.loadMeta(server);
+        if (meta == null) return "FAIL no town.json";
+        var level = server.overworld();
+        int blocks = 0;
+        for (TownBuilder.Tile t : meta.tiles()) {
+            var tpl = TownBuilder.tile(level, t);
+            if (tpl.isEmpty() || tpl.get().getSize().getX() == 0) return "FAIL tile " + t.name();
+        }
+        TownBuilder.Tile gate = meta.tiles().stream().filter(t -> t.name().equals("tile_3_5")).findFirst().orElse(null);
+        if (gate == null) return "FAIL no gate tile";
+        net.minecraft.core.BlockPos origin = new net.minecraft.core.BlockPos(200_000, 80, 200_000);
+        if (!TownBuilder.placeTile(level, meta, gate, origin)) return "FAIL place";
+        net.minecraft.core.BlockPos.MutableBlockPos m = new net.minecraft.core.BlockPos.MutableBlockPos();
+        java.util.Map<String, Integer> seen = new java.util.TreeMap<>();
+        for (int x = 0; x < 50; x++) {
+            for (int z = 0; z < 50; z++) {
+                for (int y = 0; y < 40; y++) {
+                    m.set(origin.getX() + gate.x() + x, origin.getY() + y, origin.getZ() + gate.z() + z);
+                    var s = level.getBlockState(m);
+                    if (!s.isAir()) {
+                        blocks++;
+                        seen.merge(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath(), 1, Integer::sum);
+                    }
+                }
+            }
+        }
+        boolean ok = blocks > 12_000 && seen.getOrDefault("deepslate_bricks", 0) > 300 && seen.containsKey("dark_oak_stairs");
+        return (ok ? "OK" : "FAIL") + " tiles=" + meta.tiles().size() + " npcs=" + meta.npcs().keySet() + " gateBlocks=" + blocks
+                + " deepslate_bricks=" + seen.getOrDefault("deepslate_bricks", 0) + " kinds=" + seen.size();
     }
 
     private static void check(List<String> failures, String name, boolean ok) {
