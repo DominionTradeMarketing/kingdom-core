@@ -49,6 +49,12 @@ public final class Clan {
     public boolean activeWeek = false;
     /** True when the last wages couldn't be paid: NPCs stop working until the bank can pay. */
     public boolean unpaid = false;
+    /** Real time (ms) the next monster raid is due, 0 = not scheduled yet. */
+    public long nextRaidAt = 0;
+    public int raidsWon = 0;
+    public int raidsLost = 0;
+    /** Chronicle steps finished, per theme. */
+    public final Map<String, Integer> chronicles = new LinkedHashMap<>();
 
     /** One hired NPC. */
     public static final class Hire {
@@ -232,6 +238,10 @@ public final class Clan {
         t.putLong("lastWageWeek", lastWageWeek);
         t.putBoolean("activeWeek", activeWeek);
         t.putBoolean("unpaid", unpaid);
+        t.putLong("nextRaidAt", nextRaidAt);
+        t.putInt("raidsWon", raidsWon);
+        t.putInt("raidsLost", raidsLost);
+        t.put("chronicles", writeCounts(chronicles));
         if (heart != null) {
             t.putString("heartDim", heartDim);
             t.put("heart", NbtUtils.writeBlockPos(heart));
@@ -259,6 +269,10 @@ public final class Clan {
         c.lastWageWeek = t.getLong("lastWageWeek");
         c.activeWeek = t.getBoolean("activeWeek");
         c.unpaid = t.getBoolean("unpaid");
+        c.nextRaidAt = t.getLong("nextRaidAt");
+        c.raidsWon = t.getInt("raidsWon");
+        c.raidsLost = t.getInt("raidsLost");
+        readCounts(t.getCompound("chronicles"), c.chronicles);
         if (t.contains("heart")) {
             c.heartDim = t.getString("heartDim");
             c.heart = NbtUtils.readBlockPos(t, "heart").orElse(null);

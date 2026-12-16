@@ -222,6 +222,8 @@ public final class KingdomSelfTest {
             craftCheck(server, king, clan, bad, notes, baseX, baseZ);
             // clan NPCs: hiring, wages, perks, expeditions, training and their entities
             npcCheck(server, king, clan, bad, notes);
+            // monster raids and theme chronicles
+            raidCheck(server, clan, bad, notes);
 
             // the book builds
             String book = KingdomBook.json(king, clan, "build").toString();
@@ -494,5 +496,108 @@ public final class KingdomSelfTest {
         if (after != standing - 1) bad.add("farmer entity not removed: " + standing + " -> " + after);
         notes.add("npcs=" + standing);
         clan.tier = tier;
+    }
+
+    /** Every raider is a real mob, every theme has raiders and a chronicle, and chronicle steps point at real things. */
+    public static String raidDataCheck() {
+        List<String> bad = new ArrayList<>();
+        var s = Definitions.raids();
+        for (String theme : Definitions.themes().keySet()) {
+            var r = s.raiders().get(theme);
+            if (r == null) { bad.add("no raiders for " + theme); continue; }
+            for (String id : r.wave().keySet()) if (net.minecraft.world.entity.EntityType.byString(id).isEmpty()) bad.add(theme + " raider " + id);
+            if (!r.captain().isEmpty() && net.minecraft.world.entity.EntityType.byString(r.captain()).isEmpty()) bad.add(theme + " captain " + r.captain());
+            for (String item : r.loot().keySet()) if (ModuleBlocks.itemOf(item) == null) bad.add(theme + " loot " + item);
+            var c = Definitions.chronicles().get(theme);
+            if (c == null) { bad.add("no chronicle for " + theme); continue; }
+            for (var step : c.steps()) {
+                switch (step.type()) {
+                    case BUILD -> {
+                        var def = Definitions.modules().get(step.target());
+                        if (def == null) bad.add(theme + " chronicle builds " + step.target());
+                        else if (!def.themeOnly().isEmpty() && !def.themeOnly().equals(theme)) bad.add(theme + " chronicle needs " + step.target() + " which is " + def.themeOnly() + " only");
+                    }
+                    case STOCK -> { if (ModuleBlocks.itemOf(step.target()) == null) bad.add(theme + " chronicle stock " + step.target()); }
+                    default -> { }
+                }
+                for (String item : step.stock().keySet()) if (ModuleBlocks.itemOf(item) == null) bad.add(theme + " chronicle reward " + item);
+            }
+        }
+        boolean ok = bad.isEmpty() && !s.raiders().isEmpty();
+        return (ok ? "OK" : "FAIL " + bad.subList(0, Math.min(20, bad.size()))) + " raiders=" + s.raiders().size() + " chronicles=" + Definitions.chronicles().size();
+    }
+
+    private static void raidCheck(MinecraftServer server, Clan clan, List<String> bad, List<String> notes) {
+        ServerLevel level = server.overworld();
+        int tier = clan.tier;
+        clan.tier = 3;
+        clan.raidsWon = 0;
+        clan.raidsLost = 0;
+        try {
+            // a raid won: every wave beaten
+            long bank = clan.bank;
+            String p = Raids.start(server, clan, true);
+            if (p != null) { bad.add("raid start: " + p); return; }
+            long t = server.getTickCount();
+            int firstWave = -1;
+            int waves = 0;
+            for (int i = 0; i < 40 && Raids.active(clan.id) != null; i++) {
+                Raids.Raid r = Raids.active(clan.id);
+                if (r.nextWaveAt > t) t = r.nextWaveAt;
+                t = (t + 9) / 10 * 10;
+                Raids.step(server, r, t);
+                if (Raids.active(clan.id) == null) break;
+                if (firstWave < 0 && r.wave == 1) firstWave = r.waveSize;
+                waves = r.wave;
+                for (java.util.UUID id : List.copyOf(r.alive)) {
+                    var e = level.getEntity(id);
+                    if (e != null) {
+                        if (!e.getPersistentData().getString(Raids.TAG).equals(clan.id)) bad.add("raider not tagged");
+                        e.kill();
+                    }
+                }
+                t += 10;
+            }
+            if (firstWave <= 0) bad.add("no raiders spawned in wave 1");
+            if (Raids.active(clan.id) != null) bad.add("raid didn't end after every wave was beaten (wave " + waves + ")");
+            if (clan.raidsWon != 1) bad.add("raid win not counted: won=" + clan.raidsWon + " lost=" + clan.raidsLost);
+            if (clan.bank != bank + Definitions.raids().winCoins(3)) bad.add("raid win coins bank=" + clan.bank + " was " + bank);
+            notes.add("raid waves=" + waves + " firstWave=" + firstWave);
+
+            // a raid lost: time runs out, the raiders take a share of the stock and leave
+            clan.stock.put("minecraft:iron_ingot", 100);
+            Raids.start(server, clan, true);
+            Raids.Raid r = Raids.active(clan.id);
+            if (r != null) {
+                t = (server.getTickCount() + 9) / 10 * 10 + 1000;
+                Raids.step(server, r, t);
+                java.util.List<java.util.UUID> left = List.copyOf(r.alive);
+                r.deadline = t + 10;
+                Raids.step(server, r, t + 10);
+                if (Raids.active(clan.id) != null) bad.add("raid didn't end at the time limit");
+                int iron = clan.stock.getOrDefault("minecraft:iron_ingot", 0);
+                if (iron != 100 - (int) Math.floor(100 * Definitions.raids().lossShare())) bad.add("raid loss iron=" + iron);
+                for (java.util.UUID id : left) {
+                    var e = level.getEntity(id);
+                    if (e != null && e.isAlive()) bad.add("raider left behind after the raid");
+                }
+                if (clan.raidsLost != 1) bad.add("raid loss not counted");
+            }
+
+            // theme chronicles: hand in stock, count raids, refuse what isn't done
+            clan.themes.add("stone");
+            clan.chronicles.put("stone", 1);
+            clan.stock.put("minecraft:wheat", 100);
+            long before = clan.bank;
+            String c1 = Chronicles.complete(server, clan, "stone");
+            if (c1 != null || clan.stock.getOrDefault("minecraft:wheat", 0) != 36 || clan.bank != before + 150
+                    || clan.chronicles.getOrDefault("stone", 0) != 2) bad.add("chronicle stock step: " + c1 + " wheat=" + clan.stock.get("minecraft:wheat"));
+            String c2 = Chronicles.complete(server, clan, "stone");
+            if (c2 != null || clan.chronicles.getOrDefault("stone", 0) != 3) bad.add("chronicle raid step: " + c2);
+            if (Chronicles.complete(server, clan, "stone") == null) bad.add("chronicle step done without the Jousting Lists");
+        } finally {
+            Raids.reset();
+            clan.tier = tier;
+        }
     }
 }

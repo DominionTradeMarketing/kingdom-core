@@ -121,6 +121,7 @@ public class KingdomCore {
         bus.addListener(KingdomStations::onEffectApplicable);
         bus.addListener(com.dominiontrademarketing.kingdomcore.kingdom.ClanNpcs::onInteract);
         bus.addListener(com.dominiontrademarketing.kingdomcore.kingdom.ClanNpcs::onEntityJoin);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.kingdom.Raids::onEntityJoin);
         bus.addListener(KingdomCore::onLogout);
         bus.addListener(KingdomCore::onServerTick);
         bus.addListener(KingdomCore::onServerStopped);
@@ -143,6 +144,7 @@ public class KingdomCore {
         Blueprints.tick(event.getServer());
         Production.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.kingdom.ClanNpcs.tick(event.getServer());
+        com.dominiontrademarketing.kingdomcore.kingdom.Raids.tick(event.getServer());
         Land.tick(event.getServer());
         ClientSync.tick(event.getServer());
         EnemySpawns.tick(event.getServer());
@@ -171,6 +173,7 @@ public class KingdomCore {
         Land.reset();
         Clans.reset();
         com.dominiontrademarketing.kingdomcore.kingdom.ClanNpcs.reset();
+        com.dominiontrademarketing.kingdomcore.kingdom.Raids.reset();
         PartyManager.reset();
         Abilities.reset();
         Abilities.Timers.reset();

@@ -1,0 +1,11 @@
+{
+  "name": "The Ley Convergence",
+  "intro": "Three ley lines cross under your kingdom. Bind them before something else does.",
+  "steps": [
+    {"name": "A Spark of Power", "text": "Build a Crystal Pylon in Arcane style.", "type": "build", "target": "crystal_pylon", "reward": {"coins": 100}},
+    {"name": "Lapis for the Wards", "text": "Hand in 32 Lapis Lazuli from the clan stock.", "type": "stock", "target": "minecraft:lapis_lazuli", "count": 32, "reward": {"coins": 150, "stock": {"kingdom_core:mana_crystal": 1}}},
+    {"name": "Draw the Circle", "text": "Build a Rune Circle.", "type": "build", "target": "rune_circle", "reward": {"coins": 300, "stock": {"kingdom_core:mana_crystal": 2}}},
+    {"name": "Break the Conjurers", "text": "Beat back two raids on the kingdom.", "type": "raids", "count": 2, "reward": {"coins": 300}},
+    {"name": "The Convergence", "text": "Build an Enchanter's Altar at level II in Arcane style.", "type": "build", "target": "enchanters_altar", "level": 2, "reward": {"coins": 600, "stock": {"kingdom_core:mana_crystal": 4}}}
+  ]
+}

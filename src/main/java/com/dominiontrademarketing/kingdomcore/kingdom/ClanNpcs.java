@@ -666,6 +666,7 @@ public final class ClanNpcs {
             if (buttons == 0) d.line("§7Nobody to hire right now. Build more (Farm, Forge, Chapel...) or raise the tier for more slots.");
             if (!more.isEmpty()) d.line("§7Also for hire: " + String.join(", ", more) + ".");
         }
+        d.button("Kingdom chronicles", "kingdom clan chronicle", "Story chains for each theme you've unlocked.");
         d.button("All NPCs and what they do", "kingdom clan npc", "");
         d.button("Open the Blueprint book", "kingdom clan book", "");
     }
@@ -789,6 +790,18 @@ public final class ClanNpcs {
     static int entitiesNear(ServerLevel level, BlockPos pos, String clanId) {
         return level.getEntities((Entity) null, new net.minecraft.world.phys.AABB(pos).inflate(64),
                 e -> e.getPersistentData().getString(TAG).startsWith(clanId + "/")).size();
+    }
+
+    /** The live NPC entities of one role in a clan (loaded ones only). */
+    static List<Entity> entities(ServerLevel level, Clan clan, String roleId) {
+        List<Entity> out = new ArrayList<>();
+        String prefix = clan.id + "/" + roleId + "/";
+        for (Map.Entry<String, UUID> e : SPAWNED.entrySet()) {
+            if (!e.getKey().startsWith(prefix)) continue;
+            Entity ent = level.getEntity(e.getValue());
+            if (ent != null && ent.isAlive()) out.add(ent);
+        }
+        return out;
     }
 
     /** Removes every NPC entity of a clan (self test clean-up). */

@@ -1,0 +1,11 @@
+{
+  "name": "Song of the Old Wood",
+  "intro": "The trees around your kingdom are listening. Tend them, and the forest will sing for you.",
+  "steps": [
+    {"name": "A Living Grove", "text": "Plant a Themed Tree in Sylvan style.", "type": "build", "target": "themed_tree", "reward": {"coins": 100}},
+    {"name": "Gifts of the Wood", "text": "Hand in 64 Oak Logs from the clan stock.", "type": "stock", "target": "minecraft:oak_log", "count": 64, "reward": {"coins": 150, "stock": {"kingdom_core:moonpetal": 1}}},
+    {"name": "Under the Moon", "text": "Build a Moonwell.", "type": "build", "target": "moonwell", "reward": {"coins": 300, "stock": {"kingdom_core:moonpetal": 2}}},
+    {"name": "Turn the Hunt", "text": "Beat back two raids on the kingdom.", "type": "raids", "count": 2, "reward": {"coins": 300}},
+    {"name": "The Singing Hall", "text": "Build a level II Great Hall in Sylvan style.", "type": "build", "target": "great_hall", "level": 2, "reward": {"coins": 600, "stock": {"kingdom_core:moonpetal": 4}}}
+  ]
+}

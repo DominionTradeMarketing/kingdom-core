@@ -211,6 +211,8 @@ public final class TownBuilder {
 
     /** Ring of land outside the town walls that is sloped to meet the town's ground. */
     public static final int BLEND = 24;
+    /** Width of the strip outside the walls that is shaped a second time after the tiles are placed. */
+    private static final int EDGE_PASS = 6;
     private static final int TREE_REACH = 7;
 
     /** After the town is placed, dropped items in and around it are swept up for a few minutes. */
@@ -270,8 +272,23 @@ public final class TownBuilder {
     /** Removes a block without dropping anything (containers are emptied first). */
     private static void remove(ServerLevel level, BlockPos pos) {
         net.minecraft.world.level.block.entity.BlockEntity be = level.getBlockEntity(pos);
-        if (be != null) net.minecraft.world.Clearable.tryClear(be);
+        if (be != null) emptyQuietly(be);
         level.setBlock(pos, Blocks.AIR.defaultBlockState(), FLAGS | Block.UPDATE_KNOWN_SHAPE);
+    }
+
+    /** Empties a container, including loot it hasn't rolled yet (a ruin chest would roll and spill it on removal). */
+    private static void emptyQuietly(net.minecraft.world.level.block.entity.BlockEntity be) {
+        if (be instanceof net.minecraft.world.RandomizableContainer rc) rc.setLootTable(null);
+        net.minecraft.world.Clearable.tryClear(be);
+    }
+
+    /** Sets a block without the old one dropping anything (a chest from a ruin would spill its loot). */
+    private static void setQuiet(ServerLevel level, BlockPos pos, BlockState state) {
+        if (level.getBlockState(pos).hasBlockEntity()) {
+            net.minecraft.world.level.block.entity.BlockEntity be = level.getBlockEntity(pos);
+            if (be != null) emptyQuietly(be);
+        }
+        level.setBlock(pos, state, FLAGS);
     }
 
     /** Removes the rest of a tree we cut into, so its leaves don't hang in the air and decay into drops. */
@@ -334,9 +351,15 @@ public final class TownBuilder {
 
         /** Re-placing the town: remove the old townsfolk, animals, NPCs and dropped items first. */
         private void clearOldEntities() {
-            for (Entity e : level.getEntities((Entity) null, area(BLEND), e -> !(e instanceof Player))) {
+            Map<String, Integer> items = new java.util.TreeMap<>();
+            for (Entity e : level.getEntities((Entity) null, area(BLEND + 8), e -> !(e instanceof Player))) {
+                if (e instanceof net.minecraft.world.entity.item.ItemEntity it) {
+                    items.merge(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(it.getItem().getItem()).getPath()
+                            + "@" + it.blockPosition().subtract(origin).toShortString(), 1, Integer::sum);
+                }
                 e.discard();
             }
+            if (!items.isEmpty()) KingdomCore.LOGGER.info("TOWN_SWEEP items on the ground while building (relative to the town corner): {}", items);
         }
 
         private void spawnMob(MobSpot m) {
@@ -384,30 +407,38 @@ public final class TownBuilder {
                 if (isTree(s)) removeTree(level, m.immutable());
                 else remove(level, m);
             }
+            // the tiles overwrite everything from the town's floor up to its ground: empty containers there first
+            for (int y = origin.getY(); y <= ground; y++) {
+                m.set(x, y, z);
+                if (level.getBlockState(m).hasBlockEntity()) {
+                    net.minecraft.world.level.block.entity.BlockEntity be = level.getBlockEntity(m);
+                    if (be != null) emptyQuietly(be);
+                }
+            }
             // foundation: fill down to solid ground so nothing floats
             for (int y = origin.getY() - 1, n = 0; n < MAX_FOUNDATION; y--, n++) {
                 m.set(x, y, z);
                 BlockState s = level.getBlockState(m);
                 if (!s.isAir() && s.getFluidState().isEmpty() && s.isCollisionShapeFullBlock(level, m)) break;
-                level.setBlock(m, n < 3 ? Blocks.DIRT.defaultBlockState() : Blocks.STONE.defaultBlockState(), FLAGS);
+                setQuiet(level, m, n < 3 ? Blocks.DIRT.defaultBlockState() : Blocks.STONE.defaultBlockState());
             }
         }
 
         /** Slopes the land just outside the walls from the town's ground level to the natural height. */
-        private void blendColumn(int x, int z) {
+        private boolean blendColumn(int x, int z) {
             int ox0 = origin.getX(), oz0 = origin.getZ();
             int ox1 = ox0 + meta.sizeX() - 1, oz1 = oz0 + meta.sizeZ() - 1;
             int dx = Math.max(0, Math.max(ox0 - x, x - ox1));
             int dz = Math.max(0, Math.max(oz0 - z, z - oz1));
-            if (dx == 0 && dz == 0) return;
+            if (dx == 0 && dz == 0) return false;
             double d = Math.sqrt(dx * dx + dz * dz);
-            if (d > BLEND) return;
+            if (d > BLEND) return false;
             int ground = origin.getY() + meta.groundY();
             int natural = naturalTop(level, x, z);
             double t = Math.max(0, Math.min(1, (d - 2) / (BLEND - 2)));
             t = t * t * (3 - 2 * t);
             int target = (int) Math.round(ground + (natural - ground) * t);
-            if (target == natural) return;
+            if (target == natural) return false;
             BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(x, natural, z);
             BlockState top = level.getBlockState(m);
             BlockState surface = (!top.getFluidState().isEmpty() || top.is(net.minecraft.tags.BlockTags.LOGS)
@@ -430,13 +461,41 @@ public final class TownBuilder {
                     else if (!s.isAir() && (s.canBeReplaced() || !s.getFluidState().isEmpty())) remove(level, m);
                 }
                 for (int y = natural; y < target; y++) {
-                    level.setBlock(m.setY(y), target - y > 4 ? Blocks.STONE.defaultBlockState() : Blocks.DIRT.defaultBlockState(), FLAGS);
+                    setQuiet(level, m.setY(y), target - y > 4 ? Blocks.STONE.defaultBlockState() : Blocks.DIRT.defaultBlockState());
                 }
             }
-            level.setBlock(m.setY(target), surface, FLAGS);
+            setQuiet(level, m.setY(target), surface);
             if (surface.is(Blocks.GRASS_BLOCK) || surface.is(Blocks.PODZOL) || surface.is(Blocks.MYCELIUM)) {
-                level.setBlock(m.setY(target - 1), Blocks.DIRT.defaultBlockState(), FLAGS);
+                setQuiet(level, m.setY(target - 1), Blocks.DIRT.defaultBlockState());
             }
+            return true;
+        }
+
+        /**
+         * Second pass over the land right next to the walls, after the tiles are in. Terrain next to the
+         * town can still change after the first pass (chunks around it finishing generation, trees we cut),
+         * so the strip that must meet the town's ground is shaped again. Logs what it had to fix.
+         */
+        private void reblendEdges() {
+            int x0 = origin.getX() - EDGE_PASS, z0 = origin.getZ() - EDGE_PASS;
+            int x1 = origin.getX() + meta.sizeX() - 1 + EDGE_PASS, z1 = origin.getZ() + meta.sizeZ() - 1 + EDGE_PASS;
+            int fixed = 0;
+            String example = "";
+            for (int x = x0; x <= x1; x++) {
+                for (int z = z0; z <= z1; z++) {
+                    if (x > x0 + EDGE_PASS - 1 && x < x1 - EDGE_PASS + 1 && z > z0 + EDGE_PASS - 1 && z < z1 - EDGE_PASS + 1) {
+                        z = z1 - EDGE_PASS; // inside the town: jump to its far edge
+                        continue;
+                    }
+                    int before = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
+                    if (blendColumn(x, z)) {
+                        fixed++;
+                        if (example.isEmpty()) example = " e.g. " + x + "," + z + " was " + before + " now "
+                                + (level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1);
+                    }
+                }
+            }
+            if (fixed > 0) KingdomCore.LOGGER.info("TOWN_BLEND second pass reshaped {} edge columns{}", fixed, example);
         }
 
         /** Returns true when finished. */
@@ -468,6 +527,7 @@ public final class TownBuilder {
                 tileIndex++;
             }
             if (phase == 3) {
+                reblendEdges();
                 clearOldEntities();
                 for (MobSpot spot : meta.mobs()) spawnMob(spot);
                 BlockPos spawn = origin.offset(meta.spawn());
