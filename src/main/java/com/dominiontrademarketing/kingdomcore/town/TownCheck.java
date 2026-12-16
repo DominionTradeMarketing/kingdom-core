@@ -32,6 +32,11 @@ public final class TownCheck {
     private TownCheck() {}
 
     public static String run(MinecraftServer server, BlockPos origin) {
+        return check(server, origin, true);
+    }
+
+    /** Checks a town at origin; with place=false it checks a town that is already built (e.g. by TownBuilder). */
+    public static String check(MinecraftServer server, BlockPos origin, boolean place) {
         TownBuilder.Meta meta = TownBuilder.loadMeta(server);
         if (meta == null) return "FAIL no town.json";
         ServerLevel level = server.overworld();
@@ -69,7 +74,7 @@ public final class TownCheck {
                     badState.merge(written, 1, Integer::sum);
                 }
             }
-            if (!TownBuilder.placeTile(level, meta, t, origin)) return "FAIL place " + t.name();
+            if (place && !TownBuilder.placeTile(level, meta, t, origin)) return "FAIL place " + t.name();
             ListTag list = nbt.getList("blocks", Tag.TAG_COMPOUND);
             for (int i = 0; i < list.size(); i++) {
                 CompoundTag b = list.getCompound(i);
@@ -100,14 +105,51 @@ public final class TownCheck {
         report("can't survive", cantSurvive);
         report("ok (only connections or water changed)", cosmetic);
         example.forEach((k, v) -> KingdomCore.LOGGER.info("TOWN_CHECK example {} at {}", k, v));
-        int problems = badState.values().stream().mapToInt(Integer::intValue).sum()
+        int problems = 0;
+        problems += badState.values().stream().mapToInt(Integer::intValue).sum()
                 + changed.values().stream().mapToInt(Integer::intValue).sum()
                 + cantSurvive.values().stream().mapToInt(Integer::intValue).sum();
+        // every townsperson, guard and animal needs room for its body where it spawns
+        List<String> cramped = new ArrayList<>();
+        for (TownBuilder.MobSpot m : meta.mobs()) {
+            var type = net.minecraft.world.entity.EntityType.byString(m.type());
+            if (type.isEmpty()) continue;
+            var e = type.get().create(level);
+            if (e == null) continue;
+            BlockPos p = origin.offset(m.pos());
+            e.moveTo(p.getX() + 0.5, p.getY(), p.getZ() + 0.5, 0f, 0f);
+            if (!level.noCollision(e)) cramped.add(m.type().replace("minecraft:", "") + "@" + m.pos().toShortString());
+        }
+        KingdomCore.LOGGER.info("TOWN_CHECK mobs without room: {}", cramped);
+        problems += cramped.size();
         String walk = TownWalk.run(level, meta, origin);
         KingdomCore.LOGGER.info("TOWN_CHECK walk: {}", walk);
         if (!walk.startsWith("OK")) problems++;
         return (problems == 0 ? "OK" : "FAIL") + " walk=" + walk.split(" ")[0] + " blocks=" + total + " badStates=" + badState.size()
                 + " changed=" + changed.size() + " cantSurvive=" + cantSurvive.size() + " problems=" + problems;
+    }
+
+    /**
+     * The land just outside the walls must meet the town's ground: within 3 blocks of the town's edge,
+     * the top of the land is at most 3 blocks above or below the town's ground.
+     */
+    public static String edges(ServerLevel level, TownBuilder.Meta meta, BlockPos origin) {
+        int ground = origin.getY() + meta.groundY();
+        int bad = 0, n = 0;
+        String example = "";
+        int x0 = origin.getX(), z0 = origin.getZ(), x1 = x0 + meta.sizeX() - 1, z1 = z0 + meta.sizeZ() - 1;
+        for (int x = x0 - 3; x <= x1 + 3; x++) {
+            for (int z = z0 - 3; z <= z1 + 3; z++) {
+                if (x >= x0 && x <= x1 && z >= z0 && z <= z1) continue;
+                int top = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
+                n++;
+                if (Math.abs(top - ground) > 3) {
+                    bad++;
+                    if (example.isEmpty()) example = " e.g. " + x + "," + z + " top=" + top + " ground=" + ground;
+                }
+            }
+        }
+        return (bad == 0 ? "OK" : "FAIL") + " columns=" + n + " off=" + bad + example;
     }
 
     /** Same block, and only side connections, stair shape or waterlogging differ: the game fixed those up itself. */

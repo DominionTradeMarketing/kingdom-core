@@ -13,6 +13,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 COLORS = [
+    ("copper", (95, 150, 120)), ("target", (220, 200, 180)), ("moss_block", (90, 120, 50)),
     ("blackstone", (42, 36, 44)), ("tuff", (108, 108, 98)), ("packed_mud", (142, 106, 80)),
     ("light_gray_terracotta", (135, 107, 98)), ("gray_terracotta", (57, 42, 36)), ("podzol", (92, 64, 30)),
     ("gray_stained_glass", (80, 80, 85)), ("black_", (25, 25, 30)), ("gray_wool", (62, 68, 71)),
@@ -63,7 +64,10 @@ def load():
                 break
         else:
             cols[i] = (150, 150, 150)
-    # thin blocks (plants, fences, panes) shouldn't hide what's behind as much; keep simple
+    # invisible light blocks render as air
+    for i, s in enumerate(pal):
+        if s.split("[")[0] == "minecraft:light":
+            W = np.where(W == i, 0, W)
     return W, pal, cols
 
 
