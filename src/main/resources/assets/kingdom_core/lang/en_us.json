@@ -168,5 +168,6 @@
   "effect.kingdom_core.frost_ward": "Frost Ward",
   "entity.kingdom_core.guardian": "Kingdom Guardian",
   "entity.kingdom_core.raid_captain": "Raid Captain",
-  "entity.kingdom_core.raid_trooper": "Raider"
+  "entity.kingdom_core.raid_trooper": "Raider",
+  "entity.kingdom_core.roost_beast": "Roost Beast"
 }

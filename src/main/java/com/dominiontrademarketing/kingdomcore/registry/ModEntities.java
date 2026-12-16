@@ -50,6 +50,13 @@ public final class ModEntities {
                     .clientTrackingRange(8)
                     .build("raid_trooper"));
 
+    /** Beast Roost beasts that fly out in raids: one GeckoLib model per kingdom theme. */
+    public static final DeferredHolder<EntityType<?>, EntityType<com.dominiontrademarketing.kingdomcore.kingdom.RoostBeast>> ROOST_BEAST = ENTITY_TYPES.register("roost_beast",
+            () -> EntityType.Builder.<com.dominiontrademarketing.kingdomcore.kingdom.RoostBeast>of(com.dominiontrademarketing.kingdomcore.kingdom.RoostBeast::new, MobCategory.MISC)
+                    .sized(1.2f, 1.4f)
+                    .clientTrackingRange(10)
+                    .build("roost_beast"));
+
     private ModEntities() {}
 
     public static void register(IEventBus modBus) {
@@ -62,6 +69,7 @@ public final class ModEntities {
         event.put(NPC.get(), NpcEntity.createAttributes().build());
         event.put(GUARDIAN.get(), net.minecraft.world.entity.animal.IronGolem.createAttributes().build());
         event.put(RAID_CAPTAIN.get(), com.dominiontrademarketing.kingdomcore.kingdom.RaidCaptain.createAttributes().build());
+        event.put(ROOST_BEAST.get(), com.dominiontrademarketing.kingdomcore.kingdom.RoostBeast.createAttributes().build());
         event.put(RAID_TROOPER.get(), com.dominiontrademarketing.kingdomcore.kingdom.RaidTrooper.createAttributes().build());
     }
 }

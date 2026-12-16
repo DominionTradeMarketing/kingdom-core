@@ -329,6 +329,26 @@ public final class Raids {
             raid.guardians.add(g.getUUID());
             n++;
         }
+        // each Beast Roost's beast flies out of its nest
+        int beasts = 0;
+        for (Clan.PlacedModule m : clan.modules) {
+            if (!m.module.equals("beast_roost")) continue;
+            BlockPos nest = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, KingdomStations.center(m));
+            if (!level.isLoaded(nest)) continue;
+            RoostBeast b = com.dominiontrademarketing.kingdomcore.registry.ModEntities.ROOST_BEAST.get().create(level);
+            if (b == null) continue;
+            b.setVariant(m.theme);
+            b.setHome(nest);
+            b.moveTo(nest.getX() + 0.5, nest.getY() + 1, nest.getZ() + 0.5, level.random.nextFloat() * 360f, 0);
+            var hp = b.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH);
+            if (hp != null) hp.setBaseValue(30 + 20 * m.level);
+            b.setHealth(b.getMaxHealth());
+            b.setCustomName(Component.literal(RoostBeast.title(m.theme)).withStyle(ChatFormatting.AQUA));
+            level.addFreshEntity(b);
+            raid.guardians.add(b.getUUID());
+            beasts++;
+        }
+        if (beasts > 0) Kingdoms.tell(level.getServer(), clan, Component.literal(beasts == 1 ? "The roost's beast takes wing!" : beasts + " roost beasts take wing!").withStyle(ChatFormatting.AQUA));
         if (n > 0) Kingdoms.tell(level.getServer(), clan, Component.literal(n == 1 ? "A Statue wakes to defend the kingdom!" : n + " Statues wake to defend the kingdom!").withStyle(ChatFormatting.AQUA));
     }
 
