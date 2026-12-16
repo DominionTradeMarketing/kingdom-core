@@ -378,6 +378,15 @@ public final class SmokeTest {
         }
         // Leave the timer as a fresh server would have it.
         var data = com.dominiontrademarketing.kingdomcore.data.KingdomData.get(server);
+        // A boss left behind where nobody goes never ticks: its slot is freed once its lifetime is long over.
+        long now = level.getGameTime();
+        data.rareBoss = "grimtooth";
+        data.rareBossNextAt = now - com.dominiontrademarketing.kingdomcore.boss.RareBossCore.LIFETIME_TICKS
+                - com.dominiontrademarketing.kingdomcore.boss.RareBosses.LOST_GRACE_TICKS - 1;
+        if (!com.dominiontrademarketing.kingdomcore.boss.RareBosses.checkLost(server, now) || !data.rareBoss.isEmpty()) problems.add("lost boss slot never freed");
+        data.rareBoss = "grimtooth";
+        data.rareBossNextAt = now - 100;
+        if (com.dominiontrademarketing.kingdomcore.boss.RareBosses.checkLost(server, now)) problems.add("fresh boss slot freed too early");
         data.rareBoss = "";
         data.rareBossNextAt = 0;
         data.setDirty();
