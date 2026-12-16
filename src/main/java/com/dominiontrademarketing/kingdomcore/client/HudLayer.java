@@ -147,14 +147,18 @@ public final class HudLayer {
         }
 
         // Quests
-        JsonArray quests = ClientState.quests();
+        List<JsonObject> quests = new ArrayList<>(ClientState.activeQuests());
+        String tracked = ClientState.tracked();
+        if (quests.stream().anyMatch(q -> ClientState.str(q, "id").equals(tracked))) {
+            quests.removeIf(q -> !ClientState.str(q, "id").equals(tracked));
+        }
         if (!quests.isEmpty()) {
             cy[0] += 3;
             int headY = cy[0];
             draw.add(() -> g.drawString(font, "QUESTS", x + 4, headY, 0xFF7FD4FF, true));
+            draw.add(() -> g.drawString(font, "J: log", x + TRACKER_WIDTH - 4 - font.width("J: log"), headY, 0xFF707070, false));
             cy[0] += 10;
-            for (JsonElement e : quests) {
-                JsonObject q = e.getAsJsonObject();
+            for (JsonObject q : quests) {
                 boolean ready = ClientState.bool(q, "ready");
                 String name = ClientState.str(q, "name");
                 int ny = cy[0];

@@ -246,9 +246,14 @@ public final class TownBuilder {
         }
 
         private void spawnNpc(String spot, NpcManager.Role role) {
+            spawnNpc(spot, role, 0, 0);
+        }
+
+        /** Spawns {@code role} at a town spot, moved by dx/dz (for a second NPC next to the same spot). */
+        private void spawnNpc(String spot, NpcManager.Role role, int dx, int dz) {
             BlockPos at = meta.npcs().get(spot);
             if (at == null) return;
-            BlockPos p = origin.offset(at);
+            BlockPos p = origin.offset(at).offset(dx, 0, dz);
             NpcManager.spawn(level, p.getX() + 0.5, p.getY(), p.getZ() + 0.5, 0f, role);
         }
 
@@ -294,6 +299,7 @@ public final class TownBuilder {
                 level.setDefaultSpawnPos(spawn, 180f);
                 spawnNpc("tavern_keeper", NpcManager.Role.TAVERN);
                 spawnNpc("class_master", NpcManager.Role.CLASS_MASTER);
+                spawnNpc("market_trader", NpcManager.Role.QUEST_BOARD, 4, 0);
                 return true;
             }
             return false;

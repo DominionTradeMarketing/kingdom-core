@@ -78,4 +78,28 @@ class QuestTest {
         assertEquals(60, d.lobbySeconds());
         assertEquals("", d.requires());
     }
+
+    @Test
+    void questStatus() {
+        QuestDefinition q = quest();
+        assertEquals(QuestDefinition.Status.LOCKED, q.status(false, Set.of(), Set.of(), 0, 0));
+        assertEquals(QuestDefinition.Status.AVAILABLE, q.status(false, Set.of(), Set.of("naga"), 0, 0));
+        assertEquals(QuestDefinition.Status.ACTIVE, q.status(true, Set.of(), Set.of("naga"), 0, 0));
+        assertEquals(QuestDefinition.Status.DONE, q.status(false, Set.of("cleric"), Set.of("naga"), 0, 0));
+    }
+
+    @Test
+    void repeatableBountyComesBackAfterCooldown() {
+        JsonObject json = JsonParser.parseString("""
+                {"name": "Zombie Cull", "giver": "quest_board", "repeatable": true, "cooldown_minutes": 20,
+                 "objectives": [{"type": "kill", "target": "minecraft:zombie", "count": 10}],
+                 "rewards": {"coins": 30}}
+                """).getAsJsonObject();
+        QuestDefinition q = QuestDefinition.fromJson("zombie_cull", json);
+        assertTrue(q.repeatable());
+        assertEquals(20, q.cooldownMinutes());
+        assertEquals(30, q.rewardCoins());
+        assertEquals(QuestDefinition.Status.COOLDOWN, q.status(false, Set.of("zombie_cull"), Set.of(), 1000, 500));
+        assertEquals(QuestDefinition.Status.AVAILABLE, q.status(false, Set.of("zombie_cull"), Set.of(), 1000, 1000));
+    }
 }

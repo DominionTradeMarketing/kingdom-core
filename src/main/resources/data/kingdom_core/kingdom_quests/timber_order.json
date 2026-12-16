@@ -1,0 +1,18 @@
+{
+  "name": "Timber Order",
+  "giver": "quest_board",
+  "repeatable": true,
+  "cooldown_minutes": 30,
+  "description": "The builders need wood for repairs. Any spruce logs will do.",
+  "objectives": [
+    {
+      "type": "deliver",
+      "target": "minecraft:spruce_log",
+      "count": 32,
+      "text": "Spruce logs"
+    }
+  ],
+  "rewards": {
+    "coins": 25
+  }
+}

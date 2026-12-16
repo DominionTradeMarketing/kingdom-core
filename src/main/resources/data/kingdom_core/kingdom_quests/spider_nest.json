@@ -1,0 +1,18 @@
+{
+  "name": "Spider Nest",
+  "giver": "quest_board",
+  "repeatable": true,
+  "cooldown_minutes": 20,
+  "description": "Webs on the road again. Clear the spiders out of the woods.",
+  "objectives": [
+    {
+      "type": "kill",
+      "target": "minecraft:spider",
+      "count": 8,
+      "text": "Spiders slain"
+    }
+  ],
+  "rewards": {
+    "coins": 30
+  }
+}

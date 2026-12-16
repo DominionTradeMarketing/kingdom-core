@@ -18,7 +18,22 @@ public record QuestDefinition(
         String requiresBoss,
         List<Objective> objectives,
         String rewardCompanion,
-        int rewardCoins) {
+        int rewardCoins,
+        boolean repeatable,
+        int cooldownMinutes) {
+
+    /** Where a player stands with a quest. */
+    public enum Status { ACTIVE, AVAILABLE, LOCKED, COOLDOWN, DONE }
+
+    /**
+     * @param readyAt game tick when a repeatable quest can be taken again (0 if never done)
+     */
+    public Status status(boolean active, java.util.Set<String> completed, java.util.Set<String> bossClears, long readyAt, long now) {
+        if (active) return Status.ACTIVE;
+        if (!requiresBoss.isEmpty() && !bossClears.contains(requiresBoss)) return Status.LOCKED;
+        if (repeatable) return now < readyAt ? Status.COOLDOWN : Status.AVAILABLE;
+        return completed.contains(id) ? Status.DONE : Status.AVAILABLE;
+    }
 
     public enum ObjectiveType { KILL, DELIVER }
 
@@ -46,7 +61,9 @@ public record QuestDefinition(
                 string(json, "requires_boss", ""),
                 List.copyOf(objectives),
                 string(rewards, "companion", ""),
-                rewards.has("coins") ? Math.max(0, rewards.get("coins").getAsInt()) : 0);
+                rewards.has("coins") ? Math.max(0, rewards.get("coins").getAsInt()) : 0,
+                json.has("repeatable") && json.get("repeatable").getAsBoolean(),
+                json.has("cooldown_minutes") ? Math.max(0, json.get("cooldown_minutes").getAsInt()) : 0);
     }
 
     static String string(JsonObject json, String key, String fallback) {

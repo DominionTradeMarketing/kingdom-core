@@ -30,6 +30,8 @@ public final class PlayerRecord {
     /** Active quests: quest id to per-objective counts. */
     public final Map<String, int[]> activeQuests = new LinkedHashMap<>();
     public final Set<String> completedQuests = new LinkedHashSet<>();
+    /** Repeatable quest id to the game tick it can be taken again. */
+    public final Map<String, Long> questReadyAt = new LinkedHashMap<>();
     /** True once the welcome guide has been shown. */
     public boolean guideSeen = false;
     /** Where to send the player back to after a dungeon. Kept until they are home, so a disconnect or restart still returns them. */
@@ -91,6 +93,9 @@ public final class PlayerRecord {
         t.put("completedQuests", strings(completedQuests));
         if (returnPoint != null) t.put("return", returnPoint.save());
         t.putBoolean("guideSeen", guideSeen);
+        CompoundTag ready = new CompoundTag();
+        questReadyAt.forEach(ready::putLong);
+        t.put("questReadyAt", ready);
         return t;
     }
 
@@ -116,6 +121,8 @@ public final class PlayerRecord {
         readStrings(t.getList("completedQuests", Tag.TAG_STRING), r.completedQuests);
         if (t.contains("return", Tag.TAG_COMPOUND)) r.returnPoint = ReturnPoint.load(t.getCompound("return"));
         r.guideSeen = t.getBoolean("guideSeen");
+        CompoundTag ready = t.getCompound("questReadyAt");
+        for (String id : ready.getAllKeys()) r.questReadyAt.put(id, ready.getLong(id));
         return r;
     }
 
