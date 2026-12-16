@@ -540,22 +540,38 @@ public final class KingdomSelfTest {
             long bank = clan.bank;
             Clan.PlacedModule statue = new Clan.PlacedModule(9999, "statue", "dwarven", 1, clan.heart.offset(-6, -1, 4), 0, 0);
             clan.modules.add(statue);
+            Clan.PlacedModule roost = new Clan.PlacedModule(9998, "beast_roost", "sylvan", 2, clan.heart.offset(4, -1, -12), 0, 0);
+            clan.modules.add(roost);
             String p = Raids.start(server, clan, true);
             if (p != null) { bad.add("raid start: " + p); return; }
             long t = server.getTickCount();
             int firstWave = -1;
             int waves = 0;
+            boolean[] sawCaptain = {false};
+            List<Integer> sizes = new ArrayList<>();
             for (int i = 0; i < 40 && Raids.active(clan.id) != null; i++) {
                 Raids.Raid r = Raids.active(clan.id);
                 if (r.nextWaveAt > t) t = r.nextWaveAt;
                 t = (t + 9) / 10 * 10;
+                int before = r.wave;
                 Raids.step(server, r, t);
+                if (r.wave > before) {
+                    sizes.add(r.waveSize);
+                    if (r.waveSize <= 0) bad.add("wave " + r.wave + " came empty");
+                }
                 if (Raids.active(clan.id) == null) break;
                 if (i == 0) {
-                    if (r.guardians.size() != 1) bad.add("statue guardian not woken: " + r.guardians.size());
+                    if (r.guardians.size() != 2) bad.add("statue guardian + roost beast not woken: " + r.guardians.size());
+                    int beasts = 0;
                     for (java.util.UUID g : r.guardians) {
-                        if (!(level.getEntity(g) instanceof KingdomGuardian kg) || !kg.theme().equals("dwarven")) bad.add("guardian theme");
+                        var ge = level.getEntity(g);
+                        if (ge instanceof RoostBeast rb) {
+                            beasts++;
+                            if (!rb.variant().equals("sylvan")) bad.add("roost beast variant " + rb.variant());
+                            if (rb.getMaxHealth() != 70) bad.add("roost beast health " + rb.getMaxHealth());
+                        } else if (!(ge instanceof KingdomGuardian kg) || !kg.theme().equals("dwarven")) bad.add("guardian theme");
                     }
+                    if (beasts != 1) bad.add("roost beasts woken: " + beasts);
                 }
                 if (firstWave < 0 && r.wave == 1) firstWave = r.waveSize;
                 waves = r.wave;
@@ -563,17 +579,25 @@ public final class KingdomSelfTest {
                     var e = level.getEntity(id);
                     if (e != null) {
                         if (!e.getPersistentData().getString(Raids.TAG).equals(clan.id)) bad.add("raider not tagged");
+                        String theme = r.raiders.theme();
+                        if (e instanceof RaidTrooper tr && !tr.variant().equals(theme)) bad.add("trooper variant " + tr.variant() + " in a " + theme + " raid");
+                        if (e instanceof RaidCaptain cap) {
+                            sawCaptain[0] = true;
+                            if (!cap.variant().equals(theme)) bad.add("captain variant " + cap.variant() + " in a " + theme + " raid");
+                        }
                         e.kill();
                     }
                 }
                 t += 10;
             }
             clan.modules.remove(statue);
+            clan.modules.remove(roost);
+            if (!sawCaptain[0]) bad.add("no raid captain in the last wave");
             if (firstWave <= 0) bad.add("no raiders spawned in wave 1");
             if (Raids.active(clan.id) != null) bad.add("raid didn't end after every wave was beaten (wave " + waves + ")");
             if (clan.raidsWon != 1) bad.add("raid win not counted: won=" + clan.raidsWon + " lost=" + clan.raidsLost);
             if (clan.bank != bank + Definitions.raids().winCoins(3)) bad.add("raid win coins bank=" + clan.bank + " was " + bank);
-            notes.add("raid waves=" + waves + " firstWave=" + firstWave);
+            notes.add("raid waves=" + waves + " firstWave=" + firstWave + " sizes=" + sizes);
 
             // a raid lost: time runs out, the raiders take a share of the stock and leave
             clan.stock.put("minecraft:iron_ingot", 100);
