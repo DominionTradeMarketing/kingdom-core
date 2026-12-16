@@ -166,6 +166,8 @@ public final class WarCamps {
             if (Kingdoms.templateOwner(clan, level, p) != null) return;
             if (level.setBlock(p, want, Block.UPDATE_CLIENTS)) changes.add(new Change(p.immutable(), now, want));
         });
+        // fences, walls and bars join up with their neighbours as the camp goes up: remember what each block became
+        changes.replaceAll(ch -> new Change(ch.pos(), ch.before(), level.getBlockState(ch.pos())));
         return changes;
     }
 
