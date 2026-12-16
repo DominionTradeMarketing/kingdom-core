@@ -77,7 +77,11 @@ public final class BiomeMap {
             MinecraftServer server = e.getServer();
             try {
                 Path out = Path.of(dir);
-                int[] c = BossGates.townCenter(server);
+                // -Dkingdom_core.biomemap.center=x,z centers the maps there (the live town), else on town or spawn.
+                String at = System.getProperty("kingdom_core.biomemap.center", "");
+                int[] c = at.matches("-?\\d+,-?\\d+")
+                        ? java.util.Arrays.stream(at.split(",")).mapToInt(Integer::parseInt).toArray()
+                        : BossGates.townCenter(server);
                 write(server, out, "wide", c[0], c[1], 6144, 16);
                 write(server, out, "near", c[0], c[1], 2048, 4);
                 KingdomCore.LOGGER.info("{}PASS wrote {}", RESULT_PREFIX, out.toAbsolutePath());

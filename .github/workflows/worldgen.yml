@@ -47,7 +47,11 @@ jobs:
           ls -1 run-worldgen/mods
 
       - name: Biome maps for every setting
-        run: bash tools/worldgen/run_variants.sh run-worldgen out "${{ github.event.inputs.seed || 'kingdom-core-ci' }}"
+        run: |
+          seed="${{ github.event.inputs.seed }}"
+          [ -n "$seed" ] || seed="$(python3 -c "import json; print(json.load(open('tools/worldgen/variants.json')).get('seed') or 'kingdom-core-ci')")"
+          center="$(python3 -c "import json; print(json.load(open('tools/worldgen/variants.json')).get('center', ''))")"
+          bash tools/worldgen/run_variants.sh run-worldgen out "$seed" "$center"
 
       - name: Draw and measure
         run: |

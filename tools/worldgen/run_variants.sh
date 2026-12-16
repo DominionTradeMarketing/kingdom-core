@@ -2,7 +2,7 @@
 # Biome map job (CI): for each setting in tools/worldgen/variants.json, starts the real server (installed by
 # server/xelabrain/setup.sh) on a fresh world with the same seed, writes the biome maps (BiomeMap.java) and stops.
 #
-#   bash tools/worldgen/run_variants.sh <server dir> <out dir> [seed]
+#   bash tools/worldgen/run_variants.sh <server dir> <out dir> [seed] [x,z center]
 #
 # The first run (default settings) also saves the config files the world-gen mods wrote, under <out>/configs/.
 set -euo pipefail
@@ -10,6 +10,7 @@ set -euo pipefail
 SERVER="$(cd "$1" && pwd)"
 OUT="$(mkdir -p "$2" && cd "$2" && pwd)"
 SEED="${3:-kingdom-core-ci}"
+CENTER="${4:-}"   # x,z of the map center (blank = town or spawn)
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VARIANTS="$HERE/variants.json"
 
@@ -22,7 +23,7 @@ set_prop view-distance 4
 
 run_server() { # label
   rm -rf world
-  java -Xms2G -Xmx4G -Djava.awt.headless=true -Dkingdom_core.biomemap="$OUT/$1" \
+  java -Xms2G -Xmx4G -Djava.awt.headless=true -Dkingdom_core.biomemap="$OUT/$1" -Dkingdom_core.biomemap.center="$CENTER" \
     @libraries/net/neoforged/neoforge/21.1.268/unix_args.txt nogui > "$OUT/$1.log" 2>&1 < /dev/null || true
   grep "KINGDOM_CORE_BIOMEMAP" "$OUT/$1.log" || true
   grep -q "KINGDOM_CORE_BIOMEMAP: PASS" "$OUT/$1.log" || { tail -80 "$OUT/$1.log"; echo "::error::Biome map failed for $1"; exit 1; }

@@ -1,17 +1,32 @@
 {
-  "_comment": "World-gen settings the biome map job compares on the same seed. 'tectonic' is deep-merged into config/tectonic.json. 'default' is what the server runs with now. The setting named in 'live' must match server/xelabrain/config/.",
+  "_comment": "World-gen settings the biome map job compares on the same seed ('seed', blank = kingdom-core-ci). 'tectonic' is deep-merged into config/tectonic.json. 'default' is the mods' own defaults. 'live' names the setting server/xelabrain/config/ should match. 'seed' and 'center' are the live xelabrain world and its town.",
   "live": "default",
+  "seed": "-3474306486590721355",
+  "center": "-1232,-1136",
   "variants": {
     "default": {},
+    "humidity_x2": {
+      "tectonic": {
+        "biomes": {
+          "vegetation_scale": 0.125
+        }
+      }
+    },
+    "temp_x1.5_humidity_x2": {
+      "tectonic": {
+        "biomes": {
+          "temperature_scale": 0.17,
+          "vegetation_scale": 0.125
+        }
+      }
+    },
     "biomes_x2": {
-      "tectonic": {"biomes": {"temperature_scale": 0.125, "vegetation_scale": 0.125}}
-    },
-    "biomes_x3": {
-      "tectonic": {"biomes": {"temperature_scale": 0.083, "vegetation_scale": 0.083}}
-    },
-    "biomes_x2_ridge": {
-      "tectonic": {"biomes": {"temperature_scale": 0.125, "vegetation_scale": 0.125},
-                   "continents": {"ridge_scale": 0.15, "erosion_scale": 0.18}}
+      "tectonic": {
+        "biomes": {
+          "temperature_scale": 0.125,
+          "vegetation_scale": 0.125
+        }
+      }
     }
   }
 }
