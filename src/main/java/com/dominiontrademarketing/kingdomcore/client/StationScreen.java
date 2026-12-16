@@ -24,7 +24,7 @@ import net.minecraft.world.item.ItemStack;
  * Enchanter's Altars also get a Socket tab to put a rune into the gear in your main hand.
  * The server checks everything and sends a fresh screen after each craft.
  */
-public class StationScreen extends Screen {
+public class StationScreen extends Screen implements LayoutCheck {
     private static final int ROW_H = 26;
     private static final String SOCKET = "§dSocket";
 
@@ -236,5 +236,10 @@ public class StationScreen extends Screen {
     @Override
     public boolean isPauseScreen() {
         return false;
+    }
+
+    @Override
+    public int[] layoutPanel() {
+        return new int[] {left, top, panelW, panelH};
     }
 }

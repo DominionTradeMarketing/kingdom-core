@@ -20,7 +20,7 @@ import net.minecraft.util.FormattedCharSequence;
  * Client only: the quest log (J). Left: every quest, grouped by active, available, waiting and done.
  * Right: the picked quest's story, objectives and reward, with Track and Drop buttons for active quests.
  */
-public class QuestLogScreen extends Screen {
+public class QuestLogScreen extends Screen implements LayoutCheck {
     private static final int ROW = 12;
     private static final String[][] GROUPS = {
             {"active", "Active"}, {"available", "Available"}, {"cooldown", "Coming back soon"}, {"locked", "Locked"}, {"done", "Done"}};
@@ -233,5 +233,10 @@ public class QuestLogScreen extends Screen {
     @Override
     public boolean isPauseScreen() {
         return false;
+    }
+
+    @Override
+    public int[] layoutPanel() {
+        return new int[] {left, top, panelW, panelH};
     }
 }

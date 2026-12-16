@@ -30,7 +30,6 @@ import com.google.gson.JsonObject;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * Keeps each player's HUD and screens up to date. Twice a second it builds the player's state as JSON
@@ -59,7 +58,7 @@ public final class ClientSync {
         String json = state(player).toString();
         if (!force && json.equals(LAST_SENT.get(player.getUUID()))) return;
         LAST_SENT.put(player.getUUID(), json);
-        PacketDistributor.sendToPlayer(player, new KingdomPayloads.Sync(json));
+        KingdomPayloads.send(player, new KingdomPayloads.Sync(json));
     }
 
     /** The HUD sync JSON for a player, as sent to their client (the boot check measures it). */
@@ -79,12 +78,12 @@ public final class ClientSync {
         sync(player, true);
         JsonObject o = new JsonObject();
         o.addProperty("master", atMaster && NpcManager.isNear(player, NpcManager.Role.CLASS_MASTER));
-        PacketDistributor.sendToPlayer(player, new KingdomPayloads.OpenScreen("skills", o.toString()));
+        KingdomPayloads.send(player, new KingdomPayloads.OpenScreen("skills", o.toString()));
     }
 
     public static void openDialog(ServerPlayer player, Dialog dialog) {
         sync(player, true);
-        PacketDistributor.sendToPlayer(player, new KingdomPayloads.OpenScreen("dialog", dialog.json.toString()));
+        KingdomPayloads.send(player, new KingdomPayloads.OpenScreen("dialog", dialog.json.toString()));
     }
 
     public static void openGuide(ServerPlayer player) {
@@ -98,7 +97,7 @@ public final class ClientSync {
         d.line("§65. Beat the bosses.§r Walk into a boss gate to start a fight, alone or with friends.");
         d.line("");
         d.line("The box on the right always shows your §enext step§r, with an arrow pointing the way.");
-        d.line("Press §eK§r for skills, §eJ§r for your quest log, §eM§r for the map and §eH§r for this guide.");
+        d.line("Press §eK§r for skills, §eJ§r for your quest log, §eN§r for the bestiary, §eO§r for your party, §eM§r for the map and §eH§r for this guide.");
         d.close("Let's go");
         openDialog(player, d);
     }
