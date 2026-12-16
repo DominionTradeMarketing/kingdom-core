@@ -152,6 +152,11 @@ public class ShopScreen extends Screen implements LayoutCheck {
         }
     }
 
+    /** Middle of the first item on the shelf, where a player would click to buy it (used by the CI play test). */
+    double[] firstItemCenter() {
+        return new double[] {gridX + (CELL_W - 4) / 2.0, gridY + (CELL_H - 4) / 2.0};
+    }
+
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (super.mouseClicked(mouseX, mouseY, button)) return true;

@@ -141,6 +141,7 @@ public class KingdomCore {
         if (SmokeTest.isEnabled()) {
             bus.register(SmokeTest.class);
         }
+        PlaytestServer.register(bus);
     }
 
     private static void onServerTick(ServerTickEvent.Post event) {

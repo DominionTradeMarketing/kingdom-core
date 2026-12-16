@@ -28,7 +28,7 @@ public final class LayoutTest {
     public static final String PREFIX = "KINGDOM_CORE_LAYOUT_TEST: ";
 
     /** GUI sizes (window size / GUI scale) to check. 427x240 is the smallest Minecraft allows. */
-    private static final int[][] SIZES = {
+    static final int[][] SIZES = {
             {960, 540}, // 1920x1080, scale 2
             {640, 360}, // 1920x1080, scale 3
             {480, 270}, // 1920x1080, Auto (4)
@@ -111,7 +111,7 @@ public final class LayoutTest {
         return !kinds.isEmpty() && problems.isEmpty();
     }
 
-    private static void check(Screen screen, String label, int w, int h, List<String> problems) {
+    static void check(Screen screen, String label, int w, int h, List<String> problems) {
         String at = label + " @" + w + "x" + h + ": ";
         int[] panel = screen instanceof LayoutCheck lc ? lc.layoutPanel() : new int[] {0, 0, w, h};
         int px = panel[0], py = panel[1], pw = panel[2], ph = panel[3];

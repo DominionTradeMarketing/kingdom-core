@@ -48,6 +48,7 @@ public final class KingdomClient {
         TownClient.init(modBus);
         KingdomPreview.init(modBus);
         LayoutTest.register();
+        PlaytestClient.register();
         NeoForge.EVENT_BUS.addListener(KingdomClient::onClientTick);
         NeoForge.EVENT_BUS.addListener(KingdomClient::onLoggingOut);
     }

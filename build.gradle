@@ -109,6 +109,17 @@ neoForge {
             programArguments.addAll '--width', '1920', '--height', '1080'
         }
 
+        // CI agent play test, client half: joins the real server the workflow started on localhost (run-playtest-server,
+        // made with server/xelabrain/setup.sh), waits for it to write where the town and gates are, then plays the beta
+        // checklist and quits. Client-only mods (Sodium, Xaero's) go in run-playtest/mods. ./gradlew runPlaytestClient
+        playtestClient {
+            client()
+            gameDirectory = project.file('run-playtest')
+            systemProperty 'kingdom_core.playtestClient', project.file('run-playtest-server/playtest-world.json').absolutePath
+            programArguments.addAll '--width', '1920', '--height', '1080',
+                    '--quickPlayMultiplayer', 'localhost:25565'
+        }
+
         // This run config launches GameTestServer and runs all registered gametests, then exits.
         // By default, the server will crash when no gametests are provided.
         // The gametest system is also enabled by default for other run configs under the /test command.
