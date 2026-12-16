@@ -395,10 +395,11 @@ public final class PlaytestClient {
         int x1 = w[0] - 12, x2 = w[0] + 12, z1 = w[2] - depth, z2 = w[2] - 3;
         cmd(s, "forceload add " + x1 + " " + z1 + " " + x2 + " " + z2);
         waitTicks(s, 60);
-        fillYard(s, x1, x2, w[1], z1, z2, 1);
+        // the wild spot's y is the first air block above the ground, so the floor goes one below it
+        fillYard(s, x1, x2, w[1] - 1, z1, z2, 1);
         for (int i = 0; i < ids.size(); i++) {
             int col = i % 7, row = i / 7;
-            cmd(s, "summon " + ids.get(i) + " ~" + (col * 3 - 9) + " ~ ~-" + (8 + row * 5)
+            cmd(s, "summon " + ids.get(i) + " " + (w[0] + col * 3 - 9) + " " + w[1] + " " + (w[2] - 8 - row * 5)
                     + " {NoAI:1b,PersistenceRequired:1b,Tags:[\"pt_enemy\"],Rotation:[0f,0f]}");
         }
         waitTicks(s, 60);
@@ -418,6 +419,8 @@ public final class PlaytestClient {
             return missing.isEmpty() ? null : "these enemies never showed up: " + missing + " (chat: " + chatSince() + ")";
         });
         cmd(s, "kill @e[tag=pt_enemy]");
+        // slimes split when they die, and the small ones aren't tagged; clear everything but players around the yard
+        cmd(s, "kill @e[type=!minecraft:player,distance=..64]");
         cmd(s, "time set noon");
         cmd(s, "forceload remove " + x1 + " " + z1 + " " + x2 + " " + z2);
     }
@@ -492,9 +495,9 @@ public final class PlaytestClient {
             Minecraft mc = Minecraft.getInstance();
             // stand on the ground a few blocks away and look at the Heart; hovering in the air made the player fall
             // during the wait, which swung the look (and the blueprint) off the Heart's cell
-            var p = mc.player.blockPosition();
-            int gy = mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, p.getX(), p.getZ() + 5);
-            tp(x, p.getX() + 0.5, gy, p.getZ() + 5.5, p.getX() + 0.5, p.getY() - 0.5, p.getZ() + 0.5);
+            // the Heart was planted where the player stood: the wild spot (the player may have been pushed since)
+            int gy = mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, w[0], w[2] + 5);
+            tp(x, w[0] + 0.5, gy, w[2] + 5.5, w[0] + 0.5, w[1] - 0.5, w[2] + 0.5);
         });
         waitTicks(s, 40);
         shot(s, "keep-blueprint-preview");
