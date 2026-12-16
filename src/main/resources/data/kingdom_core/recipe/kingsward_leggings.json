@@ -1,0 +1,16 @@
+{
+  "type": "kingdom_core:gear_upgrade",
+  "template": {
+    "item": "kingdom_core:moonfang"
+  },
+  "base": {
+    "item": "kingdom_core:trollhewn_leggings"
+  },
+  "addition": {
+    "item": "kingdom_core:hydrafire_bronze"
+  },
+  "result": {
+    "id": "kingdom_core:kingsward_leggings",
+    "count": 1
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "_comment": "Draft numbers. Item stats are read when the game starts; set_bonus.amount also reloads with /reload. damage and speed are what the tooltip shows.",
+  "name": "Starfall",
+  "class": "archer",
+  "tier": 3,
+  "armor": {
+    "helmet": 3,
+    "chestplate": 6,
+    "leggings": 5,
+    "boots": 3,
+    "toughness": 1,
+    "durability": 35,
+    "enchantability": 15,
+    "sound": "leather",
+    "repair": "kingdom_core:warden_bark"
+  },
+  "weapon": {
+    "id": "starfall_warbow",
+    "type": "bow",
+    "durability": 1600,
+    "arrow_bonus": 0.3
+  },
+  "set_bonus": {
+    "type": "arrow_slow",
+    "amount": 0.2,
+    "text": "20% chance for arrows to slow the target for 2s"
+  }
+}
