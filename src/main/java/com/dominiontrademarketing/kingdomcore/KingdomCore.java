@@ -51,6 +51,7 @@ public class KingdomCore {
         bus.addListener(KingdomCommand::register);
         bus.addListener(NpcManager::onInteract);
         bus.addListener(NpcManager::onLightning);
+        bus.addListener(NpcManager::onEntityJoin);
         bus.addListener(QuestManager::onLivingDeath);
         // Lowest priority so the inventory is only kept if nothing else cancelled the death (like a totem).
         bus.addListener(EventPriority.LOWEST, DungeonManager::onLivingDeath);
@@ -70,6 +71,7 @@ public class KingdomCore {
     }
 
     private static void onServerTick(ServerTickEvent.Post event) {
+        NpcManager.tick(event.getServer());
         WarriorAbilities.tick(event.getServer());
         DungeonManager.tick(event.getServer());
         CompanionManager.tick(event.getServer());

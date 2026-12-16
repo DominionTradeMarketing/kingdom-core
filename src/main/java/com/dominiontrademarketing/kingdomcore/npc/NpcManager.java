@@ -1,47 +1,64 @@
 package com.dominiontrademarketing.kingdomcore.npc;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 import javax.annotation.Nullable;
 
 import com.dominiontrademarketing.kingdomcore.quest.QuestManager;
+import com.dominiontrademarketing.kingdomcore.registry.ModEntities;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.npc.Villager;
-import net.minecraft.world.entity.npc.VillagerProfession;
-import net.minecraft.world.entity.npc.VillagerType;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.DyedItemColor;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityStruckByLightningEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 /**
- * Town NPCs. To stay lean, an NPC is a vanilla villager that stands still, can't be hurt, and is tagged
- * with a role. Right-clicking it opens a chat dialogue instead of the trade screen.
- * Step 2 has one NPC: the Tavern Keeper (companion quests and your active companion).
+ * Town NPCs: a still, unkillable figure with a player-style look and an outfit for its job.
+ * Right-clicking it opens a chat dialogue. NPCs placed as villagers before this change are
+ * swapped for the new look automatically when their chunk loads.
  */
 public final class NpcManager {
     public static final String ROLE_TAG = "kingdom_core_npc";
 
     public enum Role {
-        TAVERN("Tavern Keeper", VillagerProfession.CLERIC);
+        TAVERN("Tavern Keeper", "Companions and their quests",
+                "minecraft:textures/entity/player/wide/makena.png", 0x6B4226, Items.HONEY_BOTTLE, Items.LEATHER_BOOTS);
 
         private final String title;
-        private final VillagerProfession look;
+        private final String job;
+        private final String skin;
+        private final int apronColor;
+        private final Item hand;
+        private final Item feet;
 
-        Role(String title, VillagerProfession look) {
+        Role(String title, String job, String skin, int apronColor, Item hand, Item feet) {
             this.title = title;
-            this.look = look;
+            this.job = job;
+            this.skin = skin;
+            this.apronColor = apronColor;
+            this.hand = hand;
+            this.feet = feet;
         }
 
         public String id() { return name().toLowerCase(Locale.ROOT); }
         public String title() { return title; }
+        public String job() { return job; }
 
         @Nullable
         public static Role byId(String id) {
@@ -52,6 +69,9 @@ public final class NpcManager {
 
     /** How close a player must be to an NPC for its chat buttons to work. */
     public static final double TALK_RANGE = 6.0;
+
+    /** Old villager NPCs waiting to be swapped for the new look (can't add entities during the join event). */
+    private static final List<Villager> TO_UPGRADE = new ArrayList<>();
 
     private NpcManager() {}
 
@@ -65,21 +85,25 @@ public final class NpcManager {
         return roleOf(entity) != null;
     }
 
-    public static Villager spawn(ServerLevel level, double x, double y, double z, float yaw, Role role) {
-        Villager v = new Villager(EntityType.VILLAGER, level, VillagerType.PLAINS);
-        v.moveTo(x, y, z, yaw, 0);
-        v.setYHeadRot(yaw);
-        v.setYBodyRot(yaw);
-        v.setVillagerData(v.getVillagerData().setProfession(role.look).setLevel(5));
-        v.setCustomName(Component.literal(role.title()).withStyle(ChatFormatting.GOLD));
-        v.setCustomNameVisible(true);
-        v.setNoAi(true);
-        v.setInvulnerable(true);
-        v.setPersistenceRequired();
-        v.setSilent(true);
-        v.getPersistentData().putString(ROLE_TAG, role.id());
-        level.addFreshEntity(v);
-        return v;
+    public static NpcEntity spawn(ServerLevel level, double x, double y, double z, float yaw, Role role) {
+        NpcEntity npc = ModEntities.NPC.get().create(level);
+        npc.moveTo(x, y, z, yaw, 0);
+        npc.setYHeadRot(yaw);
+        npc.setYBodyRot(yaw);
+        npc.setSkin(role.skin);
+        npc.setCustomName(Component.literal(role.title()).withStyle(ChatFormatting.GOLD));
+        npc.setCustomNameVisible(true);
+        npc.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(role.hand));
+        ItemStack apron = new ItemStack(Items.LEATHER_CHESTPLATE);
+        apron.set(DataComponents.DYED_COLOR, new DyedItemColor(role.apronColor, false));
+        npc.setItemSlot(EquipmentSlot.CHEST, apron);
+        npc.setItemSlot(EquipmentSlot.FEET, new ItemStack(role.feet));
+        for (EquipmentSlot slot : EquipmentSlot.values()) npc.setDropChance(slot, 0f);
+        npc.setInvulnerable(true);
+        npc.setSilent(true);
+        npc.getPersistentData().putString(ROLE_TAG, role.id());
+        level.addFreshEntity(npc);
+        return npc;
     }
 
     /** Removes the nearest NPC within 5 blocks. */
@@ -111,8 +135,27 @@ public final class NpcManager {
         }
     }
 
-    /** Stops lightning turning an NPC into a witch. */
+    /** Stops lightning harming NPCs. */
     public static void onLightning(EntityStruckByLightningEvent event) {
         if (isNpc(event.getEntity())) event.setCanceled(true);
+    }
+
+    /** Queues villager NPCs from before the new look, to be replaced next tick. */
+    public static void onEntityJoin(EntityJoinLevelEvent event) {
+        if (!event.getLevel().isClientSide() && event.getEntity() instanceof Villager v && isNpc(v)) {
+            TO_UPGRADE.add(v);
+        }
+    }
+
+    public static void tick(MinecraftServer server) {
+        if (TO_UPGRADE.isEmpty()) return;
+        for (Villager v : List.copyOf(TO_UPGRADE)) {
+            Role role = roleOf(v);
+            if (role != null && !v.isRemoved() && v.level() instanceof ServerLevel level) {
+                spawn(level, v.getX(), v.getY(), v.getZ(), v.getYRot(), role);
+                v.discard();
+            }
+        }
+        TO_UPGRADE.clear();
     }
 }
