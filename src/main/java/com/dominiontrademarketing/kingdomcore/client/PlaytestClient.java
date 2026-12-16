@@ -494,10 +494,20 @@ public final class PlaytestClient {
         later(s, x -> {
             Minecraft mc = Minecraft.getInstance();
             // stand on the Heart and look straight down at it: the aim can't slip into a neighbouring cell
+            // clear powder snow and plants above it first: in a snowy spot the player sank and slid off the Heart
+            cmd(x, "fill " + (w[0] - 2) + " " + (w[1] + 1) + " " + (w[2] - 2) + " " + (w[0] + 2) + " " + (w[1] + 4) + " " + (w[2] + 2) + " minecraft:air");
             tp(x, w[0] + 0.5, w[1] + 1, w[2] + 0.5, w[0] + 0.5, w[1] - 5, w[2] + 0.5);
             x.add((m, t) -> {
+                double dx = m.player.getX() - (w[0] + 0.5), dz = m.player.getZ() - (w[2] + 0.5);
+                if (dx * dx + dz * dz > 0.1 && t % 10 == 0) {
+                    m.player.connection.sendCommand(String.format(Locale.ROOT, "tp @s %.1f %d %.1f", w[0] + 0.5, w[1] + 1, w[2] + 0.5));
+                }
                 m.player.setXRot(90f);
-                return t >= 20;
+                if (t >= 200) {
+                    problem("could not stay on the Kingdom Heart (at " + m.player.blockPosition().toShortString() + ")");
+                    return true;
+                }
+                return t >= 20 && dx * dx + dz * dz <= 0.1;
             });
         });
         shot(s, "keep-blueprint-preview");
