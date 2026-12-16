@@ -46,6 +46,7 @@ public final class SmokeTest {
         check(failures, "kingdom_core loaded", ModList.get().isLoaded(KingdomCore.MODID));
         check(failures, "twilightforest loaded", ModList.get().isLoaded("twilightforest"));
         check(failures, "regions_unexplored loaded", ModList.get().isLoaded("regions_unexplored"));
+        check(failures, "tectonic loaded", ModList.get().isLoaded("tectonic"));
         check(failures, "regions_unexplored biomes in overworld", server.overworld().getChunkSource().getGenerator()
                 .getBiomeSource().possibleBiomes().stream()
                 .anyMatch(b -> b.unwrapKey().map(k -> k.location().getNamespace().equals("regions_unexplored")).orElse(false)));
@@ -88,6 +89,21 @@ public final class SmokeTest {
         }
         KingdomCore.LOGGER.info("{}town: {}", RESULT_PREFIX, town);
         check(failures, "town tiles load and place", town.startsWith("OK"));
+        var townMeta = com.dominiontrademarketing.kingdomcore.town.TownBuilder.loadMeta(server);
+        java.util.List<String> badMobs = townMeta == null ? java.util.List.of("no town.json") : townMeta.mobs().stream()
+                .map(com.dominiontrademarketing.kingdomcore.town.TownBuilder.MobSpot::type)
+                .filter(t -> net.minecraft.world.entity.EntityType.byString(t).isEmpty()).distinct().toList();
+        KingdomCore.LOGGER.info("{}town mobs={} unknown types={}", RESULT_PREFIX, townMeta == null ? 0 : townMeta.mobs().size(), badMobs);
+        check(failures, "town townsfolk and animals", townMeta != null && townMeta.mobs().size() > 40 && badMobs.isEmpty());
+        String full;
+        try {
+            full = com.dominiontrademarketing.kingdomcore.town.TownCheck.run(server, new net.minecraft.core.BlockPos(-300_000, 230, -300_000));
+        } catch (RuntimeException e) {
+            KingdomCore.LOGGER.error("Town check threw", e);
+            full = "FAIL " + e;
+        }
+        KingdomCore.LOGGER.info("{}town check: {}", RESULT_PREFIX, full);
+        check(failures, "every town block placed and supported", full.startsWith("OK"));
 
         boolean pass = failures.isEmpty();
         if (!pass) KingdomCore.LOGGER.error("{}failed checks: {}", RESULT_PREFIX, failures);

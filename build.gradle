@@ -152,6 +152,8 @@ dependencies {
     // so the boot check proves it loads next to our mod and Twilight Forest.
     localRuntime "maven.modrinth:regions-unexplored:${regions_unexplored_version}"
     localRuntime "maven.modrinth:lithostitched:${lithostitched_version}"
+    // Tectonic: terrain shape (mountains, valleys, rivers). Server side only.
+    localRuntime "maven.modrinth:tectonic:${tectonic_version}"
 
     // Unit tests for the game rules (no Minecraft needed).
     testImplementation platform('org.junit:junit-bom:5.10.2')

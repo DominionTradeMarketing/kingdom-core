@@ -30,8 +30,9 @@ The server and every player need the same mods.
    - `kingdom_core-<version>.jar` from the Actions artifact
    - `twilightforest-1.21.1-4.8.3344-universal.jar` (CurseForge or Modrinth)
    - `regions-unexplored-0.6-neoforge-21.1.jar` and `lithostitched-1.8.1-neoforge-21.1.jar` (Modrinth): fantasy world generation
+   - `tectonic-3.0.12-neoforge-1.21.1.jar` (Modrinth, server only): terrain shape
 3. Start the server once, accept the EULA in `eula.txt`, start again.
-4. Players install NeoForge 21.1.268 client with the same four jars.
+4. Players install NeoForge 21.1.268 client with the same jars, except Tectonic (server only).
 
 ## Home server (xelabrain)
 

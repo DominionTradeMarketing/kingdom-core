@@ -13,6 +13,7 @@ NEOFORGE_VERSION="21.1.268"
 TF_VERSION="4.8.3344"
 RU_VERSION="0.6-neoforge-21.1"
 LITHO_VERSION="1.8.1-neoforge-21.1"
+TECTONIC_VERSION="bI5cwLwn"   # Tectonic 3.0.12 (Modrinth version id)
 REPO="DominionTradeMarketing/kingdom-core"
 SERVER_DIR="${1:-$HOME/kingdom-core-server}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -65,6 +66,7 @@ get_modrinth() { # slug version
 }
 get_modrinth regions-unexplored "$RU_VERSION"
 get_modrinth lithostitched "$LITHO_VERSION"
+get_modrinth tectonic "$TECTONIC_VERSION"
 
 # 3. Kingdom Core jar: latest green build of main, via the GitHub CLI if it is signed in
 if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
@@ -96,6 +98,32 @@ difficulty=normal
 white-list=true
 enforce-whitelist=true
 PROPS
+fi
+
+# 5. Texture pack: the server offers Excalibur (Modrinth "excal") to everyone who joins.
+#    Looks up the newest file for 1.21.1 and writes its link + checksum into server.properties.
+set_prop() { # key value
+  if grep -q "^$1=" server.properties; then
+    sed -i "s|^$1=.*|$1=$2|" server.properties
+  else
+    echo "$1=$2" >> server.properties
+  fi
+}
+PACK="$(curl -fsS 'https://api.modrinth.com/v2/project/excal/version?game_versions=%5B%221.21.1%22%5D' | python3 -c '
+import json, sys
+v = json.load(sys.stdin)
+f = next(x for x in v[0]["files"] if x.get("primary")) if any(x.get("primary") for x in v[0]["files"]) else v[0]["files"][0]
+print(v[0]["version_number"], f["url"], f["hashes"]["sha1"])
+' 2>/dev/null || true)"
+if [ -n "$PACK" ]; then
+  read -r PACK_VER PACK_URL PACK_SHA1 <<<"$PACK"
+  log "Texture pack: Excalibur $PACK_VER"
+  set_prop resource-pack "$PACK_URL"
+  set_prop resource-pack-sha1 "$PACK_SHA1"
+  set_prop require-resource-pack false
+  set_prop resource-pack-prompt '{"text":"Kingdom Core look: Excalibur texture pack (recommended)","color":"gold"}'
+else
+  log "NOTE: couldn't look up the Excalibur texture pack; server.properties left as is."
 fi
 
 log "Done. Mods installed:"
