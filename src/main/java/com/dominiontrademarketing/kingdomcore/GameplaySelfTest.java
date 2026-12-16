@@ -91,6 +91,7 @@ public final class GameplaySelfTest {
         out.add(part("coins", () -> coins(hero)));
         out.add(part("shops", () -> shops(level, hero, center)));
         out.add(part("quests and bounties", () -> quests(level, hero, center)));
+        out.add(part("town services: repair, cleanse, royal bounty", () -> townServices(level, hero, center)));
         out.add(part("party", () -> party(hero, friend)));
         out.add(part("companions", () -> companions(level, hero, center)));
         out.add(part("bestiary", () -> bestiary(hero)));
@@ -482,6 +483,76 @@ public final class GameplaySelfTest {
         // slimes split: clear the little ones
         level.getEntities((Entity) null, new AABB(center).inflate(8), x -> x.getType() == type).forEach(Entity::discard);
         return dead;
+    }
+
+    // ------------------------------------------------------------ town services
+
+    private static String townServices(ServerLevel level, FakePlayer hero, BlockPos center) {
+        List<String> bad = new ArrayList<>();
+        PlayerRecord r = KingdomData.get(level.getServer()).player(hero.getUUID());
+        home(hero, center);
+
+        // Blacksmith: a half-broken sword comes back whole for coins
+        NpcEntity smith = npc(level, center, NpcManager.Role.BLACKSMITH);
+        try {
+            ItemStack sword = new ItemStack(Items.IRON_SWORD);
+            sword.setDamageValue(sword.getMaxDamage() / 2);
+            hero.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, sword);
+            r.coins = 100_000;
+            com.dominiontrademarketing.kingdomcore.npc.TownNpcs.repair(hero, false);
+            if (hero.getMainHandItem().getDamageValue() != 0) bad.add("sword not repaired");
+            if (r.coins >= 100_000) bad.add("repair was free");
+            long coins = r.coins;
+            com.dominiontrademarketing.kingdomcore.npc.TownNpcs.repair(hero, false);
+            if (r.coins != coins) bad.add("charged to repair a whole sword");
+            hero.getMainHandItem().setDamageValue(100);
+            r.coins = 0;
+            com.dominiontrademarketing.kingdomcore.npc.TownNpcs.repair(hero, false);
+            if (hero.getMainHandItem().getDamageValue() == 0) bad.add("repaired with no coins");
+        } finally {
+            smith.discard();
+            hero.getInventory().clearContent();
+        }
+
+        // Alchemist: poison and slowness removed for coins, good effects kept
+        NpcEntity alchemist = npc(level, center, NpcManager.Role.ALCHEMIST);
+        try {
+            hero.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.POISON, 600));
+            hero.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN, 600));
+            hero.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.REGENERATION, 600));
+            r.coins = 100_000;
+            com.dominiontrademarketing.kingdomcore.npc.TownNpcs.cleanse(hero);
+            if (hero.hasEffect(net.minecraft.world.effect.MobEffects.POISON) || hero.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN)) bad.add("not cleansed");
+            if (!hero.hasEffect(net.minecraft.world.effect.MobEffects.REGENERATION)) bad.add("cleanse took a good effect");
+            if (r.coins != 100_000 - Definitions.town().cleanseCost()) bad.add("cleanse cost " + (100_000 - r.coins));
+        } finally {
+            alchemist.discard();
+            hero.removeAllEffects();
+        }
+
+        // King: one royal bounty per beaten boss, paid once
+        NpcEntity king = npc(level, center, NpcManager.Role.KING);
+        int claimed = 0;
+        try {
+            r.bossClears.clear();
+            for (var e : Definitions.bestiary().values()) {
+                if (e.kingBounty() <= 0) continue;
+                r.coins = 0;
+                com.dominiontrademarketing.kingdomcore.npc.TownNpcs.claimBounty(hero, e.id());
+                if (r.coins != 0) bad.add(e.id() + " bounty paid before the boss was beaten");
+                r.bossClears.add(e.dungeon());
+                com.dominiontrademarketing.kingdomcore.npc.TownNpcs.claimBounty(hero, e.id());
+                if (r.coins != e.kingBounty()) bad.add(e.id() + " bounty paid " + r.coins + " expected " + e.kingBounty());
+                com.dominiontrademarketing.kingdomcore.npc.TownNpcs.claimBounty(hero, e.id());
+                if (r.coins != e.kingBounty()) bad.add(e.id() + " bounty paid twice");
+                claimed++;
+            }
+        } finally {
+            king.discard();
+            r.bossClears.clear();
+            r.coins = 0;
+        }
+        return verdict(bad, "royalBounties=" + claimed);
     }
 
     // ------------------------------------------------------------ party
