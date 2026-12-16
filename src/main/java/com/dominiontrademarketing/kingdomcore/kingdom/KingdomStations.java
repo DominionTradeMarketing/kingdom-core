@@ -150,6 +150,12 @@ public final class KingdomStations {
             player.sendSystemMessage(Chat.error("You're not in a clan."));
             return;
         }
+        Clan.PlacedModule yard = clan.module(uid);
+        if (yard != null && (yard.module.equals("barracks") || yard.module.equals("training_grounds"))) {
+            if (ClanNpcs.trainingYard(player, clan) == null) player.sendSystemMessage(Chat.error("Walk over to the building to train companions."));
+            else ClanNpcs.openTraining(player);
+            return;
+        }
         StringBuilder problem = new StringBuilder();
         Clan.PlacedModule m = station(player, clan, uid, problem);
         if (m == null) {
@@ -241,7 +247,8 @@ public final class KingdomStations {
         long coins = r.coins() * times;
         if (coins > 0 && !Coins.spend(player, coins)) return Chat.error("You need " + coins + " coins.");
         Kingdoms.takeFromInventory(player, KingdomCosts.take(need, clan.stock));
-        int made = r.count() * times;
+        // the Alchemist brews one extra of everything at the Apothecary
+        int made = r.count() * times + (m.module.equals("apothecary") && ClanNpcs.hasWorking(clan, "alchemist") ? times : 0);
         give(player, r.output(), r.potion(), made);
         KingdomData.get(player.server).setDirty();
         player.serverLevel().playSound(null, player.blockPosition(), m.module.equals("forge") ? SoundEvents.ANVIL_USE

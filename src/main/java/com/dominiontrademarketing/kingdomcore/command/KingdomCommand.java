@@ -9,6 +9,7 @@ import com.dominiontrademarketing.kingdomcore.data.PlayerRecord;
 import com.dominiontrademarketing.kingdomcore.dungeon.BossGates;
 import com.dominiontrademarketing.kingdomcore.dungeon.DungeonManager;
 import com.dominiontrademarketing.kingdomcore.kingdom.Blueprints;
+import com.dominiontrademarketing.kingdomcore.kingdom.ClanNpcs;
 import com.dominiontrademarketing.kingdomcore.kingdom.KingdomBook;
 import com.dominiontrademarketing.kingdomcore.kingdom.KingdomStations;
 import com.dominiontrademarketing.kingdomcore.kingdom.Kingdoms;
@@ -71,6 +72,8 @@ public final class KingdomCommand {
             (c, b) -> SharedSuggestionProvider.suggest(java.util.List.of("build", "buildings", "treasury", "kingdom"), b);
     private static final SuggestionProvider<CommandSourceStack> COMPANIONS =
             (c, b) -> SharedSuggestionProvider.suggest(Definitions.companions().keySet(), b);
+    private static final SuggestionProvider<CommandSourceStack> CLAN_NPCS =
+            (c, b) -> SharedSuggestionProvider.suggest(Definitions.clanNpcs().roles().keySet(), b);
 
     private KingdomCommand() {}
 
@@ -163,7 +166,28 @@ public final class KingdomCommand {
                 .then(stockCommand())
                 .then(Commands.literal("theme").then(Commands.argument("theme", StringArgumentType.word()).suggests(THEMES)
                         .executes(c -> reply(c, p -> Kingdoms.unlockTheme(p, StringArgumentType.getString(c, "theme"))))))
-                .then(Commands.literal("tierup").executes(c -> reply(c, Kingdoms::tierUp)));
+                .then(Commands.literal("tierup").executes(c -> reply(c, Kingdoms::tierUp)))
+                .then(npcCommand())
+                .then(Commands.literal("expedition").then(Commands.argument("boss", StringArgumentType.word()).suggests(DUNGEONS)
+                        .executes(c -> reply(c, p -> ClanNpcs.expedition(p, StringArgumentType.getString(c, "boss"))))))
+                .then(Commands.literal("train")
+                        .executes(c -> reply(c, p -> { ClanNpcs.openTraining(p); return Component.empty(); }))
+                        .then(Commands.argument("companion", StringArgumentType.word()).suggests(COMPANIONS)
+                                .executes(c -> reply(c, p -> ClanNpcs.train(p, StringArgumentType.getString(c, "companion"))))));
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> npcCommand() {
+        return Commands.literal("npc")
+                .executes(c -> reply(c, ClanNpcs::list))
+                .then(Commands.literal("hire").then(Commands.argument("role", StringArgumentType.word()).suggests(CLAN_NPCS)
+                        .executes(c -> reply(c, p -> ClanNpcs.hire(p, StringArgumentType.getString(c, "role"))))))
+                .then(Commands.literal("fire").then(Commands.argument("role", StringArgumentType.word()).suggests(CLAN_NPCS)
+                        .executes(c -> reply(c, p -> ClanNpcs.fire(p, StringArgumentType.getString(c, "role"))))))
+                .then(Commands.literal("repair").executes(c -> reply(c, ClanNpcs::repair)))
+                .then(Commands.literal("sell").executes(c -> reply(c, ClanNpcs::sell)))
+                .then(Commands.literal("bless").executes(c -> reply(c, ClanNpcs::bless)))
+                .then(Commands.literal("travel").then(Commands.argument("where", StringArgumentType.word())
+                        .executes(c -> reply(c, p -> ClanNpcs.travel(p, StringArgumentType.getString(c, "where"))))));
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> blueprintCommand() {
