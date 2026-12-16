@@ -62,8 +62,9 @@
       "name": "Wild Hunt",
       "wave": {
         "kingdom_core:raid_trooper": 2,
-        "kingdom_core:greenwood_warden": 1,
-        "kingdom_core:werewolf": 1
+        "kingdom_core:moss_wolf": 1,
+        "kingdom_core:thorn_boar": 1,
+        "kingdom_core:greenwood_warden": 1
       },
       "captain": "kingdom_core:raid_captain",
       "loot": {
