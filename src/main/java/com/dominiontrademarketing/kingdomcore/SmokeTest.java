@@ -56,6 +56,8 @@ public final class SmokeTest {
         check(failures, "cleric quest file", Definitions.quests().containsKey("cleric"));
         check(failures, "bounties for the Bounty Master", Definitions.quests().values().stream().filter(q -> q.repeatable() && q.giver().equals("quest_board")).count() >= 5);
         check(failures, "cleric companion file", Definitions.companions().containsKey("cleric"));
+        check(failures, "discord config template", java.nio.file.Files.exists(
+                net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get().resolve("kingdom_core-discord.json")));
         check(failures, "5 classes", Definitions.classes().size() == 5);
         List<String> missing = new ArrayList<>();
         for (var cls : Definitions.classes().values()) {

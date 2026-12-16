@@ -6,6 +6,7 @@ import com.dominiontrademarketing.kingdomcore.client.KingdomClient;
 import com.dominiontrademarketing.kingdomcore.command.KingdomCommand;
 import com.dominiontrademarketing.kingdomcore.companion.CompanionManager;
 import com.dominiontrademarketing.kingdomcore.data.Definitions;
+import com.dominiontrademarketing.kingdomcore.discord.DiscordBridge;
 import com.dominiontrademarketing.kingdomcore.dungeon.DungeonManager;
 import com.dominiontrademarketing.kingdomcore.economy.Coins;
 import com.dominiontrademarketing.kingdomcore.network.ClientSync;
@@ -76,6 +77,7 @@ public class KingdomCore {
         bus.addListener(KingdomCore::onLogout);
         bus.addListener(KingdomCore::onServerTick);
         bus.addListener(KingdomCore::onServerStopped);
+        DiscordBridge.register(bus);
 
         if (SmokeTest.isEnabled()) {
             bus.register(SmokeTest.class);

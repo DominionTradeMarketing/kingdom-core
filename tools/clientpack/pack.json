@@ -1,0 +1,54 @@
+{
+  "name": "Kingdom Core",
+  "minecraft": "1.21.1",
+  "neoforge": "21.1.268",
+  "server": {
+    "name": "Kingdom Core",
+    "address_file": "server-address.txt"
+  },
+  "modrinth": [
+    {
+      "slug": "regions-unexplored",
+      "file": "regions-unexplored-0.6-neoforge-21.1.jar",
+      "path": "mods"
+    },
+    {
+      "slug": "lithostitched",
+      "file": "lithostitched-1.8.1-neoforge-21.1.jar",
+      "path": "mods"
+    },
+    {
+      "slug": "sodium",
+      "file": "sodium-neoforge-0.8.13+mc1.21.1.jar",
+      "path": "mods"
+    },
+    {
+      "slug": "iris",
+      "file": "iris-neoforge-1.8.14-beta.1+mc1.21.1.jar",
+      "path": "mods",
+      "optional": true
+    },
+    {
+      "slug": "xaeros-minimap",
+      "file": "xaerominimap-neoforge-1.21.1-26.6.0.jar",
+      "path": "mods"
+    },
+    {
+      "slug": "xaeros-world-map",
+      "file": "xaeroworldmap-neoforge-1.21.1-1.47.0.jar",
+      "path": "mods"
+    },
+    {
+      "slug": "complementary-reimagined",
+      "file": "ComplementaryReimagined_r5.10.1.zip",
+      "path": "shaderpacks",
+      "optional": true
+    }
+  ],
+  "direct": [
+    {
+      "url": "https://maven.tamaized.com/releases/team-twilight/twilightforest/4.8.3344/twilightforest-4.8.3344-universal.jar",
+      "path": "mods/twilightforest-4.8.3344-universal.jar"
+    }
+  ]
+}
