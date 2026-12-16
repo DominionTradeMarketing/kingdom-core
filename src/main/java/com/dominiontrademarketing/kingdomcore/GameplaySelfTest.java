@@ -97,6 +97,7 @@ public final class GameplaySelfTest {
         out.add(part("screens and HUD data", () -> screens(level, hero, center)));
         out.add(part("discord bridge off without a config", GameplaySelfTest::discord));
         out.add(part("pistons and monsters can't grief protected land", () -> landGuards(level, center)));
+        out.add(part("town building names", () -> townLabels(level)));
         out.add(part("every item, mob and effect has a name, model and icon", GameplaySelfTest::assets));
         server.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(spawning, server);
         return out;
@@ -241,7 +242,7 @@ public final class GameplaySelfTest {
         for (int i = 0; i < 3; i++) {
             Mob m = EntityType.HUSK.create(level);
             if (m == null) throw new IllegalStateException("no husk");
-            m.moveTo(center.getX() + 0.5 + (i - 1) * 1.5, center.getY(), center.getZ() + 5.5, 180, 0);
+            m.moveTo(center.getX() + 0.5 + (i - 1) * 1.2, center.getY(), center.getZ() + 3.0, 180, 0);
             m.setNoAi(true);
             m.setPersistenceRequired();
             level.addFreshEntity(m);
@@ -650,6 +651,27 @@ public final class GameplaySelfTest {
         enderman.discard();
         villager.discard();
         return verdict(bad, "mobGriefing=" + rule);
+    }
+
+    // ------------------------------------------------------------ town labels
+
+    /** The floating building names over the town the boot check built: they load with their text and size. */
+    private static String townLabels(ServerLevel level) {
+        List<String> bad = new ArrayList<>();
+        AABB box = new AABB(299_000, level.getMinBuildHeight(), 299_000, 301_000, level.getMaxBuildHeight(), 301_000);
+        List<Entity> labels = level.getEntities((Entity) null, box, e -> e.getTags().contains(com.dominiontrademarketing.kingdomcore.town.TownLabels.TAG));
+        if (labels.isEmpty()) return "OK none near the boot-check town (not built here)";
+        int i = 0;
+        for (Entity e : labels) {
+            var tag = e.saveWithoutId(new net.minecraft.nbt.CompoundTag());
+            String text = tag.getString("text");
+            if (i++ == 0) KingdomCore.LOGGER.info("{}town label saved as {}", SmokeTest.RESULT_PREFIX, tag);
+            if (text.isEmpty() || text.equals("\"\"") || text.contains("\"text\":\"\"")) bad.add("label with no text at " + e.blockPosition().toShortString());
+            var tr = tag.getCompound("transformation");
+            var scale = tr.getList("scale", net.minecraft.nbt.Tag.TAG_FLOAT);
+            if (scale.size() != 3 || scale.getFloat(0) < 2f) bad.add("label not scaled up at " + e.blockPosition().toShortString() + " " + tr);
+        }
+        return verdict(bad, "labels=" + labels.size());
     }
 
     // ------------------------------------------------------------ assets
