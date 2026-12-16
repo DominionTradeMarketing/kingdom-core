@@ -356,7 +356,7 @@ public final class SmokeTest {
         net.minecraft.core.BlockPos g = com.dominiontrademarketing.kingdomcore.dungeon.GateBuilder.build(level, x, ground, z, "hydra", 45);
         var stone = level.getBlockState(g.below());
         boolean ok = stone.is(net.minecraft.world.level.block.Blocks.CRYING_OBSIDIAN) && level.getBlockState(g).isAir();
-        // The Naga's serpent shrine: gate stone, a clear way in under the snake head (bearing 0 = facing north), eyes up top.
+        // The Naga's serpent shrine (to the Gemini concept): gate stone in a portal frame, a clear way in, the head reared up on the right.
         int nx = -250_200;
         level.getChunk(nx >> 4, z >> 4);
         int nGround = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, nx, z) - 1;
@@ -368,8 +368,13 @@ public final class SmokeTest {
                 if (!level.getBlockState(n.offset(0, y, -f)).isAir()) naga.add("way in blocked at " + f + "," + y);
             }
         }
-        if (!level.getBlockState(n.offset(-2, 11, -12)).is(net.minecraft.world.level.block.Blocks.OCHRE_FROGLIGHT)) naga.add("no snake eye");
-        if (!level.getBlockState(n.offset(0, 7, -15)).is(net.minecraft.world.level.block.Blocks.RED_CONCRETE)) naga.add("no tongue");
+        // Bearing 0: the shrine faces north, so local f is -z and local s is +x; n sits one above the floor.
+        if (!level.getBlockState(n.offset(2, 1, 0)).is(net.minecraft.world.level.block.Blocks.CRYING_OBSIDIAN)) naga.add("no portal frame");
+        if (!level.getBlockState(n.offset(0, 6, 0)).is(net.minecraft.world.level.block.Blocks.CRYING_OBSIDIAN)) naga.add("no portal lintel");
+        if (!level.getBlockState(n.offset(-5, 15, -6)).is(net.minecraft.world.level.block.Blocks.OCHRE_FROGLIGHT)) naga.add("no snake eye");
+        if (!level.getBlockState(n.offset(-7, 8, -13)).is(net.minecraft.world.level.block.Blocks.RED_CONCRETE)) naga.add("no tongue");
+        if (!level.getBlockState(n.offset(-7, 12, -8)).isAir()) naga.add("jaws not open");
+        if (!level.getBlockState(n.offset(3, -1, -3)).is(net.minecraft.world.level.block.Blocks.LIME_STAINED_GLASS)) naga.add("no venom pool");
         int body = 0;
         for (int dx = -12; dx <= 12; dx++) {
             for (int dz = -12; dz <= 12; dz++) {
