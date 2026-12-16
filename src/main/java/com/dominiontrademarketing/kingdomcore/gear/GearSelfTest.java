@@ -1,0 +1,86 @@
+package com.dominiontrademarketing.kingdomcore.gear;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import com.dominiontrademarketing.kingdomcore.KingdomCore;
+import com.dominiontrademarketing.kingdomcore.data.Definitions;
+
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.CraftingRecipe;
+import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
+
+/** Boot check for gear: items, recipes, art, stats and set bonuses. Not a play test. */
+public final class GearSelfTest {
+    private GearSelfTest() {}
+
+    /** Starts with "OK" or "FAIL". */
+    public static String run(MinecraftServer server) {
+        List<String> bad = new ArrayList<>();
+        for (Item item : Gear.items()) {
+            ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
+            var recipe = server.getRecipeManager().byKey(id);
+            if (recipe.isEmpty() || !(recipe.get().value() instanceof CraftingRecipe c)
+                    || !c.getResultItem(server.registryAccess()).is(item)) bad.add(id.getPath() + " recipe");
+            asset(bad, "models/item/" + id.getPath() + ".json");
+            asset(bad, "textures/item/" + id.getPath() + ".png");
+        }
+        if (Gear.items().size() != Gear.SETS.size() * 5) bad.add("item count " + Gear.items().size());
+
+        FakePlayer player = FakePlayerFactory.getMinecraft(server.overworld());
+        var record = com.dominiontrademarketing.kingdomcore.data.KingdomData.get(server).player(player.getUUID());
+        String classBefore = record.classId;
+        for (GearDefinition def : Gear.definitions()) {
+            asset(bad, "textures/models/armor/" + def.id() + "_layer_1.png");
+            asset(bad, "textures/models/armor/" + def.id() + "_layer_2.png");
+            if (!Definitions.classes().containsKey(def.classId())) bad.add(def.id() + " class " + def.classId());
+            if (!GearBonuses.loaded().containsKey(def.id())) bad.add(def.id() + " set bonus not loaded");
+
+            ArmorStand stand = EntityType.ARMOR_STAND.create(server.overworld());
+            wear(stand, player, def);
+            if (Gear.fullSet(stand) != def) bad.add(def.id() + " full set not seen");
+            double armor = 0;
+            for (EquipmentSlot slot : Gear.ARMOR_SLOTS) {
+                double[] sum = {0};
+                stand.getItemBySlot(slot).forEachModifier(slot, (attribute, modifier) -> {
+                    if (attribute.is(Attributes.ARMOR)) sum[0] += modifier.amount();
+                });
+                armor += sum[0];
+            }
+            if (armor != def.armor().total()) bad.add(def.id() + " armor " + armor);
+
+            record.classId = def.classId();
+            GearBonuses.refresh(player);
+            if (GearBonuses.active(player) == null) bad.add(def.id() + " bonus missing for its class");
+            record.classId = "";
+            GearBonuses.refresh(player);
+            if (GearBonuses.active(player) != null) bad.add(def.id() + " bonus given to another class");
+        }
+        record.classId = classBefore;
+        for (EquipmentSlot slot : Gear.ARMOR_SLOTS) player.setItemSlot(slot, ItemStack.EMPTY);
+        return (bad.isEmpty() ? "OK" : "FAIL") + " sets=" + Gear.SETS.size() + " items=" + Gear.items().size() + " problems=" + bad;
+    }
+
+    private static void wear(ArmorStand stand, FakePlayer player, GearDefinition def) {
+        for (Item item : Gear.items()) {
+            if (item instanceof ArmorItem armor && Gear.of(new ItemStack(item)) == def) {
+                stand.setItemSlot(armor.getEquipmentSlot(), new ItemStack(item));
+                player.setItemSlot(armor.getEquipmentSlot(), new ItemStack(item));
+            }
+        }
+    }
+
+    private static void asset(List<String> bad, String path) {
+        if (KingdomCore.class.getResource("/assets/" + KingdomCore.MODID + "/" + path) == null) bad.add(path);
+    }
+}

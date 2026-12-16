@@ -196,6 +196,10 @@ public final class SmokeTest {
         check(failures, "enemy bounties", Definitions.quests().containsKey("troll_trouble")
                 && Definitions.quests().containsKey("wolf_at_the_door") && Definitions.quests().containsKey("knives_in_the_dark"));
 
+        String gear = com.dominiontrademarketing.kingdomcore.gear.GearSelfTest.run(server);
+        KingdomCore.LOGGER.info("{}gear: {}", RESULT_PREFIX, gear);
+        check(failures, "class weapons and armor", gear.startsWith("OK"));
+
         boolean pass = failures.isEmpty();
         if (!pass) KingdomCore.LOGGER.error("{}failed checks: {}", RESULT_PREFIX, failures);
         KingdomCore.LOGGER.info("{}{}", RESULT_PREFIX, pass ? "PASS" : "FAIL");

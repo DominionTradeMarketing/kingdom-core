@@ -1,0 +1,29 @@
+{
+  "_comment": "Draft numbers. Item stats are read when the game starts; set_bonus.amount also reloads with /reload. damage and speed are what the tooltip shows.",
+  "name": "Gatekeeper",
+  "class": "bastion",
+  "tier": 1,
+  "armor": {
+    "helmet": 3,
+    "chestplate": 6,
+    "leggings": 5,
+    "boots": 2,
+    "toughness": 0,
+    "durability": 16,
+    "enchantability": 9,
+    "sound": "iron",
+    "repair": "minecraft:iron_ingot"
+  },
+  "weapon": {
+    "id": "gatekeeper_hammer",
+    "type": "hammer",
+    "damage": 5,
+    "speed": 1.2,
+    "durability": 400
+  },
+  "set_bonus": {
+    "type": "health",
+    "amount": 2,
+    "text": "1 extra heart"
+  }
+}

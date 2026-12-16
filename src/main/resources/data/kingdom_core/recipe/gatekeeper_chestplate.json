@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "P": {
+      "item": "minecraft:iron_ingot"
+    },
+    "S": {
+      "item": "minecraft:copper_ingot"
+    }
+  },
+  "pattern": [
+    "P P",
+    "PSP",
+    "PPP"
+  ],
+  "result": {
+    "id": "kingdom_core:gatekeeper_chestplate",
+    "count": 1
+  }
+}
