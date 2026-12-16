@@ -62,6 +62,11 @@ public final class ClientSync {
         PacketDistributor.sendToPlayer(player, new KingdomPayloads.Sync(json));
     }
 
+    /** The HUD sync JSON for a player, as sent to their client (the boot check measures it). */
+    public static String json(ServerPlayer player) {
+        return state(player).toString();
+    }
+
     public static void forget(UUID player) {
         LAST_SENT.remove(player);
         GUIDE_SHOWN.remove(player);

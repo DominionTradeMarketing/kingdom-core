@@ -6,6 +6,7 @@
   "key.kingdom_core.ability_4": "Ability 4",
   "key.kingdom_core.companion": "Call / dismiss companion",
   "entity.kingdom_core.companion": "Companion",
+  "entity.kingdom_core.npc": "Townsfolk",
   "key.kingdom_core.skills": "Open skills",
   "key.kingdom_core.guide": "Open the guide",
   "key.kingdom_core.quests": "Open quest log",
