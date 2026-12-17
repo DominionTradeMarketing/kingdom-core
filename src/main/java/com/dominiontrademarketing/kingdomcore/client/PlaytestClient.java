@@ -401,7 +401,7 @@ public final class PlaytestClient {
         });
         keyScreen(s, "key.kingdom_core.skills", "SkillScreen", "skills-" + classId);
         // a practice dummy in front, then every skill key
-        cmd(s, "summon minecraft:husk ^ ^ ^3 {NoAI:1b,PersistenceRequired:1b,Tags:[\"pt_dummy\"],Health:1000f,Attributes:[{id:\"minecraft:generic.max_health\",base:1000}]}");
+        cmd(s, "summon minecraft:husk ^ ^ ^3 {NoAI:1b,PersistenceRequired:1b,Tags:[\"pt_dummy\"],Health:1000f,attributes:[{id:\"minecraft:generic.max_health\",base:1000}]}");
         waitTicks(s, 20);
         run(s, () -> castMark = CHAT.size());
         for (int i = 1; i <= 4; i++) {
@@ -867,7 +867,7 @@ public final class PlaytestClient {
             return fastest[0] >= 0.4 ? null : "tapping the dodge key didn't throw the player (top speed " + fastest[0] + ")";
         });
         // hits on a practice dummy: damage numbers, then a sneaking heavy swing
-        cmd(s, "summon minecraft:husk ^ ^ ^2 {NoAI:1b,PersistenceRequired:1b,Tags:[\"pt_dummy\"],Health:1000f,Attributes:[{id:\"minecraft:generic.max_health\",base:1000}]}");
+        cmd(s, "summon minecraft:husk ^ ^ ^2 {NoAI:1b,PersistenceRequired:1b,Tags:[\"pt_dummy\"],Health:1000f,attributes:[{id:\"minecraft:generic.max_health\",base:1000}]}");
         waitTicks(s, 30);
         for (int i = 0; i < 3; i++) {
             run(s, PlaytestClient::attackDummy);
