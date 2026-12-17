@@ -93,6 +93,16 @@ public class QuestLogScreen extends Screen implements LayoutCheck {
         if (q == null || !ClientState.str(q, "status").equals("active")) return;
         int bx = left + listW + 10;
         int by = top + panelH - 26;
+        boolean handInHere = q.has("field") && q.get("field").getAsBoolean() && q.has("ready") && q.get("ready").getAsBoolean();
+        if (handInHere) {
+            // Bounties are handed in from anywhere: no walk back to the board.
+            Button handIn = Button.builder(Component.literal("§6Hand in now"), b -> {
+                Minecraft mc = Minecraft.getInstance();
+                if (mc.player != null) mc.player.connection.sendCommand("kingdom quest turnin " + selected);
+            }).bounds(bx, by, 110, 20).build();
+            handIn.setTooltip(Tooltip.create(Component.literal("Finish this bounty right here and get the reward.")));
+            addRenderableWidget(handIn);
+        }
         JsonObject shown = ClientState.shownQuest();
         boolean tracking = shown != null && selected.equals(ClientState.str(shown, "id"));
         Button track = Button.builder(Component.literal(tracking ? "§aTracked" : "Track"), b -> {
@@ -101,7 +111,7 @@ public class QuestLogScreen extends Screen implements LayoutCheck {
         }).bounds(bx, by, 110, 20).build();
         track.active = !tracking;
         track.setTooltip(Tooltip.create(Component.literal("Show this quest on screen. Only one quest is shown at a time.")));
-        addRenderableWidget(track);
+        if (!handInHere) addRenderableWidget(track);
         Button drop = Button.builder(Component.literal(confirmDrop ? "§cClick again to drop" : "Drop quest"), b -> {
             if (!confirmDrop) {
                 confirmDrop = true;

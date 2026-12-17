@@ -8,7 +8,7 @@
     {
       "type": "kill",
       "target": "minecraft:spider",
-      "count": 8,
+      "count": 6,
       "text": "Spiders slain"
     }
   ],

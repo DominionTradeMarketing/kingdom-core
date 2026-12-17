@@ -393,6 +393,9 @@ public final class GameplaySelfTest {
                     bad.add(quest.id() + " could not be accepted");
                     continue;
                 }
+                // Kill-only bounties pay out on the last kill, in the field (QuestManager.autoComplete).
+                boolean auto = QuestManager.autoFinishes(quest);
+                QuestDefinition.Objective lastObjective = quest.objectives().isEmpty() ? null : quest.objectives().get(quest.objectives().size() - 1);
                 for (QuestDefinition.Objective o : quest.objectives()) {
                     switch (o.type()) {
                         case KILL -> {
@@ -402,6 +405,11 @@ public final class GameplaySelfTest {
                                 break;
                             }
                             for (int i = 0; i < o.count(); i++) {
+                                if (auto && o == lastObjective && i == o.count() - 1) {
+                                    if (!r.activeQuests.containsKey(quest.id())) bad.add(quest.id() + " finished before the last kill");
+                                    com.dominiontrademarketing.kingdomcore.qol.Contracts.settleForTest(hero);
+                                    r.coins = 0;
+                                }
                                 if (!killOne(level, hero, type.get(), center)) {
                                     bad.add(quest.id() + " couldn't kill a " + o.target());
                                     break;
@@ -420,15 +428,25 @@ public final class GameplaySelfTest {
                         }
                     }
                 }
-                com.dominiontrademarketing.kingdomcore.qol.Contracts.settleForTest(hero);
-                r.coins = 0;
-                QuestManager.talk(hero, role);
-                QuestManager.turnIn(hero, quest.id());
-                if (r.activeQuests.containsKey(quest.id())) {
-                    bad.add(quest.id() + " not finished after doing every objective " + java.util.Arrays.toString(r.activeQuests.get(quest.id())));
-                    continue;
+                if (auto) {
+                    if (r.activeQuests.containsKey(quest.id())) {
+                        bad.add(quest.id() + " didn't finish by itself on the last kill " + java.util.Arrays.toString(r.activeQuests.get(quest.id())));
+                        continue;
+                    }
+                    // the last kill can pay its own kill coins on top of the bounty
+                    if (r.coins < quest.rewardCoins()) bad.add(quest.id() + " paid " + r.coins + " in the field, expected " + quest.rewardCoins());
+                } else {
+                    com.dominiontrademarketing.kingdomcore.qol.Contracts.settleForTest(hero);
+                    r.coins = 0;
+                    // Bounties hand in from anywhere (quest log "Hand in now"): try it away from the board.
+                    if (!QuestManager.fieldTurnIn(quest)) QuestManager.talk(hero, role);
+                    QuestManager.turnIn(hero, quest.id());
+                    if (r.activeQuests.containsKey(quest.id())) {
+                        bad.add(quest.id() + " not finished after doing every objective " + java.util.Arrays.toString(r.activeQuests.get(quest.id())));
+                        continue;
+                    }
+                    if (r.coins != quest.rewardCoins()) bad.add(quest.id() + " paid " + r.coins + " expected " + quest.rewardCoins());
                 }
-                if (r.coins != quest.rewardCoins()) bad.add(quest.id() + " paid " + r.coins + " expected " + quest.rewardCoins());
                 if (!quest.rewardCompanion().isEmpty() && !r.companions.contains(quest.rewardCompanion())) bad.add(quest.id() + " companion not given");
                 for (QuestDefinition.Objective o : quest.objectives()) {
                     if (o.type() == QuestDefinition.ObjectiveType.DELIVER && QuestManager.countItem(hero, o.target()) != 0) bad.add(quest.id() + " items not taken");
@@ -456,6 +474,26 @@ public final class GameplaySelfTest {
             AABB around = new AABB(center).inflate(10);
             level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, around).forEach(Entity::discard);
             int need = venomQuest.objectives().get(0).count();
+            // Quest tracker (quest/QuestHunt): a spider nearby is what the HUD points at, and it glows.
+            if (!"minecraft:spider".equals(venomQuest.objectives().get(0).hunt())) bad.add("venom_tracks doesn't name spiders as the eye source (\"from\")");
+            net.minecraft.world.entity.monster.Spider prey = EntityType.SPIDER.create(level);
+            if (prey != null) {
+                prey.moveTo(center.getX() + 0.5, center.getY(), center.getZ() + 6.5, 0, 0);
+                prey.setNoAi(true);
+                level.addFreshEntity(prey);
+                com.dominiontrademarketing.kingdomcore.quest.QuestHunt.scan(hero);
+                BlockPos seen = com.dominiontrademarketing.kingdomcore.quest.QuestHunt.lastSeen(hero, EntityType.SPIDER);
+                if (seen == null) bad.add("quest tracker didn't find a spider 6 blocks away");
+                else if (seen.distSqr(prey.blockPosition()) > 4) bad.add("quest tracker points at " + seen + ", spider is at " + prey.blockPosition());
+                if (!prey.hasEffect(net.minecraft.world.effect.MobEffects.GLOWING)) bad.add("nearby quest prey doesn't glow");
+                var step = com.dominiontrademarketing.kingdomcore.network.ClientSync.huntStep(hero, venomQuest.objectives().get(0), "x");
+                if (!step.has("x")) bad.add("hunt step with a spider nearby has no arrow");
+                prey.discard();
+            }
+            BlockPos out = com.dominiontrademarketing.kingdomcore.quest.QuestHunt.outward(level, center, 2);
+            BlockPos c0 = com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns.center(level.getServer());
+            double outDist = com.dominiontrademarketing.kingdomcore.rules.EnemyRings.distance(out.getX(), out.getZ(), c0.getX(), c0.getZ());
+            if (com.dominiontrademarketing.kingdomcore.rules.EnemyRings.tierAt(outDist) != 2) bad.add("'head out' arrow for tier 2 ends " + (int) outDist + " blocks from town");
             for (int i = 0; i < need; i++) {
                 killOne(level, hero, EntityType.SPIDER, center);
                 // Pick the drops up, as a player walking over them would.
@@ -525,7 +563,11 @@ public final class GameplaySelfTest {
                 com.google.gson.JsonObject goal = hudGoal(hero);
                 String want = venom.objectives().get(0).hint();
                 if (want.isEmpty()) bad.add("venom_tracks objective has no hint");
-                if (!want.equals(goal.get("text").getAsString())) bad.add("HUD step on venom_tracks is '" + goal.get("text").getAsString() + "', expected '" + want + "'");
+                String got = goal.get("text").getAsString();
+                // Near town the tracker points out to the spiders' lands instead (quest/QuestHunt), with an arrow.
+                boolean outward = got.startsWith("Leave town") || got.startsWith("Head out");
+                if (!want.equals(got) && !outward) bad.add("HUD step on venom_tracks is '" + got + "', expected '" + want + "'");
+                if (outward && !goal.has("x")) bad.add("HUD step on venom_tracks says '" + got + "' but has no arrow");
                 if (!goal.has("quest")) bad.add("HUD step on venom_tracks isn't tied to the quest");
                 r.activeQuests.clear();
             }

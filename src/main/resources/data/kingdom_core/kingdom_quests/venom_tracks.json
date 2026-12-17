@@ -7,8 +7,9 @@
       "type": "deliver",
       "target": "minecraft:spider_eye",
       "text": "Spider eyes",
-      "hint": "Kill spiders outside town. Each drops an eye.",
-      "count": 3
+      "hint": "Hunt spiders past the safe ring. Each one drops an eye.",
+      "count": 3,
+      "from": "minecraft:spider"
     }
   ],
   "rewards": {

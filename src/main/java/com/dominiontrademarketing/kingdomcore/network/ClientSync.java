@@ -409,6 +409,7 @@ public final class ClientSync {
             q.addProperty("description", quest.description());
             q.addProperty("giver", giverTitle(quest));
             q.addProperty("repeatable", quest.repeatable());
+            q.addProperty("field", QuestManager.fieldTurnIn(quest));
             q.addProperty("rewardCoins", quest.rewardCoins());
             if (!quest.rewardCompanion().isEmpty()) {
                 var c = Definitions.companions().get(quest.rewardCompanion());
@@ -547,18 +548,48 @@ public final class ClientSync {
                         var type = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getOptional(net.minecraft.resources.ResourceLocation.tryParse(ob.target()));
                         hint = "Hunt: " + type.map(t -> t.getDescription().getString()).orElse(ob.text());
                     }
-                    return goalJson(hint, null, player);
+                    return huntStep(player, ob, hint);
                 }
                 case DELIVER -> {
                     if (hint.isEmpty()) {
                         var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(net.minecraft.resources.ResourceLocation.tryParse(ob.target()));
                         hint = "Get " + ob.count() + " " + item.map(it -> it.getDescription().getString()).orElse(ob.text());
                     }
-                    return goalJson(hint, null, player);
+                    return huntStep(player, ob, hint);
                 }
             }
         }
+        if (QuestManager.fieldTurnIn(quest)) return goalJson("Bounty done! Hand it in from the quest log (J)", null, player);
         return goalJson("Turn in " + quest.name() + " at the " + giverTitle(quest), giver == null ? null : npc(data, giver), player);
+    }
+
+    /**
+     * A hunt step with a place (quest/QuestHunt): the arrow points at the nearest prey; too near town for that
+     * creature's tier it points out to its lands; otherwise just the hint (the hunt helper brings prey near).
+     */
+    public static JsonObject huntStep(ServerPlayer player, QuestDefinition.Objective ob, String hint) {
+        var type = com.dominiontrademarketing.kingdomcore.quest.QuestHunt.type(ob.hunt());
+        if (type == null) return goalJson(hint, null, player);
+        net.minecraft.core.BlockPos seen = com.dominiontrademarketing.kingdomcore.quest.QuestHunt.lastSeen(player, type);
+        if (seen != null) {
+            JsonObject g = goalJson(hint, GlobalPos.of(player.level().dimension(), seen), player);
+            g.addProperty("prey", true);
+            return g;
+        }
+        var info = com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns.info(type);
+        if (info != null && player.level().dimension() == net.minecraft.world.level.Level.OVERWORLD) {
+            int tier = com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns.tierAt(player.server, player.blockPosition());
+            if (tier < info.tier()) {
+                String name = type.getDescription().getString();
+                String text = tier == 0 ? "Leave town: " + name + " live past the safe ring" : "Head out: " + name + " live in tier " + info.tier() + " lands";
+                net.minecraft.core.BlockPos out = com.dominiontrademarketing.kingdomcore.quest.QuestHunt.outward(player.serverLevel(), player.blockPosition(), info.tier());
+                return goalJson(text, GlobalPos.of(net.minecraft.world.level.Level.OVERWORLD, out), player);
+            }
+            if (info.night() && player.level().isDay()) {
+                return goalJson(hint + " (they come out at night)", null, player);
+            }
+        }
+        return goalJson(hint, null, player);
     }
 
     @Nullable
