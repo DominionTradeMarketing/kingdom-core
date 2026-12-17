@@ -20,6 +20,7 @@ public class GeoMountEntity extends MountEntity implements GeoEntity {
     private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("idle");
     private static final RawAnimation WALK = RawAnimation.begin().thenLoop("walk");
     private static final RawAnimation RUN = RawAnimation.begin().thenLoop("run");
+    private static final RawAnimation FLY = RawAnimation.begin().thenLoop("fly");
 
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 
@@ -30,6 +31,10 @@ public class GeoMountEntity extends MountEntity implements GeoEntity {
     private PlayState animate(AnimationState<GeoMountEntity> state) {
         double dx = getX() - xo, dz = getZ() - zo;
         double speed = Math.sqrt(dx * dx + dz * dz);
+        if (flies() && !onGround() && !isInWater()) {
+            state.getController().setAnimationSpeed(1.0);
+            return state.setAndContinue(FLY);
+        }
         if (speed < 0.02) return state.setAndContinue(IDLE);
         if (speed > 0.2) {
             state.getController().setAnimationSpeed(Math.min(1.6, 0.8 + speed * 1.5));

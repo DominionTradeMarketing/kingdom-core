@@ -78,6 +78,9 @@ public final class Mounts {
         geo("thorn_boar", 1.4f, 1.45f, 24);
         geo("ridge_ram", 1.3f, 1.6f, 26);
         geo("dune_strider", 1.2f, 1.6f, 25);
+        geo("ghost_stag", 1.3f, 1.9f, 28);
+        geo("pale_dire_wolf", 1.4f, 1.6f, 25);
+        geo("cinder_drake", 1.5f, 1.7f, 27);
     }
 
     private static void geo(String model, float width, float height, int seatPixels) {
@@ -334,6 +337,20 @@ public final class Mounts {
                 }
             }
             LAST_POS.put(owner, new double[] {m.getX(), m.getZ()});
+        }
+    }
+
+    /**
+     * A rare boss went down: everyone who helped gets the boss's mount (if one comes from it) the first time. Called
+     * from RareBosses for each helper.
+     */
+    public static void onRareBossKilled(ServerPlayer player, String bossId) {
+        for (MountDefinition def : all().values()) {
+            if (!bossId.equals(def.fromBoss()) || stable(player).owned.contains(def.id())) continue;
+            give(player, def.id());
+            player.level().playSound(null, player.blockPosition(), SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 0.7f, 1.0f);
+            player.sendSystemMessage(Component.literal("A " + def.name() + " has come to your Stable! " + def.about() + " ").withStyle(ChatFormatting.LIGHT_PURPLE)
+                    .append(Chat.button("Ride it", "/kingdom mount choose " + def.id(), "Make the whistle call it", ChatFormatting.AQUA)));
         }
     }
 

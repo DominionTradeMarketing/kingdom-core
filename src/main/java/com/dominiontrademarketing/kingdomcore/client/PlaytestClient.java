@@ -1070,7 +1070,7 @@ public final class PlaytestClient {
         shot(s, "mount-journal");
         close(s);
         // every mount with its own model: switch to it while riding, look at it from behind and from the side
-        for (String m : List.of("moss_wolf", "thorn_boar", "ridge_ram", "dune_strider")) {
+        for (String m : List.of("moss_wolf", "thorn_boar", "ridge_ram", "dune_strider", "ghost_stag", "pale_dire_wolf", "cinder_drake")) {
             cmd(s, "kingdom mount give @s " + m);
             cmd(s, "kingdom mount choose " + m);
             close(s);
@@ -1091,7 +1091,38 @@ public final class PlaytestClient {
             shot(s, "mount-" + m);
             run(s, () -> Minecraft.getInstance().options.hideGui = false);
         }
+        // flying: on the Cinder Drake (the last one above, standing nearby), hold jump to climb, let go to glide down
+        cmd(s, "kingdom mount whistle");
+        waitFor(s, "on the Cinder Drake", () -> Minecraft.getInstance().player.getVehicle() instanceof com.dominiontrademarketing.kingdomcore.mount.MountEntity me && me.flies(), 60);
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            mountStart = new double[] {mc.player.getY(), 0};
+            mc.options.keyJump.setDown(true);
+            mc.options.keyUp.setDown(true);
+            mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+        });
+        waitTicks(s, 40);
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            mc.options.keyJump.setDown(false);
+            double climbed = mc.player.getY() - mountStart[0];
+            note(String.format(Locale.ROOT, "climbed %.1f blocks in 2 seconds of holding jump", climbed));
+            if (climbed < 3) problem("the Cinder Drake didn't climb when holding jump (" + climbed + " blocks)");
+            mountStart[1] = mc.player.getY();
+        });
+        shot(s, "mount-flying");
+        waitTicks(s, 120); // gliding for 6 seconds: the server must not kick for "flying"
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            mc.options.keyUp.setDown(false);
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+            if (mc.getConnection() == null) problem("disconnected while gliding");
+            else if (!(mc.player.getVehicle() instanceof com.dominiontrademarketing.kingdomcore.mount.MountEntity)) problem("fell off while gliding");
+            else note(String.format(Locale.ROOT, "glided down %.1f blocks", mountStart[1] - mc.player.getY()));
+        });
         // whistle with the mount standing nearby: it comes over and you're on it; whistle again: it goes home
+        cmd(s, "kingdom mount whistle");
+        waitFor(s, "the mount to go home after the flight", () -> !Minecraft.getInstance().player.isPassenger(), 60);
         cmd(s, "kingdom mount whistle");
         waitFor(s, "back on the mount", () -> Minecraft.getInstance().player.isPassenger(), 60);
         cmd(s, "kingdom mount whistle");
