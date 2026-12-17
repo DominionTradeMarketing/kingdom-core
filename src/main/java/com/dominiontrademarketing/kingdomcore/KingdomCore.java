@@ -88,6 +88,7 @@ public class KingdomCore {
         bus.addListener(TownCommands::register);
         bus.addListener(PartyManager::onIncomingDamage);
         bus.addListener(PartyManager::onLivingDeath);
+        bus.addListener(PartyManager::onLogin);
         bus.addListener(NpcManager::onInteract);
         bus.addListener(NpcManager::onLightning);
         bus.addListener(NpcManager::onEntityJoin);

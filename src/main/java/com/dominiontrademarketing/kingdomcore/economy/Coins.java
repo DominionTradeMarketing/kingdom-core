@@ -53,18 +53,23 @@ public final class Coins {
         return type == net.minecraft.world.entity.MobSpawnType.SPAWNER || type == net.minecraft.world.entity.MobSpawnType.TRIAL_SPAWNER;
     }
 
-    /** Hostile mobs killed by a player (or their companion) pay a little. */
-    public static void onLivingDeath(LivingDeathEvent event) {
-        if (!(event.getEntity() instanceof Enemy)) return;
+    /** Coins a kill of {@code dead} pays: hostile mobs not from a spawner pay a little (Draft, economy.json). */
+    public static int killReward(net.minecraft.world.entity.LivingEntity dead, ServerPlayer killer) {
+        if (!(dead instanceof Enemy)) return 0;
         // Draft: mobs from spawners (mob farms) pay nothing, so coins can't be farmed while AFK.
-        if (fromSpawner(event.getEntity())) return;
+        if (fromSpawner(dead)) return 0;
+        return Math.max(0, Definitions.economy().mobKillCoins());
+    }
+
+    /** Hostile mobs killed by a player (or their companion) pay a little; nearby party members share it (PartyManager). */
+    public static void onLivingDeath(LivingDeathEvent event) {
         ServerPlayer player = null;
         if (event.getSource().getEntity() instanceof ServerPlayer p) player = p;
         else if (event.getSource().getEntity() instanceof CompanionEntity c) player = c.owner();
         if (player == null) return;
-        int amount = Definitions.economy().mobKillCoins();
+        int amount = killReward(event.getEntity(), player);
         if (amount <= 0) return;
         give(player, amount, null);
-        player.displayClientMessage(Component.literal("+" + amount + " coin").withStyle(ChatFormatting.YELLOW), true);
+        player.displayClientMessage(Component.literal("+" + amount + " coin" + (amount == 1 ? "" : "s")).withStyle(ChatFormatting.YELLOW), true);
     }
 }

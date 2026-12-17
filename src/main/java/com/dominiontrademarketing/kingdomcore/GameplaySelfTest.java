@@ -581,6 +581,24 @@ public final class GameplaySelfTest {
         PartyManager.hud(a);
         PartyManager.openScreen(a, "Party", "minecraft:writable_book", List.of());
 
+        // a friend's kill: XP and kill coins for the party mate too
+        {
+            var zombie = net.minecraft.world.entity.EntityType.ZOMBIE.create(a.serverLevel());
+            if (zombie == null) {
+                bad.add("no zombie for the party share check");
+            } else {
+                zombie.moveTo(a.getX() + 2, a.getY(), a.getZ(), 0, 0);
+                PlayerRecord rb = KingdomData.get(a.server).player(b.getUUID());
+                long coinsBefore = rb.coins;
+                int xpBefore = b.totalExperience;
+                PartyManager.shareKill(a, zombie, b);
+                zombie.discard();
+                int wantCoins = (int) Math.round(Definitions.economy().mobKillCoins() * Definitions.town().partyCoinShare());
+                if (rb.coins - coinsBefore != wantCoins) bad.add("party mate got " + (rb.coins - coinsBefore) + " kill coins, expected " + wantCoins);
+                if (Definitions.town().partyXpShare() > 0 && b.totalExperience <= xpBefore) bad.add("party mate got no XP from a friend's kill");
+            }
+        }
+
         // no friendly fire, from a hit or a skill projectile
         var hit = new LivingIncomingDamageEvent(b, new DamageContainer(a.damageSources().playerAttack(a), 4f));
         NeoForge.EVENT_BUS.post(hit);
@@ -600,6 +618,16 @@ public final class GameplaySelfTest {
         PartyManager.kick(a, "SmokeFriend");
         if (PartyManager.sameParty(a.getUUID(), b.getUUID())) bad.add("kick did not remove");
         PartyManager.decline(b);
+
+        // welcome kit: 32 bread, once
+        PlayerRecord ra = KingdomData.get(a.server).player(a.getUUID());
+        ra.starterKits.remove("welcome");
+        int breadBefore = a.getInventory().countItem(net.minecraft.world.item.Items.BREAD);
+        if (!com.dominiontrademarketing.kingdomcore.skills.Skills.giveWelcomeKit(a, ra)) bad.add("welcome kit not given");
+        int bread = a.getInventory().countItem(net.minecraft.world.item.Items.BREAD) - breadBefore;
+        if (bread != 32) bad.add("welcome kit gave " + bread + " bread");
+        if (com.dominiontrademarketing.kingdomcore.skills.Skills.giveWelcomeKit(a, ra)) bad.add("welcome kit given twice");
+        a.getInventory().clearOrCountMatchingItems(st -> st.is(net.minecraft.world.item.Items.BREAD), -1, a.inventoryMenu.getCraftSlots());
         return verdict(bad, notes);
     }
 
