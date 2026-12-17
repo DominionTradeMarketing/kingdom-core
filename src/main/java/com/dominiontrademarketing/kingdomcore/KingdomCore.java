@@ -88,6 +88,8 @@ public class KingdomCore {
         bus.addListener(TownCommands::register);
         bus.addListener(PartyManager::onIncomingDamage);
         bus.addListener(PartyManager::onLivingDeath);
+        bus.addListener(PartyManager::onLogin);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.skills.ArcherAmmo::onGetProjectile);
         bus.addListener(NpcManager::onInteract);
         bus.addListener(NpcManager::onLightning);
         bus.addListener(NpcManager::onEntityJoin);
@@ -97,7 +99,10 @@ public class KingdomCore {
         bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownMobs::onEntityJoin);
         bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownMobs::onLivingDeath);
         bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownMobs::onFinalizeSpawn);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.enemy.VanillaSpawns::onFinalizeSpawn);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.enemy.VanillaSpawns::onServerStarted);
         bus.addListener(QuestManager::onLivingDeath);
+        bus.addListener(QuestManager::onLivingDrops);
         bus.addListener(Coins::onLivingDeath);
         bus.addListener(Passives::onIncomingDamage);
         bus.addListener(Passives::onHeal);
@@ -108,6 +113,8 @@ public class KingdomCore {
         bus.addListener(EventPriority.LOWEST, DungeonManager::onLivingDeath);
         bus.addListener(DungeonManager::onExperienceDrop);
         bus.addListener(DungeonManager::onClone);
+        bus.addListener(net.neoforged.bus.api.EventPriority.LOWEST, com.dominiontrademarketing.kingdomcore.rules.KeepGear::onDeath);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.rules.KeepGear::onClone);
         bus.addListener(DungeonManager::onRespawn);
         bus.addListener(DungeonManager::onLogin);
         bus.addListener(DungeonManager::onIncomingDamage);

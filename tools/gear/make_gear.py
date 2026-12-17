@@ -16,6 +16,7 @@ from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import weapons  # noqa: E402  (newer weapon icons: every bow, and the sets in weapons.NEW_ART)
+import held3d  # noqa: E402  (3D held models for melee weapons)
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "src", "main", "resources"))
 if os.name == "nt":
@@ -459,7 +460,7 @@ def main():
         else:
             img = weapons.paint(set_id, kind, look) if set_id in weapons.NEW_ART else weapon_icon(look, kind, random.Random(item))
             save(img, "item", item + ".png")
-            model(item, "minecraft:item/handheld", item)
+            held3d.write(ASSETS, item, set_id, kind, look)
             icons.append(img)
         layers = worn(set_id, look)
         for i, img in enumerate(layers):

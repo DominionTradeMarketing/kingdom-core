@@ -1,9 +1,11 @@
 {
-  "_comment": "Town services and parties. All Draft numbers. Repair cost = repair_base + repair_per_percent x % damaged, times enchanted_repair_multiplier if enchanted.",
+  "_comment": "Town services and parties. All Draft numbers. Repair cost = repair_base + repair_per_percent x % damaged, times enchanted_repair_multiplier if enchanted. Party members within party_share_range of a kill get party_xp_share / party_coin_share of its XP and coins (1.0 = same as the killer; the killer keeps theirs) and count it for kill quests.",
   "repair_base": 5,
   "repair_per_percent": 0.5,
   "enchanted_repair_multiplier": 2.0,
   "cleanse_cost": 20,
   "party_size": 6,
-  "party_share_range": 48
+  "party_share_range": 48,
+  "party_xp_share": 1.0,
+  "party_coin_share": 1.0
 }

@@ -96,6 +96,7 @@ public final class GameplaySelfTest {
         out.add(part("town services: repair, cleanse, royal bounty", () -> townServices(level, hero, center)));
         out.add(part("werewolf and vampire curses, Alchemist cure", () -> curses(level, hero, center)));
         out.add(part("party", () -> party(hero, friend)));
+        out.add(part("death keeps weapons and equipment only", () -> com.dominiontrademarketing.kingdomcore.rules.KeepGear.selfTest(friend)));
         out.add(part("companions", () -> companions(level, hero, center)));
         out.add(part("bestiary", () -> bestiary(hero)));
         out.add(part("screens and HUD data", () -> screens(level, hero, center)));
@@ -432,6 +433,29 @@ public final class GameplaySelfTest {
                 giver.discard();
             }
         }
+        // Venom Tracks: every spider drops an eye while the hero still needs them (person: "can't find enough spiders").
+        QuestDefinition venomQuest = Definitions.quests().get("venom_tracks");
+        if (venomQuest != null) {
+            r.activeQuests.clear();
+            r.activeQuests.put("venom_tracks", new int[venomQuest.objectives().size()]);
+            hero.getInventory().clearContent();
+            home(hero, center);
+            AABB around = new AABB(center).inflate(10);
+            level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, around).forEach(Entity::discard);
+            int need = venomQuest.objectives().get(0).count();
+            for (int i = 0; i < need; i++) {
+                killOne(level, hero, EntityType.SPIDER, center);
+                // Pick the drops up, as a player walking over them would.
+                for (var drop : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, around)) {
+                    if (drop.getItem().is(Items.SPIDER_EYE)) hero.getInventory().placeItemBackInInventory(drop.getItem().copy());
+                    drop.discard();
+                }
+            }
+            int eyes = QuestManager.countItem(hero, "minecraft:spider_eye");
+            if (eyes < need) bad.add("venom_tracks: " + eyes + " spider eyes from " + need + " spiders (should be guaranteed)");
+            if (QuestManager.needs(hero, "minecraft:spider_eye")) bad.add("venom_tracks: still needs eyes with " + eyes);
+            hero.getInventory().clearContent();
+        }
         // bounty limit
         r.activeQuests.clear();
         r.questReadyAt.clear();
@@ -541,6 +565,24 @@ public final class GameplaySelfTest {
         List<String> bad = new ArrayList<>();
         PlayerRecord r = KingdomData.get(level.getServer()).player(hero.getUUID());
         home(hero, center);
+        // /quest, /blacksmith ...: land next to the NPC, facing it
+        {
+            var npcs = KingdomData.get(level.getServer()).npcs();
+            var role = NpcManager.Role.BLACKSMITH;
+            var saved = npcs.get(role.id());
+            try {
+                npcs.put(role.id(), net.minecraft.core.GlobalPos.of(level.dimension(), center));
+                hero.teleportTo(level, center.getX() + 40.5, center.getY(), center.getZ() + 0.5, 0f, 0f);
+                com.dominiontrademarketing.kingdomcore.travel.Travel.toNpc(hero, role);
+                double dist = Math.sqrt(hero.distanceToSqr(center.getX() + 0.5, center.getY(), center.getZ() + 0.5));
+                if (dist > 4.5) bad.add("/blacksmith landed " + Math.round(dist) + " blocks from the NPC");
+                if (!com.dominiontrademarketing.kingdomcore.travel.Travel.NPC_COMMANDS.containsKey("quest")) bad.add("no /quest command");
+            } finally {
+                if (saved != null) npcs.put(role.id(), saved);
+                else npcs.remove(role.id());
+                home(hero, center);
+            }
+        }
 
         // Blacksmith: a half-broken sword comes back whole for coins
         NpcEntity smith = npc(level, center, NpcManager.Role.BLACKSMITH);
@@ -620,6 +662,24 @@ public final class GameplaySelfTest {
         PartyManager.hud(a);
         PartyManager.openScreen(a, "Party", "minecraft:writable_book", List.of());
 
+        // a friend's kill: XP and kill coins for the party mate too
+        {
+            var zombie = net.minecraft.world.entity.EntityType.ZOMBIE.create(a.serverLevel());
+            if (zombie == null) {
+                bad.add("no zombie for the party share check");
+            } else {
+                zombie.moveTo(a.getX() + 2, a.getY(), a.getZ(), 0, 0);
+                PlayerRecord rb = KingdomData.get(a.server).player(b.getUUID());
+                long coinsBefore = rb.coins;
+                int xpBefore = b.totalExperience;
+                PartyManager.shareKill(a, zombie, b);
+                zombie.discard();
+                int wantCoins = (int) Math.round(Definitions.economy().mobKillCoins() * Definitions.town().partyCoinShare());
+                if (rb.coins - coinsBefore != wantCoins) bad.add("party mate got " + (rb.coins - coinsBefore) + " kill coins, expected " + wantCoins);
+                if (Definitions.town().partyXpShare() > 0 && b.totalExperience <= xpBefore) bad.add("party mate got no XP from a friend's kill");
+            }
+        }
+
         // no friendly fire, from a hit or a skill projectile
         var hit = new LivingIncomingDamageEvent(b, new DamageContainer(a.damageSources().playerAttack(a), 4f));
         NeoForge.EVENT_BUS.post(hit);
@@ -639,6 +699,28 @@ public final class GameplaySelfTest {
         PartyManager.kick(a, "SmokeFriend");
         if (PartyManager.sameParty(a.getUUID(), b.getUUID())) bad.add("kick did not remove");
         PartyManager.decline(b);
+
+        // welcome kit: 32 bread, once
+        PlayerRecord ra = KingdomData.get(a.server).player(a.getUUID());
+        ra.starterKits.remove("welcome");
+        int breadBefore = a.getInventory().countItem(net.minecraft.world.item.Items.BREAD);
+        if (!com.dominiontrademarketing.kingdomcore.skills.Skills.giveWelcomeKit(a, ra)) bad.add("welcome kit not given");
+        int bread = a.getInventory().countItem(net.minecraft.world.item.Items.BREAD) - breadBefore;
+        if (bread != 32) bad.add("welcome kit gave " + bread + " bread");
+        if (com.dominiontrademarketing.kingdomcore.skills.Skills.giveWelcomeKit(a, ra)) bad.add("welcome kit given twice");
+        a.getInventory().clearOrCountMatchingItems(st -> st.is(net.minecraft.world.item.Items.BREAD), -1, a.inventoryMenu.getCraftSlots());
+
+        // archers never run out of arrows (and can't pick the free ones up); other classes need arrows
+        String classBefore = ra.classId;
+        a.getInventory().clearOrCountMatchingItems(st -> st.is(net.minecraft.world.item.Items.ARROW), -1, a.inventoryMenu.getCraftSlots());
+        ItemStack bow = new ItemStack(net.minecraft.world.item.Items.BOW);
+        ra.classId = "archer";
+        ItemStack ammo = a.getProjectile(bow);
+        if (ammo.isEmpty()) bad.add("archer with no arrows has no ammo");
+        else if (!ammo.has(net.minecraft.core.component.DataComponents.INTANGIBLE_PROJECTILE)) bad.add("archer's free arrow could be picked up");
+        ra.classId = "warrior";
+        if (!a.getProjectile(bow).isEmpty()) bad.add("non-archer with no arrows got ammo");
+        ra.classId = classBefore;
         return verdict(bad, notes);
     }
 

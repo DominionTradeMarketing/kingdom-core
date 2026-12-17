@@ -47,6 +47,67 @@ public final class Travel {
         d.register(Commands.literal("spawn").executes(c -> reply(c, Travel::hub)));
         d.register(Commands.literal("sethome").executes(c -> reply(c, Travel::setHome)));
         d.register(Commands.literal("home").executes(c -> reply(c, Travel::home)));
+        NPC_COMMANDS.forEach((cmd, role) -> d.register(Commands.literal(cmd).executes(c -> reply(c, p -> toNpc(p, role)))));
+    }
+
+    /** Short commands that take a player to a town NPC (free, no cooldown; not in a fight or a dungeon). */
+    public static final Map<String, com.dominiontrademarketing.kingdomcore.npc.NpcManager.Role> NPC_COMMANDS = new java.util.LinkedHashMap<>();
+    static {
+        NPC_COMMANDS.put("quest", com.dominiontrademarketing.kingdomcore.npc.NpcManager.Role.TAVERN);
+        NPC_COMMANDS.put("tavern", com.dominiontrademarketing.kingdomcore.npc.NpcManager.Role.TAVERN);
+        NPC_COMMANDS.put("bounty", com.dominiontrademarketing.kingdomcore.npc.NpcManager.Role.QUEST_BOARD);
+        NPC_COMMANDS.put("classmaster", com.dominiontrademarketing.kingdomcore.npc.NpcManager.Role.CLASS_MASTER);
+        NPC_COMMANDS.put("blacksmith", com.dominiontrademarketing.kingdomcore.npc.NpcManager.Role.BLACKSMITH);
+        NPC_COMMANDS.put("market", com.dominiontrademarketing.kingdomcore.npc.NpcManager.Role.MARKET_TRADER);
+        NPC_COMMANDS.put("alchemist", com.dominiontrademarketing.kingdomcore.npc.NpcManager.Role.ALCHEMIST);
+        NPC_COMMANDS.put("king", com.dominiontrademarketing.kingdomcore.npc.NpcManager.Role.KING);
+        NPC_COMMANDS.put("registrar", com.dominiontrademarketing.kingdomcore.npc.NpcManager.Role.CLAN_REGISTRAR);
+        NPC_COMMANDS.put("scout", com.dominiontrademarketing.kingdomcore.npc.NpcManager.Role.DUNGEON_SCOUT);
+    }
+
+    /** Puts the player on a free spot a few blocks in front of the NPC, facing it. */
+    public static Component toNpc(ServerPlayer player, com.dominiontrademarketing.kingdomcore.npc.NpcManager.Role role) {
+        net.minecraft.core.GlobalPos at = KingdomData.get(player.server).npcs().get(role.id());
+        if (at == null) return Chat.error("The " + role.title() + " isn't in town yet.");
+        if (DungeonManager.isInRun(player.getUUID()) || inDungeonWorld(player)) return Chat.error("You can't leave a dungeon that way. Win or fall!");
+        if (player.getLastHurtByMob() != null && player.tickCount - player.getLastHurtByMobTimestamp() < COMBAT_SECONDS * 20) {
+            return Chat.error("You're in a fight. Wait " + COMBAT_SECONDS + " seconds after the last hit.");
+        }
+        ServerLevel level = player.server.getLevel(at.dimension());
+        if (level == null) return Chat.error("The " + role.title() + "'s world isn't loaded.");
+        BlockPos npc = at.pos();
+        BlockPos spot = standSpot(level, npc);
+        double x = spot.getX() + 0.5, z = spot.getZ() + 0.5;
+        float yaw = (float) Math.toDegrees(Math.atan2(-(npc.getX() + 0.5 - x), npc.getZ() + 0.5 - z));
+        Long last = LAST_TRIP.get(player.getUUID());
+        go(player, level, x, spot.getY(), z, yaw);
+        // NPC trips are free: they don't use up the /hub /home cooldown.
+        if (last == null) LAST_TRIP.remove(player.getUUID());
+        else LAST_TRIP.put(player.getUUID(), last);
+        return Component.literal(role.title() + ". Right-click them to talk.").withStyle(ChatFormatting.GOLD);
+    }
+
+    /** A spot 2-3 blocks from {@code npc} with solid ground and room to stand, or the NPC's own spot. */
+    static BlockPos standSpot(ServerLevel level, BlockPos npc) {
+        int[][] dirs = {{0, 1}, {1, 0}, {0, -1}, {-1, 0}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}};
+        for (int dist = 3; dist >= 2; dist--) {
+            for (int[] d : dirs) {
+                for (int dy = 0; dy >= -1; dy--) {
+                    BlockPos feet = npc.offset(d[0] * dist, dy, d[1] * dist);
+                    if (canStand(level, feet)) return feet;
+                }
+                BlockPos up = npc.offset(d[0] * dist, 1, d[1] * dist);
+                if (canStand(level, up)) return up;
+            }
+        }
+        return npc;
+    }
+
+    private static boolean canStand(ServerLevel level, BlockPos feet) {
+        return level.getBlockState(feet.below()).isFaceSturdy(level, feet.below(), net.minecraft.core.Direction.UP)
+                && level.getBlockState(feet).getCollisionShape(level, feet).isEmpty()
+                && level.getBlockState(feet.above()).getCollisionShape(level, feet.above()).isEmpty()
+                && level.getFluidState(feet).isEmpty();
     }
 
     private static int reply(CommandContext<CommandSourceStack> c, java.util.function.Function<ServerPlayer, Component> action) throws CommandSyntaxException {

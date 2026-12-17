@@ -70,6 +70,14 @@ public final class DungeonManager {
     private static final int SLOT_SPACING = 1024;
     private static final double GATE_RANGE = 4.0;
     private static final int BOSS_MISSING_LIMIT_SECONDS = 10;
+    /** Seconds a fallen fighter waits, watching as a spirit, before they may rejoin (person 2026-12-17). */
+    public static final int REJOIN_SECONDS = 15;
+    /** A spirit who picks nothing this long after the wait is sent home (so an AFK player can't hold a run open). */
+    public static final int CHOICE_TIMEOUT_SECONDS = 60;
+    /** Entity tags on a waiting spirit: the tag itself, and the game mode to give back (survives a crash). */
+    static final String SPIRIT_TAG = "kingdom_core_spirit";
+    private static final String SPIRIT_MODE_PREFIX = "kingdom_core_spirit_mode:";
+    private static final Set<UUID> PROMPTED = new HashSet<>();
 
     private static final Map<Integer, ActiveRun> RUNS = new LinkedHashMap<>();
     private static final CombatTimer COMBAT = new CombatTimer();
@@ -340,11 +348,8 @@ public final class DungeonManager {
             data.player(id).returnPoint = new PlayerRecord.ReturnPoint(p.level().dimension().location().toString(),
                     p.getX(), p.getY(), p.getZ(), p.getYRot(), p.getXRot());
             // Spread players along the south edge, facing the boss.
-            double angle = Math.PI / 2 + (i - (count - 1) / 2.0) * 0.15;
-            double dist = ar.def.arenaRadius() - 4;
-            double x = ar.center.getX() + 0.5 + Math.cos(angle) * dist;
-            double z = ar.center.getZ() + 0.5 + Math.sin(angle) * dist;
-            p.teleportTo(level, x, ArenaBuilder.FLOOR_Y, z, 180f, 0f);
+            double[] at = entrance(ar, i, count);
+            p.teleportTo(level, at[0], ArenaBuilder.FLOOR_Y, at[1], 180f, 0f);
             i++;
         }
         data.setDirty();
@@ -506,6 +511,7 @@ public final class DungeonManager {
 
     /** Sends a player back to where they entered from, and forgets the return point. */
     public static void sendHome(ServerPlayer player) {
+        restoreFromSpirit(player);
         KingdomData data = KingdomData.get(player.server);
         PlayerRecord record = data.player(player.getUUID());
         PlayerRecord.ReturnPoint rp = record.returnPoint;
@@ -560,6 +566,7 @@ public final class DungeonManager {
                     }
                 }
                 case FIGHT -> {
+                    tickFallen(server, ar, dungeons, now);
                     // Anyone who left the arena some other way is out.
                     for (UUID id : new ArrayList<>(run.inFight())) {
                         ServerPlayer p = server.getPlayerList().getPlayer(id);
@@ -587,6 +594,7 @@ public final class DungeonManager {
                     }
                 }
                 case LOOT -> {
+                    tickFallen(server, ar, dungeons, now);
                     if (run.lootExpired(now)) {
                         run.end(DungeonRun.Result.WIN);
                     } else {
@@ -632,7 +640,15 @@ public final class DungeonManager {
             player.getInventory().clearContent();
             ActiveRun ar = runOf(player.getUUID());
             if (ar != null) {
-                ar.run.markOut(player.getUUID());
+                if (ar.run.fall(player.getUUID(), now(server), REJOIN_SECONDS * 20L)) {
+                    PROMPTED.remove(player.getUUID());
+                    int left = ar.run.rejoinsLeft(player.getUUID());
+                    player.sendSystemMessage(Chat.info("You fell. Respawn to watch as a spirit; you can rejoin the fight in "
+                            + REJOIN_SECONDS + "s (" + left + (left == 1 ? " rejoin" : " rejoins") + " left after this)."));
+                    tellMembers(server, ar, Chat.info(player.getGameProfile().getName() + " fell and can rejoin in " + REJOIN_SECONDS + "s."));
+                } else if (ar.run.isMember(player.getUUID()) && ar.run.phase() == DungeonRun.Phase.FIGHT) {
+                    player.sendSystemMessage(Chat.error("You fell with no rejoins left. You'll be sent back; your items are safe."));
+                }
                 afterChange(server, ar);
             }
         }
@@ -656,16 +672,127 @@ public final class DungeonManager {
 
     public static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
         if (event.isEndConquered() || !(event.getEntity() instanceof ServerPlayer player)) return;
+        ActiveRun downedIn = runOf(player.getUUID());
+        if (downedIn != null && downedIn.run.isDowned(player.getUUID())) {
+            becomeSpirit(player, downedIn);
+            return;
+        }
         if (KingdomData.get(player.server).player(player.getUUID()).returnPoint != null && !isFighting(player.getUUID())) {
             sendHome(player);
             player.sendSystemMessage(Chat.info("You fell in the dungeon and were sent back. Your items are safe."));
         }
     }
 
+    // ---------------------------------------------------------------- falling and rejoining
+
+    /** Where fighters stand at the start and come back in: the south edge, facing the boss. */
+    private static double[] entrance(ActiveRun ar, int i, int count) {
+        double angle = Math.PI / 2 + (i - (count - 1) / 2.0) * 0.15;
+        double dist = ar.def.arenaRadius() - 4;
+        return new double[] {ar.center.getX() + 0.5 + Math.cos(angle) * dist, ar.center.getZ() + 0.5 + Math.sin(angle) * dist};
+    }
+
+    /** A fallen fighter watches the fight as a spirit (spectator, kept inside the arena) until they choose. */
+    static void becomeSpirit(ServerPlayer player, ActiveRun ar) {
+        ServerLevel level = player.server.getLevel(DUNGEON_DIMENSION);
+        if (level == null || ar.center == null) return;
+        if (!player.getTags().contains(SPIRIT_TAG)) {
+            player.getTags().removeIf(t -> t.startsWith(SPIRIT_MODE_PREFIX));
+            player.addTag(SPIRIT_MODE_PREFIX + player.gameMode.getGameModeForPlayer().getName());
+            player.addTag(SPIRIT_TAG);
+        }
+        player.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+        double[] at = entrance(ar, 0, 1);
+        player.teleportTo(level, at[0], ArenaBuilder.FLOOR_Y + 6, at[1], 180f, 30f);
+    }
+
+    /** Gives a spirit their game mode back (safe to call on anyone). */
+    static void restoreFromSpirit(ServerPlayer player) {
+        if (!player.getTags().contains(SPIRIT_TAG)) return;
+        net.minecraft.world.level.GameType mode = net.minecraft.world.level.GameType.SURVIVAL;
+        for (String t : player.getTags()) {
+            if (t.startsWith(SPIRIT_MODE_PREFIX)) mode = net.minecraft.world.level.GameType.byName(t.substring(SPIRIT_MODE_PREFIX.length()), mode);
+        }
+        if (mode == net.minecraft.world.level.GameType.SPECTATOR) mode = net.minecraft.world.level.GameType.SURVIVAL;
+        player.getTags().removeIf(t -> t.equals(SPIRIT_TAG) || t.startsWith(SPIRIT_MODE_PREFIX));
+        player.setGameMode(mode);
+        PROMPTED.remove(player.getUUID());
+    }
+
+    public static boolean isSpirit(ServerPlayer player) {
+        return player.getTags().contains(SPIRIT_TAG);
+    }
+
+    /** "Rejoin the fight": back at the arena entrance with 3 seconds of protection. */
+    public static Component rejoin(ServerPlayer player) {
+        ActiveRun ar = runOf(player.getUUID());
+        if (ar == null || !ar.run.isDowned(player.getUUID())) return Chat.error("You aren't waiting to rejoin a fight.");
+        if (!player.isAlive()) return Chat.error("Respawn first.");
+        long left = ar.run.rejoinTicksLeft(player.getUUID(), now(player.server));
+        if (left > 0) return Chat.info("You can rejoin in " + Cooldowns.ticksToSeconds(left) + "s.");
+        ServerLevel level = player.server.getLevel(DUNGEON_DIMENSION);
+        if (level == null || !ar.run.rejoin(player.getUUID(), now(player.server))) return Chat.error("The fight is over.");
+        restoreFromSpirit(player);
+        double[] at = entrance(ar, 0, 1);
+        player.teleportTo(level, at[0], ArenaBuilder.FLOOR_Y, at[1], 180f, 0f);
+        player.setHealth(player.getMaxHealth());
+        player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE, 60, 4, false, false, true));
+        tellMembers(player.server, ar, Chat.info(player.getGameProfile().getName() + " is back in the fight!"));
+        int n = ar.run.rejoinsLeft(player.getUUID());
+        return Chat.info("Back in! " + n + (n == 1 ? " rejoin" : " rejoins") + " left this run.");
+    }
+
+    /** The choice screen once the wait is over. */
+    private static void promptRejoin(ServerPlayer player, ActiveRun ar) {
+        int n = ar.run.rejoinsLeft(player.getUUID());
+        var d = new com.dominiontrademarketing.kingdomcore.network.ClientSync.Dialog("You fell", "minecraft:totem_of_undying");
+        d.subtitle(ar.def.name());
+        d.greet(ar.run.inFight().isEmpty() ? "The boss is waiting. It keeps the damage you did." : "Your party is still fighting.");
+        d.chip(n + (n == 1 ? " rejoin" : " rejoins") + " left after this", n > 0 ? "info" : "warn");
+        d.chip("Items safe", "good");
+        d.action("minecraft:iron_sword", "Rejoin the fight", "Back at the entrance, full health", "kingdom dungeon rejoin");
+        d.action("minecraft:oak_door", "Leave the dungeon", "Back to where you came in", "kingdom dungeon leave");
+        d.close("Keep watching");
+        com.dominiontrademarketing.kingdomcore.network.ClientSync.openDialog(player, d);
+        player.sendSystemMessage(Chat.info("Ready: ")
+                .append(Chat.button("Rejoin", "/kingdom dungeon rejoin", "Back into the fight at the entrance", ChatFormatting.GREEN))
+                .append(Component.literal(" "))
+                .append(Chat.button("Leave", "/kingdom dungeon leave", "Back to where you came in", ChatFormatting.GRAY)));
+    }
+
+    /** Every second: spirits see the countdown, get the choice, stay in the arena, and time out if away. */
+    private static void tickFallen(MinecraftServer server, ActiveRun ar, ServerLevel dungeons, long now) {
+        for (UUID id : new ArrayList<>(ar.run.downed())) {
+            ServerPlayer p = server.getPlayerList().getPlayer(id);
+            long readyAt = ar.run.rejoinAt(id);
+            if (now >= readyAt + CHOICE_TIMEOUT_SECONDS * 20L) {
+                ar.run.markOut(id);
+                if (p != null) {
+                    p.sendSystemMessage(Chat.info("You didn't rejoin, so you were sent back. Your items are safe."));
+                    if (p.isAlive() && p.level().dimension().equals(DUNGEON_DIMENSION)) sendHome(p);
+                }
+                continue;
+            }
+            if (p == null || !p.isAlive() || !isSpirit(p)) continue;
+            if (dungeons != null && ar.center != null && p.level() == dungeons
+                    && p.distanceToSqr(ar.center.getX() + 0.5, p.getY(), ar.center.getZ() + 0.5) > Math.pow(ar.def.arenaRadius() + 6, 2)) {
+                double[] at = entrance(ar, 0, 1);
+                p.teleportTo(dungeons, at[0], ArenaBuilder.FLOOR_Y + 6, at[1], p.getYRot(), p.getXRot());
+            }
+            long left = ar.run.rejoinTicksLeft(id, now);
+            if (left > 0) {
+                p.displayClientMessage(Component.literal("Rejoin in " + Cooldowns.ticksToSeconds(left) + "s").withStyle(ChatFormatting.GOLD), true);
+            } else {
+                p.displayClientMessage(Component.literal("Rejoin or leave: /kingdom dungeon rejoin").withStyle(ChatFormatting.GREEN), true);
+                if (PROMPTED.add(id)) promptRejoin(p, ar);
+            }
+        }
+    }
+
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         boolean hasReturn = KingdomData.get(player.server).player(player.getUUID()).returnPoint != null;
-        if ((hasReturn || player.level().dimension().equals(DUNGEON_DIMENSION)) && !isFighting(player.getUUID())) {
+        if ((hasReturn || isSpirit(player) || player.level().dimension().equals(DUNGEON_DIMENSION)) && !isFighting(player.getUUID())) {
             sendHome(player);
             player.sendSystemMessage(Chat.info("You were sent back from the dungeon."));
         }
@@ -745,6 +872,7 @@ public final class DungeonManager {
     public static void reset() {
         RUNS.clear();
         KEPT_ITEMS.clear();
+        PROMPTED.clear();
         LAST_GATE_PROMPT.clear();
         nextRunId = 1;
     }

@@ -49,7 +49,7 @@ public final class TownLabels {
             e.addTag(TAG + "_" + gen);
             level.addFreshEntity(e);
             n++;
-            if (label.sign() != null) hangSign(level, origin.offset(label.sign()), label.signFacing(), label.name());
+            if (label.sign() != null) hangSign(level, origin.offset(label.sign()), label.signFacing(), label.name(), label.signKind());
         }
         for (TownBuilder.Sign sign : meta.signs()) putSign(level, origin.offset(sign.pos()), sign);
         return n;
@@ -68,7 +68,8 @@ public final class TownLabels {
         if (level.getBlockEntity(at) instanceof net.minecraft.world.level.block.entity.SignBlockEntity be) {
             net.minecraft.world.level.block.entity.SignText text = new net.minecraft.world.level.block.entity.SignText();
             for (int i = 0; i < Math.min(4, sign.lines().size()); i++) text = text.setMessage(i, Component.literal(sign.lines().get(i)));
-            text = text.setColor(net.minecraft.world.item.DyeColor.WHITE).setHasGlowingText(true);
+            text = text.setColor(net.minecraft.world.item.DyeColor.byName(sign.color(), net.minecraft.world.item.DyeColor.WHITE))
+                    .setHasGlowingText(sign.glow());
             be.setText(text, true);
             be.setText(text, false);
             be.setWaxed(true);
@@ -114,14 +115,25 @@ public final class TownLabels {
         return t;
     }
 
-    /** A spruce hanging sign with the building's name, hung from the wall beside the door. */
-    private static void hangSign(ServerLevel level, BlockPos at, String facing, String name) {
+    /**
+     * A spruce hanging sign with the building's name: hung from the wall beside the door ("wall", the board
+     * stands out from the wall like a shop sign), or hung from a lintel or ceiling ("ceiling", the board faces
+     * {@code facing}, e.g. under the castle porch facing the courtyard).
+     */
+    private static void hangSign(ServerLevel level, BlockPos at, String facing, String name, String kind) {
         net.minecraft.core.Direction dir = net.minecraft.core.Direction.byName(facing);
         if (dir == null || !dir.getAxis().isHorizontal()) return;
         level.getChunk(at);
-        if (!level.getBlockState(at).isAir() && !(level.getBlockState(at).getBlock() instanceof net.minecraft.world.level.block.WallHangingSignBlock)) return;
-        level.setBlock(at, net.minecraft.world.level.block.Blocks.SPRUCE_WALL_HANGING_SIGN.defaultBlockState()
-                .setValue(net.minecraft.world.level.block.WallHangingSignBlock.FACING, dir), net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+        var here = level.getBlockState(at).getBlock();
+        if (!level.getBlockState(at).isAir() && !(here instanceof net.minecraft.world.level.block.SignBlock)) return;
+        net.minecraft.world.level.block.state.BlockState state = "ceiling".equals(kind)
+                ? net.minecraft.world.level.block.Blocks.SPRUCE_HANGING_SIGN.defaultBlockState()
+                        .setValue(net.minecraft.world.level.block.CeilingHangingSignBlock.ROTATION,
+                                net.minecraft.world.level.block.state.properties.RotationSegment.convertToSegment(dir))
+                        .setValue(net.minecraft.world.level.block.CeilingHangingSignBlock.ATTACHED, false)
+                : net.minecraft.world.level.block.Blocks.SPRUCE_WALL_HANGING_SIGN.defaultBlockState()
+                        .setValue(net.minecraft.world.level.block.WallHangingSignBlock.FACING, dir);
+        level.setBlock(at, state, net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
         if (level.getBlockEntity(at) instanceof net.minecraft.world.level.block.entity.SignBlockEntity sign) {
             net.minecraft.world.level.block.entity.SignText text = new net.minecraft.world.level.block.entity.SignText()
                     .setMessage(1, Component.literal(name))

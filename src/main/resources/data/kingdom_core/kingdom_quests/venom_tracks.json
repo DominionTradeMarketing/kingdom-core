@@ -1,14 +1,14 @@
 {
   "name": "Venom Tracks",
   "giver": "tavern",
-  "description": "Hunters found strange tracks and dried venom on the forest floor. Something big is stirring out in the swamps. Bring me spider eyes so the alchemist can study the venom.",
+  "description": "Hunters found strange tracks and dried venom on the forest floor. Something big is stirring out in the swamps. Bring me spider eyes so the alchemist can study the venom. Spiders roam the fields just past the town's safe ring, day and night.",
   "objectives": [
     {
       "type": "deliver",
       "target": "minecraft:spider_eye",
       "text": "Spider eyes",
-      "hint": "Kill spiders at night. They drop eyes.",
-      "count": 6
+      "hint": "Kill spiders outside town. Each drops an eye.",
+      "count": 3
     }
   ],
   "rewards": {

@@ -79,4 +79,54 @@ class DungeonRunTest {
         assertEquals(DungeonRun.Result.WIN, run.result());
         assertTrue(run.fought().contains(bob));
     }
+
+    @Test
+    void fallenFighterWaitsThenRejoins() {
+        DungeonRun run = new DungeonRun(1, "naga", alex, false, 6, 0, 0);
+        run.start();
+        assertTrue(run.fall(alex, 100, 300));
+        // Solo and down: the run waits for them instead of wiping.
+        assertEquals(DungeonRun.Phase.FIGHT, run.phase());
+        assertTrue(run.isDowned(alex));
+        assertFalse(run.rejoin(alex, 399));
+        assertEquals(1, run.rejoinTicksLeft(alex, 399));
+        assertTrue(run.rejoin(alex, 400));
+        assertTrue(run.isFighting(alex));
+        assertEquals(DungeonRun.REJOINS - 1, run.rejoinsLeft(alex));
+    }
+
+    @Test
+    void outOfRejoinsIsAWipe() {
+        DungeonRun run = new DungeonRun(1, "naga", alex, false, 6, 0, 0);
+        run.start();
+        for (int i = 0; i < DungeonRun.REJOINS; i++) {
+            assertTrue(run.fall(alex, i * 1000L, 300));
+            assertTrue(run.rejoin(alex, i * 1000L + 300));
+        }
+        assertFalse(run.fall(alex, 9000, 300));
+        assertEquals(DungeonRun.Result.WIPE, run.result());
+    }
+
+    @Test
+    void leavingWhileDownIsOut() {
+        DungeonRun run = publicRun(6);
+        run.join(bob);
+        run.start();
+        run.fall(alex, 0, 300);
+        run.leave(bob);
+        assertEquals(DungeonRun.Phase.FIGHT, run.phase());
+        run.leave(alex);
+        assertEquals(DungeonRun.Result.WIPE, run.result());
+    }
+
+    @Test
+    void fallenFighterStillSharesTheWin() {
+        DungeonRun run = publicRun(6);
+        run.join(bob);
+        run.start();
+        run.fall(alex, 0, 300);
+        run.bossKilled(10, 600);
+        assertTrue(run.fought().contains(alex));
+        assertTrue(run.rejoin(alex, 300));
+    }
 }

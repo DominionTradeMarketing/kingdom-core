@@ -136,22 +136,58 @@ public final class VitalsHud {
         String foodText = food + " / 20";
         outlined(g, font, foodText, right + Math.round(BAR_W * FILL_TO) - 2 - font.width(foodText), textY, 0xFFFFFFFF);
 
-        // Chips above the bars: armor on the left, air on the right (only while it's running out).
+        // Chips above the bars: armor and air (only while it's running out) on the left, coins on the right.
         int chipY = barY - 11;
+        int chipX = left;
         int armor = p.getArmorValue();
         if (armor > 0) {
-            chip(g, font, "   " + armor, left, chipY, 0xFFD0D8E0);
-            HudArt.icon(g, "armor", left + 1, chipY + 1, 8);
+            String text = "   " + armor;
+            chip(g, font, text, chipX, chipY, 0xFFD0D8E0);
+            HudArt.icon(g, "armor", chipX + 1, chipY + 1, 8);
+            chipX += font.width(text) + 10;
         }
         int air = p.getAirSupply();
         int maxAir = p.getMaxAirSupply();
         if (p.isEyeInFluid(net.minecraft.tags.FluidTags.WATER) || air < maxAir) {
             String text = "   " + Math.max(0, Math.round(100f * air / maxAir)) + "%";
-            int cx = right + BAR_W - font.width(text) - 6;
-            chip(g, font, text, cx, chipY, air < maxAir / 4 ? 0xFFFF6060 : 0xFF8FD8FF);
-            HudArt.icon(g, "air", cx + 1, chipY + 1, 8);
+            chip(g, font, text, chipX, chipY, air < maxAir / 4 ? 0xFFFF6060 : 0xFF8FD8FF);
+            HudArt.icon(g, "air", chipX + 1, chipY + 1, 8);
+        }
+        coins(g, font, right + BAR_W, chipY);
+    }
+
+    /** Coins the HUD last saw, and a "+N" that floats up from the purse for a moment after earning. */
+    private static long lastCoins = -1;
+    private static long gained;
+    private static long gainedAt;
+
+    /** The purse: always-visible coin count right-aligned at {@code rightEdge}, like the gold counter of an RPG HUD. */
+    private static void coins(GuiGraphics g, Font font, int rightEdge, int y) {
+        if (!ClientState.hasData()) return;
+        long coins = ClientState.coins();
+        long now = net.minecraft.Util.getMillis();
+        if (lastCoins >= 0 && coins > lastCoins) {
+            gained = now - gainedAt < POPUP_MS ? gained + (coins - lastCoins) : coins - lastCoins;
+            gainedAt = now;
+        }
+        lastCoins = coins;
+        String text = "    " + String.format(java.util.Locale.ROOT, "%,d", coins);
+        int x = rightEdge - font.width(text) - 6;
+        chip(g, font, text, x, y, 0xFFFFD84A);
+        HudArt.icon(g, "coin", x + 2, y, 10);
+        long age = now - gainedAt;
+        if (gained > 0 && age < POPUP_MS) {
+            float t = age / (float) POPUP_MS;
+            int alpha = (int) (255 * Math.min(1f, 2f * (1f - t)));
+            if (alpha > 8) {
+                String plus = "+" + gained + " coin" + (gained == 1 ? "" : "s");
+                int py = y - 10 - Math.round(8 * t);
+                g.drawString(font, plus, rightEdge - font.width(plus) - 3, py, (alpha << 24) | 0xFFE060, true);
+            }
         }
     }
+
+    private static final long POPUP_MS = 2000;
 
     /** Fraction of the bar texture to show for a fill of {@code f} (the fill starts after the icon). */
     private static float fill(float f) {

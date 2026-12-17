@@ -33,6 +33,22 @@ class BlendShapeTest {
     }
 
     @Test
+    void highLandSlopesGentlyNotAsATrench() {
+        // wild land 24 blocks above the town: no step steeper than 2 blocks between neighbours,
+        // and still mostly low within 6 blocks of the wall (meets the town's ground)
+        for (int x = 0; x < 300; x += 3) {
+            int prev = BlendShape.target(x, 0, 0, 64, 88);
+            for (int d = 1; d <= BlendShape.RING; d++) {
+                int h = BlendShape.target(x, 0, d, 64, 88);
+                assertTrue(Math.abs(h - prev) <= 2, "step at x=" + x + " d=" + d + ": " + prev + " -> " + h);
+                prev = h;
+            }
+            assertEquals(88, prev, "reaches the wild land by the ring's edge at x=" + x);
+            assertTrue(BlendShape.target(x, 0, 3, 64, 88) <= 65, "near the wall at x=" + x);
+        }
+    }
+
+    @Test
     void noiseIsSmoothAndBounded() {
         for (int i = 0; i < 1000; i++) {
             double a = BlendShape.noise(i, i * 0.5, 20, 1), b = BlendShape.noise(i + 1, i * 0.5, 20, 1);
