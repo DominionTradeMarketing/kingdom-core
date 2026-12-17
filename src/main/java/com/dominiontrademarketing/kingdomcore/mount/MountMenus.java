@@ -56,14 +56,14 @@ public final class MountMenus {
             for (MountDefinition def : Mounts.all().values()) {
                 if (!s.owned.contains(def.id())) continue;
                 String stats = stats(def) + " · " + s.ridden.getOrDefault(def.id(), 0L) + " blocks ridden";
-                if (def.id().equals(s.active)) d.locked(def.icon(), def.name() + " (whistle calls this one)", stats);
+                if (def.id().equals(s.active)) d.action(def.icon(), "Whistle your " + def.name() + " (active)", stats, "kingdom mount whistle");
                 else d.action(def.icon(), "Ride the " + def.name(), stats, "kingdom mount choose " + def.id());
             }
             if (active != null && active.coats().size() > 1) {
                 d.section(active.name() + " coats");
                 String current = s.coat(active);
                 for (MountDefinition.Coat coat : active.coats().values()) {
-                    if (coat.id().equals(current)) d.locked("minecraft:leather_horse_armor", coat.name(), "Wearing this coat");
+                    if (coat.id().equals(current)) d.action("minecraft:leather_horse_armor", coat.name() + " (wearing)", "Your " + active.name() + " wears this now", "kingdom mount coat " + coat.id());
                     else d.action("minecraft:leather_horse_armor", coat.name(), "Free · change any time", "kingdom mount coat " + coat.id());
                 }
             }
