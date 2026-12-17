@@ -298,6 +298,9 @@ public final class QuestManager {
         record.activeQuests.remove(questId);
         record.completedQuests.add(questId);
         if (quest.repeatable()) record.questReadyAt.put(questId, now(player) + quest.cooldownMinutes() * 1200L);
+        if (quest.repeatable() && NpcManager.Role.QUEST_BOARD.id().equals(quest.giver())) {
+            com.dominiontrademarketing.kingdomcore.qol.Contracts.onBounty(player);
+        }
         data.setDirty();
         MutableComponent msg = Component.literal("Quest complete: " + quest.name() + "!").withStyle(ChatFormatting.GOLD);
         com.dominiontrademarketing.kingdomcore.economy.Coins.give(player, quest.rewardCoins(), quest.name());

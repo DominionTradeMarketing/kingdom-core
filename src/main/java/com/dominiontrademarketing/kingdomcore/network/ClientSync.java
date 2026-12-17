@@ -378,6 +378,7 @@ public final class ClientSync {
         }
         o.add("quests", quests);
         o.add("goal", goal(player, r, data));
+        o.add("contracts", com.dominiontrademarketing.kingdomcore.qol.Contracts.json(player));
         o.add("party", PartyManager.hud(player));
         com.dominiontrademarketing.kingdomcore.data.Clan clan = data.clanOf(player.getUUID());
         if (clan != null) {
@@ -399,13 +400,13 @@ public final class ClientSync {
     /** The one thing the player should do next, and where, for the HUD. */
     private static JsonObject goal(ServerPlayer player, PlayerRecord r, KingdomData data) {
         if (DungeonManager.isInRun(player.getUUID())) return goalJson("Defeat the boss!", null, player);
-        Waypoints.Waypoint waypoint = Waypoints.get(player);
-        if (waypoint != null) return goalJson(waypoint.label(), waypoint.pos(), player);
         // Just died: point the way back to the grave for a while (the Grave Compass keeps pointing after that).
         var grave = com.dominiontrademarketing.kingdomcore.qol.Graves.nearest(player);
         if (grave != null && System.currentTimeMillis() - grave.createdAt < 30 * 60_000L) {
             return goalJson("Get your things back from your grave", grave.pos, player);
         }
+        Waypoints.Waypoint waypoint = Waypoints.get(player);
+        if (waypoint != null) return goalJson(waypoint.label(), waypoint.pos(), player);
         ClassDefinition def = Definitions.classes().get(r.classId);
         if (def == null) return goalJson("Pick a class at the Class Master", npc(data, NpcManager.Role.CLASS_MASTER), player);
         if (r.skillsFor(def.id()).isEmpty()) {

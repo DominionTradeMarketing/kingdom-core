@@ -20,8 +20,8 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 /**
- * Quality-of-life features picked from other RPG servers (person 2026-12-17): the loot pouch, the item magnet and
- * death graves. Loot beams are client side (client/LootBeams).
+ * Quality-of-life features picked from other RPG servers (person 2026-12-17): the loot pouch, the item magnet,
+ * death graves and daily contracts. Loot beams are client side (client/LootBeams).
  */
 public final class Qol {
     private Qol() {}
@@ -34,6 +34,8 @@ public final class Qol {
         bus.addListener(Graves::onRespawn);
         bus.addListener(EventPriority.HIGHEST, Graves::onRightClickBlock);
         bus.addListener(EventPriority.HIGH, Graves::onBreak);
+        bus.addListener(Contracts::onLivingDeath);
+        bus.addListener(EventPriority.LOWEST, Contracts::onBreak);
         bus.addListener(Qol::onTick);
         bus.addListener(Qol::onStopped);
     }

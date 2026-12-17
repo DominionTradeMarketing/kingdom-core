@@ -100,6 +100,7 @@ public final class GameplaySelfTest {
         out.add(part("death grave: items and XP kept safe, compass, only the owner opens it", () -> com.dominiontrademarketing.kingdomcore.qol.Graves.selfTest(friend, hero)));
         out.add(part("loot pouch: pick-up, put in, take out, quests count it", () -> com.dominiontrademarketing.kingdomcore.qol.Pouch.selfTest(hero)));
         out.add(part("item magnet pulls nearby loot", () -> com.dominiontrademarketing.kingdomcore.qol.Magnet.selfTest(hero)));
+        out.add(part("daily contracts: progress, coins once, Daily Chest, reset next day", () -> com.dominiontrademarketing.kingdomcore.qol.Contracts.selfTest(hero)));
         out.add(part("companions", () -> companions(level, hero, center)));
         out.add(part("bestiary", () -> bestiary(hero)));
         out.add(part("screens and HUD data", () -> screens(level, hero, center)));

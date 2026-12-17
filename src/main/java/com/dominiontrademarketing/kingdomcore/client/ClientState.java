@@ -171,6 +171,12 @@ public final class ClientState {
     }
 
     @Nullable
+    /** Today's daily contracts: {"list":[{text, have, count, coins, done}], "resetIn", "chest", "chestCoins"}, or null. */
+    @javax.annotation.Nullable
+    public static JsonObject contracts() {
+        return state.has("contracts") && state.get("contracts").isJsonObject() ? state.getAsJsonObject("contracts") : null;
+    }
+
     public static JsonObject goal() {
         return state.has("goal") ? state.getAsJsonObject("goal") : null;
     }

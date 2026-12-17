@@ -189,6 +189,12 @@ public class PouchScreen extends Screen implements LayoutCheck {
         }
     }
 
+    /** How many of an item the screen shows (the agent play test reads it). */
+    public long count(String itemId) {
+        for (JsonObject it : items) if (ClientState.str(it, "id").equals(itemId)) return it.get("count").getAsLong();
+        return 0;
+    }
+
     /** 950, 1.2k, 34k, 1.5M */
     static String compact(long n) {
         if (n < 1000) return Long.toString(n);

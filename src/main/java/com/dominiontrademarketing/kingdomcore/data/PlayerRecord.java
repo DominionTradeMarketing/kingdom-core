@@ -59,6 +59,11 @@ public final class PlayerRecord {
     public boolean pouchAuto = true;
     /** Loose items nearby drift to the player (qol/Magnet). */
     public boolean magnet = true;
+    /** Daily contracts (qol/Contracts): the day the progress below is for, progress per contract, which were paid, and the chest. */
+    public long contractDay = -1;
+    public int[] contractProgress = new int[0];
+    public int contractPaid = 0;
+    public boolean contractChest = false;
 
     public record ReturnPoint(String dimension, double x, double y, double z, float yaw, float pitch) {
         CompoundTag save() {
@@ -138,6 +143,10 @@ public final class PlayerRecord {
         t.put("pouch", pouchTag);
         t.putBoolean("pouchOff", !pouchAuto);
         t.putBoolean("magnetOff", !magnet);
+        t.putLong("contractDay", contractDay);
+        t.putIntArray("contractProgress", contractProgress);
+        t.putInt("contractPaid", contractPaid);
+        t.putBoolean("contractChest", contractChest);
         return t;
     }
 
@@ -181,6 +190,10 @@ public final class PlayerRecord {
         }
         r.pouchAuto = !t.getBoolean("pouchOff");
         r.magnet = !t.getBoolean("magnetOff");
+        r.contractDay = t.contains("contractDay") ? t.getLong("contractDay") : -1;
+        r.contractProgress = t.getIntArray("contractProgress");
+        r.contractPaid = t.getInt("contractPaid");
+        r.contractChest = t.getBoolean("contractChest");
         return r;
     }
 

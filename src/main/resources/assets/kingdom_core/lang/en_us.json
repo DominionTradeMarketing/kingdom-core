@@ -250,5 +250,6 @@
   "item.kingdom_core.kingdom_heart": "Kingdom Heart",
   "block.kingdom_core.heart_pedestal": "Kingdom Heart",
   "block.kingdom_core.grave": "Grave",
-  "key.kingdom_core.pouch": "Open the loot pouch"
+  "key.kingdom_core.pouch": "Open the loot pouch",
+  "item.kingdom_core.daily_chest": "Daily Chest"
 }
