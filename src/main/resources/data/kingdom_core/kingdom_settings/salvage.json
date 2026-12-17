@@ -1,0 +1,7 @@
+{
+  "_comment": "Weapon salvage at the town Blacksmith (Draft numbers). Coins per weapon by roll rarity. Epic and better ask 'are you sure?' first. The 'salvage all' button only takes weapons up to bulk_up_to and never the one in your hand.",
+  "coins": {"common": 8, "uncommon": 15, "rare": 35, "epic": 80, "legendary": 200},
+  "unrolled": 4,
+  "confirm_from": "epic",
+  "bulk_up_to": "common"
+}

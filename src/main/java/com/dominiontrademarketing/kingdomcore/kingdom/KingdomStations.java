@@ -286,7 +286,7 @@ public final class KingdomStations {
         if (socketedRune(gear) != null) return "That item already has a rune.";
         boolean armor = gear.getItem() instanceof ArmorItem;
         if (r.gear().equals("armor") && !armor) return "This rune goes on armor.";
-        if (!r.gear().equals("armor") && (armor || !gear.isDamageableItem())) return "This rune goes on weapons and tools.";
+        if (!r.gear().equals("armor") && (armor || !gear.has(net.minecraft.core.component.DataComponents.MAX_DAMAGE))) return "This rune goes on weapons and tools.";
         if (gear.getCount() != 1) return "Hold a single item.";
         return null;
     }

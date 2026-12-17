@@ -126,6 +126,64 @@ public final class KingdomData extends SavedData {
         return zones;
     }
 
+    /** Death graves (qol/Graves) not yet looted, by id. */
+    private final Map<Integer, Grave> graves = new LinkedHashMap<>();
+    private int nextGraveId = 1;
+
+    /**
+     * A grave: where a player's dropped items wait after they die. {@code items} is the same list KeepGear uses
+     * ({"Slot": n, "Item": stack}), already saved, so this file needs no item registries.
+     */
+    public static final class Grave {
+        public final int id;
+        public final UUID owner;
+        public final String ownerName;
+        public final GlobalPos pos;
+        public final net.minecraft.nbt.ListTag items;
+        public int xp;
+        public final long createdAt;
+
+        public Grave(int id, UUID owner, String ownerName, GlobalPos pos, net.minecraft.nbt.ListTag items, int xp, long createdAt) {
+            this.id = id;
+            this.owner = owner;
+            this.ownerName = ownerName;
+            this.pos = pos;
+            this.items = items;
+            this.xp = xp;
+            this.createdAt = createdAt;
+        }
+
+        CompoundTag save() {
+            CompoundTag t = new CompoundTag();
+            t.putUUID("owner", owner);
+            t.putString("name", ownerName);
+            t.putString("dim", pos.dimension().location().toString());
+            t.putIntArray("pos", new int[] {pos.pos().getX(), pos.pos().getY(), pos.pos().getZ()});
+            t.put("items", items);
+            t.putInt("xp", xp);
+            t.putLong("created", createdAt);
+            return t;
+        }
+
+        @Nullable
+        static Grave load(int id, CompoundTag t) {
+            int[] p = t.getIntArray("pos");
+            net.minecraft.resources.ResourceLocation dim = net.minecraft.resources.ResourceLocation.tryParse(t.getString("dim"));
+            if (p.length != 3 || dim == null || !t.hasUUID("owner")) return null;
+            GlobalPos at = GlobalPos.of(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, dim), new BlockPos(p[0], p[1], p[2]));
+            return new Grave(id, t.getUUID("owner"), t.getString("name"), at, t.getList("items", net.minecraft.nbt.Tag.TAG_COMPOUND), t.getInt("xp"), t.getLong("created"));
+        }
+    }
+
+    public Map<Integer, Grave> graves() {
+        return graves;
+    }
+
+    public int nextGraveId() {
+        setDirty();
+        return nextGraveId++;
+    }
+
     /** The clan this player belongs to, or null. */
     @Nullable
     public Clan clanOf(UUID player) {
@@ -171,6 +229,10 @@ public final class KingdomData extends SavedData {
         tag.put("zones", z);
         tag.putString("rareBoss", rareBoss);
         tag.putLong("rareBossNextAt", rareBossNextAt);
+        CompoundTag gr = new CompoundTag();
+        graves.forEach((id, g) -> gr.put(Integer.toString(id), g.save()));
+        tag.put("graves", gr);
+        tag.putInt("nextGraveId", nextGraveId);
         return tag;
     }
 
@@ -220,6 +282,17 @@ public final class KingdomData extends SavedData {
         }
         data.rareBoss = tag.getString("rareBoss");
         data.rareBossNextAt = tag.getLong("rareBossNextAt");
+        CompoundTag gr = tag.getCompound("graves");
+        for (String key : gr.getAllKeys()) {
+            try {
+                Grave g = Grave.load(Integer.parseInt(key), gr.getCompound(key));
+                if (g != null) data.graves.put(g.id, g);
+            } catch (NumberFormatException e) {
+                KingdomCore.LOGGER.warn("Skipping bad grave entry {}", key);
+            }
+        }
+        data.nextGraveId = Math.max(1, tag.getInt("nextGraveId"));
+        for (int id : data.graves.keySet()) data.nextGraveId = Math.max(data.nextGraveId, id + 1);
         return data;
     }
 

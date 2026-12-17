@@ -97,6 +97,10 @@ public final class GameplaySelfTest {
         out.add(part("werewolf and vampire curses, Alchemist cure", () -> curses(level, hero, center)));
         out.add(part("party", () -> party(hero, friend)));
         out.add(part("death keeps weapons and equipment only", () -> com.dominiontrademarketing.kingdomcore.rules.KeepGear.selfTest(friend)));
+        out.add(part("death grave: items and XP kept safe, compass, only the owner opens it", () -> com.dominiontrademarketing.kingdomcore.qol.Graves.selfTest(friend, hero)));
+        out.add(part("loot pouch: pick-up, put in, take out, quests count it", () -> com.dominiontrademarketing.kingdomcore.qol.Pouch.selfTest(hero)));
+        out.add(part("item magnet pulls nearby loot", () -> com.dominiontrademarketing.kingdomcore.qol.Magnet.selfTest(hero)));
+        out.add(part("daily contracts: progress, coins once, Daily Chest, reset next day", () -> com.dominiontrademarketing.kingdomcore.qol.Contracts.selfTest(hero)));
         out.add(part("companions", () -> companions(level, hero, center)));
         out.add(part("mounts: whistle, Stablemaster, buy, coats, knock out", () -> com.dominiontrademarketing.kingdomcore.mount.MountSelfTest.run(level, hero, center)));
         out.add(part("bestiary", () -> bestiary(hero)));
@@ -409,6 +413,7 @@ public final class GameplaySelfTest {
                         }
                     }
                 }
+                com.dominiontrademarketing.kingdomcore.qol.Contracts.settleForTest(hero);
                 r.coins = 0;
                 QuestManager.talk(hero, role);
                 QuestManager.turnIn(hero, quest.id());
@@ -585,23 +590,19 @@ public final class GameplaySelfTest {
             }
         }
 
-        // Blacksmith: a half-broken sword comes back whole for coins
+        // Blacksmith: gear never wears out, so nothing needs (or costs) a repair
         NpcEntity smith = npc(level, center, NpcManager.Role.BLACKSMITH);
         try {
             ItemStack sword = new ItemStack(Items.IRON_SWORD);
-            sword.setDamageValue(sword.getMaxDamage() / 2);
             hero.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, sword);
+            sword.hurtAndBreak(100, hero, net.minecraft.world.entity.EquipmentSlot.MAINHAND);
+            if (sword.getDamageValue() != 0) bad.add("sword wore out");
             r.coins = 100_000;
             com.dominiontrademarketing.kingdomcore.npc.TownNpcs.repair(hero, false);
-            if (hero.getMainHandItem().getDamageValue() != 0) bad.add("sword not repaired");
-            if (r.coins >= 100_000) bad.add("repair was free");
-            long coins = r.coins;
-            com.dominiontrademarketing.kingdomcore.npc.TownNpcs.repair(hero, false);
-            if (r.coins != coins) bad.add("charged to repair a whole sword");
-            hero.getMainHandItem().setDamageValue(100);
-            r.coins = 0;
-            com.dominiontrademarketing.kingdomcore.npc.TownNpcs.repair(hero, false);
-            if (hero.getMainHandItem().getDamageValue() == 0) bad.add("repaired with no coins");
+            com.dominiontrademarketing.kingdomcore.npc.TownNpcs.repair(hero, true);
+            if (r.coins != 100_000) bad.add("charged for a repair");
+            hero.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            bad.addAll(com.dominiontrademarketing.kingdomcore.qol.Salvage.selfTest(hero));
         } finally {
             smith.discard();
             hero.getInventory().clearContent();
@@ -950,7 +951,7 @@ public final class GameplaySelfTest {
         for (String line : SCREENS) {
             kinds.merge(com.google.gson.JsonParser.parseString(line).getAsJsonObject().get("screen").getAsString(), 1, Integer::sum);
         }
-        boolean ok = kinds.keySet().containsAll(List.of("dialog", "shop", "skills", "bestiary", "questlog", "kingdom", "travel"));
+        boolean ok = kinds.keySet().containsAll(List.of("dialog", "shop", "skills", "bestiary", "questlog", "kingdom", "travel", "pouch"));
         return (ok ? "OK" : "FAIL missing kinds") + " " + kinds + " -> " + file;
     }
 

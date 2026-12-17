@@ -53,6 +53,17 @@ public final class PlayerRecord {
     public ReturnPoint returnPoint;
     /** Where /home goes; set with /sethome. */
     public ReturnPoint home;
+    /** Loot pouch (qol/Pouch): item id to how many are stored. Plain items only, so an id says everything. */
+    public final Map<String, Long> pouch = new LinkedHashMap<>();
+    /** Pouch-able items go straight into the pouch when picked up. */
+    public boolean pouchAuto = true;
+    /** Loose items nearby drift to the player (qol/Magnet). */
+    public boolean magnet = true;
+    /** Daily contracts (qol/Contracts): the day the progress below is for, progress per contract, which were paid, and the chest. */
+    public long contractDay = -1;
+    public int[] contractProgress = new int[0];
+    public int contractPaid = 0;
+    public boolean contractChest = false;
 
     public record ReturnPoint(String dimension, double x, double y, double z, float yaw, float pitch) {
         CompoundTag save() {
@@ -127,6 +138,15 @@ public final class PlayerRecord {
         CompoundTag ready = new CompoundTag();
         questReadyAt.forEach(ready::putLong);
         t.put("questReadyAt", ready);
+        CompoundTag pouchTag = new CompoundTag();
+        pouch.forEach(pouchTag::putLong);
+        t.put("pouch", pouchTag);
+        t.putBoolean("pouchOff", !pouchAuto);
+        t.putBoolean("magnetOff", !magnet);
+        t.putLong("contractDay", contractDay);
+        t.putIntArray("contractProgress", contractProgress);
+        t.putInt("contractPaid", contractPaid);
+        t.putBoolean("contractChest", contractChest);
         return t;
     }
 
@@ -163,6 +183,17 @@ public final class PlayerRecord {
         readStrings(t.getList("travelSpots", Tag.TAG_STRING), r.travelSpots);
         CompoundTag ready = t.getCompound("questReadyAt");
         for (String id : ready.getAllKeys()) r.questReadyAt.put(id, ready.getLong(id));
+        CompoundTag pouchTag = t.getCompound("pouch");
+        for (String id : pouchTag.getAllKeys()) {
+            long n = pouchTag.getLong(id);
+            if (n > 0) r.pouch.put(id, n);
+        }
+        r.pouchAuto = !t.getBoolean("pouchOff");
+        r.magnet = !t.getBoolean("magnetOff");
+        r.contractDay = t.contains("contractDay") ? t.getLong("contractDay") : -1;
+        r.contractProgress = t.getIntArray("contractProgress");
+        r.contractPaid = t.getInt("contractPaid");
+        r.contractChest = t.getBoolean("contractChest");
         return r;
     }
 

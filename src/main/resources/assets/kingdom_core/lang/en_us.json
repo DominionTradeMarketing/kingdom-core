@@ -251,5 +251,8 @@
   "block.kingdom_core.heart_pedestal": "Kingdom Heart",
   "key.kingdom_core.mount_whistle": "Whistle for your mount",
   "key.kingdom_core.mount_journal": "Open the Mount Journal",
-  "entity.kingdom_core.mount_horse": "Horse"
+  "entity.kingdom_core.mount_horse": "Horse",
+  "block.kingdom_core.grave": "Grave",
+  "key.kingdom_core.pouch": "Open the loot pouch",
+  "item.kingdom_core.daily_chest": "Daily Chest"
 }

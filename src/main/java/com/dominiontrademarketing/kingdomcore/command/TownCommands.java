@@ -78,6 +78,15 @@ public final class TownCommands {
                         .then(Commands.literal("map").executes(c -> reply(c, com.dominiontrademarketing.kingdomcore.town.TownLabels::shareWaypoints)))
                         .then(Commands.literal("cleanse").executes(c -> reply(c, TownNpcs::cleanse)))
                         .then(Commands.literal("curecurse").executes(c -> reply(c, TownNpcs::cureCurse)))
+                        .then(Commands.literal("salvage").executes(c -> reply(c, com.dominiontrademarketing.kingdomcore.qol.Salvage::open))
+                                .then(Commands.literal("all").executes(c -> reply(c, com.dominiontrademarketing.kingdomcore.qol.Salvage::salvageAll)))
+                                .then(Commands.argument("slot", IntegerArgumentType.integer(0, 40))
+                                        .then(Commands.argument("check", IntegerArgumentType.integer(0))
+                                                .executes(c -> reply(c, p -> com.dominiontrademarketing.kingdomcore.qol.Salvage.salvage(p, IntegerArgumentType.getInteger(c, "slot"),
+                                                        IntegerArgumentType.getInteger(c, "check"), false)))
+                                                .then(Commands.literal("confirm")
+                                                        .executes(c -> reply(c, p -> com.dominiontrademarketing.kingdomcore.qol.Salvage.salvage(p, IntegerArgumentType.getInteger(c, "slot"),
+                                                                IntegerArgumentType.getInteger(c, "check"), true)))))))
                         .then(Commands.literal("repair")
                                 .then(Commands.literal("hand").executes(c -> reply(c, p -> TownNpcs.repair(p, false))))
                                 .then(Commands.literal("armor").executes(c -> reply(c, p -> TownNpcs.repair(p, true)))))
