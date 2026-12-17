@@ -166,11 +166,12 @@ public final class TownNpcs {
 
     private static void blacksmith(ServerPlayer player) {
         ClientSync.Dialog d = new ClientSync.Dialog(NpcManager.Role.BLACKSMITH.title(), "minecraft:anvil");
-        d.subtitle("Class weapons and armor");
+        d.subtitle("Class weapons, armor and salvage");
         d.greet(greeting(NpcManager.Role.BLACKSMITH, player));
         if (Definitions.shops().containsKey("blacksmith")) {
             d.action("minecraft:iron_sword", "Buy gear", "Class weapons and armor sets", "kingdom shop open blacksmith");
         }
+        d.action("minecraft:grindstone", "Salvage weapons", "Trade weapons you don't want for coins", "kingdom town salvage");
         d.close("Goodbye");
         ClientSync.openDialog(player, d);
     }

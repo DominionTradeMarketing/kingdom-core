@@ -599,6 +599,8 @@ public final class GameplaySelfTest {
             com.dominiontrademarketing.kingdomcore.npc.TownNpcs.repair(hero, false);
             com.dominiontrademarketing.kingdomcore.npc.TownNpcs.repair(hero, true);
             if (r.coins != 100_000) bad.add("charged for a repair");
+            hero.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            bad.addAll(com.dominiontrademarketing.kingdomcore.qol.Salvage.selfTest(hero));
         } finally {
             smith.discard();
             hero.getInventory().clearContent();
