@@ -131,7 +131,7 @@ final class WeaponRollSelfTest {
         bad.add("no weapon upgrade recipe found");
     }
 
-    /** Crits, every element and life steal fire on a real hit. */
+    /** Crits, every element and life steal fire on a real hit. Vindicators: not undead, so poison works on them. */
     private static void hits(List<String> bad, MinecraftServer server, FakePlayer player) {
         ServerLevel level = server.overworld();
         BlockPos at = level.getSharedSpawnPos().above(60);
@@ -177,7 +177,7 @@ final class WeaponRollSelfTest {
     }
 
     private static Monster spawn(ServerLevel level, BlockPos pos) {
-        Monster m = EntityType.HUSK.create(level);
+        Monster m = EntityType.VINDICATOR.create(level);
         m.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
         m.setNoAi(true);
         m.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
