@@ -105,18 +105,26 @@ public final class ClientSync {
                 : "The box on the right always shows your next step, with an arrow.");
         d.chip("Menu: ` key", "good").chip("or the buttons by your inventory", "info").chip("Old keys still work", "info");
         java.util.List<com.dominiontrademarketing.kingdomcore.rules.StarterSteps.Step> steps = com.dominiontrademarketing.kingdomcore.rules.StarterSteps.STEPS;
-        d.section(onPath ? "Getting started (a reward every step)" : "Getting started: all done");
+        // Text lines always come before the clickable rows, so the whole path is listed as lines first
+        // and the step to do now is the first row.
         if (onPath) {
+            d.line("§6Getting started, a reward every step:");
             for (int i = 0; i < steps.size(); i++) {
                 var st = steps.get(i);
                 String reward = com.dominiontrademarketing.kingdomcore.rules.StarterSteps.reward(st, itemName(st.item()));
-                if (i < r.starterStep) d.locked("minecraft:lime_dye", "✔ " + st.text(), "Done");
-                else if (i == r.starterStep) d.action(stepIcon(st.kind()), "Now: " + st.text(), "Reward: " + reward, stepCommand(st.kind()));
+                if (i < r.starterStep) d.line("§a✔ " + st.text());
+                else if (i == r.starterStep) d.line("§e▶ " + st.text() + "  §6(" + reward + ")");
                 else d.line("§7" + (i + 1) + ". " + st.text() + "  §6(" + reward + ")");
             }
             d.line("§8Played before? /kingdom starter skip hides this.");
         }
-        d.line("One menu has it all: quests, skills, bestiary, maps, fast travel, party, your kingdom and this guide.");
+        d.line("One menu has it all: quests, skills, pouch, bestiary, maps, fast travel, party, your kingdom and this guide.");
+        if (onPath) {
+            var now = steps.get(r.starterStep);
+            d.section("Do this now");
+            d.action(stepIcon(now.kind()), now.text(), "Click for an arrow · Reward: "
+                    + com.dominiontrademarketing.kingdomcore.rules.StarterSteps.reward(now, itemName(now.item())), stepCommand(now.kind()));
+        }
         d.section("Good to know");
         d.action("minecraft:writable_book", "Bounties", "Bounty Master in the market. Repeatable coins", "kingdom town track npc quest_board");
         d.action("minecraft:totem_of_undying", "Team up", "Nearby party members share XP, coins and quest kills", "kingdom party");
