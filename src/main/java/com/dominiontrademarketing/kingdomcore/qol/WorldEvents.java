@@ -577,14 +577,21 @@ public final class WorldEvents {
                 m.setTarget(hero);
                 if (m.getTarget() != hero) bad.add("event enemy can't target the opted-in hero");
             }
+            // a hit from the opted-in hero counts as taking part
+            a.participants.remove(hero.getUUID());
+            if (!first.isEmpty()) {
+                first.get(0).invulnerableTime = 0;
+                first.get(0).hurt(level.damageSources().playerAttack(hero), 0.5f);
+                if (!a.participants.contains(hero.getUUID())) bad.add("hitting an event enemy didn't count as taking part");
+            }
+            a.participants.add(hero.getUUID());
             long coins = rh.coins, friendCoins = rf.coins;
             Mob elite = null;
             for (int i = 0; i < kind.waves() + 3 && active != null; i++) {
                 for (Mob m : mobs(a)) {
                     if (m.hasGlowingTag() || m.hasCustomName()) elite = m;
-                    m.invulnerableTime = 0;
-                    m.hurt(level.damageSources().playerAttack(hero), 10_000f);
-                    if (m.isAlive()) m.kill();
+                    // no killer, so normal kill coins and contracts don't mix into the event reward checked below
+                    m.kill();
                 }
                 now[0] += 1_000L;
                 tickActive(now[0]);
