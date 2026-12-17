@@ -1,0 +1,127 @@
+{
+  "replace": false,
+  "values": [
+    "kingdom_core:elven_fletching",
+    "kingdom_core:warden_bark",
+    "kingdom_core:troll_hide",
+    "kingdom_core:troll_tooth",
+    "kingdom_core:bog_jelly",
+    "kingdom_core:shale_gel",
+    "kingdom_core:gloom_gel",
+    "kingdom_core:tainted_blood",
+    "kingdom_core:blood_vial",
+    "kingdom_core:nobles_signet",
+    "kingdom_core:wolf_pelt",
+    "kingdom_core:moonfang",
+    "kingdom_core:dusk_silk",
+    "kingdom_core:crone_brew",
+    "kingdom_core:grave_iron",
+    "kingdom_core:necrotic_bone",
+    "kingdom_core:cursed_wrap",
+    "kingdom_core:banshee_veil",
+    "kingdom_core:frost_shard",
+    "kingdom_core:sand_gel",
+    "kingdom_core:goblin_trinket",
+    "kingdom_core:thorn_hide",
+    "kingdom_core:scorpion_stinger",
+    "kingdom_core:golem_crystal",
+    "kingdom_core:wisp_essence",
+    "kingdom_core:harpy_feather",
+    "kingdom_core:burrower_fang",
+    "minecraft:bone",
+    "minecraft:string",
+    "minecraft:rotten_flesh",
+    "minecraft:gunpowder",
+    "minecraft:spider_eye",
+    "minecraft:slime_ball",
+    "minecraft:leather",
+    "minecraft:feather",
+    "minecraft:rabbit_hide",
+    "minecraft:ink_sac",
+    "minecraft:glow_ink_sac",
+    "minecraft:phantom_membrane",
+    "minecraft:blaze_rod",
+    "minecraft:ghast_tear",
+    "minecraft:magma_cream",
+    "minecraft:prismarine_shard",
+    "minecraft:prismarine_crystals",
+    "minecraft:flint",
+    "minecraft:coal",
+    "minecraft:charcoal",
+    "minecraft:raw_iron",
+    "minecraft:raw_copper",
+    "minecraft:raw_gold",
+    "minecraft:iron_nugget",
+    "minecraft:gold_nugget",
+    "minecraft:diamond",
+    "minecraft:emerald",
+    "minecraft:lapis_lazuli",
+    "minecraft:redstone",
+    "minecraft:quartz",
+    "minecraft:amethyst_shard",
+    "minecraft:iron_ingot",
+    "minecraft:gold_ingot",
+    "minecraft:copper_ingot",
+    "minecraft:netherite_scrap",
+    {
+      "id": "twilightforest:naga_scale",
+      "required": false
+    },
+    {
+      "id": "twilightforest:carminite",
+      "required": false
+    },
+    {
+      "id": "twilightforest:arctic_fur",
+      "required": false
+    },
+    {
+      "id": "twilightforest:fiery_blood",
+      "required": false
+    },
+    {
+      "id": "twilightforest:fiery_tears",
+      "required": false
+    },
+    {
+      "id": "twilightforest:alpha_yeti_fur",
+      "required": false
+    },
+    {
+      "id": "twilightforest:raven_feather",
+      "required": false
+    },
+    {
+      "id": "twilightforest:liveroot",
+      "required": false
+    },
+    {
+      "id": "twilightforest:steeleaf_ingot",
+      "required": false
+    },
+    {
+      "id": "twilightforest:ironwood_ingot",
+      "required": false
+    },
+    {
+      "id": "twilightforest:fiery_ingot",
+      "required": false
+    },
+    {
+      "id": "twilightforest:knightmetal_ingot",
+      "required": false
+    },
+    {
+      "id": "twilightforest:armor_shard",
+      "required": false
+    },
+    {
+      "id": "twilightforest:borer_essence",
+      "required": false
+    },
+    {
+      "id": "twilightforest:transformation_powder",
+      "required": false
+    }
+  ]
+}

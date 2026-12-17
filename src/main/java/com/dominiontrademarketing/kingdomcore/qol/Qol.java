@@ -1,0 +1,76 @@
+package com.dominiontrademarketing.kingdomcore.qol;
+
+import java.util.function.Function;
+
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.BoolArgumentType;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.ResourceLocationArgument;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+
+/**
+ * Quality-of-life features picked from other RPG servers (person 2026-12-17): the loot pouch, the item magnet and
+ * death graves. Loot beams are client side (client/LootBeams).
+ */
+public final class Qol {
+    private Qol() {}
+
+    /** Game events. Graves' death step is registered by KingdomCore right after KeepGear, so it runs after it. */
+    public static void register(IEventBus bus) {
+        bus.addListener(Qol::onCommands);
+        bus.addListener(Pouch::onPickup);
+        bus.addListener(Graves::onExperienceDrop);
+        bus.addListener(Graves::onRespawn);
+        bus.addListener(EventPriority.HIGHEST, Graves::onRightClickBlock);
+        bus.addListener(EventPriority.HIGH, Graves::onBreak);
+        bus.addListener(Qol::onTick);
+        bus.addListener(Qol::onStopped);
+    }
+
+    private static void onTick(ServerTickEvent.Post event) {
+        Magnet.tick(event.getServer());
+    }
+
+    private static void onStopped(ServerStoppedEvent event) {
+        Graves.reset();
+    }
+
+    private static void onCommands(RegisterCommandsEvent event) {
+        CommandDispatcher<CommandSourceStack> d = event.getDispatcher();
+        d.register(Commands.literal("kingdom")
+                .then(Commands.literal("pouch")
+                        .executes(c -> reply(c, p -> { Pouch.open(p); return Component.empty(); }))
+                        .then(Commands.literal("take").then(Commands.argument("item", ResourceLocationArgument.id())
+                                .then(Commands.argument("amount", IntegerArgumentType.integer(-1))
+                                        .executes(c -> reply(c, p -> Pouch.withdraw(p, ResourceLocationArgument.getId(c, "item").toString(),
+                                                IntegerArgumentType.getInteger(c, "amount")))))))
+                        .then(Commands.literal("deposit").executes(c -> reply(c, Pouch::deposit)))
+                        .then(Commands.literal("auto").then(Commands.argument("on", BoolArgumentType.bool())
+                                .executes(c -> reply(c, p -> Pouch.setAuto(p, BoolArgumentType.getBool(c, "on")))))))
+                .then(Commands.literal("magnet").then(Commands.argument("on", BoolArgumentType.bool())
+                        .executes(c -> reply(c, p -> Pouch.setMagnet(p, BoolArgumentType.getBool(c, "on"))))))
+                .then(Commands.literal("grave")
+                        .executes(c -> reply(c, p -> Graves.list(p, false)))
+                        .then(Commands.literal("compass").executes(c -> reply(c, Graves::compass))))
+                .then(Commands.literal("admin").requires(s -> s.hasPermission(2))
+                        .then(Commands.literal("graves").executes(c -> reply(c, p -> Graves.list(p, true))))));
+    }
+
+    private static int reply(CommandContext<CommandSourceStack> c, Function<ServerPlayer, Component> action) throws CommandSyntaxException {
+        ServerPlayer player = c.getSource().getPlayerOrException();
+        Component msg = action.apply(player);
+        if (msg != null && !msg.getString().isEmpty()) c.getSource().sendSuccess(() -> msg, false);
+        return 1;
+    }
+}

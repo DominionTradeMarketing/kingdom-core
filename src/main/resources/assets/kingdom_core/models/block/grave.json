@@ -1,0 +1,54 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "minecraft:block/mossy_stone_bricks",
+    "stone": "minecraft:block/mossy_stone_bricks",
+    "cap": "minecraft:block/stone_bricks",
+    "dirt": "minecraft:block/coarse_dirt",
+    "moss": "minecraft:block/moss_block"
+  },
+  "elements": [
+    {"from": [1, 0, 1], "to": [15, 2, 15],
+      "faces": {
+        "down": {"uv": [1, 1, 15, 15], "texture": "#dirt", "cullface": "down"},
+        "up": {"uv": [1, 1, 15, 15], "texture": "#dirt"},
+        "north": {"uv": [1, 14, 15, 16], "texture": "#dirt"},
+        "south": {"uv": [1, 14, 15, 16], "texture": "#dirt"},
+        "west": {"uv": [1, 14, 15, 16], "texture": "#dirt"},
+        "east": {"uv": [1, 14, 15, 16], "texture": "#dirt"}}},
+    {"from": [4, 2, 2], "to": [12, 3, 9],
+      "faces": {
+        "up": {"uv": [4, 2, 12, 9], "texture": "#moss"},
+        "north": {"uv": [4, 13, 12, 14], "texture": "#moss"},
+        "south": {"uv": [4, 13, 12, 14], "texture": "#moss"},
+        "west": {"uv": [2, 13, 9, 14], "texture": "#moss"},
+        "east": {"uv": [2, 13, 9, 14], "texture": "#moss"}}},
+    {"from": [3, 2, 10], "to": [13, 13, 13],
+      "faces": {
+        "north": {"uv": [3, 3, 13, 14], "texture": "#stone"},
+        "south": {"uv": [3, 3, 13, 14], "texture": "#stone"},
+        "west": {"uv": [10, 3, 13, 14], "texture": "#stone"},
+        "east": {"uv": [10, 3, 13, 14], "texture": "#stone"},
+        "up": {"uv": [3, 10, 13, 13], "texture": "#stone"}}},
+    {"from": [4, 13, 10], "to": [12, 14, 13],
+      "faces": {
+        "north": {"uv": [4, 2, 12, 3], "texture": "#cap"},
+        "south": {"uv": [4, 2, 12, 3], "texture": "#cap"},
+        "west": {"uv": [10, 2, 13, 3], "texture": "#cap"},
+        "east": {"uv": [10, 2, 13, 3], "texture": "#cap"},
+        "up": {"uv": [4, 10, 12, 13], "texture": "#cap"}}},
+    {"from": [7, 7, 9.5], "to": [9, 12, 10],
+      "faces": {
+        "north": {"uv": [7, 4, 9, 9], "texture": "#cap"},
+        "west": {"uv": [0, 4, 1, 9], "texture": "#cap"},
+        "east": {"uv": [0, 4, 1, 9], "texture": "#cap"},
+        "up": {"uv": [7, 0, 9, 1], "texture": "#cap"}}},
+    {"from": [5.5, 9, 9.5], "to": [10.5, 10.5, 10],
+      "faces": {
+        "north": {"uv": [5, 6, 10, 7.5], "texture": "#cap"},
+        "up": {"uv": [5, 0, 10, 1], "texture": "#cap"},
+        "down": {"uv": [5, 0, 10, 1], "texture": "#cap"},
+        "west": {"uv": [0, 6, 1, 7.5], "texture": "#cap"},
+        "east": {"uv": [0, 6, 1, 7.5], "texture": "#cap"}}}
+  ]
+}

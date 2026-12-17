@@ -360,6 +360,10 @@ public final class ClanNpcs {
             String id = BuiltInRegistries.ITEM.getKey(s.getItem()).toString();
             if (settings().merchantPrices().containsKey(id)) counts.merge(id, s.getCount(), Integer::sum);
         }
+        // the loot pouch sells too
+        KingdomData.get(player.server).player(player.getUUID()).pouch.forEach((id, n) -> {
+            if (settings().merchantPrices().containsKey(id)) counts.merge(id, (int) Math.min(100_000, n), Integer::sum);
+        });
         long coins = 0;
         Map<String, Integer> sold = new LinkedHashMap<>();
         for (Map.Entry<String, Integer> e : counts.entrySet()) {

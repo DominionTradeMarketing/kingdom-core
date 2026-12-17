@@ -54,6 +54,10 @@ public final class ClientState {
             RaidBanner.show(o);
             return;
         }
+        if (screen.equals("pouch") && Minecraft.getInstance().screen instanceof PouchScreen open) {
+            open.update(o);
+            return;
+        }
         net.minecraft.client.gui.screens.Screen s = create(screen, o);
         if (s != null) Minecraft.getInstance().setScreen(s);
         else KingdomCore.LOGGER.warn("Unknown Kingdom Core screen {}", screen);
@@ -72,6 +76,7 @@ public final class ClientState {
             case "station" -> new StationScreen(o);
             case "questlog" -> new QuestLogScreen();
             case "travel" -> new TravelScreen(o);
+            case "pouch" -> new PouchScreen(o);
             default -> null;
         };
     }

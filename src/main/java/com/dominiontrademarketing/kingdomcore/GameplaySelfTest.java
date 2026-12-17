@@ -97,6 +97,9 @@ public final class GameplaySelfTest {
         out.add(part("werewolf and vampire curses, Alchemist cure", () -> curses(level, hero, center)));
         out.add(part("party", () -> party(hero, friend)));
         out.add(part("death keeps weapons and equipment only", () -> com.dominiontrademarketing.kingdomcore.rules.KeepGear.selfTest(friend)));
+        out.add(part("death grave: items and XP kept safe, compass, only the owner opens it", () -> com.dominiontrademarketing.kingdomcore.qol.Graves.selfTest(friend, hero)));
+        out.add(part("loot pouch: pick-up, put in, take out, quests count it", () -> com.dominiontrademarketing.kingdomcore.qol.Pouch.selfTest(hero)));
+        out.add(part("item magnet pulls nearby loot", () -> com.dominiontrademarketing.kingdomcore.qol.Magnet.selfTest(hero)));
         out.add(part("companions", () -> companions(level, hero, center)));
         out.add(part("bestiary", () -> bestiary(hero)));
         out.add(part("screens and HUD data", () -> screens(level, hero, center)));
@@ -949,7 +952,7 @@ public final class GameplaySelfTest {
         for (String line : SCREENS) {
             kinds.merge(com.google.gson.JsonParser.parseString(line).getAsJsonObject().get("screen").getAsString(), 1, Integer::sum);
         }
-        boolean ok = kinds.keySet().containsAll(List.of("dialog", "shop", "skills", "bestiary", "questlog", "kingdom", "travel"));
+        boolean ok = kinds.keySet().containsAll(List.of("dialog", "shop", "skills", "bestiary", "questlog", "kingdom", "travel", "pouch"));
         return (ok ? "OK" : "FAIL missing kinds") + " " + kinds + " -> " + file;
     }
 

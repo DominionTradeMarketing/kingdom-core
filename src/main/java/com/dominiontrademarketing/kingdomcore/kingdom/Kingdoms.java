@@ -89,6 +89,9 @@ public final class Kingdoms {
             if (s.isEmpty() || s.isDamaged()) continue;
             out.merge(BuiltInRegistries.ITEM.getKey(s.getItem()).toString(), s.getCount(), Integer::sum);
         }
+        // the loot pouch counts as carried
+        KingdomData.get(player.server).player(player.getUUID()).pouch.forEach((id, n) ->
+                out.merge(id, (int) Math.min(Integer.MAX_VALUE, n), (a, b) -> (int) Math.min(Integer.MAX_VALUE, (long) a + b)));
         return out;
     }
 
@@ -102,6 +105,7 @@ public final class Kingdoms {
                 s.shrink(n);
                 left -= n;
             }
+            if (left > 0) com.dominiontrademarketing.kingdomcore.qol.Pouch.take(player, e.getKey(), left);
         }
         player.getInventory().setChanged();
     }

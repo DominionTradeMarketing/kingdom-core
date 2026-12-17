@@ -386,19 +386,22 @@ public final class QuestManager {
         return rl == null ? Items.AIR : BuiltInRegistries.ITEM.get(rl);
     }
 
+    /** How many of an item the player carries, counting the loot pouch. */
     public static int countItem(ServerPlayer player, String id) {
         Item item = item(id);
         if (item == Items.AIR) return 0;
+        long pouched = com.dominiontrademarketing.kingdomcore.qol.Pouch.count(player, id);
         Inventory inv = player.getInventory();
         int total = 0;
         for (int i = 0; i < inv.getContainerSize(); i++) {
             ItemStack stack = inv.getItem(i);
             if (stack.is(item)) total += stack.getCount();
         }
-        return total;
+        return (int) Math.min(Integer.MAX_VALUE, total + pouched);
     }
 
-    static void removeItem(ServerPlayer player, String id, int count) {
+    /** Takes items for a hand-in: from the inventory first, then the loot pouch. */
+    public static void removeItem(ServerPlayer player, String id, int count) {
         Item item = item(id);
         Inventory inv = player.getInventory();
         for (int i = 0; i < inv.getContainerSize() && count > 0; i++) {
@@ -410,5 +413,6 @@ public final class QuestManager {
             }
         }
         inv.setChanged();
+        if (count > 0) com.dominiontrademarketing.kingdomcore.qol.Pouch.take(player, id, count);
     }
 }
