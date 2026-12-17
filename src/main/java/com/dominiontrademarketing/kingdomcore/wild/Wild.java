@@ -29,6 +29,7 @@ public final class Wild {
 
     private static void onTick(ServerTickEvent.Post event) {
         WildSites.tick(event.getServer());
+        WildSites.tickSearches(event.getServer());
     }
 
     private static void onCommands(RegisterCommandsEvent event) {
