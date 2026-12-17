@@ -44,8 +44,25 @@ public final class TownCommands {
 
     private TownCommands() {}
 
+    /** The party commands, under /kingdom party and as the short /party. */
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<net.minecraft.commands.CommandSourceStack> party(String name) {
+        return Commands.literal(name)
+                        .executes(c -> reply(c, p -> { PartyManager.openScreen(p, "Party", "minecraft:totem_of_undying", List.of()); return Component.empty(); }))
+                        .then(Commands.literal("invite").then(Commands.argument("player", EntityArgument.player())
+                                .executes(c -> {
+                                    ServerPlayer target = EntityArgument.getPlayer(c, "player");
+                                    return reply(c, p -> PartyManager.invite(p, target));
+                                })))
+                        .then(Commands.literal("accept").executes(c -> reply(c, PartyManager::accept)))
+                        .then(Commands.literal("decline").executes(c -> reply(c, PartyManager::decline)))
+                        .then(Commands.literal("leave").executes(c -> reply(c, PartyManager::leave)))
+                        .then(Commands.literal("kick").then(Commands.argument("name", StringArgumentType.word())
+                                .executes(c -> reply(c, p -> PartyManager.kick(p, StringArgumentType.getString(c, "name"))))));
+    }
+
     public static void register(RegisterCommandsEvent event) {
         CommandDispatcher<CommandSourceStack> d = event.getDispatcher();
+        d.register(party("party"));
         d.register(Commands.literal("kingdom")
                 .then(Commands.literal("shop")
                         .then(Commands.literal("open").then(Commands.argument("shop", StringArgumentType.word()).suggests(SHOPS)
@@ -79,18 +96,7 @@ public final class TownCommands {
                     return Chat.info(had ? "Waypoint cleared." : "You have no waypoint.");
                 }))))
                 .then(Commands.literal("bestiary").executes(c -> reply(c, p -> { Bestiary.open(p); return Component.empty(); })))
-                .then(Commands.literal("party")
-                        .executes(c -> reply(c, p -> { PartyManager.openScreen(p, "Party", "minecraft:totem_of_undying", List.of()); return Component.empty(); }))
-                        .then(Commands.literal("invite").then(Commands.argument("player", EntityArgument.player())
-                                .executes(c -> {
-                                    ServerPlayer target = EntityArgument.getPlayer(c, "player");
-                                    return reply(c, p -> PartyManager.invite(p, target));
-                                })))
-                        .then(Commands.literal("accept").executes(c -> reply(c, PartyManager::accept)))
-                        .then(Commands.literal("decline").executes(c -> reply(c, PartyManager::decline)))
-                        .then(Commands.literal("leave").executes(c -> reply(c, PartyManager::leave)))
-                        .then(Commands.literal("kick").then(Commands.argument("name", StringArgumentType.word())
-                                .executes(c -> reply(c, p -> PartyManager.kick(p, StringArgumentType.getString(c, "name")))))))
+                .then(party("party"))
                 .then(Commands.literal("admin").requires(s -> s.hasPermission(2))
                         .then(Commands.literal("town").then(Commands.literal("npcs").executes(c -> {
                             Component msg = TownNpcSpots.placeMissing(c.getSource().getServer());

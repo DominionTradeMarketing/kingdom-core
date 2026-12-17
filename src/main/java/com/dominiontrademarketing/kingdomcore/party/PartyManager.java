@@ -25,6 +25,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
@@ -209,6 +210,8 @@ public final class PartyManager {
     public static void openScreen(ServerPlayer player, String title, String icon, List<String> intro) {
         ClientSync.Dialog d = new ClientSync.Dialog(title, icon);
         d.subtitle("Play together");
+        d.chip("Share XP", "good").chip("Share kill coins", "good").chip("Share quest kills", "good")
+                .chip("Within " + Definitions.town().partyShareRange() + " blocks", "info").chip("No friendly fire", "info");
         intro.forEach(d::line);
         partyRows(d, player);
         d.close("Close");
@@ -352,34 +355,73 @@ public final class PartyManager {
         if (attacker != null && !attacker.equals(target.getUUID()) && sameParty(attacker, target.getUUID())) event.setCanceled(true);
     }
 
-    /** When a party member kills a mob, nearby party members also get credit on their kill quests. */
+    /**
+     * When a party member (or their companion) kills a mob, party members near it share the kill: it counts for their
+     * kill quests, and they get XP and kill coins (town.json party_xp_share / party_coin_share; the killer keeps theirs).
+     */
     public static void onLivingDeath(LivingDeathEvent event) {
-        if (!(event.getSource().getEntity() instanceof ServerPlayer killer)) return;
+        ServerPlayer killer = null;
+        if (event.getSource().getEntity() instanceof ServerPlayer p) killer = p;
+        else if (event.getSource().getEntity() instanceof CompanionEntity c) killer = c.owner();
+        if (killer == null || event.getEntity() instanceof net.minecraft.world.entity.player.Player) return;
         Party party = partyOf(killer.getUUID());
         if (party == null || party.members.size() < 2) return;
-        String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(event.getEntity().getType()).toString();
+        LivingEntity dead = event.getEntity();
         int range = Definitions.town().partyShareRange();
-        KingdomData data = KingdomData.get(killer.server);
         for (UUID id : party.members) {
             if (id.equals(killer.getUUID())) continue;
             ServerPlayer mate = killer.server.getPlayerList().getPlayer(id);
-            if (mate == null || mate.level() != killer.level() || mate.distanceTo(event.getEntity()) > range) continue;
-            PlayerRecord record = data.player(id);
-            List<String> moved = new ArrayList<>();
-            for (Map.Entry<String, int[]> e : record.activeQuests.entrySet()) {
-                QuestDefinition quest = Definitions.quests().get(e.getKey());
-                if (quest == null) continue;
-                QuestProgress progress = new QuestProgress(e.getValue());
-                if (progress.recordKill(quest, entityId)) {
-                    e.setValue(progress.counts());
-                    moved.add(quest.name());
-                }
+            if (mate == null || mate.isDeadOrDying() || mate.level() != dead.level() || mate.distanceTo(dead) > range) continue;
+            shareKill(killer, dead, mate);
+        }
+    }
+
+    /** Gives {@code mate} their share of {@code killer}'s kill: quest kill credit, XP and coins, with one action bar line. */
+    public static void shareKill(ServerPlayer killer, LivingEntity dead, ServerPlayer mate) {
+        var town = Definitions.town();
+        int baseXp = dead.level() instanceof net.minecraft.server.level.ServerLevel sl ? dead.getExperienceReward(sl, killer) : 0;
+        int xp = (int) Math.round(baseXp * town.partyXpShare());
+        int coins = (int) Math.round(com.dominiontrademarketing.kingdomcore.economy.Coins.killReward(dead, killer) * town.partyCoinShare());
+        String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(dead.getType()).toString();
+        KingdomData data = KingdomData.get(killer.server);
+        PlayerRecord record = data.player(mate.getUUID());
+        List<String> moved = new ArrayList<>();
+        for (Map.Entry<String, int[]> e : record.activeQuests.entrySet()) {
+            QuestDefinition quest = Definitions.quests().get(e.getKey());
+            if (quest == null) continue;
+            QuestProgress progress = new QuestProgress(e.getValue());
+            if (progress.recordKill(quest, entityId)) {
+                e.setValue(progress.counts());
+                moved.add(quest.name());
             }
-            if (!moved.isEmpty()) {
-                data.setDirty();
-                MutableComponent msg = Component.literal("Party kill counts for " + String.join(", ", moved)).withStyle(ChatFormatting.AQUA);
-                mate.displayClientMessage(msg, true);
-            }
+        }
+        if (!moved.isEmpty()) data.setDirty();
+        if (xp > 0) mate.giveExperiencePoints(xp);
+        if (coins > 0) com.dominiontrademarketing.kingdomcore.economy.Coins.give(mate, coins, null);
+        List<String> got = new ArrayList<>();
+        if (xp > 0) got.add("+" + xp + " XP");
+        if (coins > 0) got.add("+" + coins + " coin" + (coins == 1 ? "" : "s"));
+        if (!moved.isEmpty()) got.add("counts for " + String.join(", ", moved));
+        if (!got.isEmpty()) {
+            MutableComponent msg = Component.literal("Party kill (" + killer.getGameProfile().getName() + "): " + String.join(" · ", got))
+                    .withStyle(ChatFormatting.AQUA);
+            mate.displayClientMessage(msg, true);
+        }
+    }
+
+    /** On login with friends online: one line on how to team up, for both sides. */
+    public static void onLogin(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || realParty(player.getUUID()) != null) return;
+        List<ServerPlayer> free = new ArrayList<>();
+        for (ServerPlayer other : player.server.getPlayerList().getPlayers()) {
+            if (other != player && realParty(other.getUUID()) == null) free.add(other);
+        }
+        if (free.isEmpty()) return;
+        player.sendSystemMessage(Component.literal("Friends online? Team up to share XP, coins and quest kills: ").withStyle(ChatFormatting.AQUA)
+                .append(Chat.button("Party (O)", "/kingdom party", "Open the party screen", ChatFormatting.GREEN)));
+        for (ServerPlayer other : free) {
+            other.sendSystemMessage(Component.literal(player.getGameProfile().getName() + " joined. ").withStyle(ChatFormatting.AQUA)
+                    .append(Chat.button("Invite to party", "/kingdom party invite " + player.getGameProfile().getName(), "Share XP, coins and quest kills", ChatFormatting.GREEN)));
         }
     }
 

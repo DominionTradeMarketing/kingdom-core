@@ -52,6 +52,8 @@ public final class KingdomClient {
         TravelClient.init(modBus);
         com.dominiontrademarketing.kingdomcore.client.map.MapLandmarks.init(modBus);
         KingdomPreview.init(modBus);
+        com.dominiontrademarketing.kingdomcore.skills.ArcherAmmo.clientIsArcher =
+                p -> p == net.minecraft.client.Minecraft.getInstance().player && com.dominiontrademarketing.kingdomcore.skills.ArcherAmmo.ARCHER.equals(ClientState.classId());
         LayoutTest.register();
         PlaytestClient.register();
         NeoForge.EVENT_BUS.addListener(KingdomClient::onClientTick);
