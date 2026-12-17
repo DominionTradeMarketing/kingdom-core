@@ -199,7 +199,7 @@ public class BountyBoardScreen extends Screen implements LayoutCheck {
         return switch (ClientState.str(c, "state")) {
             case "ready" -> "Turn in for reward";
             case "open" -> "Accept";
-            case "active" -> "In progress  ·  J: quest log";
+            case "active" -> "In progress · press J";
             case "full" -> "Bounty limit reached (" + data.get("max").getAsInt() + ")";
             case "resting" -> "Back in " + ClientState.integer(c, "minutes") + " min";
             default -> "Locked: " + ClientState.str(c, "locked");
