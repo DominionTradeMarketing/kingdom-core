@@ -234,6 +234,9 @@ public final class PlaytestClient {
         section(s, "Held weapons");
         heldWeapons(s);
 
+        section(s, "Combat: Better Combat swings, dodge, damage numbers, heavy attack");
+        combat(s);
+
         section(s, "Naga gate and arena");
         later(s, PlaytestClient::nagaGate);
 
@@ -398,7 +401,7 @@ public final class PlaytestClient {
         });
         keyScreen(s, "key.kingdom_core.skills", "SkillScreen", "skills-" + classId);
         // a practice dummy in front, then every skill key
-        cmd(s, "summon minecraft:husk ^ ^ ^3 {NoAI:1b,PersistenceRequired:1b,Tags:[\"pt_dummy\"],Health:200f,Attributes:[{id:\"minecraft:generic.max_health\",base:200}]}");
+        cmd(s, "summon minecraft:husk ^ ^ ^3 {NoAI:1b,PersistenceRequired:1b,Tags:[\"pt_dummy\"],Health:1000f,attributes:[{id:\"minecraft:generic.max_health\",base:1000}]}");
         waitTicks(s, 20);
         run(s, () -> castMark = CHAT.size());
         for (int i = 1; i <= 4; i++) {
@@ -807,6 +810,112 @@ public final class PlaytestClient {
             }
         }
         cmd(s, "clear @s");
+    }
+
+    /**
+     * Combat as a player meets it: Better Combat is loaded, tapping Left Alt dodges (the player moves), hitting a
+     * practice dummy pops damage numbers, and a sneaking swing is a heavy one.
+     */
+    private static void combat(List<Step> s) {
+        check(s, () -> net.neoforged.fml.ModList.get().isLoaded("bettercombat") && net.neoforged.fml.ModList.get().isLoaded("playeranimator")
+                ? null : "Better Combat or Player Animator isn't loaded on the client");
+        cmd(s, "clear @s");
+        cmd(s, "time set noon");
+        // an open stone pad high above, so no wall stops the dodge (a wall zeroes the speed) and nothing else is in reach
+        final double[] home = new double[3];
+        run(s, () -> {
+            var p = Minecraft.getInstance().player;
+            home[0] = p.getX();
+            home[1] = p.getY();
+            home[2] = p.getZ();
+        });
+        cmd(s, "fill ~-8 180 ~-8 ~8 180 ~8 minecraft:stone");
+        cmd(s, "fill ~-8 181 ~-8 ~8 186 ~8 minecraft:air");
+        cmd(s, "tp @s ~ 181 ~ facing ~ 181 ~10");
+        waitTicks(s, 20);
+        cmd(s, "give @s kingdom_core:levy_longsword");
+        waitTicks(s, 10);
+        run(s, () -> {
+            Minecraft.getInstance().player.getInventory().selected = 0;
+            Minecraft.getInstance().player.setXRot(5);
+        });
+        // dodge: a short tap of the dodge key throws the player backwards across the pad
+        final double[] fastest = new double[1];
+        run(s, () -> {
+            fastest[0] = 0;
+            KeyMapping k = key("key.kingdom_core.dodge");
+            if (k == null) problem("no dodge key");
+            else k.setDown(true);
+        });
+        final int[] sentBefore = new int[1];
+        run(s, () -> sentBefore[0] = KingdomClient.dodgesSent);
+        waitTicks(s, 2);
+        run(s, () -> {
+            KeyMapping k = key("key.kingdom_core.dodge");
+            note("dodge key held: down=" + (k != null && k.isDown()) + " key=" + (k == null ? "-" : k.getKey().getName()));
+            if (k != null) k.setDown(false);
+        });
+        s.add((mc, t) -> {
+            var v = mc.player.getDeltaMovement();
+            fastest[0] = Math.max(fastest[0], Math.hypot(v.x, v.z));
+            return t >= 15;
+        });
+        check(s, () -> {
+            note("dodge top speed " + String.format(Locale.ROOT, "%.2f", fastest[0]) + " blocks/tick, taps sent "
+                    + (KingdomClient.dodgesSent - sentBefore[0]) + ", on ground " + Minecraft.getInstance().player.onGround()
+                    + ", riding " + Minecraft.getInstance().player.isPassenger());
+            return fastest[0] >= 0.4 ? null : "tapping the dodge key didn't throw the player (top speed " + fastest[0] + ")";
+        });
+        // hits on a practice dummy: damage numbers, then a sneaking heavy swing
+        cmd(s, "summon minecraft:husk ^ ^ ^2 {NoAI:1b,PersistenceRequired:1b,Tags:[\"pt_dummy\"],Health:1000f,attributes:[{id:\"minecraft:generic.max_health\",base:1000}]}");
+        waitTicks(s, 30);
+        for (int i = 0; i < 3; i++) {
+            run(s, PlaytestClient::attackDummy);
+            waitTicks(s, i == 0 ? 3 : 25);
+            if (i == 0) shot(s, "combat-damage-number");
+        }
+        check(s, () -> CombatFxClient.shown() > 0 ? null : "no damage numbers after hitting the dummy (chat: " + chatSince() + ")");
+        run(s, () -> Minecraft.getInstance().options.keyShift.setDown(true));
+        waitTicks(s, 25);
+        run(s, () -> {
+            heavyMark = CombatFxClient.heavyShown();
+            attackDummy();
+        });
+        waitTicks(s, 4);
+        shot(s, "combat-heavy-hit");
+        run(s, () -> Minecraft.getInstance().options.keyShift.setDown(false));
+        check(s, () -> CombatFxClient.heavyShown() > heavyMark ? null : "a sneaking full swing wasn't a heavy attack");
+        cmd(s, "kill @e[tag=pt_dummy]");
+        cmd(s, "clear @s");
+        later(s, x -> cmd(x, String.format(Locale.ROOT, "tp @s %.1f %.1f %.1f", home[0], home[1], home[2])));
+        // out of combat again before the next section (boss gates refuse players in combat)
+        waitTicks(s, (int) com.dominiontrademarketing.kingdomcore.rules.CombatTimer.COMBAT_TICKS + 30);
+    }
+
+    private static int heavyMark = 0;
+
+    @Nullable
+    private static KeyMapping key(String name) {
+        for (KeyMapping k : Minecraft.getInstance().options.keyMappings) if (k.getName().equals(name)) return k;
+        return null;
+    }
+
+    /** Swings at the nearest practice dummy the way a click does. */
+    private static void attackDummy() {
+        Minecraft mc = Minecraft.getInstance();
+        Entity dummy = null;
+        for (Entity e : mc.level.entitiesForRendering()) {
+            if (e.getTags().contains("pt_dummy") || e.getType() == net.minecraft.world.entity.EntityType.HUSK && e.distanceTo(mc.player) < 5) {
+                dummy = e;
+                break;
+            }
+        }
+        if (dummy == null) {
+            problem("no practice dummy to hit");
+            return;
+        }
+        mc.gameMode.attack(mc.player, dummy);
+        mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
     }
 
     private static void enemies(List<Step> s) {

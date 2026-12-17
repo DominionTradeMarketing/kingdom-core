@@ -18,6 +18,21 @@
       "path": "mods"
     },
     {
+      "slug": "better-combat",
+      "file": "bettercombat-neoforge-2.4.0+1.21.1.jar",
+      "path": "mods"
+    },
+    {
+      "slug": "playeranimator",
+      "file": "player-animation-lib-forge-2.0.4+1.21.1.jar",
+      "path": "mods"
+    },
+    {
+      "slug": "cloth-config",
+      "file": "cloth-config-15.0.166-neoforge.jar",
+      "path": "mods"
+    },
+    {
       "slug": "sodium",
       "file": "sodium-neoforge-0.8.13+mc1.21.1.jar",
       "path": "mods"

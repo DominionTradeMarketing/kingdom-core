@@ -171,6 +171,7 @@ public class KingdomCore {
         DiscordBridge.register(bus);
         com.dominiontrademarketing.kingdomcore.travel.FastTravel.register(bus);
         com.dominiontrademarketing.kingdomcore.qol.Qol.register(bus);
+        com.dominiontrademarketing.kingdomcore.combat.Combat.register(bus);
         com.dominiontrademarketing.kingdomcore.level.Levels.register(bus);
 
         if (SmokeTest.isEnabled()) {
@@ -238,6 +239,7 @@ public class KingdomCore {
         Abilities.reset();
         com.dominiontrademarketing.kingdomcore.curse.Curses.reset();
         Abilities.Timers.reset();
+        com.dominiontrademarketing.kingdomcore.combat.Combat.reset();
         TempBlocks.reset();
         EnemySpawns.reset();
     }

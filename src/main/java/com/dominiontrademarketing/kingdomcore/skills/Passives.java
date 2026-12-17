@@ -168,7 +168,10 @@ public final class Passives {
         if (event.getRayTraceResult().getType() == HitResult.Type.MISS) return;
         proj.removeTag(ArcherSkills.EXPLOSIVE);
         if (proj instanceof AbstractArrow arrow && arrow.getOwner() instanceof ServerPlayer p) {
-            ArcherSkills.explode(p, event.getRayTraceResult().getLocation());
+            Abilities.asSkill("explosive_arrow", () -> {
+                ArcherSkills.explode(p, event.getRayTraceResult().getLocation());
+                return true;
+            });
         }
     }
 
