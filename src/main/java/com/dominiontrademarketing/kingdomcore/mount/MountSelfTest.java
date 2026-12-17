@@ -1,0 +1,156 @@
+package com.dominiontrademarketing.kingdomcore.mount;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import com.dominiontrademarketing.kingdomcore.data.KingdomData;
+import com.dominiontrademarketing.kingdomcore.data.PlayerRecord;
+import com.dominiontrademarketing.kingdomcore.npc.NpcEntity;
+import com.dominiontrademarketing.kingdomcore.npc.NpcManager;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.neoforged.neoforge.common.util.FakePlayer;
+
+/**
+ * Boot check (CI): plays the mount loop with a fake player. Claim the free horse at the Stablemaster, whistle it
+ * (you end up riding it), whistle again (it goes home), buy and switch mounts, change coats, players and falls
+ * can't hurt it, knock it out (it rests), patch it up, and a mount nobody whistled for never joins the world.
+ */
+public final class MountSelfTest {
+    private MountSelfTest() {}
+
+    public static String run(ServerLevel level, FakePlayer hero, BlockPos center) {
+        List<String> bad = new ArrayList<>();
+        MountData data = MountData.get(level.getServer());
+        MountData.Stable s = data.of(hero.getUUID());
+        s.owned.clear();
+        s.active = "";
+        s.coats.clear();
+        s.readyAt = 0;
+        PlayerRecord r = KingdomData.get(level.getServer()).player(hero.getUUID());
+        long coinsBefore = r.coins;
+        hero.stopRiding();
+        hero.moveTo(center.getX() + 0.5, center.getY(), center.getZ() + 0.5, 0, 0);
+
+        // data files
+        if (Mounts.all().size() < 3) bad.add("only " + Mounts.all().size() + " mounts loaded");
+        MountDefinition starter = Mounts.all().values().stream().filter(MountDefinition::starter).findFirst().orElse(null);
+        if (starter == null) bad.add("no starter mount");
+        MountDefinition forSale = Mounts.all().values().stream().filter(MountDefinition::soldAtStable).findFirst().orElse(null);
+        if (forSale == null) bad.add("nothing for sale at the Stable");
+        for (MountDefinition def : Mounts.all().values()) {
+            if (def.coats().isEmpty()) bad.add(def.id() + " has no coats");
+            if (Mounts.entityTypeFor(def).create(level) == null) bad.add(def.id() + " entity can't be made");
+        }
+        if (starter == null || forSale == null) return verdict(bad, "");
+
+        // no mount yet
+        String msg = Mounts.whistle(hero).getString();
+        if (!msg.contains("Stablemaster")) bad.add("whistle with no mount said: " + msg);
+        if (Mounts.outFor(hero) != null) bad.add("a mount came with none owned");
+
+        NpcEntity npc = NpcManager.spawn(level, center.getX() + 2.5, center.getY(), center.getZ() + 0.5, 90f, NpcManager.Role.STABLEMASTER);
+        try {
+            MountMenus.open(hero);
+            MountMenus.claim(hero);
+            if (!s.owned.contains(starter.id()) || !starter.id().equals(s.active)) bad.add("claim didn't give the " + starter.name());
+            MountMenus.claim(hero);
+            if (s.owned.size() != 1) bad.add("claimed twice");
+            if (!starter.id().equals(s.active)) bad.add("first mount isn't the active one");
+
+            // whistle: on it straight away, with the data file's stats
+            Mounts.whistle(hero);
+            MountEntity m = Mounts.outFor(hero);
+            if (m == null) {
+                bad.add("whistle brought no mount");
+            } else {
+                if (hero.getVehicle() != m) bad.add("not riding after the whistle");
+                if (!m.isSaddled() || !m.isTamed()) bad.add("not saddled and tame");
+                if (Math.abs(m.getMaxHealth() - starter.health()) > 0.01) bad.add("health " + m.getMaxHealth());
+                if (Math.abs(m.getAttributeBaseValue(Attributes.MOVEMENT_SPEED) - starter.speed()) > 1e-6) bad.add("speed wrong");
+                if (!m.texture().equals(starter.texture(starter.defaultCoat()))) bad.add("coat texture " + m.texture());
+                if (m.shouldBeSaved()) bad.add("mount would be saved with the world");
+                // players and falls don't hurt it
+                float hp = m.getHealth();
+                m.hurt(level.damageSources().playerAttack(hero), 10f);
+                m.hurt(level.damageSources().fall(), 10f);
+                if (m.getHealth() < hp) bad.add("a player or a fall hurt the mount");
+                if (m.causeFallDamage(30f, 1f, level.damageSources().fall())) bad.add("fall damage");
+            }
+            // whistle again: it goes home
+            Mounts.whistle(hero);
+            if (Mounts.outFor(hero) != null || hero.isPassenger()) bad.add("second whistle didn't send it home");
+            if (m != null && !m.isRemoved()) bad.add("old mount still in the world");
+
+            // buy another and switch while riding
+            r.coins = forSale.price() + 5;
+            Mounts.whistle(hero);
+            MountMenus.buy(hero, forSale.id());
+            if (!s.owned.contains(forSale.id()) || !forSale.id().equals(s.active)) bad.add("buying didn't make the " + forSale.name() + " active");
+            if (r.coins != 5) bad.add("buying cost " + (forSale.price() + 5 - r.coins));
+            MountMenus.buy(hero, forSale.id());
+            if (r.coins != 5) bad.add("bought twice");
+            MountMenus.choose(hero, starter.id());
+            MountEntity after = Mounts.outFor(hero);
+            if (after == null || !starter.id().equals(after.mountId()) || hero.getVehicle() != after) bad.add("switching while riding didn't swap the mount");
+            // coats
+            String other = starter.coats().keySet().stream().filter(c -> !c.equals(starter.defaultCoat())).findFirst().orElse(null);
+            if (other != null) {
+                MountMenus.coat(hero, other);
+                if (after != null && !after.texture().equals(starter.texture(other))) bad.add("coat didn't change on the mount");
+                if (!other.equals(s.coat(starter))) bad.add("coat not saved");
+            }
+            MountMenus.coat(hero, "no_such_coat");
+
+            // knocked out: rests, then the Stablemaster patches it up
+            if (after != null) {
+                after.hurt(level.damageSources().generic(), 1000f);
+                if (after.isAlive()) bad.add("mount survived 1000 damage");
+                if (Mounts.outFor(hero) != null) bad.add("knocked-out mount still counted as out");
+                if (Mounts.recoverySeconds(hero) <= 0) bad.add("no rest after a knock out");
+                if (!Mounts.whistle(hero).getString().contains("resting")) bad.add("whistle worked while resting");
+                r.coins = Mounts.settings().healCost();
+                MountMenus.heal(hero);
+                if (Mounts.recoverySeconds(hero) != 0 || r.coins != 0) bad.add("patch up didn't work");
+                Mounts.whistle(hero);
+                if (Mounts.outFor(hero) == null) bad.add("whistle failed after the patch up");
+                Mounts.sendHome(hero, false);
+            }
+
+            // away from the Stablemaster: the journal opens, but nothing can be bought
+            hero.moveTo(center.getX() - 10.5, center.getY(), center.getZ() + 0.5, 0, 0);
+            MountMenus.open(hero);
+            if (!MountMenus.buy(hero, forSale.id()).getString().contains("Stablemaster")) bad.add("bought away from the Stable");
+        } finally {
+            npc.discard();
+        }
+
+        // a mount nobody whistled for (an old save) never joins the world
+        MountEntity stray = Mounts.HORSE.get().create(level);
+        if (stray != null) {
+            stray.moveTo(center.getX() + 0.5, center.getY(), center.getZ() + 4.5, 0, 0);
+            level.addFreshEntity(stray);
+            if (level.getEntity(stray.getUUID()) != null) {
+                bad.add("a mount that wasn't whistled joined the world");
+                stray.discard();
+            }
+        }
+
+        hero.stopRiding();
+        Mounts.sendHome(hero, false);
+        s.owned.clear();
+        s.active = "";
+        s.coats.clear();
+        s.readyAt = 0;
+        data.setDirty();
+        r.coins = coinsBefore;
+        hero.moveTo(center.getX() + 0.5, center.getY(), center.getZ() + 0.5, 0, 0);
+        return verdict(bad, "mounts=" + Mounts.all().size());
+    }
+
+    private static String verdict(List<String> bad, String notes) {
+        return (bad.isEmpty() ? "OK" : "FAIL " + bad) + (notes.isEmpty() ? "" : " " + notes);
+    }
+}

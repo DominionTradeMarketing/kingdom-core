@@ -1,0 +1,231 @@
+package com.dominiontrademarketing.kingdomcore.mount;
+
+import java.util.UUID;
+
+import com.dominiontrademarketing.kingdomcore.util.Chat;
+
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.goal.FloatGoal;
+import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
+import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
+import net.minecraft.world.entity.animal.horse.AbstractHorse;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * A player's own mount, called with the whistle. It rides like a vanilla horse (saddled and tame from the start),
+ * but only its owner can ride it, players can't hurt it, it takes no fall damage, it swims instead of sinking, and
+ * it is never saved with the world: {@link Mounts} calls it and sends it home. A mount that loses all its health is
+ * "knocked out" and runs back to the Stable for a while (nothing is ever lost).
+ */
+public class MountEntity extends AbstractHorse {
+    private static final EntityDataAccessor<String> MOUNT_ID = SynchedEntityData.defineId(MountEntity.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<String> TEXTURE = SynchedEntityData.defineId(MountEntity.class, EntityDataSerializers.STRING);
+
+    /** Set by {@link Mounts} before it adds the mount. A mount that turns up any other way (an old save) is removed. */
+    boolean summoned;
+    /** Game time this mount last had its owner on it. */
+    long lastRidden;
+
+    public MountEntity(EntityType<? extends AbstractHorse> type, Level level) {
+        super(type, level);
+        this.xpReward = 0;
+    }
+
+    public static AttributeSupplier.Builder createAttributes() {
+        return AbstractHorse.createBaseHorseAttributes()
+                .add(Attributes.MAX_HEALTH, 30.0)
+                .add(Attributes.MOVEMENT_SPEED, 0.3)
+                .add(Attributes.JUMP_STRENGTH, 0.7)
+                .add(Attributes.STEP_HEIGHT, 1.1);
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(MOUNT_ID, "");
+        builder.define(TEXTURE, "");
+    }
+
+    /** Sets the mount's kind, owner, coat and stats from its data file. */
+    void setup(MountDefinition def, String coat, ServerPlayer owner) {
+        entityData.set(MOUNT_ID, def.id());
+        entityData.set(TEXTURE, def.texture(coat));
+        setOwnerUUID(owner.getUUID());
+        setTamed(true);
+        setCustomName(net.minecraft.network.chat.Component.literal(owner.getGameProfile().getName() + "'s " + def.name()));
+        setCustomNameVisible(false);
+        getAttribute(Attributes.MAX_HEALTH).setBaseValue(def.health());
+        getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(def.speed());
+        getAttribute(Attributes.JUMP_STRENGTH).setBaseValue(def.jump());
+        getAttribute(Attributes.ARMOR).setBaseValue(def.armor());
+        setHealth(getMaxHealth());
+        setPersistenceRequired();
+    }
+
+    public String mountId() {
+        return entityData.get(MOUNT_ID);
+    }
+
+    /** The coat texture, like "minecraft:textures/entity/horse/horse_chestnut.png". */
+    public String texture() {
+        return entityData.get(TEXTURE);
+    }
+
+    void setTexture(String texture) {
+        entityData.set(TEXTURE, texture);
+    }
+
+    public boolean isOwner(Player player) {
+        UUID owner = getOwnerUUID();
+        return owner != null && owner.equals(player.getUUID());
+    }
+
+    // ------------------------------------------------------------ always tame and saddled, no AI wandering
+
+    @Override
+    public boolean isSaddled() {
+        return true;
+    }
+
+    @Override
+    public boolean isTamed() {
+        return true;
+    }
+
+    /** No saddle slot in the horse screen: the saddle comes with the mount. */
+    @Override
+    public boolean isSaddleable() {
+        return false;
+    }
+
+    /** No armor slot either: barding is a Stable upgrade, not an item (items would be lost when it goes home). */
+    @Override
+    public boolean isBodyArmorItem(ItemStack stack) {
+        return false;
+    }
+
+    @Override
+    protected void registerGoals() {
+        this.goalSelector.addGoal(0, new FloatGoal(this));
+        this.goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 6.0f));
+        this.goalSelector.addGoal(7, new RandomLookAroundGoal(this));
+    }
+
+    @Override
+    public InteractionResult mobInteract(Player player, InteractionHand hand) {
+        if (!isOwner(player)) {
+            if (!level().isClientSide) player.displayClientMessage(Chat.info("That's someone else's mount."), true);
+            return InteractionResult.sidedSuccess(level().isClientSide);
+        }
+        if (!isVehicle() && !player.isSecondaryUseActive()) {
+            if (!level().isClientSide) player.startRiding(this);
+            return InteractionResult.sidedSuccess(level().isClientSide);
+        }
+        return super.mobInteract(player, hand);
+    }
+
+    // ------------------------------------------------------------ comfort: no fall damage, players can't hurt it, swims
+
+    @Override
+    public boolean causeFallDamage(float distance, float multiplier, DamageSource source) {
+        return false;
+    }
+
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        if (source.getEntity() instanceof Player || source.is(DamageTypeTags.IS_FALL) || source.is(DamageTypeTags.IS_DROWNING)) return false;
+        return super.hurt(source, amount);
+    }
+
+    @Override
+    public void travel(Vec3 input) {
+        // Float up in deep water so the rider stays dry instead of being thrown off.
+        if (isVehicle() && isInWater() && getFluidHeight(FluidTags.WATER) > 0.7) {
+            Vec3 v = getDeltaMovement();
+            setDeltaMovement(v.x, Math.min(0.12, v.y + 0.06), v.z);
+        }
+        super.travel(input);
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (!level().isClientSide && isVehicle()) lastRidden = level().getGameTime();
+    }
+
+    @Override
+    public void die(DamageSource source) {
+        super.die(source);
+        if (!level().isClientSide) Mounts.onKnockedOut(this);
+    }
+
+    /** Never saved with the chunk: the whistle calls a fresh one, so a mount can't be lost or duplicated. */
+    @Override
+    public boolean shouldBeSaved() {
+        return false;
+    }
+
+    @Override
+    public boolean removeWhenFarAway(double distance) {
+        return false;
+    }
+
+    @Override
+    public boolean canMate(net.minecraft.world.entity.animal.Animal other) {
+        return false;
+    }
+
+    @Override
+    public boolean isFood(ItemStack stack) {
+        return false;
+    }
+
+    @javax.annotation.Nullable
+    @Override
+    public net.minecraft.world.entity.AgeableMob getBreedOffspring(net.minecraft.server.level.ServerLevel level, net.minecraft.world.entity.AgeableMob other) {
+        return null;
+    }
+
+    // ------------------------------------------------------------ sounds (vanilla horse)
+
+    @Override
+    protected SoundEvent getAmbientSound() {
+        return SoundEvents.HORSE_AMBIENT;
+    }
+
+    @Override
+    protected SoundEvent getHurtSound(DamageSource source) {
+        return SoundEvents.HORSE_HURT;
+    }
+
+    @Override
+    protected SoundEvent getDeathSound() {
+        return SoundEvents.HORSE_DEATH;
+    }
+
+    @Override
+    protected SoundEvent getEatingSound() {
+        return SoundEvents.HORSE_EAT;
+    }
+
+    @Override
+    protected SoundEvent getAngrySound() {
+        return SoundEvents.HORSE_ANGRY;
+    }
+}

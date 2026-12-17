@@ -59,7 +59,9 @@ public final class NpcManager {
         ALCHEMIST("Alchemist", "Potions and cures",
                 "kingdom_core:textures/entity/npc/alchemist.png", 0x4B2D6B, Items.POTION, Items.LEATHER_BOOTS),
         GATE_GUARD("Gate Guard", "Directions around town",
-                "minecraft:textures/entity/player/wide/steve.png", 0x7A1F1F, Items.CROSSBOW, Items.IRON_BOOTS);
+                "minecraft:textures/entity/player/wide/steve.png", 0x7A1F1F, Items.CROSSBOW, Items.IRON_BOOTS),
+        STABLEMASTER("Stablemaster", "Mounts, coats and care",
+                "kingdom_core:textures/entity/npc/stablemaster.png", 0x5A3A22, Items.SADDLE, Items.LEATHER_BOOTS);
 
         private final String title;
         private final String job;

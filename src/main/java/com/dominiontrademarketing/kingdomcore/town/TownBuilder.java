@@ -705,6 +705,11 @@ public final class TownBuilder {
                     if (role != null) spawnNpc(spot, role);
                 }
                 if (!meta.npcs().containsKey("quest_board")) spawnNpc("market_trader", NpcManager.Role.QUEST_BOARD, 4, 0);
+                if (!meta.npcs().containsKey("stablemaster") && meta.npcs().containsKey("gate_guard")) {
+                    BlockPos p = TownNpcSpots.standable(level, origin.offset(meta.npcs().get("gate_guard"))
+                            .offset(TownNpcSpots.STABLE_DX, 0, TownNpcSpots.STABLE_DZ));
+                    NpcManager.spawn(level, p.getX() + 0.5, p.getY(), p.getZ() + 0.5, 0f, NpcManager.Role.STABLEMASTER);
+                }
                 TownLabels.place(level, meta, origin);
                 SWEEPS.add(new Sweep(level, area(BLEND + 8), level.getGameTime() + 20 * 60 * 5));
                 return true;

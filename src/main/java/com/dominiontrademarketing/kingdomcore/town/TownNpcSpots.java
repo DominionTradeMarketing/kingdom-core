@@ -20,6 +20,34 @@ import net.minecraft.world.phys.AABB;
 public final class TownNpcSpots {
     private TownNpcSpots() {}
 
+    /** Where the Stablemaster stands, from the Gate Guard's spot (inside the main gate, by the road). */
+    public static final int STABLE_DX = -12, STABLE_DZ = -9;
+
+    /**
+     * The nearest spot to {@code want} (within 4 blocks across, 4 up or down) where an NPC can stand: a solid
+     * block with two free blocks above it. Returns {@code want} if there's none.
+     */
+    public static BlockPos standable(ServerLevel level, BlockPos want) {
+        level.getChunk(want);
+        for (int r = 0; r <= 4; r++) {
+            for (int dx = -r; dx <= r; dx++) {
+                for (int dz = -r; dz <= r; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
+                    for (int dy : new int[] {0, 1, -1, 2, -2, 3, -3, 4, -4}) {
+                        BlockPos p = want.offset(dx, dy, dz);
+                        if (!level.getBlockState(p.below()).getCollisionShape(level, p.below()).isEmpty()
+                                && level.getBlockState(p).getCollisionShape(level, p).isEmpty()
+                                && level.getBlockState(p.above()).getCollisionShape(level, p.above()).isEmpty()
+                                && level.getFluidState(p).isEmpty()) {
+                            return p;
+                        }
+                    }
+                }
+            }
+        }
+        return want;
+    }
+
     /** The role that stands at a town.json NPC spot, or null if none does. */
     @Nullable
     public static NpcManager.Role roleForSpot(String spot) {
@@ -62,6 +90,11 @@ public final class TownNpcSpots {
         BlockPos market = meta.npcs().get("market_trader");
         if (market != null && !meta.npcs().containsKey("quest_board")) {
             wanted.put(NpcManager.Role.QUEST_BOARD, origin.offset(market).offset(4, 0, 0));
+        }
+        // The Stablemaster stands just inside the main gate (town.json has no stable spot yet).
+        BlockPos gate = meta.npcs().get("gate_guard");
+        if (gate != null && !meta.npcs().containsKey("stablemaster")) {
+            wanted.put(NpcManager.Role.STABLEMASTER, standable(level, origin.offset(gate).offset(STABLE_DX, 0, STABLE_DZ)));
         }
         int placed = 0;
         for (Map.Entry<NpcManager.Role, BlockPos> w : wanted.entrySet()) {

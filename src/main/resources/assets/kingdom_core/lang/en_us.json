@@ -248,5 +248,8 @@
   "item.kingdom_core.warden_glaive": "Warden Glaive",
   "item.kingdom_core.blueprint": "Blueprint",
   "item.kingdom_core.kingdom_heart": "Kingdom Heart",
-  "block.kingdom_core.heart_pedestal": "Kingdom Heart"
+  "block.kingdom_core.heart_pedestal": "Kingdom Heart",
+  "key.kingdom_core.mount_whistle": "Whistle for your mount",
+  "key.kingdom_core.mount_journal": "Open the Mount Journal",
+  "entity.kingdom_core.mount_horse": "Horse"
 }
