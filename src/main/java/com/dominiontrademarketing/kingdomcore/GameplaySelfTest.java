@@ -412,6 +412,7 @@ public final class GameplaySelfTest {
                         }
                     }
                 }
+                com.dominiontrademarketing.kingdomcore.qol.Contracts.settleForTest(hero);
                 r.coins = 0;
                 QuestManager.talk(hero, role);
                 QuestManager.turnIn(hero, quest.id());

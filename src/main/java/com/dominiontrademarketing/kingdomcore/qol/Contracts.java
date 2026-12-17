@@ -75,6 +75,13 @@ public final class Contracts {
         return r;
     }
 
+    /** Tests that count exact coin rewards: today's contracts count as paid and the chest as earned, so nothing extra pays out. */
+    public static void settleForTest(ServerPlayer p) {
+        PlayerRecord r = fresh(p);
+        r.contractPaid = -1;
+        r.contractChest = true;
+    }
+
     /** Adds {@code amount} to every one of today's contracts that {@code match} accepts. */
     static void progress(ServerPlayer p, Predicate<Template> match, int amount) {
         PlayerRecord r = fresh(p);
