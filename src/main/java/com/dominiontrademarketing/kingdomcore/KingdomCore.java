@@ -159,6 +159,7 @@ public class KingdomCore {
             bus.register(SmokeTest.class);
         }
         PlaytestServer.register(bus);
+        com.dominiontrademarketing.kingdomcore.world.BiomeMap.register(bus);
     }
 
     private static void onServerTick(ServerTickEvent.Post event) {
