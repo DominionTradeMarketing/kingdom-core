@@ -104,19 +104,18 @@ final class GearWeapons {
                             .withStyle(ChatFormatting.GRAY), true);
                     return InteractionResultHolder.fail(stack);
                 }
-                bolt(p);
-                stack.hurtAndBreak(1, p, LivingEntity.getSlotForHand(hand));
+                bolt(p, stack);
             }
             player.getCooldowns().addCooldown(this, BOLT_COOLDOWN);
             return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
         }
 
-        private void bolt(ServerPlayer p) {
+        private void bolt(ServerPlayer p, ItemStack staff) {
             LivingEntity target = Abilities.lookTarget(p, BOLT_RANGE);
             Vec3 from = p.getEyePosition().subtract(0, 0.2, 0);
             Vec3 to = target != null ? target.position().add(0, target.getBbHeight() / 2, 0) : Abilities.lookPoint(p, BOLT_RANGE);
             Abilities.line(p.serverLevel(), ParticleTypes.ENCHANTED_HIT, from, to, 0.5);
-            if (target != null) GearBonuses.boltHit(p, target, def.weapon().boltDamage());
+            if (target != null) GearBonuses.boltHit(p, target, def.weapon().boltDamage() * WeaponRolls.damageMultiplier(staff));
             p.serverLevel().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1f, 1.4f);
         }
 

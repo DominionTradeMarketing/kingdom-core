@@ -146,7 +146,7 @@ public final class PlaytestClient {
         section(s, "Map: landmark names on Xaero's minimap and world map");
         later(s, PlaytestClient::mapNames);
 
-        section(s, "Town NPCs: dialogs, shops, Blacksmith repair");
+        section(s, "Town NPCs: dialogs, shops, unbreakable rolled weapon");
         later(s, PlaytestClient::townNpcs);
 
         section(s, "Key screens (J quest log, N bestiary, K skills, O party, H guide, I kingdom book)");
@@ -250,18 +250,20 @@ public final class PlaytestClient {
             }
             int[] p = arr(npcs.getAsJsonArray(role.id()));
             if (role == NpcManager.Role.BLACKSMITH) {
-                cmd(s, "give @s minecraft:iron_sword[minecraft:damage=200] 1");
-                cmd(s, "item replace entity @s weapon.mainhand with minecraft:iron_sword[minecraft:damage=200] 1");
+                cmd(s, "item replace entity @s weapon.mainhand with minecraft:iron_sword 1");
             }
             talkTo(s, role.title(), p);
             layout(s, role.title() + " dialog");
             shot(s, "npc-" + role.id());
             if (role == NpcManager.Role.BLACKSMITH) {
-                click(s, "Repair", l -> l.startsWith("Repair ") && !l.contains("armor"));
-                waitTicks(s, 30);
+                // gear never wears out, so there is no repair button; the sword has rolled its stats by now
+                check(s, () -> widget(Minecraft.getInstance().screen, l -> l.startsWith("Repair")) != null ? "Blacksmith still offers repairs" : null);
                 check(s, () -> {
                     ItemStack held = Minecraft.getInstance().player.getMainHandItem();
-                    return held.isDamaged() ? "Blacksmith didn't repair the sword (damage " + held.getDamageValue() + "), chat: " + chatSince() : null;
+                    if (held.isDamageableItem()) return "the sword can still wear out";
+                    if (!com.dominiontrademarketing.kingdomcore.gear.WeaponRolls.isRolled(held)) return "the sword never rolled its stats";
+                    note("rolled sword: " + held.getHoverName().getString());
+                    return null;
                 });
                 close(s);
                 talkTo(s, role.title(), p);

@@ -19,7 +19,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
 /**
  * Death rule (person 2026-12-17, Draft): players keep their weapons and equipment when they die (armor, offhand,
- * anything that wears out like swords, bows, tools, shields, staffs, plus anything that deals extra attack damage).
+ * anything with durability (it never wears out now) like swords, bows, tools, shields, staffs, plus anything that deals extra attack damage).
  * Everything else drops as normal. Kept items wait in the player's persisted data, so a server stop while the
  * player is on the death screen loses nothing.
  */
@@ -34,7 +34,7 @@ public final class KeepGear {
         // Curse of Vanishing still vanishes
         if (EnchantmentHelper.has(stack, EnchantmentEffectComponents.PREVENT_EQUIPMENT_DROP)) return false;
         if (slot >= Inventory.INVENTORY_SIZE) return true; // armor and offhand
-        if (stack.isDamageableItem()) return true;
+        if (stack.has(DataComponents.MAX_DAMAGE)) return true;
         var mods = stack.getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS,
                 net.minecraft.world.item.component.ItemAttributeModifiers.EMPTY);
         boolean[] weapon = {false};
@@ -117,7 +117,7 @@ public final class KeepGear {
         // what's left would drop: only the plain items
         for (int i = 0; i < inv.getContainerSize(); i++) {
             ItemStack s = inv.getItem(i);
-            if (!s.isEmpty() && (s.isDamageableItem() || i >= Inventory.INVENTORY_SIZE)) bad.add("would drop " + s.getItem());
+            if (!s.isEmpty() && (s.has(DataComponents.MAX_DAMAGE) || i >= Inventory.INVENTORY_SIZE)) bad.add("would drop " + s.getItem());
         }
         if (inv.getItem(2).getCount() != 32 || inv.getItem(3).isEmpty() || inv.getItem(4).isEmpty()) bad.add("plain items not left to drop");
         inv.clearContent(); // the drops

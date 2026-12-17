@@ -50,6 +50,11 @@ public final class GearBonuses {
 
     private GearBonuses() {}
 
+    /** True while a staff bolt is landing. */
+    static boolean inBolt() {
+        return bolt;
+    }
+
     static void boltHit(ServerPlayer player, LivingEntity target, float damage) {
         bolt = true;
         try {
