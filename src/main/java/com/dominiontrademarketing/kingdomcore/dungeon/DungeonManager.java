@@ -446,6 +446,7 @@ public final class DungeonManager {
             boolean first = record.bossClears.add(ar.def.id());
             if (p != null) {
                 com.dominiontrademarketing.kingdomcore.economy.Coins.give(p, ar.def.coinReward(), ar.def.name() + " defeated");
+                com.dominiontrademarketing.kingdomcore.level.Levels.onBossClear(p, ar.def.name(), first);
                 grantAdvancement(p, ar.def.advancement());
                 if (first) p.sendSystemMessage(Component.literal("New clear: " + ar.def.name() + "! Something new may be waiting at the tavern.").withStyle(ChatFormatting.GOLD));
             }

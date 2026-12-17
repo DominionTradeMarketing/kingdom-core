@@ -184,7 +184,7 @@ public final class PlaytestClient {
         waitFor(s, "the Kingdom menu from its key", () -> KingdomMenu.tabOf(Minecraft.getInstance().screen) != null, 60);
         layout(s, "menu");
         shot(s, "menu");
-        for (String tab : new String[] {"Quests", "Skills", "Pouch", "Bestiary", "Town", "Travel", "Mounts", "Party", "Kingdom", "Guide"}) {
+        for (String tab : new String[] {"Quests", "Skills", "Level", "Pouch", "Bestiary", "Town", "Travel", "Mounts", "Party", "Kingdom", "Guide"}) {
             click(s, tab + " tab", l -> l.equals(tab));
             waitFor(s, "the " + tab + " tab", () -> {
                 KingdomMenu.Tab t = KingdomMenu.tabOf(Minecraft.getInstance().screen);
@@ -202,6 +202,21 @@ public final class PlaytestClient {
         click(s, "inventory Skills button", l -> l.equals("Skills"));
         waitFor(s, "skills from the inventory button", () -> Minecraft.getInstance().screen instanceof SkillScreen, 40);
         close(s);
+
+        section(s, "Player levels: XP, level up, HUD bar, Level screen");
+        cmd(s, "kingdom admin level 1");
+        waitTicks(s, 10);
+        cmd(s, "kingdom admin xp 900");
+        waitFor(s, "the level to reach the HUD", () -> ClientState.level() >= 4, 60);
+        waitTicks(s, 5);
+        shot(s, "level-up");
+        cmd(s, "kingdom level");
+        waitFor(s, "the Level screen", () -> KingdomMenu.tabOf(Minecraft.getInstance().screen) == KingdomMenu.Tab.LEVEL, 60);
+        layout(s, "level");
+        shot(s, "level-screen");
+        close(s);
+        cmd(s, "kingdom admin level 1");
+        waitTicks(s, 5);
 
         section(s, "Classes and skills (Class Master)");
         later(s, PlaytestClient::classes);

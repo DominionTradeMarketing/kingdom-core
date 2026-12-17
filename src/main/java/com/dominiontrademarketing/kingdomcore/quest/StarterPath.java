@@ -106,6 +106,7 @@ public final class StarterPath {
         player.sendSystemMessage(Component.literal("✔ " + step.done() + "!").withStyle(ChatFormatting.GREEN)
                 .append(Component.literal("  (" + StarterSteps.title(r.starterStep - 1) + ")").withStyle(ChatFormatting.GRAY)));
         Coins.give(player, step.coins(), "Getting started");
+        com.dominiontrademarketing.kingdomcore.level.Levels.onStarterStep(player);
         Item item = item(step.item());
         if (item != Items.AIR && step.itemCount() > 0) {
             ItemStack stack = new ItemStack(item, step.itemCount());
