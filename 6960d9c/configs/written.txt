@@ -1,0 +1,9 @@
+config/fml.toml
+config/kingdom_core-discord.json
+config/lithostitched.json
+config/neoforge-common.toml
+config/neoforge-server.toml
+config/regions_unexplored/client.json
+config/regions_unexplored/common.json
+config/tectonic.json
+config/twilightforest-common.toml
