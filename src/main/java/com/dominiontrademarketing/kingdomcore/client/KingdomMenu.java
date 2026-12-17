@@ -102,7 +102,8 @@ public final class KingdomMenu {
     }
 
     /** The tab a screen belongs to, or null when it isn't part of the menu (NPC dialogs, shops, the bounty board). */
-    public static Tab tabOf(Screen screen) {
+    public static Tab tabOf(@javax.annotation.Nullable Screen screen) {
+        if (screen == null) return null;
         if (screen instanceof QuestLogScreen) return Tab.QUESTS;
         if (screen instanceof SkillScreen) return Tab.SKILLS;
         if (screen instanceof BestiaryScreen) return Tab.BESTIARY;
