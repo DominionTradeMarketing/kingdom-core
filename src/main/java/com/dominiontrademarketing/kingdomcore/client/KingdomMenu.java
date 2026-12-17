@@ -47,6 +47,7 @@ public final class KingdomMenu {
         TOWN("Town", "minecraft:filled_map", "key.kingdom_core.town_map"),
         WORLD("World map", "minecraft:compass", ""),
         TRAVEL("Travel", "minecraft:ender_pearl", "key.kingdom_core.fast_travel"),
+        MOUNTS("Mounts", "minecraft:saddle", "key.kingdom_core.mount_journal"),
         PARTY("Party", "minecraft:totem_of_undying", "key.kingdom_core.party"),
         KINGDOM("Kingdom", "minecraft:white_banner", "key.kingdom_core.open_kingdom_book"),
         GUIDE("Guide", "minecraft:book", "key.kingdom_core.guide");
@@ -115,6 +116,7 @@ public final class KingdomMenu {
         if (screen instanceof DialogScreen d) {
             return switch (d.menuTab()) {
                 case "party" -> Tab.PARTY;
+                case "mounts" -> Tab.MOUNTS;
                 case "guide" -> Tab.GUIDE;
                 case "kingdom" -> Tab.KINGDOM;
                 default -> null;
@@ -156,6 +158,7 @@ public final class KingdomMenu {
             }
             case BESTIARY -> mc.player.connection.sendCommand("kingdom bestiary");
             case TRAVEL -> TravelClient.open();
+            case MOUNTS -> mc.player.connection.sendCommand("kingdom mount journal");
             case PARTY -> mc.player.connection.sendCommand("kingdom party");
             case KINGDOM -> mc.player.connection.sendCommand("kingdom clan book");
             case GUIDE -> mc.player.connection.sendCommand("kingdom guide");
@@ -276,7 +279,7 @@ public final class KingdomMenu {
      */
     private static void addInventoryButtons(ScreenEvent.Init.Post event, InventoryScreen inv) {
         List<Tab> tabs = tabs();
-        int size = Math.min(INV_BUTTON, 176 / tabs.size() - 1);
+        int size = tabs.size() * (INV_BUTTON + 1) - 1 <= 176 ? INV_BUTTON : 16; // 16 still fits an item icon
         for (int i = 0; i < tabs.size(); i++) {
             TabButton b = new TabButton(0, 0, size, size, tabs.get(i), false, false);
             place(inv, b, i, tabs.size());

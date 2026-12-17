@@ -103,7 +103,7 @@ public final class ClientSync {
         boolean onPath = !com.dominiontrademarketing.kingdomcore.quest.StarterPath.finished(r);
         d.greet(onPath ? "Follow the gold Getting started box on the right. It points the way and pays coins each step."
                 : "The box on the right always shows your next step, with an arrow.");
-        d.chip("Menu: ` key", "good").chip("or the buttons by your inventory", "info").chip("Old keys still work", "info");
+        d.chip("Menu: ` key", "good").chip("or the buttons by your inventory", "info").chip("Old keys still work", "info").chip("Alt+R mount", "info");
         java.util.List<com.dominiontrademarketing.kingdomcore.rules.StarterSteps.Step> steps = com.dominiontrademarketing.kingdomcore.rules.StarterSteps.STEPS;
         // Text lines always come before the clickable rows, so the whole path is listed as lines first
         // and the step to do now is the first row.
@@ -129,7 +129,7 @@ public final class ClientSync {
         d.action("minecraft:writable_book", "Bounties", "Bounty Master in the market. Repeatable coins", "kingdom town track npc quest_board");
         d.action("minecraft:totem_of_undying", "Team up", "Nearby party members share XP, coins and quest kills", "kingdom party");
         d.action("minecraft:dragon_head", "Bosses", "Walk into a boss gate, alone or with friends. The Dungeon Scout knows where", "kingdom town track npc dungeon_scout");
-        d.line("Go straight to someone: /quest  /bounty  /classmaster  /blacksmith  /market  /alchemist  /king  /registrar  /scout  ·  /hub  /home");
+        d.line("Go straight to someone: /quest  /bounty  /classmaster  /blacksmith  /market  /alchemist  /king  /registrar  /scout  /stable  ·  /hub  /home");
         d.close("Let's go");
         openDialog(player, d);
     }

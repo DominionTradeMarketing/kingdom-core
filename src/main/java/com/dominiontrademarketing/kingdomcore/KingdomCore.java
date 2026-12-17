@@ -75,6 +75,7 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.gear.Gear.register(modEventBus);
         KingdomItems.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.kingdom.HeartPedestal.register(modEventBus);
+        com.dominiontrademarketing.kingdomcore.mount.Mounts.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.qol.QolBlocks.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.qol.QolItems.register(modEventBus);
         SkillRegistry.init();

@@ -39,7 +39,9 @@ public final class KingdomClient {
     private static final KeyMapping CURSE_KEY =
             new KeyMapping("key.kingdom_core.curse", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Y, CATEGORY);
     private static final KeyMapping POUCH_KEY =
-            new KeyMapping("key.kingdom_core.pouch", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_P, CATEGORY);
+            // Alt+P: plain P is the town map (TownClient), and every other plain letter is taken
+            new KeyMapping("key.kingdom_core.pouch", net.neoforged.neoforge.client.settings.KeyConflictContext.IN_GAME,
+                    net.neoforged.neoforge.client.settings.KeyModifier.ALT, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_P, CATEGORY);
     private static final KeyMapping GUIDE_KEY =
             new KeyMapping("key.kingdom_core.guide", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_H, CATEGORY);
 
@@ -134,7 +136,7 @@ public final class KingdomClient {
         }
     }
 
-    /** The key bound to the loot pouch, like "P". */
+    /** The key bound to the loot pouch, like "Alt + P". */
     public static String pouchKeyName() {
         return POUCH_KEY.getTranslatedKeyMessage().getString();
     }
