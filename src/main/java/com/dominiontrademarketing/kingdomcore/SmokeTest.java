@@ -602,6 +602,7 @@ public final class SmokeTest {
             for (int i = 0; i < 20; i++) inSafe += com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.trySpawn(level, inTown, random);
             if (inSafe > 0) problems.add(inSafe + " spawned in the safe ring");
             firstRing(level, town, random, problems, seen);
+            vanillaFilter(level, problems);
         } finally {
             level.setDayTime(time);
         }
@@ -617,7 +618,7 @@ public final class SmokeTest {
         net.minecraft.core.BlockPos ring = null;
         for (int i = 0; i < 16; i++) {
             double a = i * Math.PI / 8;
-            int px = town.getX() + (int) (Math.cos(a) * 280), pz = town.getZ() + (int) (Math.sin(a) * 280);
+            int px = town.getX() + (int) (Math.cos(a) * 440), pz = town.getZ() + (int) (Math.sin(a) * 440);
             level.getChunk(px >> 4, pz >> 4);
             net.minecraft.core.BlockPos p = new net.minecraft.core.BlockPos(px,
                     level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, px, pz), pz);
@@ -627,7 +628,7 @@ public final class SmokeTest {
             if (grass) break;
         }
         if (ring == null) {
-            problems.add("no dry land 280 blocks from town");
+            problems.add("no dry land 440 blocks from town");
             return;
         }
         for (int cx = (ring.getX() >> 4) - 4; cx <= (ring.getX() >> 4) + 4; cx++) {
@@ -666,6 +667,44 @@ public final class SmokeTest {
         int townAnimals = 0;
         for (int i = 0; i < 10; i++) townAnimals += com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.tryWildlife(level, inTown, random);
         if (townAnimals > 0) problems.add(townAnimals + " wild animals topped up in town");
+    }
+
+    /**
+     * Vanilla hostiles the overworld no longer spawns in the wild (person 2026-12-17: "no creepers at all"), except
+     * spiders, slimes and cave spiders, which quests use. Commands still work, and phantoms are off.
+     */
+    private static void vanillaFilter(net.minecraft.server.level.ServerLevel level, List<String> problems) {
+        net.minecraft.core.BlockPos at = level.getSharedSpawnPos();
+        for (var t : List.of(net.minecraft.world.entity.EntityType.CREEPER, net.minecraft.world.entity.EntityType.ZOMBIE,
+                net.minecraft.world.entity.EntityType.SKELETON, net.minecraft.world.entity.EntityType.ENDERMAN,
+                net.minecraft.world.entity.EntityType.WITCH, net.minecraft.world.entity.EntityType.DROWNED,
+                net.minecraft.world.entity.EntityType.SPIDER, net.minecraft.world.entity.EntityType.SLIME)) {
+            var mob = t.create(level);
+            if (mob == null) continue;
+            mob.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+            // Through the real spawn event, as the natural spawner does.
+            net.neoforged.neoforge.event.EventHooks.finalizeMobSpawn(mob, level, level.getCurrentDifficultyAt(at),
+                    net.minecraft.world.entity.MobSpawnType.NATURAL, null);
+            boolean allowed = com.dominiontrademarketing.kingdomcore.enemy.VanillaSpawns.ALLOWED.contains(t);
+            String id = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(t).getPath();
+            if (!allowed && !mob.isSpawnCancelled()) problems.add("vanilla " + id + " still spawns naturally");
+            if (allowed && com.dominiontrademarketing.kingdomcore.enemy.VanillaSpawns.blocks(level, mob, net.minecraft.world.entity.MobSpawnType.NATURAL)) {
+                problems.add(id + " blocked but quests need it");
+            }
+            if (com.dominiontrademarketing.kingdomcore.enemy.VanillaSpawns.blocks(level, mob, net.minecraft.world.entity.MobSpawnType.COMMAND)) {
+                problems.add(id + " blocked for commands");
+            }
+            mob.discard();
+        }
+        if (level.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DOINSOMNIA)) problems.add("phantoms still on");
+        // Every quest kill target can still be found: our enemies, a Twilight Forest boss, or an allowed vanilla mob.
+        for (var e : com.dominiontrademarketing.kingdomcore.data.Definitions.quests().entrySet()) {
+            for (var o : e.getValue().objectives()) {
+                if (o.type() != com.dominiontrademarketing.kingdomcore.rules.QuestDefinition.ObjectiveType.KILL || !o.target().startsWith("minecraft:")) continue;
+                var t = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse(o.target()));
+                if (!com.dominiontrademarketing.kingdomcore.enemy.VanillaSpawns.ALLOWED.contains(t)) problems.add("quest " + e.getKey() + " needs " + o.target() + ", which no longer spawns");
+            }
+        }
     }
 
     /** Names of our enemies and spiders near a spot; removes them when {@code clear}. */

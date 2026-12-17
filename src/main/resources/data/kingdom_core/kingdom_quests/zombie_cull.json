@@ -1,15 +1,15 @@
 {
-  "name": "Zombie Cull",
+  "name": "Ghoul Cull",
   "giver": "quest_board",
   "repeatable": true,
   "cooldown_minutes": 20,
-  "description": "The dead keep wandering up to the walls at night. Thin them out.",
+  "description": "Carrion ghouls keep creeping up the roads at night. Thin them out.",
   "objectives": [
     {
       "type": "kill",
-      "target": "minecraft:zombie",
-      "count": 10,
-      "text": "Zombies slain"
+      "target": "kingdom_core:carrion_ghoul",
+      "count": 8,
+      "text": "Ghouls slain"
     }
   ],
   "rewards": {

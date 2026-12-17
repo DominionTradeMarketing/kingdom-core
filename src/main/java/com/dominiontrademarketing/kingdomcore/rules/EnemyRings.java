@@ -2,11 +2,12 @@ package com.dominiontrademarketing.kingdomcore.rules;
 
 /**
  * Enemy tiers by distance from the middle of town (Draft ring sizes, tuned in play testing).
- * Tier 1 enemies start just outside the town walls; tier 5 only far out. Plain Java so it can be unit tested.
+ * Tier 1 enemies start just past the town's no-monster margin (walls about 150 out, plus 150 blocks, PR 72);
+ * tier 5 only far out. Plain Java so it can be unit tested.
  */
 public final class EnemyRings {
     /** Blocks from the town centre where each tier starts. Index is the tier (index 0 unused). */
-    private static final int[] START = {0, 200, 500, 1000, 1700, 2600};
+    private static final int[] START = {0, 300, 600, 1000, 1700, 2600};
 
     private EnemyRings() {}
 

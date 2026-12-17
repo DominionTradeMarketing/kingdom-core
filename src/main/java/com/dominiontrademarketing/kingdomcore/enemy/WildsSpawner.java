@@ -57,6 +57,8 @@ public final class WildsSpawner {
     public static final double ANIMAL_CHANCE = 0.3;
     public static final int ANIMAL_CAP = 8;
     private static final int ANIMAL_RADIUS = 64;
+    /** Wildlife starts just past the town walls, closer than the monsters (passive, so it's safe there). */
+    public static final int ANIMAL_MIN_FROM_CENTER = 200;
 
     private WildsSpawner() {}
 
@@ -194,12 +196,13 @@ public final class WildsSpawner {
     }
 
     /**
-     * Tops up the biome's own animals 24 to 48 blocks from a player out in the wilds (first ring or further), using
+     * Tops up the biome's own animals 24 to 48 blocks from a player outside town (200+ blocks from the centre), using
      * the biome's creature list and vanilla's animal rules (grass, daylight). Returns how many spawned.
      */
     public static int tryWildlife(ServerLevel level, BlockPos center, RandomSource random) {
         if (level.dimension() != Level.OVERWORLD) return 0;
-        if (EnemySpawns.tierAt(level.getServer(), center) < 1) return 0;
+        BlockPos town = EnemySpawns.center(level.getServer());
+        if (com.dominiontrademarketing.kingdomcore.rules.EnemyRings.distance(center.getX(), center.getZ(), town.getX(), town.getZ()) < ANIMAL_MIN_FROM_CENTER - 30) return 0;
         if (animalsNear(level, center) >= ANIMAL_CAP) return 0;
         for (int i = 0; i < TRIES; i++) {
             double a = random.nextDouble() * Math.PI * 2;
@@ -210,6 +213,7 @@ public final class WildsSpawner {
             BlockPos spot = surfaceSpot(level, x, z);
             if (spot == null) continue;
             if (Land.ownerAt(level.getServer(), level.dimension(), spot) != null) continue;
+            if (com.dominiontrademarketing.kingdomcore.rules.EnemyRings.distance(x, z, town.getX(), town.getZ()) < ANIMAL_MIN_FROM_CENTER) continue;
             if (level.getNearestPlayer(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 16, false) != null) continue;
             List<MobSpawnSettings.SpawnerData> list = new ArrayList<>();
             for (MobSpawnSettings.SpawnerData d : level.getBiome(spot).value().getMobSettings().getMobs(MobCategory.CREATURE).unwrap()) {
