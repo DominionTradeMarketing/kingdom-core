@@ -29,6 +29,9 @@ public final class MountSelfTest {
         s.active = "";
         s.coats.clear();
         s.readyAt = 0;
+        s.ridden.clear();
+        s.upgrades.clear();
+        java.util.Collections.fill(s.bags, net.minecraft.world.item.ItemStack.EMPTY);
         PlayerRecord r = KingdomData.get(level.getServer()).player(hero.getUUID());
         long coinsBefore = r.coins;
         hero.stopRiding();
@@ -170,6 +173,24 @@ public final class MountSelfTest {
                 Mounts.sendHome(hero, false);
             }
 
+            progress(level, hero, starter, s, r, bad);
+
+            // a tight spot (something right over the player's head): the mount appears on open ground next to them
+            BlockPos head = BlockPos.containing(hero.getX(), hero.getY() + 1, hero.getZ());
+            var was = level.getBlockState(head);
+            level.setBlockAndUpdate(head, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            try {
+                s.readyAt = 0;
+                Mounts.sendHome(hero, false);
+                String tight = Mounts.whistle(hero).getString();
+                MountEntity t = Mounts.outFor(hero);
+                if (t == null) bad.add("no mount under a low ceiling: " + tight);
+                else if (t.getBoundingBox().intersects(new net.minecraft.world.phys.AABB(head))) bad.add("mount placed inside a block");
+                Mounts.sendHome(hero, false);
+            } finally {
+                level.setBlockAndUpdate(head, was);
+            }
+
             // away from the Stablemaster: the journal opens, but nothing can be bought
             hero.moveTo(center.getX() - 10.5, center.getY(), center.getZ() + 0.5, 0, 0);
             MountMenus.open(hero);
@@ -195,10 +216,87 @@ public final class MountSelfTest {
         s.active = "";
         s.coats.clear();
         s.readyAt = 0;
+        s.ridden.clear();
+        s.upgrades.clear();
+        java.util.Collections.fill(s.bags, net.minecraft.world.item.ItemStack.EMPTY);
         data.setDirty();
         r.coins = coinsBefore;
         hero.moveTo(center.getX() + 0.5, center.getY(), center.getZ() + 0.5, 0, 0);
         return verdict(bad, "mounts=" + Mounts.all().size());
+    }
+
+    /** Mount levels from riding, Stable upgrades (coins, ranks, stats on the mount) and saddlebags that keep their items. */
+    private static void progress(ServerLevel level, FakePlayer hero, MountDefinition starter, MountData.Stable s, PlayerRecord r, List<String> bad) {
+        MountSettings set = Mounts.settings();
+        // levels
+        if (MountProgress.level(0, set) != 1) bad.add("0 blocks isn't level 1");
+        if (MountProgress.level(Long.MAX_VALUE / 2, set) != set.maxLevel()) bad.add("lots of riding doesn't reach the top level");
+        if (MountProgress.level(set.levelBlocks().get(1), set) != 2) bad.add("level 2 threshold off by one");
+        if (set.maxLevel() < 2 || MountProgress.nextLevelAt(0, set) != set.levelBlocks().get(1)) bad.add("next level blocks wrong");
+        if (MountProgress.nextLevelAt(Long.MAX_VALUE / 2, set) != -1) bad.add("top level still has a next level");
+
+        s.active = starter.id();
+        Mounts.sendHome(hero, false);
+        Mounts.whistle(hero);
+        MountEntity m = Mounts.outFor(hero);
+        if (m == null) {
+            bad.add("no mount for the upgrade checks");
+            return;
+        }
+        double baseSpeed = m.getAttributeBaseValue(Attributes.MOVEMENT_SPEED);
+        if (Math.abs(baseSpeed - starter.speed()) > 1e-6) bad.add("a fresh level 1 mount isn't at its data file speed");
+        // riding to level 2 (the server tick counts blocks; here we add them and fire the level-up)
+        s.ridden.put(starter.id(), (long) set.levelBlocks().get(1));
+        Mounts.levelUp(hero, m, starter, s);
+        if (Math.abs(m.getAttributeBaseValue(Attributes.MOVEMENT_SPEED) - MountProgress.speed(starter, 2, 0, set)) > 1e-6) bad.add("level 2 didn't speed the mount up");
+        if (set.levelHealth() > 0 && m.getMaxHealth() <= starter.health()) bad.add("level 2 didn't add health");
+        if (!MountProgress.levelText(starter, s).startsWith("Lv 2")) bad.add("level text " + MountProgress.levelText(starter, s));
+
+        // upgrades: can't afford, buy each rank, capped
+        for (MountUpgrade u : MountUpgrade.values()) {
+            r.coins = 0;
+            MountMenus.upgrade(hero, u.id());
+            if (s.upgrade(u) != 0) bad.add(u.id() + " bought with no coins");
+            int total = u.costs(set).stream().mapToInt(Integer::intValue).sum();
+            r.coins = total;
+            for (int i = 0; i < u.maxRank(set); i++) MountMenus.upgrade(hero, u.id());
+            if (s.upgrade(u) != u.maxRank(set)) bad.add(u.id() + " rank " + s.upgrade(u) + " after buying every rank");
+            if (r.coins != 0) bad.add(u.id() + " cost " + (total - r.coins) + " instead of " + total);
+            r.coins = 10_000;
+            MountMenus.upgrade(hero, u.id());
+            if (s.upgrade(u) != u.maxRank(set) || r.coins != 10_000) bad.add(u.id() + " went past its top rank");
+        }
+        if (MountMenus.upgrade(hero, "no_such_upgrade").getString().contains("fitted")) bad.add("a made-up upgrade was sold");
+        int shoes = s.upgrade(MountUpgrade.HORSESHOES), barding = s.upgrade(MountUpgrade.BARDING);
+        if (Math.abs(m.getAttributeBaseValue(Attributes.MOVEMENT_SPEED) - MountProgress.speed(starter, 2, shoes, set)) > 1e-6) bad.add("horseshoes didn't speed up the mount that's out");
+        if (Math.abs(m.getAttributeBaseValue(Attributes.ARMOR) - MountProgress.armor(starter, barding, set)) > 1e-6) bad.add("barding didn't armor the mount that's out");
+        // a fresh whistle keeps everything
+        Mounts.sendHome(hero, false);
+        Mounts.whistle(hero);
+        MountEntity again = Mounts.outFor(hero);
+        if (again == null || Math.abs(again.getAttributeBaseValue(Attributes.MOVEMENT_SPEED) - MountProgress.speed(starter, 2, shoes, set)) > 1e-6
+                || Math.abs(again.getHealth() - again.getMaxHealth()) > 0.01) {
+            bad.add("level and upgrades lost on the next whistle");
+        }
+
+        // saddlebags: open, store, survive a knock out and a save
+        if (MountBags.cantOpen(hero) != null) bad.add("bags won't open: " + MountBags.cantOpen(hero));
+        MountBags.BagContainer bag = new MountBags.BagContainer(hero, s.upgrade(MountUpgrade.SADDLEBAGS) * 9);
+        if (bag.getContainerSize() != Math.min(3, s.upgrade(MountUpgrade.SADDLEBAGS)) * 9) bad.add("bag size " + bag.getContainerSize());
+        bag.setItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 5));
+        bag.stopOpen(hero);
+        if (again != null) again.hurt(level.damageSources().generic(), 1000f);
+        if (s.bags.get(0).getItem() != net.minecraft.world.item.Items.DIAMOND || s.bags.get(0).getCount() != 5) bad.add("bag item lost after a knock out");
+        if (MountBags.cantOpen(hero) == null) bad.add("bags opened with no mount out");
+        var saved = s.save(level.registryAccess());
+        MountData.Stable loaded = MountData.Stable.load(saved, level.registryAccess());
+        if (loaded.bags.get(0).getCount() != 5 || loaded.upgrade(MountUpgrade.BARDING) != barding || loaded.ridden(starter) != s.ridden(starter)) {
+            bad.add("bags, upgrades or blocks ridden not saved");
+        }
+        s.readyAt = 0;
+        java.util.Collections.fill(s.bags, net.minecraft.world.item.ItemStack.EMPTY);
+        s.upgrades.clear();
+        s.ridden.clear();
     }
 
     /** Each perk does what it says, with the hero riding {@code mount}. */

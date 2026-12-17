@@ -56,7 +56,7 @@ public final class MountMenus {
             d.section("Your mounts");
             for (MountDefinition def : Mounts.all().values()) {
                 if (!s.owned.contains(def.id())) continue;
-                String stats = stats(def) + " · " + s.ridden.getOrDefault(def.id(), 0L) + " blocks ridden";
+                String stats = MountProgress.levelText(def, s) + " · " + stats(def);
                 if (def.id().equals(s.active)) d.action(def.icon(), "Whistle your " + def.name() + " (active)", stats, "kingdom mount whistle");
                 else d.action(def.icon(), "Ride the " + def.name(), stats, "kingdom mount choose " + def.id());
             }
@@ -69,6 +69,8 @@ public final class MountMenus {
                 }
             }
         }
+
+        if (!s.owned.isEmpty()) upgrades(d, s, stable);
 
         boolean anyForSale = false;
         for (MountDefinition def : Mounts.all().values()) {
@@ -92,6 +94,29 @@ public final class MountMenus {
                 + Mounts.settings().leaveSeconds() + "s after you step off, so it is never lost.");
         d.close(stable ? "Goodbye" : "Close");
         ClientSync.openDialog(player, d);
+    }
+
+    /** Stable upgrades (bought here, used by every mount) and the saddlebags button. */
+    private static void upgrades(ClientSync.Dialog d, MountData.Stable s, boolean stable) {
+        MountSettings set = Mounts.settings();
+        d.section("Stable upgrades (all your mounts)");
+        for (MountUpgrade u : MountUpgrade.values()) {
+            int rank = s.upgrade(u);
+            int max = u.maxRank(set);
+            String now = rank > 0 ? "Rank " + rank + "/" + max + ": " + u.effect(set, rank) : "Not bought yet";
+            if (rank >= max) {
+                d.action(u.icon(), u.title() + " (max)", now, u == MountUpgrade.SADDLEBAGS ? "kingdom mount bags" : "kingdom mount journal");
+                continue;
+            }
+            int cost = u.costs(set).get(rank);
+            String next = "Rank " + (rank + 1) + ": " + u.effect(set, rank + 1) + " for " + cost + " coins";
+            if (stable) d.action(u.icon(), (rank == 0 ? "Buy " : "Upgrade ") + u.title(), next + " · " + now, "kingdom mount upgrade " + u.id());
+            else d.locked(u.icon(), u.title(), now + " · next at the Stablemaster: " + next);
+        }
+        int bagRank = s.upgrade(MountUpgrade.SADDLEBAGS);
+        if (bagRank > 0) {
+            d.action("minecraft:chest", "Open saddlebags", MountBags.used(s) + "/" + bagRank * 9 + " slots used · or sneak + right-click your mount", "kingdom mount bags");
+        }
     }
 
     /** The name of the quest the player must finish before buying {@code def} (without a "Stable: " prefix), or null. */
@@ -180,6 +205,28 @@ public final class MountMenus {
         Mounts.refreshCoat(player, def, coatId);
         open(player);
         return Component.literal("Your " + def.name() + " now has the " + coat.name() + " coat.").withStyle(ChatFormatting.AQUA);
+    }
+
+    public static Component upgrade(ServerPlayer player, String id) {
+        if (!atStable(player)) return Chat.error("Stand next to the Stablemaster.");
+        MountUpgrade u = MountUpgrade.byId(id);
+        if (u == null) return Chat.error("The Stablemaster has no upgrade called " + id + ".");
+        MountData.Stable s = Mounts.stable(player);
+        if (s.owned.isEmpty()) return Chat.error("Claim a mount first.");
+        MountSettings set = Mounts.settings();
+        int rank = s.upgrade(u);
+        if (rank >= u.maxRank(set)) return Chat.info("Your " + u.title().toLowerCase(java.util.Locale.ROOT) + " are already the best the Stable makes.");
+        int cost = u.costs(set).get(rank);
+        if (!Coins.spend(player, cost)) return Chat.error(u.title() + " rank " + (rank + 1) + " costs " + cost + " coins.");
+        s.upgrades.put(u.id(), rank + 1);
+        MountData.get(player.server).setDirty();
+        MountEntity out = Mounts.outFor(player);
+        MountDefinition def = out != null ? Mounts.get(out.mountId()) : null;
+        if (out != null && def != null) MountProgress.apply(out, def, s);
+        player.level().playSound(null, player.blockPosition(), SoundEvents.ANVIL_USE, SoundSource.PLAYERS, 0.5f, 1.3f);
+        open(player);
+        return Component.literal(u.title() + " rank " + (rank + 1) + " fitted for " + cost + " coins: " + u.effect(set, rank + 1) + " on every mount you own.")
+                .withStyle(ChatFormatting.GREEN);
     }
 
     public static Component heal(ServerPlayer player) {

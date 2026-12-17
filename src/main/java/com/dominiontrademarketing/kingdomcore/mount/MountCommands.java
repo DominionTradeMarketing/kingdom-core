@@ -17,7 +17,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 /**
- * /kingdom mount ...: whistle, journal, claim, choose, coat, buy, heal; /kingdom mount give &lt;player&gt; &lt;id&gt; for operators.
+ * /kingdom mount ...: whistle, journal, claim, choose, coat, buy, heal, upgrade, bags; /kingdom mount give &lt;player&gt; &lt;id&gt; for operators.
  * The keys and menu buttons run these.
  */
 public final class MountCommands {
@@ -25,6 +25,8 @@ public final class MountCommands {
 
     private static final SuggestionProvider<CommandSourceStack> MOUNTS =
             (c, b) -> SharedSuggestionProvider.suggest(Mounts.all().keySet(), b);
+    private static final SuggestionProvider<CommandSourceStack> UPGRADES =
+            (c, b) -> SharedSuggestionProvider.suggest(java.util.Arrays.stream(MountUpgrade.values()).map(MountUpgrade::id), b);
     private static final SuggestionProvider<CommandSourceStack> COATS = (c, b) -> {
         if (c.getSource().getEntity() instanceof ServerPlayer p) {
             MountDefinition def = Mounts.get(Mounts.stable(p).active);
@@ -41,6 +43,9 @@ public final class MountCommands {
                 .then(Commands.literal("journal").executes(c -> open(c)))
                 .then(Commands.literal("claim").executes(c -> reply(c, MountMenus::claim)))
                 .then(Commands.literal("heal").executes(c -> reply(c, MountMenus::heal)))
+                .then(Commands.literal("bags").executes(c -> reply(c, MountBags::open)))
+                .then(Commands.literal("upgrade").then(Commands.argument("upgrade", StringArgumentType.word()).suggests(UPGRADES)
+                        .executes(c -> reply(c, p -> MountMenus.upgrade(p, StringArgumentType.getString(c, "upgrade"))))))
                 .then(Commands.literal("choose").then(Commands.argument("id", StringArgumentType.word()).suggests(MOUNTS)
                         .executes(c -> reply(c, p -> MountMenus.choose(p, StringArgumentType.getString(c, "id"))))))
                 .then(Commands.literal("buy").then(Commands.argument("id", StringArgumentType.word()).suggests(MOUNTS)

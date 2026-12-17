@@ -12,10 +12,13 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.core.NonNullList;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.saveddata.SavedData;
 
-/** Every player's mounts: which they own, which one the whistle calls, coats and the knocked-out timer. Saved with the overworld. */
+/** Every player's mounts: which they own, which one the whistle calls, coats, the knocked-out timer, blocks ridden, Stable upgrades and saddlebags. Saved with the overworld. */
 public final class MountData extends SavedData {
     private static final String FILE = "kingdom_core_mounts";
 
@@ -30,13 +33,25 @@ public final class MountData extends SavedData {
         public long readyAt = 0;
         /** Blocks ridden per mount (for mount levels). */
         public final Map<String, Long> ridden = new LinkedHashMap<>();
+        /** Stable upgrade ranks (horseshoes, barding, saddlebags), shared by every mount the player owns. */
+        public final Map<String, Integer> upgrades = new LinkedHashMap<>();
+        /** What's in the saddlebags (27 slots; only rank x 9 of them can be opened). Never lost, even if the mount is knocked out. */
+        public final NonNullList<ItemStack> bags = NonNullList.withSize(MountBags.MAX_SLOTS, ItemStack.EMPTY);
+
+        public int upgrade(MountUpgrade u) {
+            return upgrades.getOrDefault(u.id(), 0);
+        }
+
+        public long ridden(MountDefinition def) {
+            return ridden.getOrDefault(def.id(), 0L);
+        }
 
         public String coat(MountDefinition def) {
             String c = coats.get(def.id());
             return c != null && def.coats().containsKey(c) ? c : def.defaultCoat();
         }
 
-        CompoundTag save() {
+        CompoundTag save(HolderLookup.Provider registries) {
             CompoundTag t = new CompoundTag();
             ListTag list = new ListTag();
             owned.forEach(id -> list.add(StringTag.valueOf(id)));
@@ -49,10 +64,16 @@ public final class MountData extends SavedData {
             CompoundTag r = new CompoundTag();
             ridden.forEach(r::putLong);
             t.put("ridden", r);
+            CompoundTag u = new CompoundTag();
+            upgrades.forEach(u::putInt);
+            t.put("upgrades", u);
+            CompoundTag b = new CompoundTag();
+            ContainerHelper.saveAllItems(b, bags, registries);
+            t.put("bags", b);
             return t;
         }
 
-        static Stable load(CompoundTag t) {
+        static Stable load(CompoundTag t, HolderLookup.Provider registries) {
             Stable s = new Stable();
             ListTag list = t.getList("owned", Tag.TAG_STRING);
             for (int i = 0; i < list.size(); i++) s.owned.add(list.getString(i));
@@ -62,6 +83,9 @@ public final class MountData extends SavedData {
             s.readyAt = t.getLong("readyAt");
             CompoundTag r = t.getCompound("ridden");
             for (String k : r.getAllKeys()) s.ridden.put(k, r.getLong(k));
+            CompoundTag u = t.getCompound("upgrades");
+            for (String k : u.getAllKeys()) s.upgrades.put(k, u.getInt(k));
+            ContainerHelper.loadAllItems(t.getCompound("bags"), s.bags, registries);
             return s;
         }
     }
@@ -79,7 +103,7 @@ public final class MountData extends SavedData {
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         CompoundTag p = new CompoundTag();
-        players.forEach((id, s) -> p.put(id.toString(), s.save()));
+        players.forEach((id, s) -> p.put(id.toString(), s.save(registries)));
         tag.put("players", p);
         return tag;
     }
@@ -89,7 +113,7 @@ public final class MountData extends SavedData {
         CompoundTag p = tag.getCompound("players");
         for (String key : p.getAllKeys()) {
             try {
-                data.players.put(UUID.fromString(key), Stable.load(p.getCompound(key)));
+                data.players.put(UUID.fromString(key), Stable.load(p.getCompound(key), registries));
             } catch (IllegalArgumentException ignored) {
                 // not a player id: skip it
             }
