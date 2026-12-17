@@ -372,7 +372,7 @@ public final class SmokeTest {
             com.dominiontrademarketing.kingdomcore.town.TownBuilder.Meta m, net.minecraft.core.BlockPos o) {
         var data = com.dominiontrademarketing.kingdomcore.data.KingdomData.get(lvl.getServer());
         java.util.List<String> problems = new java.util.ArrayList<>();
-        int penned = 0;
+        int penned = 0, merchants = 0;
         net.minecraft.world.entity.Mob stray = null;
         com.dominiontrademarketing.kingdomcore.town.TownBuilder.MobSpot straySpot = null;
         for (int i = 0; i < m.mobs().size(); i++) {
@@ -385,6 +385,13 @@ public final class SmokeTest {
                 continue;
             }
             penned++;
+            if (spot.merchant() != null) {
+                merchants++;
+                if (!(e instanceof net.minecraft.world.entity.npc.Villager v) || !v.isNoAi() || v.getOffers().isEmpty()
+                        || v.getVillagerData().getProfession() == net.minecraft.world.entity.npc.VillagerProfession.NONE) {
+                    problems.add("stall trader not set up at " + spot.pos().toShortString());
+                }
+            }
             if (!spot.inPen(o, e.getX(), e.getZ())) problems.add("outside " + spot.type() + "@" + e.blockPosition().subtract(o).toShortString());
             if (!mob.hasRestriction()) problems.add("free to roam " + spot.type());
             if (stray == null) {
@@ -393,6 +400,7 @@ public final class SmokeTest {
             }
         }
         if (penned == 0) problems.add("no pen animals");
+        if (merchants < 8) problems.add("only " + merchants + " market stall traders");
         if (stray != null) {
             int[] b = straySpot.pen();
             stray.teleportTo(o.getX() + b[2] + 3.5, stray.getY(), o.getZ() + b[3] + 3.5);
