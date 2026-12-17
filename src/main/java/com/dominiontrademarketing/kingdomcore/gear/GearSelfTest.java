@@ -73,6 +73,7 @@ public final class GearSelfTest {
             if (GearBonuses.active(player) != null) bad.add(def.id() + " bonus given to another class");
         }
         record.classId = classBefore;
+        WeaponRollSelfTest.run(bad, server, player);
         for (EquipmentSlot slot : Gear.ARMOR_SLOTS) player.setItemSlot(slot, ItemStack.EMPTY);
         return (bad.isEmpty() ? "OK" : "FAIL") + " sets=" + Gear.SETS.size() + " items=" + Gear.items().size() + " problems=" + bad;
     }

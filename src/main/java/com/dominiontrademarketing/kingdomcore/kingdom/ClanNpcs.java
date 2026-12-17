@@ -48,7 +48,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 /**
  * Clan NPCs: the Steward who comes with the Keep, and the NPCs a King hires with clan coins. Each stands in its
- * building and gives the clan something real: double production, free repairs, an extra brew, a loot buyer,
+ * building and gives the clan something real: double production, free weapon reforges, an extra brew, a loot buyer,
  * a boss blessing, teleports, faster companion training and expeditions for Guards.
  * Wages come out of the clan bank every Monday; weeks nobody played are free; if the bank can't pay, the NPCs
  * stop working until it can (nothing is lost). Numbers: kingdom_settings/clan_npcs.json.
@@ -337,15 +337,16 @@ public final class ClanNpcs {
 
     // ------------------------------------------------------------ perks
 
-    public static Component repair(ServerPlayer player) {
+    /** Gear never breaks, so the clan Blacksmith re-rolls the held weapon instead: free, once a day each (person 2026-12-17). */
+    public static Component reforge(ServerPlayer player) {
         Clan clan = Kingdoms.clanOf(player);
         String problem = perkProblem(player, clan, "blacksmith");
         if (problem != null) return Chat.error(problem);
+        problem = com.dominiontrademarketing.kingdomcore.gear.WeaponRolls.reforge(player);
+        if (problem != null) return Chat.error(problem);
         ItemStack stack = player.getMainHandItem();
-        if (!stack.isDamageableItem() || !stack.isDamaged()) return Chat.error("Hold the damaged gear you want repaired.");
-        stack.setDamageValue(0);
         player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.ANVIL_USE, SoundSource.NEUTRAL, 0.8f, 1.1f);
-        return Component.literal("Your " + stack.getHoverName().getString() + " is good as new.").withStyle(ChatFormatting.GREEN);
+        return Component.literal("Reforged: ").withStyle(ChatFormatting.GREEN).append(stack.getHoverName());
     }
 
     public static Component sell(ServerPlayer player) {
@@ -610,9 +611,16 @@ public final class ClanNpcs {
                 }
             }
             case "blacksmith" -> {
-                d.greet("Bring me your gear. Free for the clan.");
-                d.action(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(player.getMainHandItem().getItem()).toString(),
-                        "Repair what I'm holding", "Free", "kingdom clan npc repair");
+                d.greet("Bring me a weapon and I'll reforge it. Free for the clan.");
+                String wait = com.dominiontrademarketing.kingdomcore.gear.WeaponRolls.reforgeWait(player);
+                if (!com.dominiontrademarketing.kingdomcore.gear.WeaponRolls.isWeapon(player.getMainHandItem())) {
+                    d.locked("minecraft:iron_sword", "Reforge my weapon", "Hold the weapon you want re-rolled");
+                } else if (wait != null) {
+                    d.locked("minecraft:iron_sword", "Reforge my weapon", "Ready again in " + wait);
+                } else {
+                    d.action(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(player.getMainHandItem().getItem()).toString(),
+                            "Reforge my weapon", "Free, once a day · new perks, rarity never drops", "kingdom clan npc reforge");
+                }
             }
             case "merchant" -> {
                 d.greet("I buy spare mob loot. Coins go to the clan bank.");
