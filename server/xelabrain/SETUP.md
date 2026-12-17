@@ -197,6 +197,8 @@ publishes the client pack (`publish-pack.yml`), and `autodeploy.sh` (cron, every
 - nobody online: restarts right away. Players online: 1 minute chat countdown, then restarts
 - if the new version doesn't start, goes back to the old one and doesn't retry that commit
   (its server log is kept as `logs/failed-<commit>.log`)
+- re-places the town at -3960 -1688 when town files changed (`PLACE_TOWN=changed|always|never`
+  and `TOWN_X`/`TOWN_Z` in `~/kingdom-core-server/autodeploy.conf`), then runs `kingdom admin town npcs`
 - Xela stays off during the quick restart (start.sh skips the reload when `.restarting` is set)
 
 Friends' launchers pick up the same pack the next time they press Play.

@@ -23,6 +23,10 @@ GITHUB_REPO="DominionTradeMarketing/kingdom-core"
 SESSION="kingdom"
 WARN_SECONDS=60
 START_TIMEOUT=600
+TOWN_X=-3960          # town centre, as in "kingdom admin town placeat X Z"
+TOWN_Z=-1688
+PLACE_TOWN=changed    # re-place the town after a deploy: changed (only when town files changed), always, never
+TOWN_PATHS="src/main/resources/data/kingdom_core/structure/town src/main/java/com/dominiontrademarketing/kingdomcore/town"
 [ -f "$SERVER_DIR/autodeploy.conf" ] && . "$SERVER_DIR/autodeploy.conf"
 
 STATE="$SERVER_DIR/autodeploy"
@@ -165,6 +169,17 @@ fi
 if start_and_wait; then
   echo "$WANT" > "$STATE/deployed-commit.txt"
   log "Deployed ${WANT:0:7}; the server is up."
+  # town fixes only show up once the town is placed again; NPCs that are missing get added back
+  # shellcheck disable=SC2086
+  if [ "$PLACE_TOWN" = always ] || { [ "$PLACE_TOWN" = changed ] \
+       && ! git -C "$REPO_DIR" diff --quiet "$OLD_COMMIT" "$WANT" -- $TOWN_PATHS 2>/dev/null; }; then
+    log "Town files changed: re-placing the town at $TOWN_X $TOWN_Z."
+    send "kingdom admin town placeat $TOWN_X $TOWN_Z"
+    for _ in $(seq 1 600); do grep -q 'Town build finished' "$SERVER_DIR/logs/latest.log" && break; sleep 1; done
+    grep -q 'Town build finished' "$SERVER_DIR/logs/latest.log" && log "Town re-placed." \
+      || log "WARNING: the town build didn't report finished within 10 minutes."
+  fi
+  send "kingdom admin town npcs"
   exit 0
 fi
 

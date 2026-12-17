@@ -181,6 +181,13 @@ jobs:
           (cd friend/.minecraft && java -jar packwiz-installer-bootstrap.jar --bootstrap-no-update -g -s client "$url")
           cmp "friend/.minecraft/mods/$(basename "$JAR")" /tmp/new.jar && echo "Auto-update picked up the new jar."
 
+      # xelabrain's auto-deploy against a stand-in server: countdown, jar swap, town re-place only when
+      # town files changed, rollback of a version that won't start, pause, server left off when it was off.
+      - name: Auto-deploy check
+        run: |
+          command -v tmux >/dev/null || sudo apt-get install -y -qq tmux > /dev/null
+          bash tools/deploy/test-autodeploy.sh
+
       - name: Upload client pack
         uses: actions/upload-artifact@v4
         with:
