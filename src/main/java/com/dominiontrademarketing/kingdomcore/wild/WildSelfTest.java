@@ -55,6 +55,33 @@ public final class WildSelfTest {
         var biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
         if (!level.registryAccess().registryOrThrow(Registries.STRUCTURE_SET)
                 .containsKey(ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "wild_sites"))) bad.add("no wild_sites structure set");
+        else {
+            // the admin search works sites out from noise: it must agree with what world generation really puts there
+            var set = level.registryAccess().registryOrThrow(Registries.STRUCTURE_SET)
+                    .get(ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "wild_sites"));
+            var spread = (net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement) set.placement();
+            long seed = level.getChunkSource().getGeneratorState().getLevelSeed();
+            int checked = 0, sites = 0;
+            for (int gx = -3; gx <= 3; gx++) {
+                for (int gz = -3; gz <= 3; gz++) {
+                    var c = spread.getPotentialStructureChunk(seed, (center.getX() >> 4) + gx * spread.spacing(), (center.getZ() >> 4) + gz * spread.spacing());
+                    var chunk = level.getChunk(c.x, c.z, net.minecraft.world.level.chunk.status.ChunkStatus.STRUCTURE_STARTS, true);
+                    for (var e : set.structures()) {
+                        var real = chunk.getStartForStructure(e.structure().value());
+                        boolean has = real != null && real.isValid();
+                        var mine = WildSites.startAt(level, set, c, e.structure());
+                        if (has != (mine != null)) {
+                            bad.add("site search disagrees with world generation at chunk " + c + " for " + e.structure().unwrapKey().map(k -> k.location().getPath()).orElse("?"));
+                        } else if (has && !real.getBoundingBox().equals(mine.getBoundingBox())) {
+                            bad.add("site search puts " + c + " in another place than world generation");
+                        }
+                        if (has) sites++;
+                    }
+                    checked++;
+                }
+            }
+            KingdomCore.LOGGER.info("Wild site search check: {} grid chunks, {} sites, agrees with world generation", checked, sites);
+        }
         for (Site site : s.sites().values()) {
             String id = site.id();
             var template = level.getStructureManager().get(ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "wild/" + id));

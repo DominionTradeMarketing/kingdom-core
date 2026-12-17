@@ -605,20 +605,32 @@ public final class WildSites {
     static final int FIND_RADIUS_CHUNKS = 100;
     /** Server time a site search may use per tick, so a long search never stalls the game (or times players out). */
     static final long FIND_BUDGET_NANOS = 12_000_000L;
+    /** Keeps a found site's chunks loading while the search waits for them (30 s). */
+    static final net.minecraft.server.level.TicketType<ChunkPos> FIND_TICKET =
+            net.minecraft.server.level.TicketType.create("kingdom_core_wild_find", java.util.Comparator.comparingLong(ChunkPos::toLong), 600);
 
-    /** An operator's search in progress: the spread grid's candidate chunks, nearest first, checked a few per tick. */
+    /**
+     * An operator's search in progress. Candidates are the spread grid's chunks, nearest first. Each is worked out the
+     * way world generation picks a structure for a chunk, from noise alone, so the search never waits on chunk
+     * generation (a busy server can take many seconds per chunk). Once found, the site's chunks load in the background.
+     */
     private static final class Search {
         final UUID player;
         final String siteId;
         final net.minecraft.core.Holder<net.minecraft.world.level.levelgen.structure.Structure> structure;
+        final net.minecraft.world.level.levelgen.structure.StructureSet set;
         final List<ChunkPos> candidates;
         int next;
+        @Nullable ChunkPos hit;
+        @Nullable net.minecraft.world.level.levelgen.structure.BoundingBox box;
+        long hitAt;
 
         Search(UUID player, String siteId, net.minecraft.core.Holder<net.minecraft.world.level.levelgen.structure.Structure> structure,
-                List<ChunkPos> candidates) {
+                net.minecraft.world.level.levelgen.structure.StructureSet set, List<ChunkPos> candidates) {
             this.player = player;
             this.siteId = siteId;
             this.structure = structure;
+            this.set = set;
             this.candidates = candidates;
         }
     }
@@ -652,8 +664,42 @@ public final class WildSites {
             }
         }
         candidates.sort(java.util.Comparator.comparingLong(c -> (long) (c.x - at.x) * (c.x - at.x) + (long) (c.z - at.z) * (c.z - at.z)));
-        SEARCHES.add(new Search(p.getUUID(), siteId, holder, candidates));
+        SEARCHES.add(new Search(p.getUUID(), siteId, holder, set, candidates));
         return Chat.info("Looking for the nearest " + siteId + "...");
+    }
+
+    /**
+     * The structure world generation puts at this chunk of the wild sites' grid, worked out like
+     * {@code ChunkGenerator.createStructures} does (weighted pick, falling back while a pick doesn't fit), or null.
+     */
+    @Nullable
+    static net.minecraft.world.level.levelgen.structure.StructureStart startAt(ServerLevel level,
+            net.minecraft.world.level.levelgen.structure.StructureSet set, ChunkPos c,
+            net.minecraft.core.Holder<net.minecraft.world.level.levelgen.structure.Structure> wanted) {
+        var source = level.getChunkSource();
+        var state = source.getGeneratorState();
+        if (!set.placement().isStructureChunk(state, c.x, c.z)) return null;
+        var gen = source.getGenerator();
+        List<net.minecraft.world.level.levelgen.structure.StructureSet.StructureSelectionEntry> left = new ArrayList<>(set.structures());
+        var random = new net.minecraft.world.level.levelgen.WorldgenRandom(new net.minecraft.world.level.levelgen.LegacyRandomSource(0L));
+        random.setLargeFeatureSeed(state.getLevelSeed(), c.x, c.z);
+        int total = 0;
+        for (var e : left) total += e.weight();
+        while (!left.isEmpty()) {
+            int roll = random.nextInt(total), k = 0;
+            for (var e : left) {
+                roll -= e.weight();
+                if (roll < 0) break;
+                k++;
+            }
+            var pick = left.get(k);
+            var start = pick.structure().value().generate(level.registryAccess(), gen, gen.getBiomeSource(), source.randomState(),
+                    level.getStructureManager(), state.getLevelSeed(), c, 0, level, pick.structure().value().biomes()::contains);
+            if (start.isValid()) return pick.structure().unwrapKey().equals(wanted.unwrapKey()) ? start : null;
+            left.remove(k);
+            total -= pick.weight();
+        }
+        return null;
     }
 
     /** Moves operators' site searches along, within the tick budget. */
@@ -668,16 +714,42 @@ public final class WildSites {
                 continue;
             }
             ServerLevel level = p.serverLevel();
-            ChunkPos hit = null;
-            while (hit == null && s.next < s.candidates.size() && System.nanoTime() < end) {
-                ChunkPos c = s.candidates.get(s.next++);
-                var chunk = level.getChunk(c.x, c.z, net.minecraft.world.level.chunk.status.ChunkStatus.STRUCTURE_STARTS, true);
-                var start = chunk == null ? null : chunk.getStartForStructure(s.structure.value());
-                if (start != null && start.isValid()) hit = c;
+            if (s.hit == null) {
+                while (s.hit == null && s.next < s.candidates.size() && System.nanoTime() < end) {
+                    ChunkPos c = s.candidates.get(s.next++);
+                    var start = startAt(level, s.set, c, s.structure);
+                    if (start != null) {
+                        s.hit = c;
+                        s.box = start.getBoundingBox();
+                        s.hitAt = level.getGameTime();
+                        level.getChunkSource().addRegionTicket(FIND_TICKET, c, 3, c);
+                    }
+                }
+                if (s.hit == null) {
+                    if (s.next < s.candidates.size()) continue; // out of time this tick
+                    it.remove();
+                    p.sendSystemMessage(Chat.error("No " + s.siteId + " within 1600 blocks (it only generates in its own biomes)."));
+                    continue;
+                }
             }
-            if (hit == null && s.next < s.candidates.size()) continue; // out of time this tick
+            // found: wait (without blocking) until its chunks are loaded, then go there
+            boolean ready = true;
+            for (int dx = -2; dx <= 2 && ready; dx++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    if (level.getChunkSource().getChunkNow(s.hit.x + dx, s.hit.z + dz) == null) {
+                        ready = false;
+                        break;
+                    }
+                }
+            }
+            if (!ready && level.getGameTime() - s.hitAt < 1200) continue;
+            WildCacheBlockEntity be = ready ? cacheIn(level, s.siteId, s.box) : null;
+            if (be == null && s.next < s.candidates.size()) {
+                // land made before the wild sites existed (or a cache someone broke): keep looking
+                s.hit = null;
+                continue;
+            }
             it.remove();
-            WildCacheBlockEntity be = hit == null ? null : cacheIn(level, s.siteId, hit);
             if (be == null) {
                 p.sendSystemMessage(Chat.error("No " + s.siteId + " within 1600 blocks (it only generates in its own biomes)."));
             } else {
@@ -686,15 +758,15 @@ public final class WildSites {
         }
     }
 
-    /** The site's cache once the chunks around a site's start are loaded, or null. */
+    /** The site's cache inside a loaded site's bounds, or null. */
     @Nullable
-    static WildCacheBlockEntity cacheIn(ServerLevel level, String siteId, ChunkPos start) {
-        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) level.getChunk(start.x + dx, start.z + dz);
+    static WildCacheBlockEntity cacheIn(ServerLevel level, String siteId, net.minecraft.world.level.levelgen.structure.BoundingBox box) {
+        BlockPos center = box.getCenter();
         WildCacheBlockEntity best = null;
         double bd = Double.MAX_VALUE;
-        for (WildCacheBlockEntity be : cachesNear(level, start.getMiddleBlockPosition(64), 48)) {
+        for (WildCacheBlockEntity be : cachesNear(level, center, 48)) {
             if (!be.site().equals(siteId)) continue;
-            double d = be.getBlockPos().distSqr(start.getMiddleBlockPosition(be.getBlockPos().getY()));
+            double d = horizontal(be.getBlockPos(), center);
             if (d < bd) {
                 bd = d;
                 best = be;
