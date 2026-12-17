@@ -992,6 +992,24 @@ public final class GameplaySelfTest {
             if (!r.travelSpots.contains(pointId)) bad.add("unlock not saved");
             if (!landmarkKnown(hero, pointId, true)) bad.add("landmarks: the gate isn't marked found after visiting it");
             if (!ClientSync.json(hero).contains("\"landmarks\"")) bad.add("landmarks missing from the HUD sync");
+            // later gates stay off the maps until the boss before them is beaten
+            {
+                java.util.Set<String> clears = new java.util.HashSet<>(r.bossClears);
+                java.util.Set<String> spots = new java.util.HashSet<>(r.travelSpots);
+                try {
+                    r.bossClears.clear();
+                    r.travelSpots.removeIf(x -> x.equals("gate_lich"));
+                    if (!com.dominiontrademarketing.kingdomcore.travel.FastTravel.gateRevealed(r, "naga")) bad.add("the Naga gate is hidden at the start");
+                    if (com.dominiontrademarketing.kingdomcore.travel.FastTravel.gateRevealed(r, "lich")) bad.add("the Lich gate shows before the Naga is beaten");
+                    r.bossClears.add("naga");
+                    if (!com.dominiontrademarketing.kingdomcore.travel.FastTravel.gateRevealed(r, "lich")) bad.add("the Lich gate stays hidden after the Naga is beaten");
+                } finally {
+                    r.bossClears.clear();
+                    r.bossClears.addAll(clears);
+                    r.travelSpots.clear();
+                    r.travelSpots.addAll(spots);
+                }
+            }
             home(hero, center);
 
             int cost = com.dominiontrademarketing.kingdomcore.travel.FastTravel.cost(hero,
