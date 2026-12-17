@@ -987,9 +987,17 @@ public final class PlaytestClient {
         waitTicks(s, 30);
         layout(s, "Stablemaster after claiming");
         shot(s, "stablemaster-claimed");
+        // Stable upgrade bought at the Stablemaster (the bot has plenty of coins)
+        cmd(s, "kingdom mount upgrade saddlebags");
+        waitTicks(s, 10);
+        layout(s, "Stablemaster after an upgrade");
         close(s);
         cmd(s, "kingdom mount whistle");
         waitFor(s, "riding the whistled mount", () -> Minecraft.getInstance().player.getVehicle() instanceof com.dominiontrademarketing.kingdomcore.mount.MountEntity, 100);
+        cmd(s, "kingdom mount bags");
+        waitFor(s, "the saddlebags screen", () -> Minecraft.getInstance().screen instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen, 60);
+        shot(s, "mount-saddlebags");
+        close(s);
         run(s, () -> {
             Minecraft mc = Minecraft.getInstance();
             mc.player.setYRot(mc.player.getYRot() + 180f);
@@ -1022,10 +1030,23 @@ public final class PlaytestClient {
             close(s);
             waitFor(s, "riding the " + m, () -> Minecraft.getInstance().player.getVehicle() instanceof com.dominiontrademarketing.kingdomcore.mount.MountEntity me
                     && me.getType().toShortString().equals("mount_" + m), 100);
-            run(s, () -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT));
+            // step off, walk a few blocks away and look back at it with the HUD hidden, so the model itself is on the picture
+            run(s, () -> Minecraft.getInstance().options.keyShift.setDown(true));
+            waitTicks(s, 6);
+            run(s, () -> Minecraft.getInstance().options.keyShift.setDown(false));
+            waitFor(s, "off the " + m, () -> !Minecraft.getInstance().player.isPassenger(), 40);
+            cmd(s, "tp @s ~3 ~0.5 ~3");
+            waitTicks(s, 10);
+            cmd(s, "tp @s ~ ~ ~ facing entity @e[type=kingdom_core:mount_" + m + ",limit=1,sort=nearest] feet");
+            waitTicks(s, 10);
+            run(s, () -> Minecraft.getInstance().options.hideGui = true);
+            waitTicks(s, 4);
             shot(s, "mount-" + m);
-            run(s, () -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+            run(s, () -> Minecraft.getInstance().options.hideGui = false);
         }
+        // whistle with the mount standing nearby: it comes over and you're on it; whistle again: it goes home
+        cmd(s, "kingdom mount whistle");
+        waitFor(s, "back on the mount", () -> Minecraft.getInstance().player.isPassenger(), 60);
         cmd(s, "kingdom mount whistle");
         waitFor(s, "the mount to go home", () -> !Minecraft.getInstance().player.isPassenger(), 60);
     }

@@ -193,6 +193,8 @@ public final class Mounts {
             return Chat.error("There's no room for your " + def.name() + " here. Find a spot with more space overhead.");
         }
         mount.setup(def, s.coat(def), player);
+        MountProgress.apply(mount, def, s);
+        mount.setHealth(mount.getMaxHealth());
         mount.summoned = true;
         mount.lastRidden = level.getGameTime();
         level.addFreshEntity(mount);
@@ -289,12 +291,26 @@ public final class Mounts {
                 if (d > 0.5 && d < 60) {
                     if (data == null) data = MountData.get(server);
                     MountData.Stable s = data.of(owner);
+                    MountDefinition def = get(m.mountId());
+                    int before = def != null ? MountProgress.level(s.ridden(def), settings) : 0;
                     s.ridden.merge(m.mountId(), Math.round(d), Long::sum);
                     data.setDirty();
+                    if (def != null && MountProgress.level(s.ridden(def), settings) > before) levelUp(player, m, def, s);
                 }
             }
             LAST_POS.put(owner, new double[] {m.getX(), m.getZ()});
         }
+    }
+
+    /** The mount just reached a new level from riding: a little fanfare, and the stats go up straight away. */
+    static void levelUp(ServerPlayer player, MountEntity m, MountDefinition def, MountData.Stable s) {
+        MountProgress.apply(m, def, s);
+        int level = MountProgress.level(s.ridden(def), settings);
+        player.level().playSound(null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.6f, 1.4f);
+        if (m.level() instanceof ServerLevel sl) sl.sendParticles(ParticleTypes.HAPPY_VILLAGER, m.getX(), m.getY() + 1.0, m.getZ(), 14, 0.6, 0.5, 0.6, 0.02);
+        String extra = level >= settings.maxLevel() ? " That's the top level!" : "";
+        player.sendSystemMessage(Component.literal("Your " + def.name() + " reached level " + level + ": a little faster and tougher." + extra)
+                .withStyle(ChatFormatting.GOLD));
     }
 
     private static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {

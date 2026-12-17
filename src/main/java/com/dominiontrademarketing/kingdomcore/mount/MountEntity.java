@@ -13,6 +13,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
@@ -136,7 +137,15 @@ public class MountEntity extends AbstractHorse {
             if (!level().isClientSide) player.displayClientMessage(Chat.info("That's someone else's mount."), true);
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
-        if (!isVehicle() && !player.isSecondaryUseActive()) {
+        if (player.isSecondaryUseActive()) {
+            // sneak + right-click: the saddlebags
+            if (!level().isClientSide && player instanceof net.minecraft.server.level.ServerPlayer sp) {
+                Component msg = MountBags.open(sp);
+                if (!msg.getString().isEmpty()) sp.displayClientMessage(msg, true);
+            }
+            return InteractionResult.sidedSuccess(level().isClientSide);
+        }
+        if (!isVehicle()) {
             if (!level().isClientSide) player.startRiding(this);
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
