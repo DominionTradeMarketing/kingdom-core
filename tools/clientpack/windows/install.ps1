@@ -42,9 +42,18 @@ function Fail($text) {
     exit 1
 }
 # Runs a program (paths with spaces are fine) and returns its exit code. Its error output is not an error to PowerShell.
-function Invoke-Native($exe, [string[]]$argv) {
+# With -LogFile the program's output goes to that file instead of the window (shown only if it fails).
+function Invoke-Native($exe, [string[]]$argv, [string]$LogFile) {
     $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-    try { & $exe @argv 2>&1 | ForEach-Object { "$_" } | Write-Host; return $LASTEXITCODE }
+    try {
+        if ($LogFile) {
+            & $exe @argv 2>&1 | ForEach-Object { "$_" } | Set-Content -Path $LogFile -Encoding UTF8
+            $code = $LASTEXITCODE
+            if ($code -ne 0) { Get-Content $LogFile -Tail 25 | Write-Host }
+            return $code
+        }
+        & $exe @argv 2>&1 | ForEach-Object { "$_" } | Write-Host; return $LASTEXITCODE
+    }
     finally { $ErrorActionPreference = $old }
 }
 function Get-File($url, $dest) {
@@ -213,7 +222,7 @@ if (Test-Path $versionJson) {
     try { Get-File "https://maven.neoforged.net/releases/net/neoforged/neoforge/$NeoForge/neoforge-$NeoForge-installer.jar" $inst }
     catch { Fail "Couldn't download NeoForge: $($_.Exception.Message)" }
     Push-Location $Tools
-    try { $code = Invoke-Native $java @('-jar', $inst, '--install-client', $Mc) } finally { Pop-Location }
+    try { $code = Invoke-Native $java @('-jar', $inst, '--install-client', $Mc) (Join-Path $Tools 'neoforge-install.log') } finally { Pop-Location }
     if ($code -ne 0 -or -not (Test-Path $versionJson)) { Fail 'The NeoForge installer did not finish.' }
     Remove-Item -Force $inst, "$inst.log" -ErrorAction SilentlyContinue
     Say 'NeoForge installed.' 'Green'
