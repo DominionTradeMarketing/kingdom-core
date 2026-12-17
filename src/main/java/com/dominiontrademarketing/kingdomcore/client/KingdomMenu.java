@@ -42,6 +42,7 @@ public final class KingdomMenu {
     public enum Tab {
         QUESTS("Quests", "minecraft:writable_book", "key.kingdom_core.quests"),
         SKILLS("Skills", "minecraft:iron_sword", "key.kingdom_core.skills"),
+        LEVEL("Level", "minecraft:experience_bottle", ""),
         POUCH("Pouch", "minecraft:bundle", "key.kingdom_core.pouch"),
         BESTIARY("Bestiary", "minecraft:zombie_head", "key.kingdom_core.open_bestiary"),
         TOWN("Town", "minecraft:filled_map", "key.kingdom_core.town_map"),
@@ -116,6 +117,7 @@ public final class KingdomMenu {
         if (screen instanceof DialogScreen d) {
             return switch (d.menuTab()) {
                 case "party" -> Tab.PARTY;
+                case "level" -> Tab.LEVEL;
                 case "mounts" -> Tab.MOUNTS;
                 case "guide" -> Tab.GUIDE;
                 case "kingdom" -> Tab.KINGDOM;
@@ -150,6 +152,7 @@ public final class KingdomMenu {
             case QUESTS -> mc.setScreen(new QuestLogScreen());
             case SKILLS -> mc.setScreen(new SkillScreen(false));
             case POUCH -> mc.player.connection.sendCommand("kingdom pouch");
+            case LEVEL -> mc.player.connection.sendCommand("kingdom level");
             case TOWN -> TownMapScreen.open();
             case WORLD -> {
                 KeyMapping k = xaeroMapKey();

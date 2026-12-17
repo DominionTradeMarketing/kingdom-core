@@ -169,7 +169,11 @@ public final class EnemySpawns {
             default -> "Tier 5 lands: the far wilds. Few come back.";
         };
         ChatFormatting color = tier <= 1 ? ChatFormatting.GREEN : tier == 2 ? ChatFormatting.YELLOW : tier == 3 ? ChatFormatting.GOLD : ChatFormatting.RED;
-        return Component.literal(text).withStyle(color);
+        Component msg = Component.literal(text).withStyle(color);
+        if (tier <= 0) return msg;
+        // player levels: say which level these lands suit
+        return Component.empty().append(msg).append(Component.literal("  (Lv " + com.dominiontrademarketing.kingdomcore.data.Definitions.levels().ringLevel(tier) + "+)")
+                .withStyle(ChatFormatting.GRAY));
     }
 
     public static void forget(UUID player) {

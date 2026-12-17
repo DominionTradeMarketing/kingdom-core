@@ -83,6 +83,7 @@ public final class Titles {
                 p.sendSystemMessage(Component.literal("✦ Collection: " + c.name() + " tier " + (t + 1) + " of " + c.tiers().length + "!")
                         .withStyle(ChatFormatting.AQUA));
                 Coins.give(p, c.coins()[t], c.name() + " collection");
+                com.dominiontrademarketing.kingdomcore.level.Levels.onCollectionTier(p, c.name());
                 p.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.5f, 1.3f);
             }
         }
@@ -140,6 +141,7 @@ public final class Titles {
             }
             case WORLD_EVENTS -> new long[] {r.eventsWon, t.count()};
             case DAILY_CHESTS -> new long[] {r.chestsEarned, t.count()};
+            case LEVEL -> new long[] {r.level, t.count()};
         };
     }
 
@@ -214,13 +216,15 @@ public final class Titles {
         event.setDisplayName(prefix.append(base));
     }
 
+    /** "Lv 12 " always (player levels), then "[Title] " when one is worn. */
     @Nullable
     private static MutableComponent prefix(ServerPlayer p) {
         PlayerRecord r = KingdomData.get(p.server).player(p.getUUID());
-        if (r.title.isEmpty()) return null;
+        MutableComponent out = Component.literal("Lv " + r.level + " ").withStyle(ChatFormatting.GREEN);
+        if (r.title.isEmpty()) return out;
         Title t = settings().title(r.title);
-        if (t == null) return null;
-        return Component.literal("[").withStyle(ChatFormatting.DARK_GRAY).append(styled(t))
+        if (t == null) return out;
+        return out.append(Component.literal("[").withStyle(ChatFormatting.DARK_GRAY)).append(styled(t))
                 .append(Component.literal("] ").withStyle(ChatFormatting.DARK_GRAY));
     }
 
@@ -349,9 +353,9 @@ public final class Titles {
             wear(hero, "champion");
             if (!r.title.isEmpty()) bad.add("wore a title that wasn't earned");
             wear(hero, "naga_slayer");
-            if (!hero.getDisplayName().getString().startsWith("[Naga Slayer] ")) bad.add("chat name is '" + hero.getDisplayName().getString() + "'");
+            if (!hero.getDisplayName().getString().matches("Lv \\d+ \\[Naga Slayer\\] .*")) bad.add("chat name is '" + hero.getDisplayName().getString() + "'");
             wear(hero, "");
-            if (hero.getDisplayName().getString().startsWith("[")) bad.add("title still shown after taking it off");
+            if (hero.getDisplayName().getString().contains("[")) bad.add("title still shown after taking it off");
             open(hero);
         } finally {
             r.collected.clear();

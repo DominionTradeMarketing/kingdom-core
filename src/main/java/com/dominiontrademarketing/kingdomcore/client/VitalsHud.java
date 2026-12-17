@@ -76,19 +76,31 @@ public final class VitalsHud {
         int left = w / 2 - 91;
         int right = w / 2;
 
-        // XP: the painted gem bar right above the hotbar, level number on the gem.
+        // XP: the painted gem bar right above the hotbar. It shows the player level (gold number on the gem) once the
+        // server has sent one; vanilla XP levels (for enchanting) sit small in green at the bar's right end.
         int xpY = h - 31;
         HudArt.draw(g, "xp_empty", left, xpY, 182, XP_H, 256, 32);
-        float xp = Mth.clamp(p.experienceProgress, 0, 1);
+        int playerLevel = ClientState.level();
+        float xp = playerLevel > 0 ? ClientState.levelProgress() : Mth.clamp(p.experienceProgress, 0, 1);
         HudArt.part(g, "xp_full", left, xpY, 182, XP_H, 256, 32, XP_FILL_FROM + xp * (XP_FILL_TO - XP_FILL_FROM));
-        if (p.experienceLevel > 0) {
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 50);
+        if (playerLevel > 0) {
+            String lvl = "Lv " + playerLevel;
+            outlined(g, font, lvl, w / 2 - font.width(lvl) / 2, xpY + 1, 0xFFFFD34A);
+            if (p.experienceLevel > 0) {
+                String ench = String.valueOf(p.experienceLevel);
+                g.pose().pushPose();
+                g.pose().translate(left + 182 + 3, xpY + 2, 0);
+                g.pose().scale(0.75f, 0.75f, 1f);
+                outlined(g, font, ench, 0, 0, 0xFF80FF20);
+                g.pose().popPose();
+            }
+        } else if (p.experienceLevel > 0) {
             String lvl = String.valueOf(p.experienceLevel);
-            int lx = w / 2 - font.width(lvl) / 2;
-            g.pose().pushPose();
-            g.pose().translate(0, 0, 50);
-            outlined(g, font, lvl, lx, xpY + 1, 0xFF80FF20);
-            g.pose().popPose();
+            outlined(g, font, lvl, w / 2 - font.width(lvl) / 2, xpY + 1, 0xFF80FF20);
         }
+        g.pose().popPose();
 
         // Health: painted frame with the heart; the red fill is the "full" art cut at the right place.
         int barY = xpY - BAR_H - 1;

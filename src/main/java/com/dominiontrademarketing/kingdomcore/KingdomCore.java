@@ -171,6 +171,7 @@ public class KingdomCore {
         DiscordBridge.register(bus);
         com.dominiontrademarketing.kingdomcore.travel.FastTravel.register(bus);
         com.dominiontrademarketing.kingdomcore.qol.Qol.register(bus);
+        com.dominiontrademarketing.kingdomcore.level.Levels.register(bus);
 
         if (SmokeTest.isEnabled()) {
             bus.register(SmokeTest.class);
@@ -210,6 +211,7 @@ public class KingdomCore {
             CompanionManager.onLogout(player);
             Skills.forget(player.getUUID());
             ClientSync.forget(player.getUUID());
+            com.dominiontrademarketing.kingdomcore.level.Levels.forget(player.getUUID());
             Land.forget(player.getUUID());
             Waypoints.forget(player.getUUID());
             PartyManager.onLogout(player);
