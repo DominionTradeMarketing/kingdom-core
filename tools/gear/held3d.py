@@ -19,141 +19,167 @@ from PIL import Image
 import weapons as W
 
 HANDHELD = {
-    "thirdperson_righthand": {"rotation": [0, -90, 55], "translation": [0, 4.0, 0.5], "scale": [0.85, 0.85, 0.85]},
-    "thirdperson_lefthand": {"rotation": [0, 90, -55], "translation": [0, 4.0, 0.5], "scale": [0.85, 0.85, 0.85]},
-    "firstperson_righthand": {"rotation": [0, -90, 25], "translation": [1.13, 3.2, 1.13], "scale": [0.68, 0.68, 0.68]},
-    "firstperson_lefthand": {"rotation": [0, 90, -25], "translation": [1.13, 3.2, 1.13], "scale": [0.68, 0.68, 0.68]},
+    "thirdperson_righthand": {"rotation": [0, -90, 55], "translation": [0, 4.0, 0.5], "scale": [0.75, 0.75, 0.75]},
+    "thirdperson_lefthand": {"rotation": [0, 90, -55], "translation": [0, 4.0, 0.5], "scale": [0.75, 0.75, 0.75]},
+    "firstperson_righthand": {"rotation": [0, -90, 25], "translation": [1.13, 3.2, 1.13], "scale": [0.52, 0.52, 0.52]},
+    "firstperson_lefthand": {"rotation": [0, 90, -25], "translation": [1.13, 3.2, 1.13], "scale": [0.52, 0.52, 0.52]},
     "ground": {"rotation": [0, 0, 0], "translation": [0, 2, 0], "scale": [0.5, 0.5, 0.5]},
     "head": {"rotation": [0, 180, 0], "translation": [0, 13, 7], "scale": [1, 1, 1]},
 }
 
-# swatch regions on the 16x16 sheet: name -> (u0, v0) of a 4x4 patch
-SWATCH = {"blade": (0, 0), "trim": (4, 0), "grip": (8, 0), "gem": (12, 0),
-          "edge": (0, 4), "wood": (4, 4), "head": (8, 4), "pommel": (12, 4),
-          "glow": (0, 8), "bone": (4, 8)}
+SHEET = 64          # texels per side of each weapon's face sheet; one texel per model unit, like vanilla
+UV = 16 / SHEET
 
 
-def sheet(look):
+def colours(look):
     blade, grip, trim, gem = (W.hexc(look[k]) for k in ("blade", "grip", "trim", "gem"))
-    img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    return {"blade": blade, "edge": W.mix(blade, W.WARM, 0.45), "trim": trim, "grip": grip, "gem": gem,
+            "wood": grip, "head": blade, "pommel": W.mix(trim, (0, 0, 0), 0.15), "glow": W.mix(gem, W.WARM, 0.35),
+            "bone": blade}
 
-    def patch(name, base, mode):
-        u0, v0 = SWATCH[name]
-        r = W.ramp(base)
-        for y in range(4):
-            for x in range(4):
-                if mode == "across":      # light edge on the left, dark on the right: blades and heads
-                    c = (r[0], r[1], r[2], r[3])[x]
-                elif mode == "wrap":      # leather wrap bands
-                    c = r[1] if y % 2 == 0 else r[3]
-                elif mode == "grain":
-                    c = r[2] if (x + 2 * y) % 5 else r[3]
-                elif mode == "gem":
-                    c = r[0] if (x, y) in ((1, 1), (2, 1), (1, 2)) else r[1] if x + y < 4 else r[2]
+
+def paint_face(img, x0, y0, w, h, part, face, base, seed):
+    """Paint one face of a part, texel by texel. face: front (the wide side), side (thickness) or end."""
+    r = W.ramp(base)
+    for y in range(h):
+        for x in range(w):
+            n = ((x * 73 + y * 151 + seed * 17) % 11) / 10.0   # fixed per-texel noise
+            if part in ("blade", "head", "bone"):
+                if face == "front":
+                    c = r[0] if x == 0 else r[3] if x == w - 1 and w > 2 else r[1] if x < w / 2 else r[2]
+                    if part == "blade" and w >= 3 and x == w // 2 and 1 < y < h - 2:
+                        c = W.mix(c, r[3], 0.35)                      # fuller
+                    if part == "head" and (y == 0 or y == h - 1 or x == w - 1):
+                        c = r[3]
+                    if part == "bone" and (x + 2 * y) % 7 == 0:
+                        c = r[3]                                       # cracks and scratches
                 else:
-                    c = r[1] if y == 0 else r[2] if y < 3 else r[3]
-                img.putpixel((u0 + x, v0 + y), c)
-
-    patch("blade", blade, "across")
-    patch("edge", W.mix(blade, W.WARM, 0.45), "flat")
-    patch("trim", trim, "flat")
-    patch("grip", grip, "wrap")
-    patch("gem", gem, "gem")
-    patch("wood", grip, "grain")
-    patch("head", blade, "across")
-    patch("pommel", W.mix(trim, (0, 0, 0), 0.15), "flat")
-    patch("glow", W.mix(gem, W.WARM, 0.35), "gem")
-    patch("bone", blade, "grain")
-    return img
-
-
-def box(x0, y0, z0, x1, y1, z1, swatch, shade=True):
-    u, v = SWATCH[swatch]
-    uv = [u, v, u + 4, v + 4]
-    faces = {f: {"uv": uv, "texture": "#s"} for f in ("north", "south", "east", "west", "up", "down")}
-    return {"from": [x0, y0, z0], "to": [x1, y1, z1], "shade": shade,
-            "rotation": {"angle": -45, "axis": "z", "origin": [8, 8, 8]}, "faces": faces}
+                    c = r[0] if face == "side" else r[1]                # the honed edge catches the light
+                c = W.mix(c, r[3], 0.12 * n)
+            elif part == "grip":
+                c = r[3] if (x + y) % 3 == 0 else r[1] if (x + y) % 3 == 1 else r[2]
+            elif part == "wood":
+                c = r[3] if (x * 3 + y // 3) % 4 == 0 else r[2] if n > 0.5 else r[1]
+            elif part in ("trim", "pommel"):
+                c = r[1] if y == 0 else r[3] if y == h - 1 else r[2]
+                if face == "front" and w >= 5 and h >= 2 and x == w // 2 and y == h // 2:
+                    c = r[0]                                           # a rivet
+            else:  # gem, glow, edge
+                c = r[0] if (x, y) == (min(1, w - 1), min(1, h - 1)) else r[1] if x + y < (w + h) / 2 else r[2]
+            img.putpixel((x0 + x, y0 + y), c)
 
 
-def centred(w, y0, y1, d, swatch, cx=8.0):
-    return box(cx - w / 2, y0, 8 - d / 2, cx + w / 2, y1, 8 + d / 2, swatch)
+class Builder:
+    def __init__(self, look):
+        self.col = colours(look)
+        self.img = Image.new("RGBA", (SHEET, SHEET), (0, 0, 0, 0))
+        self.cx = self.cy = self.row = 0
+        self.elements = []
+
+    def alloc(self, w, h):
+        w, h = max(1, round(w)), max(1, round(h))
+        if self.cx + w > SHEET:
+            self.cx, self.cy, self.row = 0, self.cy + self.row, 0
+        if self.cy + h > SHEET:
+            raise ValueError("face sheet full")
+        x, y = self.cx, self.cy
+        self.cx += w
+        self.row = max(self.row, h)
+        return x, y, w, h
+
+    def box(self, x0, y0, z0, x1, y1, z1, part):
+        w, h, d = x1 - x0, y1 - y0, z1 - z0
+        faces = {}
+        seed = len(self.elements)
+        for name, fw, fh, kind in (("front", w, h, "front"), ("side", d, h, "side"), ("end", w, d, "end")):
+            x, y, tw, th = self.alloc(fw, fh)
+            paint_face(self.img, x, y, tw, th, part, kind, self.col[part], seed)
+            faces[name] = [x * UV, y * UV, (x + tw) * UV, (y + th) * UV]
+        dirs = {"north": "front", "south": "front", "east": "side", "west": "side", "up": "end", "down": "end"}
+        self.elements.append({"from": [x0, y0, z0], "to": [x1, y1, z1],
+                              "rotation": {"angle": -45, "axis": "z", "origin": [8, 8, 8]},
+                              "faces": {f: {"uv": faces[k], "texture": "#s"} for f, k in dirs.items()}})
+
+    def centred(self, w, y0, y1, d, part):
+        self.box(8 - w / 2, y0, 8 - d / 2, 8 + w / 2, y1, 8 + d / 2, part)
 
 
-def parts(set_id, kind, look):
+def build(set_id, kind, look):
+    """The weapon upright, handle at the bottom; sizes in whole units where it matters for crisp texels."""
     tier = 3 if look.get("grand") else 2 if look.get("pattern") else 1
-    p = []
+    b = Builder(look)
+    c = b.centred
     if kind == "longsword":
-        p.append(centred(2.2, -3.2, -1.2, 2.2, "pommel"))
-        p.append(centred(1.4, -1.2, 3.6, 1.4, "grip"))
+        c(2, -3, -1, 2, "pommel")
+        c(1, -1, 4, 1, "grip")
         if set_id == "trollhewn":  # bone cleaver lashed with cord, widening to a square end
-            p.append(centred(6.0, 3.6, 5.0, 2.2, "trim"))
-            p.append(box(6.4, 5.0, 7.5, 9.8, 11.0, 8.5, "bone"))
-            p.append(box(6.4, 11.0, 7.5, 10.8, 17.2, 8.5, "bone"))
-            p.append(box(6.2, 7.0, 7.4, 10.0, 7.8, 8.6, "gem"))
-            p.append(box(6.2, 12.0, 7.4, 11.0, 12.8, 8.6, "gem"))
+            c(5, 4, 5, 2, "trim")
+            b.box(6.5, 5, 7.5, 9.5, 11, 8.5, "bone")
+            b.box(6.5, 11, 7.5, 10.5, 17, 8.5, "bone")
+            b.box(6.3, 7, 7.3, 9.7, 8, 8.7, "gem")
+            b.box(6.3, 13, 7.3, 10.7, 14, 8.7, "gem")
         else:
-            wide = 8.0 if tier == 3 else 6.4
-            p.append(centred(wide, 3.6, 5.0, 2.0, "trim"))
-            if tier == 3:  # swept wings on the guard and a gem in it
-                p.append(box(8 - wide / 2, 5.0, 7.2, 8 - wide / 2 + 1.2, 6.4, 8.8, "trim"))
-                p.append(box(8 + wide / 2 - 1.2, 5.0, 7.2, 8 + wide / 2, 6.4, 8.8, "trim"))
-                p.append(centred(1.4, 3.8, 5.2, 2.4, "gem"))
-            p.append(centred(2.8, 5.0, 15.6, 0.9, "blade"))
-            p.append(centred(0.8, 5.6, 13.6, 1.1, "edge"))     # fuller catching the light
-            p.append(centred(1.8, 15.6, 17.0, 0.8, "blade"))
-            p.append(centred(0.8, 17.0, 18.0, 0.7, "blade"))
+            wide = 7 if tier == 3 else 5
+            c(wide, 4, 5, 2, "trim")
+            if tier == 3:  # swept wings and a gem in the guard
+                b.box(8 - wide / 2, 5, 7.5, 8 - wide / 2 + 1, 6, 8.5, "trim")
+                b.box(8 + wide / 2 - 1, 5, 7.5, 8 + wide / 2, 6, 8.5, "trim")
+                c(1, 4, 5, 2.4, "gem")
+            c(3, 5, 15, 1, "blade")
+            c(2, 15, 17, 1, "blade")
+            c(1, 17, 18, 1, "blade")
     elif kind == "dagger":
-        p.append(centred(1.8, -0.6, 1.0, 1.8, "pommel"))
-        p.append(centred(1.3, 1.0, 5.0, 1.3, "grip"))
-        p.append(centred(5.0 if tier < 3 else 6.4, 5.0, 6.2, 1.8, "trim"))
+        c(2, -1, 1, 2, "pommel")
+        c(1, 1, 5, 1, "grip")
+        c(4 if tier < 3 else 5, 5, 6, 2, "trim")
         if tier == 3:
-            p.append(centred(1.2, 4.8, 6.4, 2.2, "gem"))
-        p.append(centred(2.4, 6.2, 12.4, 0.8, "blade"))
+            c(1, 5, 6, 2.4, "gem")
+        c(3, 6, 11, 1, "blade")
         if set_id == "mirefang" or tier == 3:
-            p.append(centred(0.6, 6.4, 12.0, 0.9, "glow" if tier == 3 else "gem"))
-        p.append(centred(1.4, 12.4, 13.8, 0.7, "blade"))
-        p.append(centred(0.6, 13.8, 14.6, 0.6, "blade"))
+            c(1, 7, 11, 1.2, "glow" if tier == 3 else "gem")
+        c(2, 11, 13, 1, "blade")
+        c(1, 13, 14, 1, "blade")
     elif kind == "hammer":
-        p.append(centred(1.3, -4.0, 12.0, 1.3, "wood"))
-        p.append(centred(1.7, -4.6, -3.0, 1.7, "trim"))
-        p.append(centred(1.6, 4.0, 5.0, 1.6, "grip"))
-        p.append(centred(1.6, 6.0, 7.0, 1.6, "grip"))
+        c(1, -4, 12, 1, "wood")
+        c(2, -5, -4, 2, "trim")
+        c(1.4, 3, 5, 1.4, "grip")
         if tier == 2:      # shaleguard: a big slab maul
-            p.append(centred(9.0, 11.0, 17.5, 5.0, "head"))
-            p.append(centred(9.4, 13.4, 14.4, 5.4, "trim"))
+            c(7, 11, 16, 4, "head")
+            c(7.4, 13, 14, 4.4, "trim")
         else:
-            p.append(centred(7.6, 11.6, 16.4, 4.2, "head"))
-            p.append(centred(8.0, 13.4, 14.2, 4.6, "trim"))
+            c(6, 12, 16, 3, "head")
+            c(6.4, 13, 14, 3.4, "trim")
             if tier == 3:  # dawnwall: a spike and a sun gem
-                p.append(centred(1.6, 16.4, 18.2, 1.6, "edge"))
-                p.append(box(7.2, 13.2, 5.6, 8.8, 14.8, 10.4, "gem"))
+                c(1, 16, 18, 1, "edge")
+                b.box(7.5, 13, 6.2, 8.5, 14, 9.8, "gem")
     elif kind == "staff":
-        p.append(centred(1.2, -5.0, 13.0, 1.2, "wood"))
-        p.append(centred(1.6, -5.4, -4.4, 1.6, "trim"))
-        p.append(centred(1.6, 3.0, 4.4, 1.6, "grip"))
+        c(1, -5, 13, 1, "wood")
+        c(2, -6, -5, 2, "trim")
+        c(1.4, 2, 4, 1.4, "grip")
         if tier == 1:      # hedge wand: forked tip cradling a gem
-            p.append(centred(4.0, 12.6, 13.6, 1.4, "trim"))
-            p.append(box(5.8, 13.6, 7.4, 6.8, 16.0, 8.6, "trim"))
-            p.append(box(9.2, 13.6, 7.4, 10.2, 16.0, 8.6, "trim"))
-            p.append(centred(2.0, 13.8, 15.8, 2.0, "gem"))
+            c(4, 12, 13, 1, "trim")
+            b.box(6, 13, 7.5, 7, 15, 8.5, "trim")
+            b.box(9, 13, 7.5, 10, 15, 8.5, "trim")
+            c(2, 13, 15, 2, "gem")
         elif tier == 2:    # gloomspun: a tall crystal in claws
-            p.append(centred(4.4, 12.4, 13.4, 3.0, "trim"))
-            p.append(centred(2.6, 13.4, 17.4, 2.6, "gem"))
-            p.append(centred(1.4, 17.4, 19.0, 1.4, "glow"))
+            c(3, 12, 13, 2, "trim")
+            c(2, 13, 16, 2, "gem")
+            c(1, 16, 17, 1, "glow")
         else:              # emberveil: a ring holding a burning gem
-            p.append(centred(5.2, 12.6, 13.6, 1.6, "trim"))
-            p.append(box(5.4, 13.6, 7.2, 6.4, 18.0, 8.8, "trim"))
-            p.append(box(9.6, 13.6, 7.2, 10.6, 18.0, 8.8, "trim"))
-            p.append(centred(5.2, 18.0, 19.0, 1.6, "trim"))
-            p.append(centred(2.4, 14.6, 17.0, 2.4, "gem"))
-            p.append(centred(1.2, 15.2, 16.4, 2.8, "glow"))
-    return p
+            c(5, 12, 13, 1, "trim")
+            b.box(5.5, 13, 7.5, 6.5, 17, 8.5, "trim")
+            b.box(9.5, 13, 7.5, 10.5, 17, 8.5, "trim")
+            c(5, 17, 18, 1, "trim")
+            c(2, 14, 16, 2, "gem")
+            c(1, 14.5, 15.5, 2.4, "glow")
+    return b
 
 
 def write(assets, item, set_id, kind, look):
-    sheet(look).save(os.path.join(assets, "textures", "item", item + "_held.png"))
+    b = build(set_id, kind, look)
+    b.img.save(os.path.join(assets, "textures", "item", item + "_held.png"))
     held = {"textures": {"particle": "kingdom_core:item/" + item, "s": "kingdom_core:item/" + item + "_held"},
-            "elements": parts(set_id, kind, look), "display": HANDHELD}
+            "elements": b.elements, "display": HANDHELD}
     flat = {"parent": "minecraft:item/handheld", "textures": {"layer0": "kingdom_core:item/" + item}}
     top = {"loader": "neoforge:separate_transforms",
            "base": {"parent": "kingdom_core:item/" + item + "_held"},
