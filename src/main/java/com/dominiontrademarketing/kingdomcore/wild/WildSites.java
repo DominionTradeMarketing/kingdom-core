@@ -220,6 +220,24 @@ public final class WildSites {
         if (isGuard(event.getEntity()) && isGuard(event.getSource().getEntity())) event.setCanceled(true);
     }
 
+    /** Guards that die or vanish before anyone fights them are worth knowing about: logs how. */
+    static void onGuardDeath(net.neoforged.neoforge.event.entity.living.LivingDeathEvent event) {
+        if (!isGuard(event.getEntity()) || event.getEntity().level().isClientSide()) return;
+        var src = event.getSource();
+        KingdomCore.LOGGER.info("Wild site guard {} died at {}: {}{}", event.getEntity().getType().builtInRegistryHolder().key().location(),
+                event.getEntity().blockPosition().toShortString(), src.getMsgId(),
+                src.getEntity() == null ? "" : " by " + src.getEntity().getType().builtInRegistryHolder().key().location());
+    }
+
+    static void onGuardLeave(net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent event) {
+        var e = event.getEntity();
+        if (!isGuard(e) || e.level().isClientSide() || e.getRemovalReason() == null) return;
+        if (e.getRemovalReason() != Entity.RemovalReason.KILLED && e.getRemovalReason() != Entity.RemovalReason.UNLOADED_TO_CHUNK) {
+            KingdomCore.LOGGER.info("Wild site guard {} removed at {}: {}", e.getType().builtInRegistryHolder().key().location(),
+                    e.blockPosition().toShortString(), e.getRemovalReason());
+        }
+    }
+
     static void maybeSpawnGuards(ServerLevel level, WildCacheBlockEntity be, Site site) {
         if (level.getGameTime() < be.guardsReadyAt) return;
         BlockPos pos = be.getBlockPos();
@@ -287,7 +305,10 @@ public final class WildSites {
                 mob.setCustomNameVisible(true);
             }
         }
-        level.addFreshEntity(mob);
+        if (!level.addFreshEntity(mob)) {
+            KingdomCore.LOGGER.warn("Wild site guard {} at {} wasn't let into the world", g.id(), at.toShortString());
+            return null;
+        }
         be.guards.add(mob.getUUID());
         if (target != null) mob.setTarget(target);
         return mob;

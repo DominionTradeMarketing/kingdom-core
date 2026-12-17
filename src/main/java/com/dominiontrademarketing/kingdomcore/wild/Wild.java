@@ -25,6 +25,8 @@ public final class Wild {
         bus.addListener(Wild::onTick);
         bus.addListener(WildSites::onChangeTarget);
         bus.addListener(WildSites::onIncomingDamage);
+        bus.addListener(WildSites::onGuardDeath);
+        bus.addListener(WildSites::onGuardLeave);
     }
 
     private static void onTick(ServerTickEvent.Post event) {
