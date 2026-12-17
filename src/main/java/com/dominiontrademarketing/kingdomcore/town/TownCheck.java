@@ -187,10 +187,29 @@ public final class TownCheck {
                 if (Math.abs(h - hx) > 2 || Math.abs(h - hz) > 2) cliffs++;
             }
         }
+        // lone pillars or pits left in the slope (play test 2026-12-17: a dirt pillar by the north wall)
+        int bumps = 0;
+        String bumpExample = "";
+        for (int x = x0 - TownBuilder.BLEND; x <= x1 + TownBuilder.BLEND; x++) {
+            for (int z = z0 - TownBuilder.BLEND; z <= z1 + TownBuilder.BLEND; z++) {
+                if (x >= x0 && x <= x1 && z >= z0 && z <= z1) {
+                    z = z1;
+                    continue;
+                }
+                int top = TownBuilder.naturalTop(level, x, z);
+                int fit = TownBuilder.bumpFit(level, x, z, top);
+                if (fit != top) {
+                    bumps++;
+                    if (bumpExample.isEmpty()) bumpExample = " e.g. " + x + "," + z + " top=" + top + " fits=" + fit;
+                }
+            }
+        }
         if (trees > 0) bad++;
-        return (bad == 0 ? "OK" : "FAIL") + " columns=" + n + " off=" + (bad - (trees > 0 ? 1 : 0)) + example
+        int off = bad - (trees > 0 ? 1 : 0);
+        if (bumps > 0) bad++;
+        return (bad == 0 ? "OK" : "FAIL") + " columns=" + n + " off=" + off + example
                 + " floatingTrees=" + trees + (floating.isEmpty() ? "" : " e.g. " + floating)
-                + " slopeCliffs=" + cliffs + "/" + cols;
+                + " slopeCliffs=" + cliffs + "/" + cols + " pillarsOrPits=" + bumps + bumpExample;
     }
 
     /** Same block, and only side connections, stair shape or waterlogging differ: the game fixed those up itself. */

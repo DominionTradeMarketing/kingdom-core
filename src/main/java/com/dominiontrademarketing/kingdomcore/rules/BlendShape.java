@@ -8,8 +8,15 @@ package com.dominiontrademarketing.kingdomcore.rules;
  */
 public final class BlendShape {
     /** Farthest the reshaped land reaches from the town's edge. */
-    public static final int RING = 44;
+    public static final int RING = 64;
     private static final double MIN_WIDTH = 22, MAX_WIDTH = 40;
+    /**
+     * Play test 2026-12-17: where the wild land is much higher than the town, a 22-40 block slope down to the
+     * wall read as a deep trench along it. The slope gets this much wider per block of height difference
+     * (past the first 6), up to {@link #MAX_SLOPE} so it still ends inside the ring.
+     */
+    private static final double WIDTH_PER_BLOCK = 1.5;
+    private static final double MAX_SLOPE = RING - 8;
 
     private BlendShape() {}
 
@@ -47,6 +54,7 @@ public final class BlendShape {
         // the slope's outline wanders: no straight terraces along the wall (less wobble right at the wall)
         double wobble = 6 * (0.7 * noise(x, z, 23, 5) + 0.3 * noise(x, z, 9, 6)) * Math.min(1, d / 10);
         double width = MIN_WIDTH + (MAX_WIDTH - MIN_WIDTH) * (0.5 + 0.5 * noise(x, z, 41, 7));
+        width = Math.min(MAX_SLOPE, width + WIDTH_PER_BLOCK * Math.max(0, Math.abs(natural - ground) - 6));
         double t = Math.max(0, Math.min(1, (d + wobble - 1) / width));
         t = t * t * (3 - 2 * t);
         return (int) Math.round(ground + (natural - ground) * t);

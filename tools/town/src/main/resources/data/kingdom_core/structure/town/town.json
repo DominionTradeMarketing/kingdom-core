@@ -1,0 +1,2501 @@
+{
+ "size": [
+  300,
+  72,
+  300
+ ],
+ "ground_y": 3,
+ "tiles": [
+  {
+   "name": "tile_0_0",
+   "x": 0,
+   "z": 0,
+   "height": 36,
+   "blocks": 15352
+  },
+  {
+   "name": "tile_0_1",
+   "x": 0,
+   "z": 50,
+   "height": 27,
+   "blocks": 12566
+  },
+  {
+   "name": "tile_0_2",
+   "x": 0,
+   "z": 100,
+   "height": 21,
+   "blocks": 12415
+  },
+  {
+   "name": "tile_0_3",
+   "x": 0,
+   "z": 150,
+   "height": 23,
+   "blocks": 14129
+  },
+  {
+   "name": "tile_0_4",
+   "x": 0,
+   "z": 200,
+   "height": 23,
+   "blocks": 12610
+  },
+  {
+   "name": "tile_0_5",
+   "x": 0,
+   "z": 250,
+   "height": 23,
+   "blocks": 14721
+  },
+  {
+   "name": "tile_1_0",
+   "x": 50,
+   "z": 0,
+   "height": 23,
+   "blocks": 18975
+  },
+  {
+   "name": "tile_1_1",
+   "x": 50,
+   "z": 50,
+   "height": 19,
+   "blocks": 16001
+  },
+  {
+   "name": "tile_1_2",
+   "x": 50,
+   "z": 100,
+   "height": 14,
+   "blocks": 10518
+  },
+  {
+   "name": "tile_1_3",
+   "x": 50,
+   "z": 150,
+   "height": 21,
+   "blocks": 11740
+  },
+  {
+   "name": "tile_1_4",
+   "x": 50,
+   "z": 200,
+   "height": 24,
+   "blocks": 12747
+  },
+  {
+   "name": "tile_1_5",
+   "x": 50,
+   "z": 250,
+   "height": 23,
+   "blocks": 13510
+  },
+  {
+   "name": "tile_2_0",
+   "x": 100,
+   "z": 0,
+   "height": 66,
+   "blocks": 47635
+  },
+  {
+   "name": "tile_2_1",
+   "x": 100,
+   "z": 50,
+   "height": 52,
+   "blocks": 40015
+  },
+  {
+   "name": "tile_2_2",
+   "x": 100,
+   "z": 100,
+   "height": 20,
+   "blocks": 11711
+  },
+  {
+   "name": "tile_2_3",
+   "x": 100,
+   "z": 150,
+   "height": 20,
+   "blocks": 11175
+  },
+  {
+   "name": "tile_2_4",
+   "x": 100,
+   "z": 200,
+   "height": 15,
+   "blocks": 11323
+  },
+  {
+   "name": "tile_2_5",
+   "x": 100,
+   "z": 250,
+   "height": 26,
+   "blocks": 13891
+  },
+  {
+   "name": "tile_3_0",
+   "x": 150,
+   "z": 0,
+   "height": 68,
+   "blocks": 48143
+  },
+  {
+   "name": "tile_3_1",
+   "x": 150,
+   "z": 50,
+   "height": 52,
+   "blocks": 38965
+  },
+  {
+   "name": "tile_3_2",
+   "x": 150,
+   "z": 100,
+   "height": 20,
+   "blocks": 11913
+  },
+  {
+   "name": "tile_3_3",
+   "x": 150,
+   "z": 150,
+   "height": 20,
+   "blocks": 11330
+  },
+  {
+   "name": "tile_3_4",
+   "x": 150,
+   "z": 200,
+   "height": 20,
+   "blocks": 12132
+  },
+  {
+   "name": "tile_3_5",
+   "x": 150,
+   "z": 250,
+   "height": 26,
+   "blocks": 13762
+  },
+  {
+   "name": "tile_4_0",
+   "x": 200,
+   "z": 0,
+   "height": 23,
+   "blocks": 16500
+  },
+  {
+   "name": "tile_4_1",
+   "x": 200,
+   "z": 50,
+   "height": 25,
+   "blocks": 14810
+  },
+  {
+   "name": "tile_4_2",
+   "x": 200,
+   "z": 100,
+   "height": 24,
+   "blocks": 12503
+  },
+  {
+   "name": "tile_4_3",
+   "x": 200,
+   "z": 150,
+   "height": 20,
+   "blocks": 11134
+  },
+  {
+   "name": "tile_4_4",
+   "x": 200,
+   "z": 200,
+   "height": 16,
+   "blocks": 11313
+  },
+  {
+   "name": "tile_4_5",
+   "x": 200,
+   "z": 250,
+   "height": 23,
+   "blocks": 13646
+  },
+  {
+   "name": "tile_5_0",
+   "x": 250,
+   "z": 0,
+   "height": 23,
+   "blocks": 14464
+  },
+  {
+   "name": "tile_5_1",
+   "x": 250,
+   "z": 50,
+   "height": 23,
+   "blocks": 13012
+  },
+  {
+   "name": "tile_5_2",
+   "x": 250,
+   "z": 100,
+   "height": 26,
+   "blocks": 13983
+  },
+  {
+   "name": "tile_5_3",
+   "x": 250,
+   "z": 150,
+   "height": 23,
+   "blocks": 12623
+  },
+  {
+   "name": "tile_5_4",
+   "x": 250,
+   "z": 200,
+   "height": 23,
+   "blocks": 13134
+  },
+  {
+   "name": "tile_5_5",
+   "x": 250,
+   "z": 250,
+   "height": 23,
+   "blocks": 14998
+  }
+ ],
+ "npcs": {
+  "gate_guard": [
+   155,
+   4,
+   287
+  ],
+  "king": [
+   150,
+   20,
+   29
+  ],
+  "quest_board": [
+   169,
+   4,
+   187
+  ],
+  "market_trader": [
+   134,
+   4,
+   153
+  ],
+  "tavern_keeper": [
+   62,
+   4,
+   226
+  ],
+  "blacksmith": [
+   193,
+   4,
+   196
+  ],
+  "alchemist": [
+   52,
+   4,
+   186
+  ],
+  "dungeon_scout": [
+   41,
+   4,
+   45
+  ],
+  "class_master": [
+   232,
+   4,
+   50
+  ],
+  "clan_registrar": [
+   256,
+   4,
+   135
+  ]
+ },
+ "mobs": [
+  {
+   "type": "minecraft:iron_golem",
+   "pos": [
+    144,
+    4,
+    287
+   ],
+   "name": "Gate Guard"
+  },
+  {
+   "type": "minecraft:iron_golem",
+   "pos": [
+    157,
+    4,
+    287
+   ],
+   "name": "Gate Guard"
+  },
+  {
+   "type": "minecraft:iron_golem",
+   "pos": [
+    140,
+    18,
+    62
+   ],
+   "name": "Castle Guard"
+  },
+  {
+   "type": "minecraft:iron_golem",
+   "pos": [
+    160,
+    18,
+    62
+   ],
+   "name": "Castle Guard"
+  },
+  {
+   "type": "minecraft:horse",
+   "pos": [
+    178,
+    18,
+    38
+   ]
+  },
+  {
+   "type": "minecraft:horse",
+   "pos": [
+    178,
+    18,
+    43
+   ]
+  },
+  {
+   "type": "minecraft:horse",
+   "pos": [
+    178,
+    18,
+    48
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    163,
+    4,
+    151
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    173,
+    4,
+    159
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    173,
+    4,
+    177
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    137,
+    4,
+    185
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    127,
+    4,
+    177
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    127,
+    4,
+    159
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    158,
+    4,
+    144
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    142,
+    4,
+    192
+   ]
+  },
+  {
+   "type": "minecraft:iron_golem",
+   "pos": [
+    141,
+    4,
+    180
+   ],
+   "name": "Town Guard"
+  },
+  {
+   "type": "minecraft:cat",
+   "pos": [
+    145,
+    5,
+    171
+   ]
+  },
+  {
+   "type": "minecraft:cat",
+   "pos": [
+    151,
+    4,
+    167
+   ]
+  },
+  {
+   "type": "minecraft:cat",
+   "pos": [
+    155,
+    5,
+    165
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    45,
+    4,
+    184
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    45,
+    4,
+    188
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    135,
+    5,
+    218
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    136,
+    4,
+    222
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    134,
+    5,
+    205
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    129,
+    4,
+    262
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    133,
+    5,
+    262
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    135,
+    4,
+    231
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    131,
+    4,
+    248
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    131,
+    4,
+    252
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    168,
+    4,
+    242
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    168,
+    4,
+    246
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    164,
+    4,
+    266
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    168,
+    4,
+    266
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    167,
+    4,
+    214
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    167,
+    4,
+    218
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    171,
+    4,
+    203
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    175,
+    5,
+    203
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    163,
+    4,
+    227
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    163,
+    4,
+    231
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    133,
+    4,
+    127
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    107,
+    4,
+    153
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    111,
+    5,
+    153
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    102,
+    4,
+    140
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    201,
+    4,
+    147
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    205,
+    5,
+    147
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    171,
+    4,
+    120
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    171,
+    4,
+    124
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    206,
+    4,
+    132
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    182,
+    4,
+    123
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    188,
+    4,
+    150
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    103,
+    4,
+    266
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    107,
+    5,
+    266
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    36,
+    4,
+    266
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    82,
+    4,
+    266
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    63,
+    4,
+    265
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    67,
+    4,
+    265
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    89,
+    5,
+    209
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    179,
+    4,
+    268
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    183,
+    5,
+    268
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    220,
+    4,
+    249
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    220,
+    4,
+    253
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    221,
+    4,
+    213
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    215,
+    4,
+    263
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    219,
+    4,
+    263
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    254,
+    4,
+    246
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    193,
+    4,
+    267
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    253,
+    4,
+    261
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    257,
+    4,
+    261
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    230,
+    4,
+    225
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    238,
+    4,
+    268
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    242,
+    5,
+    268
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    137,
+    5,
+    113
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    31,
+    4,
+    153
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    35,
+    5,
+    153
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    46,
+    4,
+    155
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    61,
+    4,
+    154
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    65,
+    4,
+    154
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    18,
+    4,
+    181
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    22,
+    5,
+    181
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    15,
+    4,
+    154
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    19,
+    4,
+    154
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    201,
+    4,
+    174
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    205,
+    5,
+    174
+   ]
+  },
+  {
+   "type": "minecraft:sheep",
+   "pos": [
+    253,
+    4,
+    228
+   ],
+   "pen": [
+    251,
+    225,
+    261,
+    233
+   ]
+  },
+  {
+   "type": "minecraft:sheep",
+   "pos": [
+    255,
+    4,
+    228
+   ],
+   "pen": [
+    251,
+    225,
+    261,
+    233
+   ]
+  },
+  {
+   "type": "minecraft:sheep",
+   "pos": [
+    257,
+    4,
+    228
+   ],
+   "pen": [
+    251,
+    225,
+    261,
+    233
+   ]
+  },
+  {
+   "type": "minecraft:sheep",
+   "pos": [
+    259,
+    4,
+    228
+   ],
+   "pen": [
+    251,
+    225,
+    261,
+    233
+   ]
+  },
+  {
+   "type": "minecraft:cow",
+   "pos": [
+    40,
+    4,
+    246
+   ],
+   "pen": [
+    38,
+    243,
+    48,
+    251
+   ]
+  },
+  {
+   "type": "minecraft:cow",
+   "pos": [
+    42,
+    4,
+    246
+   ],
+   "pen": [
+    38,
+    243,
+    48,
+    251
+   ]
+  },
+  {
+   "type": "minecraft:cow",
+   "pos": [
+    44,
+    4,
+    246
+   ],
+   "pen": [
+    38,
+    243,
+    48,
+    251
+   ]
+  },
+  {
+   "type": "minecraft:cow",
+   "pos": [
+    46,
+    4,
+    246
+   ],
+   "pen": [
+    38,
+    243,
+    48,
+    251
+   ]
+  },
+  {
+   "type": "minecraft:pig",
+   "pos": [
+    248,
+    4,
+    286
+   ],
+   "pen": [
+    246,
+    283,
+    256,
+    291
+   ]
+  },
+  {
+   "type": "minecraft:pig",
+   "pos": [
+    250,
+    4,
+    286
+   ],
+   "pen": [
+    246,
+    283,
+    256,
+    291
+   ]
+  },
+  {
+   "type": "minecraft:pig",
+   "pos": [
+    252,
+    4,
+    286
+   ],
+   "pen": [
+    246,
+    283,
+    256,
+    291
+   ]
+  },
+  {
+   "type": "minecraft:pig",
+   "pos": [
+    254,
+    4,
+    286
+   ],
+   "pen": [
+    246,
+    283,
+    256,
+    291
+   ]
+  },
+  {
+   "type": "minecraft:chicken",
+   "pos": [
+    120,
+    4,
+    230
+   ],
+   "pen": [
+    118,
+    227,
+    128,
+    235
+   ]
+  },
+  {
+   "type": "minecraft:chicken",
+   "pos": [
+    122,
+    4,
+    230
+   ],
+   "pen": [
+    118,
+    227,
+    128,
+    235
+   ]
+  },
+  {
+   "type": "minecraft:chicken",
+   "pos": [
+    124,
+    4,
+    230
+   ],
+   "pen": [
+    118,
+    227,
+    128,
+    235
+   ]
+  },
+  {
+   "type": "minecraft:chicken",
+   "pos": [
+    126,
+    4,
+    230
+   ],
+   "pen": [
+    118,
+    227,
+    128,
+    235
+   ]
+  },
+  {
+   "type": "minecraft:chicken",
+   "pos": [
+    120,
+    4,
+    232
+   ],
+   "pen": [
+    118,
+    227,
+    128,
+    235
+   ]
+  },
+  {
+   "type": "minecraft:chicken",
+   "pos": [
+    122,
+    4,
+    232
+   ],
+   "pen": [
+    118,
+    227,
+    128,
+    235
+   ]
+  },
+  {
+   "type": "minecraft:sheep",
+   "pos": [
+    283,
+    4,
+    116
+   ],
+   "pen": [
+    281,
+    113,
+    291,
+    121
+   ]
+  },
+  {
+   "type": "minecraft:sheep",
+   "pos": [
+    285,
+    4,
+    116
+   ],
+   "pen": [
+    281,
+    113,
+    291,
+    121
+   ]
+  },
+  {
+   "type": "minecraft:sheep",
+   "pos": [
+    287,
+    4,
+    116
+   ],
+   "pen": [
+    281,
+    113,
+    291,
+    121
+   ]
+  },
+  {
+   "type": "minecraft:sheep",
+   "pos": [
+    289,
+    4,
+    116
+   ],
+   "pen": [
+    281,
+    113,
+    291,
+    121
+   ]
+  },
+  {
+   "type": "minecraft:cow",
+   "pos": [
+    193,
+    4,
+    244
+   ],
+   "pen": [
+    191,
+    241,
+    201,
+    249
+   ]
+  },
+  {
+   "type": "minecraft:cow",
+   "pos": [
+    195,
+    4,
+    244
+   ],
+   "pen": [
+    191,
+    241,
+    201,
+    249
+   ]
+  },
+  {
+   "type": "minecraft:cow",
+   "pos": [
+    197,
+    4,
+    244
+   ],
+   "pen": [
+    191,
+    241,
+    201,
+    249
+   ]
+  },
+  {
+   "type": "minecraft:cow",
+   "pos": [
+    199,
+    4,
+    244
+   ],
+   "pen": [
+    191,
+    241,
+    201,
+    249
+   ]
+  }
+ ],
+ "places": {
+  "wall walk by tower 114,22": [
+   121,
+   27,
+   21
+  ],
+  "wall walk by tower 186,22": [
+   179,
+   27,
+   21
+  ],
+  "wall walk by tower 114,68": [
+   121,
+   27,
+   69
+  ],
+  "wall walk by tower 186,68": [
+   179,
+   27,
+   69
+  ],
+  "keep second floor": [
+   142,
+   27,
+   35
+  ],
+  "keep top floor": [
+   142,
+   35,
+   35
+  ],
+  "castle gate": [
+   150,
+   18,
+   70
+  ]
+ },
+ "labels": [
+  {
+   "name": "Castle",
+   "ground": [
+    150,
+    18,
+    50
+   ],
+   "pos": [
+    150,
+    26,
+    51
+   ],
+   "sign": {
+    "pos": [
+     150,
+     22,
+     48
+    ],
+    "facing": "south",
+    "kind": "ceiling"
+   }
+  },
+  {
+   "name": "Main Gate",
+   "ground": [
+    155,
+    4,
+    287
+   ],
+   "pos": [
+    155,
+    8,
+    287
+   ]
+  },
+  {
+   "name": "Market",
+   "ground": [
+    134,
+    4,
+    157
+   ],
+   "pos": [
+    134,
+    8,
+    158
+   ]
+  },
+  {
+   "name": "Tavern",
+   "ground": [
+    66,
+    4,
+    237
+   ],
+   "pos": [
+    66,
+    8,
+    237
+   ],
+   "sign": {
+    "pos": [
+     65,
+     6,
+     237
+    ],
+    "facing": "west"
+   }
+  },
+  {
+   "name": "Blacksmith",
+   "ground": [
+    192,
+    4,
+    190
+   ],
+   "pos": [
+    192,
+    8,
+    190
+   ],
+   "sign": {
+    "pos": [
+     193,
+     6,
+     190
+    ],
+    "facing": "east"
+   }
+  },
+  {
+   "name": "Alchemist",
+   "ground": [
+    55,
+    4,
+    186
+   ],
+   "pos": [
+    56,
+    8,
+    186
+   ]
+  },
+  {
+   "name": "Scout Lodge",
+   "ground": [
+    40,
+    4,
+    49
+   ],
+   "pos": [
+    40,
+    8,
+    49
+   ],
+   "sign": {
+    "pos": [
+     39,
+     6,
+     49
+    ],
+    "facing": "west"
+   }
+  },
+  {
+   "name": "Class Hall",
+   "ground": [
+    232,
+    4,
+    65
+   ],
+   "pos": [
+    232,
+    8,
+    65
+   ],
+   "sign": {
+    "pos": [
+     231,
+     6,
+     65
+    ],
+    "facing": "west"
+   }
+  },
+  {
+   "name": "Clan Hall",
+   "ground": [
+    239,
+    4,
+    135
+   ],
+   "pos": [
+    239,
+    8,
+    135
+   ],
+   "sign": {
+    "pos": [
+     239,
+     6,
+     134
+    ],
+    "facing": "north"
+   }
+  }
+ ],
+ "signs": [
+  {
+   "pos": [
+    164,
+    7,
+    187
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "north",
+   "lines": [
+    "",
+    "BOUNTY BOARD",
+    "",
+    ""
+   ],
+   "color": "yellow",
+   "glow": true
+  },
+  {
+   "pos": [
+    162,
+    6,
+    187
+   ],
+   "block": "minecraft:birch_wall_sign",
+   "facing": "north",
+   "lines": [
+    "WANTED",
+    "Wolves",
+    "Spiders",
+    "Zombies"
+   ],
+   "color": "black",
+   "glow": false
+  },
+  {
+   "pos": [
+    163,
+    5,
+    187
+   ],
+   "block": "minecraft:birch_wall_sign",
+   "facing": "north",
+   "lines": [
+    "REWARD",
+    "Coins for",
+    "every",
+    "bounty"
+   ],
+   "color": "black",
+   "glow": false
+  },
+  {
+   "pos": [
+    164,
+    6,
+    187
+   ],
+   "block": "minecraft:birch_wall_sign",
+   "facing": "north",
+   "lines": [
+    "BOUNTIES",
+    "Talk to the",
+    "Bounty Master",
+    "beside me"
+   ],
+   "color": "black",
+   "glow": false
+  },
+  {
+   "pos": [
+    165,
+    5,
+    187
+   ],
+   "block": "minecraft:birch_wall_sign",
+   "facing": "north",
+   "lines": [
+    "NOTICE",
+    "Up to 3",
+    "bounties",
+    "at once"
+   ],
+   "color": "black",
+   "glow": false
+  },
+  {
+   "pos": [
+    166,
+    6,
+    187
+   ],
+   "block": "minecraft:birch_wall_sign",
+   "facing": "north",
+   "lines": [
+    "NAGA",
+    "seen in the",
+    "swamps",
+    "Beware!"
+   ],
+   "color": "black",
+   "glow": false
+  },
+  {
+   "pos": [
+    145,
+    5,
+    256
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "north",
+   "lines": [
+    "\u2191 Main Gate",
+    "\u2193 Quest Board",
+    "\u2193 Blacksmith",
+    "\u2192 Tavern"
+   ]
+  },
+  {
+   "pos": [
+    146,
+    5,
+    257
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "east",
+   "lines": [
+    "\u2190 Main Gate",
+    "\u2192 Quest Board",
+    "\u2192 Blacksmith",
+    "\u2191 Tavern"
+   ]
+  },
+  {
+   "pos": [
+    145,
+    5,
+    258
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "south",
+   "lines": [
+    "\u2193 Main Gate",
+    "\u2191 Quest Board",
+    "\u2191 Blacksmith",
+    "\u2190 Tavern"
+   ]
+  },
+  {
+   "pos": [
+    144,
+    5,
+    257
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "west",
+   "lines": [
+    "\u2192 Main Gate",
+    "\u2190 Quest Board",
+    "\u2190 Blacksmith",
+    "\u2193 Tavern"
+   ]
+  },
+  {
+   "pos": [
+    145,
+    5,
+    199
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "north",
+   "lines": [
+    "\u2190 Quest Board",
+    "\u2190 Blacksmith",
+    "\u2193 Market",
+    "\u2192 Tavern"
+   ]
+  },
+  {
+   "pos": [
+    146,
+    5,
+    200
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "east",
+   "lines": [
+    "\u2193 Quest Board",
+    "\u2193 Blacksmith",
+    "\u2192 Market",
+    "\u2191 Tavern"
+   ]
+  },
+  {
+   "pos": [
+    145,
+    5,
+    201
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "south",
+   "lines": [
+    "\u2192 Quest Board",
+    "\u2192 Blacksmith",
+    "\u2191 Market",
+    "\u2190 Tavern"
+   ]
+  },
+  {
+   "pos": [
+    144,
+    5,
+    200
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "west",
+   "lines": [
+    "\u2191 Quest Board",
+    "\u2191 Blacksmith",
+    "\u2190 Market",
+    "\u2193 Tavern"
+   ]
+  },
+  {
+   "pos": [
+    126,
+    5,
+    183
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "north",
+   "lines": [
+    "\u2193 Market",
+    "\u2190 Quest Board",
+    "\u2190 Blacksmith",
+    "\u2192 Alchemist"
+   ]
+  },
+  {
+   "pos": [
+    127,
+    5,
+    184
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "east",
+   "lines": [
+    "\u2192 Market",
+    "\u2193 Quest Board",
+    "\u2193 Blacksmith",
+    "\u2191 Alchemist"
+   ]
+  },
+  {
+   "pos": [
+    126,
+    5,
+    185
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "south",
+   "lines": [
+    "\u2191 Market",
+    "\u2192 Quest Board",
+    "\u2192 Blacksmith",
+    "\u2190 Alchemist"
+   ]
+  },
+  {
+   "pos": [
+    125,
+    5,
+    184
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "west",
+   "lines": [
+    "\u2190 Market",
+    "\u2191 Quest Board",
+    "\u2191 Blacksmith",
+    "\u2193 Alchemist"
+   ]
+  },
+  {
+   "pos": [
+    170,
+    5,
+    183
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "north",
+   "lines": [
+    "\u2190 Blacksmith",
+    "\u2192 Market",
+    "\u2190 Clan Hall",
+    "\u2191 Main Gate"
+   ]
+  },
+  {
+   "pos": [
+    171,
+    5,
+    184
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "east",
+   "lines": [
+    "\u2193 Blacksmith",
+    "\u2191 Market",
+    "\u2193 Clan Hall",
+    "\u2190 Main Gate"
+   ]
+  },
+  {
+   "pos": [
+    170,
+    5,
+    185
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "south",
+   "lines": [
+    "\u2192 Blacksmith",
+    "\u2190 Market",
+    "\u2192 Clan Hall",
+    "\u2193 Main Gate"
+   ]
+  },
+  {
+   "pos": [
+    169,
+    5,
+    184
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "west",
+   "lines": [
+    "\u2191 Blacksmith",
+    "\u2193 Market",
+    "\u2191 Clan Hall",
+    "\u2192 Main Gate"
+   ]
+  },
+  {
+   "pos": [
+    124,
+    5,
+    151
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "north",
+   "lines": [
+    "\u2190 Quest Board",
+    "\u2192 Alchemist",
+    "\u2190 Blacksmith",
+    "\u2191 Tavern"
+   ]
+  },
+  {
+   "pos": [
+    125,
+    5,
+    152
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "east",
+   "lines": [
+    "\u2193 Quest Board",
+    "\u2191 Alchemist",
+    "\u2193 Blacksmith",
+    "\u2190 Tavern"
+   ]
+  },
+  {
+   "pos": [
+    124,
+    5,
+    153
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "south",
+   "lines": [
+    "\u2192 Quest Board",
+    "\u2190 Alchemist",
+    "\u2192 Blacksmith",
+    "\u2193 Tavern"
+   ]
+  },
+  {
+   "pos": [
+    123,
+    5,
+    152
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "west",
+   "lines": [
+    "\u2191 Quest Board",
+    "\u2193 Alchemist",
+    "\u2191 Blacksmith",
+    "\u2192 Tavern"
+   ]
+  },
+  {
+   "pos": [
+    172,
+    5,
+    147
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "north",
+   "lines": [
+    "\u2192 Market",
+    "\u2191 Quest Board",
+    "\u2191 Blacksmith",
+    "\u2190 Clan Hall"
+   ]
+  },
+  {
+   "pos": [
+    173,
+    5,
+    148
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "east",
+   "lines": [
+    "\u2191 Market",
+    "\u2190 Quest Board",
+    "\u2190 Blacksmith",
+    "\u2193 Clan Hall"
+   ]
+  },
+  {
+   "pos": [
+    172,
+    5,
+    149
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "south",
+   "lines": [
+    "\u2190 Market",
+    "\u2193 Quest Board",
+    "\u2193 Blacksmith",
+    "\u2192 Clan Hall"
+   ]
+  },
+  {
+   "pos": [
+    171,
+    5,
+    148
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "west",
+   "lines": [
+    "\u2193 Market",
+    "\u2192 Quest Board",
+    "\u2192 Blacksmith",
+    "\u2191 Clan Hall"
+   ]
+  },
+  {
+   "pos": [
+    146,
+    5,
+    122
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "north",
+   "lines": [
+    "\u2191 Market",
+    "\u2191 Quest Board",
+    "\u2191 Blacksmith",
+    "\u2193 Castle"
+   ]
+  },
+  {
+   "pos": [
+    147,
+    5,
+    123
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "east",
+   "lines": [
+    "\u2190 Market",
+    "\u2190 Quest Board",
+    "\u2190 Blacksmith",
+    "\u2192 Castle"
+   ]
+  },
+  {
+   "pos": [
+    146,
+    5,
+    124
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "south",
+   "lines": [
+    "\u2193 Market",
+    "\u2193 Quest Board",
+    "\u2193 Blacksmith",
+    "\u2191 Castle"
+   ]
+  },
+  {
+   "pos": [
+    145,
+    5,
+    123
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "west",
+   "lines": [
+    "\u2192 Market",
+    "\u2192 Quest Board",
+    "\u2192 Blacksmith",
+    "\u2190 Castle"
+   ]
+  },
+  {
+   "pos": [
+    170,
+    5,
+    97
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "north",
+   "lines": [
+    "\u2191 Market",
+    "\u2193 Castle",
+    "\u2190 Class Hall",
+    "\u2191 Quest Board"
+   ]
+  },
+  {
+   "pos": [
+    171,
+    5,
+    98
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "east",
+   "lines": [
+    "\u2190 Market",
+    "\u2192 Castle",
+    "\u2193 Class Hall",
+    "\u2190 Quest Board"
+   ]
+  },
+  {
+   "pos": [
+    170,
+    5,
+    99
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "south",
+   "lines": [
+    "\u2193 Market",
+    "\u2191 Castle",
+    "\u2192 Class Hall",
+    "\u2193 Quest Board"
+   ]
+  },
+  {
+   "pos": [
+    169,
+    5,
+    98
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "west",
+   "lines": [
+    "\u2192 Market",
+    "\u2190 Castle",
+    "\u2191 Class Hall",
+    "\u2192 Quest Board"
+   ]
+  },
+  {
+   "pos": [
+    98,
+    5,
+    219
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "north",
+   "lines": [
+    "\u2192 Tavern",
+    "\u2192 Alchemist",
+    "\u2193 Market",
+    "\u2190 Quest Board"
+   ]
+  },
+  {
+   "pos": [
+    99,
+    5,
+    220
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "east",
+   "lines": [
+    "\u2191 Tavern",
+    "\u2191 Alchemist",
+    "\u2192 Market",
+    "\u2193 Quest Board"
+   ]
+  },
+  {
+   "pos": [
+    98,
+    5,
+    221
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "south",
+   "lines": [
+    "\u2190 Tavern",
+    "\u2190 Alchemist",
+    "\u2191 Market",
+    "\u2192 Quest Board"
+   ]
+  },
+  {
+   "pos": [
+    97,
+    5,
+    220
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "west",
+   "lines": [
+    "\u2193 Tavern",
+    "\u2193 Alchemist",
+    "\u2190 Market",
+    "\u2191 Quest Board"
+   ]
+  },
+  {
+   "pos": [
+    56,
+    5,
+    165
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "north",
+   "lines": [
+    "\u2191 Alchemist",
+    "\u2191 Tavern",
+    "\u2190 Market",
+    "\u2190 Quest Board"
+   ]
+  },
+  {
+   "pos": [
+    57,
+    5,
+    166
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "east",
+   "lines": [
+    "\u2190 Alchemist",
+    "\u2190 Tavern",
+    "\u2193 Market",
+    "\u2193 Quest Board"
+   ]
+  },
+  {
+   "pos": [
+    56,
+    5,
+    167
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "south",
+   "lines": [
+    "\u2193 Alchemist",
+    "\u2193 Tavern",
+    "\u2192 Market",
+    "\u2192 Quest Board"
+   ]
+  },
+  {
+   "pos": [
+    55,
+    5,
+    166
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "west",
+   "lines": [
+    "\u2192 Alchemist",
+    "\u2192 Tavern",
+    "\u2191 Market",
+    "\u2191 Quest Board"
+   ]
+  },
+  {
+   "pos": [
+    226,
+    5,
+    155
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "north",
+   "lines": [
+    "\u2190 Clan Hall",
+    "\u2191 Blacksmith",
+    "\u2192 Quest Board",
+    "\u2192 Market"
+   ]
+  },
+  {
+   "pos": [
+    227,
+    5,
+    156
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "east",
+   "lines": [
+    "\u2193 Clan Hall",
+    "\u2190 Blacksmith",
+    "\u2191 Quest Board",
+    "\u2191 Market"
+   ]
+  },
+  {
+   "pos": [
+    226,
+    5,
+    157
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "south",
+   "lines": [
+    "\u2192 Clan Hall",
+    "\u2193 Blacksmith",
+    "\u2190 Quest Board",
+    "\u2190 Market"
+   ]
+  },
+  {
+   "pos": [
+    225,
+    5,
+    156
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "west",
+   "lines": [
+    "\u2191 Clan Hall",
+    "\u2192 Blacksmith",
+    "\u2193 Quest Board",
+    "\u2193 Market"
+   ]
+  },
+  {
+   "pos": [
+    220,
+    5,
+    147
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "north",
+   "lines": [
+    "\u2190 Clan Hall",
+    "\u2191 Blacksmith",
+    "\u2192 Quest Board",
+    "\u2192 Market"
+   ]
+  },
+  {
+   "pos": [
+    221,
+    5,
+    148
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "east",
+   "lines": [
+    "\u2193 Clan Hall",
+    "\u2190 Blacksmith",
+    "\u2191 Quest Board",
+    "\u2191 Market"
+   ]
+  },
+  {
+   "pos": [
+    220,
+    5,
+    149
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "south",
+   "lines": [
+    "\u2192 Clan Hall",
+    "\u2193 Blacksmith",
+    "\u2190 Quest Board",
+    "\u2190 Market"
+   ]
+  },
+  {
+   "pos": [
+    219,
+    5,
+    148
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "west",
+   "lines": [
+    "\u2191 Clan Hall",
+    "\u2192 Blacksmith",
+    "\u2193 Quest Board",
+    "\u2193 Market"
+   ]
+  },
+  {
+   "pos": [
+    204,
+    5,
+    215
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "north",
+   "lines": [
+    "\u2193 Blacksmith",
+    "\u2192 Quest Board",
+    "\u2191 Main Gate",
+    "\u2192 Market"
+   ]
+  },
+  {
+   "pos": [
+    205,
+    5,
+    216
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "east",
+   "lines": [
+    "\u2192 Blacksmith",
+    "\u2191 Quest Board",
+    "\u2190 Main Gate",
+    "\u2191 Market"
+   ]
+  },
+  {
+   "pos": [
+    204,
+    5,
+    217
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "south",
+   "lines": [
+    "\u2191 Blacksmith",
+    "\u2190 Quest Board",
+    "\u2193 Main Gate",
+    "\u2190 Market"
+   ]
+  },
+  {
+   "pos": [
+    203,
+    5,
+    216
+   ],
+   "block": "minecraft:dark_oak_wall_sign",
+   "facing": "west",
+   "lines": [
+    "\u2190 Blacksmith",
+    "\u2193 Quest Board",
+    "\u2192 Main Gate",
+    "\u2193 Market"
+   ]
+  }
+ ],
+ "views": {
+  "castle-entrance": [
+   150,
+   18,
+   56,
+   150,
+   21,
+   46
+  ],
+  "throne-room": [
+   150,
+   18,
+   44,
+   150,
+   21,
+   28
+  ],
+  "keep-stairs": [
+   144,
+   18,
+   43,
+   139,
+   22,
+   35
+  ],
+  "market-square": [
+   162,
+   4,
+   180,
+   138,
+   7,
+   156
+  ],
+  "market-hall": [
+   134,
+   4,
+   163,
+   134,
+   7,
+   152
+  ],
+  "bounty-board": [
+   165,
+   4,
+   181,
+   164,
+   6,
+   188
+  ],
+  "pen": [
+   256,
+   4,
+   239,
+   256,
+   4,
+   229
+  ]
+ },
+ "spawn": [
+  150,
+  4,
+  280
+ ]
+}

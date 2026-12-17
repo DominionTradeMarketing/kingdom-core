@@ -42,8 +42,13 @@ public final class TownMobs {
     private static final String SPOT = TAG + "_spot_";
     /** Spots whose mob died are refilled this often (ticks) when their chunk is loaded. */
     private static final int REFILL_EVERY = 20 * 120;
-    /** Extra blocks around the town zone where monsters don't spawn either. */
-    private static final int MONSTER_MARGIN = 16;
+    /**
+     * Extra blocks around the town zone where monsters don't spawn either: the whole reshaped slope outside the
+     * walls. Play test 2026-12-17: ~40 enemies crowded right outside the north wall with the old 16.
+     */
+    private static final int MONSTER_MARGIN = 48;
+    /** Wild monsters that still walk up to the walls (chasing a player inside) are sent off this close. */
+    private static final int WALL_CLEAR_MARGIN = 8;
     /** How often (ticks) farm animals outside their pens are put back. */
     private static final int PEN_CHECK_EVERY = 20 * 5;
 
@@ -121,6 +126,32 @@ public final class TownMobs {
         if (meta == null) return;
         if (refill) refill(server.overworld(), meta, origin, true);
         keepInPens(server.overworld(), meta, origin);
+        clearWalls(server.overworld());
+    }
+
+    /**
+     * The town is a safe place: wild monsters at its walls (or that got inside) are removed, so players never
+     * look out over a crowd of enemies pressed against the wall. Named, persistent (bosses, quest mobs) and
+     * tagged mobs stay. Returns how many were removed.
+     */
+    public static int clearWalls(ServerLevel level) {
+        Area town = KingdomData.get(level.getServer()).zones().get("town");
+        if (town == null) return 0;
+        Area near = town.grow(WALL_CLEAR_MARGIN);
+        var box = new net.minecraft.world.phys.AABB(near.minX(), level.getMinBuildHeight(), near.minZ(),
+                near.maxX() + 1, level.getMaxBuildHeight(), near.maxZ() + 1);
+        int removed = 0;
+        for (Mob m : level.getEntitiesOfClass(Mob.class, box, TownMobs::wildMonster)) {
+            m.discard();
+            removed++;
+        }
+        return removed;
+    }
+
+    static boolean wildMonster(Mob m) {
+        return m.isAlive() && m instanceof Enemy && !m.isPersistenceRequired() && !m.hasCustomName()
+                && !m.getTags().contains(TAG) && !NpcManager.isNpc(m)
+                && m.getType().getCategory() == net.minecraft.world.entity.MobCategory.MONSTER;
     }
 
     private static TownBuilder.Meta cachedMeta;

@@ -413,9 +413,36 @@ public final class SmokeTest {
         if (com.dominiontrademarketing.kingdomcore.town.TownMobs.blocksSpawn(lvl, cow, net.minecraft.world.entity.MobSpawnType.BREEDING, cx, cz)) {
             problems.add("breeding blocked in town");
         }
+        // the town is safe: no monster spawns on the slope outside the walls, none left pressed against them
+        var zone = data.zones().get("town");
+        var zombie = net.minecraft.world.entity.EntityType.ZOMBIE.create(lvl);
+        if (!com.dominiontrademarketing.kingdomcore.town.TownMobs.blocksSpawn(lvl, zombie, net.minecraft.world.entity.MobSpawnType.NATURAL, cx, zone.minZ() - 40)) {
+            problems.add("monster can spawn on the slope outside the wall");
+        }
+        if (com.dominiontrademarketing.kingdomcore.town.TownMobs.blocksSpawn(lvl, zombie, net.minecraft.world.entity.MobSpawnType.NATURAL, cx, zone.minZ() - 120)) {
+            problems.add("monster blocked far outside the wall");
+        }
+        int wallY = o.getY() + m.groundY() + 1;
+        java.util.List<net.minecraft.world.entity.Mob> testMobs = new java.util.ArrayList<>();
+        String[] what = {"at wall", "named at wall", "far out"};
+        double[] dz = {-3, -3, -40};
+        for (int i = 0; i < 3; i++) {
+            var z = net.minecraft.world.entity.EntityType.ZOMBIE.create(lvl);
+            z.moveTo(cx + i * 3, wallY + 40, zone.minZ() + dz[i], 0, 0);
+            z.setNoAi(true);
+            z.setNoGravity(true);
+            if (i == 1) z.setCustomName(net.minecraft.network.chat.Component.literal("Test"));
+            if (!lvl.addFreshEntity(z)) problems.add("test zombie " + what[i] + " not added");
+            testMobs.add(z);
+        }
+        int cleared = com.dominiontrademarketing.kingdomcore.town.TownMobs.clearWalls(lvl);
+        if (testMobs.get(0).isAlive()) problems.add("monster at the wall not cleared");
+        if (!testMobs.get(1).isAlive()) problems.add("named monster at the wall removed");
+        if (!testMobs.get(2).isAlive()) problems.add("monster far out removed");
+        for (var t : testMobs) t.discard();
         if (oldZone == null) data.zones().remove("town");
         else data.zones().put("town", oldZone);
-        return (problems.isEmpty() ? "OK" : "FAIL " + problems) + " penAnimals=" + penned;
+        return (problems.isEmpty() ? "OK" : "FAIL " + problems) + " penAnimals=" + penned + " wallCleared=" + cleared;
     }
 
     private static List<String> pending;

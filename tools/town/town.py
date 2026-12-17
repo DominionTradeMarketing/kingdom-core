@@ -1427,6 +1427,7 @@ def market():
 
 WALL_IN = 4          # wall from x/z = 2..4 (3 thick)
 WALL_H = 10
+WALL_DOORS = []  # (x, y, z, dx, dz) of each tower door onto the wall walk
 GATE_X = 150
 
 
@@ -1470,6 +1471,10 @@ def town_wall():
                     continue
                 wall_tower(x, z)
     gatehouse()
+    # play test camera spots: the slope outside the north wall and a tower door from the wall walk
+    walk = y0 + WALL_H + 1
+    VIEWS["north-wall-outside"] = [60, walk, lo + 1, 92, GROUND - 2, lo - 14]
+    VIEWS["wall-tower"] = [96, walk, lo + 1, 77, walk + 2, lo + 1]
     # stairs up to the wall walk next to the gate (inside)
     # a solid flight, two wide, built against the wall with stone under every step, a rail on the open side
     for i in range(WALL_H):
@@ -1503,11 +1508,23 @@ def wall_tower(cx, cz):
                 USED[x, z] = True
     for y in (y0 + 5, y0 + WALL_H):
         fill(x0 + 1, y, z0 + 1, x1 - 1, y, z1 - 1, "spruce_planks")
-    # door onto the wall walk on each side
+    # a door onto the wall walk only where the walk meets the tower, in line with it. Play test 2026-12-17:
+    # doors in the middle of every face opened onto thin air (outside the town, over the streets) and
+    # missed the walk, which reads as a hole in the tower.
+    walk = y0 + WALL_H + 1
     for (dx, dz) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-        x, z = cx + dx * s, cz + dz * s
-        for y in (y0 + WALL_H + 1, y0 + WALL_H + 2):
-            put(x, y, z, "air")
+        hits = []
+        for k in range(-s + 1, s):
+            fx, fz = (cx + dx * s, cz + k) if dx else (cx + k, cz + dz * s)
+            ox, oz = fx + dx, fz + dz
+            if 0 <= ox < SIZE and 0 <= oz < SIZE and get(ox, walk - 1, oz) != "minecraft:air" \
+                    and get(ox, walk, oz) == "minecraft:air" and get(ox, walk + 1, oz) == "minecraft:air":
+                hits.append((fx, fz))
+        if hits:
+            fx, fz = hits[len(hits) // 2]
+            for y in (walk, walk + 1):
+                put(fx, y, fz, "air")
+            WALL_DOORS.append((fx, walk, fz, dx, dz))
     # arrow slits
     for y in (y0 + 3, y0 + 8, y0 + 13):
         for (dx, dz) in ((1, 0), (-1, 0), (0, 1), (0, -1)):

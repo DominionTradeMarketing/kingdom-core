@@ -11,14 +11,14 @@
    "x": 0,
    "z": 0,
    "height": 36,
-   "blocks": 15346
+   "blocks": 15352
   },
   {
    "name": "tile_0_1",
    "x": 0,
    "z": 50,
    "height": 27,
-   "blocks": 12562
+   "blocks": 12566
   },
   {
    "name": "tile_0_2",
@@ -32,28 +32,28 @@
    "x": 0,
    "z": 150,
    "height": 23,
-   "blocks": 14125
+   "blocks": 14129
   },
   {
    "name": "tile_0_4",
    "x": 0,
    "z": 200,
    "height": 23,
-   "blocks": 12606
+   "blocks": 12610
   },
   {
    "name": "tile_0_5",
    "x": 0,
    "z": 250,
    "height": 23,
-   "blocks": 14715
+   "blocks": 14721
   },
   {
    "name": "tile_1_0",
    "x": 50,
    "z": 0,
    "height": 23,
-   "blocks": 18971
+   "blocks": 18975
   },
   {
    "name": "tile_1_1",
@@ -88,7 +88,7 @@
    "x": 50,
    "z": 250,
    "height": 23,
-   "blocks": 13506
+   "blocks": 13510
   },
   {
    "name": "tile_2_0",
@@ -137,7 +137,7 @@
    "x": 150,
    "z": 0,
    "height": 68,
-   "blocks": 48139
+   "blocks": 48143
   },
   {
    "name": "tile_3_1",
@@ -179,7 +179,7 @@
    "x": 200,
    "z": 0,
    "height": 23,
-   "blocks": 16496
+   "blocks": 16500
   },
   {
    "name": "tile_4_1",
@@ -214,21 +214,21 @@
    "x": 200,
    "z": 250,
    "height": 23,
-   "blocks": 13642
+   "blocks": 13646
   },
   {
    "name": "tile_5_0",
    "x": 250,
    "z": 0,
    "height": 23,
-   "blocks": 14458
+   "blocks": 14464
   },
   {
    "name": "tile_5_1",
    "x": 250,
    "z": 50,
    "height": 23,
-   "blocks": 13008
+   "blocks": 13012
   },
   {
    "name": "tile_5_2",
@@ -242,21 +242,21 @@
    "x": 250,
    "z": 150,
    "height": 23,
-   "blocks": 12619
+   "blocks": 12623
   },
   {
    "name": "tile_5_4",
    "x": 250,
    "z": 200,
    "height": 23,
-   "blocks": 13130
+   "blocks": 13134
   },
   {
    "name": "tile_5_5",
    "x": 250,
    "z": 250,
    "height": 23,
-   "blocks": 14992
+   "blocks": 14998
   }
  ],
  "npcs": {
@@ -2436,6 +2436,22 @@
   }
  ],
  "views": {
+  "north-wall-outside": [
+   60,
+   15,
+   3,
+   92,
+   1,
+   -12
+  ],
+  "wall-tower": [
+   96,
+   15,
+   3,
+   77,
+   17,
+   3
+  ],
   "castle-entrance": [
    150,
    18,

@@ -343,7 +343,22 @@ public final class TownBuilder {
     }
 
     /** Top solid (or water) block of a column, ignoring leaves and plants. */
-    private static int naturalTop(ServerLevel level, int x, int z) {
+    /**
+     * Height a column should have to fit the land around it: a column more than 3 blocks above the second
+     * highest of its four neighbours is a pillar (cut to one above it), more than 3 below the second lowest is
+     * a pit (filled to one below it). Water and the land under it are left alone. Returns {@code top} when it fits.
+     */
+    static int bumpFit(ServerLevel level, int x, int z, int top) {
+        if (!level.getBlockState(new BlockPos(x, top, z)).getFluidState().isEmpty()) return top;
+        int[] n = {naturalTop(level, x + 1, z), naturalTop(level, x - 1, z),
+                naturalTop(level, x, z + 1), naturalTop(level, x, z - 1)};
+        java.util.Arrays.sort(n);
+        if (top > n[2] + 3) return n[2] + 1;
+        if (top < n[1] - 3) return n[1] - 1;
+        return top;
+    }
+
+    static int naturalTop(ServerLevel level, int x, int z) {
         int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(x, y, z);
         while (y > level.getMinBuildHeight()) {
@@ -516,6 +531,12 @@ public final class TownBuilder {
             int target = com.dominiontrademarketing.kingdomcore.rules.BlendShape.target(x, z, d, ground, natural);
             if (target == natural) return false;
             reshaped.add(BlockPos.asLong(x, 0, z));
+            reshapeColumn(x, z, natural, target);
+            return true;
+        }
+
+        /** Moves the top of the land at x z from {@code natural} to {@code target}, keeping its surface block. */
+        private void reshapeColumn(int x, int z, int natural, int target) {
             BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(x, natural, z);
             BlockState top = level.getBlockState(m);
             BlockState surface = (!top.getFluidState().isEmpty() || top.is(net.minecraft.tags.BlockTags.LOGS)
@@ -545,7 +566,39 @@ public final class TownBuilder {
             if (surface.is(Blocks.GRASS_BLOCK) || surface.is(Blocks.PODZOL) || surface.is(Blocks.MYCELIUM)) {
                 setQuiet(level, m.setY(target - 1), Blocks.DIRT.defaultBlockState());
             }
-            return true;
+        }
+
+        /**
+         * Play test 2026-12-17: a lone dirt pillar stood in the slope by the north wall. Any column of the ring
+         * that sticks up out of (or sinks into) the land around it is cut down (or filled up) to fit. Two
+         * passes, so a pillar two blocks wide goes too. Logs what it fixed.
+         */
+        private void smoothBumps() {
+            int fixed = 0;
+            String example = "";
+            for (int pass = 0; pass < 2; pass++) {
+                for (int x = ringX0; x < ringX0 + ringW; x++) {
+                    for (int z = ringZ0; z < ringZ0 + ringD; z++) {
+                        if (inFootprint(x, z)) {
+                            z = origin.getZ() + meta.sizeZ() - 1; // inside the town: jump to its far edge
+                            continue;
+                        }
+                        int natural = naturalTop(level, x, z);
+                        int fit = bumpFit(level, x, z, natural);
+                        if (fit == natural) continue;
+                        reshaped.add(BlockPos.asLong(x, 0, z));
+                        reshapeColumn(x, z, natural, fit);
+                        fixed++;
+                        if (example.isEmpty()) example = " e.g. " + x + "," + z + " was " + natural + " now " + fit;
+                    }
+                }
+            }
+            if (fixed > 0) KingdomCore.LOGGER.info("TOWN_BLEND smoothed {} pillars and pits{}", fixed, example);
+        }
+
+        private boolean inFootprint(int x, int z) {
+            return x >= origin.getX() && x < origin.getX() + meta.sizeX()
+                    && z >= origin.getZ() && z < origin.getZ() + meta.sizeZ();
         }
 
         /**
@@ -611,6 +664,7 @@ public final class TownBuilder {
             // the slow land work runs one step per tick so the server keeps answering players
             if (phase == 3) {
                 reblendEdges();
+                smoothBumps();
                 phase = 4;
                 return false;
             }
