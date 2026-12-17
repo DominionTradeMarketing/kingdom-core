@@ -1049,6 +1049,14 @@ public final class PlaytestClient {
     }
 
     private static void wildSites(List<Step> s) {
+        // ten far-off sites mean a lot of fresh terrain: a short view distance keeps the CI server from falling minutes behind
+        int[] view = {0};
+        run(s, () -> {
+            var o = Minecraft.getInstance().options;
+            view[0] = o.renderDistance().get();
+            o.renderDistance().set(4);
+            o.broadcastOptions();
+        });
         cmd(s, "time set noon");
         cmd(s, "kill @e[type=!minecraft:player,tag=kingdom_wild_guard]");
         int[] found = {0};
@@ -1067,9 +1075,9 @@ public final class PlaytestClient {
                 }
                 found[0]++;
                 waitFor(x, "the " + site + " to load", () -> Minecraft.getInstance().level.hasChunk(c[0] >> 4, c[2] >> 4), 600);
-                waitTicks(x, 100);
-                check(x, () -> Minecraft.getInstance().level.getBlockState(new net.minecraft.core.BlockPos(c[0], c[1], c[2])).getBlock()
-                        == com.dominiontrademarketing.kingdomcore.wild.WildBlocks.WILD_CACHE.get() ? null : site + ": no Wild Cache where the server said");
+                waitFor(x, "the " + site + "'s Wild Cache to show up", () -> Minecraft.getInstance().level.getBlockState(
+                        new net.minecraft.core.BlockPos(c[0], c[1], c[2])).getBlock() == com.dominiontrademarketing.kingdomcore.wild.WildBlocks.WILD_CACHE.get(), 20 * 60);
+                waitTicks(x, 60);
                 check(x, () -> chatAll().contains("Discovered:") ? null : site + ": walking up didn't find it (chat: " + chatSince() + ")");
                 shot(x, "wild-" + site);
                 cmd(x, "kill @e[type=!minecraft:player,tag=kingdom_wild_guard]");
@@ -1103,7 +1111,7 @@ public final class PlaytestClient {
                         Minecraft.getInstance().player.connection.sendCommand("kingdom admin wild info");
                     }
                     return false;
-                }, 20 * 40);
+                }, 20 * 90);
                 shot(x, "wild-guards");
             } else {
                 note("the camp is in the town's safe zone: no guards there");
@@ -1145,6 +1153,11 @@ public final class PlaytestClient {
         shot(s, "journal");
         close(s);
         cmd(s, "kill @e[type=!minecraft:player,tag=kingdom_wild_guard]");
+        run(s, () -> {
+            var o = Minecraft.getInstance().options;
+            o.renderDistance().set(view[0]);
+            o.broadcastOptions();
+        });
     }
 
     /** Right-clicks a block the way a player does. */
