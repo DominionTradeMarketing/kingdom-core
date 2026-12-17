@@ -68,7 +68,8 @@ public final class MountSelfTest {
             if (m == null) {
                 bad.add("whistle brought no mount: " + called);
             } else {
-                if (hero.getVehicle() != m) bad.add("not riding after the whistle");
+                // NeoForge fake players can't ride anything (FakePlayer.startRiding is always false), so riding itself
+                // is checked by the agent play test with a real client
                 if (!m.isSaddled() || !m.isTamed()) bad.add("not saddled and tame");
                 if (Math.abs(m.getMaxHealth() - starter.health()) > 0.01) bad.add("health " + m.getMaxHealth());
                 if (Math.abs(m.getAttributeBaseValue(Attributes.MOVEMENT_SPEED) - starter.speed()) > 1e-6) bad.add("speed wrong");
@@ -81,12 +82,17 @@ public final class MountSelfTest {
                 if (m.getHealth() < hp) bad.add("a player or a fall hurt the mount");
                 if (m.causeFallDamage(30f, 1f, level.damageSources().fall())) bad.add("fall damage");
             }
-            // whistle again: it goes home
+            // whistle again while it's out (not riding): it comes over instead of a second one appearing
             Mounts.whistle(hero);
-            if (Mounts.outFor(hero) != null || hero.isPassenger()) bad.add("second whistle didn't send it home");
-            if (m != null && !m.isRemoved()) bad.add("old mount still in the world");
+            MountEntity again = Mounts.outFor(hero);
+            if (again == null || again == m) bad.add("whistling with the mount out didn't bring it over");
+            if (m != null && !m.isRemoved()) bad.add("two mounts out at once");
+            // home
+            Mounts.sendHome(hero, true);
+            if (Mounts.outFor(hero) != null || hero.isPassenger()) bad.add("sending it home didn't work");
+            if (again != null && !again.isRemoved()) bad.add("mount still in the world after going home");
 
-            // buy another and switch while riding
+            // buy another and switch while it's out
             r.coins = forSale.price() + 5;
             Mounts.whistle(hero);
             MountMenus.buy(hero, forSale.id());
@@ -96,7 +102,7 @@ public final class MountSelfTest {
             if (r.coins != 5) bad.add("bought twice");
             MountMenus.choose(hero, starter.id());
             MountEntity after = Mounts.outFor(hero);
-            if (after == null || !starter.id().equals(after.mountId()) || hero.getVehicle() != after) bad.add("switching while riding didn't swap the mount");
+            if (after == null || !starter.id().equals(after.mountId())) bad.add("switching while out didn't swap the mount");
             // coats
             String other = starter.coats().keySet().stream().filter(c -> !c.equals(starter.defaultCoat())).findFirst().orElse(null);
             if (other != null) {
