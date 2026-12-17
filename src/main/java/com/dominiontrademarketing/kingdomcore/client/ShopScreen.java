@@ -317,7 +317,7 @@ public class ShopScreen extends Screen implements LayoutCheck {
     // ------------------------------------------------------------ item facts
 
     private static int rarityColor(ItemStack stack) {
-        net.minecraft.network.chat.TextColor c = stack.getStyledHoverName().getStyle().getColor();
+        net.minecraft.network.chat.TextColor c = stack.getDisplayName().getStyle().getColor();
         return c == null ? 0xFFFFFFFF : 0xFF000000 | c.getValue();
     }
 
@@ -442,7 +442,7 @@ public class ShopScreen extends Screen implements LayoutCheck {
             if (i < shown.size()) {
                 selected = shown.get(i);
                 updateButtons();
-                Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.4f, 0.4f));
+                Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK.value(), 1.4f, 0.4f));
                 return true;
             }
         }
