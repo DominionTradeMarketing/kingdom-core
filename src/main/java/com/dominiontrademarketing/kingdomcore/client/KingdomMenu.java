@@ -28,7 +28,7 @@ import net.neoforged.neoforge.common.NeoForge;
  * Client only: the Kingdom menu. One key (` by default, rebindable) opens it; every Kingdom screen (quest log, skills,
  * bestiary, town map, Xaero's world map, fast travel, party, kingdom book, guide) gets the same row of tabs across the
  * top, so players move between them with a click instead of remembering J/K/N/P/M/Alt+M/O/I/H (those keys still work).
- * The survival inventory gets a column of the same buttons on its right edge. Like the tab row of an RPG's game menu.
+ * The survival inventory gets a row of the same buttons just above it. Like the tab row of an RPG's game menu.
  */
 public final class KingdomMenu {
     /** Height the tab row takes at the top of a tabbed screen; screens start their panel below it. */
@@ -265,33 +265,36 @@ public final class KingdomMenu {
         }
     }
 
-    // ------------------------------------------------------------ the inventory's button column
+    // ------------------------------------------------------------ the inventory's button row
 
-    /** The same tabs as small icon buttons in a column on the right edge of the survival inventory. */
+    /**
+     * The same tabs as small icon buttons in a row just above the survival inventory (the right side is where potion
+     * effects go, the left where the recipe book opens).
+     */
     private static void addInventoryButtons(ScreenEvent.Init.Post event, InventoryScreen inv) {
         List<Tab> tabs = tabs();
-        int size = 18, gap = 1;
-        int x = inv.getGuiLeft() + 176 + 3;
-        int y = inv.getGuiTop() + Math.max(0, (166 - tabs.size() * (size + gap)) / 2);
-        // Too narrow (the recipe book is open on a small window): skip rather than cover something.
-        if (x + size > inv.width - 1) return;
-        for (Tab t : tabs) {
-            TabButton b = new TabButton(x, y, size, size, t, false, false);
+        for (int i = 0; i < tabs.size(); i++) {
+            TabButton b = new TabButton(0, 0, INV_BUTTON, INV_BUTTON, tabs.get(i), false, false);
+            place(inv, b, i, tabs.size());
             event.addListener(b);
-            y += size + gap;
         }
     }
 
-    /** Keeps the inventory column next to the inventory when the recipe book slides it sideways. */
+    static final int INV_BUTTON = 18;
+
+    private static void place(InventoryScreen inv, TabButton b, int i, int n) {
+        int step = Math.min(INV_BUTTON + 1, 176 / n);
+        int row = n * step - 1;
+        b.setX(inv.getGuiLeft() + (176 - row) / 2 + i * step);
+        b.setY(inv.getGuiTop() - INV_BUTTON - 2);
+        b.visible = b.getY() >= 0;
+    }
+
+    /** Keeps the row over the inventory when the recipe book slides it sideways. */
     private static void onScreenRender(ScreenEvent.Render.Pre event) {
         if (!(event.getScreen() instanceof InventoryScreen inv)) return;
-        int x = inv.getGuiLeft() + 176 + 3;
-        boolean fits = x + 18 <= inv.width - 1;
-        for (var child : inv.children()) {
-            if (child instanceof TabButton b) {
-                b.setX(x);
-                b.visible = fits;
-            }
-        }
+        List<TabButton> row = new ArrayList<>();
+        for (var child : inv.children()) if (child instanceof TabButton b) row.add(b);
+        for (int i = 0; i < row.size(); i++) place(inv, row.get(i), i, row.size());
     }
 }

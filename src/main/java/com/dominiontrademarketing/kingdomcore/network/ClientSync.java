@@ -104,7 +104,6 @@ public final class ClientSync {
         d.greet(onPath ? "Follow the gold Getting started box on the right. It points the way and pays coins each step."
                 : "The box on the right always shows your next step, with an arrow.");
         d.chip("Menu: ` key", "good").chip("or the buttons by your inventory", "info").chip("Old keys still work", "info");
-        d.line("One menu has it all: quests, skills, bestiary, maps, fast travel, party, your kingdom and this guide.");
         java.util.List<com.dominiontrademarketing.kingdomcore.rules.StarterSteps.Step> steps = com.dominiontrademarketing.kingdomcore.rules.StarterSteps.STEPS;
         d.section(onPath ? "Getting started (a reward every step)" : "Getting started: all done");
         if (onPath) {
@@ -113,10 +112,11 @@ public final class ClientSync {
                 String reward = com.dominiontrademarketing.kingdomcore.rules.StarterSteps.reward(st, itemName(st.item()));
                 if (i < r.starterStep) d.locked("minecraft:lime_dye", "✔ " + st.text(), "Done");
                 else if (i == r.starterStep) d.action(stepIcon(st.kind()), "Now: " + st.text(), "Reward: " + reward, stepCommand(st.kind()));
-                else d.locked("minecraft:gray_dye", (i + 1) + ". " + st.text(), "Reward: " + reward);
+                else d.line("§7" + (i + 1) + ". " + st.text() + "  §6(" + reward + ")");
             }
-            d.line("Played before? /kingdom starter skip hides this.");
+            d.line("§8Played before? /kingdom starter skip hides this.");
         }
+        d.line("One menu has it all: quests, skills, bestiary, maps, fast travel, party, your kingdom and this guide.");
         d.section("Good to know");
         d.action("minecraft:writable_book", "Bounties", "Bounty Master in the market. Repeatable coins", "kingdom town track npc quest_board");
         d.action("minecraft:totem_of_undying", "Team up", "Nearby party members share XP, coins and quest kills", "kingdom party");
