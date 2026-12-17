@@ -185,7 +185,7 @@ public final class PlaytestClient {
         shot(s, "party-chat");
         close(s);
 
-        section(s, "Loot pouch, item magnet, loot beams, death grave, daily contracts");
+        section(s, "Loot pouch, item magnet, loot beams, death grave, daily contracts, world events");
         later(s, PlaytestClient::qualityOfLife);
 
         section(s, "Held weapons");
@@ -512,6 +512,28 @@ public final class PlaytestClient {
         layout(s, "daily contracts");
         shot(s, "daily-contracts");
         close(s);
+
+        // optional world events: off by default, the quest log toggle turns them on, an event shows on the HUD
+        check(s, () -> !ClientState.bool(ClientState.contracts(), "events") ? null : "world events were on before opting in");
+        cmd(s, "kingdom events on");
+        waitTicks(s, 20);
+        check(s, () -> ClientState.bool(ClientState.contracts(), "events") ? null : "world events didn't turn on");
+        run(s, () -> Minecraft.getInstance().setScreen(new QuestLogScreen()));
+        waitTicks(s, 10);
+        layout(s, "daily contracts with the world events toggle");
+        close(s);
+        cmd(s, "kingdom admin event start bandit_ambush");
+        waitTicks(s, 40);
+        check(s, () -> {
+            JsonObject g = ClientState.goal();
+            String text = g == null ? "" : ClientState.str(g, "text");
+            return text.startsWith("World event") ? null : "HUD goal during a world event was '" + text + "' (chat: " + chatSince() + ")";
+        });
+        shot(s, "world-event");
+        cmd(s, "kingdom admin event stop");
+        cmd(s, "kingdom events off");
+        waitTicks(s, 20);
+        check(s, () -> !ClientState.bool(ClientState.contracts(), "events") ? null : "world events didn't turn off");
         cmd(s, "clear @s");
     }
 

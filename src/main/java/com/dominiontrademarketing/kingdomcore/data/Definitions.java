@@ -63,6 +63,7 @@ public final class Definitions {
     private static com.dominiontrademarketing.kingdomcore.rules.ContractSettings contracts = com.dominiontrademarketing.kingdomcore.rules.ContractSettings.DEFAULTS;
     private static com.dominiontrademarketing.kingdomcore.rules.WeaponRollSettings weaponRolls = com.dominiontrademarketing.kingdomcore.rules.WeaponRollSettings.DEFAULTS;
     private static com.dominiontrademarketing.kingdomcore.rules.SalvageSettings salvage = com.dominiontrademarketing.kingdomcore.rules.SalvageSettings.DEFAULTS;
+    private static com.dominiontrademarketing.kingdomcore.rules.WorldEventSettings worldEvents = com.dominiontrademarketing.kingdomcore.rules.WorldEventSettings.DEFAULTS;
     private static Map<String, Chronicle> chronicles = Map.of();
     private static Map<String, com.dominiontrademarketing.kingdomcore.rules.CampLayout> camps = Map.of();
 
@@ -111,6 +112,8 @@ public final class Definitions {
     public static com.dominiontrademarketing.kingdomcore.rules.WeaponRollSettings weaponRolls() { return weaponRolls; }
     /** Weapon salvage prices at the Blacksmith, from kingdom_settings/salvage.json. */
     public static com.dominiontrademarketing.kingdomcore.rules.SalvageSettings salvage() { return salvage; }
+    /** Optional world events, from kingdom_settings/world_events.json. */
+    public static com.dominiontrademarketing.kingdomcore.rules.WorldEventSettings worldEvents() { return worldEvents; }
     /** Theme story chains for kingdoms (kingdom_chronicles), by theme id. */
     public static Map<String, Chronicle> chronicles() { return chronicles; }
     /** Raid war camps (kingdom_camps), by theme id. */
@@ -140,6 +143,7 @@ public final class Definitions {
             case "contracts" -> com.dominiontrademarketing.kingdomcore.rules.ContractSettings.fromJson(id, json);
             case "weapon_rolls" -> com.dominiontrademarketing.kingdomcore.rules.WeaponRollSettings.fromJson(id, json);
             case "salvage" -> com.dominiontrademarketing.kingdomcore.rules.SalvageSettings.fromJson(id, json);
+            case "world_events" -> com.dominiontrademarketing.kingdomcore.rules.WorldEventSettings.fromJson(id, json);
             default -> null;
         }, m -> {
             economy = m.get("economy") instanceof EconomySettings e ? e : EconomySettings.DEFAULTS;
@@ -155,6 +159,7 @@ public final class Definitions {
             weaponRolls = m.get("weapon_rolls") instanceof com.dominiontrademarketing.kingdomcore.rules.WeaponRollSettings w ? w
                     : com.dominiontrademarketing.kingdomcore.rules.WeaponRollSettings.DEFAULTS;
             salvage = m.get("salvage") instanceof com.dominiontrademarketing.kingdomcore.rules.SalvageSettings sv ? sv : com.dominiontrademarketing.kingdomcore.rules.SalvageSettings.DEFAULTS;
+            worldEvents = m.get("world_events") instanceof com.dominiontrademarketing.kingdomcore.rules.WorldEventSettings we ? we : com.dominiontrademarketing.kingdomcore.rules.WorldEventSettings.DEFAULTS;
         }));
         event.addListener(new Loader<>("kingdom_chronicles", Chronicle::fromJson, m -> chronicles = m));
         event.addListener(new Loader<>("kingdom_camps", com.dominiontrademarketing.kingdomcore.rules.CampLayout::fromJson, m -> camps = m));

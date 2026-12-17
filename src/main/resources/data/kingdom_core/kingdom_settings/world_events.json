@@ -1,0 +1,55 @@
+{
+  "_comment": "Optional world events (Draft). OFF for everyone until they turn them on (/kingdom events on, or the button in the quest log). About every interval_minutes (+/- jitter) one starts 40-70 blocks from a random opted-in player out in the wilds. Each is a few waves and then an elite, sized by the number of players taking part, and pays everyone who took part. Event enemies ignore players who haven't opted in, and those players can't hit them. Mobs are listed with the lowest enemy tier (distance ring) they can show up at; the elite is the last one listed that fits.",
+  "interval_minutes": 40,
+  "jitter_minutes": 10,
+  "first_after_minutes": 10,
+  "duration_minutes": 8,
+  "join_radius": 48,
+  "announce_radius": 600,
+  "min_distance": 40,
+  "max_distance": 70,
+  "coins": 40,
+  "coins_per_tier": 15,
+  "weapon_chance": 0.25,
+  "events": [
+    {
+      "id": "bandit_ambush", "name": "Bandit Ambush", "text": "Bandits are raiding the road",
+      "min_tier": 1, "waves": 2, "wave_size": 3, "per_player": 2, "elite_health": 2.5,
+      "mobs": [
+        {"id": "kingdom_core:road_bandit", "min_tier": 1},
+        {"id": "kingdom_core:greenwood_archer", "min_tier": 2},
+        {"id": "kingdom_core:hill_troll", "min_tier": 3}
+      ],
+      "elites": [
+        {"id": "kingdom_core:road_bandit", "min_tier": 1, "name": "Bandit Captain"},
+        {"id": "kingdom_core:greenwood_warden", "min_tier": 3, "name": "Outlaw Warden"}
+      ]
+    },
+    {
+      "id": "fallen_star", "name": "Fallen Star", "text": "A star fell from the sky and the wilds came for it",
+      "min_tier": 1, "waves": 2, "wave_size": 3, "per_player": 2, "elite_health": 2.5,
+      "mobs": [
+        {"id": "kingdom_core:thornling", "min_tier": 1},
+        {"id": "kingdom_core:moss_wolf", "min_tier": 2},
+        {"id": "kingdom_core:cliff_harpy", "min_tier": 2}
+      ],
+      "elites": [
+        {"id": "kingdom_core:thorn_boar", "min_tier": 1, "name": "Starstruck Boar"},
+        {"id": "kingdom_core:crystal_golem", "min_tier": 3, "name": "Star-Eater Golem"}
+      ]
+    },
+    {
+      "id": "restless_dead", "name": "Restless Dead", "text": "The dead are rising from an old battlefield",
+      "min_tier": 2, "night_only": true, "waves": 2, "wave_size": 3, "per_player": 2, "elite_health": 2.0,
+      "mobs": [
+        {"id": "kingdom_core:carrion_ghoul", "min_tier": 2},
+        {"id": "kingdom_core:grave_knight", "min_tier": 3},
+        {"id": "kingdom_core:wailing_banshee", "min_tier": 3}
+      ],
+      "elites": [
+        {"id": "kingdom_core:grave_knight", "min_tier": 2, "name": "Barrow Lord"},
+        {"id": "kingdom_core:bone_caller", "min_tier": 4, "name": "Bone Caller Ascendant"}
+      ]
+    }
+  ]
+}

@@ -218,6 +218,7 @@ public final class Contracts {
         o.addProperty("resetIn", settings().minutesToReset(clock.getAsLong()));
         o.addProperty("chest", r.contractChest);
         o.addProperty("chestCoins", settings().chestCoins());
+        o.addProperty("events", r.worldEvents);
         return o;
     }
 

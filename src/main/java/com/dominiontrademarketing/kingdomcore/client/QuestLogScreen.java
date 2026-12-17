@@ -27,6 +27,9 @@ public class QuestLogScreen extends Screen implements LayoutCheck {
 
     /** The list row for today's daily contracts. */
     private static final String DAILY = "__daily";
+    /** The world events toggle as last clicked, until the server's next sync says otherwise. */
+    @javax.annotation.Nullable
+    private Boolean eventsOn;
     private String selected = "";
     private boolean confirmDrop = false;
     private int left;
@@ -64,6 +67,21 @@ public class QuestLogScreen extends Screen implements LayoutCheck {
         top = (height - panelH) / 2;
         listW = Math.min(150, panelW / 3 + 10);
 
+        if (DAILY.equals(selected) && ClientState.contracts() != null) {
+            // Optional world events (person 2026-12-17: must be optional): off until the player turns them on here
+            boolean on = eventsOn != null ? eventsOn : ClientState.bool(ClientState.contracts(), "events");
+            Button events = Button.builder(Component.literal(on ? "World events: §aOn" : "World events: §7Off"), b -> {
+                Minecraft mc = Minecraft.getInstance();
+                if (mc.player != null) mc.player.connection.sendCommand(on ? "kingdom events off" : "kingdom events on");
+                eventsOn = !on;
+                rebuildWidgets();
+            }).bounds(left + listW + 10, top + panelH - 26, 150, 20).build();
+            events.setTooltip(Tooltip.create(Component.literal(on
+                    ? "World events are on: every so often bandits, fallen stars or the restless dead turn up near someone out in the wilds. Join in for coins and loot. Click to turn off."
+                    : "Off: nothing happens to you. Turn on to get optional world events near you out in the wilds (waves of enemies and an elite, for coins and loot).")));
+            addRenderableWidget(events);
+            return;
+        }
         JsonObject q = quest(selected);
         if (q == null || !ClientState.str(q, "status").equals("active")) return;
         int bx = left + listW + 10;
@@ -272,7 +290,7 @@ public class QuestLogScreen extends Screen implements LayoutCheck {
                 ? "§aDaily Chest earned! Right-click it to open."
                 : "§7Finish all three for a §6Daily Chest§7 (" + ClientState.integer(daily, "chestCoins") + " coins and loot).";
         for (FormattedCharSequence line : font.split(Component.literal(chest), w)) {
-            if (y > top + panelH - 14) break;
+            if (y > top + panelH - 40) break;
             g.drawString(font, line, x, y, 0xFFFFFFFF, false);
             y += 10;
         }
