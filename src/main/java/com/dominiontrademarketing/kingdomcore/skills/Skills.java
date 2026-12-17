@@ -73,10 +73,19 @@ public final class Skills {
                 + (kit ? " Your starter weapon is in your bag." : "")).withStyle(ChatFormatting.GOLD);
     }
 
-    /** Players who picked a class before starter kits existed get theirs on their next login. */
+    /** Given once to every player on their first login (Draft): food for the first days. */
+    static final java.util.Map<String, Integer> WELCOME_KIT = java.util.Map.of("minecraft:bread", 32);
+    /** Key in {@link PlayerRecord#starterKits} that marks the welcome kit as given. */
+    static final String WELCOME = "welcome";
+
+    /** First login: the welcome kit. Players who picked a class before starter kits existed get theirs too. */
     public static void onLogin(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         PlayerRecord r = record(player);
+        if (giveWelcomeKit(player, r)) {
+            KingdomData.get(player.server).setDirty();
+            player.sendSystemMessage(Component.literal("Welcome! 32 bread is in your bag for the road.").withStyle(ChatFormatting.GOLD));
+        }
         ClassDefinition def = Definitions.classes().get(r.classId);
         if (def != null && giveStarterKit(player, r, def)) {
             KingdomData.get(player.server).setDirty();
@@ -84,15 +93,24 @@ public final class Skills {
         }
     }
 
+    /** Hands out the welcome kit once per player; a full bag drops the rest at the player's feet. */
+    public static boolean giveWelcomeKit(ServerPlayer player, PlayerRecord r) {
+        if (!r.starterKits.add(WELCOME)) return false;
+        WELCOME_KIT.forEach((id, count) -> give(player, id, count));
+        return true;
+    }
+
+    private static void give(ServerPlayer player, String id, int count) {
+        net.minecraft.resources.ResourceLocation rl = net.minecraft.resources.ResourceLocation.tryParse(id);
+        if (rl == null || !net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(rl)) return;
+        net.minecraft.world.item.ItemStack stack = new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(rl), count);
+        if (!player.getInventory().add(stack)) player.drop(stack, false);
+    }
+
     /** Hands out the class's starter kit once per class; a full bag drops the rest at the player's feet. */
     public static boolean giveStarterKit(ServerPlayer player, PlayerRecord r, ClassDefinition def) {
         if (def.starterKit().isEmpty() || !r.starterKits.add(def.id())) return false;
-        def.starterKit().forEach((id, count) -> {
-            net.minecraft.resources.ResourceLocation rl = net.minecraft.resources.ResourceLocation.tryParse(id);
-            if (rl == null || !net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(rl)) return;
-            net.minecraft.world.item.ItemStack stack = new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(rl), count);
-            if (!player.getInventory().add(stack)) player.drop(stack, false);
-        });
+        def.starterKit().forEach((id, count) -> give(player, id, count));
         return true;
     }
 
