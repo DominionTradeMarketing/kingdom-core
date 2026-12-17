@@ -14,6 +14,9 @@ import sys
 
 from PIL import Image
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import weapons  # noqa: E402  (newer weapon icons: every bow, and the sets in weapons.NEW_ART)
+
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "src", "main", "resources"))
 if os.name == "nt":
     ROOT = "\\\\?\\" + ROOT  # allow long paths on Windows
@@ -217,34 +220,6 @@ def weapon_icon(look, kind, rnd):
         dots(img, [(11, 3), (12, 3)], shade(gem, 1.35))
     jitter(img, rnd)
     outline(img)
-    return img
-
-
-def bow_icon(look, pull, rnd):
-    """pull 0 = at rest, 1 to 3 = drawing."""
-    img = new()
-    wood, grip, trim, string = hexc(look["blade"]), hexc(look["grip"]), hexc(look["trim"]), hexc(look["gem"])
-    limb = [(3, 2), (4, 2), (5, 2), (6, 3), (7, 3), (8, 4), (9, 5), (10, 6), (11, 7), (12, 8), (12, 9), (13, 10), (13, 11), (13, 12)]
-    dots(img, [(x - 1, y + 1) for x, y in limb[3:11]], shade(wood, 0.75))
-    dots(img, limb, wood)
-    dots(img, [(9, 5), (10, 6), (8, 6), (9, 7)], grip)
-    dots(img, [(3, 2), (4, 2), (13, 11), (13, 12)], trim)
-    if look.get("grand"):  # curled tips and a banded grip
-        dots(img, [(2, 1), (3, 1), (14, 12), (14, 13), (7, 3), (12, 8)], trim)
-        dots(img, [(8, 4), (11, 7)], trim)
-        dots(img, [(9, 5), (10, 6)], string)
-    jitter(img, rnd)
-    outline(img)
-    nock = (8 - 2 * pull, 7 + 2 * pull)
-    for (x0, y0) in ((3, 3), (12, 12)):
-        steps = max(abs(nock[0] - x0), abs(nock[1] - y0), 1)
-        dots(img, [(round(x0 + (nock[0] - x0) * i / steps), round(y0 + (nock[1] - y0) * i / steps)) for i in range(steps + 1)], string)
-    if pull:
-        shaft = (150, 110, 70, 255)
-        tip = (14 - pull, 1 + pull)
-        n = tip[0] - nock[0]
-        dots(img, [(nock[0] + i, nock[1] - i) for i in range(n + 1)], shaft)
-        dots(img, [tip, (tip[0] - 1, tip[1]), (tip[0], tip[1] + 1)], (200, 205, 212, 255))
     return img
 
 
@@ -468,7 +443,7 @@ def main():
             icons.append(img)
         item, kind = weapon["id"], weapon["type"]
         if kind == "bow":
-            frames = [bow_icon(look, p, random.Random(item)) for p in range(4)]
+            frames = [weapons.paint_bow(set_id, look, p) for p in range(4)]
             save(frames[0], "item", item + ".png")
             overrides = []
             for i in range(3):
@@ -482,7 +457,7 @@ def main():
             model(item, "minecraft:item/bow", item, overrides)
             icons += frames
         else:
-            img = weapon_icon(look, kind, random.Random(item))
+            img = weapons.paint(set_id, kind, look) if set_id in weapons.NEW_ART else weapon_icon(look, kind, random.Random(item))
             save(img, "item", item + ".png")
             model(item, "minecraft:item/handheld", item)
             icons.append(img)

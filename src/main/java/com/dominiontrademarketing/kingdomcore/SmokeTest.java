@@ -348,6 +348,9 @@ public final class SmokeTest {
         String gear = com.dominiontrademarketing.kingdomcore.gear.GearSelfTest.run(server);
         KingdomCore.LOGGER.info("{}gear: {}", RESULT_PREFIX, gear);
         check(failures, "class weapons and armor", gear.startsWith("OK"));
+        String bows = bowArtSelfTest();
+        KingdomCore.LOGGER.info("{}bow art: {}", RESULT_PREFIX, bows);
+        check(failures, "bow icons face the vanilla way (limbs top left), so they sit right in the hand", bows.startsWith("OK"));
 
         // Play the main loops with fake players, then let the server tick so delayed skill effects run.
         for (GameplaySelfTest.Result r : GameplaySelfTest.run(server)) {
@@ -563,6 +566,45 @@ public final class SmokeTest {
      * Spawns each rare boss the way the timer does (then kills it), and checks loot tables, spawn eggs,
      * models, and that every secret item exists with a texture.
      */
+    /**
+     * Held bows use vanilla's hand transforms, which expect vanilla's layout: limbs along the top and left, string
+     * from top right to bottom left. A mirrored icon sits sideways across the screen, so each 16x16 bow's opaque
+     * pixels must lean to the upper left.
+     */
+    private static String bowArtSelfTest() {
+        List<String> bad = new ArrayList<>();
+        int checked = 0;
+        for (var item : net.minecraft.core.registries.BuiltInRegistries.ITEM) {
+            var key = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item);
+            if (!key.getNamespace().equals(KingdomCore.MODID) || !(item instanceof net.minecraft.world.item.BowItem)) continue;
+            try (var in = KingdomCore.class.getResourceAsStream("/assets/kingdom_core/textures/item/" + key.getPath() + ".png")) {
+                if (in == null) {
+                    bad.add(key.getPath() + " no texture");
+                    continue;
+                }
+                var img = javax.imageio.ImageIO.read(in);
+                if (img.getWidth() != 16) continue; // hand-painted large icons (Hollowhorn) are checked by eye
+                double sx = 0, sy = 0;
+                int n = 0;
+                for (int y = 0; y < 16; y++) {
+                    for (int x = 0; x < 16; x++) {
+                        if ((img.getRGB(x, y) >>> 24) != 0) {
+                            sx += x;
+                            sy += y;
+                            n++;
+                        }
+                    }
+                }
+                checked++;
+                if (n == 0 || sx / n > 7.2 || sy / n > 7.2) bad.add(key.getPath() + String.format(" leans %.1f,%.1f", n == 0 ? 0 : sx / n, n == 0 ? 0 : sy / n));
+            } catch (java.io.IOException e) {
+                bad.add(key.getPath() + " " + e.getMessage());
+            }
+        }
+        if (checked == 0) bad.add("no bows checked");
+        return (bad.isEmpty() ? "OK" : "FAIL " + bad) + " checked=" + checked;
+    }
+
     private static String bossSelfTest(MinecraftServer server) {
         var level = server.overworld();
         List<String> problems = new ArrayList<>();
