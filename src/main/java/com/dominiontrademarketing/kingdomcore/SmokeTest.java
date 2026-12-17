@@ -597,6 +597,25 @@ public final class SmokeTest {
         for (String layer : List.of("gelheart", "moonhide", "veilstep")) {
             if (KingdomCore.class.getResource("/assets/kingdom_core/textures/models/armor/" + layer + "_layer_1.png") == null) problems.add("armor " + layer);
         }
+        // Shades and spirit wolves a boss calls fade on a timer; ones made by /summon or a spawn egg stay put.
+        for (boolean timed : new boolean[] {false, true}) {
+            var shade = com.dominiontrademarketing.kingdomcore.registry.ModBosses.ILVRAE_SHADE.get().create(level);
+            var wolf = com.dominiontrademarketing.kingdomcore.registry.ModBosses.SPIRIT_WOLF.get().create(level);
+            if (shade == null || wolf == null) {
+                problems.add("shade/spirit wolf create");
+                break;
+            }
+            shade.timed = timed;
+            wolf.timed = timed;
+            for (net.minecraft.world.entity.Mob m : List.of(shade, wolf)) {
+                m.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+                level.addFreshEntity(m);
+                m.tickCount = 2000;
+                m.tick();
+                if (m.isAlive() == timed) problems.add(m.getType().getDescriptionId() + (timed ? " never faded" : " faded though summoned"));
+                m.discard();
+            }
+        }
         // Leave the timer as a fresh server would have it.
         var data = com.dominiontrademarketing.kingdomcore.data.KingdomData.get(server);
         // A boss left behind where nobody goes never ticks: its slot is freed once its lifetime is long over.
