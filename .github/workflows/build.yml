@@ -144,6 +144,24 @@ jobs:
             exit 1
           fi
 
+      # Runs the one-command deploy against the live pack branch with a stand-in server in tmux:
+      # fetch + checksum the jar, stop, swap (old kept as .prev), start, re-place town, NPCs; then --auto does nothing.
+      - name: Deploy script check
+        run: |
+          command -v tmux >/dev/null || sudo apt-get install -y -q tmux
+          FAKE="$RUNNER_TEMP/fake-server" && mkdir -p "$FAKE/mods" "$FAKE/logs"
+          cp tools/deploy/fake-start.sh "$FAKE/start.sh" && chmod +x "$FAKE/start.sh"
+          echo old > "$FAKE/mods/kingdom_core-0.1.0.jar"
+          tmux new-session -d -s kingdom "$FAKE/start.sh" && sleep 1
+          SERVER_DIR="$FAKE" timeout 300 bash server/xelabrain/deploy.sh
+          test -f "$FAKE/mods/kingdom_core-0.1.0.jar.prev" || { echo "::error::deploy.sh didn't keep the old jar"; exit 1; }
+          test "$(cat "$FAKE/mods/kingdom_core-0.1.0.jar")" != old || { echo "::error::deploy.sh didn't install the new jar"; exit 1; }
+          grep -q 'town placeat' "$FAKE/logs/latest.log" || { echo "::error::deploy.sh didn't re-place the town"; exit 1; }
+          grep -q 'town npcs' "$FAKE/logs/latest.log" || { echo "::error::deploy.sh didn't place NPCs"; exit 1; }
+          SERVER_DIR="$FAKE" bash server/xelabrain/deploy.sh --auto | tee auto.out
+          test ! -s auto.out || { echo "::error::deploy.sh --auto redeployed an up-to-date server"; exit 1; }
+          tmux kill-session -t kingdom || true
+
       # Runs the real xelabrain backup script on the world the boot check just made,
       # then restores it the way SETUP.md says and checks the world came back whole.
       - name: Backup and restore check

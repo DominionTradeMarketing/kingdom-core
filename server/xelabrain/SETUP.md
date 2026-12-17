@@ -188,5 +188,17 @@ XELA_RELOAD=0    # leave Xela off after the server stops
 
 ## Updating the mod
 
-Run `git -C ~/kingdom-core pull && bash ~/kingdom-core/server/xelabrain/setup.sh` (or repeat step 3), then restart the server.
-Players must update to the same jar.
+Every build of `main` that passes all CI checks (build, boot check, agent play test) is published to the `pack`
+branch by itself. Friends' launchers update from there, and the server does too, with one command (about 2 minutes,
+no build on xelabrain):
+
+    bash ~/kingdom-core/server/xelabrain/deploy.sh          # warn players, restart, re-place town, NPCs
+    bash ~/kingdom-core/server/xelabrain/deploy.sh --check  # is an update waiting?
+
+To deploy by itself, run `bash ~/kingdom-core/server/xelabrain/deploy.sh --install-cron` once. It checks every 2 minutes
+and deploys new builds, warning players in chat 60 seconds before the restart. To deploy only while nobody is online, put
+`AUTO_DEPLOY=` in `~/kingdom-core-server/deploy.conf`. To turn it off, run `--remove-cron`. The log is
+`~/kingdom-core-server/logs/deploy.log`. The old jar is kept as `mods/*.jar.prev`.
+
+Players restart their game after an update to get the new jar. The desktop shortcut and Prism both update by themselves.
+Mod list changes (new mods, new versions) still need `git -C ~/kingdom-core pull && bash ~/kingdom-core/server/xelabrain/setup.sh`.

@@ -2,15 +2,21 @@ name: Publish client pack
 
 # Publishes the auto-updating client pack for the commit the server runs.
 # Friends' Prism Launcher pulls it from the `pack` branch every time they press Play.
-# Run it after every server deploy (setup.sh on xelabrain does this by itself):
-#   gh workflow run publish-pack.yml -R DominionTradeMarketing/kingdom-core -f sha=<deployed commit>
+# It runs by itself when a Build of main passes every check (build, boot check, agent play test), so the pack
+# branch always holds the newest fully tested build. The server follows it too: server/xelabrain/deploy.sh
+# installs the jar from the pack branch (by hand, or every 2 minutes with --install-cron).
+# By hand: gh workflow run publish-pack.yml -R DominionTradeMarketing/kingdom-core -f sha=<commit>
 
 on:
   workflow_dispatch:
     inputs:
       sha:
-        description: "Commit the server runs now"
+        description: "Commit to publish"
         required: true
+  workflow_run:
+    workflows: ["Build"]
+    types: [completed]
+    branches: [main]
 
 permissions:
   contents: write
@@ -22,6 +28,8 @@ concurrency:
 
 jobs:
   publish:
+    # Automatic runs: only a green Build of a push to main.
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -35,7 +43,7 @@ jobs:
 
       - name: Find the server's jar
         run: |
-          SHA=$(git rev-parse --verify "${{ inputs.sha }}^{commit}")
+          SHA=$(git rev-parse --verify "${{ inputs.sha || github.event.workflow_run.head_sha }}^{commit}")
           echo "SHA=$SHA" >> "$GITHUB_ENV"
           RUN_ID=$(gh api "repos/$REPO/actions/runs?head_sha=$SHA&status=success&per_page=50" \
             -q '[.workflow_runs[] | select(.name == "Build")][0].id')
