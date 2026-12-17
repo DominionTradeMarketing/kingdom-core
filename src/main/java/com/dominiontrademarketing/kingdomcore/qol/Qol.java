@@ -5,6 +5,7 @@ import java.util.function.Function;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 
@@ -21,7 +22,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 /**
  * Quality-of-life features picked from other RPG servers (person 2026-12-17): the loot pouch, the item magnet,
- * death graves and daily contracts. Loot beams are client side (client/LootBeams).
+ * death graves, daily contracts, weapon salvage and optional world events. Loot beams are client side (client/LootBeams).
  */
 public final class Qol {
     private Qol() {}
@@ -36,16 +37,21 @@ public final class Qol {
         bus.addListener(EventPriority.HIGH, Graves::onBreak);
         bus.addListener(Contracts::onLivingDeath);
         bus.addListener(EventPriority.LOWEST, Contracts::onBreak);
+        bus.addListener(WorldEvents::onChangeTarget);
+        bus.addListener(WorldEvents::onIncomingDamage);
+        bus.addListener(WorldEvents::onJoin);
         bus.addListener(Qol::onTick);
         bus.addListener(Qol::onStopped);
     }
 
     private static void onTick(ServerTickEvent.Post event) {
         Magnet.tick(event.getServer());
+        WorldEvents.tick(event.getServer());
     }
 
     private static void onStopped(ServerStoppedEvent event) {
         Graves.reset();
+        WorldEvents.reset();
     }
 
     private static void onCommands(RegisterCommandsEvent event) {
@@ -65,8 +71,23 @@ public final class Qol {
                 .then(Commands.literal("grave")
                         .executes(c -> reply(c, p -> Graves.list(p, false)))
                         .then(Commands.literal("compass").executes(c -> reply(c, Graves::compass))))
+                .then(Commands.literal("events")
+                        .executes(c -> reply(c, WorldEvents::status))
+                        .then(Commands.literal("on").executes(c -> reply(c, p -> WorldEvents.setOptIn(p, true))))
+                        .then(Commands.literal("off").executes(c -> reply(c, p -> WorldEvents.setOptIn(p, false)))))
                 .then(Commands.literal("admin").requires(s -> s.hasPermission(2))
-                        .then(Commands.literal("graves").executes(c -> reply(c, p -> Graves.list(p, true))))));
+                        .then(Commands.literal("graves").executes(c -> reply(c, p -> Graves.list(p, true))))
+                        .then(Commands.literal("event")
+                                .then(Commands.literal("start")
+                                        .executes(c -> reply(c, p -> WorldEvents.adminStart(p, null)))
+                                        .then(Commands.argument("kind", StringArgumentType.word())
+                                                .suggests((c, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
+                                                        com.dominiontrademarketing.kingdomcore.data.Definitions.worldEvents().events().stream()
+                                                                .map(k -> k.id()), b))
+                                                .executes(c -> reply(c, p -> WorldEvents.adminStart(p, StringArgumentType.getString(c, "kind"))))))
+                                .then(Commands.literal("stop").executes(c -> reply(c, p -> WorldEvents.adminStop())))
+                                .then(Commands.literal("next").executes(c -> reply(c, p -> WorldEvents.adminNext())))
+                                .then(Commands.literal("status").executes(c -> reply(c, p -> WorldEvents.adminStatus()))))));
     }
 
     private static int reply(CommandContext<CommandSourceStack> c, Function<ServerPlayer, Component> action) throws CommandSyntaxException {

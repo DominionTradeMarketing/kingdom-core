@@ -460,6 +460,9 @@ public final class ClientSync {
         if (grave != null && System.currentTimeMillis() - grave.createdAt < 30 * 60_000L) {
             return goalJson("Get your things back from your grave", grave.pos, player);
         }
+        // A world event nearby, for players who turned them on
+        var event = com.dominiontrademarketing.kingdomcore.qol.WorldEvents.goal(player);
+        if (event != null) return goalJson(event.text(), event.pos(), player);
         Waypoints.Waypoint waypoint = Waypoints.get(player);
         if (waypoint != null) return goalJson(waypoint.label(), waypoint.pos(), player);
         // New players: the "Getting started" path, one step at a time with a reward each (quest/StarterPath).

@@ -102,6 +102,7 @@ public final class GameplaySelfTest {
         out.add(part("loot pouch: pick-up, put in, take out, quests count it", () -> com.dominiontrademarketing.kingdomcore.qol.Pouch.selfTest(hero)));
         out.add(part("item magnet pulls nearby loot", () -> com.dominiontrademarketing.kingdomcore.qol.Magnet.selfTest(hero)));
         out.add(part("daily contracts: progress, coins once, Daily Chest, reset next day", () -> com.dominiontrademarketing.kingdomcore.qol.Contracts.selfTest(hero)));
+        out.add(part("optional world events: opt-in only, waves, elite, rewards, fade", () -> com.dominiontrademarketing.kingdomcore.qol.WorldEvents.selfTest(level, hero, friend, center)));
         out.add(part("companions", () -> companions(level, hero, center)));
         out.add(part("mounts: whistle, Stablemaster, buy, coats, knock out", () -> com.dominiontrademarketing.kingdomcore.mount.MountSelfTest.run(level, hero, center)));
         out.add(part("bestiary", () -> bestiary(hero)));
