@@ -969,17 +969,23 @@ public final class PlaytestClient {
                 note("no bandit camp to play the loop at");
                 return;
             }
+            // the camp's chunks finish loading on the server first, then start it fresh
+            waitFor(x, "the camp to load", () -> Minecraft.getInstance().level.hasChunk(c[0] >> 4, c[2] >> 4), 600);
+            waitTicks(x, 40);
             cmd(x, "kingdom admin wild reset");
             waitTicks(x, 60);
             var pos = new net.minecraft.core.BlockPos(c[0], c[1], c[2]);
             if (c[3] >= 1) {
+                // the server's own count: guards alive near the cache (the client may not see every one yet)
+                cmd(x, "kingdom admin wild info");
+                waitFor(x, "the cache info", () -> chatAll().contains("guards alive"), 100);
                 check(x, () -> {
-                    int guards = 0;
-                    for (Entity e : Minecraft.getInstance().level.entitiesForRendering()) {
-                        if (e instanceof net.minecraft.world.entity.Mob && e.distanceToSqr(c[0], c[1], c[2]) < 40 * 40
-                                && e.getType().getCategory() == MobCategory.MONSTER) guards++;
-                    }
-                    return guards >= 3 ? null : "only " + guards + " guards came out at the camp";
+                    String chat = chatAll();
+                    int at = chat.indexOf("guards alive ");
+                    if (at < 0) return "no cache info (chat: " + chat + ")";
+                    String[] w = chat.substring(at + 13).split("[^0-9]", 2);
+                    int guards = w[0].isEmpty() ? -1 : Integer.parseInt(w[0]);
+                    return guards >= 3 ? null : "only " + guards + " guards at the camp (" + chat + ")";
                 });
                 shot(x, "wild-guards");
             } else {

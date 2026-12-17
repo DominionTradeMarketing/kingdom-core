@@ -139,6 +139,16 @@ public final class WildSelfTest {
             if (spawned.stream().anyMatch(m -> !m.getTags().contains(WildSites.GUARD_TAG) || !m.isPersistenceRequired())) bad.add("a guard isn't tagged or would despawn");
             if (spawned.stream().noneMatch(m -> m.hasCustomName())) bad.add("no named elite among the guards");
             if (WildSites.guardsAlive(level, camp) != n) bad.add("guards alive " + WildSites.guardsAlive(level, camp) + " of " + n);
+            // guards are one band: no picking each other as targets, no hurting each other
+            if (spawned.size() >= 2) {
+                Mob a = spawned.get(0), b = spawned.get(1);
+                a.setTarget(b);
+                if (a.getTarget() == b) bad.add("a guard turned on another guard");
+                float hp = b.getHealth();
+                b.hurt(level.damageSources().mobAttack(a), 4f);
+                if (b.getHealth() < hp) bad.add("a guard could hurt another guard");
+                a.setTarget(null);
+            }
             WildSites.open(hero, cp);
             if (camp.hasLooted(hero.getUUID())) bad.add("opened the cache with guards alive");
 

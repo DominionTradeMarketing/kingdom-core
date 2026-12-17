@@ -63,6 +63,8 @@ import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 
 /**
  * Wild sites (Draft, person 2026-12-17: "more naturally generated buildings"): ruins, camps, towers and shrines that
@@ -202,6 +204,20 @@ public final class WildSites {
         }
         if (changed) be.setChanged();
         return alive;
+    }
+
+    static boolean isGuard(@Nullable Entity e) {
+        return e != null && e.getTags().contains(GUARD_TAG);
+    }
+
+    /** A site's guards are one band: they never pick each other as a target (a Duskblade hunts archers elsewhere). */
+    static void onChangeTarget(LivingChangeTargetEvent event) {
+        if (isGuard(event.getEntity()) && isGuard(event.getNewAboutToBeSetTarget())) event.setCanceled(true);
+    }
+
+    /** ...and stray arrows or swings between guards do nothing. */
+    static void onIncomingDamage(LivingIncomingDamageEvent event) {
+        if (isGuard(event.getEntity()) && isGuard(event.getSource().getEntity())) event.setCanceled(true);
     }
 
     static void maybeSpawnGuards(ServerLevel level, WildCacheBlockEntity be, Site site) {

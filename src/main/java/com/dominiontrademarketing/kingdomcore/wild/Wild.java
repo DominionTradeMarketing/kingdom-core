@@ -23,6 +23,8 @@ public final class Wild {
     public static void register(IEventBus bus) {
         bus.addListener(Wild::onCommands);
         bus.addListener(Wild::onTick);
+        bus.addListener(WildSites::onChangeTarget);
+        bus.addListener(WildSites::onIncomingDamage);
     }
 
     private static void onTick(ServerTickEvent.Post event) {
