@@ -65,6 +65,7 @@ public final class Definitions {
     private static com.dominiontrademarketing.kingdomcore.rules.SalvageSettings salvage = com.dominiontrademarketing.kingdomcore.rules.SalvageSettings.DEFAULTS;
     private static com.dominiontrademarketing.kingdomcore.rules.WorldEventSettings worldEvents = com.dominiontrademarketing.kingdomcore.rules.WorldEventSettings.DEFAULTS;
     private static com.dominiontrademarketing.kingdomcore.rules.TitleSettings titles = com.dominiontrademarketing.kingdomcore.rules.TitleSettings.DEFAULTS;
+    private static com.dominiontrademarketing.kingdomcore.rules.WildSettings wild = com.dominiontrademarketing.kingdomcore.rules.WildSettings.DEFAULTS;
     private static com.dominiontrademarketing.kingdomcore.rules.CombatSettings combat = com.dominiontrademarketing.kingdomcore.rules.CombatSettings.DEFAULTS;
     private static com.dominiontrademarketing.kingdomcore.rules.LevelSettings levels = com.dominiontrademarketing.kingdomcore.rules.LevelSettings.DEFAULTS;
     private static Map<String, Chronicle> chronicles = Map.of();
@@ -119,6 +120,8 @@ public final class Definitions {
     public static com.dominiontrademarketing.kingdomcore.rules.WorldEventSettings worldEvents() { return worldEvents; }
     /** Titles and collections, from kingdom_settings/titles.json. */
     public static com.dominiontrademarketing.kingdomcore.rules.TitleSettings titles() { return titles; }
+    /** Wild sites, their guards and loot, and the journal's pages, from kingdom_settings/wild.json. */
+    public static com.dominiontrademarketing.kingdomcore.rules.WildSettings wild() { return wild; }
     /** Dodge, stagger, heavy attacks, skill combos and damage numbers, from kingdom_settings/combat.json. */
     public static com.dominiontrademarketing.kingdomcore.rules.CombatSettings combat() { return combat; }
 
@@ -155,6 +158,7 @@ public final class Definitions {
             case "salvage" -> com.dominiontrademarketing.kingdomcore.rules.SalvageSettings.fromJson(id, json);
             case "world_events" -> com.dominiontrademarketing.kingdomcore.rules.WorldEventSettings.fromJson(id, json);
             case "titles" -> com.dominiontrademarketing.kingdomcore.rules.TitleSettings.fromJson(id, json);
+            case "wild" -> com.dominiontrademarketing.kingdomcore.rules.WildSettings.fromJson(id, json);
             case "combat" -> com.dominiontrademarketing.kingdomcore.rules.CombatSettings.fromJson(id, json);
             case "levels" -> com.dominiontrademarketing.kingdomcore.rules.LevelSettings.fromJson(id, json);
             default -> null;
@@ -174,6 +178,7 @@ public final class Definitions {
             salvage = m.get("salvage") instanceof com.dominiontrademarketing.kingdomcore.rules.SalvageSettings sv ? sv : com.dominiontrademarketing.kingdomcore.rules.SalvageSettings.DEFAULTS;
             worldEvents = m.get("world_events") instanceof com.dominiontrademarketing.kingdomcore.rules.WorldEventSettings we ? we : com.dominiontrademarketing.kingdomcore.rules.WorldEventSettings.DEFAULTS;
             titles = m.get("titles") instanceof com.dominiontrademarketing.kingdomcore.rules.TitleSettings ti ? ti : com.dominiontrademarketing.kingdomcore.rules.TitleSettings.DEFAULTS;
+            wild = m.get("wild") instanceof com.dominiontrademarketing.kingdomcore.rules.WildSettings wi ? wi : com.dominiontrademarketing.kingdomcore.rules.WildSettings.DEFAULTS;
             combat = m.get("combat") instanceof com.dominiontrademarketing.kingdomcore.rules.CombatSettings cb ? cb : com.dominiontrademarketing.kingdomcore.rules.CombatSettings.DEFAULTS;
             levels = m.get("levels") instanceof com.dominiontrademarketing.kingdomcore.rules.LevelSettings lv ? lv : com.dominiontrademarketing.kingdomcore.rules.LevelSettings.DEFAULTS;
         }));

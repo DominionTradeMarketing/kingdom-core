@@ -1,0 +1,54 @@
+{
+  "structures": [
+    {
+      "structure": "kingdom_core:wild_ruined_watchtower",
+      "weight": 3
+    },
+    {
+      "structure": "kingdom_core:wild_bandit_camp",
+      "weight": 3
+    },
+    {
+      "structure": "kingdom_core:wild_wayside_shrine",
+      "weight": 2
+    },
+    {
+      "structure": "kingdom_core:wild_travelers_camp",
+      "weight": 2
+    },
+    {
+      "structure": "kingdom_core:wild_fallen_keep",
+      "weight": 2
+    },
+    {
+      "structure": "kingdom_core:wild_barrow",
+      "weight": 2
+    },
+    {
+      "structure": "kingdom_core:wild_desert_ruin",
+      "weight": 3
+    },
+    {
+      "structure": "kingdom_core:wild_frozen_outpost",
+      "weight": 3
+    },
+    {
+      "structure": "kingdom_core:wild_bog_hovel",
+      "weight": 3
+    },
+    {
+      "structure": "kingdom_core:wild_hunters_lodge",
+      "weight": 2
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 16,
+    "separation": 5,
+    "salt": 1217121,
+    "exclusion_zone": {
+      "other_set": "minecraft:villages",
+      "chunk_count": 5
+    }
+  }
+}

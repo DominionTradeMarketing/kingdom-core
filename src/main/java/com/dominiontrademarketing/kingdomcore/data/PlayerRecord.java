@@ -71,6 +71,10 @@ public final class PlayerRecord {
     public String title = "";
     /** World events won and Daily Chests earned, for titles. */
     public int eventsWon = 0;
+    /** Wild sites found and looted, and the journal pages found (ids in kingdom_settings/wild.json). */
+    public int sitesFound = 0;
+    public int sitesLooted = 0;
+    public final Set<String> lore = new LinkedHashSet<>();
     public int chestsEarned = 0;
     /** Daily contracts (qol/Contracts): the day the progress below is for, progress per contract, which were paid, and the chest. */
     public long contractDay = -1;
@@ -172,6 +176,9 @@ public final class PlayerRecord {
         t.put("titles", strings(titles));
         t.putString("title", title);
         t.putInt("eventsWon", eventsWon);
+        t.putInt("sitesFound", sitesFound);
+        t.putInt("sitesLooted", sitesLooted);
+        t.put("lore", strings(lore));
         t.putInt("chestsEarned", chestsEarned);
         t.putLong("contractDay", contractDay);
         t.putIntArray("contractProgress", contractProgress);
@@ -232,6 +239,9 @@ public final class PlayerRecord {
         readStrings(t.getList("titles", Tag.TAG_STRING), r.titles);
         r.title = t.getString("title");
         r.eventsWon = t.getInt("eventsWon");
+        r.sitesFound = t.getInt("sitesFound");
+        r.sitesLooted = t.getInt("sitesLooted");
+        readStrings(t.getList("lore", Tag.TAG_STRING), r.lore);
         r.chestsEarned = t.getInt("chestsEarned");
         r.contractDay = t.contains("contractDay") ? t.getLong("contractDay") : -1;
         r.contractProgress = t.getIntArray("contractProgress");
