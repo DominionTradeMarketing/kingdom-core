@@ -445,6 +445,7 @@ public final class GameplaySelfTest {
             }
             ClientSync.sync(hero, true);
             snapshot("questlog", "bounties held");
+            QuestManager.openBoard(hero);
             if (held != Math.min(QuestManager.MAX_BOUNTIES, held)) bad.add("held " + held + " bounties");
             if (held > QuestManager.MAX_BOUNTIES) bad.add("bounty limit not kept: " + held);
         } finally {

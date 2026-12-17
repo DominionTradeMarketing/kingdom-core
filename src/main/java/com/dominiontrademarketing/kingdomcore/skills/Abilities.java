@@ -88,6 +88,33 @@ public final class Abilities {
 
     // ------------------------------------------------------------ aim
 
+    private static final java.util.Map<UUID, Integer> MOVE_INPUT = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** The movement keys the client held when it pressed a skill key (bits from KingdomActionPayload). */
+    public static void setMoveInput(Player player, int input) {
+        MOVE_INPUT.put(player.getUUID(), input);
+    }
+
+    /**
+     * The flat direction the player was steering when they pressed the skill key, in world space
+     * (W forward, S back, A left, D right, diagonals allowed), or {@code fallback} when no movement key was held.
+     */
+    public static Vec3 moveDirection(Player player, Vec3 fallback) {
+        int in = MOVE_INPUT.getOrDefault(player.getUUID(), 0);
+        return moveDirection(player.getYRot(), in, fallback);
+    }
+
+    /** Pure maths for {@link #moveDirection(Player, Vec3)}, same formula as vanilla's input vector. */
+    public static Vec3 moveDirection(float yRot, int in, Vec3 fallback) {
+        double forward = ((in & 1) != 0 ? 1 : 0) - ((in & 2) != 0 ? 1 : 0);
+        double strafe = ((in & 4) != 0 ? 1 : 0) - ((in & 8) != 0 ? 1 : 0);
+        if (forward == 0 && strafe == 0) return fallback;
+        double rad = Math.toRadians(yRot);
+        double sin = Math.sin(rad), cos = Math.cos(rad);
+        Vec3 dir = new Vec3(strafe * cos - forward * sin, 0, forward * cos + strafe * sin);
+        return dir.normalize();
+    }
+
     public static Vec3 flatLook(Player player) {
         Vec3 look = player.getLookAngle();
         Vec3 flat = new Vec3(look.x, 0, look.z);

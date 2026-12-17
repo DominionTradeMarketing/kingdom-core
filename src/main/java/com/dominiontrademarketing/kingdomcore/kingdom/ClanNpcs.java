@@ -517,22 +517,20 @@ public final class ClanNpcs {
         boolean grounds = clan.has("training_grounds");
         boolean trainer = hasWorking(clan, "trainer");
         ClientSync.Dialog d = new ClientSync.Dialog("Companion Training", "minecraft:iron_sword");
-        d.line("Trained companions have more health and a stronger ability. At level " + t.empoweredLevel() + " the ability grows.");
-        d.line("§7" + (grounds ? "Training Grounds: " + (int) t.groundsSpeed() + "x faster." : "Build Training Grounds to train faster.")
-                + (trainer ? " Trainer: 2x faster." : ""));
+        d.subtitle("More health and a stronger ability. Level " + t.empoweredLevel() + " empowers it");
+        d.chip(grounds ? "Grounds: " + (int) t.groundsSpeed() + "x faster" : "No Training Grounds", grounds ? "good" : "warn");
+        if (trainer) d.chip("Trainer: 2x faster", "good");
         if (!r.training.isEmpty()) {
-            d.line("§eTraining " + companionName(r.training) + ": " + Math.max(1, (r.trainingDoneAt - System.currentTimeMillis()) / 60_000) + " min left.");
+            d.chip("Training " + companionName(r.training) + ": " + Math.max(1, (r.trainingDoneAt - System.currentTimeMillis()) / 60_000) + " min", "info");
         }
-        if (r.companions.isEmpty()) d.line("You have no companions yet. The Tavern Keeper's quests unlock them.");
-        int buttons = 0;
+        if (r.companions.isEmpty()) d.line("No companions yet. The Tavern Keeper's quests unlock them.");
+        else d.section("Companions");
         for (String id : r.companions) {
             int level = r.companionLevel(id);
-            d.line(companionName(id) + ": level " + level + (level >= t.maxLevel() ? " (max)" : ""));
-            if (level < t.maxLevel() && r.training.isEmpty() && buttons < 5) {
-                d.button("Train " + companionName(id) + " to " + (level + 1) + " (" + t.coins(level) + " coins, " + t.minutes(level, grounds, trainer) + " min)",
-                        "kingdom clan train " + id, "");
-                buttons++;
-            }
+            if (level >= t.maxLevel()) d.locked("minecraft:lead", companionName(id) + " (level " + level + ")", "Max level");
+            else if (!r.training.isEmpty()) d.locked("minecraft:lead", companionName(id) + " (level " + level + ")", "One companion trains at a time");
+            else d.action("minecraft:lead", "Train " + companionName(id) + " to level " + (level + 1),
+                    t.coins(level) + " coins, " + t.minutes(level, grounds, trainer) + " min", "kingdom clan train " + id);
         }
         d.close("Close");
         ClientSync.openDialog(player, d);
@@ -562,12 +560,14 @@ public final class ClanNpcs {
         ClanNpcSettings.Role role = settings().roles().get(roleId);
         if (role == null) return;
         ClientSync.Dialog d = new ClientSync.Dialog(role.name(), role.hand());
+        d.subtitle(roleId.equals(STEWARD) ? "Runs the " + clan.name + " kingdom" : "Works for the " + clan.name + " clan");
         // painted portrait (art kingdoms/concept/46)
         d.portrait("kingdom_core:textures/gui/kingdom/portrait/" + roleId + ".png");
         boolean king = Kingdoms.isKing(clan, player);
         if (!roleId.equals(STEWARD) && clan.unpaid) {
-            d.line("§cWe haven't been paid. Nobody works until the clan bank can pay " + wages(clan) + " coins.");
-            d.line("Deposit coins with §e/kingdom clan bank deposit <amount>§r.");
+            d.chip("Unpaid: not working", "bad");
+            d.greet("We haven't been paid. Nobody works until the clan bank can pay " + wages(clan) + " coins.");
+            d.action("minecraft:gold_ingot", "Deposit coins", "Type an amount in chat", "kingdom clan bank deposit ");
             d.close("Close");
             ClientSync.openDialog(player, d);
             return;
@@ -577,11 +577,13 @@ public final class ClanNpcs {
             case "guard" -> {
                 int home = 0, away = 0;
                 for (Clan.Hire h : clan.hires) if (h.role.equals("guard")) { if (h.away()) away++; else home++; }
-                d.line("Guards at home: " + home + ", away: " + away + ". Guards at home fight raiders.");
+                d.greet("Guards at home fight raiders. Send us out and we bring back loot.");
+                d.chip("Home: " + home, home > 0 ? "good" : "warn");
+                if (away > 0) d.chip("Away: " + away, "info");
                 for (Clan.Hire h : clan.hires) {
                     if (!h.role.equals("guard") || !h.away()) continue;
                     ClanNpcSettings.Expedition e = settings().expedition(h.trip);
-                    d.line("§7Away at the " + (e == null ? h.trip : e.name()) + ", back in " + Math.max(1, (h.awayUntil - System.currentTimeMillis()) / 60_000) + " min.");
+                    d.line("Away at the " + (e == null ? h.trip : e.name()) + ", back in " + Math.max(1, (h.awayUntil - System.currentTimeMillis()) / 60_000) + " min.");
                 }
                 // the painted expedition map (art kingdoms/concept/51): your kingdom in the middle, a flag on each boss's lands
                 d.picture("kingdom_core:textures/gui/kingdom/expedition_map.png", 512, 288);
@@ -592,34 +594,38 @@ public final class ClanNpcs {
                     d.pin(e.mapX(), e.mapY(), e.name(), (open ? hours(e.hours()) + " away.\nBrings back: " + lootText(e)
                             : "Beat the " + Kingdoms.bossName(e.boss()) + " to open this expedition."), open);
                 }
+                d.section("Expeditions");
                 int buttons = 0;
                 for (ClanNpcSettings.Expedition e : settings().expeditions()) {
-                    if (!Kingdoms.bossBeaten(player.server, clan, e.boss())) continue;
-                    if (buttons++ >= 5) break;
-                    d.button("Expedition: " + e.name() + " (" + hours(e.hours()) + ")", "kingdom clan expedition " + e.boss(), lootText(e));
+                    if (buttons++ >= 6) break;
+                    if (!Kingdoms.bossBeaten(player.server, clan, e.boss())) {
+                        d.locked("minecraft:map", e.name(), "Beat the " + Kingdoms.bossName(e.boss()) + " first");
+                        continue;
+                    }
+                    d.action("minecraft:filled_map", e.name() + " (" + hours(e.hours()) + ")", lootText(e), "kingdom clan expedition " + e.boss());
                 }
-                if (buttons == 0) d.line("Beat a boss and I can lead expeditions to its lands for loot.");
             }
             case "blacksmith" -> {
-                d.line("Bring me your gear. I'll mend whatever is in your hand, free for the clan.");
-                d.button("Repair what I'm holding", "kingdom clan npc repair", "");
+                d.greet("Bring me your gear. Free for the clan.");
+                d.action(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(player.getMainHandItem().getItem()).toString(),
+                        "Repair what I'm holding", "Free", "kingdom clan npc repair");
             }
             case "merchant" -> {
-                d.line("I buy spare mob loot. The coins go straight into the clan bank.");
-                d.button("Sell my loot", "kingdom clan npc sell", "Sells every item I buy from your inventory.");
+                d.greet("I buy spare mob loot. Coins go to the clan bank.");
+                d.action("minecraft:emerald", "Sell my loot", "Sells every mob drop I buy from your bag", "kingdom clan npc sell");
             }
             case "priest" -> {
-                d.line("Facing a boss? Let me bless you: more health and less damage for " + settings().blessingMinutes() + " minutes.");
-                d.button("Bless me", "kingdom clan npc bless", "");
+                d.greet("Facing a boss? Let me bless you.");
+                d.action("minecraft:golden_apple", "Bless me", "More health, less damage for " + settings().blessingMinutes() + " min", "kingdom clan npc bless");
             }
             case "waykeeper" -> {
-                d.line("I can send you to town, or to the gate of any boss you've beaten.");
-                d.button("Travel to town", "kingdom clan npc travel town", "");
+                d.greet("Where to?");
+                d.action("minecraft:bell", "Travel to town", "", "kingdom clan npc travel town");
                 PlayerRecord r = KingdomData.get(player.server).player(player.getUUID());
                 int buttons = 1;
                 for (String boss : KingdomData.get(player.server).gates().keySet()) {
                     if (!r.bossClears.contains(boss) || buttons++ >= 6) continue;
-                    d.button("Travel to the " + Kingdoms.bossName(boss) + " gate", "kingdom clan npc travel " + boss, "");
+                    d.action("minecraft:ender_pearl", "Travel to the " + Kingdoms.bossName(boss) + " gate", "A boss you've beaten", "kingdom clan npc travel " + boss);
                 }
             }
             case "trainer" -> {
@@ -627,15 +633,18 @@ public final class ClanNpcs {
                 return;
             }
             default -> {
-                d.line(role.job());
+                d.greet(role.job());
                 if (!role.boosts().isEmpty()) {
                     Clan.PlacedModule m = clan.firstOf(role.boosts());
-                    if (m != null) d.line("§7" + Production.describe(clan, m) + " (with me).");
+                    if (m != null) d.chip(Production.describe(clan, m) + " (with me)", "good");
                 }
-                if (roleId.equals("alchemist")) d.line("§7Use the Apothecary as usual: every brew makes one more.");
+                if (roleId.equals("alchemist")) d.chip("Every brew makes one more", "good");
             }
         }
-        if (king && !roleId.equals(STEWARD)) d.button("Let the " + role.name() + " go", "kingdom clan npc fire " + roleId, "No refund.");
+        if (king && !roleId.equals(STEWARD)) {
+            d.section("King only");
+            d.action("minecraft:barrier", "Let the " + role.name() + " go", "No refund", "kingdom clan npc fire " + roleId);
+        }
         d.close("Goodbye");
         ClientSync.openDialog(player, d);
     }
@@ -653,9 +662,11 @@ public final class ClanNpcs {
 
     private static void steward(ClientSync.Dialog d, Clan clan, boolean king) {
         int slots = Definitions.kingdom().npcSlots(clan.tier);
-        d.line("Clan bank: §e" + clan.bank + "§r coins. Wages: §e" + wages(clan) + "§r a week, paid on Mondays (free in weeks nobody plays).");
-        if (clan.unpaid) d.line("§cWages are unpaid: the NPCs stopped working. They go back to work once the bank can pay.");
-        d.line("NPC slots: " + slotsUsed(clan) + " of " + slots + ".");
+        d.greet("Welcome home. What do you need?");
+        d.chip("Bank: " + clan.bank + " coins", clan.unpaid ? "bad" : "good");
+        d.chip("Wages: " + wages(clan) + "/week", "info");
+        d.chip("NPCs: " + slotsUsed(clan) + "/" + slots, "info");
+        if (clan.unpaid) d.chip("Wages unpaid: NPCs stopped", "bad");
         Map<String, Integer> staff = new LinkedHashMap<>();
         for (Clan.Hire h : clan.hires) staff.merge(h.role, 1, Integer::sum);
         if (!staff.isEmpty()) {
@@ -668,24 +679,27 @@ public final class ClanNpcs {
             }
             d.line(sb.toString());
         }
+        d.section("Kingdom");
+        d.action("minecraft:book", "Open the Kingdom Book", "Build, upgrade and manage (I key)", "kingdom clan book");
+        d.action("minecraft:writable_book", "Kingdom chronicles", "Story chains for each theme", "kingdom clan chronicle");
+        d.action("minecraft:gold_ingot", "Deposit coins", "Type an amount in chat. Pays wages", "kingdom clan bank deposit ");
+        d.action("minecraft:player_head", "All NPCs and what they do", "", "kingdom clan npc");
         if (king) {
+            d.section("Hire (King only)");
             int buttons = 0;
             List<String> more = new ArrayList<>();
             for (ClanNpcSettings.Role r : settings().roles().values()) {
                 if (hireProblem(clan, r.id()) != null) continue;
-                if (buttons < 5) {
-                    d.button("Hire a " + r.name() + " (" + r.hire() + ", " + r.wage() + "/week)", "kingdom clan npc hire " + r.id(), r.job());
+                if (buttons < 6) {
+                    d.action(r.hand(), "Hire a " + r.name(), r.hire() + " coins, then " + r.wage() + "/week. " + r.job(), "kingdom clan npc hire " + r.id());
                     buttons++;
                 } else {
                     more.add(r.name());
                 }
             }
-            if (buttons == 0) d.line("§7Nobody to hire right now. Build more (Farm, Forge, Chapel...) or raise the tier for more slots.");
-            if (!more.isEmpty()) d.line("§7Also for hire: " + String.join(", ", more) + ".");
+            if (buttons == 0) d.locked("minecraft:player_head", "Hire an NPC", "Build more (Farm, Forge, Chapel) or tier up for slots");
+            if (!more.isEmpty()) d.line("Also for hire: " + String.join(", ", more) + ".");
         }
-        d.button("Kingdom chronicles", "kingdom clan chronicle", "Story chains for each theme you've unlocked.");
-        d.button("All NPCs and what they do", "kingdom clan npc", "");
-        d.button("Open the Blueprint book", "kingdom clan book", "");
     }
 
     // ------------------------------------------------------------ entities

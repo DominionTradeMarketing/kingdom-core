@@ -85,10 +85,11 @@ public final class Chronicles {
             boolean finished = c.current(clan.chronicles.getOrDefault(theme, 0)) == null;
             ClientSync.Dialog d = new ClientSync.Dialog(c.name(), "minecraft:writable_book");
             scene(d, theme);
-            d.line("§6" + step.name() + (finished ? " §a(the chronicle is complete!)" : ""));
-            d.line("§7§o" + step.text());
-            d.line("Reward: +" + step.coins() + " clan coins" + (step.stock().isEmpty() ? "" : " and " + Kingdoms.describe(step.stock()) + " for the stock") + ".");
-            d.button("Back to the chronicles", "kingdom clan chronicle", "");
+            d.subtitle(step.name() + (finished ? ": the chronicle is complete!" : ""));
+            d.greet(step.text());
+            d.chip("+" + step.coins() + " clan coins", "good");
+            if (!step.stock().isEmpty()) d.chip(Kingdoms.describe(step.stock()) + " to the stock", "good");
+            d.action("minecraft:writable_book", "Back to the chronicles", "", "kingdom clan chronicle");
             d.close("Close");
             ClientSync.openDialog(player, d);
         }
@@ -113,7 +114,7 @@ public final class Chronicles {
             return;
         }
         ClientSync.Dialog d = new ClientSync.Dialog("Kingdom Chronicles", "minecraft:writable_book");
-        d.line("Each theme you unlock has a story for your kingdom. Finish its steps for clan coins and theme components.");
+        d.subtitle("A story for each theme. Pays clan coins and components");
         // the scene of the first story still being told (or the first theme's, when all are done)
         String shown = clan.themes.isEmpty() ? "" : clan.themes.iterator().next();
         for (String theme : clan.themes) {
@@ -130,20 +131,21 @@ public final class Chronicles {
             if (c == null) continue;
             int done = clan.chronicles.getOrDefault(theme, 0);
             Chronicle.Step step = c.current(done);
+            d.section(c.name() + " (" + themeName(theme) + ")");
             if (step == null) {
-                d.line("§6" + c.name() + "§r §a(complete)");
+                d.locked("minecraft:nether_star", "Complete", "Every step done");
                 continue;
             }
-            d.line("§6" + c.name() + "§r §7(" + themeName(theme) + ", step " + (done + 1) + "/" + c.steps().size() + ")");
-            if (done == 0 && !c.intro().isEmpty() && clan.themes.size() <= 2) d.line("§7§o" + c.intro());
             boolean ready = met(clan, c, step);
-            d.line((ready ? "§a" : "§f") + step.name() + ": §r" + step.text() + " §7(" + progress(clan, c, step) + ")");
+            String label = "Step " + (done + 1) + "/" + c.steps().size() + ": " + step.name();
             if (ready && buttons < 5) {
-                d.button("Complete \"" + step.name() + "\" (+" + step.coins() + " coins)", "kingdom clan chronicle " + theme, "");
+                d.action("minecraft:emerald", label, "Ready! Claim +" + step.coins() + " coins", "kingdom clan chronicle " + theme);
                 buttons++;
+            } else {
+                d.locked("minecraft:compass", label, step.text() + " (" + progress(clan, c, step) + ")");
             }
         }
-        if (clan.themes.isEmpty()) d.line("Unlock a theme in the Blueprint book to start one.");
+        if (clan.themes.isEmpty()) d.line("Unlock a theme in the Kingdom Book to start one.");
         d.close("Close");
         ClientSync.openDialog(player, d);
     }

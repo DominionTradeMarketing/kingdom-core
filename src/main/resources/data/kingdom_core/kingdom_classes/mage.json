@@ -3,6 +3,7 @@
   "role": "Area damage",
   "icon": "minecraft:blaze_rod",
   "order": 5,
+  "starter_kit": {"kingdom_core:hedge_wand": 1},
   "skills": [
     {
       "id": "fireball",

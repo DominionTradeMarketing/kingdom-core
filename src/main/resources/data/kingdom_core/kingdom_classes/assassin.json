@@ -3,6 +3,7 @@
   "role": "Burst, mobility",
   "icon": "minecraft:shears",
   "order": 2,
+  "starter_kit": {"kingdom_core:alley_knife": 1},
   "skills": [
     {
       "id": "backstab",

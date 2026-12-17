@@ -51,8 +51,9 @@ final class ArcherSkills {
     }
 
     private static boolean roll(ServerPlayer p) {
-        Vec3 back = Abilities.flatLook(p).scale(-1.3);
-        p.setDeltaMovement(back.x, 0.3, back.z);
+        // Rolls the way the player is steering (W A S D, diagonals too); with no key held, rolls backward.
+        Vec3 dir = Abilities.moveDirection(p, Abilities.flatLook(p).scale(-1)).scale(1.3);
+        p.setDeltaMovement(dir.x, 0.3, dir.z);
         p.hurtMarked = true;
         p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 15, 4, false, false));
         if (Abilities.hasPassive(p, "archer", "wind_step")) p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 60, 1));

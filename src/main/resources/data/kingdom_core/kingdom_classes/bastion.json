@@ -3,6 +3,7 @@
   "role": "Tank, support",
   "icon": "minecraft:shield",
   "order": 4,
+  "starter_kit": {"kingdom_core:gatekeeper_hammer": 1, "minecraft:shield": 1},
   "skills": [
     {
       "id": "taunt",

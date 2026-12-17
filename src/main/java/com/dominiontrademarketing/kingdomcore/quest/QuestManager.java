@@ -64,72 +64,169 @@ public final class QuestManager {
         KingdomData data = KingdomData.get(player.server);
         PlayerRecord record = data.player(player.getUUID());
         boolean board = role == NpcManager.Role.QUEST_BOARD;
-        ClientSync.Dialog d = new ClientSync.Dialog(role.title(), board ? "minecraft:writable_book" : "minecraft:honey_bottle");
         if (board) {
-            d.line("\"Monsters near town, supplies for the smiths. Pick a job, get paid. Jobs come back after a while.\"");
-            d.line("§7You can hold " + MAX_BOUNTIES + " bounties at once. Press §eJ§7 for your quest log.");
-            d.line("");
+            openBoard(player);
+            return;
         }
-        boolean saidSomething = board;
+        ClientSync.Dialog d = new ClientSync.Dialog(role.title(), role == NpcManager.Role.TAVERN ? "minecraft:honey_bottle" : role.icon());
+        d.subtitle(role == NpcManager.Role.TAVERN ? "Story quests and companions" : role.job());
+        d.greet(com.dominiontrademarketing.kingdomcore.npc.TownNpcs.greeting(role, player));
         long now = now(player);
+        int ready = 0, active = 0;
+        boolean sectioned = false;
 
         for (QuestDefinition quest : Definitions.quests().values()) {
             if (!quest.giver().equals(role.id())) continue;
             QuestDefinition.Status st = status(player, record, quest);
+            if (st == QuestDefinition.Status.DONE) continue;
+            if (st == QuestDefinition.Status.LOCKED && !quest.requiresQuest().isEmpty()
+                    && !record.activeQuests.containsKey(quest.requiresQuest())
+                    && !record.completedQuests.contains(quest.requiresQuest())) continue;
+            if (!sectioned) { d.section("Quests"); sectioned = true; }
             switch (st) {
-                case DONE -> { continue; }
-                case LOCKED -> {
-                    // Story chains: only hint at the next locked step, not every later one.
-                    if (!quest.requiresQuest().isEmpty() && !record.activeQuests.containsKey(quest.requiresQuest())) continue;
-                    d.line("§8" + quest.name() + ": " + lockedReason(quest) + ".");
-                }
+                case LOCKED -> d.locked("minecraft:book", quest.name(), capital(lockedReason(quest)));
                 case COOLDOWN -> {
                     long mins = Math.max(1, (record.questReadyAt.getOrDefault(quest.id(), 0L) - now + 1199) / 1200);
-                    d.line("§8" + quest.name() + ": done. Back in " + mins + " min.");
+                    d.locked("minecraft:clock", quest.name(), "Done. Back in " + mins + " min");
                 }
-                case AVAILABLE -> {
-                    d.line("§6" + quest.name() + (quest.repeatable() ? " §7(bounty)" : ""));
-                    if (!quest.description().isEmpty()) d.line("\"" + quest.description() + "\"");
-                    objectiveLines(d, quest, new QuestProgress(quest.objectives().size()), player);
-                    d.line(rewardLine(quest));
-                    d.line("");
-                    d.button("Accept: " + quest.name(), "kingdom quest accept " + quest.id(), "Start this quest");
-                }
+                case AVAILABLE -> d.action("minecraft:writable_book", "Accept: " + quest.name(),
+                        firstObjective(quest, new QuestProgress(quest.objectives().size()), player) + " · " + rewardShort(quest),
+                        "kingdom quest accept " + quest.id());
                 case ACTIVE -> {
                     QuestProgress progress = new QuestProgress(record.activeQuests.get(quest.id()));
-                    boolean ready = canTurnIn(player, quest, progress);
-                    d.line("§6" + quest.name() + (ready ? " §a(ready to turn in)" : " §7(in progress)"));
-                    objectiveLines(d, quest, progress, player);
-                    d.line("");
-                    if (ready) d.button("Turn in: " + quest.name(), "kingdom quest turnin " + quest.id(), "Hand in and get your reward");
+                    if (canTurnIn(player, quest, progress)) {
+                        ready++;
+                        d.action("minecraft:emerald", "Turn in: " + quest.name(), "Ready! " + rewardShort(quest), "kingdom quest turnin " + quest.id());
+                    } else {
+                        active++;
+                        d.locked("minecraft:compass", quest.name(), "In progress: " + firstObjective(quest, progress, player));
+                    }
                 }
+                default -> { }
             }
-            saidSomething = true;
         }
+        if (ready > 0) d.chip(ready + " ready to turn in", "good");
+        if (active > 0) d.chip(active + " in progress", "info");
 
         if (role == NpcManager.Role.TAVERN && !record.companions.isEmpty()) {
-            saidSomething = true;
-            d.line("§6Your companions§r: call one to fight beside you. Press §eG§r anywhere to call or dismiss.");
+            d.section("Companions (G to call)");
             for (String id : record.companions) {
                 CompanionDefinition def = Definitions.companions().get(id);
                 String name = def != null ? def.name() : id;
-                d.button("Call " + name, "kingdom companion summon " + id, "Make " + name + " your active companion and call them");
+                d.action("minecraft:lead", "Call " + name, "Fights beside you", "kingdom companion summon " + id);
             }
-            d.button("Dismiss companion", "kingdom companion dismiss", "Send your companion back to the tavern");
+            d.action("minecraft:barrier", "Dismiss companion", "Sends them back to the tavern", "kingdom companion dismiss");
         }
-
-        if (!saidSomething) d.line("\"Pull up a chair. No work for you today.\"");
+        if (!sectioned && record.companions.isEmpty()) d.line("No work for you today. Check the Bounty Board in the market.");
         d.close("Goodbye");
         ClientSync.openDialog(player, d);
     }
 
-    private static void objectiveLines(ClientSync.Dialog d, QuestDefinition quest, QuestProgress progress, ServerPlayer player) {
+    /** The first unfinished objective with its count, like "Kill Naga scouts 2/5". */
+    private static String firstObjective(QuestDefinition quest, QuestProgress progress, ServerPlayer player) {
         for (int i = 0; i < quest.objectives().size(); i++) {
             QuestDefinition.Objective o = quest.objectives().get(i);
             int have = have(player, o, progress.count(i));
-            boolean done = have >= o.count();
-            d.line((done ? "§a ✔ " : "§f • ") + o.text() + " " + Math.min(have, o.count()) + "/" + o.count());
+            if (have < o.count()) return o.text() + " " + have + "/" + o.count();
         }
+        return quest.objectives().isEmpty() ? "" : "All done";
+    }
+
+    /** "40 coins + Brann joins you". */
+    private static String rewardShort(QuestDefinition quest) {
+        StringBuilder sb = new StringBuilder();
+        if (quest.rewardCoins() > 0) sb.append(quest.rewardCoins()).append(" coins");
+        if (!quest.rewardCompanion().isEmpty()) {
+            CompanionDefinition c = Definitions.companions().get(quest.rewardCompanion());
+            if (sb.length() > 0) sb.append(" + ");
+            sb.append(c != null ? c.name() : quest.rewardCompanion()).append(" joins you");
+        }
+        return sb.toString();
+    }
+
+    private static String capital(String s) {
+        return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1);
+    }
+
+    /**
+     * The Bounty Board screen: one card per bounty with its status and a single action
+     * (Accept, Turn in, or why it can't be taken). Ready to hand in first, then active, open, resting, locked.
+     */
+    public static void openBoard(ServerPlayer player) {
+        KingdomData data = KingdomData.get(player.server);
+        PlayerRecord record = data.player(player.getUUID());
+        long now = now(player);
+        com.google.gson.JsonObject o = new com.google.gson.JsonObject();
+        long held = record.activeQuests.keySet().stream()
+                .map(id -> Definitions.quests().get(id)).filter(q -> q != null && q.repeatable()).count();
+        o.addProperty("held", held);
+        o.addProperty("max", MAX_BOUNTIES);
+        java.util.List<com.google.gson.JsonObject> cards = new java.util.ArrayList<>();
+        for (QuestDefinition quest : Definitions.quests().values()) {
+            if (!quest.giver().equals(NpcManager.Role.QUEST_BOARD.id())) continue;
+            QuestDefinition.Status st = status(player, record, quest);
+            if (st == QuestDefinition.Status.DONE) continue;
+            if (st == QuestDefinition.Status.LOCKED && !quest.requiresQuest().isEmpty()
+                    && !record.completedQuests.contains(quest.requiresQuest()) && !record.activeQuests.containsKey(quest.requiresQuest())) continue;
+            com.google.gson.JsonObject c = new com.google.gson.JsonObject();
+            c.addProperty("id", quest.id());
+            c.addProperty("name", quest.name());
+            c.addProperty("description", quest.description());
+            c.addProperty("coins", quest.rewardCoins());
+            if (!quest.rewardCompanion().isEmpty()) {
+                CompanionDefinition comp = Definitions.companions().get(quest.rewardCompanion());
+                c.addProperty("companion", comp != null ? comp.name() : quest.rewardCompanion());
+            }
+            QuestProgress progress = new QuestProgress(st == QuestDefinition.Status.ACTIVE
+                    ? record.activeQuests.get(quest.id()) : new int[quest.objectives().size()]);
+            com.google.gson.JsonArray objs = new com.google.gson.JsonArray();
+            for (int i = 0; i < quest.objectives().size(); i++) {
+                QuestDefinition.Objective ob = quest.objectives().get(i);
+                com.google.gson.JsonObject j = new com.google.gson.JsonObject();
+                j.addProperty("text", ob.text());
+                j.addProperty("have", st == QuestDefinition.Status.ACTIVE ? Math.min(have(player, ob, progress.count(i)), ob.count()) : 0);
+                j.addProperty("count", ob.count());
+                objs.add(j);
+            }
+            c.add("objectives", objs);
+            String state;
+            int order;
+            switch (st) {
+                case ACTIVE -> {
+                    boolean ready = canTurnIn(player, quest, progress);
+                    state = ready ? "ready" : "active";
+                    order = ready ? 0 : 1;
+                }
+                case AVAILABLE -> {
+                    state = quest.repeatable() && held >= MAX_BOUNTIES ? "full" : "open";
+                    order = 2;
+                }
+                case COOLDOWN -> {
+                    state = "resting";
+                    order = 3;
+                    c.addProperty("minutes", Math.max(1, (record.questReadyAt.getOrDefault(quest.id(), 0L) - now + 1199) / 1200));
+                }
+                default -> {
+                    state = "locked";
+                    order = 4;
+                    c.addProperty("locked", lockedReason(quest));
+                }
+            }
+            c.addProperty("state", state);
+            c.addProperty("order", order);
+            cards.add(c);
+        }
+        cards.sort(java.util.Comparator.comparingInt(c -> c.get("order").getAsInt()));
+        com.google.gson.JsonArray arr = new com.google.gson.JsonArray();
+        cards.forEach(arr::add);
+        o.add("bounties", arr);
+        com.dominiontrademarketing.kingdomcore.network.KingdomPayloads.send(player,
+                new com.dominiontrademarketing.kingdomcore.network.KingdomPayloads.OpenScreen("board", o.toString()));
+    }
+
+    /** After a board action, show the board again so the player sees what changed. */
+    private static void refreshBoard(ServerPlayer player, QuestDefinition quest) {
+        if (giverRole(quest) == NpcManager.Role.QUEST_BOARD && NpcManager.isNear(player, NpcManager.Role.QUEST_BOARD)) openBoard(player);
     }
 
     /** Why a locked quest can't be taken yet, like "beat the Naga first". */
@@ -140,16 +237,6 @@ public final class QuestManager {
         }
         DungeonDefinition boss = Definitions.dungeon(quest.requiresBoss());
         return "beat the " + (boss != null ? boss.name() : quest.requiresBoss()) + " first";
-    }
-
-    private static String rewardLine(QuestDefinition quest) {
-        StringBuilder sb = new StringBuilder("§7Reward:");
-        if (quest.rewardCoins() > 0) sb.append(" §e").append(quest.rewardCoins()).append(" coins");
-        if (!quest.rewardCompanion().isEmpty()) {
-            CompanionDefinition c = Definitions.companions().get(quest.rewardCompanion());
-            sb.append(quest.rewardCoins() > 0 ? "§7," : "").append(" §b").append(c != null ? c.name() : quest.rewardCompanion()).append(" joins you");
-        }
-        return sb.toString();
     }
 
     private static MutableComponent questSummary(QuestDefinition quest, QuestProgress progress, ServerPlayer player) {
@@ -187,6 +274,7 @@ public final class QuestManager {
         }
         record.activeQuests.put(questId, new int[quest.objectives().size()]);
         data.setDirty();
+        refreshBoard(player, quest);
         return Component.literal("Quest started: " + quest.name()).withStyle(ChatFormatting.GREEN);
     }
 
@@ -216,6 +304,7 @@ public final class QuestManager {
         if (!quest.rewardCompanion().isEmpty()) {
             msg.append(Component.literal(" ")).append(CompanionManager.unlock(player, quest.rewardCompanion()));
         }
+        refreshBoard(player, quest);
         return msg;
     }
 
@@ -244,6 +333,10 @@ public final class QuestManager {
                 e.setValue(progress.counts());
                 data.setDirty();
                 player.displayClientMessage(questSummary(quest, progress, player), true);
+                // A short chime on progress, a brighter one when the quest is ready to hand in.
+                boolean ready = canTurnIn(player, quest, progress);
+                player.playNotifySound(ready ? net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP : net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP,
+                        net.minecraft.sounds.SoundSource.PLAYERS, ready ? 0.6f : 0.4f, ready ? 1.4f : 1.1f);
             }
         }
     }

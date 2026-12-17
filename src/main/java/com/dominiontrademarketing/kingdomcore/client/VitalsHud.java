@@ -1,0 +1,178 @@
+package com.dominiontrademarketing.kingdomcore.client;
+
+import java.util.Set;
+
+import com.dominiontrademarketing.kingdomcore.KingdomCore;
+
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.LivingEntity;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import net.neoforged.neoforge.common.NeoForge;
+
+/**
+ * Client only: RPG style bars in place of vanilla's hearts, drumsticks, armor and air icons and the XP bar.
+ * Above the hotbar: a red health bar (left) and an orange food bar (right), each with numbers, a thin XP
+ * bar with the level, and small chips for armor and air. Vanilla's own versions are hidden while this draws.
+ */
+public final class VitalsHud {
+    private static final Set<ResourceLocation> REPLACED = Set.of(
+            VanillaGuiLayers.PLAYER_HEALTH, VanillaGuiLayers.FOOD_LEVEL, VanillaGuiLayers.ARMOR_LEVEL,
+            VanillaGuiLayers.AIR_LEVEL, VanillaGuiLayers.EXPERIENCE_BAR, VanillaGuiLayers.EXPERIENCE_LEVEL);
+
+    /** Bar size on screen; the art is 192x36 (health, food) and 256x32 (XP). */
+    private static final int BAR_W = 91;
+    private static final int BAR_H = 17;
+    private static final int XP_H = 9;
+    /** Where the fill sits in the health and food art, as fractions of its width (from tools/hud/cut_hud.py). */
+    private static final float FILL_FROM = 0.141f, FILL_TO = 0.958f;
+    private static final float XP_FILL_FROM = 0.05f, XP_FILL_TO = 0.95f;
+    private static final int TRIM = 0xFF8A6A3A;
+
+    /** Health eased toward the real value, so damage shows as a fading strip. */
+    private static float shownHealth = -1;
+
+    private VitalsHud() {}
+
+    public static void init(IEventBus modBus) {
+        modBus.addListener(VitalsHud::onRegisterGuiLayers);
+        NeoForge.EVENT_BUS.addListener(VitalsHud::onRenderLayer);
+    }
+
+    private static void onRegisterGuiLayers(RegisterGuiLayersEvent event) {
+        event.registerAbove(VanillaGuiLayers.PLAYER_HEALTH, ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "vitals"), VitalsHud::render);
+    }
+
+    private static void onRenderLayer(RenderGuiLayerEvent.Pre event) {
+        if (REPLACED.contains(event.getName()) && active(Minecraft.getInstance())) event.setCanceled(true);
+    }
+
+    /** Only in survival or adventure, like vanilla's bars, and not while riding something with its own bars. */
+    private static boolean active(Minecraft mc) {
+        LocalPlayer p = mc.player;
+        return p != null && mc.gameMode != null && mc.gameMode.canHurtPlayer() && !mc.options.hideGui
+                && !(p.getVehicle() instanceof LivingEntity);
+    }
+
+    private static void render(GuiGraphics g, DeltaTracker delta) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!active(mc)) {
+            shownHealth = -1;
+            return;
+        }
+        LocalPlayer p = mc.player;
+        Font font = mc.font;
+        int w = g.guiWidth();
+        int h = g.guiHeight();
+        int left = w / 2 - 91;
+        int right = w / 2;
+
+        // XP: the painted gem bar right above the hotbar, level number on the gem.
+        int xpY = h - 31;
+        HudArt.draw(g, "xp_empty", left, xpY, 182, XP_H, 256, 32);
+        float xp = Mth.clamp(p.experienceProgress, 0, 1);
+        HudArt.part(g, "xp_full", left, xpY, 182, XP_H, 256, 32, XP_FILL_FROM + xp * (XP_FILL_TO - XP_FILL_FROM));
+        if (p.experienceLevel > 0) {
+            String lvl = String.valueOf(p.experienceLevel);
+            int lx = w / 2 - font.width(lvl) / 2;
+            g.pose().pushPose();
+            g.pose().translate(0, 0, 50);
+            outlined(g, font, lvl, lx, xpY + 1, 0xFF80FF20);
+            g.pose().popPose();
+        }
+
+        // Health: painted frame with the heart; the red fill is the "full" art cut at the right place.
+        int barY = xpY - BAR_H - 1;
+        float max = Math.max(1, p.getMaxHealth());
+        float hp = Mth.clamp(p.getHealth(), 0, max);
+        float absorb = p.getAbsorptionAmount();
+        if (shownHealth < 0 || shownHealth < hp) shownHealth = hp;
+        else shownHealth = Math.max(hp, shownHealth - max * 0.01f);
+        HudArt.draw(g, "health_empty", left, barY, BAR_W, BAR_H, 192, 36);
+        // Recent damage: a pale copy of the fill that fades down to the real value.
+        HudArt.tint(1f, 0.85f, 0.7f, 0.55f);
+        HudArt.part(g, "health_full", left, barY, BAR_W, BAR_H, 192, 36, fill(shownHealth / max));
+        boolean wither = p.hasEffect(MobEffects.WITHER), poison = p.hasEffect(MobEffects.POISON), frozen = p.isFullyFrozen();
+        if (wither) HudArt.tint(0.35f, 0.3f, 0.4f, 1f);
+        else if (poison) HudArt.tint(0.55f, 1f, 0.35f, 1f);
+        else if (frozen) HudArt.tint(0.6f, 0.85f, 1.3f, 1f);
+        else HudArt.tint(1f, 1f, 1f, 1f);
+        HudArt.part(g, "health_full", left, barY, BAR_W, BAR_H, 192, 36, fill(hp / max));
+        HudArt.tint(1f, 1f, 1f, 1f);
+        int innerTop = barY + Math.round(BAR_H * 0.28f);
+        int innerBottom = barY + Math.round(BAR_H * 0.75f);
+        if (absorb > 0) {
+            int x0 = left + Math.round(BAR_W * FILL_FROM);
+            int aw = Math.round(BAR_W * (FILL_TO - FILL_FROM) * Math.min(1, absorb / max));
+            g.fill(x0, innerBottom - 2, x0 + aw, innerBottom, 0xFFF0C030);
+            HudArt.icon(g, "heart_absorb", left + BAR_W - 9, barY - 4, 8);
+        }
+        if (wither) HudArt.icon(g, "wither", left - 1, barY + 1, BAR_H - 2);
+        else if (poison) HudArt.icon(g, "poison", left, barY + 1, BAR_H - 2);
+        String hpText = fmt(hp) + (absorb > 0 ? "+" + fmt(absorb) : "") + " / " + fmt(max);
+        int textY = (innerTop + innerBottom) / 2 - 4;
+        outlined(g, font, hpText, left + Math.round(BAR_W * FILL_TO) - 2 - font.width(hpText), textY, 0xFFFFFFFF);
+
+        // Food.
+        int food = p.getFoodData().getFoodLevel();
+        float sat = p.getFoodData().getSaturationLevel();
+        HudArt.draw(g, "food_empty", right, barY, BAR_W, BAR_H, 192, 36);
+        if (p.hasEffect(MobEffects.HUNGER)) HudArt.tint(0.6f, 0.8f, 0.35f, 1f);
+        HudArt.part(g, "food_full", right, barY, BAR_W, BAR_H, 192, 36, fill(food / 20f));
+        HudArt.tint(1f, 1f, 1f, 1f);
+        if (sat > 0) {
+            int x0 = right + Math.round(BAR_W * FILL_FROM);
+            g.fill(x0, innerBottom - 1, x0 + Math.round(BAR_W * (FILL_TO - FILL_FROM) * Math.min(1, sat / 20f)), innerBottom, 0xFFFFE08A);
+        }
+        String foodText = food + " / 20";
+        outlined(g, font, foodText, right + Math.round(BAR_W * FILL_TO) - 2 - font.width(foodText), textY, 0xFFFFFFFF);
+
+        // Chips above the bars: armor on the left, air on the right (only while it's running out).
+        int chipY = barY - 11;
+        int armor = p.getArmorValue();
+        if (armor > 0) {
+            chip(g, font, "   " + armor, left, chipY, 0xFFD0D8E0);
+            HudArt.icon(g, "armor", left + 1, chipY + 1, 8);
+        }
+        int air = p.getAirSupply();
+        int maxAir = p.getMaxAirSupply();
+        if (p.isEyeInFluid(net.minecraft.tags.FluidTags.WATER) || air < maxAir) {
+            String text = "   " + Math.max(0, Math.round(100f * air / maxAir)) + "%";
+            int cx = right + BAR_W - font.width(text) - 6;
+            chip(g, font, text, cx, chipY, air < maxAir / 4 ? 0xFFFF6060 : 0xFF8FD8FF);
+            HudArt.icon(g, "air", cx + 1, chipY + 1, 8);
+        }
+    }
+
+    /** Fraction of the bar texture to show for a fill of {@code f} (the fill starts after the icon). */
+    private static float fill(float f) {
+        f = Mth.clamp(f, 0, 1);
+        return f <= 0 ? 0 : FILL_FROM + f * (FILL_TO - FILL_FROM);
+    }
+
+    private static void chip(GuiGraphics g, Font font, String text, int x, int y, int color) {
+        int w = font.width(text) + 6;
+        g.fill(x, y, x + w, y + 10, 0xA0000000);
+        g.fill(x, y + 9, x + w, y + 10, TRIM);
+        g.drawString(font, text, x + 3, y + 1, color, true);
+    }
+
+    private static void outlined(GuiGraphics g, Font font, String text, int x, int y, int color) {
+        for (int[] o : new int[][] {{-1, 0}, {1, 0}, {0, -1}, {0, 1}}) g.drawString(font, text, x + o[0], y + o[1], 0xFF000000, false);
+        g.drawString(font, text, x, y, color, false);
+    }
+
+    private static String fmt(float v) {
+        return v == Math.floor(v) ? String.valueOf((int) v) : String.format(java.util.Locale.ROOT, "%.1f", v);
+    }
+
+}

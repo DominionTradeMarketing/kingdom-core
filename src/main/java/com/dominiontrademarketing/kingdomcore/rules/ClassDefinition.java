@@ -12,7 +12,9 @@ import com.google.gson.JsonObject;
  * A class and its skill tree, loaded from data/kingdom_core/kingdom_classes/<id>.json.
  */
 /** {@code icon} is an item id shown in menus, like "minecraft:bow". */
-public record ClassDefinition(String id, String name, String role, String icon, int order, List<Skill> skills) {
+/** {@code starterKit} maps item ids to counts, handed out the first time a player takes the class. */
+public record ClassDefinition(String id, String name, String role, String icon, int order, List<Skill> skills,
+                              java.util.Map<String, Integer> starterKit) {
 
     /**
      * One skill. Actives go in a key slot and have a cooldown; passives are always on once bought.
@@ -48,6 +50,14 @@ public record ClassDefinition(String id, String name, String role, String icon, 
         }
         return new ClassDefinition(id, QuestDefinition.string(json, "name", id), QuestDefinition.string(json, "role", ""),
                 QuestDefinition.string(json, "icon", "minecraft:book"),
-                json.has("order") ? json.get("order").getAsInt() : 99, List.copyOf(skills));
+                json.has("order") ? json.get("order").getAsInt() : 99, List.copyOf(skills), starterKit(json));
+    }
+
+    private static java.util.Map<String, Integer> starterKit(JsonObject json) {
+        java.util.Map<String, Integer> kit = new java.util.LinkedHashMap<>();
+        if (json.has("starter_kit")) {
+            for (var e : json.getAsJsonObject("starter_kit").entrySet()) kit.put(e.getKey(), Math.max(1, e.getValue().getAsInt()));
+        }
+        return java.util.Collections.unmodifiableMap(kit);
     }
 }

@@ -48,6 +48,7 @@ public final class KingdomClient {
         modBus.addListener(KingdomClient::onRegisterRenderers);
         modBus.addListener(KingdomClient::onRegisterGuiLayers);
         TownClient.init(modBus);
+        VitalsHud.init(modBus);
         TravelClient.init(modBus);
         KingdomPreview.init(modBus);
         LayoutTest.register();
@@ -99,7 +100,7 @@ public final class KingdomClient {
         VeilstepDash.tick(mc);
         for (int i = 0; i < ACTION_KEYS.size(); i++) {
             while (ACTION_KEYS.get(i).consumeClick()) {
-                PacketDistributor.sendToServer(new KingdomActionPayload(i));
+                PacketDistributor.sendToServer(new KingdomActionPayload(i, moveInput(mc)));
             }
         }
         while (CURSE_KEY.consumeClick()) {
@@ -114,5 +115,15 @@ public final class KingdomClient {
         while (GUIDE_KEY.consumeClick()) {
             if (mc.screen == null) mc.player.connection.sendCommand("kingdom guide");
         }
+    }
+
+    /** The movement keys held right now, for dodges that go the way the player steers. */
+    private static int moveInput(Minecraft mc) {
+        int in = 0;
+        if (mc.options.keyUp.isDown()) in |= KingdomActionPayload.FORWARD;
+        if (mc.options.keyDown.isDown()) in |= KingdomActionPayload.BACK;
+        if (mc.options.keyLeft.isDown()) in |= KingdomActionPayload.LEFT;
+        if (mc.options.keyRight.isDown()) in |= KingdomActionPayload.RIGHT;
+        return in;
     }
 }

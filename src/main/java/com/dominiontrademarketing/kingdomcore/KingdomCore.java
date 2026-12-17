@@ -84,6 +84,7 @@ public class KingdomCore {
         IEventBus bus = NeoForge.EVENT_BUS;
         bus.addListener(Definitions::onAddReloadListeners);
         bus.addListener(KingdomCommand::register);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.travel.Travel::register);
         bus.addListener(TownCommands::register);
         bus.addListener(PartyManager::onIncomingDamage);
         bus.addListener(PartyManager::onLivingDeath);
@@ -92,6 +93,7 @@ public class KingdomCore {
         bus.addListener(NpcManager::onEntityJoin);
         bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownLabels::onLogin);
         bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownLabels::onEntityJoin);
+        bus.addListener(Skills::onLogin);
         bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownMobs::onEntityJoin);
         bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownMobs::onLivingDeath);
         bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownMobs::onFinalizeSpawn);
