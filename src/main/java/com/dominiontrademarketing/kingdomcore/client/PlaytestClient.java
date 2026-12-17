@@ -126,7 +126,9 @@ public final class PlaytestClient {
             // the town's showcase spots, as a player sees them (market, bounty board, castle, throne room...)
             if (world.has("views")) {
                 for (Map.Entry<String, com.google.gson.JsonElement> v : world.getAsJsonObject("views").entrySet()) {
-                    int[] a = arr(v.getValue().getAsJsonArray());
+                    JsonArray ja = v.getValue().getAsJsonArray();
+                    int[] a = new int[6];
+                    for (int i = 0; i < 6; i++) a[i] = ja.get(i).getAsInt();
                     tp(x, a[0] + 0.5, a[1], a[2] + 0.5, a[3] + 0.5, a[4], a[5] + 0.5);
                     waitTicks(x, 20);
                     shot(x, "view-" + v.getKey());
