@@ -30,6 +30,8 @@ public record KingdomActionPayload(int action, int input) implements CustomPacke
     public static final int ROTATE = 5;
     /** The curse key: werewolf turns, vampire bat dash. */
     public static final int CURSE = 6;
+    /** The dodge key (tap Left Alt), any class. */
+    public static final int DODGE = 7;
 
     public static final Type<KingdomActionPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "action"));
     public static final StreamCodec<ByteBuf, KingdomActionPayload> STREAM_CODEC = StreamCodec.composite(
@@ -56,6 +58,8 @@ public record KingdomActionPayload(int action, int input) implements CustomPacke
                 player.sendSystemMessage(CompanionManager.toggle(player));
             } else if (payload.action() == ROTATE) {
                 com.dominiontrademarketing.kingdomcore.kingdom.Blueprints.rotate(player);
+            } else if (payload.action() == DODGE) {
+                com.dominiontrademarketing.kingdomcore.combat.Dodge.use(player, payload.input());
             } else if (payload.action() == CURSE) {
                 com.dominiontrademarketing.kingdomcore.curse.Curses.usePower(player);
             }

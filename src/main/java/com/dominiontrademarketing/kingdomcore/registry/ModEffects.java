@@ -17,6 +17,16 @@ public final class ModEffects {
     /** From werewolf claws: 1 damage a second (more per level). Milk cures it. */
     public static final DeferredHolder<MobEffect, MobEffect> BLEEDING = EFFECTS.register("bleeding", Bleeding::new);
 
+    /**
+     * Staggered: a player broke this enemy's stagger bar. It can barely move, its attacks miss and it takes extra
+     * damage from players (see combat/Stagger). Short, and an enemy can't be staggered again for a while.
+     */
+    public static final DeferredHolder<MobEffect, MobEffect> STAGGERED = EFFECTS.register("staggered", () ->
+            new MobEffect(MobEffectCategory.HARMFUL, 0xf2c94c) {}
+                    .addAttributeModifier(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED,
+                            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "effect.staggered"),
+                            -0.9, net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+
     private ModEffects() {}
 
     public static void register(IEventBus modBus) {

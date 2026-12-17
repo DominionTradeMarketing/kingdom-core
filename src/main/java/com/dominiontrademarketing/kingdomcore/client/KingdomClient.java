@@ -45,6 +45,15 @@ public final class KingdomClient {
     private static final KeyMapping GUIDE_KEY =
             new KeyMapping("key.kingdom_core.guide", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_H, CATEGORY);
 
+    /** Dodge: tap Left Alt (a tap, so Alt + another key for the other Kingdom keys never dodges). */
+    private static final KeyMapping DODGE_KEY =
+            new KeyMapping("key.kingdom_core.dodge", net.neoforged.neoforge.client.settings.KeyConflictContext.IN_GAME,
+                    InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, CATEGORY);
+    /** Longest press, in ticks, that still counts as a tap. */
+    private static final int DODGE_TAP_TICKS = 8;
+    private static int dodgeHeld = -1;
+    private static boolean dodgeComboKey = false;
+
     private KingdomClient() {}
 
     public static void init(IEventBus modBus) {
@@ -58,6 +67,8 @@ public final class KingdomClient {
         com.dominiontrademarketing.kingdomcore.client.map.MapLandmarks.init(modBus);
         KingdomPreview.init(modBus);
         LootBeams.init();
+        CombatFxClient.init();
+        NeoForge.EVENT_BUS.addListener(KingdomClient::onKey);
         NeoForge.EVENT_BUS.addListener(KingdomClient::onScreenInit);
         com.dominiontrademarketing.kingdomcore.skills.ArcherAmmo.clientIsArcher =
                 p -> p == net.minecraft.client.Minecraft.getInstance().player && com.dominiontrademarketing.kingdomcore.skills.ArcherAmmo.ARCHER.equals(ClientState.classId());
@@ -89,6 +100,7 @@ public final class KingdomClient {
         event.register(QUESTS_KEY);
         event.register(GUIDE_KEY);
         event.register(POUCH_KEY);
+        event.register(DODGE_KEY);
     }
 
     private static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
@@ -119,6 +131,7 @@ public final class KingdomClient {
                 PacketDistributor.sendToServer(new KingdomActionPayload(i, moveInput(mc)));
             }
         }
+        tickDodge(mc);
         while (CURSE_KEY.consumeClick()) {
             PacketDistributor.sendToServer(new KingdomActionPayload(KingdomActionPayload.CURSE));
         }
@@ -133,6 +146,38 @@ public final class KingdomClient {
         }
         while (GUIDE_KEY.consumeClick()) {
             if (mc.screen == null) mc.player.connection.sendCommand("kingdom guide");
+        }
+    }
+
+    /** The dodge key, like "Left Alt". */
+    public static String dodgeKeyName() {
+        return DODGE_KEY.getTranslatedKeyMessage().getString();
+    }
+
+    /** Dodges on release of a short tap. Any other key pressed while it's held (Alt + P and so on) cancels the dodge. */
+    private static void tickDodge(Minecraft mc) {
+        while (DODGE_KEY.consumeClick()) {
+            // presses are handled on release below
+        }
+        boolean down = DODGE_KEY.isDown() && mc.screen == null;
+        if (down) {
+            if (dodgeHeld < 0) {
+                dodgeHeld = 0;
+                dodgeComboKey = false;
+            } else {
+                dodgeHeld++;
+            }
+            return;
+        }
+        if (dodgeHeld >= 0 && dodgeHeld <= DODGE_TAP_TICKS && !dodgeComboKey && mc.screen == null) {
+            PacketDistributor.sendToServer(new KingdomActionPayload(KingdomActionPayload.DODGE, moveInput(mc)));
+        }
+        dodgeHeld = -1;
+    }
+
+    private static void onKey(net.neoforged.neoforge.client.event.InputEvent.Key event) {
+        if (dodgeHeld >= 0 && event.getAction() == GLFW.GLFW_PRESS && !DODGE_KEY.isActiveAndMatches(InputConstants.getKey(event.getKey(), event.getScanCode()))) {
+            dodgeComboKey = true;
         }
     }
 

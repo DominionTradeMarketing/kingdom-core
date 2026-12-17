@@ -52,6 +52,7 @@
   "item.kingdom_core.moonfang": "Moonfang",
   "item.kingdom_core.dusk_silk": "Dusk Silk",
   "effect.kingdom_core.bleeding": "Bleeding",
+  "effect.kingdom_core.staggered": "Staggered",
   "entity.kingdom_core.grimtooth": "Grimtooth, the Toll Troll",
   "entity.kingdom_core.mother_gloam": "Mother Gloam",
   "entity.kingdom_core.crimson_countess": "The Crimson Countess",
@@ -259,5 +260,6 @@
   "entity.kingdom_core.mount_dune_strider": "Dune Strider",
   "block.kingdom_core.grave": "Grave",
   "key.kingdom_core.pouch": "Open the loot pouch",
+  "key.kingdom_core.dodge": "Dodge (tap)",
   "item.kingdom_core.daily_chest": "Daily Chest"
 }

@@ -127,6 +127,7 @@ public final class ClientSync {
         }
         d.section("Good to know");
         d.action("minecraft:writable_book", "Bounties", "Bounty Master in the market. Repeatable coins", "kingdom town track npc quest_board");
+        d.action("minecraft:iron_sword", "Fight smart", "Tap Alt to dodge · Sneak + full swing for a heavy hit", "kingdom combat");
         d.action("minecraft:totem_of_undying", "Team up", "Nearby party members share XP, coins and quest kills", "kingdom party");
         d.action("minecraft:dragon_head", "Bosses", "Walk into a boss gate, alone or with friends. The Dungeon Scout knows where", "kingdom town track npc dungeon_scout");
         d.line("Go straight to someone: /quest  /bounty  /classmaster  /blacksmith  /market  /alchemist  /king  /registrar  /scout  /stable  ·  /hub  /home");

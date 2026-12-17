@@ -186,6 +186,12 @@ dependencies {
     // mod in the friends' pack, never a dependency: client/map only touches it when it's installed.
     compileOnly "maven.modrinth:xaeros-minimap:${xaero_minimap_version}"
 
+    // Better Combat (animated swings, combos, hit everything in the arc) and its libraries. Present in dev runs, so the
+    // boot check and the agent play test run with it. Our weapons get its animations from data/kingdom_core/weapon_attributes.
+    localRuntime "maven.modrinth:better-combat:${better_combat_version}"
+    localRuntime "maven.modrinth:playeranimator:${playeranimator_version}"
+    localRuntime "maven.modrinth:cloth-config:${cloth_config_version}"
+
     // GeckoLib: we compile against it (animated enemies), so it's a real dependency.
     implementation "software.bernie.geckolib:geckolib-neoforge-${minecraft_version}:${geckolib_version}"
 
