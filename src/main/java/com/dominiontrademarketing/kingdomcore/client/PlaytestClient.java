@@ -467,6 +467,8 @@ public final class PlaytestClient {
                     + ", minimap names drawn: " + (names == null ? "no minimap" : (int) names[0] + " at text scale " + names[1]));
             if (buildings == 0) problem("no town buildings in the map landmarks");
             if (gates == 0) problem("no boss gates in the map landmarks");
+            // before any boss is beaten only the Naga's gate is on the map; the rest show as the chain is beaten
+            if (all.stream().anyMatch(l -> l.kind().equals("gate") && !l.id().equals("gate_naga"))) problem("a later boss gate is on the map before the Naga is beaten");
             if (waypoints != all.size()) problem("Xaero's has " + waypoints + " of our " + all.size() + " landmarks");
             if (names == null || names[0] < 1) problem("no landmark names on the minimap in town");
         });

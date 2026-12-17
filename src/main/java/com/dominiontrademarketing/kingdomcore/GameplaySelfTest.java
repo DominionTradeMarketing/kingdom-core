@@ -432,6 +432,29 @@ public final class GameplaySelfTest {
                 giver.discard();
             }
         }
+        // Venom Tracks: every spider drops an eye while the hero still needs them (person: "can't find enough spiders").
+        QuestDefinition venom = Definitions.quests().get("venom_tracks");
+        if (venom != null) {
+            r.activeQuests.clear();
+            r.activeQuests.put("venom_tracks", new int[venom.objectives().size()]);
+            hero.getInventory().clearContent();
+            home(hero, center);
+            AABB around = new AABB(center).inflate(10);
+            level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, around).forEach(Entity::discard);
+            int need = venom.objectives().get(0).count();
+            for (int i = 0; i < need; i++) {
+                killOne(level, hero, EntityType.SPIDER, center);
+                // Pick the drops up, as a player walking over them would.
+                for (var drop : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, around)) {
+                    if (drop.getItem().is(Items.SPIDER_EYE)) hero.getInventory().placeItemBackInInventory(drop.getItem().copy());
+                    drop.discard();
+                }
+            }
+            int eyes = QuestManager.countItem(hero, "minecraft:spider_eye");
+            if (eyes < need) bad.add("venom_tracks: " + eyes + " spider eyes from " + need + " spiders (should be guaranteed)");
+            if (QuestManager.needs(hero, "minecraft:spider_eye")) bad.add("venom_tracks: still needs eyes with " + eyes);
+            hero.getInventory().clearContent();
+        }
         // bounty limit
         r.activeQuests.clear();
         r.questReadyAt.clear();
@@ -992,6 +1015,24 @@ public final class GameplaySelfTest {
             if (!r.travelSpots.contains(pointId)) bad.add("unlock not saved");
             if (!landmarkKnown(hero, pointId, true)) bad.add("landmarks: the gate isn't marked found after visiting it");
             if (!ClientSync.json(hero).contains("\"landmarks\"")) bad.add("landmarks missing from the HUD sync");
+            // later gates stay off the maps until the boss before them is beaten
+            {
+                java.util.Set<String> clears = new java.util.HashSet<>(r.bossClears);
+                java.util.Set<String> spots = new java.util.HashSet<>(r.travelSpots);
+                try {
+                    r.bossClears.clear();
+                    r.travelSpots.removeIf(x -> x.equals("gate_lich"));
+                    if (!com.dominiontrademarketing.kingdomcore.travel.FastTravel.gateRevealed(r, "naga")) bad.add("the Naga gate is hidden at the start");
+                    if (com.dominiontrademarketing.kingdomcore.travel.FastTravel.gateRevealed(r, "lich")) bad.add("the Lich gate shows before the Naga is beaten");
+                    r.bossClears.add("naga");
+                    if (!com.dominiontrademarketing.kingdomcore.travel.FastTravel.gateRevealed(r, "lich")) bad.add("the Lich gate stays hidden after the Naga is beaten");
+                } finally {
+                    r.bossClears.clear();
+                    r.bossClears.addAll(clears);
+                    r.travelSpots.clear();
+                    r.travelSpots.addAll(spots);
+                }
+            }
             home(hero, center);
 
             int cost = com.dominiontrademarketing.kingdomcore.travel.FastTravel.cost(hero,

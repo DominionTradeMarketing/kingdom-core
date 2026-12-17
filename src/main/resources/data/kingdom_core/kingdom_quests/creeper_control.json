@@ -1,18 +1,18 @@
 {
-  "name": "Creeper Control",
+  "name": "Bramble Control",
   "giver": "quest_board",
   "repeatable": true,
   "cooldown_minutes": 20,
-  "description": "Three craters in the wheat field this week. Find the creepers before they find the houses.",
+  "description": "Thornlings are creeping out of the brush and into the wheat. Cut them back.",
   "objectives": [
     {
       "type": "kill",
-      "target": "minecraft:creeper",
-      "count": 5,
-      "text": "Creepers slain"
+      "target": "kingdom_core:thornling",
+      "count": 8,
+      "text": "Thornlings cut down"
     }
   ],
   "rewards": {
-    "coins": 35
+    "coins": 25
   }
 }

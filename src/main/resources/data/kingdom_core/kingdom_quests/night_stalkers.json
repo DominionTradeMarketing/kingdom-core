@@ -3,16 +3,16 @@
   "giver": "quest_board",
   "repeatable": true,
   "cooldown_minutes": 30,
-  "description": "Endermen have been taking blocks from the town walls. Hunt a few down.",
+  "description": "Bloodthralls stalk the roads after dark. Hunt a few down.",
   "objectives": [
     {
       "type": "kill",
-      "target": "minecraft:enderman",
-      "count": 3,
-      "text": "Endermen slain"
+      "target": "kingdom_core:bloodthrall",
+      "count": 5,
+      "text": "Bloodthralls slain"
     }
   ],
   "rewards": {
-    "coins": 50
+    "coins": 45
   }
 }

@@ -19,7 +19,12 @@ import net.minecraft.util.FormattedCharSequence;
  * bottom: Accept, Turn in, or why it can't be taken right now. Ready-to-hand-in notices come first.
  */
 public class BountyBoardScreen extends Screen implements LayoutCheck {
-    private static final int CARD_H = 112;
+    /** Shortest a notice can be; a row grows to fit its longest notice so no text is ever cut. */
+    private static final int MIN_CARD_H = 112;
+    /** Card art is 128x80. Rows 0-22 hold the wax seal and the ribbon tops, rows 64-80 the ragged bottom edge. */
+    private static final int ART_W = 128, ART_H = 80, ART_TOP = 22, ART_BOTTOM = 64;
+    /** Room under the text for the reward line and the action button. */
+    private static final int FOOTER = 38;
     private static final int GAP = 6;
     private static final int HEADER = 20;
     private static final int INK = 0xFF3A2A1A;
@@ -29,6 +34,8 @@ public class BountyBoardScreen extends Screen implements LayoutCheck {
     private final List<JsonObject> cards = new ArrayList<>();
     private int left, top, panelW, panelH, cols, cardW;
     private int scroll;
+    /** Top of each row inside the scrolled area, plus one entry for the end. */
+    private int[] rowTop = new int[] {0};
 
     /** Action areas drawn this frame: {x, y, w, h, card index}. */
     private final List<int[]> actions = new ArrayList<>();
@@ -48,12 +55,33 @@ public class BountyBoardScreen extends Screen implements LayoutCheck {
         top = (height - panelH) / 2;
         cols = panelW >= 300 ? 2 : 1;
         cardW = (panelW - 16 - (cols - 1) * GAP) / cols;
+        int rows = rows();
+        rowTop = new int[rows + 1];
+        for (int r = 0; r < rows; r++) {
+            int h = MIN_CARD_H;
+            for (int i = r * cols; i < Math.min(cards.size(), (r + 1) * cols); i++) h = Math.max(h, cardHeight(cards.get(i)));
+            rowTop[r + 1] = rowTop[r] + h + GAP;
+        }
         scroll = Math.min(scroll, maxScroll());
     }
 
     @Override
     public int[] layoutPanel() {
         return new int[] {left, top, panelW, panelH};
+    }
+
+    /** For the CI layout check: any notice text that would be cut, or a notice too tall to see whole. */
+    @Override
+    public List<String> textProblems() {
+        List<String> out = new ArrayList<>();
+        for (JsonObject c : cards) {
+            String name = "'" + ClientState.str(c, "name") + "'";
+            if (titleLines(c).size() > 2) out.add("bounty " + name + " title takes " + titleLines(c).size() + " lines");
+            if (cardHeight(c) > viewH()) out.add("bounty " + name + " is " + cardHeight(c) + " tall, board shows " + viewH());
+            if (font.width(rewardText(c)) > textWidth() - 12) out.add("bounty " + name + " reward text is cut");
+            if (font.width(actionLabel(c)) > textWidth() - 6) out.add("bounty " + name + " button '" + actionLabel(c) + "' is cut");
+        }
+        return out;
     }
 
     private int rows() {
@@ -65,7 +93,7 @@ public class BountyBoardScreen extends Screen implements LayoutCheck {
     }
 
     private int maxScroll() {
-        return Math.max(0, rows() * (CARD_H + GAP) - GAP - viewH());
+        return Math.max(0, rowTop[rowTop.length - 1] - GAP - viewH());
     }
 
     @Override
@@ -99,9 +127,11 @@ public class BountyBoardScreen extends Screen implements LayoutCheck {
         g.enableScissor(left, viewTop, left + panelW, viewBottom);
         for (int i = 0; i < cards.size(); i++) {
             int cx = left + 8 + (i % cols) * (cardW + GAP);
-            int cy = viewTop + (i / cols) * (CARD_H + GAP) - scroll;
-            if (cy + CARD_H < viewTop || cy > viewBottom) continue;
-            drawCard(g, font, cards.get(i), i, cx, cy, mouseX, mouseY, viewTop, viewBottom);
+            int row = i / cols;
+            int cy = viewTop + rowTop[row] - scroll;
+            int ch = rowTop[row + 1] - rowTop[row] - GAP;
+            if (cy + ch < viewTop || cy > viewBottom) continue;
+            drawCard(g, font, cards.get(i), i, cx, cy, ch, mouseX, mouseY, viewTop, viewBottom);
         }
         g.disableScissor();
 
@@ -114,64 +144,134 @@ public class BountyBoardScreen extends Screen implements LayoutCheck {
         }
     }
 
-    private void drawCard(GuiGraphics g, Font font, JsonObject c, int index, int x, int y, int mouseX, int mouseY, int viewTop, int viewBottom) {
+    /** Left and right text margins: clear of the ragged paper edge and the green/gold ribbons on active cards. */
+    private int textLeft() {
+        return Math.round(cardW * 14f / ART_W) + 2;
+    }
+
+    private int textWidth() {
+        return cardW - textLeft() - (Math.round(cardW * 14f / ART_W) + 4);
+    }
+
+    /** Where text may start: under the wax seal and the ribbon tops. */
+    private int textTop() {
+        return Math.round(cardW * (float) ART_TOP / ART_W) + 2;
+    }
+
+    private List<FormattedCharSequence> titleLines(JsonObject c) {
+        return font.split(Component.literal(ClientState.str(c, "name")), textWidth());
+    }
+
+    private List<FormattedCharSequence> descLines(JsonObject c) {
+        String desc = ClientState.str(c, "description");
+        return desc.isEmpty() ? List.of() : font.split(Component.literal(desc), textWidth());
+    }
+
+    private static String objectiveLine(JsonObject c, JsonObject o) {
+        String state = ClientState.str(c, "state");
+        boolean showProgress = state.equals("active") || state.equals("ready");
+        int have = ClientState.integer(o, "have");
+        int count = ClientState.integer(o, "count");
+        boolean done = showProgress && have >= count;
+        return (done ? "✔ " : "• ") + ClientState.str(o, "text") + (showProgress ? "  " + have + "/" + count : count > 1 ? "  x" + count : "");
+    }
+
+    private List<FormattedCharSequence> objectiveLines(JsonObject c, JsonObject o) {
+        return font.split(Component.literal(objectiveLine(c, o)), textWidth());
+    }
+
+    /** Height of the text block: title, description and objectives, all wrapped, nothing cut. */
+    private int textHeight(JsonObject c) {
+        int h = titleLines(c).size() * 10 + 1 + descLines(c).size() * 9 + 3;
+        if (c.has("objectives")) for (JsonElement oe : c.getAsJsonArray("objectives")) h += objectiveLines(c, oe.getAsJsonObject()).size() * 10;
+        return h;
+    }
+
+    private int cardHeight(JsonObject c) {
+        return textTop() + textHeight(c) + FOOTER;
+    }
+
+    private static String rewardText(JsonObject c) {
+        return ClientState.integer(c, "coins") + " coins" + (c.has("companion") ? " + " + ClientState.str(c, "companion") : "");
+    }
+
+    private String actionLabel(JsonObject c) {
+        return switch (ClientState.str(c, "state")) {
+            case "ready" -> "Turn in for reward";
+            case "open" -> "Accept";
+            case "active" -> "In progress · press J";
+            case "full" -> "Bounty limit reached (" + data.get("max").getAsInt() + ")";
+            case "resting" -> "Back in " + ClientState.integer(c, "minutes") + " min";
+            default -> "Locked: " + ClientState.str(c, "locked");
+        };
+    }
+
+    /**
+     * Draws the card art in three bands so the wax seal and ribbon tops keep their shape however tall the notice is:
+     * the top band and the ragged bottom band at the card's own scale, the plain paper between them stretched.
+     */
+    private void drawArt(GuiGraphics g, String name, int x, int y, int h) {
+        int topH = Math.round(cardW * (float) ART_TOP / ART_W);
+        int botH = Math.round(cardW * (float) (ART_H - ART_BOTTOM) / ART_W);
+        int midH = Math.max(1, h - topH - botH);
+        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+        g.blit(HudArt.tex(name), x, y, cardW, topH, 0f, 0f, ART_W, ART_TOP, ART_W, ART_H);
+        g.blit(HudArt.tex(name), x, y + topH, cardW, midH, 0f, ART_TOP, ART_W, ART_BOTTOM - ART_TOP, ART_W, ART_H);
+        g.blit(HudArt.tex(name), x, y + topH + midH, cardW, botH, 0f, ART_BOTTOM, ART_W, ART_H - ART_BOTTOM, ART_W, ART_H);
+        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+    }
+
+    private void drawCard(GuiGraphics g, Font font, JsonObject c, int index, int x, int y, int cardH, int mouseX, int mouseY, int viewTop, int viewBottom) {
         String state = ClientState.str(c, "state");
         boolean dim = state.equals("resting") || state.equals("locked");
         // Painted parchment with a wax seal: green ribbons while active, gold when ready to hand in.
         if (dim) HudArt.tint(0.78f, 0.74f, 0.68f, 1f);
-        HudArt.draw(g, state.equals("ready") ? "card_ready" : state.equals("active") ? "card_active" : "card", x, y, cardW, CARD_H, 128, 80);
+        drawArt(g, state.equals("ready") ? "card_ready" : state.equals("active") ? "card_active" : "card", x, y, cardH);
         HudArt.tint(1f, 1f, 1f, 1f);
-        // Text sits inside the paper: below the wax seal and clear of the ragged edges and ribbons.
-        int tx = x + 14;
-        int inner = cardW - 28;
-        int ty = y + 17;
-        g.drawString(font, Panels.fit(font, ClientState.str(c, "name"), inner), tx, ty, 0xFF7A1E10, false);
-        ty += 11;
-        String desc = ClientState.str(c, "description");
-        if (!desc.isEmpty()) {
-            List<FormattedCharSequence> lines = font.split(Component.literal(desc), inner);
-            for (int i = 0; i < lines.size() && i < 2; i++) {
-                g.drawString(font, lines.get(i), tx, ty, INK_SOFT, false);
-                ty += 9;
-            }
+        // Text sits inside the paper: below the wax seal, clear of the ragged edges and ribbons, wrapped (never cut).
+        int tx = x + textLeft();
+        int ty = y + textTop();
+        for (FormattedCharSequence line : titleLines(c)) {
+            g.drawString(font, line, tx, ty, 0xFF7A1E10, false);
+            ty += 10;
         }
-        ty += 2;
+        ty += 1;
+        for (FormattedCharSequence line : descLines(c)) {
+            g.drawString(font, line, tx, ty, INK_SOFT, false);
+            ty += 9;
+        }
+        ty += 3;
         if (c.has("objectives")) {
             boolean showProgress = state.equals("active") || state.equals("ready");
             for (JsonElement oe : c.getAsJsonArray("objectives")) {
                 JsonObject o = oe.getAsJsonObject();
-                int have = ClientState.integer(o, "have");
-                int count = ClientState.integer(o, "count");
-                boolean done = showProgress && have >= count;
-                String line = (done ? "✔ " : "• ") + ClientState.str(o, "text") + (showProgress ? "  " + have + "/" + count : count > 1 ? "  x" + count : "");
-                g.drawString(font, Panels.fit(font, line, inner), tx, ty, done ? 0xFF2E7A2E : INK, false);
-                ty += 10;
-                if (ty > y + CARD_H - 46) break;
+                boolean done = showProgress && ClientState.integer(o, "have") >= ClientState.integer(o, "count");
+                for (FormattedCharSequence line : objectiveLines(c, o)) {
+                    g.drawString(font, line, tx, ty, done ? 0xFF2E7A2E : INK, false);
+                    ty += 10;
+                }
             }
         }
 
         // Reward line.
-        int rewardY = y + CARD_H - 36;
+        int rewardY = y + cardH - 36;
         HudArt.icon(g, "coin", tx - 1, rewardY - 1, 10);
-        String reward = ClientState.integer(c, "coins") + " coins" + (c.has("companion") ? " + " + ClientState.str(c, "companion") : "");
-        g.drawString(font, Panels.fit(font, reward, inner - 12), tx + 11, rewardY, 0xFF8A6A00, false);
+        g.drawString(font, Panels.fit(font, rewardText(c), textWidth() - 12), tx + 11, rewardY, 0xFF8A6A00, false);
 
         // One action.
-        int bx = x + 14;
-        int by = y + CARD_H - 24;
-        int bw = cardW - 28;
+        int bx = tx;
+        int by = y + cardH - 24;
+        int bw = textWidth();
         int bh = 13;
-        String label;
-        int color;
-        boolean clickable;
-        switch (state) {
-            case "ready" -> { label = "Turn in for reward"; color = 0xFF2E8A2E; clickable = true; }
-            case "open" -> { label = "Accept"; color = 0xFFB0761E; clickable = true; }
-            case "active" -> { label = "In progress  ·  J: quest log"; color = 0xFF5A6A80; clickable = false; }
-            case "full" -> { label = "Bounty limit reached (" + data.get("max").getAsInt() + ")"; color = 0xFF8A5A5A; clickable = false; }
-            case "resting" -> { label = "Back in " + ClientState.integer(c, "minutes") + " min"; color = 0xFF7A7060; clickable = false; }
-            default -> { label = "Locked: " + ClientState.str(c, "locked"); color = 0xFF7A7060; clickable = false; }
-        }
+        String label = actionLabel(c);
+        boolean clickable = state.equals("ready") || state.equals("open");
+        int color = switch (state) {
+            case "ready" -> 0xFF2E8A2E;
+            case "open" -> 0xFFB0761E;
+            case "active" -> 0xFF5A6A80;
+            case "full" -> 0xFF8A5A5A;
+            default -> 0xFF7A7060;
+        };
         boolean hover = clickable && mouseX >= bx && mouseX < bx + bw && mouseY >= by && mouseY < by + bh
                 && mouseY >= viewTop && mouseY < viewBottom;
         g.fill(bx, by, bx + bw, by + bh, hover ? lighten(color) : color);

@@ -3,7 +3,7 @@
   "giver": "quest_board",
   "repeatable": true,
   "cooldown_minutes": 30,
-  "description": "The forge is running cold. Bring coal, and raw iron while you're at it.",
+  "description": "The forge is running cold. Bring coal and raw iron.",
   "objectives": [
     {
       "type": "deliver",

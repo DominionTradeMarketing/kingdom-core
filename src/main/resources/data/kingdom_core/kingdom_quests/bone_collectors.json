@@ -1,15 +1,15 @@
 {
-  "name": "Bone Collectors",
+  "name": "Rogue Archers",
   "giver": "quest_board",
   "repeatable": true,
   "cooldown_minutes": 20,
-  "description": "Skeleton archers have been shooting at the farmers. Put them down.",
+  "description": "Greenwood archers have been shooting at the woodcutters. Put them down.",
   "objectives": [
     {
       "type": "kill",
-      "target": "minecraft:skeleton",
+      "target": "kingdom_core:greenwood_archer",
       "count": 8,
-      "text": "Skeletons slain"
+      "text": "Archers slain"
     }
   ],
   "rewards": {

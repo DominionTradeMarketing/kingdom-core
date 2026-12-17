@@ -16,7 +16,8 @@ class EnemyRingsTest {
 
     @Test
     void tiersGrowWithDistance() {
-        assertEquals(1, EnemyRings.tierAt(200));
+        assertEquals(0, EnemyRings.tierAt(250));
+        assertEquals(1, EnemyRings.tierAt(300));
         assertEquals(2, EnemyRings.tierAt(600));
         assertEquals(3, EnemyRings.tierAt(1200));
         assertEquals(4, EnemyRings.tierAt(2000));
