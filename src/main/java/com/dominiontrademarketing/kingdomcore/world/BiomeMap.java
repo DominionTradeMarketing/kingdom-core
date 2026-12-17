@@ -86,6 +86,7 @@ public final class BiomeMap {
                         : BossGates.townCenter(server);
                 write(server, out, "wide", c[0], c[1], 6144, 16, Boolean.getBoolean("kingdom_core.biomemap.heights"));
                 write(server, out, "near", c[0], c[1], 2048, 4, false);
+                if (Boolean.getBoolean("kingdom_core.biomemap.holes")) holes(server, out, c[0], c[1]);
                 KingdomCore.LOGGER.info("{}PASS wrote {}", RESULT_PREFIX, out.toAbsolutePath());
             } catch (Exception ex) {
                 KingdomCore.LOGGER.error("{}FAIL", RESULT_PREFIX, ex);
@@ -204,6 +205,62 @@ public final class BiomeMap {
         Files.writeString(dir.resolve(name + ".json"), new GsonBuilder().setPrettyPrinting().create().toJson(json));
         KingdomCore.LOGGER.info("{}{}: {}x{} samples, {} biomes, {} ms", RESULT_PREFIX, name, size, size, order.size(),
                 System.currentTimeMillis() - start);
+    }
+
+    /**
+     * Generates the land around (cx, cz) for real and measures what carvers and lakes did to it: for each sampled
+     * column, the generator's own ground height (before caves, ravines and lakes) against the real ground.
+     * Writes holes.json: how many columns are sunk 4+ / 10+ blocks (holes you fall into), and how much cave air there
+     * is deep underground (so caves for mining are kept). Five 192-block squares: town and four spots 1,500 out.
+     */
+    static void holes(MinecraftServer server, Path dir, int cx, int cz) throws IOException {
+        ServerLevel level = server.overworld();
+        var gen = level.getChunkSource().getGenerator();
+        var random = level.getChunkSource().randomState();
+        int[][] spots = {{cx, cz}, {cx + 1500, cz}, {cx - 1500, cz}, {cx, cz + 1500}, {cx, cz - 1500}};
+        int half = 96, step = 3;
+        long columns = 0, sunk4 = 0, sunk10 = 0, caveAir = 0, deepSolid = 0;
+        long start = System.currentTimeMillis();
+        for (int[] s : spots) {
+            for (int x = s[0] - half; x < s[0] + half; x += step) {
+                for (int z = s[1] - half; z < s[1] + half; z += step) {
+                    var chunk = level.getChunk(x >> 4, z >> 4); // generates it (full status)
+                    int base = gen.getBaseHeight(x, z, net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG, level, random) - 1;
+                    if (base < gen.getSeaLevel()) continue; // under water: not a hole you walk into
+                    // real ground: first solid block from above, skipping trees and plants (water/lava count as a hole)
+                    var at = new net.minecraft.core.BlockPos.MutableBlockPos(x, base + 12, z);
+                    int real = base - 60;
+                    for (int y = base + 12; y > base - 60; y--) {
+                        at.setY(y);
+                        var st = chunk.getBlockState(at);
+                        if (st.blocksMotion() && !st.is(net.minecraft.tags.BlockTags.LEAVES) && !st.is(net.minecraft.tags.BlockTags.LOGS)) {
+                            real = y;
+                            break;
+                        }
+                    }
+                    columns++;
+                    int depth = base - real;
+                    if (depth >= 4) sunk4++;
+                    if (depth >= 10) sunk10++;
+                    // cave air from 20 below the ground down to y -40
+                    var pos = new net.minecraft.core.BlockPos.MutableBlockPos(x, 0, z);
+                    for (int y = Math.min(real, base) - 20; y > -40; y -= 2) {
+                        pos.setY(y);
+                        if (chunk.getBlockState(pos).isAir()) caveAir++; else deepSolid++;
+                    }
+                }
+            }
+        }
+        JsonObject json = new JsonObject();
+        json.addProperty("land_columns", columns);
+        json.addProperty("sunk_4_plus", sunk4);
+        json.addProperty("sunk_10_plus", sunk10);
+        json.addProperty("holes_per_1000", columns == 0 ? 0 : Math.round(sunk4 * 10000.0 / columns) / 10.0);
+        json.addProperty("deep_holes_per_1000", columns == 0 ? 0 : Math.round(sunk10 * 10000.0 / columns) / 10.0);
+        json.addProperty("cave_air_percent", caveAir + deepSolid == 0 ? 0 : Math.round(caveAir * 1000.0 / (caveAir + deepSolid)) / 10.0);
+        Files.createDirectories(dir);
+        Files.writeString(dir.resolve("holes.json"), new GsonBuilder().setPrettyPrinting().create().toJson(json));
+        KingdomCore.LOGGER.info("{}holes: {} ({} ms)", RESULT_PREFIX, json, System.currentTimeMillis() - start);
     }
 
     private static String family(Holder<Biome> b) {
