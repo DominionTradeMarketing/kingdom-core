@@ -169,6 +169,8 @@ Friends install once and then always match the server. Guide to send them:
 - Twilight Forest and GeckoLib download from their official sites; only our jar is on the branch.
 - Mod versions are pinned in `tools/clientpack/pack.json`; the server address is in
   `tools/clientpack/server-address.txt`. Every Build checks all links and checksums.
+- **Discord:** `bash ~/kingdom-core/server/xelabrain/post-modpack.sh` posts the join steps and the import file to the
+  Discord channel (webhook from the Discord link config). Pin it in Discord.
 - Every Build still makes a `client-pack` artifact (a `.mrpack` and a plain zip for the normal
   launcher). Those don't update themselves; share them privately since they contain the Twilight Forest jar.
 
