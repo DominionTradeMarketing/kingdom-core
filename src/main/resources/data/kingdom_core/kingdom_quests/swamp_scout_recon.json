@@ -8,7 +8,7 @@
       "type": "kill",
       "target": "minecraft:slime",
       "text": "Swamp slimes cleared",
-      "hint": "Slimes come to you past the safe ring. Follow the arrow.",
+      "hint": "Day or night, past the safe ring. They come to you; follow the arrow.",
       "count": 8
     },
     {

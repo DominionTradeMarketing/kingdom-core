@@ -635,7 +635,7 @@ public final class ClientSync {
                 net.minecraft.core.BlockPos out = com.dominiontrademarketing.kingdomcore.quest.QuestHunt.outward(player.serverLevel(), player.blockPosition(), info.tier());
                 return goalJson(text, GlobalPos.of(net.minecraft.world.level.Level.OVERWORLD, out), player);
             }
-            if (info.night() && player.level().isDay()) {
+            if (info.night() && player.level().isDay() && !hint.toLowerCase(java.util.Locale.ROOT).contains("night")) {
                 return goalJson(hint + " (they come out at night)", null, player);
             }
         }
