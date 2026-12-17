@@ -1,0 +1,11 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:slime",
+    "minecraft:magma_cube",
+    "kingdom_core:bog_slime",
+    "kingdom_core:gloom_slime",
+    "kingdom_core:shale_slime",
+    "kingdom_core:sand_slime"
+  ]
+}

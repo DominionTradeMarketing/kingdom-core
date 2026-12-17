@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": {"model": "kingdom_core:block/grave"},
+    "facing=east": {"model": "kingdom_core:block/grave", "y": 90},
+    "facing=south": {"model": "kingdom_core:block/grave", "y": 180},
+    "facing=west": {"model": "kingdom_core:block/grave", "y": 270}
+  }
+}

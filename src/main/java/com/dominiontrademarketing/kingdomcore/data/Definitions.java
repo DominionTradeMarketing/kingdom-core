@@ -60,7 +60,9 @@ public final class Definitions {
     private static ClanNpcSettings clanNpcs = ClanNpcSettings.DEFAULTS;
     private static RaidSettings raids = RaidSettings.DEFAULTS;
     private static TravelSettings travel = TravelSettings.DEFAULTS;
+    private static com.dominiontrademarketing.kingdomcore.rules.ContractSettings contracts = com.dominiontrademarketing.kingdomcore.rules.ContractSettings.DEFAULTS;
     private static com.dominiontrademarketing.kingdomcore.rules.WeaponRollSettings weaponRolls = com.dominiontrademarketing.kingdomcore.rules.WeaponRollSettings.DEFAULTS;
+    private static com.dominiontrademarketing.kingdomcore.rules.SalvageSettings salvage = com.dominiontrademarketing.kingdomcore.rules.SalvageSettings.DEFAULTS;
     private static Map<String, Chronicle> chronicles = Map.of();
     private static Map<String, com.dominiontrademarketing.kingdomcore.rules.CampLayout> camps = Map.of();
 
@@ -102,8 +104,13 @@ public final class Definitions {
     public static RaidSettings raids() { return raids; }
     /** Fast travel costs, cooldown and warm-up, from kingdom_settings/travel.json. */
     public static TravelSettings travel() { return travel; }
+
+    /** Daily contracts, from kingdom_settings/contracts.json. */
+    public static com.dominiontrademarketing.kingdomcore.rules.ContractSettings contracts() { return contracts; }
     /** Random weapon rarities, perks and elements, from kingdom_settings/weapon_rolls.json. */
     public static com.dominiontrademarketing.kingdomcore.rules.WeaponRollSettings weaponRolls() { return weaponRolls; }
+    /** Weapon salvage prices at the Blacksmith, from kingdom_settings/salvage.json. */
+    public static com.dominiontrademarketing.kingdomcore.rules.SalvageSettings salvage() { return salvage; }
     /** Theme story chains for kingdoms (kingdom_chronicles), by theme id. */
     public static Map<String, Chronicle> chronicles() { return chronicles; }
     /** Raid war camps (kingdom_camps), by theme id. */
@@ -130,7 +137,9 @@ public final class Definitions {
             case "clan_npcs" -> ClanNpcSettings.fromJson(id, json);
             case "raids" -> RaidSettings.fromJson(id, json);
             case "travel" -> TravelSettings.fromJson(id, json);
+            case "contracts" -> com.dominiontrademarketing.kingdomcore.rules.ContractSettings.fromJson(id, json);
             case "weapon_rolls" -> com.dominiontrademarketing.kingdomcore.rules.WeaponRollSettings.fromJson(id, json);
+            case "salvage" -> com.dominiontrademarketing.kingdomcore.rules.SalvageSettings.fromJson(id, json);
             default -> null;
         }, m -> {
             economy = m.get("economy") instanceof EconomySettings e ? e : EconomySettings.DEFAULTS;
@@ -141,8 +150,11 @@ public final class Definitions {
             clanNpcs = m.get("clan_npcs") instanceof ClanNpcSettings n ? n : ClanNpcSettings.DEFAULTS;
             raids = m.get("raids") instanceof RaidSettings r ? r : RaidSettings.DEFAULTS;
             travel = m.get("travel") instanceof TravelSettings v ? v : TravelSettings.DEFAULTS;
+            contracts = m.get("contracts") instanceof com.dominiontrademarketing.kingdomcore.rules.ContractSettings c
+                    ? c : com.dominiontrademarketing.kingdomcore.rules.ContractSettings.DEFAULTS;
             weaponRolls = m.get("weapon_rolls") instanceof com.dominiontrademarketing.kingdomcore.rules.WeaponRollSettings w ? w
                     : com.dominiontrademarketing.kingdomcore.rules.WeaponRollSettings.DEFAULTS;
+            salvage = m.get("salvage") instanceof com.dominiontrademarketing.kingdomcore.rules.SalvageSettings sv ? sv : com.dominiontrademarketing.kingdomcore.rules.SalvageSettings.DEFAULTS;
         }));
         event.addListener(new Loader<>("kingdom_chronicles", Chronicle::fromJson, m -> chronicles = m));
         event.addListener(new Loader<>("kingdom_camps", com.dominiontrademarketing.kingdomcore.rules.CampLayout::fromJson, m -> camps = m));

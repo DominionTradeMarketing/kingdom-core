@@ -192,7 +192,20 @@ public final class HudLayer {
                 }
             }
         }
-        String more = active.size() > 1 ? "+" + (active.size() - 1) + " more quests · " + KingdomClient.questKeyName() + ": log"
+        // Daily contracts, one short line while some are left.
+        JsonObject daily = ClientState.contracts();
+        if (daily != null && daily.has("list")) {
+            int done = 0;
+            int total = daily.getAsJsonArray("list").size();
+            for (JsonElement e : daily.getAsJsonArray("list")) if (ClientState.bool(e.getAsJsonObject(), "done")) done++;
+            if (total > 0 && done < total) {
+                String line = font.plainSubstrByWidth("Daily contracts " + done + "/" + total, inner);
+                int dy = cy[0] + 2;
+                draw.add(() -> g.drawString(font, line, x + 4, dy, 0xFFFFB040, true));
+                cy[0] += 12;
+            }
+        }
+                String more = active.size() > 1 ? "+" + (active.size() - 1) + " more quests · " + KingdomClient.questKeyName() + ": log"
                 : active.isEmpty() ? "" : KingdomClient.questKeyName() + ": quest log";
         if (!more.isEmpty()) {
             int my = cy[0];

@@ -1,0 +1,106 @@
+{
+  "_comment": "Daily contracts (Draft). Every day 'per_day' contracts are picked from the list, the same for everyone, and they reset at midnight in 'time_zone'. No need to accept them: progress counts by itself. Missing a day costs nothing. Each finished contract pays its coins; finishing all of them gives a Daily Chest (chest_coins plus loot from loot_table kingdom_core:gameplay/daily_chest). Party members within party_range blocks share kills. Types: kill (target: entity id, #tag or 'monster' for any hostile), kill_far (target: lowest enemy ring tier), mine (target: block id or #tag), harvest (ripe crops), bounty (finish Bounty Master bounties). count: [min, max].",
+  "time_zone": "America/New_York",
+  "per_day": 3,
+  "chest_coins": 60,
+  "party_range": 64,
+  "contracts": [
+    {
+      "id": "slay_monsters",
+      "text": "Slay {n} monsters",
+      "type": "kill",
+      "target": "monster",
+      "count": [
+        15,
+        25
+      ],
+      "coins": 25
+    },
+    {
+      "id": "undead",
+      "text": "Put {n} undead to rest",
+      "type": "kill",
+      "target": "#kingdom_core:contract_undead",
+      "count": [
+        6,
+        10
+      ],
+      "coins": 30
+    },
+    {
+      "id": "spiders",
+      "text": "Squash {n} spiders",
+      "type": "kill",
+      "target": "#kingdom_core:contract_spiders",
+      "count": [
+        6,
+        10
+      ],
+      "coins": 25
+    },
+    {
+      "id": "slimes",
+      "text": "Pop {n} slimes",
+      "type": "kill",
+      "target": "#kingdom_core:contract_slimes",
+      "count": [
+        6,
+        10
+      ],
+      "coins": 25
+    },
+    {
+      "id": "far_wilds",
+      "text": "Defeat {n} enemies far from town",
+      "type": "kill_far",
+      "target": "2",
+      "count": [
+        8,
+        12
+      ],
+      "coins": 40
+    },
+    {
+      "id": "ores",
+      "text": "Mine {n} ores",
+      "type": "mine",
+      "target": "#c:ores",
+      "count": [
+        16,
+        24
+      ],
+      "coins": 25
+    },
+    {
+      "id": "logs",
+      "text": "Chop {n} logs",
+      "type": "mine",
+      "target": "#minecraft:logs",
+      "count": [
+        32,
+        48
+      ],
+      "coins": 20
+    },
+    {
+      "id": "crops",
+      "text": "Harvest {n} ripe crops",
+      "type": "harvest",
+      "count": [
+        24,
+        40
+      ],
+      "coins": 20
+    },
+    {
+      "id": "bounty",
+      "text": "Finish a bounty from the Bounty Master",
+      "type": "bounty",
+      "count": [
+        1,
+        1
+      ],
+      "coins": 30
+    }
+  ]
+}
