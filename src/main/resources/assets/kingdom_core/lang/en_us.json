@@ -270,6 +270,8 @@
   "key.kingdom_core.pouch": "Open the loot pouch",
   "key.kingdom_core.dodge": "Dodge (tap)",
   "item.kingdom_core.daily_chest": "Daily Chest",
+  "block.kingdom_core.wild_cache": "Wild Cache",
+  "item.kingdom_core.wild_cache": "Wild Cache",
   "block.kingdom_core.ruby_ore": "Ruby Ore",
   "block.kingdom_core.deepslate_ruby_ore": "Deepslate Ruby Ore",
   "block.kingdom_core.sapphire_ore": "Sapphire Ore",

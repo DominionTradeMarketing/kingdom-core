@@ -1,5 +1,5 @@
 {
-  "_comment": "Titles and collections (Draft). Collections: picking items up (straight off the ground, or into the loot pouch) counts; things a player threw down don't. Each tier pays its coins once. Titles: earned automatically, checked every few seconds; wear one with /kingdom titles (or the Titles button in the quest log) and it shows before your name in chat and the player list. Title types: boss (target = dungeon id), all_bosses, monster_kills (count), kill (target = entity id, count), bestiary (every world enemy slain once), collection (target = collection id, count = tier), world_events (count), daily_chests (count), level (count = player level).",
+  "_comment": "Titles and collections (Draft). Collections: picking items up (straight off the ground, or into the loot pouch) counts; things a player threw down don't. Each tier pays its coins once. Titles: earned automatically, checked every few seconds; wear one with /kingdom titles (or the Titles button in the quest log) and it shows before your name in chat and the player list. Title types: boss (target = dungeon id), all_bosses, monster_kills (count), kill (target = entity id, count), bestiary (every world enemy slain once), collection (target = collection id, count = tier), world_events (count), daily_chests (count), level (count = player level), sites_found (count), sites_looted (count), lore (every journal page).",
   "collections": [
     {"id": "bones", "name": "Bones", "icon": "minecraft:bone", "items": ["minecraft:bone", "minecraft:bone_meal", "kingdom_core:necrotic_bone"], "tiers": [32, 128, 512], "coins": [25, 75, 200]},
     {"id": "ores", "name": "Ores and Gems", "icon": "minecraft:raw_iron", "items": ["minecraft:raw_iron", "minecraft:raw_gold", "minecraft:raw_copper", "minecraft:coal", "minecraft:diamond", "minecraft:emerald", "minecraft:lapis_lazuli", "minecraft:redstone", "kingdom_core:rough_ruby", "kingdom_core:rough_sapphire", "kingdom_core:rough_topaz", "kingdom_core:rough_jade", "kingdom_core:rough_onyx", "kingdom_core:rough_moonstone", "kingdom_core:raw_silver", "kingdom_core:raw_deepsteel"], "tiers": [64, 256, 1024], "coins": [25, 75, 200]},
@@ -31,6 +31,10 @@
     {"id": "prospector", "name": "Prospector", "color": "aqua", "desc": "Finish the Ores and Gems collection", "type": "collection", "target": "ores", "count": 3},
     {"id": "lumberjack", "name": "Lumberjack", "color": "gold", "desc": "Finish the Logs collection", "type": "collection", "target": "logs", "count": 3},
     {"id": "harvester", "name": "Harvester", "color": "yellow", "desc": "Finish the Harvest collection", "type": "collection", "target": "harvest", "count": 3},
-    {"id": "trophy_hunter", "name": "Trophy Hunter", "color": "red", "desc": "Finish the Monster Trophies collection", "type": "collection", "target": "trophies", "count": 3}
+    {"id": "trophy_hunter", "name": "Trophy Hunter", "color": "red", "desc": "Finish the Monster Trophies collection", "type": "collection", "target": "trophies", "count": 3},
+    {"id": "wayfarer", "name": "Wayfarer", "color": "green", "desc": "Find 10 wild sites", "type": "sites_found", "count": 10},
+    {"id": "pathfinder", "name": "Pathfinder", "color": "aqua", "desc": "Find 40 wild sites", "type": "sites_found", "count": 40},
+    {"id": "ruin_raider", "name": "Ruin Raider", "color": "gold", "desc": "Open 25 wild caches", "type": "sites_looted", "count": 25},
+    {"id": "loremaster", "name": "Loremaster", "color": "light_purple", "desc": "Find every page of the traveler's journal", "type": "lore"}
   ]
 }

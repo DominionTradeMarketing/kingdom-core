@@ -55,6 +55,12 @@ public record TitleSettings(List<Collection> collections, List<Title> titles) {
         WORLD_EVENTS,
         /** Earn {@code count} Daily Chests. */
         DAILY_CHESTS,
+        /** Find {@code count} wild sites. */
+        SITES_FOUND,
+        /** Loot {@code count} wild site caches. */
+        SITES_LOOTED,
+        /** Find every page of the traveler's journal. */
+        LORE,
         /** Reach player level {@code count}. */
         LEVEL
     }

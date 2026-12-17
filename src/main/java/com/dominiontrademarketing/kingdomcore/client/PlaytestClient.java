@@ -247,7 +247,7 @@ public final class PlaytestClient {
         waitFor(s, "the Kingdom menu from its key", () -> KingdomMenu.tabOf(Minecraft.getInstance().screen) != null, 60);
         layout(s, "menu");
         shot(s, "menu");
-        for (String tab : new String[] {"Quests", "Skills", "Level", "Pouch", "Bestiary", "Town", "Travel", "Mounts", "Party", "Kingdom", "Guide"}) {
+        for (String tab : new String[] {"Quests", "Skills", "Level", "Pouch", "Bestiary", "Town", "Travel", "Mounts", "Party", "Kingdom", "Journal", "Guide"}) {
             click(s, tab + " tab", l -> l.equals(tab));
             waitFor(s, "the " + tab + " tab", () -> {
                 KingdomMenu.Tab t = KingdomMenu.tabOf(Minecraft.getInstance().screen);
@@ -314,6 +314,9 @@ public final class PlaytestClient {
 
         section(s, "Clan: Heart, Keep, Steward and raid");
         later(s, PlaytestClient::clan);
+
+        section(s, "Wild sites: natural ruins and camps, guards, your own share, the journal");
+        later(s, PlaytestClient::wildSites);
 
         section(s, "Finish");
         waitTicks(s, 60);
@@ -1083,6 +1086,154 @@ public final class PlaytestClient {
             cmd(s, "time set noon");
             waitTicks(s, 20);
         }
+    }
+
+    /** Chat lines since {@link #chatMark}, all of them. */
+    private static String chatAll() {
+        return chatMark >= CHAT.size() ? "" : String.join(" / ", CHAT.subList(chatMark, CHAT.size()));
+    }
+
+    /** "WILD_SITE id cache x y z view x y z tier t" from the find command's reply, or null. */
+    @Nullable
+    private static int[] wildReply(String site) {
+        String chat = chatAll();
+        int at = chat.indexOf("WILD_SITE " + site + " ");
+        if (at < 0) return null;
+        String[] w = chat.substring(at).split("[ /]+");
+        try {
+            return new int[] {Integer.parseInt(w[3]), Integer.parseInt(w[4]), Integer.parseInt(w[5]), Integer.parseInt(w[11])};
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** The last "guards alive N" in the chat, or -1. */
+    private static int wildGuards(String chat) {
+        int at = chat.lastIndexOf("guards alive ");
+        if (at < 0) return -1;
+        String[] w = chat.substring(at + 13).split("[^0-9]", 2);
+        return w[0].isEmpty() ? -1 : Integer.parseInt(w[0]);
+    }
+
+    private static void wildSites(List<Step> s) {
+        // ten far-off sites mean a lot of fresh terrain: a short view distance keeps the CI server from falling minutes behind
+        int[] view = {0};
+        run(s, () -> {
+            var o = Minecraft.getInstance().options;
+            view[0] = o.renderDistance().get();
+            o.renderDistance().set(4);
+            o.broadcastOptions();
+        });
+        cmd(s, "time set noon");
+        cmd(s, "kill @e[type=!minecraft:player,tag=kingdom_wild_guard]");
+        int[] found = {0};
+        List<String> missing = new ArrayList<>();
+        String[] sites = {"bandit_camp", "ruined_watchtower", "wayside_shrine", "travelers_camp", "fallen_keep", "barrow",
+                "hunters_lodge", "bog_hovel", "desert_ruin", "frozen_outpost"};
+        for (String site : sites) {
+            cmd(s, "kingdom admin wild find " + site);
+            waitFor(s, "the search for a " + site, () -> chatAll().contains("WILD_SITE " + site) || chatAll().contains("No " + site), 20 * 120);
+            later(s, x -> {
+                int[] c = wildReply(site);
+                if (c == null) {
+                    missing.add(site);
+                    note(site + ": none generated near spawn (" + chatAll() + ")");
+                    return;
+                }
+                found[0]++;
+                waitFor(x, "the " + site + " to load", () -> Minecraft.getInstance().level.hasChunk(c[0] >> 4, c[2] >> 4), 600);
+                waitFor(x, "the " + site + "'s Wild Cache to show up", () -> Minecraft.getInstance().level.getBlockState(
+                        new net.minecraft.core.BlockPos(c[0], c[1], c[2])).getBlock() == com.dominiontrademarketing.kingdomcore.wild.WildBlocks.WILD_CACHE.get(), 20 * 60);
+                waitTicks(x, 60);
+                check(x, () -> chatAll().contains("Discovered:") ? null : site + ": walking up didn't find it (chat: " + chatSince() + ")");
+                shot(x, "wild-" + site);
+                cmd(x, "kill @e[type=!minecraft:player,tag=kingdom_wild_guard]");
+            });
+        }
+        check(s, () -> found[0] >= 5 ? null : "only " + found[0] + " of 10 wild sites generated within 1600 blocks of spawn (missing " + missing + ")");
+
+        // the loop at a bandit camp: guards keep the cache shut, beat them, your own share, a journal page
+        cmd(s, "kingdom admin wild find bandit_camp");
+        waitFor(s, "the bandit camp", () -> chatAll().contains("WILD_SITE bandit_camp") || chatAll().contains("No bandit_camp"), 20 * 120);
+        later(s, x -> {
+            int[] c = wildReply("bandit_camp");
+            if (c == null) {
+                note("no bandit camp to play the loop at");
+                return;
+            }
+            // the camp's chunks finish loading on the server first, then start it fresh
+            waitFor(x, "the camp to load", () -> Minecraft.getInstance().level.hasChunk(c[0] >> 4, c[2] >> 4), 600);
+            waitTicks(x, 40);
+            cmd(x, "kingdom admin wild reset");
+            waitTicks(x, 60);
+            var pos = new net.minecraft.core.BlockPos(c[0], c[1], c[2]);
+            if (c[3] >= 1) {
+                // the server's own count: guards alive near the cache. Guards wait until the chunks around the
+                // camp are fully loaded, which takes a few seconds after a teleport on a busy server, so ask again
+                int[] asked = {0};
+                waitFor(x, "3 guards at the camp", () -> {
+                    if (wildGuards(chatAll()) >= 3) return true;
+                    if (asked[0]++ % 40 == 0) {
+                        chatMark = CHAT.size();
+                        Minecraft.getInstance().player.connection.sendCommand("kingdom admin wild info");
+                    }
+                    return false;
+                }, 20 * 90);
+                shot(x, "wild-guards");
+            } else {
+                note("the camp is in the town's safe zone: no guards there");
+            }
+            // stand at the cache's front and open it
+            later(x, y -> {
+                var mc = Minecraft.getInstance();
+                var state = mc.level.getBlockState(pos);
+                net.minecraft.core.Direction f = state.hasProperty(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING)
+                        ? state.getValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING) : net.minecraft.core.Direction.SOUTH;
+                var front = pos.relative(f, 2);
+                tp(y, front.getX() + 0.5, front.getY(), front.getZ() + 0.5, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+                if (c[3] >= 1) {
+                    useOn(y, pos);
+                    waitTicks(y, 20);
+                    check(y, () -> !(Minecraft.getInstance().screen instanceof AbstractContainerScreen<?>) ? null : "the cache opened with guards alive");
+                    cmd(y, "kill @e[type=!minecraft:player,tag=kingdom_wild_guard]");
+                    waitTicks(y, 40);
+                }
+                run(y, () -> chatMark = CHAT.size());
+                useOn(y, pos);
+                waitFor(y, "the cache's share screen", () -> Minecraft.getInstance().screen instanceof AbstractContainerScreen<?>, 100);
+                check(y, () -> {
+                    var sc = Minecraft.getInstance().screen;
+                    if (!(sc instanceof AbstractContainerScreen<?> cs)) return "no share screen";
+                    if (!sc.getTitle().getString().contains("your share")) return "share screen title is '" + sc.getTitle().getString() + "'";
+                    int items = 0;
+                    for (var slot : cs.getMenu().slots) if (slot.container != Minecraft.getInstance().player.getInventory() && slot.hasItem()) items++;
+                    return items > 0 ? null : "the share is empty";
+                });
+                shot(y, "wild-cache-share");
+                close(y);
+                check(y, () -> chatAll().contains("New journal page") ? null : "no journal page from the cache (chat: " + chatSince() + ")");
+            });
+        });
+        cmd(s, "kingdom journal");
+        waitFor(s, "the journal", () -> KingdomMenu.tabOf(Minecraft.getInstance().screen) == KingdomMenu.Tab.JOURNAL, 100);
+        layout(s, "journal");
+        shot(s, "journal");
+        close(s);
+        cmd(s, "kill @e[type=!minecraft:player,tag=kingdom_wild_guard]");
+        run(s, () -> {
+            var o = Minecraft.getInstance().options;
+            o.renderDistance().set(view[0]);
+            o.broadcastOptions();
+        });
+    }
+
+    /** Right-clicks a block the way a player does. */
+    private static void useOn(List<Step> s, net.minecraft.core.BlockPos pos) {
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, new net.minecraft.world.phys.BlockHitResult(
+                    net.minecraft.world.phys.Vec3.atCenterOf(pos), net.minecraft.core.Direction.UP, pos, false));
+        });
     }
 
     private static void clan(List<Step> s) {

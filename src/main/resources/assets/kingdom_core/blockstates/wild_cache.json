@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": {"model": "kingdom_core:block/wild_cache"},
+    "facing=east": {"model": "kingdom_core:block/wild_cache", "y": 90},
+    "facing=south": {"model": "kingdom_core:block/wild_cache", "y": 180},
+    "facing=west": {"model": "kingdom_core:block/wild_cache", "y": 270}
+  }
+}
