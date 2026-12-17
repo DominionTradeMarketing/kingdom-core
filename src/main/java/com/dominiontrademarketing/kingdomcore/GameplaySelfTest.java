@@ -104,6 +104,7 @@ public final class GameplaySelfTest {
         out.add(part("death keeps weapons and equipment only", () -> com.dominiontrademarketing.kingdomcore.rules.KeepGear.selfTest(friend)));
         out.add(part("death grave: items and XP kept safe, compass, only the owner opens it", () -> com.dominiontrademarketing.kingdomcore.qol.Graves.selfTest(friend, hero)));
         out.add(part("loot pouch: pick-up, put in, take out, quests count it", () -> com.dominiontrademarketing.kingdomcore.qol.Pouch.selfTest(hero)));
+        out.add(part("no hunger: food heals, no eating at full health, out-of-combat regen", () -> com.dominiontrademarketing.kingdomcore.qol.NoHunger.selfTest(hero)));
         out.add(part("item magnet pulls nearby loot", () -> com.dominiontrademarketing.kingdomcore.qol.Magnet.selfTest(hero)));
         out.add(part("daily contracts: progress, coins once, Daily Chest, reset next day", () -> com.dominiontrademarketing.kingdomcore.qol.Contracts.selfTest(hero)));
         out.add(part("optional world events: opt-in only, waves, elite, rewards, fade", () -> com.dominiontrademarketing.kingdomcore.qol.WorldEvents.selfTest(level, hero, friend, center)));

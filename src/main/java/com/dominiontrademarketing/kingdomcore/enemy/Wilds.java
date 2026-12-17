@@ -221,7 +221,7 @@ public final class Wilds {
         }
     }
 
-    /** T2 plains at night: a fast, thin ghoul in packs. Its claws make you hungry. */
+    /** T2 plains at night: a fast, thin ghoul in packs. Its claws give Hunger: food heals half as much for a while. */
     public static class CarrionGhoul extends Armed {
         public CarrionGhoul(EntityType<? extends Monster> type, Level level) {
             super(type, level, 6);

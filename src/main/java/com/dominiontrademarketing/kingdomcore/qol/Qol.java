@@ -44,6 +44,7 @@ public final class Qol {
         bus.addListener(Titles::onNameFormat);
         bus.addListener(Titles::onTabListName);
         bus.addListener(Qol::onTick);
+        NoHunger.register(bus);
         bus.addListener(Qol::onStopped);
     }
 
