@@ -75,7 +75,9 @@ public final class MountMenus {
             if (!anyForSale) d.section(stable ? "For sale" : "Sold at the Stable");
             anyForSale = true;
             String detail = def.price() + " coins · " + stats(def);
-            if (stable) d.action(def.icon(), "Buy a " + def.name(), detail, "kingdom mount buy " + def.id());
+            String needs = questNeeded(player, def);
+            if (needs != null) d.locked(def.icon(), def.name(), "First finish the bounty '" + needs + "' (Bounty Board) · " + stats(def));
+            else if (stable) d.action(def.icon(), "Buy a " + def.name(), detail, "kingdom mount buy " + def.id());
             else d.locked(def.icon(), def.name(), detail + " · buy from the Stablemaster");
         }
         boolean anyElse = false;
@@ -91,12 +93,25 @@ public final class MountMenus {
         ClientSync.openDialog(player, d);
     }
 
+    /** The name of the quest the player must finish before buying {@code def} (without "Stable Request: "), or null. */
+    @javax.annotation.Nullable
+    static String questNeeded(ServerPlayer player, MountDefinition def) {
+        if (def.requiresQuest().isEmpty()) return null;
+        var record = com.dominiontrademarketing.kingdomcore.data.KingdomData.get(player.server).player(player.getUUID());
+        if (record.completedQuests.contains(def.requiresQuest())) return null;
+        var q = com.dominiontrademarketing.kingdomcore.data.Definitions.quests().get(def.requiresQuest());
+        String name = q != null ? q.name() : def.requiresQuest();
+        int colon = name.indexOf(": ");
+        return colon >= 0 ? name.substring(colon + 2) : name;
+    }
+
     /** "8 blocks/s · jumps 3 · 30 health", for menus. */
     static String stats(MountDefinition def) {
         double j = def.jumpBlocks();
         String jump = j == Math.floor(j) ? Integer.toString((int) j) : Double.toString(j);
         String armor = def.armor() > 0 ? " · " + (int) def.armor() + " armor" : "";
-        return def.blocksPerSecond() + " blocks/s · jumps " + jump + " · " + (int) def.health() + " health" + armor;
+        String perks = def.perks().isEmpty() ? "" : " · " + String.join(", ", def.perks().stream().map(MountPerks::describe).map(t -> t.substring(0, t.indexOf(':') > 0 ? t.indexOf(':') : t.length())).toList());
+        return def.blocksPerSecond() + " blocks/s · jumps " + jump + " · " + (int) def.health() + " health" + armor + perks;
     }
 
     // ------------------------------------------------------------ actions (from the buttons)
@@ -121,6 +136,8 @@ public final class MountMenus {
         MountDefinition def = Mounts.get(id);
         if (def == null || !def.soldAtStable()) return Chat.error("The Stablemaster doesn't sell that.");
         if (Mounts.stable(player).owned.contains(id)) return Chat.info("You already own a " + def.name() + ".");
+        String needs = questNeeded(player, def);
+        if (needs != null) return Chat.error("First finish the bounty '" + needs + "' from the Bounty Board.");
         if (!Coins.spend(player, def.price())) return Chat.error("A " + def.name() + " costs " + def.price() + " coins.");
         Mounts.give(player, id);
         Mounts.stable(player).active = id;

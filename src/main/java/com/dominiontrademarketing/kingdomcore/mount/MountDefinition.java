@@ -15,6 +15,9 @@ import com.google.gson.JsonObject;
  *       {@code price} coins), or anything else (not sold; {@code how} tells players where it comes from).</li>
  *   <li>{@code health}, {@code speed} (horse speed attribute; a vanilla horse is 0.11 to 0.34),
  *       {@code jump} (jump strength at full charge; 0.7 is about 3 blocks, 0.85 about 4.5), {@code armor}.</li>
+ *   <li>{@code step}: how high it walks up without jumping (1.0 = a full block, like a horse).</li>
+ *   <li>{@code perks}: passive perks while ridden, see {@link MountPerks}.</li>
+ *   <li>{@code requires_quest}: sold at the Stable only after this quest is done.</li>
  *   <li>{@code coats}: coat id to texture. The first coat is the default.</li>
  * </ul>
  */
@@ -32,6 +35,9 @@ public record MountDefinition(
         double speed,
         double jump,
         double armor,
+        double step,
+        java.util.List<String> perks,
+        String requiresQuest,
         Map<String, Coat> coats) {
 
     public record Coat(String id, String name, String texture) {}
@@ -51,7 +57,8 @@ public record MountDefinition(
     public String texture(String coatId) {
         Coat c = coats.get(coatId);
         if (c == null) c = coats.get(defaultCoat());
-        return c == null ? "minecraft:textures/entity/horse/horse_brown.png" : c.texture();
+        if (c != null) return c.texture();
+        return "horse".equals(model) ? "minecraft:textures/entity/horse/horse_brown.png" : "kingdom_core:textures/entity/mount_" + model + ".png";
     }
 
     /** Blocks per second on flat ground, roughly (a horse's speed attribute times 43). For menus. */
@@ -92,7 +99,20 @@ public record MountDefinition(
                 num(json, "speed", 0.3, 0.05, 0.6),
                 num(json, "jump", 0.7, 0.3, 1.5),
                 num(json, "armor", 0, 0, 30),
+                num(json, "step", 1.1, 0.6, 2.6),
+                perks(json),
+                str(json, "requires_quest", ""),
                 Collections.unmodifiableMap(coats));
+    }
+
+    private static java.util.List<String> perks(JsonObject json) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        if (json.has("perks")) json.getAsJsonArray("perks").forEach(e -> out.add(e.getAsString()));
+        return java.util.List.copyOf(out);
+    }
+
+    public boolean hasPerk(String perk) {
+        return perks.contains(perk);
     }
 
     private static String str(JsonObject o, String key, String fallback) {

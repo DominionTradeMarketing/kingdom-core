@@ -1,0 +1,17 @@
+{
+  "name": "Stable Request: Boar Wrangling",
+  "giver": "quest_board",
+  "description": "The Stablemaster has a half-tame thorn boar that only respects someone who has beaten its wild cousins.",
+  "objectives": [
+    {
+      "type": "kill",
+      "target": "kingdom_core:thorn_boar",
+      "count": 4,
+      "text": "Thorn Boars slain",
+      "hint": "Thorn Boars roam forests and charge from range"
+    }
+  ],
+  "rewards": {
+    "coins": 60
+  }
+}

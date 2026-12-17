@@ -41,6 +41,7 @@ public final class MountClient {
 
     private static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(Mounts.HORSE.get(), MountRenderer::new);
+        Mounts.GEO.forEach((model, type) -> event.registerEntityRenderer(type.get(), c -> new GeoMountRenderer(c, model, 0.8f)));
     }
 
     private static void onClientTick(ClientTickEvent.Post event) {

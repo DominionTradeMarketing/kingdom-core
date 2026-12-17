@@ -1,0 +1,26 @@
+{
+  "_comment": "Draft. See MountDefinition and MountPerks for the fields.",
+  "name": "Thorn Boar",
+  "order": 11,
+  "model": "thorn_boar",
+  "source": "stable",
+  "price": 300,
+  "requires_quest": "stable_boar_wrangling",
+  "how": "Finish the bounty 'Boar Wrangling', then buy it at the Stable",
+  "about": "A tank on four legs. Runs monsters over.",
+  "icon": "minecraft:sweet_berries",
+  "health": 50,
+  "speed": 0.27,
+  "jump": 0.6,
+  "armor": 6,
+  "step": 1.1,
+  "perks": [
+    "trample"
+  ],
+  "coats": {
+    "wild": {
+      "name": "Wild",
+      "texture": "kingdom_core:textures/entity/mount_thorn_boar.png"
+    }
+  }
+}

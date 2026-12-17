@@ -1,0 +1,17 @@
+{
+  "name": "Stable Request: Up the Mountain",
+  "giver": "quest_board",
+  "description": "Cliff harpies keep stealing lambs from the mountain herds. Drive them off and the herders will send down a ridge ram.",
+  "objectives": [
+    {
+      "type": "kill",
+      "target": "kingdom_core:cliff_harpy",
+      "count": 4,
+      "text": "Cliff Harpies slain",
+      "hint": "Cliff Harpies nest on mountains and cliffs"
+    }
+  ],
+  "rewards": {
+    "coins": 60
+  }
+}

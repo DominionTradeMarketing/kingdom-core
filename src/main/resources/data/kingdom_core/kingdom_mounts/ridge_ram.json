@@ -1,0 +1,25 @@
+{
+  "_comment": "Draft. See MountDefinition and MountPerks for the fields.",
+  "name": "Ridge Ram",
+  "order": 12,
+  "model": "ridge_ram",
+  "source": "stable",
+  "price": 300,
+  "requires_quest": "stable_mountain_ram",
+  "how": "Finish the bounty 'Up the Mountain', then buy it at the Stable",
+  "about": "Climbs 2-block ledges and jumps like nothing else. Fast on rock and snow.",
+  "icon": "minecraft:white_wool",
+  "health": 34,
+  "speed": 0.28,
+  "jump": 1.05,
+  "step": 2.1,
+  "perks": [
+    "mountain_stride"
+  ],
+  "coats": {
+    "wild": {
+      "name": "Wild",
+      "texture": "kingdom_core:textures/entity/mount_ridge_ram.png"
+    }
+  }
+}

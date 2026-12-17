@@ -251,5 +251,9 @@
   "block.kingdom_core.heart_pedestal": "Kingdom Heart",
   "key.kingdom_core.mount_whistle": "Whistle for your mount",
   "key.kingdom_core.mount_journal": "Open the Mount Journal",
-  "entity.kingdom_core.mount_horse": "Horse"
+  "entity.kingdom_core.mount_horse": "Horse",
+  "entity.kingdom_core.mount_moss_wolf": "Moss Wolf",
+  "entity.kingdom_core.mount_thorn_boar": "Thorn Boar",
+  "entity.kingdom_core.mount_ridge_ram": "Ridge Ram",
+  "entity.kingdom_core.mount_dune_strider": "Dune Strider"
 }

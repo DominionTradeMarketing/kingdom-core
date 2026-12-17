@@ -1,0 +1,26 @@
+{
+  "_comment": "Draft. See MountDefinition and MountPerks for the fields.",
+  "name": "Dune Strider",
+  "order": 13,
+  "model": "dune_strider",
+  "source": "stable",
+  "price": 300,
+  "requires_quest": "stable_desert_run",
+  "how": "Finish the bounty 'The Desert Run', then buy it at the Stable",
+  "about": "Flies across sand and shrugs off fire and lava.",
+  "icon": "minecraft:sandstone",
+  "health": 30,
+  "speed": 0.31,
+  "jump": 0.8,
+  "step": 1.1,
+  "perks": [
+    "sand_stride",
+    "fire_proof"
+  ],
+  "coats": {
+    "wild": {
+      "name": "Wild",
+      "texture": "kingdom_core:textures/entity/mount_dune_strider.png"
+    }
+  }
+}

@@ -69,6 +69,26 @@ public final class Mounts {
                     .clientTrackingRange(10)
                     .build("mount_horse"));
 
+    /** GeckoLib mounts: model name to entity type (mount_&lt;model&gt;). Width, height and seat height from tools/mounts/make_mounts.py. */
+    public static final Map<String, DeferredHolder<EntityType<?>, EntityType<GeoMountEntity>>> GEO = new LinkedHashMap<>();
+
+    static {
+        geo("moss_wolf", 1.2f, 1.4f, 23);
+        geo("thorn_boar", 1.4f, 1.45f, 24);
+        geo("ridge_ram", 1.3f, 1.6f, 26);
+        geo("dune_strider", 1.2f, 1.6f, 25);
+    }
+
+    private static void geo(String model, float width, float height, int seatPixels) {
+        String id = "mount_" + model;
+        GEO.put(model, ENTITY_TYPES.register(id, () -> EntityType.Builder.<GeoMountEntity>of(GeoMountEntity::new, MobCategory.MISC)
+                .sized(width, height)
+                .eyeHeight(height * 0.85f)
+                .passengerAttachments(seatPixels / 16f)
+                .clientTrackingRange(10)
+                .build(id)));
+    }
+
     private static Map<String, MountDefinition> mounts = Map.of();
     private static MountSettings settings = MountSettings.DEFAULTS;
 
@@ -94,6 +114,7 @@ public final class Mounts {
 
     private static void onAttributes(EntityAttributeCreationEvent event) {
         event.put(HORSE.get(), MountEntity.createAttributes().build());
+        GEO.values().forEach(t -> event.put(t.get(), MountEntity.createAttributes().build()));
     }
 
     /** Every mount, sorted by its "order". */
@@ -206,8 +227,9 @@ public final class Mounts {
         removeEntity(player.server, player.getUUID());
     }
 
-    static EntityType<MountEntity> entityTypeFor(MountDefinition def) {
-        return HORSE.get();
+    static EntityType<? extends MountEntity> entityTypeFor(MountDefinition def) {
+        var geo = GEO.get(def.model());
+        return geo != null ? geo.get() : HORSE.get();
     }
 
     static void onKnockedOut(MountEntity mount) {
