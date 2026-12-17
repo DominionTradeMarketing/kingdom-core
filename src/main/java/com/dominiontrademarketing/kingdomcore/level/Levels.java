@@ -128,11 +128,17 @@ public final class Levels {
     // ------------------------------------------------------------ XP
 
     /**
+     * The boot check turns XP off while it tests other features, so their exact coin checks don't pick up level-up
+     * coins; the level part turns it back on for itself. Never set on a real server.
+     */
+    public static boolean holdForTest = false;
+
+    /**
      * Gives XP and levels the player up as far as it reaches. {@code reason} shows on the action bar ("+40 XP: Swamp
      * found"), or nothing when null. Returns the levels gained.
      */
     public static int addXp(ServerPlayer p, long amount, @Nullable String reason) {
-        if (amount <= 0 || p.isSpectator()) return 0;
+        if (amount <= 0 || p.isSpectator() || holdForTest) return 0;
         KingdomData data = KingdomData.get(p.server);
         PlayerRecord r = data.player(p.getUUID());
         LevelSettings s = settings();

@@ -34,6 +34,8 @@ public final class LevelSelfTest {
         List<ItemStack> savedInv = new ArrayList<>();
         for (int i = 0; i < hero.getInventory().getContainerSize(); i++) savedInv.add(hero.getInventory().getItem(i).copy());
         StringBuilder notes = new StringBuilder();
+        boolean held = Levels.holdForTest;
+        Levels.holdForTest = false;
         try {
             if (s.milestones().size() < 8) bad.add("levels.json didn't load (" + s.milestones().size() + " milestones)");
 
@@ -123,6 +125,7 @@ public final class LevelSelfTest {
             LevelCommands.open(hero);
             if (s.ringLevel(2) <= 1) bad.add("tier 2 lands recommend level " + s.ringLevel(2));
         } finally {
+            Levels.holdForTest = held;
             r.level = savedLevel;
             r.xp = savedXp;
             r.coins = savedCoins;
