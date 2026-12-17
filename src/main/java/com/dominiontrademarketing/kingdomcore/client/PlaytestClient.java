@@ -401,7 +401,7 @@ public final class PlaytestClient {
         });
         keyScreen(s, "key.kingdom_core.skills", "SkillScreen", "skills-" + classId);
         // a practice dummy in front, then every skill key
-        cmd(s, "summon minecraft:husk ^ ^ ^3 {NoAI:1b,PersistenceRequired:1b,Tags:[\"pt_dummy\"],Health:200f,Attributes:[{id:\"minecraft:generic.max_health\",base:200}]}");
+        cmd(s, "summon minecraft:husk ^ ^ ^3 {NoAI:1b,PersistenceRequired:1b,Tags:[\"pt_dummy\"],Health:1000f,Attributes:[{id:\"minecraft:generic.max_health\",base:1000}]}");
         waitTicks(s, 20);
         run(s, () -> castMark = CHAT.size());
         for (int i = 1; i <= 4; i++) {
@@ -821,13 +821,25 @@ public final class PlaytestClient {
                 ? null : "Better Combat or Player Animator isn't loaded on the client");
         cmd(s, "clear @s");
         cmd(s, "time set noon");
+        // an open stone pad high above, so no wall stops the dodge (a wall zeroes the speed) and nothing else is in reach
+        final double[] home = new double[3];
+        run(s, () -> {
+            var p = Minecraft.getInstance().player;
+            home[0] = p.getX();
+            home[1] = p.getY();
+            home[2] = p.getZ();
+        });
+        cmd(s, "fill ~-8 180 ~-8 ~8 180 ~8 minecraft:stone");
+        cmd(s, "fill ~-8 181 ~-8 ~8 186 ~8 minecraft:air");
+        cmd(s, "tp @s ~ 181 ~ facing ~ 181 ~10");
+        waitTicks(s, 20);
         cmd(s, "give @s kingdom_core:levy_longsword");
         waitTicks(s, 10);
         run(s, () -> {
             Minecraft.getInstance().player.getInventory().selected = 0;
             Minecraft.getInstance().player.setXRot(5);
         });
-        // dodge: a short tap of the dodge key throws the player (measured as speed, so a wall behind can't fail it)
+        // dodge: a short tap of the dodge key throws the player backwards across the pad
         final double[] fastest = new double[1];
         run(s, () -> {
             fastest[0] = 0;
@@ -855,7 +867,7 @@ public final class PlaytestClient {
             return fastest[0] >= 0.4 ? null : "tapping the dodge key didn't throw the player (top speed " + fastest[0] + ")";
         });
         // hits on a practice dummy: damage numbers, then a sneaking heavy swing
-        cmd(s, "summon minecraft:husk ^ ^ ^2 {NoAI:1b,PersistenceRequired:1b,Tags:[\"pt_dummy\"],Health:200f,Attributes:[{id:\"minecraft:generic.max_health\",base:200}]}");
+        cmd(s, "summon minecraft:husk ^ ^ ^2 {NoAI:1b,PersistenceRequired:1b,Tags:[\"pt_dummy\"],Health:1000f,Attributes:[{id:\"minecraft:generic.max_health\",base:1000}]}");
         waitTicks(s, 30);
         for (int i = 0; i < 3; i++) {
             run(s, PlaytestClient::attackDummy);
@@ -875,6 +887,7 @@ public final class PlaytestClient {
         check(s, () -> CombatFxClient.heavyShown() > heavyMark ? null : "a sneaking full swing wasn't a heavy attack");
         cmd(s, "kill @e[tag=pt_dummy]");
         cmd(s, "clear @s");
+        later(s, x -> cmd(x, String.format(Locale.ROOT, "tp @s %.1f %.1f %.1f", home[0], home[1], home[2])));
         // out of combat again before the next section (boss gates refuse players in combat)
         waitTicks(s, (int) com.dominiontrademarketing.kingdomcore.rules.CombatTimer.COMBAT_TICKS + 30);
     }
