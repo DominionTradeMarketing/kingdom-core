@@ -182,6 +182,9 @@ dependencies {
     localRuntime "maven.modrinth:lithostitched:${lithostitched_version}"
     // Tectonic: terrain shape (mountains, valleys, rivers). Server side only.
     localRuntime "maven.modrinth:tectonic:${tectonic_version}"
+    // Xaero's Minimap: compile only, for putting landmarks and their names on its maps (client/map). It's a client
+    // mod in the friends' pack, never a dependency: client/map only touches it when it's installed.
+    compileOnly "maven.modrinth:xaeros-minimap:${xaero_minimap_version}"
 
     // GeckoLib: we compile against it (animated enemies), so it's a real dependency.
     implementation "software.bernie.geckolib:geckolib-neoforge-${minecraft_version}:${geckolib_version}"

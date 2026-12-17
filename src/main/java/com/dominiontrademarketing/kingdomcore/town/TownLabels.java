@@ -3,9 +3,7 @@ package com.dominiontrademarketing.kingdomcore.town;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.dominiontrademarketing.kingdomcore.KingdomCore;
 import com.dominiontrademarketing.kingdomcore.data.KingdomData;
-import com.dominiontrademarketing.kingdomcore.data.PlayerRecord;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -20,7 +18,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.phys.AABB;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
 /**
  * Building names for the main town: big floating names above each building (text displays, no mod needed),
@@ -193,20 +190,5 @@ public final class TownLabels {
     /** True if a floating name's tags mark it as from the latest put-up. */
     public static boolean isCurrent(java.util.Set<String> tags, int gen) {
         return tags.contains(TAG + "_" + gen);
-    }
-
-    /** Shares the town map waypoints once with each player, the first time they log in after the town exists. */
-    public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player)) return;
-        KingdomData data = KingdomData.get(player.server);
-        PlayerRecord record = data.player(player.getUUID());
-        if (record.mapShared || data.townOrigin() == null) return;
-        try {
-            player.sendSystemMessage(shareWaypoints(player));
-            record.mapShared = true;
-            data.setDirty();
-        } catch (RuntimeException e) {
-            KingdomCore.LOGGER.warn("Could not share town waypoints", e);
-        }
     }
 }

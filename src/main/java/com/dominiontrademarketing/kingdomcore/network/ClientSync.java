@@ -256,6 +256,7 @@ public final class ClientSync {
         JsonObject t = new JsonObject();
         t.addProperty("x", data.townOrigin().getX());
         t.addProperty("z", data.townOrigin().getZ());
+        t.addProperty("y", data.townOrigin().getY());
         t.addProperty("w", meta.sizeX());
         t.addProperty("d", meta.sizeZ());
         JsonArray places = new JsonArray();
@@ -263,6 +264,7 @@ public final class ClientSync {
             JsonObject p = new JsonObject();
             p.addProperty("name", l.name());
             p.addProperty("x", l.ground().getX());
+            p.addProperty("y", l.ground().getY());
             p.addProperty("z", l.ground().getZ());
             places.add(p);
         }
@@ -279,6 +281,8 @@ public final class ClientSync {
         o.addProperty("coins", r.coins);
         JsonObject town = townJson(player.server);
         if (town != null) o.add("town", town);
+        // named places for Xaero's minimap and world map (client/map)
+        o.add("landmarks", com.dominiontrademarketing.kingdomcore.travel.Landmarks.forPlayer(player, town));
         o.addProperty("class", r.classId);
         o.addProperty("inDungeon", DungeonManager.isInRun(player.getUUID()));
 

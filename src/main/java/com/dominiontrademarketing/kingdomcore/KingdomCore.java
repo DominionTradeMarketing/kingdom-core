@@ -91,7 +91,7 @@ public class KingdomCore {
         bus.addListener(NpcManager::onInteract);
         bus.addListener(NpcManager::onLightning);
         bus.addListener(NpcManager::onEntityJoin);
-        bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownLabels::onLogin);
+        // (town waypoints are no longer pasted in chat on login: the buildings are on Xaero's maps by name already)
         bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownLabels::onEntityJoin);
         bus.addListener(Skills::onLogin);
         bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownMobs::onEntityJoin);

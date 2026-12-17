@@ -950,6 +950,15 @@ public final class GameplaySelfTest {
      * A made-up gate 300 blocks east: locked until the hero walks near it, then travel there (warm-up finished at once),
      * pay for it, hit the cooldown, travel home for free, and turn Xaero "Teleport here" clicks into trips.
      */
+    /** True if the player's map landmarks have {@code id} with that found state, at the right gate name. */
+    private static boolean landmarkKnown(FakePlayer hero, String id, boolean known) {
+        for (var e : com.dominiontrademarketing.kingdomcore.travel.Landmarks.forPlayer(hero, null)) {
+            var o = e.getAsJsonObject();
+            if (o.get("id").getAsString().equals(id)) return o.get("known").getAsBoolean() == known && o.get("name").getAsString().endsWith(" Gate");
+        }
+        return false;
+    }
+
     private static String fastTravel(ServerLevel level, FakePlayer hero, BlockPos center) {
         List<String> bad = new ArrayList<>();
         var travel = com.dominiontrademarketing.kingdomcore.travel.FastTravel.class;
@@ -976,9 +985,13 @@ public final class GameplaySelfTest {
             msg = com.dominiontrademarketing.kingdomcore.travel.FastTravel.travel(hero, "town").getString();
             if (!msg.contains("already")) bad.add("trip to where you stand: " + msg);
 
+            // the map's named places (Xaero's minimap and world map): the gate is there before it's found, greyed out
+            if (!landmarkKnown(hero, pointId, false)) bad.add("landmarks: the gate isn't on the map as not found yet");
             hero.moveTo(gate.getX() + 10.5, center.getY(), gate.getZ() + 0.5, 0, 0);
             if (com.dominiontrademarketing.kingdomcore.travel.FastTravel.discover(hero) != 1) bad.add("walking up to the gate didn't unlock it");
             if (!r.travelSpots.contains(pointId)) bad.add("unlock not saved");
+            if (!landmarkKnown(hero, pointId, true)) bad.add("landmarks: the gate isn't marked found after visiting it");
+            if (!ClientSync.json(hero).contains("\"landmarks\"")) bad.add("landmarks missing from the HUD sync");
             home(hero, center);
 
             int cost = com.dominiontrademarketing.kingdomcore.travel.FastTravel.cost(hero,

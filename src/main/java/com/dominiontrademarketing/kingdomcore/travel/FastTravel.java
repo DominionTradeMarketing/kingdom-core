@@ -126,7 +126,7 @@ public final class FastTravel {
     }
 
     /** Built gates in the overworld, in dungeon order (Naga first). */
-    private static Map<String, GlobalPos> orderedGates(MinecraftServer server) {
+    static Map<String, GlobalPos> orderedGates(MinecraftServer server) {
         Map<String, GlobalPos> gates = KingdomData.get(server).gates();
         Map<String, GlobalPos> out = new LinkedHashMap<>();
         for (String id : Definitions.dungeons().keySet()) {
@@ -400,11 +400,8 @@ public final class FastTravel {
             found++;
             player.sendSystemMessage(Component.literal("Fast travel unlocked: " + Kingdoms.bossName(e.getKey()) + " Gate. ")
                     .withStyle(ChatFormatting.AQUA)
-                    .append(Chat.button("Open map", "/kingdom travel", "Open the Fast Travel map (R)", ChatFormatting.GOLD)));
-            // Xaero's Minimap shows this line with an "Add" button that puts the gate on the minimap and world map
-            String name = Kingdoms.bossName(e.getKey()) + " Gate";
-            player.sendSystemMessage(Component.literal("xaero-waypoint:" + name + ":" + name.substring(0, 1).toUpperCase(java.util.Locale.ROOT)
-                    + ":" + g.getX() + ":" + g.getY() + ":" + g.getZ() + ":12:false:0:Internal-overworld-waypoints"));
+                    .append(Chat.button("Open map", "/kingdom travel", "Open the Fast Travel map (Alt+M)", ChatFormatting.GOLD)));
+            // no chat waypoint line any more: the gate is already on Xaero's maps by name (client/map/XaeroLandmarks)
         }
         return found;
     }

@@ -132,6 +132,9 @@ public final class PlaytestClient {
             });
         });
 
+        section(s, "Map: landmark names on Xaero's minimap and world map");
+        later(s, PlaytestClient::mapNames);
+
         section(s, "Town NPCs: dialogs, shops, Blacksmith repair");
         later(s, PlaytestClient::townNpcs);
 
@@ -399,26 +402,9 @@ public final class PlaytestClient {
         run(s, () -> note("fast travel key: " + TravelClient.keyName()));
         waitTicks(s, 220); // let the "in combat" time from the arena run out
         close(s);
-        run(s, () -> {
-            chatMark = CHAT.size();
-            KeyMapping map = null;
-            for (KeyMapping k : Minecraft.getInstance().options.keyMappings) {
-                String n = k.getName().toLowerCase(Locale.ROOT);
-                if (n.contains("xaero") && n.contains("map") && k.getKey().getValue() == org.lwjgl.glfw.GLFW.GLFW_KEY_M) map = k;
-            }
-            if (map == null) problem("no Xaero's world map key on M");
-            else {
-                note("Xaero map key: " + map.getName());
-                KeyMapping.click(map.getKey());
-            }
-        });
-        waitFor(s, "Xaero's world map", () -> Minecraft.getInstance().screen != null, 100);
-        waitTicks(s, 20);
-        run(s, () -> {
-            Screen sc = Minecraft.getInstance().screen;
-            note("map screen: " + (sc == null ? "none" : sc.getClass().getName()) + ", buttons: " + widgetsText(sc));
-            if (sc == null || !TravelClient.isXaeroWorldMap(sc)) problem("M didn't open Xaero's world map (screen " + screenName() + ")");
-        });
+        run(s, () -> chatMark = CHAT.size());
+        openXaeroMap(s);
+        run(s, () -> note("map buttons: " + widgetsText(Minecraft.getInstance().screen)));
         shot(s, "xaero-map-fast-travel-button");
         click(s, "Fast Travel", l -> l.equals("Fast Travel"));
         waitFor(s, "the Fast Travel map", () -> Minecraft.getInstance().screen instanceof TravelScreen, 100);
@@ -434,6 +420,83 @@ public final class PlaytestClient {
         if (gates.has("naga")) travelTo(s, "gate_naga", arr(gates.getAsJsonArray("naga")), 24, "fast-travel-map-gate", "fast-travel-arrived-naga");
         else problem("no Naga gate to travel to");
         cmd(s, "kingdom travel resetcooldown");
+    }
+
+    /** Presses Xaero's world map key (M) and waits for the map screen. */
+    private static void openXaeroMap(List<Step> s) {
+        run(s, () -> {
+            KeyMapping map = null;
+            for (KeyMapping k : Minecraft.getInstance().options.keyMappings) {
+                String n = k.getName().toLowerCase(Locale.ROOT);
+                if (n.contains("xaero") && n.contains("map") && k.getKey().getValue() == org.lwjgl.glfw.GLFW.GLFW_KEY_M) map = k;
+            }
+            if (map == null) problem("no Xaero's world map key on M");
+            else {
+                note("Xaero map key: " + map.getName());
+                KeyMapping.click(map.getKey());
+            }
+        });
+        waitFor(s, "Xaero's world map", () -> Minecraft.getInstance().screen != null, 100);
+        waitTicks(s, 20);
+        run(s, () -> {
+            Screen sc = Minecraft.getInstance().screen;
+            note("map screen: " + (sc == null ? "none" : sc.getClass().getName()));
+            if (sc == null || !TravelClient.isXaeroWorldMap(sc)) problem("M didn't open Xaero's world map (screen " + screenName() + ")");
+        });
+    }
+
+    /**
+     * Standing in town: the server's landmarks reach the client, become Xaero's waypoints, and their names are
+     * written on the minimap and on the world map (M). Also checks our world map sum against the block Xaero's
+     * itself says is under the mouse. Play test 2026-12-17: the map was "serving 0 purpose" without names.
+     */
+    private static void mapNames(List<Step> s) {
+        waitTicks(s, 60);
+        run(s, () -> {
+            var all = com.dominiontrademarketing.kingdomcore.client.map.MapLandmarks.all();
+            long buildings = all.stream().filter(l -> l.kind().equals("building")).count();
+            long gates = all.stream().filter(l -> l.kind().equals("gate")).count();
+            int waypoints = com.dominiontrademarketing.kingdomcore.client.map.MapLandmarks.xaeroWaypoints();
+            float[] names = com.dominiontrademarketing.kingdomcore.client.map.MapLandmarks.minimapNames();
+            note("landmarks: " + all.size() + " (" + buildings + " buildings, " + gates + " gates), Xaero's waypoints: " + waypoints
+                    + ", minimap names drawn: " + (names == null ? "no minimap" : (int) names[0] + " at text scale " + names[1]));
+            if (buildings == 0) problem("no town buildings in the map landmarks");
+            if (gates == 0) problem("no boss gates in the map landmarks");
+            if (waypoints != all.size()) problem("Xaero's has " + waypoints + " of our " + all.size() + " landmarks");
+            if (names == null || names[0] < 1) problem("no landmark names on the minimap in town");
+        });
+        shot(s, "map-minimap-names");
+        openXaeroMap(s);
+        waitTicks(s, 40);
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            var window = mc.getWindow();
+            // move the mouse off the middle so Xaero's works out the block under it, then compare with our sum
+            org.lwjgl.glfw.GLFW.glfwSetCursorPos(window.getWindow(), window.getScreenWidth() / 2.0 + 120, window.getScreenHeight() / 2.0 + 70);
+        });
+        waitTicks(s, 10);
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            Screen sc = mc.screen;
+            if (sc == null) return;
+            double[] cam = com.dominiontrademarketing.kingdomcore.client.map.WorldMapLabels.camera(sc);
+            int[] xaero = com.dominiontrademarketing.kingdomcore.client.map.WorldMapLabels.xaeroMouseBlock(sc);
+            if (cam == null || xaero == null) {
+                problem("couldn't read Xaero's world map camera");
+                return;
+            }
+            double[] ours = com.dominiontrademarketing.kingdomcore.client.map.WorldMapLabels.toBlock(cam, mc.mouseHandler.xpos(), mc.mouseHandler.ypos());
+            note("world map camera " + Math.round(cam[0]) + ", " + Math.round(cam[1]) + " at " + String.format(Locale.ROOT, "%.2f", cam[2])
+                    + " px/block; mouse block Xaero's " + xaero[0] + ", " + xaero[1] + " vs ours " + (int) Math.floor(ours[0]) + ", " + (int) Math.floor(ours[1])
+                    + "; names drawn " + com.dominiontrademarketing.kingdomcore.client.map.WorldMapLabels.lastDrawn()
+                    + " of " + com.dominiontrademarketing.kingdomcore.client.map.WorldMapLabels.lastOnScreen() + " on screen");
+            if (Math.abs(Math.floor(ours[0]) - xaero[0]) > 1 || Math.abs(Math.floor(ours[1]) - xaero[1]) > 1) {
+                problem("our world map positions don't match Xaero's (names would be in the wrong place)");
+            }
+            if (com.dominiontrademarketing.kingdomcore.client.map.WorldMapLabels.lastDrawn() < 1) problem("no landmark names on the world map");
+        });
+        shot(s, "map-world-names");
+        close(s);
     }
 
     /** On the open Fast Travel map: picks {@code id}, clicks Travel, and waits to arrive within {@code within} blocks of {@code at}. */
