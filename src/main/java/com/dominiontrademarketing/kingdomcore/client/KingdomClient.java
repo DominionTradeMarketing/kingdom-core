@@ -191,37 +191,32 @@ public final class KingdomClient {
     }
 
     /**
-     * Pouch and Stash buttons on the inventory screen, top right of the panel (they follow the panel when the recipe
-     * book opens). Pouch opens the pouch; Stash puts all loot and junk in it without leaving the inventory.
+     * A Stash button just below the inventory panel, on the right (the Kingdom menu's icon row above the panel already
+     * opens the pouch). It follows the panel when the recipe book slides it sideways. Stash puts all loot and junk in
+     * the pouch without leaving the inventory.
      */
     private static void onScreenInit(net.neoforged.neoforge.client.event.ScreenEvent.Init.Post event) {
         if (!(event.getScreen() instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen inv)) return;
-        event.addListener(inventoryButton(inv, "Pouch", 44, 0, "kingdom pouch",
-                "Open your loot pouch (" + pouchKeyName() + "). Alt-click any stack in your inventory to send it to the pouch, "
-                        + "Alt + Shift-click to send every stack of that item."));
-        event.addListener(inventoryButton(inv, "Stash", 40, 46, "kingdom pouch deposit quiet",
-                "Put all loot (mob drops, ores, boss materials) and junk blocks (cobblestone, dirt, gravel, seeds...) "
-                        + "in your pouch in one click. Junk in your hotbar stays."));
-    }
-
-    private static net.minecraft.client.gui.components.Button inventoryButton(
-            net.minecraft.client.gui.screens.inventory.InventoryScreen inv, String label, int w, int fromRight, String cmd, String tip) {
+        int w = 44;
         net.minecraft.client.gui.components.Button b = new net.minecraft.client.gui.components.Button(0, 0, w, 14,
-                net.minecraft.network.chat.Component.literal(label), btn -> {
+                net.minecraft.network.chat.Component.literal("Stash"), btn -> {
                     Minecraft mc = Minecraft.getInstance();
-                    if (mc.player != null) mc.player.connection.sendCommand(cmd);
+                    if (mc.player != null) mc.player.connection.sendCommand("kingdom pouch deposit quiet");
                 }, java.util.function.Supplier::get) {
             @Override
             protected void renderWidget(net.minecraft.client.gui.GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-                setX(inv.getGuiLeft() + inv.getXSize() - fromRight - w);
-                setY(inv.getGuiTop() - 15);
+                setX(inv.getGuiLeft() + inv.getXSize() - w);
+                setY(inv.getGuiTop() + inv.getYSize() + 2);
                 super.renderWidget(g, mouseX, mouseY, partialTick);
             }
         };
-        b.setX(inv.getGuiLeft() + inv.getXSize() - fromRight - w);
-        b.setY(inv.getGuiTop() - 15);
-        b.setTooltip(net.minecraft.client.gui.components.Tooltip.create(net.minecraft.network.chat.Component.literal(tip)));
-        return b;
+        b.setX(inv.getGuiLeft() + inv.getXSize() - w);
+        b.setY(inv.getGuiTop() + inv.getYSize() + 2);
+        b.setTooltip(net.minecraft.client.gui.components.Tooltip.create(net.minecraft.network.chat.Component.literal(
+                "Put all loot (mob drops, ores, boss materials) and junk blocks (cobblestone, dirt, gravel, seeds...) "
+                        + "in your pouch in one click. Junk in your hotbar stays. Tip: Alt-click any stack to send just that one ("
+                        + pouchKeyName() + " opens the pouch).")));
+        event.addListener(b);
     }
 
     /**
