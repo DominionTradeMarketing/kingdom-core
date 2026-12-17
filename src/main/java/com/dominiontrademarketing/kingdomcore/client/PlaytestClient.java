@@ -787,12 +787,10 @@ public final class PlaytestClient {
             Minecraft.getInstance().player.getInventory().selected = 0;
             Minecraft.getInstance().player.setXRot(5);
         });
-        // dodge: a short tap of the dodge key moves the player
-        final double[] start = new double[3];
+        // dodge: a short tap of the dodge key throws the player (measured as speed, so a wall behind can't fail it)
+        final double[] fastest = new double[1];
         run(s, () -> {
-            var p = Minecraft.getInstance().player;
-            start[0] = p.getX();
-            start[2] = p.getZ();
+            fastest[0] = 0;
             KeyMapping k = key("key.kingdom_core.dodge");
             if (k == null) problem("no dodge key");
             else KeyMapping.set(k.getKey(), true);
@@ -802,12 +800,14 @@ public final class PlaytestClient {
             KeyMapping k = key("key.kingdom_core.dodge");
             if (k != null) KeyMapping.set(k.getKey(), false);
         });
-        waitTicks(s, 15);
+        s.add((mc, t) -> {
+            var v = mc.player.getDeltaMovement();
+            fastest[0] = Math.max(fastest[0], Math.hypot(v.x, v.z));
+            return t >= 15;
+        });
         check(s, () -> {
-            var p = Minecraft.getInstance().player;
-            double moved = Math.hypot(p.getX() - start[0], p.getZ() - start[2]);
-            note("dodge moved the player " + String.format(Locale.ROOT, "%.2f", moved) + " blocks");
-            return moved >= 0.8 ? null : "tapping the dodge key didn't move the player (moved " + moved + ")";
+            note("dodge top speed " + String.format(Locale.ROOT, "%.2f", fastest[0]) + " blocks/tick");
+            return fastest[0] >= 0.4 ? null : "tapping the dodge key didn't throw the player (top speed " + fastest[0] + ")";
         });
         // hits on a practice dummy: damage numbers, then a sneaking heavy swing
         cmd(s, "summon minecraft:husk ^ ^ ^2 {NoAI:1b,PersistenceRequired:1b,Tags:[\"pt_dummy\"],Health:200f,Attributes:[{id:\"minecraft:generic.max_health\",base:200}]}");
@@ -830,6 +830,8 @@ public final class PlaytestClient {
         check(s, () -> CombatFxClient.heavyShown() > heavyMark ? null : "a sneaking full swing wasn't a heavy attack");
         cmd(s, "kill @e[tag=pt_dummy]");
         cmd(s, "clear @s");
+        // out of combat again before the next section (boss gates refuse players in combat)
+        waitTicks(s, (int) com.dominiontrademarketing.kingdomcore.rules.CombatTimer.COMBAT_TICKS + 30);
     }
 
     private static int heavyMark = 0;
