@@ -70,7 +70,8 @@ final class DungeonHalls {
     private static final int WALL_HEIGHT = 7;
     /** Everything the halls can take up, cleared before every build since slots are shared between dungeons. */
     private static final int CLEAR_HALF = HallLayout.HALF + 3;
-    private static final int CLEAR_HEIGHT = 34;
+    /** Up to the highest invisible wall any theme uses (the Ur-Ghast's tower). */
+    private static final int CLEAR_HEIGHT = 66;
     private static final ResourceLocation GUARDIAN_HEALTH = ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "hall_guardian");
     /** Enemies left in a hall when they start to glow, so nobody hunts for the last one. */
     private static final int GLOW_AT = 3;
@@ -548,7 +549,7 @@ final class DungeonHalls {
             double x = e.getX() - c.getX() - 0.5;
             double z = e.getZ() - c.getZ() - 0.5;
             int at = layout.hallAt(x, z);
-            if (at == HallLayout.OUTSIDE || at == HallLayout.CORRIDOR || e.getY() < ArenaBuilder.FLOOR_Y - 3) {
+            if (at == HallLayout.OUTSIDE || at == HallLayout.CORRIDOR || e.getY() < ArenaBuilder.FLOOR_Y - 3 || e.getY() > ArenaBuilder.FLOOR_Y + 16) {
                 e.teleportTo(c.getX() + 0.5, ArenaBuilder.FLOOR_Y, c.getZ() + layout.middle(current) + 0.5);
             }
         }

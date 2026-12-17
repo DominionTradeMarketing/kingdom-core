@@ -13,5 +13,38 @@
   "theme": "snow_queen",
   "gate_distance": 2500,
   "gate_bearing": 10,
-  "gate_biome": "c:is_snowy"
+  "gate_biome": "c:is_snowy",
+  "halls": [
+    {
+      "name": "Ice Gate",
+      "enemies": {
+        "kingdom_core:blizzard_wraith": 3,
+        "kingdom_core:cliff_harpy": 1
+      },
+      "per_extra_player": 1,
+      "coin_reward": 35
+    },
+    {
+      "name": "Crystal Hall",
+      "enemies": {
+        "kingdom_core:crystal_golem": 1,
+        "kingdom_core:blizzard_wraith": 2,
+        "kingdom_core:wailing_banshee": 1
+      },
+      "per_extra_player": 1,
+      "coin_reward": 35
+    },
+    {
+      "name": "Throne Steps",
+      "guardian": "kingdom_core:frost_troll",
+      "guardian_name": "Queen's Guard",
+      "guardian_health": 2.5,
+      "enemies": {
+        "kingdom_core:blizzard_wraith": 2
+      },
+      "per_extra_player": 1,
+      "coin_reward": 60,
+      "supplies": true
+    }
+  ]
 }

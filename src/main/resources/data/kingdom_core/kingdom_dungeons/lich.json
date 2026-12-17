@@ -13,5 +13,37 @@
   "theme": "lich",
   "gate_distance": 700,
   "gate_bearing": 20,
-  "gate_biome": "minecraft:is_forest"
+  "gate_biome": "minecraft:is_forest",
+  "halls": [
+    {
+      "name": "Bone Yard",
+      "enemies": {
+        "kingdom_core:carrion_ghoul": 3
+      },
+      "per_extra_player": 1,
+      "coin_reward": 15
+    },
+    {
+      "name": "Crypt Walk",
+      "enemies": {
+        "kingdom_core:carrion_ghoul": 2,
+        "kingdom_core:wailing_banshee": 1,
+        "kingdom_core:night_bat": 2
+      },
+      "per_extra_player": 1,
+      "coin_reward": 15
+    },
+    {
+      "name": "Sepulchre",
+      "guardian": "kingdom_core:grave_knight",
+      "guardian_name": "Tomb Warden",
+      "guardian_health": 2.0,
+      "enemies": {
+        "kingdom_core:carrion_ghoul": 2
+      },
+      "per_extra_player": 1,
+      "coin_reward": 25,
+      "supplies": true
+    }
+  ]
 }

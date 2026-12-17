@@ -278,10 +278,34 @@ public final class QuestManager {
         return Component.literal("Quest started: " + quest.name()).withStyle(ChatFormatting.GREEN);
     }
 
+    /**
+     * Bounties from the Bounty Board can be handed in from anywhere (quest log J, "Hand in now"); kill-only ones finish
+     * by themselves the moment the last kill lands. Story quests are still handed in to their NPC.
+     */
+    public static boolean fieldTurnIn(QuestDefinition quest) {
+        return quest.repeatable() && NpcManager.Role.QUEST_BOARD.id().equals(quest.giver());
+    }
+
+    public static boolean autoFinishes(QuestDefinition quest) {
+        return fieldTurnIn(quest) && !quest.objectives().isEmpty()
+                && quest.objectives().stream().allMatch(o -> o.type() == QuestDefinition.ObjectiveType.KILL);
+    }
+
+    /** Finishes every kill-only bounty the player has completed, right where they stand. */
+    public static void autoComplete(ServerPlayer player) {
+        PlayerRecord record = KingdomData.get(player.server).player(player.getUUID());
+        for (String id : java.util.List.copyOf(record.activeQuests.keySet())) {
+            QuestDefinition quest = Definitions.quests().get(id);
+            if (quest == null || !autoFinishes(quest)) continue;
+            if (!canTurnIn(player, quest, new QuestProgress(record.activeQuests.get(id)))) continue;
+            player.sendSystemMessage(turnIn(player, id));
+        }
+    }
+
     public static Component turnIn(ServerPlayer player, String questId) {
         QuestDefinition quest = Definitions.quests().get(questId);
         if (quest == null) return Chat.error("No quest called " + questId + ".");
-        if (!NpcManager.isNear(player, giverRole(quest))) {
+        if (!fieldTurnIn(quest) && !NpcManager.isNear(player, giverRole(quest))) {
             return Chat.error("Bring this to the " + giverTitle(quest) + ".");
         }
         KingdomData data = KingdomData.get(player.server);
@@ -308,8 +332,27 @@ public final class QuestManager {
         if (!quest.rewardCompanion().isEmpty()) {
             msg.append(Component.literal(" ")).append(CompanionManager.unlock(player, quest.rewardCompanion()));
         }
+        celebrate(player, quest);
         refreshBoard(player, quest);
         return msg;
+    }
+
+    /** The finish moment: a big title with the reward, a fanfare and a burst of light around the player. */
+    static void celebrate(ServerPlayer player, QuestDefinition quest) {
+        String head = fieldTurnIn(quest) ? "Bounty complete!" : "Quest complete!";
+        StringBuilder sub = new StringBuilder(quest.name());
+        String reward = rewardShort(quest);
+        if (!reward.isEmpty()) sub.append("  +").append(reward);
+        player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket(5, 45, 15));
+        player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket(
+                Component.literal(sub.toString()).withStyle(ChatFormatting.YELLOW)));
+        player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(
+                Component.literal(head).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)));
+        player.playNotifySound(net.minecraft.sounds.SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, net.minecraft.sounds.SoundSource.PLAYERS, 0.7f, 1.0f);
+        player.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.TOTEM_OF_UNDYING,
+                player.getX(), player.getY() + 1.0, player.getZ(), 60, 0.6, 0.9, 0.6, 0.35);
+        player.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.HAPPY_VILLAGER,
+                player.getX(), player.getY() + 1.0, player.getZ(), 20, 0.8, 0.8, 0.8, 0.1);
     }
 
     /** Drops an active quest. Kill progress is lost; nothing else changes. */
@@ -331,13 +374,36 @@ public final class QuestManager {
             "minecraft:cave_spider", "minecraft:spider_eye");
 
     public static void onLivingDrops(net.neoforged.neoforge.event.entity.living.LivingDropsEvent event) {
-        if (!(event.getSource().getEntity() instanceof ServerPlayer player)) return;
-        String drop = QUEST_DROPS.get(BuiltInRegistries.ENTITY_TYPE.getKey(event.getEntity().getType()).toString());
-        if (drop == null || !needs(player, drop)) return;
-        Item item = item(drop);
-        if (event.getDrops().stream().anyMatch(e -> e.getItem().is(item))) return;
+        ServerPlayer player = killer(event.getSource());
+        if (player == null) return;
+        String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(event.getEntity().getType()).toString();
+        java.util.Set<String> drops = new java.util.LinkedHashSet<>();
+        String fixed = QUEST_DROPS.get(entityId);
+        if (fixed != null) drops.add(fixed);
+        // Hand-in objectives that name the creature the item comes from ("from" in the quest file).
+        PlayerRecord record = KingdomData.get(player.server).player(player.getUUID());
+        for (String id : record.activeQuests.keySet()) {
+            QuestDefinition quest = Definitions.quests().get(id);
+            if (quest == null) continue;
+            for (QuestDefinition.Objective o : quest.objectives()) {
+                if (o.type() == QuestDefinition.ObjectiveType.DELIVER && o.from().equals(entityId)) drops.add(o.target());
+            }
+        }
         var e = event.getEntity();
-        event.getDrops().add(new net.minecraft.world.entity.item.ItemEntity(e.level(), e.getX(), e.getY() + 0.3, e.getZ(), new ItemStack(item)));
+        for (String drop : drops) {
+            if (!needs(player, drop)) continue;
+            Item item = item(drop);
+            if (item == Items.AIR || event.getDrops().stream().anyMatch(d -> d.getItem().is(item))) continue;
+            event.getDrops().add(new net.minecraft.world.entity.item.ItemEntity(e.level(), e.getX(), e.getY() + 0.3, e.getZ(), new ItemStack(item)));
+        }
+    }
+
+    /** The player behind a kill: the player themself, or the owner of the companion that landed it. */
+    @javax.annotation.Nullable
+    static ServerPlayer killer(net.minecraft.world.damagesource.DamageSource source) {
+        if (source.getEntity() instanceof ServerPlayer p) return p;
+        if (source.getEntity() instanceof com.dominiontrademarketing.kingdomcore.companion.CompanionEntity c) return c.owner();
+        return null;
     }
 
     /** Whether the player still needs more of this item for an active quest's hand-in. */
@@ -355,7 +421,8 @@ public final class QuestManager {
 
     /** Counts kills toward active kill objectives. */
     public static void onLivingDeath(LivingDeathEvent event) {
-        if (!(event.getSource().getEntity() instanceof ServerPlayer player)) return;
+        ServerPlayer player = killer(event.getSource());
+        if (player == null) return;
         KingdomData data = KingdomData.get(player.server);
         PlayerRecord record = data.player(player.getUUID());
         if (record.activeQuests.isEmpty()) return;
@@ -374,6 +441,7 @@ public final class QuestManager {
                         net.minecraft.sounds.SoundSource.PLAYERS, ready ? 0.6f : 0.4f, ready ? 1.4f : 1.1f);
             }
         }
+        autoComplete(player);
     }
 
     private static NpcManager.Role giverRole(QuestDefinition quest) {

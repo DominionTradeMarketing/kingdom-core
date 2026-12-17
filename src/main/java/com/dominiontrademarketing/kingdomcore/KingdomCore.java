@@ -173,6 +173,7 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.travel.FastTravel.register(bus);
         com.dominiontrademarketing.kingdomcore.qol.Qol.register(bus);
         com.dominiontrademarketing.kingdomcore.wild.Wild.register(bus);
+        com.dominiontrademarketing.kingdomcore.combat.Combat.register(bus);
         com.dominiontrademarketing.kingdomcore.level.Levels.register(bus);
 
         if (SmokeTest.isEnabled()) {
@@ -203,6 +204,7 @@ public class KingdomCore {
         ClientSync.tick(event.getServer());
         EnemySpawns.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.tick(event.getServer());
+        com.dominiontrademarketing.kingdomcore.quest.QuestHunt.tick(event.getServer());
         TempBlocks.tick(event.getServer());
         RareBosses.tick(event.getServer());
     }
@@ -219,6 +221,7 @@ public class KingdomCore {
             PartyManager.onLogout(player);
             Blueprints.forget(player.getUUID());
             EnemySpawns.forget(player.getUUID());
+            com.dominiontrademarketing.kingdomcore.quest.QuestHunt.forget(player.getUUID());
             SecretItems.forget(player.getUUID());
             com.dominiontrademarketing.kingdomcore.curse.Curses.forget(player.getUUID());
         }
@@ -238,6 +241,7 @@ public class KingdomCore {
         Abilities.reset();
         com.dominiontrademarketing.kingdomcore.curse.Curses.reset();
         Abilities.Timers.reset();
+        com.dominiontrademarketing.kingdomcore.combat.Combat.reset();
         TempBlocks.reset();
         EnemySpawns.reset();
     }

@@ -1,18 +1,18 @@
 {
-  "name": "Dungeon Scout: Strange Portals",
+  "name": "Strange Lights",
   "giver": "quest_board",
   "repeatable": true,
   "cooldown_minutes": 30,
-  "description": "Tall dark things haunt the old portals. Bring proof.",
+  "description": "Strange lights lure travellers into the bog at night. Snuff them out.",
   "objectives": [
     {
-      "type": "deliver",
-      "target": "minecraft:ender_pearl",
-      "text": "Ender pearls",
-      "count": 4
+      "type": "kill",
+      "target": "kingdom_core:marsh_wisp",
+      "text": "Wisps snuffed",
+      "count": 6
     }
   ],
   "rewards": {
-    "coins": 45
+    "coins": 40
   }
 }

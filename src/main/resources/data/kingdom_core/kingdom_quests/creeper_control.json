@@ -8,7 +8,7 @@
     {
       "type": "kill",
       "target": "kingdom_core:thornling",
-      "count": 8,
+      "count": 6,
       "text": "Thornlings cut down"
     }
   ],

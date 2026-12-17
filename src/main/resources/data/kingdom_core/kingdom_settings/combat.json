@@ -1,0 +1,46 @@
+{
+  "_comment": "Combat feel. All Draft numbers. Times in ticks (20 = 1 second). Bonuses: 0.5 = +50% damage.",
+  "damage_numbers": true,
+  "dodge": {
+    "_comment": "Tap Left Alt (any class). safe_ticks: enemy hits miss. A hit dodged that way makes your next hit within counter_ticks stronger.",
+    "cooldown_ticks": 24,
+    "safe_ticks": 10,
+    "power": 1.0,
+    "counter_ticks": 40,
+    "counter_bonus": 0.5
+  },
+  "stagger": {
+    "_comment": "Player hits fill an enemy's stagger bar. Full = stunned and takes 'bonus' more damage. Bar = max health x share (boss_share at boss_health+).",
+    "share": 0.4,
+    "boss_share": 0.15,
+    "boss_health": 80,
+    "min_bar": 6,
+    "ticks": 30,
+    "boss_ticks": 30,
+    "immune_ticks": 120,
+    "boss_immune_ticks": 400,
+    "decay_delay_ticks": 60,
+    "decay_per_second": 0.25,
+    "bonus": 0.3,
+    "weight": {"heavy": 1.8, "blade": 1.2, "light": 0.7, "ranged": 0.6, "fists": 0.5, "skill": 1.5, "heavy_skill": 2.5}
+  },
+  "heavy": {
+    "_comment": "Sneak + a fully charged attack. blade = lunge (hits 2 more in a line), heavy = slam (hits all around), light = 2 extra quick cuts.",
+    "cooldown_ticks": 50,
+    "bonus": {"blade": 0.6, "heavy": 0.5, "light": 0.3},
+    "stagger_weight": 2.5,
+    "slam_radius": 3.0,
+    "lunge_range": 4.0,
+    "flurry_hit": 0.35
+  },
+  "combos": {
+    "_comment": "shatter: heavy hit on a frozen enemy. combust: burst skill on a burning enemy. exposed: assassin skill on a staggered or stunned enemy. marked: anyone hitting a glowing enemy.",
+    "shatter": 0.6,
+    "combust": 0.4,
+    "exposed": 0.5,
+    "marked": 0.15,
+    "heavy_skills": ["charge", "ground_slam", "earthshatter", "whirlwind", "shield_bash"],
+    "burst_skills": ["meteor", "explosive_arrow", "chain_lightning", "fan_of_knives"],
+    "expose_skills": ["backstab", "execute", "fan_of_knives"]
+  }
+}

@@ -58,6 +58,27 @@ public final class KingdomPayloads {
         }
     }
 
+    /**
+     * A damage number or combat call-out at a spot in the world (combat/CombatFx). {@code amount} below 0 shows no number,
+     * only the label. {@code kind} is a CombatFx kind, plus CombatFx.MINE when it was the receiver's own hit.
+     */
+    public record CombatFx(double x, double y, double z, float amount, int kind, String label) implements CustomPacketPayload {
+        public static final Type<CombatFx> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "combat_fx"));
+        public static final StreamCodec<ByteBuf, CombatFx> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.DOUBLE, CombatFx::x,
+                ByteBufCodecs.DOUBLE, CombatFx::y,
+                ByteBufCodecs.DOUBLE, CombatFx::z,
+                ByteBufCodecs.FLOAT, CombatFx::amount,
+                ByteBufCodecs.VAR_INT, CombatFx::kind,
+                ByteBufCodecs.stringUtf8(64), CombatFx::label,
+                CombatFx::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     /** Records what fake players are sent (the CI boot check saves the screens for the client layout check). */
     @javax.annotation.Nullable
     public static java.util.function.Consumer<CustomPacketPayload> recorder;
@@ -69,7 +90,7 @@ public final class KingdomPayloads {
     }
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("4");
+        PayloadRegistrar registrar = event.registrar("5");
         KingdomActionPayload.register(registrar);
         // The client classes are only touched when a packet arrives, which only happens on a client.
         registrar.playToClient(Sync.TYPE, Sync.STREAM_CODEC, (payload, context) -> context.enqueueWork(() -> {
@@ -77,6 +98,9 @@ public final class KingdomPayloads {
         }));
         registrar.playToClient(Preview.TYPE, Preview.STREAM_CODEC, (payload, context) -> context.enqueueWork(() -> {
             if (FMLEnvironment.dist.isClient()) com.dominiontrademarketing.kingdomcore.client.KingdomPreview.receive(payload.json());
+        }));
+        registrar.playToClient(CombatFx.TYPE, CombatFx.STREAM_CODEC, (payload, context) -> context.enqueueWork(() -> {
+            if (FMLEnvironment.dist.isClient()) com.dominiontrademarketing.kingdomcore.client.CombatFxClient.receive(payload);
         }));
         registrar.playToClient(OpenScreen.TYPE, OpenScreen.STREAM_CODEC, (payload, context) -> context.enqueueWork(() -> {
             if (FMLEnvironment.dist.isClient()) com.dominiontrademarketing.kingdomcore.client.ClientState.open(payload.screen(), payload.json());

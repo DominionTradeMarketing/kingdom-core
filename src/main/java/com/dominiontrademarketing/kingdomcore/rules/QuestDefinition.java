@@ -43,8 +43,24 @@ public record QuestDefinition(
      * KILL: defeat {@code count} of entity {@code target}. DELIVER: hand in {@code count} of item {@code target}.
      * BOSS: clear the boss dungeon {@code target} (like "naga"), alone or with friends; count is always 1.
      * {@code hint} (optional) tells a new player how and where, for the HUD tracker: "Spiders come out at night".
+     * {@code from} (optional, DELIVER only) is the creature the item comes from, like minecraft:spider for spider eyes:
+     * the HUD points at the nearest one, the hunt helper brings some near, and each one killed drops the item while
+     * the player still needs it.
      */
-    public record Objective(ObjectiveType type, String target, int count, String text, String hint) {}
+    public record Objective(ObjectiveType type, String target, int count, String text, String hint, String from) {
+        public Objective(ObjectiveType type, String target, int count, String text, String hint) {
+            this(type, target, count, text, hint, "");
+        }
+
+        /** The creature to hunt for this objective (entity id), or "" if it isn't a hunt. */
+        public String hunt() {
+            return switch (type) {
+                case KILL -> target;
+                case DELIVER -> from;
+                case BOSS -> "";
+            };
+        }
+    }
 
     public static QuestDefinition fromJson(String id, JsonObject json) {
         List<Objective> objectives = new ArrayList<>();
@@ -55,7 +71,8 @@ public record QuestDefinition(
                 ObjectiveType type = ObjectiveType.valueOf(o.get("type").getAsString().toUpperCase(java.util.Locale.ROOT));
                 int count = type == ObjectiveType.BOSS ? 1 : o.has("count") ? o.get("count").getAsInt() : 1;
                 if (count < 1) throw new IllegalArgumentException("Quest " + id + ": count must be at least 1");
-                objectives.add(new Objective(type, o.get("target").getAsString(), count, string(o, "text", ""), string(o, "hint", "")));
+                objectives.add(new Objective(type, o.get("target").getAsString(), count, string(o, "text", ""), string(o, "hint", ""),
+                        type == ObjectiveType.DELIVER ? string(o, "from", "") : ""));
             }
         }
         JsonObject rewards = json.has("rewards") ? json.getAsJsonObject("rewards") : new JsonObject();

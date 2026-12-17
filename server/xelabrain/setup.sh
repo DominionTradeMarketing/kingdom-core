@@ -15,6 +15,9 @@ RU_VERSION="0.6-neoforge-21.1"
 LITHO_VERSION="1.8.1-neoforge-21.1"
 TECTONIC_VERSION="bI5cwLwn"   # Tectonic 3.0.12 (Modrinth version id)
 GECKOLIB_VERSION="4.7.1"      # same as gradle.properties (animated enemies)
+BETTER_COMBAT_VERSION="VhIOvcXP"   # Better Combat 2.4.0 (Modrinth version id, same as gradle.properties)
+PLAYERANIMATOR_VERSION="HJZB6bmA"  # Player Animator 2.0.4, needed by Better Combat
+CLOTH_CONFIG_VERSION="hKRoaPL6"    # Cloth Config 15.0.166, needed by Better Combat
 REPO="DominionTradeMarketing/kingdom-core"
 SERVER_DIR="${1:-$HOME/kingdom-core-server}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -68,6 +71,10 @@ get_modrinth() { # slug version
 get_modrinth regions-unexplored "$RU_VERSION"
 get_modrinth lithostitched "$LITHO_VERSION"
 get_modrinth tectonic "$TECTONIC_VERSION"
+# Better Combat and its two libraries (every client needs them too)
+get_modrinth better-combat "$BETTER_COMBAT_VERSION"
+get_modrinth playeranimator "$PLAYERANIMATOR_VERSION"
+get_modrinth cloth-config "$CLOTH_CONFIG_VERSION"
 
 # 2c. GeckoLib (animated enemy models; every client needs it too)
 GECKO_JAR="mods/geckolib-neoforge-1.21.1-${GECKOLIB_VERSION}.jar"

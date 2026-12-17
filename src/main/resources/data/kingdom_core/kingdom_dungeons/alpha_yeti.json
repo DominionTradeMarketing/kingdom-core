@@ -13,5 +13,38 @@
   "theme": "alpha_yeti",
   "gate_distance": 2200,
   "gate_bearing": 350,
-  "gate_biome": "c:is_snowy"
+  "gate_biome": "c:is_snowy",
+  "halls": [
+    {
+      "name": "Frozen Pass",
+      "enemies": {
+        "kingdom_core:blizzard_wraith": 2,
+        "kingdom_core:moss_wolf": 2
+      },
+      "per_extra_player": 1,
+      "coin_reward": 30
+    },
+    {
+      "name": "Harpy Ledge",
+      "enemies": {
+        "kingdom_core:cliff_harpy": 2,
+        "kingdom_core:blizzard_wraith": 1,
+        "kingdom_core:moss_wolf": 1
+      },
+      "per_extra_player": 1,
+      "coin_reward": 30
+    },
+    {
+      "name": "Troll Den",
+      "guardian": "kingdom_core:frost_troll",
+      "guardian_name": "Den Mother",
+      "guardian_health": 2.0,
+      "enemies": {
+        "kingdom_core:blizzard_wraith": 1
+      },
+      "per_extra_player": 1,
+      "coin_reward": 50,
+      "supplies": true
+    }
+  ]
 }

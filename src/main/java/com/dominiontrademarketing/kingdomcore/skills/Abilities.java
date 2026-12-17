@@ -40,8 +40,11 @@ public final class Abilities {
     private static final List<Task> TASKS = new ArrayList<>();
     /** Set while a skill is dealing damage, so damage passives can tell skill hits from normal hits. */
     private static int skillHitDepth = 0;
+    /** The skill being used right now (its id, such as "ground_slam"), also while its delayed effects run. For combos. */
+    @Nullable
+    private static String currentSkill = null;
 
-    private record Task(long runAt, Runnable run) {}
+    private record Task(long runAt, Runnable run, @Nullable String skill) {}
 
     private Abilities() {}
 
@@ -171,6 +174,23 @@ public final class Abilities {
         return skillHitDepth > 0;
     }
 
+    /** Runs a skill with {@link #currentSkill()} set to its id, so its hits (now or later) can be told apart for combos. */
+    public static boolean asSkill(@Nullable String skillId, java.util.function.BooleanSupplier run) {
+        String before = currentSkill;
+        currentSkill = skillId;
+        try {
+            return run.getAsBoolean();
+        } finally {
+            currentSkill = before;
+        }
+    }
+
+    /** The id of the skill dealing damage right now, or null for normal hits. */
+    @Nullable
+    public static String currentSkill() {
+        return skillHitDepth > 0 ? currentSkill : null;
+    }
+
     public static void particles(ServerLevel level, ParticleOptions type, Vec3 at, int count, double spread, double speed) {
         level.sendParticles(type, at.x, at.y, at.z, count, spread, spread, spread, speed);
     }
@@ -195,6 +215,11 @@ public final class Abilities {
         }
     }
 
+    /** True if {@code target} carries a live Death Mark placed by {@code attacker}. */
+    public static boolean markedBy(LivingEntity target, ServerPlayer attacker) {
+        return AssassinSkills.markedBy(target, attacker);
+    }
+
     public static boolean hasPassive(ServerPlayer player, String classId, String skillId) {
         PlayerRecord r = KingdomData.get(player.server).player(player.getUUID());
         return r.has(classId, skillId);
@@ -204,7 +229,7 @@ public final class Abilities {
 
     /** Runs {@code run} after {@code ticks} server ticks. */
     public static void later(MinecraftServer server, int ticks, Runnable run) {
-        TASKS.add(new Task(server.getTickCount() + ticks, run));
+        TASKS.add(new Task(server.getTickCount() + ticks, run, currentSkill));
     }
 
     /** Runs {@code run} {@code times} times, {@code every} ticks apart, starting now. */
@@ -226,7 +251,10 @@ public final class Abilities {
         }
         for (Task t : due) {
             try {
-                t.run().run();
+                asSkill(t.skill(), () -> {
+                    t.run().run();
+                    return true;
+                });
             } catch (RuntimeException e) {
                 com.dominiontrademarketing.kingdomcore.KingdomCore.LOGGER.error("Skill effect failed", e);
             }

@@ -336,6 +336,11 @@ public final class SmokeTest {
         KingdomCore.LOGGER.info("{}natural spawning: {}", RESULT_PREFIX, wilds);
         check(failures, "world enemies spawn naturally out in the wilds (not in town)", wilds.startsWith("OK"));
         check(failures, "geckolib loaded", ModList.get().isLoaded("geckolib"));
+        check(failures, "better combat + player animator + cloth config loaded", ModList.get().isLoaded("bettercombat")
+                && ModList.get().isLoaded("playeranimator") && ModList.get().isLoaded("cloth_config"));
+        String swings = com.dominiontrademarketing.kingdomcore.combat.CombatSelfTest.weaponAttributes(server);
+        KingdomCore.LOGGER.info("{}better combat swings for our weapons: {}", RESULT_PREFIX, swings);
+        check(failures, "every Kingdom weapon has a Better Combat swing set", swings.startsWith("OK"));
         check(failures, "enemy bounties", Definitions.quests().containsKey("troll_trouble")
                 && Definitions.quests().containsKey("wolf_at_the_door") && Definitions.quests().containsKey("knives_in_the_dark"));
         String bosses;
