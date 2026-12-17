@@ -159,7 +159,10 @@ Keep this file private: anyone with the webhook URL or bot token can post as it.
 Friends install once and then always match the server. Guide to send them:
 [`tools/clientpack/SETUP-FRIENDS.md`](../../tools/clientpack/SETUP-FRIENDS.md).
 
-- They import `https://github.com/DominionTradeMarketing/kingdom-core/raw/pack/KingdomCore-Prism.zip`
+- **Windows (normal Minecraft Launcher):** `Install Kingdom Core.bat` on the `pack` branch runs `install.ps1`
+  (tools/clientpack/windows): Java 21 if needed, NeoForge, mods into `%APPDATA%\.kingdom-core`, a launcher profile
+  and a desktop shortcut that syncs the pack before opening the launcher. CI runs it end to end on Windows.
+- **Mac/Linux (Prism):** they import `https://github.com/DominionTradeMarketing/kingdom-core/raw/pack/KingdomCore-Prism.zip`
   into **Prism Launcher**. Every Play runs packwiz-installer, which syncs their mods with the
   `pack` branch before the game starts.
 - The `pack` branch is written by the **Publish client pack** workflow for the commit the
@@ -169,7 +172,7 @@ Friends install once and then always match the server. Guide to send them:
 - Twilight Forest and GeckoLib download from their official sites; only our jar is on the branch.
 - Mod versions are pinned in `tools/clientpack/pack.json`; the server address is in
   `tools/clientpack/server-address.txt`. Every Build checks all links and checksums.
-- **Discord:** `bash ~/kingdom-core/server/xelabrain/post-modpack.sh` posts the join steps and the import file to the
+- **Discord:** `bash ~/kingdom-core/server/xelabrain/post-modpack.sh` posts the join steps and the Windows installer (`Install Kingdom Core.bat`) to the
   Discord channel (webhook from the Discord link config). Pin it in Discord.
 - Every Build still makes a `client-pack` artifact (a `.mrpack` and a plain zip for the normal
   launcher). Those don't update themselves; share them privately since they contain the Twilight Forest jar.

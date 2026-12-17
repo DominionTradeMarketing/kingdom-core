@@ -177,6 +177,87 @@ jobs:
   # The client plays the beta checklist (see client/PlaytestClient.java), screenshots every step and fails on
   # broken screens, missing NPCs, enemies or bosses, and on errors from Kingdom Core in either log.
   # Screenshots and the report are uploaded as the "playtest" artifact and pushed to the playtest-results branch.
+
+  # Runs the friends' Windows installer end to end on a real Windows PC: downloads Java, installs
+  # NeoForge, syncs the mods, adds the Minecraft Launcher profile and desktop shortcut, then checks
+  # that the desktop shortcut's update picks up a new mod jar. (Signing in and playing needs a real
+  # Microsoft account, so the game itself is played by the Linux play test.)
+  windows-install:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: kingdom_core-jar
+          path: jar
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Build the pack and serve it locally
+        run: |
+          $jar = Get-ChildItem jar -Filter 'kingdom_core-*.jar' | Where-Object { $_.Name -notlike '*-sources*' } | Select-Object -First 1
+          python tools/clientpack/build_packwiz.py tools/clientpack/pack.json $jar.FullName $env:GITHUB_SHA pack
+          if ($LASTEXITCODE) { exit 1 }
+          Start-Process python -ArgumentList '-m', 'http.server', '8765' -WorkingDirectory pack -WindowStyle Hidden
+          Start-Sleep 3
+          # a Minecraft Launcher that has been opened once, with one profile of the player's own
+          $mc = Join-Path $env:APPDATA '.minecraft'
+          New-Item -ItemType Directory -Force $mc | Out-Null
+          '{"profiles":{"abc123":{"name":"My survival","type":"custom","lastVersionId":"latest-release","icon":"Grass"}},"settings":{"locale":"en-us"},"version":3}' |
+            Set-Content -Encoding ascii (Join-Path $mc 'launcher_profiles.json')
+          New-Item -ItemType Directory -Force (Join-Path $env:APPDATA '.kingdom-core') | Out-Null
+          gh release download -R packwiz/packwiz-installer -p packwiz-installer.jar -D (Join-Path $env:APPDATA '.kingdom-core')
+
+      - name: Install (what "Install Kingdom Core.bat" runs)
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools/clientpack/windows/install.ps1 `
+            -PackUrl http://localhost:8765/pack.toml -NoGui -NoLaunch -ForceJavaDownload -NoUpdaterSelfUpdate
+          if ($LASTEXITCODE) { Write-Error "installer failed ($LASTEXITCODE)"; exit 1 }
+
+      - name: Check the install
+        run: |
+          $mc = Join-Path $env:APPDATA '.minecraft'; $game = Join-Path $env:APPDATA '.kingdom-core'
+          $v = Join-Path $mc 'versions\neoforge-21.1.268\neoforge-21.1.268.json'
+          if (-not (Test-Path $v)) { Write-Error 'NeoForge version missing'; exit 1 }
+          $p = Get-Content -Raw (Join-Path $mc 'launcher_profiles.json') | ConvertFrom-Json
+          $k = $p.profiles.'kingdom-core'
+          if (-not $k -or $k.lastVersionId -ne 'neoforge-21.1.268' -or $k.gameDir -ne $game) { Write-Error "profile wrong: $($k | ConvertTo-Json)"; exit 1 }
+          if (-not $p.profiles.abc123) { Write-Error "the player's own profile was lost"; exit 1 }
+          if (-not (Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Kingdom Core.lnk'))) { Write-Error 'no desktop shortcut'; exit 1 }
+          python -c "import sys,os,tomllib,hashlib; g=sys.argv[1]; idx=tomllib.load(open('pack/index.toml','rb')); n=0
+          for f in idx['files']:
+              if f.get('metafile'):
+                  m=tomllib.load(open('pack/'+f['file'],'rb')); path=os.path.join(os.path.dirname(f['file']),m['filename']); a=m['download']['hash-format']; h=m['download']['hash']
+              else: path,a,h=f['file'],'sha256',f['hash']
+              assert hashlib.new(a,open(os.path.join(g,path),'rb').read()).hexdigest()==h, path; n+=1
+          print('verified',n,'files')" $game
+          if ($LASTEXITCODE) { exit 1 }
+          Write-Host "Profile: $($k | ConvertTo-Json)"
+
+      - name: Desktop shortcut after a server update
+        run: |
+          $jar = Get-ChildItem jar -Filter 'kingdom_core-*.jar' | Where-Object { $_.Name -notlike '*-sources*' } | Select-Object -First 1
+          New-Item -ItemType Directory -Force newjar | Out-Null
+          $new = Join-Path newjar $jar.Name
+          Copy-Item $jar.FullName $new; Add-Content -Path $new -Value 'x' -NoNewline
+          python tools/clientpack/build_packwiz.py tools/clientpack/pack.json (Resolve-Path $new) $env:GITHUB_SHA pack
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools/clientpack/windows/install.ps1 `
+            -Play -PackUrl http://localhost:8765/pack.toml -NoGui -NoLaunch -NoUpdaterSelfUpdate
+          if ($LASTEXITCODE) { exit 1 }
+          $got = (Get-FileHash (Join-Path $env:APPDATA ".kingdom-core\mods\$($jar.Name)")).Hash
+          if ($got -ne (Get-FileHash $new).Hash) { Write-Error 'the update did not replace the mod jar'; exit 1 }
+          Write-Host 'Desktop shortcut update picked up the new jar.'
+
   playtest:
     name: Agent play test (real server + real client)
     needs: build

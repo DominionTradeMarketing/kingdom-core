@@ -55,6 +55,8 @@ jobs:
           cp tools/clientpack/server-address.txt cfg/server-address.txt
           JAR=$(ls jar/kingdom_core-*.jar | grep -v -- '-sources' | head -1)
           python3 tools/clientpack/build_packwiz.py cfg/pack.json "$JAR" "$SHA" out
+          # Windows installer for the normal Minecraft Launcher (always the newest from main)
+          cp tools/clientpack/windows/install.ps1 "tools/clientpack/windows/Install Kingdom Core.bat" out/
 
       - name: Publish to the pack branch
         run: |
