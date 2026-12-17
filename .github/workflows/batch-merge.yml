@@ -98,7 +98,7 @@ jobs:
               gh api "repos/$REPO/issues/$N/comments" -f body="This pull request conflicts with main (or with another ready pull request: ${{ steps.pick.outputs.prs }}), so the batch merge left it out. Merge main into it, fix the conflict, then remove the \`batch-failed\` label.
 
           ---
-          _Batch merge run: $GITHUB_SERVER_URL/$REPO/actions/runs/$GITHUB_RUN_ID_" >/dev/null
+          _Batch merge run: $GITHUB_SERVER_URL/$REPO/actions/runs/${GITHUB_RUN_ID}_" >/dev/null
             fi
           done
           IN=$(echo $IN)
@@ -161,7 +161,7 @@ jobs:
           Batch: #${{ steps.merge.outputs.prs }}. Check whether this pull request caused it; after a fix (or if another one in the batch did), remove the \`batch-failed\` label to try again.
 
           ---
-          _Batch merge run: $GITHUB_SERVER_URL/$REPO/actions/runs/$GITHUB_RUN_ID_" >/dev/null
+          _Batch merge run: $GITHUB_SERVER_URL/$REPO/actions/runs/${GITHUB_RUN_ID}_" >/dev/null
           done
           echo "::error::The batch failed: $RUN_URL"
           exit 1

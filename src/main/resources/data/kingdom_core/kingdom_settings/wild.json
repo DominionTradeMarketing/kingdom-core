@@ -1,0 +1,446 @@
+{
+  "_comment": "Wild sites and the traveler's journal (Draft). Sites generate in the world (structure templates from tools/wild/wild.py); each has one Wild Cache. Walking within discover_radius finds a site (coins, title card, Xaero waypoint line). Guarded sites send out guards (min_tier = enemy tier ring from town) when a player who hasn't taken their share gets within guard_radius; the cache stays shut while they live; new guards after guard_cooldown_minutes. Each player gets their own share once: the site's loot table (loot_table/wild/<site>), plus wild/tier_bonus rolled once per tier at guarded sites, coins and maybe a rolled weapon. Looting gives the site's next missing journal page (its own pages first, then the general pages). 'arrival' is every traveler's first page.",
+  "realm": "Valemark",
+  "discover_radius": 24,
+  "guard_radius": 28,
+  "discover_coins": 10,
+  "guard_cooldown_minutes": 30,
+  "guards": 3,
+  "guards_per_player": 1,
+  "elite_health": 1.8,
+  "coins": 25,
+  "coins_per_tier": 15,
+  "quiet_coins": 10,
+  "quiet_coins_per_tier": 5,
+  "weapon_chance": 0.15,
+  "weapon_chance_per_tier": 0.05,
+  "sites": [
+    {
+      "id": "bandit_camp",
+      "name": "Bandit Camp",
+      "text": "Bandits hold this camp. Their loot is up for grabs.",
+      "guards": [
+        {
+          "id": "kingdom_core:road_bandit",
+          "min_tier": 1
+        },
+        {
+          "id": "kingdom_core:greenwood_archer",
+          "min_tier": 2
+        }
+      ],
+      "elites": [
+        {
+          "id": "kingdom_core:road_bandit",
+          "min_tier": 1,
+          "name": "Bandit Chief"
+        },
+        {
+          "id": "kingdom_core:duskblade",
+          "min_tier": 4,
+          "name": "The Red Cloak"
+        }
+      ],
+      "pages": [
+        "bandit_ledger",
+        "wanted_poster"
+      ]
+    },
+    {
+      "id": "ruined_watchtower",
+      "name": "Ruined Watchtower",
+      "text": "An old Dawn King tower. Goblins moved in.",
+      "guards": [
+        {
+          "id": "kingdom_core:tunnel_goblin",
+          "min_tier": 1
+        },
+        {
+          "id": "kingdom_core:hill_troll",
+          "min_tier": 3
+        }
+      ],
+      "elites": [
+        {
+          "id": "kingdom_core:tunnel_goblin",
+          "min_tier": 1,
+          "name": "Goblin Boss"
+        },
+        {
+          "id": "kingdom_core:hill_troll",
+          "min_tier": 3,
+          "name": "Tower Troll"
+        }
+      ],
+      "pages": [
+        "tower_log",
+        "goblin_scrawl"
+      ]
+    },
+    {
+      "id": "wayside_shrine",
+      "name": "Wayside Shrine",
+      "text": "A quiet roadside shrine. Travelers leave gifts here.",
+      "guards": [],
+      "elites": [],
+      "pages": [
+        "shrine_prayer",
+        "pilgrim_note"
+      ]
+    },
+    {
+      "id": "travelers_camp",
+      "name": "Abandoned Camp",
+      "text": "Someone camped here and never came back.",
+      "guards": [],
+      "elites": [],
+      "pages": [
+        "lost_letter",
+        "travelers_tip"
+      ]
+    },
+    {
+      "id": "fallen_keep",
+      "name": "Fallen Keep",
+      "text": "A broken fort of the Dawn Kings. Its dead still stand guard.",
+      "guards": [
+        {
+          "id": "kingdom_core:carrion_ghoul",
+          "min_tier": 1
+        },
+        {
+          "id": "kingdom_core:grave_knight",
+          "min_tier": 3
+        }
+      ],
+      "elites": [
+        {
+          "id": "kingdom_core:carrion_ghoul",
+          "min_tier": 1,
+          "name": "Gatewarden Ghoul"
+        },
+        {
+          "id": "kingdom_core:grave_knight",
+          "min_tier": 2,
+          "name": "Fallen Castellan"
+        }
+      ],
+      "pages": [
+        "castellan_order",
+        "keep_history"
+      ]
+    },
+    {
+      "id": "barrow",
+      "name": "Old Barrow",
+      "text": "A burial mound of the old hill folk. Something stirs inside.",
+      "guards": [
+        {
+          "id": "kingdom_core:carrion_ghoul",
+          "min_tier": 1
+        },
+        {
+          "id": "kingdom_core:wailing_banshee",
+          "min_tier": 3
+        },
+        {
+          "id": "kingdom_core:bone_caller",
+          "min_tier": 4
+        }
+      ],
+      "elites": [
+        {
+          "id": "kingdom_core:carrion_ghoul",
+          "min_tier": 1,
+          "name": "Barrow Wight"
+        },
+        {
+          "id": "kingdom_core:bone_caller",
+          "min_tier": 3,
+          "name": "Barrow King"
+        }
+      ],
+      "pages": [
+        "barrow_stone",
+        "grave_robber"
+      ]
+    },
+    {
+      "id": "desert_ruin",
+      "name": "Sunken Temple",
+      "text": "A sand-buried temple. The sun priests never left.",
+      "guards": [
+        {
+          "id": "kingdom_core:sand_slime",
+          "min_tier": 1
+        },
+        {
+          "id": "kingdom_core:sun_cursed",
+          "min_tier": 1
+        },
+        {
+          "id": "kingdom_core:dune_scorpion",
+          "min_tier": 3
+        }
+      ],
+      "elites": [
+        {
+          "id": "kingdom_core:sun_cursed",
+          "min_tier": 1,
+          "name": "Sun Priest"
+        },
+        {
+          "id": "kingdom_core:dune_burrower",
+          "min_tier": 4,
+          "name": "Temple Burrower"
+        }
+      ],
+      "pages": [
+        "sun_temple",
+        "scorpion_note"
+      ]
+    },
+    {
+      "id": "frozen_outpost",
+      "name": "Frozen Outpost",
+      "text": "A snowed-in outpost. The deserters inside don't want company.",
+      "guards": [
+        {
+          "id": "kingdom_core:road_bandit",
+          "min_tier": 1
+        },
+        {
+          "id": "kingdom_core:blizzard_wraith",
+          "min_tier": 2
+        }
+      ],
+      "elites": [
+        {
+          "id": "kingdom_core:road_bandit",
+          "min_tier": 1,
+          "name": "Deserter Captain"
+        },
+        {
+          "id": "kingdom_core:frost_troll",
+          "min_tier": 3,
+          "name": "Frost Troll"
+        }
+      ],
+      "pages": [
+        "outpost_report",
+        "yeti_tracks"
+      ]
+    },
+    {
+      "id": "bog_hovel",
+      "name": "Crone's Hovel",
+      "text": "A hut on stilts over the bog. Smells like trouble.",
+      "guards": [
+        {
+          "id": "kingdom_core:bog_slime",
+          "min_tier": 1
+        },
+        {
+          "id": "kingdom_core:marsh_wisp",
+          "min_tier": 1
+        },
+        {
+          "id": "kingdom_core:mire_grabber",
+          "min_tier": 2
+        }
+      ],
+      "elites": [
+        {
+          "id": "kingdom_core:bog_crone",
+          "min_tier": 1,
+          "name": "The Bog Crone"
+        }
+      ],
+      "pages": [
+        "crone_recipe",
+        "hydra_rumor"
+      ]
+    },
+    {
+      "id": "hunters_lodge",
+      "name": "Hunter's Lodge",
+      "text": "A hunter's cabin, left in a hurry.",
+      "guards": [],
+      "elites": [],
+      "pages": [
+        "hunter_journal",
+        "werewolf_warning"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "id": "arrival",
+      "title": "The Road In",
+      "text": "You came over the hills with a walking stick, a bag of bread and not much else. Valemark lies open before you: wild country, old ruins, and one town still standing. People say anyone can make a name here. You mean to make a crown.",
+      "where": ""
+    },
+    {
+      "id": "charter",
+      "title": "The Open Charter",
+      "text": "When the last Dawn King died without an heir, the lords of Valemark signed the Open Charter: the throne goes to whoever earns it. Beat a guardian of the old gates, raise your own banners, and the people will follow. Nobody has managed it yet.",
+      "where": "any wild site"
+    },
+    {
+      "id": "dawn_kings",
+      "title": "The Dawn Kings",
+      "text": "For three hundred years the Dawn Kings held Valemark together from a castle on a hill. Their stonework still turns up in strange places: a tower alone in a field, a keep swallowed by the forest.",
+      "where": "any wild site"
+    },
+    {
+      "id": "twilight",
+      "title": "When the Twilight Came",
+      "text": "Nobody agrees on what woke the old forest. One night the stars went strange, and eight great guardians rose and shut the deep places behind their gates. The realm fell apart soon after.",
+      "where": "any wild site"
+    },
+    {
+      "id": "eight_gates",
+      "title": "The Eight Gates",
+      "text": "A serpent in the green, a lich in his tower, a beast in a maze, a hydra in the fen, and more besides. Eight gates, eight guardians. The Dungeon Scout in town keeps the list. Beat the first and the Charter calls you a lord.",
+      "where": "any wild site"
+    },
+    {
+      "id": "five_banners",
+      "title": "The Five Banners",
+      "text": "Stone builders, raiders from the dark hills, wood elves, dwarves of the deep forges, and the old mages: every kingdom ever raised in Valemark took after one of the five peoples. Yours can take after any of them.",
+      "where": "any wild site"
+    },
+    {
+      "id": "rare_beasts",
+      "title": "Beasts Worth a Song",
+      "text": "Some things in the wilds are bigger than the rest: a troll with a cleaver, a pale wolf, a red-winged drake. Hunters swear each one carries a treasure no smith can forge.",
+      "where": "any wild site"
+    },
+    {
+      "id": "lost_crown",
+      "title": "The Lost Crown",
+      "text": "The Dawn crown was never found. Some say it lies past the last gate. Some say whoever unites the kingdoms of Valemark won't need it. You would like to see it anyway.",
+      "where": "any wild site"
+    },
+    {
+      "id": "bandit_ledger",
+      "title": "A Bandit's Ledger",
+      "text": "Toll on the east road: 40 coins. Sold a merchant's mule: 12. The chief takes half, as always. Note to self: stay off the north road. The trolls up there don't pay.",
+      "where": "Bandit Camps"
+    },
+    {
+      "id": "wanted_poster",
+      "title": "Wanted: The Road Wolves",
+      "text": "By order of the town: the gang called the Road Wolves, for robbery on the king's roads. Reward from the Bounty Master. Their leader wears a red cloak and never fights fair.",
+      "where": "Bandit Camps"
+    },
+    {
+      "id": "tower_log",
+      "title": "Last Watch Log",
+      "text": "Day 9: no relief from the castle. Day 12: lights in the forest again, moving wrong. Day 15: we are leaving the tower. If anyone reads this, keep the fire lit.",
+      "where": "Ruined Watchtowers"
+    },
+    {
+      "id": "goblin_scrawl",
+      "title": "Goblin Scrawl",
+      "text": "Charcoal on the stone: a crude map with a tower, a cave and a very large coin. Under it, in bad letters: OURS NOW.",
+      "where": "Ruined Watchtowers"
+    },
+    {
+      "id": "shrine_prayer",
+      "title": "Wayside Prayer",
+      "text": "Carved on the altar: Keep the traveler's road short and the fire warm. Whoever leaves a flower here walks safer for it. The stone is covered in dried flowers.",
+      "where": "Wayside Shrines"
+    },
+    {
+      "id": "pilgrim_note",
+      "title": "A Pilgrim's Note",
+      "text": "Seven shrines stand on the old roads between the castle and the sea. I have found four. The candles are always lit, though I have never seen who lights them.",
+      "where": "Wayside Shrines"
+    },
+    {
+      "id": "lost_letter",
+      "title": "A Letter Never Sent",
+      "text": "Dear Mira, the forge work fell through, but the town pays good coin for monster parts. I'll send some by spring. Don't let Pa sell the cart. Your brother, Tam.",
+      "where": "Abandoned Camps"
+    },
+    {
+      "id": "travelers_tip",
+      "title": "Advice Scratched in Bark",
+      "text": "Bread keeps. Torches run out. Don't sleep in the open near the swamp. Never follow a light you don't know.",
+      "where": "Abandoned Camps"
+    },
+    {
+      "id": "castellan_order",
+      "title": "The Castellan's Order",
+      "text": "Hold the keep until the King's banners return. (Castellan Rhoswen.) Below it, in another hand: the banners never came. We held anyway.",
+      "where": "Fallen Keeps"
+    },
+    {
+      "id": "keep_history",
+      "title": "Stones of Harrowgate",
+      "text": "This was Harrowgate, a Dawn King fort. When the Twilight came, its soldiers marched out to the gates and never came back. The dead here still keep their posts.",
+      "where": "Fallen Keeps"
+    },
+    {
+      "id": "barrow_stone",
+      "title": "Barrow Stone",
+      "text": "Here lies a chief of the old hill folk, with his spear and his gold. Let the grass grow over him, and let the living leave him be.",
+      "where": "Old Barrows"
+    },
+    {
+      "id": "grave_robber",
+      "title": "A Robber's Warning",
+      "text": "Got the gold. Didn't get out. The bones stood up behind me. If you're reading this, put the gold back.",
+      "where": "Old Barrows"
+    },
+    {
+      "id": "sun_temple",
+      "title": "The Sun Temple",
+      "text": "Before the sand came, the people here prayed to the sun for rain. The priests stayed after everyone else left. The sun was not kind to them.",
+      "where": "Sunken Temples"
+    },
+    {
+      "id": "scorpion_note",
+      "title": "Sand in Everything",
+      "text": "Note to self: the big scorpions come out when the ground shakes. The ground shakes a lot out here. Leave before noon.",
+      "where": "Sunken Temples"
+    },
+    {
+      "id": "outpost_report",
+      "title": "Outpost Report",
+      "text": "Snow for twenty days. Two men lost to the wind. The next night we heard them singing out in the white. Sending this with the last runner.",
+      "where": "Frozen Outposts"
+    },
+    {
+      "id": "yeti_tracks",
+      "title": "Tracks in the Snow",
+      "text": "Footprints as wide as a shield, heading up the mountain. The dogs won't follow. Whatever made them lives past the frozen gate.",
+      "where": "Frozen Outposts"
+    },
+    {
+      "id": "crone_recipe",
+      "title": "The Crone's Recipe",
+      "text": "One spoon of bog jelly. One wisp light, caught in a jar. A drop of somebody's blood, the fresher the better. Stir until it screams.",
+      "where": "Crone's Hovels"
+    },
+    {
+      "id": "hydra_rumor",
+      "title": "Three Heads, Some Say More",
+      "text": "The marsh folk say a beast with three fire-biting heads lives in the deep fen. They say it like they're proud of it.",
+      "where": "Crone's Hovels"
+    },
+    {
+      "id": "hunter_journal",
+      "title": "The Hunter's Journal",
+      "text": "The pale wolf came back last night, bigger than a horse, eyes like two moons. It didn't touch the dogs. It just watched the cabin. I'm moving south.",
+      "where": "Hunter's Lodges"
+    },
+    {
+      "id": "werewolf_warning",
+      "title": "On Bites",
+      "text": "If a wolf bites you near the full moon and you run hot all night, go to the Alchemist in town. Do not wait. I waited.",
+      "where": "Hunter's Lodges"
+    }
+  ]
+}

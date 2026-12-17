@@ -1,0 +1,15 @@
+{
+  "replace": false,
+  "values": [
+    "kingdom_core:wild_ruined_watchtower",
+    "kingdom_core:wild_bandit_camp",
+    "kingdom_core:wild_wayside_shrine",
+    "kingdom_core:wild_travelers_camp",
+    "kingdom_core:wild_fallen_keep",
+    "kingdom_core:wild_barrow",
+    "kingdom_core:wild_desert_ruin",
+    "kingdom_core:wild_frozen_outpost",
+    "kingdom_core:wild_bog_hovel",
+    "kingdom_core:wild_hunters_lodge"
+  ]
+}

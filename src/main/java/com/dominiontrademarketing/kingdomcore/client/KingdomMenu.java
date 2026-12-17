@@ -51,6 +51,7 @@ public final class KingdomMenu {
         MOUNTS("Mounts", "minecraft:saddle", "key.kingdom_core.mount_journal"),
         PARTY("Party", "minecraft:totem_of_undying", "key.kingdom_core.party"),
         KINGDOM("Kingdom", "minecraft:white_banner", "key.kingdom_core.open_kingdom_book"),
+        JOURNAL("Journal", "minecraft:written_book", ""),
         GUIDE("Guide", "minecraft:book", "key.kingdom_core.guide");
 
         final String label;
@@ -121,6 +122,7 @@ public final class KingdomMenu {
                 case "mounts" -> Tab.MOUNTS;
                 case "guide" -> Tab.GUIDE;
                 case "kingdom" -> Tab.KINGDOM;
+                case "journal" -> Tab.JOURNAL;
                 default -> null;
             };
         }
@@ -164,6 +166,7 @@ public final class KingdomMenu {
             case MOUNTS -> mc.player.connection.sendCommand("kingdom mount journal");
             case PARTY -> mc.player.connection.sendCommand("kingdom party");
             case KINGDOM -> mc.player.connection.sendCommand("kingdom clan book");
+            case JOURNAL -> mc.player.connection.sendCommand("kingdom journal");
             case GUIDE -> mc.player.connection.sendCommand("kingdom guide");
         }
     }

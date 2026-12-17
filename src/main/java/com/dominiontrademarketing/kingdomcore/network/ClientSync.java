@@ -99,7 +99,7 @@ public final class ClientSync {
         PlayerRecord r = KingdomData.get(player.server).player(player.getUUID());
         Dialog d = new Dialog("Welcome to the Kingdom", "minecraft:filled_map");
         d.tab("guide");
-        d.subtitle("A fantasy RPG server to play with friends");
+        d.subtitle("A traveler, newly arrived in " + com.dominiontrademarketing.kingdomcore.data.Definitions.wild().realm());
         boolean onPath = !com.dominiontrademarketing.kingdomcore.quest.StarterPath.finished(r);
         d.greet(onPath ? "Follow the gold box on the right. It shows your next step and pays coins."
                 : "The box on the right always shows your next step, with an arrow.");
@@ -107,7 +107,10 @@ public final class ClientSync {
         java.util.List<com.dominiontrademarketing.kingdomcore.rules.StarterSteps.Step> steps = com.dominiontrademarketing.kingdomcore.rules.StarterSteps.STEPS;
         // A short checklist (done steps ticked, the current one marked, later ones grey), then the step to do now as
         // a row you can click, like the quest tracker of an MMO. Rewards are shown only for the step at hand.
+        d.line(com.dominiontrademarketing.kingdomcore.data.Definitions.wild().realm()
+                + "'s throne is empty. Make a name, beat the gate guardians, raise your own kingdom.");
         if (onPath) {
+            d.line("");
             d.line("## Getting started  " + Math.min(r.starterStep, steps.size()) + "/" + steps.size());
             for (int i = 0; i < steps.size(); i++) {
                 var st = steps.get(i);
@@ -115,18 +118,21 @@ public final class ClientSync {
                 else if (i == r.starterStep) d.line("§e\u25B6 §f" + st.text());
                 else d.line("§8" + (i + 1) + ". " + st.text());
             }
+        }
+        if (onPath) {
             var now = steps.get(r.starterStep);
             d.section("Do this now");
             d.action(stepIcon(now.kind()), now.text(), "Reward: "
                     + com.dominiontrademarketing.kingdomcore.rules.StarterSteps.reward(now, itemName(now.item())) + " · click for an arrow", stepCommand(now.kind()));
         }
         d.section("Good to know");
-        d.info("minecraft:writable_book", "Bounties", "Bounty Master in the market pays coins, again and again");
-        d.info("minecraft:iron_sword", "Fight smart", "Alt to dodge · sneak + full swing for a heavy hit");
-        d.info("minecraft:totem_of_undying", "Team up", "Party members nearby share XP, coins and quest kills");
-        d.info("minecraft:dragon_head", "Bosses", "Walk into a boss gate. The Dungeon Scout knows where");
+        d.action("minecraft:writable_book", "Bounties", "Bounty Master in the market pays coins, again and again", "kingdom town track npc quest_board");
+        d.action("minecraft:iron_sword", "Fight smart", "Alt to dodge · sneak + full swing for a heavy hit", "kingdom combat");
+        d.action("minecraft:totem_of_undying", "Team up", "Party members nearby share XP, coins and quest kills", "kingdom party");
+        d.action("minecraft:written_book", "Wild sites and your journal", "Ruins, camps and shrines out in the wilds, each with your own loot", "kingdom journal");
+        d.action("minecraft:dragon_head", "Bosses", "Walk into a boss gate. The Dungeon Scout knows where", "kingdom town track npc dungeon_scout");
         d.after("## Shortcuts");
-        d.after("The menu (` key or the buttons by your inventory) has quests, skills, maps, travel and your party.");
+        d.after("The menu (` key or the buttons by your inventory) has quests, skills, maps, travel, your journal and party.");
         d.after("");
         d.after("Go to someone: /quest /bounty /classmaster /blacksmith /market /alchemist /king /registrar /scout /stable");
         d.after("");

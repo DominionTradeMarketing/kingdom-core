@@ -78,6 +78,7 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.mount.Mounts.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.qol.QolBlocks.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.qol.QolItems.register(modEventBus);
+        com.dominiontrademarketing.kingdomcore.wild.WildBlocks.register(modEventBus);
         SkillRegistry.init();
         modEventBus.addListener(KingdomPayloads::register);
         if (FMLEnvironment.dist == Dist.CLIENT) {
@@ -171,6 +172,7 @@ public class KingdomCore {
         DiscordBridge.register(bus);
         com.dominiontrademarketing.kingdomcore.travel.FastTravel.register(bus);
         com.dominiontrademarketing.kingdomcore.qol.Qol.register(bus);
+        com.dominiontrademarketing.kingdomcore.wild.Wild.register(bus);
         com.dominiontrademarketing.kingdomcore.combat.Combat.register(bus);
         com.dominiontrademarketing.kingdomcore.level.Levels.register(bus);
 

@@ -127,7 +127,7 @@ jobs:
           fi
           echo "matrix=[\"$SEL\"]" >> "$GITHUB_OUTPUT"
           [ "$SEL" = all ] && echo "full=true" >> "$GITHUB_OUTPUT" || echo "full=false" >> "$GITHUB_OUTPUT"
-          { echo "### Play test sections: \`$SEL\`"; echo; [ -f why.txt ] && sed 's/^ */- /' why.txt; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "### Play test sections: \`$SEL\`"; echo; if [ -f why.txt ]; then sed 's/^ */- /' why.txt; fi; } >> "$GITHUB_STEP_SUMMARY"
 
   build:
     needs: reuse

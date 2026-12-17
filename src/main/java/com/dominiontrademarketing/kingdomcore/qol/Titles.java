@@ -141,6 +141,12 @@ public final class Titles {
             }
             case WORLD_EVENTS -> new long[] {r.eventsWon, t.count()};
             case DAILY_CHESTS -> new long[] {r.chestsEarned, t.count()};
+            case SITES_FOUND -> new long[] {r.sitesFound, t.count()};
+            case SITES_LOOTED -> new long[] {r.sitesLooted, t.count()};
+            case LORE -> {
+                var pages = Definitions.wild().pages();
+                yield new long[] {pages.stream().filter(pg -> r.lore.contains(pg.id())).count(), Math.max(1, pages.size())};
+            }
             case LEVEL -> new long[] {r.level, t.count()};
         };
     }
