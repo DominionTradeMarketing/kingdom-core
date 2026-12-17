@@ -3,7 +3,7 @@
   "giver": "quest_board",
   "repeatable": true,
   "cooldown_minutes": 30,
-  "description": "Bandits ran off with half the tavern's kegs. Bring barrels back before the regulars riot.",
+  "description": "Bandits stole the tavern's kegs. Bring barrels before the regulars riot.",
   "objectives": [
     {
       "type": "deliver",

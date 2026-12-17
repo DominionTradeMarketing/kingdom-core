@@ -3,7 +3,7 @@
   "giver": "quest_board",
   "repeatable": true,
   "cooldown_minutes": 30,
-  "description": "Tall dark things blink in and out near the old portals. Bring proof from the ones you put down.",
+  "description": "Tall dark things haunt the old portals. Bring proof.",
   "objectives": [
     {
       "type": "deliver",

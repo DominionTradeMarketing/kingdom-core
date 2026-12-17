@@ -3,7 +3,7 @@
   "giver": "quest_board",
   "repeatable": true,
   "cooldown_minutes": 60,
-  "description": "Woodcutters keep tripping over 'mossy rocks' that get up and swing at them. Mossback Trolls. Burn them so they stop healing.",
+  "description": "Mossy rocks that swing back. Burn them so they stop healing.",
   "objectives": [
     {
       "type": "kill",
