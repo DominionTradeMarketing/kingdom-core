@@ -427,8 +427,25 @@ public final class PlaytestClient {
         cmd(s, "kingdom dungeon enter naga private");
         waitFor(s, "the Naga arena", () -> Minecraft.getInstance().level.dimension().location().toString().equals("kingdom_core:dungeons"), 400);
         waitTicks(s, 60);
+        // The Naga is a dungeon raid: the party starts in the entry room with the halls ahead and the boss asleep.
+        shot(s, "naga-halls-entry");
+        check(s, () -> nagas() == 0 ? null : "the Naga is awake before the halls are cleared");
+        cmd(s, "effect give @s minecraft:resistance infinite 4 true");
+        cmd(s, "kingdom admin dungeon skip"); // wakes hall 1 and puts us at its entrance
+        waitTicks(s, 60);
+        check(s, () -> {
+            int enemies = 0;
+            for (Entity e : Minecraft.getInstance().level.entitiesForRendering()) {
+                if (e instanceof net.minecraft.world.entity.monster.Enemy && BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getNamespace().equals("kingdom_core")) enemies++;
+            }
+            note("hall 1 enemies in view: " + enemies);
+            return enemies < 3 ? "hall 1 woke with only " + enemies + " enemies in view (chat: " + chatSince() + ")" : null;
+        });
+        shot(s, "naga-halls-hall1");
+        cmd(s, "kingdom admin dungeon skip all"); // clears the halls and steps into the arena, which wakes the Naga
+        waitFor(s, "the Naga waking", () -> nagas() > 0, 200);
         shot(s, "naga-arena-lobby");
-        waitTicks(s, 200);
+        waitTicks(s, 160);
         check(s, () -> {
             int bosses = 0;
             for (Entity e : Minecraft.getInstance().level.entitiesForRendering()) {
@@ -442,6 +459,14 @@ public final class PlaytestClient {
         cmd(s, "kingdom dungeon leave");
         waitFor(s, "back in the overworld", () -> Minecraft.getInstance().level.dimension().location().toString().equals("minecraft:overworld"), 400);
         waitTicks(s, 40);
+    }
+
+    private static int nagas() {
+        int n = 0;
+        for (Entity e : Minecraft.getInstance().level.entitiesForRendering()) {
+            if (BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString().equals("twilightforest:naga")) n++;
+        }
+        return n;
     }
 
     /**

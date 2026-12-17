@@ -66,7 +66,7 @@ public final class DungeonManager {
             ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "dungeons"));
     /** Entity tag on everything a run spawns, plus a per-run token tag, so leftovers from a crash can be cleaned up. */
     static final String RUN_TAG = "kingdom_core_run";
-    private static final String TOKEN_PREFIX = "kingdom_core_token:";
+    static final String TOKEN_PREFIX = "kingdom_core_token:";
     private static final int SLOT_SPACING = 1024;
     private static final double GATE_RANGE = 4.0;
     private static final int BOSS_MISSING_LIMIT_SECONDS = 10;
@@ -92,9 +92,16 @@ public final class DungeonManager {
         final String token = UUID.randomUUID().toString();
         int slot = -1;
         BlockPos center;
+        /** True while the party is still in the halls and the boss hasn't been spawned. */
+        boolean inHalls() {
+            return halls != null && !halls.bossAwake;
+        }
+
         /** Every boss still alive in this run (the Knight Phantoms come as six). */
         final Set<UUID> bossIds = new HashSet<>();
         int bossMissingSeconds;
+        /** The halls fought before the boss (a dungeon raid), or null when the run goes straight to the boss. */
+        @Nullable DungeonHalls halls;
 
         ActiveRun(DungeonRun run, DungeonDefinition def) {
             this.run = run;
@@ -135,7 +142,8 @@ public final class DungeonManager {
             ServerPlayer leader = server.getPlayerList().getPlayer(ar.run.leader());
             String who = leader != null ? leader.getGameProfile().getName() : "?";
             MutableComponent line = Chat.info("#" + ar.run.id() + " " + ar.def.name() + " led by " + who + ", "
-                    + ar.run.phase().name().toLowerCase() + " (" + ar.run.members().size() + "/" + ar.run.maxPlayers() + ") ");
+                    + ar.run.phase().name().toLowerCase() + " (" + ar.run.members().size() + "/" + ar.run.maxPlayers() + ")"
+                    + (ar.halls != null && server.getLevel(DUNGEON_DIMENSION) != null ? ", " + ar.halls.status(server.getLevel(DUNGEON_DIMENSION)) : "") + " ");
             if (ar.run.phase() == DungeonRun.Phase.LOBBY && ar.run.isPublic()) {
                 line.append(Chat.button("JOIN", "/kingdom dungeon join " + ar.run.id(), "Join this fight", ChatFormatting.GREEN));
             }
@@ -327,16 +335,24 @@ public final class DungeonManager {
         }
         ar.slot = freeSlot();
         ar.center = new BlockPos(SLOT_SPACING / 2 + ar.slot * SLOT_SPACING, ArenaBuilder.FLOOR_Y, SLOT_SPACING / 2);
+        // Halls left in this slot by an earlier raid go first; then the arena (which clears its own square).
+        DungeonHalls.clearSlot(level, ar.center);
         ArenaBuilder.build(level, ar.center, ar.def.arenaRadius(), ar.def.theme());
 
-        List<Entity> bosses = spawnBosses(level, ar.def, ar.center, ar.token);
-        if (bosses.isEmpty()) {
-            ar.run.end(DungeonRun.Result.ABORTED);
-            tellMembers(server, ar, Chat.error("The " + ar.def.name() + " couldn't be spawned. Check the server log."));
-            afterChange(server, ar);
-            return;
+        if (ar.def.hasHalls()) {
+            // A dungeon raid: the party starts in the entry room and fights through the halls; the boss sleeps.
+            ar.halls = new DungeonHalls(ar.def, ar.center, ar.token);
+            ar.halls.build(level);
+        } else {
+            List<Entity> bosses = spawnBosses(level, ar.def, ar.center, ar.token);
+            if (bosses.isEmpty()) {
+                ar.run.end(DungeonRun.Result.ABORTED);
+                tellMembers(server, ar, Chat.error("The " + ar.def.name() + " couldn't be spawned. Check the server log."));
+                afterChange(server, ar);
+                return;
+            }
+            for (Entity boss : bosses) ar.bossIds.add(boss.getUUID());
         }
-        for (Entity boss : bosses) ar.bossIds.add(boss.getUUID());
         ar.run.start();
 
         KingdomData data = KingdomData.get(server);
@@ -347,13 +363,87 @@ public final class DungeonManager {
             if (p == null) continue;
             data.player(id).returnPoint = new PlayerRecord.ReturnPoint(p.level().dimension().location().toString(),
                     p.getX(), p.getY(), p.getZ(), p.getYRot(), p.getXRot());
-            // Spread players along the south edge, facing the boss.
-            double[] at = entrance(ar, i, count);
+            // Raids start in the entry room; plain boss fights spread players along the arena's south edge. Both face north.
+            double[] at = ar.halls != null ? ar.halls.start(i, count) : entrance(ar, i, count);
             p.teleportTo(level, at[0], ArenaBuilder.FLOOR_Y, at[1], 180f, 0f);
             i++;
         }
         data.setDirty();
-        tellMembers(server, ar, Component.literal("Fight! Defeat the " + ar.def.name() + ".").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+        if (ar.halls != null) {
+            int n = ar.def.halls().size();
+            tellMembers(server, ar, Component.literal("Fight through " + n + (n == 1 ? " hall" : " halls") + " to reach the " + ar.def.name() + ".")
+                    .withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+            tellMembers(server, ar, Chat.info("Each gate opens when its hall is clear. Clearing a hall heals everyone, and if you fall you come back at the hall you're on."));
+        } else {
+            tellMembers(server, ar, Component.literal("Fight! Defeat the " + ar.def.name() + ".").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+        }
+    }
+
+    /**
+     * Someone walked into the arena after the halls: the arena closes, everyone still in the halls is brought in,
+     * and the boss appears.
+     */
+    private static void wakeBoss(MinecraftServer server, ActiveRun ar, ServerLevel level) {
+        List<Entity> bosses = spawnBosses(level, ar.def, ar.center, ar.token);
+        if (bosses.isEmpty()) {
+            ar.run.end(DungeonRun.Result.ABORTED);
+            tellMembers(server, ar, Chat.error("The " + ar.def.name() + " couldn't be spawned. Check the server log."));
+            return;
+        }
+        for (Entity boss : bosses) ar.bossIds.add(boss.getUUID());
+        ar.halls.wake(level);
+        int i = 0;
+        for (UUID id : ar.run.members()) {
+            ServerPlayer p = server.getPlayerList().getPlayer(id);
+            if (p == null || !p.isAlive() || !p.level().dimension().equals(DUNGEON_DIMENSION)) continue;
+            double x = p.getX() - ar.center.getX() - 0.5;
+            double z = p.getZ() - ar.center.getZ() - 0.5;
+            if (isSpirit(p)) {
+                double[] at = entrance(ar, 0, 1);
+                p.teleportTo(level, at[0], ArenaBuilder.FLOOR_Y + 6, at[1], 180f, 30f);
+            } else if (x * x + z * z > Math.pow(ar.def.arenaRadius() - 3, 2)) {
+                double[] at = entrance(ar, i++, ar.run.members().size());
+                p.teleportTo(level, at[0], ArenaBuilder.FLOOR_Y, at[1], 180f, 0f);
+            }
+            DungeonHalls.title(p, Component.literal("The " + ar.def.name()).withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD),
+                    Component.literal("wakes").withStyle(ChatFormatting.GRAY));
+        }
+        tellMembers(server, ar, Component.literal("The way back closes. Defeat the " + ar.def.name() + "!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+    }
+
+    /** Fighters of a run who are up and in the dungeon (not spirits). */
+    private static List<ServerPlayer> fightersIn(MinecraftServer server, ActiveRun ar) {
+        List<ServerPlayer> out = new ArrayList<>();
+        for (UUID id : ar.run.inFight()) {
+            ServerPlayer p = server.getPlayerList().getPlayer(id);
+            if (p != null && p.isAlive() && !isSpirit(p) && p.level().dimension().equals(DUNGEON_DIMENSION)) out.add(p);
+        }
+        return out;
+    }
+
+    /** Everyone in a run who is in the dungeon right now (fighters and spirits). */
+    private static List<ServerPlayer> watchersIn(MinecraftServer server, ActiveRun ar) {
+        List<ServerPlayer> out = new ArrayList<>();
+        for (UUID id : ar.run.members()) {
+            ServerPlayer p = server.getPlayerList().getPlayer(id);
+            if (p != null && p.level().dimension().equals(DUNGEON_DIMENSION)) out.add(p);
+        }
+        return out;
+    }
+
+    /** Where someone comes back in, or a spirit watches from: the hall being fought, or the arena entrance. */
+    private static double[] comeback(ActiveRun ar) {
+        return ar.inHalls() ? ar.halls.comeback() : entrance(ar, 0, 1);
+    }
+
+    /** Admin and play test: wake or clear the next hall of your raid ({@code all}: every hall, then into the arena). */
+    public static Component adminSkip(ServerPlayer player, boolean all) {
+        ActiveRun ar = runOf(player.getUUID());
+        if (ar == null || ar.run.phase() != DungeonRun.Phase.FIGHT) return Chat.error("You aren't in a dungeon fight.");
+        if (ar.halls == null) return Chat.error("The " + ar.def.name() + " has no halls.");
+        ServerLevel level = player.server.getLevel(DUNGEON_DIMENSION);
+        if (level == null) return Chat.error("The dungeon dimension is missing.");
+        return ar.halls.skip(level, player, fightersIn(player.server, ar), watchersIn(player.server, ar), all);
     }
 
     /** Spawns the dungeon's boss (or bosses, in a small circle around the center). Empty if none could be spawned. */
@@ -503,6 +593,12 @@ public final class DungeonManager {
         for (Entity e : level.getEntitiesOfClass(Entity.class, ArenaBuilder.bounds(ar.center, ar.def.arenaRadius()), e -> !(e instanceof Player))) {
             e.discard();
         }
+        if (ar.halls != null) {
+            ar.halls.end();
+            for (Entity e : level.getEntitiesOfClass(Entity.class, DungeonHalls.bounds(ar.center, ar.def.arenaRadius()), e -> !(e instanceof Player))) {
+                e.discard();
+            }
+        }
         for (UUID id : ar.bossIds) {
             Entity boss = level.getEntity(id);
             if (boss != null) boss.discard();
@@ -577,6 +673,13 @@ public final class DungeonManager {
                             data.player(id).returnPoint = null;
                             data.setDirty();
                         }
+                    }
+                    if (ar.inHalls()) {
+                        if (dungeons != null && run.phase() == DungeonRun.Phase.FIGHT
+                                && ar.halls.tick(dungeons, fightersIn(server, ar), watchersIn(server, ar))) {
+                            wakeBoss(server, ar, dungeons);
+                        }
+                        break;
                     }
                     int present = 0;
                     if (dungeons != null) {
@@ -702,7 +805,7 @@ public final class DungeonManager {
             player.addTag(SPIRIT_TAG);
         }
         player.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
-        double[] at = entrance(ar, 0, 1);
+        double[] at = comeback(ar);
         player.teleportTo(level, at[0], ArenaBuilder.FLOOR_Y + 6, at[1], 180f, 30f);
     }
 
@@ -733,7 +836,7 @@ public final class DungeonManager {
         ServerLevel level = player.server.getLevel(DUNGEON_DIMENSION);
         if (level == null || !ar.run.rejoin(player.getUUID(), now(player.server))) return Chat.error("The fight is over.");
         restoreFromSpirit(player);
-        double[] at = entrance(ar, 0, 1);
+        double[] at = comeback(ar);
         player.teleportTo(level, at[0], ArenaBuilder.FLOOR_Y, at[1], 180f, 0f);
         player.setHealth(player.getMaxHealth());
         player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE, 60, 4, false, false, true));
@@ -747,10 +850,11 @@ public final class DungeonManager {
         int n = ar.run.rejoinsLeft(player.getUUID());
         var d = new com.dominiontrademarketing.kingdomcore.network.ClientSync.Dialog("You fell", "minecraft:totem_of_undying");
         d.subtitle(ar.def.name());
-        d.greet(ar.run.inFight().isEmpty() ? "The boss is waiting. It keeps the damage you did." : "Your party is still fighting.");
+        d.greet(ar.run.inFight().isEmpty() ? (ar.inHalls() ? "The halls wait. Cleared halls stay cleared." : "The boss is waiting. It keeps the damage you did.")
+                : "Your party is still fighting.");
         d.chip(n + (n == 1 ? " rejoin" : " rejoins") + " left after this", n > 0 ? "info" : "warn");
         d.chip("Items safe", "good");
-        d.action("minecraft:iron_sword", "Rejoin the fight", "Back at the entrance, full health", "kingdom dungeon rejoin");
+        d.action("minecraft:iron_sword", "Rejoin the fight", ar.inHalls() ? "Back at the hall you're on, full health" : "Back at the entrance, full health", "kingdom dungeon rejoin");
         d.action("minecraft:oak_door", "Leave the dungeon", "Back to where you came in", "kingdom dungeon leave");
         d.close("Keep watching");
         com.dominiontrademarketing.kingdomcore.network.ClientSync.openDialog(player, d);
@@ -774,9 +878,10 @@ public final class DungeonManager {
                 continue;
             }
             if (p == null || !p.isAlive() || !isSpirit(p)) continue;
-            if (dungeons != null && ar.center != null && p.level() == dungeons
-                    && p.distanceToSqr(ar.center.getX() + 0.5, p.getY(), ar.center.getZ() + 0.5) > Math.pow(ar.def.arenaRadius() + 6, 2)) {
-                double[] at = entrance(ar, 0, 1);
+            boolean away = ar.inHalls() ? !ar.halls.inside(p.getX(), p.getZ())
+                    : p.distanceToSqr(ar.center.getX() + 0.5, p.getY(), ar.center.getZ() + 0.5) > Math.pow(ar.def.arenaRadius() + 6, 2);
+            if (dungeons != null && ar.center != null && p.level() == dungeons && away) {
+                double[] at = comeback(ar);
                 p.teleportTo(dungeons, at[0], ArenaBuilder.FLOOR_Y + 6, at[1], p.getYRot(), p.getXRot());
             }
             long left = ar.run.rejoinTicksLeft(id, now);
@@ -849,6 +954,7 @@ public final class DungeonManager {
         ServerLevel level = server.getLevel(DUNGEON_DIMENSION);
         if (level == null) return "FAIL dungeon dimension missing";
         BlockPos center = new BlockPos(SLOT_SPACING / 2 + (90 + slot) * SLOT_SPACING, ArenaBuilder.FLOOR_Y, SLOT_SPACING / 2);
+        DungeonHalls.clearSlot(level, center);
         ArenaBuilder.build(level, center, def.arenaRadius(), def.theme());
         String token = UUID.randomUUID().toString();
         List<Entity> bosses = spawnBosses(level, def, center, token);
@@ -865,7 +971,55 @@ public final class DungeonManager {
                 + " floor=" + floor.getBlock() + " barrier=" + barrier.getBlock();
         bosses.forEach(Entity::discard);
         boolean ok = allHome && !floor.isAir() && barrier.is(net.minecraft.world.level.block.Blocks.BARRIER) && bosses.size() == def.bossCount();
+        if (def.hasHalls()) {
+            String halls = hallsSelfTest(server, level, def, center, token);
+            result += " halls=" + halls;
+            ok &= halls.startsWith("ok");
+        }
         return (ok ? "OK " : "FAIL ") + result;
+    }
+
+    /**
+     * The raid part of the self test: the halls build with every exit barred and the arena open to the corridor;
+     * each hall wakes with the right number of tagged enemies inside it; killing them opens the gate, pays out and
+     * moves on; the last hall leaves supplies; waking the boss closes the arena again.
+     */
+    private static String hallsSelfTest(MinecraftServer server, ServerLevel level, DungeonDefinition def, BlockPos center, String token) {
+        DungeonHalls halls = new DungeonHalls(def, center, token);
+        halls.build(level);
+        List<String> bad = new ArrayList<>();
+        for (int i = 0; i < def.halls().size(); i++) if (!halls.sealed(level, i)) bad.add("hall " + (i + 1) + " not barred");
+        if (!halls.gapOpen(level)) bad.add("arena not open to the corridor");
+        BlockPos start = new BlockPos(center.getX(), ArenaBuilder.FLOOR_Y, center.getZ() + halls.layout.startZ());
+        if (!level.getBlockState(start).isAir() || level.getBlockState(start.below()).isAir()) bad.add("entry room has no floor or is blocked");
+        List<ServerPlayer> none = List.of();
+        for (int i = 0; i < def.halls().size(); i++) {
+            var room = def.halls().get(i);
+            halls.startHall(level, none, none);
+            int want = room.spawnList(1).size() + (room.hasGuardian() ? 1 : 0);
+            int up = halls.enemiesUp(level);
+            if (up != want) bad.add(room.name() + " woke " + up + "/" + want);
+            int outside = 0;
+            for (Mob m : halls.mobsUp()) {
+                if (!m.getTags().contains(TOKEN_PREFIX + token)) bad.add(room.name() + ": untagged " + EntityType.getKey(m.getType()));
+                if (halls.layout.hallAt(m.getX() - center.getX() - 0.5, m.getZ() - center.getZ() - 0.5) != i) outside++;
+            }
+            if (outside > 0) bad.add(room.name() + ": " + outside + " enemies outside the hall");
+            // Down every enemy: the next tick counts the hall as cleared.
+            for (Mob m : halls.mobsUp()) m.discard();
+            halls.tick(level, none, none);
+            if (halls.sealed(level, i)) bad.add(room.name() + " gate stayed shut after clearing");
+            if (halls.current != i + 1) bad.add(room.name() + " didn't count as cleared");
+            if (room.supplies()) {
+                BlockPos chest = new BlockPos(center.getX(), ArenaBuilder.FLOOR_Y, center.getZ() + halls.layout.middle(i));
+                if (!(level.getBlockEntity(chest) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity c) || c.isEmpty()) bad.add(room.name() + " left no supplies");
+            }
+        }
+        halls.wake(level);
+        if (halls.gapOpen(level)) bad.add("arena didn't close when the boss woke");
+        halls.end();
+        for (Entity e : level.getEntitiesOfClass(Entity.class, DungeonHalls.bounds(center, def.arenaRadius()), e -> !(e instanceof Player))) e.discard();
+        return bad.isEmpty() ? "ok(" + def.halls().size() + ")" : "bad" + bad;
     }
 
     /** Clears all runs, for server stop. Players are returned on their next login. */

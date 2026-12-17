@@ -332,6 +332,10 @@ public final class KingdomCommand {
                                 .executes(c -> server(c, s -> BossGates.restyle(s, StringArgumentType.getString(c, "id"))))))
                         .then(Commands.literal("here").then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)
                                 .executes(c -> reply(c, p -> BossGates.buildHere(p, StringArgumentType.getString(c, "id")))))))
+                // Dungeon raids: wake or clear the next hall of your run; "all" clears every hall and puts you in the arena.
+                .then(Commands.literal("dungeon").then(Commands.literal("skip")
+                        .executes(c -> reply(c, p -> DungeonManager.adminSkip(p, false)))
+                        .then(Commands.literal("all").executes(c -> reply(c, p -> DungeonManager.adminSkip(p, true))))))
                 .then(Commands.literal("setgate").then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)
                         .executes(c -> reply(c, p -> DungeonManager.setGate(p, StringArgumentType.getString(c, "id"))))))
                 .then(Commands.literal("removegate").then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)
