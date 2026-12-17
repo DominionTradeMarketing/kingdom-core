@@ -38,6 +38,8 @@ public class PouchScreen extends Screen implements LayoutCheck {
     private int rows;
     private int scroll;
     private final List<JsonObject> items = new ArrayList<>();
+    private Button stash;
+    private int stashCount = -1;
 
     public PouchScreen(JsonObject data) {
         super(Component.literal("Loot Pouch"));
@@ -76,10 +78,10 @@ public class PouchScreen extends Screen implements LayoutCheck {
         int wStash = inner * 31 / 100;
         int wToggle = (inner - wStash) / 3;
         int bx = left + 8;
-        int deposit = ClientState.integer(data, "deposit");
-        Button dep = Button.builder(Component.literal(deposit > 0 ? "Stash (" + PouchScreen.compact(deposit) + ")" : "Stash"),
-                b -> command("kingdom pouch deposit")).bounds(bx, by, wStash, 20).build();
-        dep.active = deposit > 0;
+        Button dep = Button.builder(Component.literal("Stash"), b -> command("kingdom pouch deposit")).bounds(bx, by, wStash, 20).build();
+        stash = dep;
+        stashCount = -1;
+        refreshStash();
         dep.setTooltip(Tooltip.create(Component.literal("Put all loot (mob drops, ores, boss materials) and junk blocks "
                 + "(cobblestone, dirt, gravel, seeds...) in the pouch in one go. Junk in your hotbar stays, so you can keep building.")));
         addRenderableWidget(dep);
@@ -108,6 +110,29 @@ public class PouchScreen extends Screen implements LayoutCheck {
                 ? "Loot within 6 blocks drifts to you. Things other players throw stay put. Click to turn off."
                 : "Loot stays where it falls. Click to turn on.")));
         addRenderableWidget(mag);
+    }
+
+    /** The Stash count follows the live inventory (items moved by hand while the screen is open count too). */
+    private void refreshStash() {
+        if (stash == null) return;
+        Minecraft mc = Minecraft.getInstance();
+        int n = 0;
+        if (mc.player != null) {
+            var inv = mc.player.getInventory();
+            for (int i = 0; i < inv.items.size(); i++) {
+                if (com.dominiontrademarketing.kingdomcore.qol.Pouch.stashes(inv, i)) n += inv.items.get(i).getCount();
+            }
+        }
+        if (n == stashCount) return;
+        stashCount = n;
+        stash.setMessage(Component.literal(n > 0 ? "Stash (" + compact(n) + ")" : "Stash"));
+        stash.active = n > 0;
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        refreshStash();
     }
 
     private static void command(String cmd) {

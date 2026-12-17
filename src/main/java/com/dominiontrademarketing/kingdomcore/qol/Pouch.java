@@ -185,7 +185,7 @@ public final class Pouch {
      * Whether "Stash" takes inventory slot {@code i}: loot anywhere, junk only from the main inventory (the hotbar
      * keeps the cobblestone or dirt you're building or bridging with).
      */
-    static boolean stashes(Inventory inv, int i) {
+    public static boolean stashes(Inventory inv, int i) {
         ItemStack s = inv.items.get(i);
         if (!stashable(s)) return false;
         return s.is(POUCH) || i >= Inventory.getSelectionSize();
