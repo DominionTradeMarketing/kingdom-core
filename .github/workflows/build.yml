@@ -1,15 +1,93 @@
 name: Build
 
+# How a change gets to the server fast:
+#  - Pull requests run every check. The slow ones (boot check, agent play test, Windows install)
+#    run side by side after a quick jar build, instead of one after another.
+#  - After a merge, main reuses the PR's tested jar when main's code is exactly what the PR tested
+#    (same git tree), so it doesn't run the 20 minute suite a second time.
+#  - A green main run publishes the client pack (publish-pack.yml), and xelabrain's autodeploy.sh
+#    picks it up within 2 minutes and restarts the server on it.
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# A new push to a pull request cancels its older, now pointless run. Main runs are never cancelled.
+concurrency:
+  group: build-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  # On main: if a pull request already passed every check on exactly this code, reuse its jar.
+  reuse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      run_id: ${{ steps.find.outputs.run_id }}
+      tree: ${{ steps.find.outputs.tree }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Was this exact code already tested in a pull request?
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          TREE=$(git rev-parse "HEAD^{tree}")
+          echo "tree=$TREE" >> "$GITHUB_OUTPUT"
+          [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ] || exit 0
+          for RUN in $(gh api "repos/$REPO/actions/artifacts?name=tested-tree-$TREE&per_page=20" -q '.artifacts[] | select(.expired | not) | .workflow_run.id'); do
+            OK=$(gh api "repos/$REPO/actions/runs/$RUN" -q 'select(.conclusion == "success" and .event == "pull_request" and .path == ".github/workflows/build.yml" and .head_repository.full_name == "'"$REPO"'") | .id')
+            if [ -n "$OK" ]; then
+              echo "run_id=$RUN" >> "$GITHUB_OUTPUT"
+              echo "### Reusing the tested jar from run $RUN (same code, all checks passed)" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          done
+          echo "No pull request run tested this exact code, so main runs every check."
+
+  reused-jar:
+    needs: reuse
+    if: needs.reuse.outputs.run_id != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: kingdom_core-jar
+          path: jar
+          run-id: ${{ needs.reuse.outputs.run_id }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: client-pack
+          path: dist
+          run-id: ${{ needs.reuse.outputs.run_id }}
+          github-token: ${{ github.token }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kingdom_core-jar
+          path: jar/*.jar
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: client-pack
+          path: dist/*
+          if-no-files-found: error
+
   build:
+    needs: reuse
+    if: needs.reuse.outputs.run_id == ''
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -103,12 +181,38 @@ jobs:
           (cd friend/.minecraft && java -jar packwiz-installer-bootstrap.jar --bootstrap-no-update -g -s client "$url")
           cmp "friend/.minecraft/mods/$(basename "$JAR")" /tmp/new.jar && echo "Auto-update picked up the new jar."
 
+      # xelabrain's auto-deploy against a stand-in server: countdown, jar swap, town re-place only when
+      # town files changed, rollback of a version that won't start, pause, server left off when it was off.
+      - name: Auto-deploy check
+        run: |
+          command -v tmux >/dev/null || sudo apt-get install -y -qq tmux > /dev/null
+          bash tools/deploy/test-autodeploy.sh
+
       - name: Upload client pack
         uses: actions/upload-artifact@v4
         with:
           name: client-pack
           path: dist/*
           if-no-files-found: error
+
+
+  # Boot check, screen layout check and backup check: runs beside the play test, not before it.
+  boot-check:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
 
       # Boots a real dedicated server with Kingdom Core + Twilight Forest,
       # checks both loaded and the Twilight Forest dimension exists, then stops.
@@ -275,7 +379,6 @@ jobs:
   playtest:
     name: Agent play test (real server + real client)
     needs: build
-    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -435,3 +538,21 @@ jobs:
           ls playtest-out/crash-reports/* >/dev/null 2>&1 && { echo "::error::The game crashed"; ok=0; }
           [ "$ok" = 1 ] && echo "Play test passed."
           [ "$ok" = 1 ]
+
+  # Marks this exact code as fully tested, so main can reuse the jar after the merge.
+  all-passed:
+    needs: [build, boot-check, playtest, windows-install]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Record the tested code
+        run: |
+          TREE=$(git rev-parse "HEAD^{tree}")
+          echo "TREE=$TREE" >> "$GITHUB_ENV"
+          echo "$GITHUB_SHA $TREE" > tested.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tested-tree-${{ env.TREE }}
+          path: tested.txt
+          retention-days: 7

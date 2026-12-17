@@ -186,7 +186,33 @@ HEAP=8G          # more RAM for the server (Xela is off while it runs)
 XELA_RELOAD=0    # leave Xela off after the server stops
 ```
 
-## Updating the mod
+## Updating the mod (automatic)
 
-Run `git -C ~/kingdom-core pull && bash ~/kingdom-core/server/xelabrain/setup.sh` (or repeat step 3), then restart the server.
-Players must update to the same jar.
+Updates deploy themselves. Once a change is merged to `main` and passes every check, GitHub
+publishes the client pack (`publish-pack.yml`), and `autodeploy.sh` (cron, every 2 minutes, set up by
+`setup.sh`) puts it on the server:
+
+- moves `~/kingdom-core` to that commit and reruns `setup.sh` (new mod pins, configs, start.sh)
+- swaps in the Kingdom Core jar from the pack (checksum checked)
+- nobody online: restarts right away. Players online: 1 minute chat countdown, then restarts
+- if the new version doesn't start, goes back to the old one and doesn't retry that commit
+  (its server log is kept as `logs/failed-<commit>.log`)
+- re-places the town at -3960 -1688 when town files changed (`PLACE_TOWN=changed|always|never`
+  and `TOWN_X`/`TOWN_Z` in `~/kingdom-core-server/autodeploy.conf`), then runs `kingdom admin town npcs`
+- Xela stays off during the quick restart (start.sh skips the reload when `.restarting` is set)
+
+Friends' launchers pick up the same pack the next time they press Play.
+
+```bash
+bash ~/kingdom-core-server/autodeploy.sh --status   # deployed vs published, paused?
+tail -f ~/kingdom-core-server/logs/autodeploy.log   # what it did
+touch ~/kingdom-core-server/autodeploy.off          # pause on this server (rm to resume)
+```
+
+To hold an update back for everyone (for example before a fresh-world reset that needs console
+commands), commit an empty `server/xelabrain/autodeploy-paused` to main: nothing new gets published
+until it's removed. A given commit can still be published by hand:
+`gh workflow run publish-pack.yml -R DominionTradeMarketing/kingdom-core -f sha=<commit>`.
+
+By hand, the old way: `git -C ~/kingdom-core pull && bash ~/kingdom-core/server/xelabrain/setup.sh`
+(or repeat step 3), then restart the server. Players must update to the same jar.
