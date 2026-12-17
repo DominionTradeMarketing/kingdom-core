@@ -17,6 +17,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.animal.IronGolem;
 import net.minecraft.world.entity.monster.Enemy;
@@ -43,6 +44,8 @@ public final class TownMobs {
     private static final int REFILL_EVERY = 20 * 120;
     /** Extra blocks around the town zone where monsters don't spawn either. */
     private static final int MONSTER_MARGIN = 16;
+    /** How often (ticks) farm animals outside their pens are put back. */
+    private static final int PEN_CHECK_EVERY = 20 * 5;
 
     private TownMobs() {}
 
@@ -65,6 +68,7 @@ public final class TownMobs {
         if (e instanceof Mob mob) {
             mob.setPersistenceRequired();
             mob.finalizeSpawn(level, level.getCurrentDifficultyAt(p), MobSpawnType.STRUCTURE, null);
+            restrictToPen(mob, origin, m);
         }
         if (m.name() != null) e.setCustomName(Component.literal(m.name()));
         e.addTag(TAG);
@@ -103,15 +107,66 @@ public final class TownMobs {
         return n;
     }
 
-    /** Every couple of minutes, refill spots in loaded chunks (pens stay full, the market stays busy). */
+    /**
+     * Every couple of minutes, refill spots in loaded chunks (pens stay full, the market stays busy). Every few
+     * seconds, farm animals are kept in their pens.
+     */
     public static void tick(MinecraftServer server) {
-        if (server.getTickCount() % REFILL_EVERY != 0) return;
+        boolean refill = server.getTickCount() % REFILL_EVERY == 0;
+        if (!refill && server.getTickCount() % PEN_CHECK_EVERY != 0) return;
         KingdomData data = KingdomData.get(server);
         BlockPos origin = data.townOrigin();
         if (origin == null || data.townMobGen() == 0) return;
-        TownBuilder.Meta meta = TownBuilder.loadMeta(server);
+        TownBuilder.Meta meta = meta(server);
         if (meta == null) return;
-        refill(server.overworld(), meta, origin, true);
+        if (refill) refill(server.overworld(), meta, origin, true);
+        keepInPens(server.overworld(), meta, origin);
+    }
+
+    private static TownBuilder.Meta cachedMeta;
+    private static MinecraftServer cachedFor;
+
+    private static TownBuilder.Meta meta(MinecraftServer server) {
+        if (cachedFor != server || cachedMeta == null) {
+            cachedMeta = TownBuilder.loadMeta(server);
+            cachedFor = server;
+        }
+        return cachedMeta;
+    }
+
+    /**
+     * Play test 2026-12-17: farm animals stood outside their pens. Each pen animal wanders only near the middle of
+     * its pen (a home the game doesn't save, so it is set again after a restart), and one that still got out (a
+     * gate left open, a fence broken) is walked back to its spot. Returns how many were brought back.
+     */
+    public static int keepInPens(ServerLevel level, TownBuilder.Meta meta, BlockPos origin) {
+        KingdomData data = KingdomData.get(level.getServer());
+        int back = 0;
+        for (Map.Entry<Integer, UUID> en : data.townMobIds().entrySet()) {
+            int i = en.getKey();
+            if (i < 0 || i >= meta.mobs().size()) continue;
+            TownBuilder.MobSpot m = meta.mobs().get(i);
+            if (m.pen() == null) continue;
+            Entity e = level.getEntity(en.getValue());
+            if (!(e instanceof Mob mob) || !e.isAlive()) continue;
+            restrictToPen(mob, origin, m);
+            if (m.inPen(origin, e.getX(), e.getZ()) || e.isPassenger() || e.isVehicle() || mob.isLeashed()) continue;
+            BlockPos p = origin.offset(m.pos());
+            mob.getNavigation().stop();
+            e.teleportTo(p.getX() + 0.5, p.getY(), p.getZ() + 0.5);
+            back++;
+        }
+        if (back > 0) KingdomCore.LOGGER.info("Town mobs: {} farm animals put back in their pens", back);
+        return back;
+    }
+
+    private static void restrictToPen(Mob mob, BlockPos origin, TownBuilder.MobSpot m) {
+        if (m.pen() == null || !(mob instanceof PathfinderMob pm)) return;
+        int[] b = m.pen();
+        BlockPos center = origin.offset((b[0] + b[2]) / 2, m.pos().getY(), (b[1] + b[3]) / 2);
+        int radius = Math.max(1, Math.min(b[2] - b[0], b[3] - b[1]) / 2 - 1);
+        if (pm.hasRestriction() && pm.getRestrictCenter().equals(center)) return;
+        pm.restrictTo(center, radius);
     }
 
     /** Whether an entity is one of the kinds the town spawns for itself. */
@@ -163,17 +218,26 @@ public final class TownMobs {
         }
     }
 
-    /** No natural monster spawns inside the town or just outside its walls. */
+    /**
+     * No natural monster spawns inside the town or just outside its walls, and no wild farm animals or villagers
+     * inside it (the town's lit grass drew wild cows and sheep that stood around outside the pens).
+     */
     public static void onFinalizeSpawn(FinalizeSpawnEvent event) {
-        if (!(event.getEntity() instanceof Enemy)) return;
-        MobSpawnType type = event.getSpawnType();
-        if (type != MobSpawnType.NATURAL && type != MobSpawnType.CHUNK_GENERATION && type != MobSpawnType.PATROL
-                && type != MobSpawnType.EVENT) return;
-        if (!(event.getLevel().getLevel() instanceof ServerLevel level) || !level.dimension().equals(Level.OVERWORLD)) return;
+        if (!(event.getLevel().getLevel() instanceof ServerLevel level)) return;
+        if (blocksSpawn(level, event.getEntity(), event.getSpawnType(), event.getX(), event.getZ())) event.setSpawnCancelled(true);
+    }
+
+    /** Whether the town keeps this spawn out (also used by the boot check). */
+    public static boolean blocksSpawn(ServerLevel level, Entity e, MobSpawnType type, double x, double z) {
+        if (!level.dimension().equals(Level.OVERWORLD) || e.getTags().contains(TAG) || NpcManager.isNpc(e)) return false;
+        boolean wild = type == MobSpawnType.NATURAL || type == MobSpawnType.CHUNK_GENERATION;
+        boolean monster = e instanceof Enemy && (wild || type == MobSpawnType.PATROL || type == MobSpawnType.EVENT);
+        boolean animal = townKind(e) && wild;
+        if (!monster && !animal) return false;
         Area town = KingdomData.get(level.getServer()).zones().get("town");
-        if (town != null && town.grow(MONSTER_MARGIN).contains(Area.OVERWORLD, (int) Math.floor(event.getX()), (int) Math.floor(event.getZ()))) {
-            event.setSpawnCancelled(true);
-        }
+        if (town == null) return false;
+        if (monster) town = town.grow(MONSTER_MARGIN);
+        return town.contains(Area.OVERWORLD, (int) Math.floor(x), (int) Math.floor(z));
     }
 
     /** Town mobs of the latest placement standing in the given box (boot check). */

@@ -75,8 +75,22 @@ public final class TownBuilder {
     /** A building name floating at {@code pos}; {@code ground} is where a map waypoint for it goes. */
     public record Label(String name, BlockPos pos, BlockPos ground, @javax.annotation.Nullable BlockPos sign, String signFacing) {}
 
-    /** A townsperson, guard or animal to spawn once the town is placed. */
-    public record MobSpot(String type, BlockPos pos, String name) {}
+    /**
+     * A townsperson, guard or animal to spawn once the town is placed. {@code pen} is the fenced pen a farm animal
+     * belongs in (x0, z0, x1, z1 relative to the town origin, fence included), or null.
+     */
+    public record MobSpot(String type, BlockPos pos, String name, int[] pen) {
+        public MobSpot(String type, BlockPos pos, String name) {
+            this(type, pos, name, null);
+        }
+
+        /** Whether a block column lies strictly inside the pen's fence (null pen: always). */
+        public boolean inPen(BlockPos origin, double x, double z) {
+            if (pen == null) return true;
+            double rx = x - origin.getX(), rz = z - origin.getZ();
+            return rx >= pen[0] + 1 && rx < pen[2] && rz >= pen[1] + 1 && rz < pen[3];
+        }
+    }
 
     public record Tile(String name, int x, int z) {}
 
@@ -105,8 +119,13 @@ public final class TownBuilder {
             if (o.has("mobs")) {
                 for (JsonElement e : o.getAsJsonArray("mobs")) {
                     JsonObject m = e.getAsJsonObject();
+                    int[] pen = null;
+                    if (m.has("pen")) {
+                        JsonArray b = m.getAsJsonArray("pen");
+                        pen = new int[] {b.get(0).getAsInt(), b.get(1).getAsInt(), b.get(2).getAsInt(), b.get(3).getAsInt()};
+                    }
                     mobs.add(new MobSpot(m.get("type").getAsString(), pos(m.getAsJsonArray("pos")),
-                            m.has("name") ? m.get("name").getAsString() : null));
+                            m.has("name") ? m.get("name").getAsString() : null, pen));
                 }
             }
             List<Label> labels = new ArrayList<>();

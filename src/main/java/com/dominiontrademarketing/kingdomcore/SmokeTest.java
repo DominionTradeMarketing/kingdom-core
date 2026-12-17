@@ -266,6 +266,8 @@ public final class SmokeTest {
             int mobsStale = com.dominiontrademarketing.kingdomcore.town.TownMobs.countStale(lvl, area);
             int mobsRefilled = com.dominiontrademarketing.kingdomcore.town.TownMobs.refill(lvl, m, o);
             boolean mobsOk = mobsNow == m.mobs().size() && mobsStale == 0 && mobsRefilled == 0;
+            String pens = penSelfTest(lvl, m, o);
+            mobsOk = mobsOk && pens.startsWith("OK");
             // every signpost and notice sign has its words
             java.util.List<String> blankSigns = new java.util.ArrayList<>();
             for (var sg : m.signs()) {
@@ -277,6 +279,7 @@ public final class SmokeTest {
             real = (placed.startsWith("OK") && edges.startsWith("OK") && items == 0 && dropped == 0 && once && labelsOk && logged.isEmpty()
                     && mobsOk && signsOk ? "OK" : "FAIL")
                     + " townMobs=" + mobsNow + "/" + m.mobs().size() + " staleMobs=" + mobsStale + " refilledRightAway=" + mobsRefilled
+                    + " pens=[" + pens + "]"
                     + " signs=" + m.signs().size() + (blankSigns.isEmpty() ? "" : " blankSigns=" + blankSigns)
                     + " ground=" + gy + " town=[" + placed + "] edges=[" + edges + "] droppedItems=" + items + " droppedWhileBuilding=" + dropped
                     + " labels=" + labels + "/" + m.labels().size() + (textsOk ? "" : " labelProblems=" + labelProblems + " texts=" + shown) + " npcsPerRole=" + roles
@@ -359,6 +362,60 @@ public final class SmokeTest {
         }
         pending = failures;
         finishAt = server.getTickCount() + GameplaySelfTest.SETTLE_TICKS;
+    }
+
+    /**
+     * Farm animals: every pen animal stands inside its pen, one that got out is put back, and wild animals don't
+     * spawn in town (play test 2026-12-17: animals stood outside the pens).
+     */
+    private static String penSelfTest(net.minecraft.server.level.ServerLevel lvl,
+            com.dominiontrademarketing.kingdomcore.town.TownBuilder.Meta m, net.minecraft.core.BlockPos o) {
+        var data = com.dominiontrademarketing.kingdomcore.data.KingdomData.get(lvl.getServer());
+        java.util.List<String> problems = new java.util.ArrayList<>();
+        int penned = 0;
+        net.minecraft.world.entity.Mob stray = null;
+        com.dominiontrademarketing.kingdomcore.town.TownBuilder.MobSpot straySpot = null;
+        for (int i = 0; i < m.mobs().size(); i++) {
+            var spot = m.mobs().get(i);
+            if (spot.pen() == null) continue;
+            var id = data.townMobIds().get(i);
+            var e = id == null ? null : lvl.getEntity(id);
+            if (!(e instanceof net.minecraft.world.entity.Mob mob)) {
+                problems.add("missing " + spot.type() + "@" + spot.pos().toShortString());
+                continue;
+            }
+            penned++;
+            if (!spot.inPen(o, e.getX(), e.getZ())) problems.add("outside " + spot.type() + "@" + e.blockPosition().subtract(o).toShortString());
+            if (!mob.hasRestriction()) problems.add("free to roam " + spot.type());
+            if (stray == null) {
+                stray = mob;
+                straySpot = spot;
+            }
+        }
+        if (penned == 0) problems.add("no pen animals");
+        if (stray != null) {
+            int[] b = straySpot.pen();
+            stray.teleportTo(o.getX() + b[2] + 3.5, stray.getY(), o.getZ() + b[3] + 3.5);
+            int back = com.dominiontrademarketing.kingdomcore.town.TownMobs.keepInPens(lvl, m, o);
+            if (back != 1 || !straySpot.inPen(o, stray.getX(), stray.getZ())) problems.add("stray not put back (" + back + ")");
+        }
+        // buildNow skips the zone that "town place" sets when it starts; set it the same way for the spawn checks
+        var oldZone = data.zones().get("town");
+        data.zones().put("town", com.dominiontrademarketing.kingdomcore.land.ZoneAdmin.townArea(o.getX(), o.getZ(), m));
+        var cow = net.minecraft.world.entity.EntityType.COW.create(lvl);
+        double cx = o.getX() + m.sizeX() / 2.0, cz = o.getZ() + m.sizeZ() / 2.0;
+        if (!com.dominiontrademarketing.kingdomcore.town.TownMobs.blocksSpawn(lvl, cow, net.minecraft.world.entity.MobSpawnType.NATURAL, cx, cz)) {
+            problems.add("wild cow can spawn in town");
+        }
+        if (com.dominiontrademarketing.kingdomcore.town.TownMobs.blocksSpawn(lvl, cow, net.minecraft.world.entity.MobSpawnType.NATURAL, cx + 2000, cz)) {
+            problems.add("wild cow blocked far from town");
+        }
+        if (com.dominiontrademarketing.kingdomcore.town.TownMobs.blocksSpawn(lvl, cow, net.minecraft.world.entity.MobSpawnType.BREEDING, cx, cz)) {
+            problems.add("breeding blocked in town");
+        }
+        if (oldZone == null) data.zones().remove("town");
+        else data.zones().put("town", oldZone);
+        return (problems.isEmpty() ? "OK" : "FAIL " + problems) + " penAnimals=" + penned;
     }
 
     private static List<String> pending;

@@ -1881,22 +1881,35 @@ def farm(x0, z0, w, d):
 
 
 def pen(x0, z0, w, d, animal, n):
-    """Fenced grass pen with a trough and some animals."""
+    """Fenced grass pen with a trough and some animals. Play test 2026-12-17: animals stood outside their pens.
+    The hay bale and cauldron used to sit against the fence, so an animal could hop onto them and over it, and
+    fix_mobs could move a cramped animal out past the fence. Now the trough is sunk into the ground (nothing to
+    climb), each animal carries its pen box ("pen" in town.json: the game keeps it inside), and check_pens()
+    fails the build if any animal can walk or jump out."""
     if not free(x0, z0, x0 + w - 1, z0 + d - 1, 1):
         return False
+    y = surface(x0, z0)
     for x in range(x0, x0 + w):
         for z in range(z0, z0 + d):
-            y = surface(x, z)
+            put(x, y, z, "grass_block")
+            for yy in range(y + 1, y + 5):
+                put(x, yy, z, "air")
             if x in (x0, x0 + w - 1) or z in (z0, z0 + d - 1):
                 put(x, y + 1, z, "oak_fence")
-    y = surface(x0, z0)
-    put(x0 + w // 2, y + 1, z0 + d - 1, "oak_fence_gate[facing=south]")
-    put(x0 + 1, y + 1, z0 + 1, "hay_block")
-    put(x0 + 2, y + 1, z0 + 1, "water_cauldron[level=3]")
+    put(x0 + w // 2, y + 1, z0 + d - 1, "oak_fence_gate[facing=south,open=false]")
+    # trough flush with the grass: hay to eat, a water hole to drink from (both walk-over, nothing to climb)
+    put(x0 + 2, y, z0 + 1, "hay_block")
+    put(x0 + 3, y, z0 + 1, "hay_block")
+    put(x0 + 4, y, z0 + 2, "water")      # one in from the fence: no swimming up and over it
+    put(x0 + 4, y - 1, z0 + 2, "dirt")
+    # lamp on a fence post in the corner (a post is as tall as the fence: no step up)
     put(x0 + w - 2, y + 1, z0 + 1, "oak_fence")
     put(x0 + w - 2, y + 2, z0 + 1, "lantern")
+    box = [x0, z0, x0 + w - 1, z0 + d - 1]
+    inner = [(x, z) for z in range(z0 + 3, z0 + d - 2, 2) for x in range(x0 + 2, x0 + w - 2, 2)]
     for i in range(n):
-        mob(animal, x0 + 2 + (i * 2) % (w - 4), y + 1, z0 + 3 + (i // max(1, (w - 4) // 2)) % (d - 4))
+        x, z = inner[i % len(inner)]
+        mob(animal, x, y + 1, z, pen=box)
     mark(x0, z0, x0 + w - 1, z0 + d - 1, 1)
     return True
 
@@ -2336,11 +2349,15 @@ def fix_mobs():
             keep.append(m)
             continue
         spot = None
+        box = m.get("pen")
+        def inside(px, pz):
+            return box is None or (box[0] < px < box[2] and box[1] < pz < box[3])
         for r in range(1, 7):
             for dx in range(-r, r + 1):
                 for dz in range(-r, r + 1):
                     for dy in (0, 1, -1, 2, -2):
-                        if spot is None and max(abs(dx), abs(dz)) == r and room(kind, x + dx, y + dy, z + dz):
+                        if spot is None and max(abs(dx), abs(dz)) == r and inside(x + dx, z + dz) \
+                                and room(kind, x + dx, y + dy, z + dz):
                             spot = [x + dx, y + dy, z + dz]
         if spot:
             m["pos"] = spot
@@ -2904,11 +2921,76 @@ def check_light():
     return int(dark.sum()) == 0 and lit >= 0.85
 
 
+def _top(name):
+    """Height of a block's collision top above its base, for the pen escape check (0 = walk through)."""
+    if _passable(name) or name in ("water", "carpet") or name.endswith("_carpet") or name == "snow":
+        return 0.0
+    if name.endswith("_fence") or name.endswith("fence_gate") or name.endswith("_wall"):
+        return 1.5
+    if name.endswith("_slab") or name in ("lantern", "soul_lantern"):
+        return 0.5
+    return 1.0
+
+
+def check_pens():
+    """Fail if any pen animal can walk, step or jump (1.25 blocks, as vanilla mobs do) out of its pen, or doesn't
+    stand inside it. Walks the finished block grid from each animal's spot."""
+    bad = 0
+    pens = {}
+    for m in MOBS:
+        if "pen" in m:
+            pens.setdefault(tuple(m["pen"]), []).append(m)
+    for box, mobs in pens.items():
+        x0, z0, x1, z1 = box
+        for m in mobs:
+            x, y, z = m["pos"]
+            if not (x0 < x < x1 and z0 < z < z1):
+                print("check_pens: animal spot outside its pen", m["type"], m["pos"], box)
+                bad += 1
+        x, y, z = mobs[0]["pos"]
+        # simple 3D search over (x, z, feet height)
+        seen, todo, out = set(), [(x, z, float(y))], None
+        while todo and out is None:
+            cx, cz, h = todo.pop()
+            if (cx, cz, h) in seen:
+                continue
+            seen.add((cx, cz, h))
+            if not (x0 <= cx <= x1 and z0 <= cz <= z1):
+                out = (cx, cz, h)
+                break
+            for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                nx, nz = cx + dx, cz + dz
+                if not (0 <= nx < SIZE and 0 <= nz < SIZE):
+                    continue
+                # standing height in the next column: the top of the highest block below head height, if a
+                # jump reaches it; anything taller (fence, wall) blocks the way
+                reach = h + 1.25
+                land = None
+                for yb in range(int(reach), int(h) - 6, -1):
+                    t = _top(_base(get(nx, yb, nz)))
+                    if t == 0.0:
+                        continue
+                    if yb + t <= reach:
+                        land = yb + t
+                    break
+                if land is None:
+                    continue
+                head = int(-(-land // 1))
+                if _top(_base(get(nx, head, nz))) == 0.0:
+                    todo.append((nx, nz, land))
+        if out is not None:
+            print("check_pens: animals can get out of the pen", box, "at", out)
+            bad += 1
+    print(f"check_pens: pens={len(pens)} animals={sum(len(v) for v in pens.values())} problems={bad}")
+    return bad == 0 and len(pens) > 0
+
+
 if __name__ == "__main__":
     out = sys.argv[1] if len(sys.argv) > 1 else "src/main/resources/data/kingdom_core/structure/town"
     houses = build()
     ok = check_floating()
     ok = check_light() and ok
+    ok = check_pens() and ok
     meta = export(out)
     np.save("/tmp/town_blocks.npy", W)
     with open("/tmp/town_palette.json", "w") as f:
@@ -2916,4 +2998,4 @@ if __name__ == "__main__":
     total = sum(t["blocks"] for t in meta["tiles"])
     print(f"houses={houses} blocks={total} palette={len(PALETTE)} npcs={list(NPCS)}")
     if not ok:
-        sys.exit("town check failed: floating or unsupported blocks, or dark ground (see above)")
+        sys.exit("town check failed: floating or unsupported blocks, or dark ground, or pens animals can leave (see above)")
