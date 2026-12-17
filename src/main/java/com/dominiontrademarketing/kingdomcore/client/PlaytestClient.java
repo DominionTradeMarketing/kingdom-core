@@ -578,12 +578,51 @@ public final class PlaytestClient {
         layout(s, "pouch");
         shot(s, "loot-pouch");
         close(s);
-        // the inventory's Pouch button
+        // quick transfers: click a stack in the pouch screen's inventory to put it in, click the pouch to take it out;
+        // a pickaxe stays; Stash takes loot and junk but leaves planks
+        cmd(s, "give @s minecraft:cobblestone 40");
+        cmd(s, "give @s minecraft:iron_pickaxe");
+        cmd(s, "give @s minecraft:oak_planks 12");
+        cmd(s, "kingdom pouch");
+        waitFor(s, "the pouch screen", () -> Minecraft.getInstance().screen instanceof PouchScreen, 100);
+        shot(s, "pouch-with-inventory");
+        run(s, () -> clickInvSlot(net.minecraft.world.item.Items.IRON_PICKAXE));
+        run(s, () -> clickInvSlot(net.minecraft.world.item.Items.COBBLESTONE));
+        waitTicks(s, 20);
+        check(s, () -> Minecraft.getInstance().screen instanceof PouchScreen p && p.count("minecraft:cobblestone") == 40 ? null
+                : "clicking cobblestone in the pouch screen didn't put 40 in the pouch");
+        check(s, () -> Minecraft.getInstance().player.getInventory().countItem(net.minecraft.world.item.Items.COBBLESTONE) == 0 ? null
+                : "cobblestone still in the inventory after clicking it in");
+        check(s, () -> Minecraft.getInstance().player.getInventory().countItem(net.minecraft.world.item.Items.IRON_PICKAXE) == 1 ? null
+                : "the pickaxe went in the pouch");
+        cmd(s, "kingdom pouch take minecraft:cobblestone 0");
+        waitTicks(s, 10);
+        check(s, () -> Minecraft.getInstance().player.getInventory().countItem(net.minecraft.world.item.Items.COBBLESTONE) == 40 ? null
+                : "taking the cobblestone back out didn't work");
+        run(s, () -> {
+            // into the main inventory (the hotbar keeps junk), then Stash
+            var inv = Minecraft.getInstance().player.getInventory();
+            int from = inv.findSlotMatchingItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE));
+            if (from >= 0 && from < 9) Minecraft.getInstance().gameMode.handleInventoryMouseClick(
+                    Minecraft.getInstance().player.inventoryMenu.containerId, 36 + from, 0,
+                    net.minecraft.world.inventory.ClickType.QUICK_MOVE, Minecraft.getInstance().player);
+        });
+        waitTicks(s, 6);
+        click(s, "Stash", l -> l.startsWith("Stash"));
+        waitTicks(s, 20);
+        check(s, () -> Minecraft.getInstance().screen instanceof PouchScreen p && p.count("minecraft:cobblestone") == 40 ? null
+                : "Stash didn't put the cobblestone back in");
+        check(s, () -> Minecraft.getInstance().player.getInventory().countItem(net.minecraft.world.item.Items.OAK_PLANKS) == 12 ? null
+                : "Stash took the planks");
+        close(s);
+        // the inventory's Pouch and Stash buttons
         run(s, () -> Minecraft.getInstance().setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(Minecraft.getInstance().player)));
         waitTicks(s, 10);
         check(s, () -> widgetsText(Minecraft.getInstance().screen).contains("Pouch") ? null : "no Pouch button on the inventory");
+        check(s, () -> widgetsText(Minecraft.getInstance().screen).contains("Stash") ? null : "no Stash button on the inventory");
         shot(s, "inventory-pouch-button");
         close(s);
+        cmd(s, "clear @s");
 
         // a loot beam over good loot (it can't be picked up, so the magnet leaves it)
         cmd(s, "summon minecraft:item ^ ^ ^6 {PickupDelay:32767,Item:{id:\"minecraft:diamond_sword\",count:1,"
@@ -1498,6 +1537,22 @@ public final class PlaytestClient {
         double x = w.getX() + w.getWidth() / 2.0, y = w.getY() + w.getHeight() / 2.0;
         if (screen != null) screen.mouseClicked(x, y, 0);
         else w.mouseClicked(x, y, 0);
+    }
+
+    /** Clicks the first inventory slot holding {@code item} on the open pouch screen. */
+    private static void clickInvSlot(net.minecraft.world.item.Item item) {
+        if (!(Minecraft.getInstance().screen instanceof PouchScreen p)) {
+            problem("the pouch screen isn't open");
+            return;
+        }
+        var inv = Minecraft.getInstance().player.getInventory();
+        for (int i = 0; i < 36; i++) {
+            if (inv.items.get(i).getItem() != item) continue;
+            int[] c = p.slotCentre(i);
+            p.mouseClicked(c[0], c[1], 0);
+            return;
+        }
+        problem("no " + item + " in the inventory to click");
     }
 
     private static String widgetsText(@Nullable Screen screen) {

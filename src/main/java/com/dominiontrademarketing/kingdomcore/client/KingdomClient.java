@@ -72,6 +72,7 @@ public final class KingdomClient {
         CombatFxClient.init();
         NeoForge.EVENT_BUS.addListener(KingdomClient::onKey);
         NeoForge.EVENT_BUS.addListener(KingdomClient::onScreenInit);
+        NeoForge.EVENT_BUS.addListener(KingdomClient::onScreenClick);
         com.dominiontrademarketing.kingdomcore.skills.ArcherAmmo.clientIsArcher =
                 p -> p == net.minecraft.client.Minecraft.getInstance().player && com.dominiontrademarketing.kingdomcore.skills.ArcherAmmo.ARCHER.equals(ClientState.classId());
         LayoutTest.register();
@@ -189,24 +190,56 @@ public final class KingdomClient {
         return POUCH_KEY.getTranslatedKeyMessage().getString();
     }
 
-    /** A Pouch button on the inventory screen, top right of the panel (it follows the panel when the recipe book opens). */
+    /**
+     * Pouch and Stash buttons on the inventory screen, top right of the panel (they follow the panel when the recipe
+     * book opens). Pouch opens the pouch; Stash puts all loot and junk in it without leaving the inventory.
+     */
     private static void onScreenInit(net.neoforged.neoforge.client.event.ScreenEvent.Init.Post event) {
         if (!(event.getScreen() instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen inv)) return;
-        net.minecraft.client.gui.components.Button b = new net.minecraft.client.gui.components.Button(0, 0, 44, 14,
-                net.minecraft.network.chat.Component.literal("Pouch"), btn -> {
+        event.addListener(inventoryButton(inv, "Pouch", 44, 0, "kingdom pouch",
+                "Open your loot pouch (" + pouchKeyName() + "). Alt-click any stack in your inventory to send it to the pouch, "
+                        + "Alt + Shift-click to send every stack of that item."));
+        event.addListener(inventoryButton(inv, "Stash", 40, 46, "kingdom pouch deposit quiet",
+                "Put all loot (mob drops, ores, boss materials) and junk blocks (cobblestone, dirt, gravel, seeds...) "
+                        + "in your pouch in one click. Junk in your hotbar stays."));
+    }
+
+    private static net.minecraft.client.gui.components.Button inventoryButton(
+            net.minecraft.client.gui.screens.inventory.InventoryScreen inv, String label, int w, int fromRight, String cmd, String tip) {
+        net.minecraft.client.gui.components.Button b = new net.minecraft.client.gui.components.Button(0, 0, w, 14,
+                net.minecraft.network.chat.Component.literal(label), btn -> {
                     Minecraft mc = Minecraft.getInstance();
-                    if (mc.player != null) mc.player.connection.sendCommand("kingdom pouch");
+                    if (mc.player != null) mc.player.connection.sendCommand(cmd);
                 }, java.util.function.Supplier::get) {
             @Override
             protected void renderWidget(net.minecraft.client.gui.GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-                setX(inv.getGuiLeft() + inv.getXSize() - 44);
+                setX(inv.getGuiLeft() + inv.getXSize() - fromRight - w);
                 setY(inv.getGuiTop() - 15);
                 super.renderWidget(g, mouseX, mouseY, partialTick);
             }
         };
-        b.setTooltip(net.minecraft.client.gui.components.Tooltip.create(net.minecraft.network.chat.Component.literal(
-                "Open your loot pouch (" + pouchKeyName() + "): mob drops, ores and boss materials")));
-        event.addListener(b);
+        b.setX(inv.getGuiLeft() + inv.getXSize() - fromRight - w);
+        b.setY(inv.getGuiTop() - 15);
+        b.setTooltip(net.minecraft.client.gui.components.Tooltip.create(net.minecraft.network.chat.Component.literal(tip)));
+        return b;
+    }
+
+    /**
+     * Alt-click a stack in your own inventory, in the inventory or any chest-like screen, to send it to the pouch;
+     * Alt + Shift-click sends every stack of that item. Tools, armour and named items are left alone.
+     */
+    private static void onScreenClick(net.neoforged.neoforge.client.event.ScreenEvent.MouseButtonPressed.Pre event) {
+        if (event.getButton() != GLFW.GLFW_MOUSE_BUTTON_LEFT || !net.minecraft.client.gui.screens.Screen.hasAltDown()) return;
+        if (!(event.getScreen() instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen)) return;
+        if (screen instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || !mc.player.containerMenu.getCarried().isEmpty()) return;
+        net.minecraft.world.inventory.Slot slot = screen.getSlotUnderMouse();
+        if (slot == null || slot.container != mc.player.getInventory() || slot.getContainerSlot() >= 36 || !slot.hasItem()) return;
+        if (!PouchScreen.fits(slot.getItem())) return;
+        mc.player.connection.sendCommand("kingdom pouch put " + slot.getContainerSlot() + " "
+                + net.minecraft.client.gui.screens.Screen.hasShiftDown() + " quiet");
+        event.setCanceled(true);
     }
 
     /** The movement keys held right now, for dodges that go the way the player steers. */
