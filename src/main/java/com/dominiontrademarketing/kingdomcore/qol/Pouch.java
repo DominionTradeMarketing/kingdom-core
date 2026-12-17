@@ -87,6 +87,7 @@ public final class Pouch {
         if (item.hasPickUpDelay() || !fits(stack) || event.canPickup().isFalse()) return;
         if (!record(p).pouchAuto) return;
         int count = stack.getCount();
+        Titles.collected(p, item, stack.getItem(), count);
         add(p, stack);
         p.take(item, count);
         item.discard();

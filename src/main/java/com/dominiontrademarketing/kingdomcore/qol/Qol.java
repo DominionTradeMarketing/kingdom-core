@@ -22,7 +22,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 /**
  * Quality-of-life features picked from other RPG servers (person 2026-12-17): the loot pouch, the item magnet,
- * death graves, daily contracts, weapon salvage and optional world events. Loot beams are client side (client/LootBeams).
+ * death graves, daily contracts, weapon salvage, optional world events, titles and collections. Loot beams are client side (client/LootBeams).
  */
 public final class Qol {
     private Qol() {}
@@ -40,6 +40,9 @@ public final class Qol {
         bus.addListener(WorldEvents::onChangeTarget);
         bus.addListener(WorldEvents::onIncomingDamage);
         bus.addListener(WorldEvents::onJoin);
+        bus.addListener(Titles::onPickup);
+        bus.addListener(Titles::onNameFormat);
+        bus.addListener(Titles::onTabListName);
         bus.addListener(Qol::onTick);
         bus.addListener(Qol::onStopped);
     }
@@ -47,6 +50,7 @@ public final class Qol {
     private static void onTick(ServerTickEvent.Post event) {
         Magnet.tick(event.getServer());
         WorldEvents.tick(event.getServer());
+        Titles.tick(event.getServer());
     }
 
     private static void onStopped(ServerStoppedEvent event) {
@@ -71,6 +75,16 @@ public final class Qol {
                 .then(Commands.literal("grave")
                         .executes(c -> reply(c, p -> Graves.list(p, false)))
                         .then(Commands.literal("compass").executes(c -> reply(c, Graves::compass))))
+                .then(Commands.literal("titles")
+                        .executes(c -> reply(c, Titles::open))
+                        .then(Commands.literal("wear").then(Commands.argument("title", StringArgumentType.word())
+                                .suggests((c, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
+                                        java.util.stream.Stream.concat(java.util.stream.Stream.of("none"),
+                                                com.dominiontrademarketing.kingdomcore.data.Definitions.titles().titles().stream().map(t -> t.id())), b))
+                                .executes(c -> reply(c, p -> {
+                                    String id = StringArgumentType.getString(c, "title");
+                                    return Titles.wear(p, id.equals("none") ? "" : id);
+                                })))))
                 .then(Commands.literal("events")
                         .executes(c -> reply(c, WorldEvents::status))
                         .then(Commands.literal("on").executes(c -> reply(c, p -> WorldEvents.setOptIn(p, true))))
