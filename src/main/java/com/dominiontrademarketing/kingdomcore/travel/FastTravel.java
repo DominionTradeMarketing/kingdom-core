@@ -410,6 +410,7 @@ public final class FastTravel {
             r.travelSpots.add(id);
             KingdomData.get(player.server).setDirty();
             found++;
+            com.dominiontrademarketing.kingdomcore.level.Levels.onGateFound(player, Kingdoms.bossName(e.getKey()) + " Gate");
             player.sendSystemMessage(Component.literal("Fast travel unlocked: " + Kingdoms.bossName(e.getKey()) + " Gate. ")
                     .withStyle(ChatFormatting.AQUA)
                     .append(Chat.button("Open map", "/kingdom travel", "Open the Fast Travel map (Alt+M)", ChatFormatting.GOLD)));

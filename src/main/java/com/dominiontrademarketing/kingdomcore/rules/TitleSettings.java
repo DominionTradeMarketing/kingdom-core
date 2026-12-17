@@ -54,7 +54,9 @@ public record TitleSettings(List<Collection> collections, List<Title> titles) {
         /** Win {@code count} world events. */
         WORLD_EVENTS,
         /** Earn {@code count} Daily Chests. */
-        DAILY_CHESTS
+        DAILY_CHESTS,
+        /** Reach player level {@code count}. */
+        LEVEL
     }
 
     /** @param color a Minecraft text color name */

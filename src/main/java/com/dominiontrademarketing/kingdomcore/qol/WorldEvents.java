@@ -381,6 +381,7 @@ public final class WorldEvents {
     private static void reward(ServerPlayer p, Active a, int coins) {
         p.sendSystemMessage(Component.literal("⚔ " + a.kind.name() + " won!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
         Coins.give(p, coins, a.kind.name());
+        com.dominiontrademarketing.kingdomcore.level.Levels.onWorldEvent(p, a.kind.name(), a.tier);
         KingdomData data = KingdomData.get(p.server);
         data.player(p.getUUID()).eventsWon++;
         data.setDirty();

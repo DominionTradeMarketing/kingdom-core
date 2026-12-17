@@ -25,6 +25,7 @@ public final class MountMenus {
 
     /** Opens the Stablemaster's screen (when next to them) or the Mount Journal. */
     public static void open(ServerPlayer player) {
+        Mounts.syncRoost(player);
         boolean stable = atStable(player);
         ClientSync.Dialog d = new ClientSync.Dialog(stable ? NpcManager.Role.STABLEMASTER.title() : "Mount Journal", "minecraft:saddle");
         if (!stable) d.tab("mounts"); // the Mounts tab of the Kingdom menu

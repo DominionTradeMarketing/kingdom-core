@@ -1,5 +1,5 @@
 {
-  "_comment": "Mounts (Draft). recall_seconds: a knocked-out mount rests this long before you can whistle again. leave_seconds: a mount you step off goes home by itself after this. heal_cost: coins the Stablemaster charges to skip the rest. max_distance: a mount left further away than this goes home. level_blocks: blocks ridden on that mount to reach level 1, 2, 3... Each level above 1 adds level_speed_bonus speed (0.015 = +1.5%) and level_health_bonus health. Stable upgrades count for every mount you own: horseshoes (speed per rank), barding (armor per rank), saddlebags (a row of 9 slots per rank, max 3). cost lists the coins for rank 1, 2, 3.",
+  "_comment": "Mounts (Draft). recall_seconds: a knocked-out mount rests this long before you can whistle again. leave_seconds: a mount you step off goes home by itself after this. heal_cost: coins the Stablemaster charges to skip the rest. max_distance: a mount left further away than this goes home. level_blocks: blocks ridden on that mount to reach level 1, 2, 3... Each level above 1 adds level_speed_bonus speed (0.015 = +1.5%) and level_health_bonus health. Stable upgrades count for every mount you own: horseshoes (speed per rank), barding (armor per rank), saddlebags (a row of 9 slots per rank, max 3). cost lists the coins for rank 1, 2, 3. roost_level: the Beast Roost level a clan needs before its members can ride (and fly) its beast.",
   "recall_seconds": 60,
   "leave_seconds": 20,
   "heal_cost": 15,
@@ -9,5 +9,6 @@
   "level_health_bonus": 2,
   "horseshoes": { "cost": [150, 350, 700], "speed_bonus": 0.05 },
   "barding": { "cost": [150, 350, 700], "armor_bonus": 2 },
-  "saddlebags": { "cost": [100, 250, 500] }
+  "saddlebags": { "cost": [100, 250, 500] },
+  "roost_level": 3
 }

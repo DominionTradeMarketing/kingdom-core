@@ -1,5 +1,5 @@
 {
-  "_comment": "Draft numbers. theme = arena + gate look. gate_distance (blocks from town), gate_bearing (compass degrees, 0 = north) and gate_biome (biome tag, optional) are used by /kingdom admin gates build.",
+  "_comment": "Draft numbers. theme = arena + gate look. gate_distance (blocks from town), gate_bearing (compass degrees, 0 = north) and gate_biome (biome tag, optional) are used by /kingdom admin gates build. halls = the rooms of enemies fought through before the boss room (Draft): enemies for one player, per_extra_player more for each extra player, an optional guardian (named, extra health), coins per fighter on clear, supplies = a chest of food/arrows/healing.",
   "name": "Naga",
   "boss": "twilightforest:naga",
   "tier": 1,
@@ -13,5 +13,38 @@
   "theme": "naga",
   "gate_distance": 400,
   "gate_bearing": 300,
-  "gate_biome": "minecraft:is_forest"
+  "gate_biome": "minecraft:is_forest",
+  "halls": [
+    {
+      "name": "Thorn Gate",
+      "enemies": {
+        "kingdom_core:thornling": 3,
+        "kingdom_core:moss_wolf": 1
+      },
+      "per_extra_player": 1,
+      "coin_reward": 10
+    },
+    {
+      "name": "Archers' Gallery",
+      "enemies": {
+        "kingdom_core:greenwood_archer": 2,
+        "kingdom_core:thornling": 2,
+        "kingdom_core:thorn_boar": 1
+      },
+      "per_extra_player": 1,
+      "coin_reward": 10
+    },
+    {
+      "name": "Warden's Hall",
+      "guardian": "kingdom_core:greenwood_warden",
+      "guardian_name": "Coil Warden",
+      "guardian_health": 2.0,
+      "enemies": {
+        "kingdom_core:thornling": 2
+      },
+      "per_extra_player": 1,
+      "coin_reward": 20,
+      "supplies": true
+    }
+  ]
 }

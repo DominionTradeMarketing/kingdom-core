@@ -88,6 +88,8 @@ public final class GameplaySelfTest {
 
         List<Result> out = new ArrayList<>();
         SCREENS.clear();
+        // player levels: no XP (and so no level-up coins) while other parts check exact coin amounts
+        com.dominiontrademarketing.kingdomcore.level.Levels.holdForTest = true;
         com.dominiontrademarketing.kingdomcore.network.KingdomPayloads.recorder = GameplaySelfTest::record;
         out.add(part("classes and skills", () -> classesAndSkills(level, hero, center)));
         out.add(part("coins", () -> coins(hero)));
@@ -106,6 +108,7 @@ public final class GameplaySelfTest {
         out.add(part("daily contracts: progress, coins once, Daily Chest, reset next day", () -> com.dominiontrademarketing.kingdomcore.qol.Contracts.selfTest(hero)));
         out.add(part("optional world events: opt-in only, waves, elite, rewards, fade", () -> com.dominiontrademarketing.kingdomcore.qol.WorldEvents.selfTest(level, hero, friend, center)));
         out.add(part("titles and collections: tiers pay once, titles earned and worn", () -> com.dominiontrademarketing.kingdomcore.qol.Titles.selfTest(hero)));
+        out.add(part("player levels: XP, level ups, rewards, stats, powers, name badge, Level screen", () -> com.dominiontrademarketing.kingdomcore.level.LevelSelfTest.run(level, hero)));
         out.add(part("companions", () -> companions(level, hero, center)));
         out.add(part("mounts: whistle, Stablemaster, buy, coats, knock out", () -> com.dominiontrademarketing.kingdomcore.mount.MountSelfTest.run(level, hero, center)));
         out.add(part("bestiary", () -> bestiary(hero)));
@@ -117,6 +120,7 @@ public final class GameplaySelfTest {
         out.add(part("kingdom book and station screens", () -> kingdomScreens(level, hero)));
         out.add(part("fast travel: map screen, unlocking gates, costs, cooldown, Xaero map clicks", () -> fastTravel(level, hero, center)));
         com.dominiontrademarketing.kingdomcore.network.KingdomPayloads.recorder = null;
+        com.dominiontrademarketing.kingdomcore.level.Levels.holdForTest = false;
         out.add(part("screens saved for the client layout check", () -> saveScreens()));
         server.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(spawning, server);
         return out;

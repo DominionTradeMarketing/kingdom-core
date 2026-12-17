@@ -72,12 +72,26 @@ public final class Mounts {
 
     /** GeckoLib mounts: model name to entity type (mount_&lt;model&gt;). Width, height and seat height from tools/mounts/make_mounts.py. */
     public static final Map<String, DeferredHolder<EntityType<?>, EntityType<GeoMountEntity>>> GEO = new LinkedHashMap<>();
+    /** Beast Roost themes (RoostBeast's variants). */
+    public static final java.util.List<String> ROOST_THEMES = java.util.List.of("stone", "dread", "sylvan", "dwarven", "arcane");
+    /** The model/texture/animation name for a mount model: mount_&lt;model&gt;, or the Roost beast's own beast_&lt;theme&gt;. */
+    public static String modelAsset(String model) {
+        return model.startsWith("roost_") ? "beast_" + model.substring("roost_".length()) : "mount_" + model;
+    }
+
+    /** Roost mounts are drawn at this scale of the Roost beast's model. */
+    public static final float ROOST_SCALE = 1.9f;
 
     static {
         geo("moss_wolf", 1.2f, 1.4f, 23);
         geo("thorn_boar", 1.4f, 1.45f, 24);
         geo("ridge_ram", 1.3f, 1.6f, 26);
         geo("dune_strider", 1.2f, 1.6f, 25);
+        geo("ghost_stag", 1.3f, 1.9f, 28);
+        geo("pale_dire_wolf", 1.4f, 1.6f, 25);
+        geo("cinder_drake", 1.5f, 1.7f, 27);
+        // clan Beast Roost beasts: the Roost's own models (beast_<theme>), drawn 1.9x as big so they can carry a rider
+        for (String theme : ROOST_THEMES) geo("roost_" + theme, 1.4f, 2.0f, 30);
     }
 
     private static void geo(String model, float width, float height, int seatPixels) {
@@ -109,6 +123,9 @@ public final class Mounts {
         bus.addListener(MountCommands::register);
         bus.addListener(Mounts::onServerTick);
         bus.addListener(Mounts::onLogout);
+        bus.addListener((PlayerEvent.PlayerLoggedInEvent e) -> {
+            if (e.getEntity() instanceof ServerPlayer p) syncRoost(p);
+        });
         bus.addListener(Mounts::onEntityJoin);
         bus.addListener(Mounts::onServerStopped);
     }
@@ -158,6 +175,7 @@ public final class Mounts {
 
     /** The whistle key: get off and send the mount home if riding it, otherwise call the active mount. */
     public static Component whistle(ServerPlayer player) {
+        syncRoost(player);
         MountEntity out = outFor(player);
         if (out != null && player.getVehicle() == out) {
             sendHome(player, true);
@@ -334,6 +352,57 @@ public final class Mounts {
                 }
             }
             LAST_POS.put(owner, new double[] {m.getX(), m.getZ()});
+        }
+    }
+
+    /**
+     * Clan Beast Roost mounts: every member of a clan with a Roost at {@code roost_level} may ride that theme's beast.
+     * They're lent, not owned: leaving the clan (or losing the Roost) takes them back. Run when the player whistles,
+     * opens the journal and logs in.
+     */
+    public static void syncRoost(ServerPlayer player) {
+        MountData data = MountData.get(player.server);
+        MountData.Stable s = data.of(player.getUUID());
+        var clan = com.dominiontrademarketing.kingdomcore.data.KingdomData.get(player.server).clanOf(player.getUUID());
+        java.util.Set<String> themes = new java.util.HashSet<>();
+        if (clan != null) {
+            for (var m : clan.modules) {
+                if (m.module.equals("beast_roost") && m.level >= settings.roostLevel()) themes.add(m.theme == null || m.theme.isEmpty() ? "stone" : m.theme);
+            }
+        }
+        boolean changed = false;
+        for (MountDefinition def : all().values()) {
+            if (def.fromRoost().isEmpty()) continue;
+            boolean may = themes.contains(def.fromRoost());
+            if (may && s.owned.add(def.id())) {
+                changed = true;
+                player.sendSystemMessage(Component.literal("Your clan's Beast Roost lends you its " + def.name() + "! " + def.about() + " ")
+                        .withStyle(ChatFormatting.LIGHT_PURPLE)
+                        .append(Chat.button("Ride it", "/kingdom mount choose " + def.id(), "Make the whistle call it", ChatFormatting.AQUA)));
+            } else if (!may && s.owned.remove(def.id())) {
+                changed = true;
+                if (def.id().equals(s.active)) {
+                    MountEntity out = outFor(player);
+                    if (out != null && def.id().equals(out.mountId())) sendHome(player, true);
+                    s.active = s.owned.isEmpty() ? "" : s.owned.iterator().next();
+                }
+                player.sendSystemMessage(Chat.info("The " + def.name() + " went back to your old clan's Roost."));
+            }
+        }
+        if (changed) data.setDirty();
+    }
+
+    /**
+     * A rare boss went down: everyone who helped gets the boss's mount (if one comes from it) the first time. Called
+     * from RareBosses for each helper.
+     */
+    public static void onRareBossKilled(ServerPlayer player, String bossId) {
+        for (MountDefinition def : all().values()) {
+            if (!bossId.equals(def.fromBoss()) || stable(player).owned.contains(def.id())) continue;
+            give(player, def.id());
+            player.level().playSound(null, player.blockPosition(), SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 0.7f, 1.0f);
+            player.sendSystemMessage(Component.literal("A " + def.name() + " has come to your Stable! " + def.about() + " ").withStyle(ChatFormatting.LIGHT_PURPLE)
+                    .append(Chat.button("Ride it", "/kingdom mount choose " + def.id(), "Make the whistle call it", ChatFormatting.AQUA)));
         }
     }
 

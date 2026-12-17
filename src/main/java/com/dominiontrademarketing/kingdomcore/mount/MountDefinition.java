@@ -18,6 +18,11 @@ import com.google.gson.JsonObject;
  *   <li>{@code step}: how high it walks up without jumping (1.0 = a full block, like a horse).</li>
  *   <li>{@code perks}: passive perks while ridden, see {@link MountPerks}.</li>
  *   <li>{@code requires_quest}: sold at the Stable only after this quest is done.</li>
+ *   <li>{@code from_boss}: a rare boss id; everyone who helps defeat that boss gets this mount (first kill, guaranteed).</li>
+ *   <li>{@code from_roost}: a Beast Roost theme; every member of a clan whose Roost of that theme is fully upgraded
+ *       may ride this mount (lent by the clan: leaving the clan returns it).</li>
+ *   <li>{@code flight_seconds}: if above 0 the mount flies. Holding jump climbs and uses wing stamina (this many
+ *       seconds of climbing); out of stamina, or letting go, it glides down. Landing refills it.</li>
  *   <li>{@code coats}: coat id to texture. The first coat is the default.</li>
  * </ul>
  */
@@ -38,6 +43,9 @@ public record MountDefinition(
         double step,
         java.util.List<String> perks,
         String requiresQuest,
+        String fromBoss,
+        String fromRoost,
+        double flightSeconds,
         Map<String, Coat> coats) {
 
     public record Coat(String id, String name, String texture) {}
@@ -47,6 +55,8 @@ public record MountDefinition(
 
     public boolean starter() { return STARTER.equals(source); }
     public boolean soldAtStable() { return STABLE.equals(source); }
+    /** It can fly: hold jump to climb while its wings last, let go to glide. */
+    public boolean flies() { return flightSeconds > 0; }
 
     /** The default coat id (the first one in the file). */
     public String defaultCoat() {
@@ -102,6 +112,9 @@ public record MountDefinition(
                 num(json, "step", 1.1, 0.6, 2.6),
                 perks(json),
                 str(json, "requires_quest", ""),
+                str(json, "from_boss", ""),
+                str(json, "from_roost", ""),
+                num(json, "flight_seconds", 0, 0, 30),
                 Collections.unmodifiableMap(coats));
     }
 

@@ -184,7 +184,7 @@ public final class PlaytestClient {
         waitFor(s, "the Kingdom menu from its key", () -> KingdomMenu.tabOf(Minecraft.getInstance().screen) != null, 60);
         layout(s, "menu");
         shot(s, "menu");
-        for (String tab : new String[] {"Quests", "Skills", "Pouch", "Bestiary", "Town", "Travel", "Mounts", "Party", "Kingdom", "Guide"}) {
+        for (String tab : new String[] {"Quests", "Skills", "Level", "Pouch", "Bestiary", "Town", "Travel", "Mounts", "Party", "Kingdom", "Guide"}) {
             click(s, tab + " tab", l -> l.equals(tab));
             waitFor(s, "the " + tab + " tab", () -> {
                 KingdomMenu.Tab t = KingdomMenu.tabOf(Minecraft.getInstance().screen);
@@ -202,6 +202,21 @@ public final class PlaytestClient {
         click(s, "inventory Skills button", l -> l.equals("Skills"));
         waitFor(s, "skills from the inventory button", () -> Minecraft.getInstance().screen instanceof SkillScreen, 40);
         close(s);
+
+        section(s, "Player levels: XP, level up, HUD bar, Level screen");
+        cmd(s, "kingdom admin level 1");
+        waitTicks(s, 10);
+        cmd(s, "kingdom admin xp 900");
+        waitFor(s, "the level to reach the HUD", () -> ClientState.level() >= 4, 60);
+        waitTicks(s, 5);
+        shot(s, "level-up");
+        cmd(s, "kingdom level");
+        waitFor(s, "the Level screen", () -> KingdomMenu.tabOf(Minecraft.getInstance().screen) == KingdomMenu.Tab.LEVEL, 60);
+        layout(s, "level");
+        shot(s, "level-screen");
+        close(s);
+        cmd(s, "kingdom admin level 1");
+        waitTicks(s, 5);
 
         section(s, "Classes and skills (Class Master)");
         later(s, PlaytestClient::classes);
@@ -430,8 +445,25 @@ public final class PlaytestClient {
         cmd(s, "kingdom dungeon enter naga private");
         waitFor(s, "the Naga arena", () -> Minecraft.getInstance().level.dimension().location().toString().equals("kingdom_core:dungeons"), 400);
         waitTicks(s, 60);
+        // The Naga is a dungeon raid: the party starts in the entry room with the halls ahead and the boss asleep.
+        shot(s, "naga-halls-entry");
+        check(s, () -> nagas() == 0 ? null : "the Naga is awake before the halls are cleared");
+        cmd(s, "effect give @s minecraft:resistance infinite 4 true");
+        cmd(s, "kingdom admin dungeon skip"); // wakes hall 1 and puts us at its entrance
+        waitTicks(s, 60);
+        check(s, () -> {
+            int enemies = 0;
+            for (Entity e : Minecraft.getInstance().level.entitiesForRendering()) {
+                if (e instanceof net.minecraft.world.entity.monster.Enemy && BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getNamespace().equals("kingdom_core")) enemies++;
+            }
+            note("hall 1 enemies in view: " + enemies);
+            return enemies < 3 ? "hall 1 woke with only " + enemies + " enemies in view (chat: " + chatSince() + ")" : null;
+        });
+        shot(s, "naga-halls-hall1");
+        cmd(s, "kingdom admin dungeon skip all"); // clears the halls and steps into the arena, which wakes the Naga
+        waitFor(s, "the Naga waking", () -> nagas() > 0, 200);
         shot(s, "naga-arena-lobby");
-        waitTicks(s, 200);
+        waitTicks(s, 160);
         check(s, () -> {
             int bosses = 0;
             for (Entity e : Minecraft.getInstance().level.entitiesForRendering()) {
@@ -445,6 +477,14 @@ public final class PlaytestClient {
         cmd(s, "kingdom dungeon leave");
         waitFor(s, "back in the overworld", () -> Minecraft.getInstance().level.dimension().location().toString().equals("minecraft:overworld"), 400);
         waitTicks(s, 40);
+    }
+
+    private static int nagas() {
+        int n = 0;
+        for (Entity e : Minecraft.getInstance().level.entitiesForRendering()) {
+            if (BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString().equals("twilightforest:naga")) n++;
+        }
+        return n;
     }
 
     /**
@@ -1146,7 +1186,7 @@ public final class PlaytestClient {
         shot(s, "mount-journal");
         close(s);
         // every mount with its own model: switch to it while riding, look at it from behind and from the side
-        for (String m : List.of("moss_wolf", "thorn_boar", "ridge_ram", "dune_strider")) {
+        for (String m : List.of("moss_wolf", "thorn_boar", "ridge_ram", "dune_strider", "ghost_stag", "pale_dire_wolf", "cinder_drake")) {
             cmd(s, "kingdom mount give @s " + m);
             cmd(s, "kingdom mount choose " + m);
             close(s);
@@ -1167,7 +1207,38 @@ public final class PlaytestClient {
             shot(s, "mount-" + m);
             run(s, () -> Minecraft.getInstance().options.hideGui = false);
         }
+        // flying: on the Cinder Drake (the last one above, standing nearby), hold jump to climb, let go to glide down
+        cmd(s, "kingdom mount whistle");
+        waitFor(s, "on the Cinder Drake", () -> Minecraft.getInstance().player.getVehicle() instanceof com.dominiontrademarketing.kingdomcore.mount.MountEntity me && me.flies(), 60);
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            mountStart = new double[] {mc.player.getY(), 0};
+            mc.options.keyJump.setDown(true);
+            mc.options.keyUp.setDown(true);
+            mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+        });
+        waitTicks(s, 40);
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            mc.options.keyJump.setDown(false);
+            double climbed = mc.player.getY() - mountStart[0];
+            note(String.format(Locale.ROOT, "climbed %.1f blocks in 2 seconds of holding jump", climbed));
+            if (climbed < 3) problem("the Cinder Drake didn't climb when holding jump (" + climbed + " blocks)");
+            mountStart[1] = mc.player.getY();
+        });
+        shot(s, "mount-flying");
+        waitTicks(s, 120); // gliding for 6 seconds: the server must not kick for "flying"
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            mc.options.keyUp.setDown(false);
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+            if (mc.getConnection() == null) problem("disconnected while gliding");
+            else if (!(mc.player.getVehicle() instanceof com.dominiontrademarketing.kingdomcore.mount.MountEntity)) problem("fell off while gliding");
+            else note(String.format(Locale.ROOT, "glided down %.1f blocks", mountStart[1] - mc.player.getY()));
+        });
         // whistle with the mount standing nearby: it comes over and you're on it; whistle again: it goes home
+        cmd(s, "kingdom mount whistle");
+        waitFor(s, "the mount to go home after the flight", () -> !Minecraft.getInstance().player.isPassenger(), 60);
         cmd(s, "kingdom mount whistle");
         waitFor(s, "back on the mount", () -> Minecraft.getInstance().player.isPassenger(), 60);
         cmd(s, "kingdom mount whistle");

@@ -337,6 +337,9 @@ public final class ClientSync {
         EconomySettings eco = Definitions.economy();
         JsonObject o = new JsonObject();
         o.addProperty("coins", r.coins);
+        o.addProperty("level", r.level);
+        o.addProperty("xp", r.xp);
+        o.addProperty("xpNeed", Definitions.levels().need(r.level));
         JsonObject town = townJson(player.server);
         if (town != null) o.add("town", town);
         // named places for Xaero's minimap and world map (client/map)
