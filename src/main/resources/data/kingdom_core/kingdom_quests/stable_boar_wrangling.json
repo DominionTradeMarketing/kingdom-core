@@ -1,0 +1,17 @@
+{
+  "name": "Stable: Boar Wrangling",
+  "giver": "quest_board",
+  "description": "Calm the thorn boars and the Stable tames one for you.",
+  "objectives": [
+    {
+      "type": "kill",
+      "target": "kingdom_core:thorn_boar",
+      "count": 4,
+      "text": "Thorn Boars slain",
+      "hint": "Found in forests"
+    }
+  ],
+  "rewards": {
+    "coins": 60
+  }
+}

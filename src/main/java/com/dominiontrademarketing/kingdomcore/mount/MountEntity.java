@@ -41,6 +41,8 @@ public class MountEntity extends AbstractHorse {
     boolean summoned;
     /** Game time this mount last had its owner on it. */
     long lastRidden;
+    /** Monsters this mount trampled, and when (so each is hit once a second at most). */
+    private final java.util.Map<UUID, Long> trampled = MountPerks.newTrampleMemory();
 
     public MountEntity(EntityType<? extends AbstractHorse> type, Level level) {
         super(type, level);
@@ -74,6 +76,7 @@ public class MountEntity extends AbstractHorse {
         getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(def.speed());
         getAttribute(Attributes.JUMP_STRENGTH).setBaseValue(def.jump());
         getAttribute(Attributes.ARMOR).setBaseValue(def.armor());
+        getAttribute(Attributes.STEP_HEIGHT).setBaseValue(def.step());
         setHealth(getMaxHealth());
         setPersistenceRequired();
     }
@@ -150,6 +153,13 @@ public class MountEntity extends AbstractHorse {
     @Override
     public boolean hurt(DamageSource source, float amount) {
         if (source.getEntity() instanceof Player || source.is(DamageTypeTags.IS_FALL) || source.is(DamageTypeTags.IS_DROWNING)) return false;
+        if (source.is(DamageTypeTags.IS_FIRE) && !level().isClientSide) {
+            MountDefinition def = Mounts.get(mountId());
+            if (def != null && def.hasPerk("fire_proof")) {
+                clearFire();
+                return false;
+            }
+        }
         return super.hurt(source, amount);
     }
 
@@ -166,7 +176,13 @@ public class MountEntity extends AbstractHorse {
     @Override
     public void tick() {
         super.tick();
-        if (!level().isClientSide && isVehicle()) lastRidden = level().getGameTime();
+        if (level().isClientSide) return;
+        if (isVehicle()) lastRidden = level().getGameTime();
+        if (tickCount % 5 == 0) {
+            MountDefinition def = Mounts.get(mountId());
+            if (def != null && getControllingPassenger() instanceof ServerPlayer rider && isOwner(rider)) MountPerks.tick(this, def, rider, trampled);
+            else MountPerks.clear(this);
+        }
     }
 
     @Override

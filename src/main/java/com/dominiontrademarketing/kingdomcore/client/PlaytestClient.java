@@ -1015,6 +1015,17 @@ public final class PlaytestClient {
         layout(s, "Mount Journal");
         shot(s, "mount-journal");
         close(s);
+        // every mount with its own model: switch to it while riding, look at it from behind and from the side
+        for (String m : List.of("moss_wolf", "thorn_boar", "ridge_ram", "dune_strider")) {
+            cmd(s, "kingdom mount give @s " + m);
+            cmd(s, "kingdom mount choose " + m);
+            close(s);
+            waitFor(s, "riding the " + m, () -> Minecraft.getInstance().player.getVehicle() instanceof com.dominiontrademarketing.kingdomcore.mount.MountEntity me
+                    && me.getType().toShortString().equals("mount_" + m), 100);
+            run(s, () -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT));
+            shot(s, "mount-" + m);
+            run(s, () -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+        }
         cmd(s, "kingdom mount whistle");
         waitFor(s, "the mount to go home", () -> !Minecraft.getInstance().player.isPassenger(), 60);
     }

@@ -46,6 +46,20 @@ public final class MountSelfTest {
             if (def.coats().isEmpty()) bad.add(def.id() + " has no coats");
             if (Mounts.entityTypeFor(def).create(level) == null) bad.add(def.id() + " entity can't be made");
         }
+        for (String model : Mounts.GEO.keySet()) {
+            for (String f : new String[] {"geo/entity/mount_" + model + ".geo.json", "animations/entity/mount_" + model + ".animation.json",
+                    "textures/entity/mount_" + model + ".png"}) {
+                if (MountSelfTest.class.getResource("/assets/kingdom_core/" + f) == null) bad.add("missing " + f);
+            }
+        }
+        for (MountDefinition def : Mounts.all().values()) {
+            for (MountDefinition.Coat coat : def.coats().values()) {
+                net.minecraft.resources.ResourceLocation tex = net.minecraft.resources.ResourceLocation.tryParse(coat.texture());
+                if (tex != null && tex.getNamespace().equals("kingdom_core")
+                        && MountSelfTest.class.getResource("/assets/kingdom_core/" + tex.getPath()) == null) bad.add(def.id() + " coat texture missing " + tex);
+            }
+            for (String perk : def.perks()) if (MountPerks.describe(perk).equals(perk)) bad.add(def.id() + " unknown perk " + perk);
+        }
         if (starter == null || forSale == null) return verdict(bad, "");
 
         // no mount yet
@@ -127,6 +141,35 @@ public final class MountSelfTest {
                 Mounts.sendHome(hero, false);
             }
 
+            // quest-locked mounts and every perk
+            for (MountDefinition def : Mounts.all().values()) {
+                if (def.requiresQuest().isEmpty() || !def.soldAtStable()) continue;
+                r.completedQuests.remove(def.requiresQuest());
+                r.coins = def.price();
+                s.owned.remove(def.id());
+                MountMenus.buy(hero, def.id());
+                if (s.owned.contains(def.id())) bad.add(def.id() + " bought before its quest");
+                if (com.dominiontrademarketing.kingdomcore.data.Definitions.quests().get(def.requiresQuest()) == null) bad.add(def.id() + " needs missing quest " + def.requiresQuest());
+                r.completedQuests.add(def.requiresQuest());
+                MountMenus.buy(hero, def.id());
+                if (!s.owned.contains(def.id())) bad.add(def.id() + " not bought after its quest");
+                r.completedQuests.remove(def.requiresQuest());
+                MountEntity mount = Mounts.outFor(hero);
+                if (mount == null || !def.id().equals(mount.mountId()) || hero.getVehicle() != mount) {
+                    Mounts.sendHome(hero, false);
+                    Mounts.summon(hero);
+                    mount = Mounts.outFor(hero);
+                }
+                if (mount == null || !def.id().equals(mount.mountId())) {
+                    bad.add(def.id() + " didn't come to the whistle");
+                    continue;
+                }
+                if (mount.getType() != Mounts.entityTypeFor(def)) bad.add(def.id() + " wrong body");
+                if (Math.abs(mount.getAttributeBaseValue(Attributes.STEP_HEIGHT) - def.step()) > 1e-6) bad.add(def.id() + " step height");
+                perks(level, hero, mount, def, bad);
+                Mounts.sendHome(hero, false);
+            }
+
             // away from the Stablemaster: the journal opens, but nothing can be bought
             hero.moveTo(center.getX() - 10.5, center.getY(), center.getZ() + 0.5, 0, 0);
             MountMenus.open(hero);
@@ -156,6 +199,50 @@ public final class MountSelfTest {
         r.coins = coinsBefore;
         hero.moveTo(center.getX() + 0.5, center.getY(), center.getZ() + 0.5, 0, 0);
         return verdict(bad, "mounts=" + Mounts.all().size());
+    }
+
+    /** Each perk does what it says, with the hero riding {@code mount}. */
+    private static void perks(ServerLevel level, FakePlayer hero, MountEntity mount, MountDefinition def, List<String> bad) {
+        java.util.Map<java.util.UUID, Long> memory = MountPerks.newTrampleMemory();
+        hero.removeAllEffects();
+        for (String perk : def.perks()) {
+            switch (perk) {
+                case "night_vision" -> {
+                    MountPerks.tick(mount, def, hero, memory);
+                    if (!hero.hasEffect(net.minecraft.world.effect.MobEffects.NIGHT_VISION)) bad.add(def.id() + " gave no night vision");
+                }
+                case "fire_proof" -> {
+                    MountPerks.tick(mount, def, hero, memory);
+                    if (!hero.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE)) bad.add(def.id() + " gave no fire resistance");
+                    float hp = mount.getHealth();
+                    mount.hurt(level.damageSources().lava(), 4f);
+                    if (mount.getHealth() < hp) bad.add(def.id() + " burned in lava");
+                }
+                case "trample" -> {
+                    var zombie = net.minecraft.world.entity.EntityType.ZOMBIE.create(level);
+                    if (zombie == null) break;
+                    zombie.moveTo(mount.getX(), mount.getY(), mount.getZ() - 0.8, 0, 0);
+                    zombie.setNoAi(true);
+                    level.addFreshEntity(zombie);
+                    float before = zombie.getHealth();
+                    mount.setDeltaMovement(0, 0, -0.4);
+                    MountPerks.tick(mount, def, hero, memory);
+                    if (zombie.isAlive() && zombie.getHealth() >= before) bad.add(def.id() + " didn't trample a zombie");
+                    zombie.discard();
+                    com.dominiontrademarketing.kingdomcore.dungeon.DungeonManager.forgetCombat(hero.getUUID());
+                    mount.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+                }
+                case "mountain_stride", "sand_stride" -> {
+                    // the platform is smooth stone: no terrain bonus there, and none left over afterwards
+                    MountPerks.tick(mount, def, hero, memory);
+                    MountPerks.setTerrainBonus(mount, 0.3);
+                    MountPerks.clear(mount);
+                    if (mount.getAttribute(Attributes.MOVEMENT_SPEED).getModifier(MountPerks.TERRAIN) != null) bad.add(def.id() + " terrain bonus stuck");
+                }
+                default -> bad.add(def.id() + " has unknown perk " + perk);
+            }
+        }
+        hero.removeAllEffects();
     }
 
     private static String verdict(List<String> bad, String notes) {
