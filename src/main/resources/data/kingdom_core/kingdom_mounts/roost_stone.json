@@ -1,0 +1,24 @@
+{
+  "_comment": "Draft. Lent to every member of a clan whose Beast Roost (this theme) is at roost_level in kingdom_settings/mounts.json. Flies: flight_seconds of climbing, then it glides.",
+  "name": "Griffin",
+  "order": 40,
+  "model": "roost_stone",
+  "source": "roost",
+  "from_roost": "stone",
+  "how": "Your clan builds a Griffin Roost and upgrades it to the top level",
+  "about": "Steady and strong: the classic Roost beast. It flies: hold jump to climb, let go to glide.",
+  "icon": "minecraft:feather",
+  "health": 44,
+  "speed": 0.31,
+  "jump": 0.7,
+  "armor": 2,
+  "step": 1.1,
+  "flight_seconds": 10,
+  "perks": [],
+  "coats": {
+    "stone": {
+      "name": "Griffin",
+      "texture": "kingdom_core:textures/entity/beast_stone.png"
+    }
+  }
+}

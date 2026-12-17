@@ -21,17 +21,18 @@ import com.google.gson.JsonObject;
  * @param bardingCosts     coins for each barding rank
  * @param bardingArmor     armor per barding rank
  * @param saddlebagCosts   coins for each saddlebag rank (each rank adds a row of 9 slots)
+ * @param roostLevel       Beast Roost level a clan needs before its members can ride the Roost's beast
  */
 public record MountSettings(int recallSeconds, int leaveSeconds, int healCost, int maxDistance,
                             List<Integer> levelBlocks, double levelSpeed, double levelHealth,
                             List<Integer> horseshoeCosts, double horseshoeSpeed,
                             List<Integer> bardingCosts, double bardingArmor,
-                            List<Integer> saddlebagCosts) {
+                            List<Integer> saddlebagCosts, int roostLevel) {
     public static final MountSettings DEFAULTS = new MountSettings(60, 20, 15, 64,
             List.of(0, 300, 800, 1500, 2500, 4000, 6000, 8500, 11500, 15000), 0.015, 2,
             List.of(150, 350, 700), 0.05,
             List.of(150, 350, 700), 2,
-            List.of(100, 250, 500));
+            List.of(100, 250, 500), 3);
 
     public static MountSettings fromJson(JsonObject o) {
         List<Integer> levels = ints(o, "level_blocks", DEFAULTS.levelBlocks());
@@ -62,7 +63,8 @@ public record MountSettings(int recallSeconds, int leaveSeconds, int healCost, i
                 num(shoes, "speed_bonus", DEFAULTS.horseshoeSpeed(), 0, 0.3),
                 ints(barding, "cost", DEFAULTS.bardingCosts()),
                 num(barding, "armor_bonus", DEFAULTS.bardingArmor(), 0, 10),
-                List.copyOf(bagCosts));
+                List.copyOf(bagCosts),
+                o.has("roost_level") ? Math.max(1, o.get("roost_level").getAsInt()) : DEFAULTS.roostLevel());
     }
 
     public int maxLevel() {
