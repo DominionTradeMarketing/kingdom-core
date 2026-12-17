@@ -221,7 +221,7 @@ public final class TownNpcs {
         if (unclaimed == 0) {
             BestiaryEntry next = nextBoss(player);
             if (next == null) d.chip("All bounties claimed", "good");
-            else d.locked("minecraft:gold_ingot", "Next bounty: " + next.name(), "Slay it for " + next.kingBounty() + " coins");
+            else d.info("minecraft:gold_ingot", "Next bounty: " + next.name(), "Slay it for " + next.kingBounty() + " coins");
         }
         d.action("minecraft:writable_book", "Open the bestiary", "Every boss: where, how to fight, drops", "kingdom bestiary");
         d.close("Bow and leave");
