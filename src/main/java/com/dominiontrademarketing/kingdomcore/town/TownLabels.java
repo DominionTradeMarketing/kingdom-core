@@ -54,7 +54,38 @@ public final class TownLabels {
             n++;
             if (label.sign() != null) hangSign(level, origin.offset(label.sign()), label.signFacing(), label.name());
         }
+        for (TownBuilder.Sign sign : meta.signs()) putSign(level, origin.offset(sign.pos()), sign);
         return n;
+    }
+
+    /** A wall sign with its text (quest board notices, signposts). Skipped if something solid is in the way. */
+    private static void putSign(ServerLevel level, BlockPos at, TownBuilder.Sign sign) {
+        net.minecraft.core.Direction dir = net.minecraft.core.Direction.byName(sign.facing());
+        var block = net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.parse(sign.block()));
+        if (dir == null || !(block instanceof net.minecraft.world.level.block.WallSignBlock)) return;
+        level.getChunk(at);
+        var here = level.getBlockState(at);
+        if (!here.isAir() && !(here.getBlock() instanceof net.minecraft.world.level.block.SignBlock)) return;
+        level.setBlock(at, block.defaultBlockState().setValue(net.minecraft.world.level.block.WallSignBlock.FACING, dir),
+                net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+        if (level.getBlockEntity(at) instanceof net.minecraft.world.level.block.entity.SignBlockEntity be) {
+            net.minecraft.world.level.block.entity.SignText text = new net.minecraft.world.level.block.entity.SignText();
+            for (int i = 0; i < Math.min(4, sign.lines().size()); i++) text = text.setMessage(i, Component.literal(sign.lines().get(i)));
+            text = text.setColor(net.minecraft.world.item.DyeColor.WHITE).setHasGlowingText(true);
+            be.setText(text, true);
+            be.setText(text, false);
+            be.setWaxed(true);
+            be.setChanged();
+            level.sendBlockUpdated(at, level.getBlockState(at), level.getBlockState(at), net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+        }
+    }
+
+    /** All lines of the sign at a spot joined by '|', or "" if there's no sign (boot check). */
+    public static String allSignText(ServerLevel level, BlockPos at) {
+        if (!(level.getBlockEntity(at) instanceof net.minecraft.world.level.block.entity.SignBlockEntity be)) return "";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 4; i++) sb.append(be.getFrontText().getMessage(i, false).getString()).append('|');
+        return sb.toString();
     }
 
     private static CompoundTag display(ServerLevel level, String name, BlockPos p) {

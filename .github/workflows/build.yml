@@ -25,6 +25,14 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Town generator checks (no floating blocks, no dark ground, files up to date)
+        run: |
+          pip install --quiet numpy
+          python3 tools/town/town.py
+          # the committed town.json must be what the generator makes now (tiles differ only in gzip time stamps)
+          git diff --exit-code -- src/main/resources/data/kingdom_core/structure/town/town.json
+          git checkout -- '*.nbt'
+
       - name: Build mod jar
         run: ./gradlew build
 

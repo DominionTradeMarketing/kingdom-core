@@ -83,6 +83,33 @@ public final class KingdomData extends SavedData {
         return labelGen;
     }
 
+    /** Goes up each time the town's townsfolk and animals are spawned; older copies are removed when they load. */
+    private int townMobGen;
+    /** Town mob spot index (town.json "mobs") to the mob standing there now. Dropped when it dies. */
+    private final Map<Integer, UUID> townMobIds = new HashMap<>();
+    /** Chunk (packed) to the game tick its untagged old town mobs were cleared; see TownMobs. */
+    private final Map<Long, Long> townMobPurged = new HashMap<>();
+
+    public int nextTownMobGen() {
+        townMobGen++;
+        townMobIds.clear();
+        townMobPurged.clear();
+        setDirty();
+        return townMobGen;
+    }
+
+    public int townMobGen() {
+        return townMobGen;
+    }
+
+    public Map<Integer, UUID> townMobIds() {
+        return townMobIds;
+    }
+
+    public Map<Long, Long> townMobPurged() {
+        return townMobPurged;
+    }
+
     public Map<String, UUID> npcIds() {
         return npcIds;
     }
@@ -119,6 +146,17 @@ public final class KingdomData extends SavedData {
         npcIds.forEach((role, id) -> ids.putUUID(role, id));
         tag.put("npc_ids", ids);
         tag.putInt("label_gen", labelGen);
+        tag.putInt("town_mob_gen", townMobGen);
+        CompoundTag tm = new CompoundTag();
+        townMobIds.forEach((i, id) -> tm.putUUID(Integer.toString(i), id));
+        tag.put("town_mob_ids", tm);
+        long[] purged = new long[townMobPurged.size() * 2];
+        int k = 0;
+        for (Map.Entry<Long, Long> e : townMobPurged.entrySet()) {
+            purged[k++] = e.getKey();
+            purged[k++] = e.getValue();
+        }
+        tag.putLongArray("town_mob_purged", purged);
         if (townOrigin != null) tag.putIntArray("town_origin", new int[] {townOrigin.getX(), townOrigin.getY(), townOrigin.getZ()});
         CompoundTag c = new CompoundTag();
         clans.forEach((id, clan) -> c.put(id, clan.save()));
@@ -153,6 +191,17 @@ public final class KingdomData extends SavedData {
             if (ids.hasUUID(role)) data.npcIds.put(role, ids.getUUID(role));
         }
         data.labelGen = tag.getInt("label_gen");
+        data.townMobGen = tag.getInt("town_mob_gen");
+        CompoundTag tm = tag.getCompound("town_mob_ids");
+        for (String key : tm.getAllKeys()) {
+            try {
+                if (tm.hasUUID(key)) data.townMobIds.put(Integer.parseInt(key), tm.getUUID(key));
+            } catch (NumberFormatException e) {
+                KingdomCore.LOGGER.warn("Skipping bad town mob entry {}", key);
+            }
+        }
+        long[] purged = tag.getLongArray("town_mob_purged");
+        for (int k = 0; k + 1 < purged.length; k += 2) data.townMobPurged.put(purged[k], purged[k + 1]);
         int[] to = tag.getIntArray("town_origin");
         if (to.length == 3) data.townOrigin = new BlockPos(to[0], to[1], to[2]);
         CompoundTag c = tag.getCompound("clans");

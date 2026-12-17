@@ -146,6 +146,11 @@ def main(out):
     W, pal, cols = load()
     meta = json.load(open(sys.argv[2])) if len(sys.argv) > 2 else None
 
+    # the in-game town map (P) shows this picture; keep it in step with the town
+    here = os.path.dirname(os.path.abspath(__file__))
+    tex = os.path.join(here, "..", "..", "src/main/resources/assets/kingdom_core/textures/gui/town_map.png")
+    topdown(W, cols, 2).convert("RGB").save(tex)
+
     td = topdown(W, cols, 4)
     if meta:
         d = ImageDraw.Draw(td)
