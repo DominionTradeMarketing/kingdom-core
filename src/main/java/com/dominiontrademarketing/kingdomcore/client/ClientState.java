@@ -32,10 +32,15 @@ public final class ClientState {
             KingdomCore.LOGGER.warn("Bad Kingdom Core state from server", e);
             return;
         }
-        // A quest just taken becomes the tracked one, like most RPGs.
+        // A quest just taken becomes the tracked one, like most RPGs, except that a new bounty doesn't push the main
+        // story off the screen (play test 2026-12-17: "all it's doing is having me do bounty quests").
         if (!first) {
+            JsonObject current = null;
+            for (JsonObject q : activeQuests()) if (str(q, "id").equals(tracked)) current = q;
+            boolean onStory = current != null && current.has("story");
             for (JsonObject q : activeQuests()) {
-                if (!before.contains(str(q, "id"))) tracked = str(q, "id");
+                if (before.contains(str(q, "id"))) continue;
+                if (q.has("story") || !onStory) tracked = str(q, "id");
             }
         }
         if (Minecraft.getInstance().screen instanceof SkillScreen screen) screen.refresh();
@@ -94,7 +99,7 @@ public final class ClientState {
         tracked = questId;
     }
 
-    /** The one quest the HUD shows: the tracked one if it is still active, otherwise the first active one. */
+    /** The one quest the HUD shows: the tracked one if it is still active, otherwise the first active one (main story parts come first). */
     @Nullable
     public static JsonObject shownQuest() {
         java.util.List<JsonObject> active = activeQuests();

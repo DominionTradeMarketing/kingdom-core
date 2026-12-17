@@ -2,21 +2,22 @@
   "name": "Swamp Scout Recon",
   "giver": "tavern",
   "requires_quest": "venom_tracks",
-  "description": "The venom leads to the swamps. Go take a look, clear out the slimes in the way, and bring back a lily pad so I know you really went.",
+  "description": "The venom leads to the swamps. Clear out the slimes in the way and bring back slime balls so the alchemist can test the venom in them.",
   "objectives": [
     {
       "type": "kill",
       "target": "minecraft:slime",
       "text": "Swamp slimes cleared",
-      "hint": "Slimes spawn in swamps at night.",
+      "hint": "Slimes come to you past the safe ring. Follow the arrow.",
       "count": 8
     },
     {
       "type": "deliver",
-      "target": "minecraft:lily_pad",
-      "text": "Lily pad from the swamp",
-      "hint": "Pick a lily pad off swamp water.",
-      "count": 1
+      "target": "minecraft:slime_ball",
+      "from": "minecraft:slime",
+      "text": "Slime balls",
+      "hint": "Every slime drops a slime ball while you need them.",
+      "count": 4
     }
   ],
   "rewards": {

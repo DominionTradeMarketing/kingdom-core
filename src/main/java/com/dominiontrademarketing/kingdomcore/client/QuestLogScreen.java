@@ -23,7 +23,7 @@ import net.minecraft.util.FormattedCharSequence;
 public class QuestLogScreen extends Screen implements LayoutCheck {
     private static final int ROW = 12;
     private static final String[][] GROUPS = {
-            {"active", "Active"}, {"available", "Available"}, {"cooldown", "Coming back soon"}, {"locked", "Locked"}, {"done", "Done"}};
+            {"story", "★ Main story"}, {"active", "Active"}, {"available", "Available"}, {"cooldown", "Coming back soon"}, {"locked", "Locked"}, {"done", "Done"}};
 
     /** The list row for today's daily contracts. */
     private static final String DAILY = "__daily";
@@ -90,17 +90,27 @@ public class QuestLogScreen extends Screen implements LayoutCheck {
             return;
         }
         JsonObject q = quest(selected);
+        if (q != null && ClientState.str(q, "status").equals("available")) {
+            // Take any quest right here, no walk to the NPC (play test 2026-12-17: "why can't I make quests active").
+            Button accept = Button.builder(Component.literal("§aAccept"), b -> {
+                Minecraft mc = Minecraft.getInstance();
+                if (mc.player != null) mc.player.connection.sendCommand("kingdom quest accept " + selected);
+            }).bounds(left + listW + 10, top + panelH - 26, 110, 20).build();
+            accept.setTooltip(Tooltip.create(Component.literal("Start this quest now. It shows on screen right away.")));
+            addRenderableWidget(accept);
+            return;
+        }
         if (q == null || !ClientState.str(q, "status").equals("active")) return;
         int bx = left + listW + 10;
         int by = top + panelH - 26;
         boolean handInHere = q.has("field") && q.get("field").getAsBoolean() && q.has("ready") && q.get("ready").getAsBoolean();
         if (handInHere) {
-            // Bounties are handed in from anywhere: no walk back to the board.
+            // Quests are handed in from anywhere: no walk back to the NPC.
             Button handIn = Button.builder(Component.literal("§6Hand in now"), b -> {
                 Minecraft mc = Minecraft.getInstance();
                 if (mc.player != null) mc.player.connection.sendCommand("kingdom quest turnin " + selected);
             }).bounds(bx, by, 110, 20).build();
-            handIn.setTooltip(Tooltip.create(Component.literal("Finish this bounty right here and get the reward.")));
+            handIn.setTooltip(Tooltip.create(Component.literal("Finish this quest right here and get the reward.")));
             addRenderableWidget(handIn);
         }
         JsonObject shown = ClientState.shownQuest();
@@ -180,7 +190,7 @@ public class QuestLogScreen extends Screen implements LayoutCheck {
         for (String[] group : GROUPS) {
             List<JsonObject> in = new ArrayList<>();
             for (JsonElement e : ClientState.quests()) {
-                if (ClientState.str(e.getAsJsonObject(), "status").equals(group[0])) in.add(e.getAsJsonObject());
+                if (inGroup(e.getAsJsonObject(), group[0])) in.add(e.getAsJsonObject());
             }
             if (in.isEmpty() || y + ROW > bottom) continue;
             g.drawString(font, group[1] + " (" + in.size() + ")", left + 8, y, 0xFF7FD4FF, false);
@@ -208,6 +218,14 @@ public class QuestLogScreen extends Screen implements LayoutCheck {
         if (rows.stream().allMatch(r -> DAILY.equals(r[0]))) g.drawString(font, "No quests yet.", left + 8, y, 0xFF808080, false);
     }
 
+    /** Main story parts you're on or can take sit in their own group on top; the rest group by status. */
+    private static boolean inGroup(JsonObject q, String group) {
+        String status = ClientState.str(q, "status");
+        boolean mainStory = q.has("story") && (status.equals("active") || status.equals("available"));
+        if (group.equals("story")) return mainStory;
+        return !mainStory && status.equals(group);
+    }
+
     private void renderDetail(GuiGraphics g) {
         int x = left + listW + 10;
         int w = left + panelW - 10 - x;
@@ -228,7 +246,9 @@ public class QuestLogScreen extends Screen implements LayoutCheck {
         String status = ClientState.str(q, "status");
         g.drawString(font, Panels.fit(font, ClientState.str(q, "name"), w), x, y, 0xFFFFD84A, true);
         y += 11;
-        String sub = "From the " + ClientState.str(q, "giver") + (ClientState.bool(q, "repeatable") ? " · repeatable bounty" : "");
+        String sub = q.has("story")
+                ? "★ " + ClientState.str(q, "story") + ", part " + ClientState.integer(q, "part") + " of " + ClientState.integer(q, "parts")
+                : "From the " + ClientState.str(q, "giver") + (ClientState.bool(q, "repeatable") ? " · repeatable bounty" : "");
         g.drawString(font, Panels.fit(font, sub, w), x, y, 0xFF9A9A9A, false);
         y += 13;
         String desc = ClientState.str(q, "description");
@@ -262,11 +282,24 @@ public class QuestLogScreen extends Screen implements LayoutCheck {
         if (!companion.isEmpty()) reward.append(coins > 0 ? "§7, " : "").append("§b").append(companion).append(" joins you");
         g.drawString(font, reward.toString(), x, y, 0xFFB0B0B0, false);
         y += 14;
+        if (q.has("chain")) {
+            // The whole story at a glance: done, this part, and what comes next.
+            for (JsonElement e : q.getAsJsonArray("chain")) {
+                if (y > top + panelH - 50) break;
+                JsonObject c = e.getAsJsonObject();
+                String state = ClientState.str(c, "state");
+                String mark = state.equals("done") ? "✔ " : state.equals("now") ? "▶ " : "○ ";
+                int color = state.equals("done") ? 0xFF7CFC7C : state.equals("now") ? 0xFFFFD84A : 0xFF9A9A9A;
+                g.drawString(font, Panels.fit(font, mark + ClientState.str(c, "name"), w - 6), x + 4, y, color, false);
+                y += 10;
+            }
+            y += 4;
+        }
         String note = switch (status) {
             case "active" -> ClientState.bool(q, "ready")
-                    ? "§aDone! Return to the " + ClientState.str(q, "giver") + " to turn it in."
+                    ? "§aDone! Hand it in with the button below."
                     : "§7In progress.";
-            case "available" -> "§eTalk to the " + ClientState.str(q, "giver") + " to take it.";
+            case "available" -> "§eAccept it below, or at the " + ClientState.str(q, "giver") + ".";
             case "cooldown" -> "§7Back in " + minutesLeft(q) + " min.";
             case "locked" -> "§8Locked: " + ClientState.str(q, "locked") + ".";
             default -> "§7Finished.";

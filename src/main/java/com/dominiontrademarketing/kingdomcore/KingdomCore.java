@@ -205,6 +205,7 @@ public class KingdomCore {
         EnemySpawns.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.quest.QuestHunt.tick(event.getServer());
+        com.dominiontrademarketing.kingdomcore.quest.StoryChains.tick(event.getServer());
         TempBlocks.tick(event.getServer());
         RareBosses.tick(event.getServer());
     }
