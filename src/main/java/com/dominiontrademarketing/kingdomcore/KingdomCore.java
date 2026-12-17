@@ -154,6 +154,7 @@ public class KingdomCore {
         bus.addListener(KingdomCore::onServerTick);
         bus.addListener(KingdomCore::onServerStopped);
         DiscordBridge.register(bus);
+        com.dominiontrademarketing.kingdomcore.travel.FastTravel.register(bus);
 
         if (SmokeTest.isEnabled()) {
             bus.register(SmokeTest.class);
@@ -204,6 +205,7 @@ public class KingdomCore {
 
     private static void onServerStopped(ServerStoppedEvent event) {
         DungeonManager.reset();
+        com.dominiontrademarketing.kingdomcore.travel.FastTravel.reset();
         com.dominiontrademarketing.kingdomcore.dungeon.BossGates.reset();
         TownBuilder.reset();
         ModuleBuilder.reset();

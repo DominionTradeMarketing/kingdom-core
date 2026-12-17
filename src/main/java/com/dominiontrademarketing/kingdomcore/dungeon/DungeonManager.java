@@ -671,6 +671,11 @@ public final class DungeonManager {
         }
     }
 
+    /** Ends the player's "in combat" time now (CI boot check: its game clock doesn't move between parts). */
+    public static void forgetCombat(UUID player) {
+        COMBAT.forget(player);
+    }
+
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         UUID id = event.getEntity().getUUID();
         LAST_GATE_PROMPT.remove(id);
