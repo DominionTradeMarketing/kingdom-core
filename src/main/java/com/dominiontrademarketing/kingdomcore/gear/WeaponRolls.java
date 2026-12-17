@@ -349,6 +349,41 @@ public final class WeaponRolls {
         }
     }
 
+    // ------------------------------------------------------------ clan Blacksmith reforge
+
+    private static final String REFORGE_KEY = "kingdom_core_reforge_at";
+    /** Real time between free reforges per player. Draft: once a day. */
+    static final long REFORGE_COOLDOWN_MS = 20L * 60 * 60 * 1000;
+
+    /** How long until this player can reforge again ("3h 20m"), or null if now. */
+    @Nullable
+    public static String reforgeWait(ServerPlayer p) {
+        long next = p.getPersistentData().getCompound(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG).getLong(REFORGE_KEY);
+        long left = next - System.currentTimeMillis();
+        if (left <= 0) return null;
+        long mins = (left + 59_999) / 60_000;
+        return mins >= 60 ? (mins / 60) + "h " + (mins % 60) + "m" : mins + "m";
+    }
+
+    /** Re-rolls the held weapon (rarity can't drop) and starts the player's cooldown. Returns a problem, or null when done. */
+    @Nullable
+    public static String reforge(ServerPlayer p) {
+        ItemStack held = p.getMainHandItem();
+        if (!isWeapon(held)) return "Hold the weapon you want reforged.";
+        String wait = reforgeWait(p);
+        if (wait != null) return "The Blacksmith can reforge for you again in " + wait + ".";
+        Roll old = roll(held);
+        WeaponRollSettings s = Definitions.weaponRolls();
+        String floor = old != null && s.rarity(old.rarity()) != null ? old.rarity() : null;
+        String itemFloor = held.getRarity() == Rarity.EPIC && s.rarity("epic") != null ? "epic" : null;
+        if (itemFloor != null && (floor == null || s.rank(itemFloor) > s.rank(floor))) floor = itemFloor;
+        write(held, s.roll(new Random(p.getRandom().nextLong()), floor, isMelee(held.getItem())));
+        CompoundTag persisted = p.getPersistentData().getCompound(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG);
+        persisted.putLong(REFORGE_KEY, System.currentTimeMillis() + REFORGE_COOLDOWN_MS);
+        p.getPersistentData().put(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG, persisted);
+        return null;
+    }
+
     // ------------------------------------------------------------ tooltip and admin
 
     /** Weapons in chests and shops haven't rolled yet; say so, Borderlands-style, instead of leaving it a mystery. */

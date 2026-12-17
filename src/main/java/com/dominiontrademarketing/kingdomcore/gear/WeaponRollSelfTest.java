@@ -39,6 +39,7 @@ final class WeaponRollSelfTest {
         rolls(bad);
         upgradeKeepsRoll(bad, server);
         hits(bad, server, player);
+        reforge(bad, player);
     }
 
     /** Every weapon ignores wear. */
@@ -174,6 +175,27 @@ final class WeaponRollSelfTest {
             near1.discard();
             near2.discard();
         }
+    }
+
+    /** The clan Blacksmith's free reforge: new roll, rarity never drops, then a cooldown. */
+    private static void reforge(List<String> bad, FakePlayer player) {
+        ItemStack sword = new ItemStack(Items.IRON_SWORD);
+        WeaponRolls.rollIfNew(sword, new Random(4), "epic");
+        Roll before = WeaponRolls.roll(sword);
+        player.setItemInHand(InteractionHand.MAIN_HAND, sword);
+        var tag = player.getPersistentData().getCompound(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG);
+        tag.remove("kingdom_core_reforge_at");
+        player.getPersistentData().put(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG, tag);
+        String problem = WeaponRolls.reforge(player);
+        Roll after = WeaponRolls.roll(player.getMainHandItem());
+        WeaponRollSettings s = Definitions.weaponRolls();
+        if (problem != null) bad.add("reforge: " + problem);
+        else if (after == null || after.equals(before) || s.rank(after.rarity()) < s.rank("epic")) bad.add("reforge gave " + after);
+        if (WeaponRolls.reforge(player) == null || WeaponRolls.reforgeWait(player) == null) bad.add("reforge has no cooldown");
+        tag = player.getPersistentData().getCompound(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG);
+        tag.remove("kingdom_core_reforge_at");
+        player.getPersistentData().put(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG, tag);
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
     }
 
     private static Monster spawn(ServerLevel level, BlockPos pos) {
