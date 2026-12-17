@@ -1,5 +1,5 @@
 {
-  "name": "Dungeon Scout: Strange Portals",
+  "name": "Strange Lights",
   "giver": "quest_board",
   "repeatable": true,
   "cooldown_minutes": 30,
@@ -8,7 +8,7 @@
     {
       "type": "kill",
       "target": "kingdom_core:marsh_wisp",
-      "text": "Marsh wisps snuffed",
+      "text": "Wisps snuffed",
       "count": 6
     }
   ],
