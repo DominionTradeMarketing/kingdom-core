@@ -13,5 +13,38 @@
   "theme": "ur_ghast",
   "gate_distance": 1900,
   "gate_bearing": 70,
-  "gate_biome": "minecraft:is_mountain"
+  "gate_biome": "minecraft:is_mountain",
+  "halls": [
+    {
+      "name": "Dark Stair",
+      "enemies": {
+        "kingdom_core:bloodthrall": 3,
+        "kingdom_core:night_bat": 2
+      },
+      "per_extra_player": 1,
+      "coin_reward": 25
+    },
+    {
+      "name": "Wailing Gallery",
+      "enemies": {
+        "kingdom_core:wailing_banshee": 2,
+        "kingdom_core:bone_caller": 1,
+        "kingdom_core:bloodthrall": 1
+      },
+      "per_extra_player": 1,
+      "coin_reward": 25
+    },
+    {
+      "name": "Blood Court",
+      "guardian": "kingdom_core:vampire_noble",
+      "guardian_name": "Tower Lord",
+      "guardian_health": 2.0,
+      "enemies": {
+        "kingdom_core:bloodthrall": 2
+      },
+      "per_extra_player": 1,
+      "coin_reward": 45,
+      "supplies": true
+    }
+  ]
 }

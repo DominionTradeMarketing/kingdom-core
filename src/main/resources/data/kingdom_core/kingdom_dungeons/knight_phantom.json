@@ -14,5 +14,39 @@
   "boss_count": 6,
   "gate_distance": 1600,
   "gate_bearing": 320,
-  "gate_biome": "minecraft:is_forest"
+  "gate_biome": "minecraft:is_forest",
+  "halls": [
+    {
+      "name": "Outer Ward",
+      "enemies": {
+        "kingdom_core:road_bandit": 3,
+        "kingdom_core:grave_knight": 1
+      },
+      "per_extra_player": 1,
+      "coin_reward": 20
+    },
+    {
+      "name": "Barracks",
+      "enemies": {
+        "kingdom_core:grave_knight": 2,
+        "kingdom_core:duskblade": 1,
+        "kingdom_core:road_bandit": 2
+      },
+      "per_extra_player": 1,
+      "coin_reward": 20
+    },
+    {
+      "name": "Hall of Oaths",
+      "guardian": "kingdom_core:grave_knight",
+      "guardian_name": "Oathbreaker",
+      "guardian_health": 2.5,
+      "enemies": {
+        "kingdom_core:duskblade": 1,
+        "kingdom_core:road_bandit": 1
+      },
+      "per_extra_player": 1,
+      "coin_reward": 40,
+      "supplies": true
+    }
+  ]
 }

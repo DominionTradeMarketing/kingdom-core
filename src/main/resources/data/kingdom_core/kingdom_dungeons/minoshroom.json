@@ -12,5 +12,37 @@
   "coin_reward": 200,
   "theme": "minoshroom",
   "gate_distance": 1000,
-  "gate_bearing": 260
+  "gate_bearing": 260,
+  "halls": [
+    {
+      "name": "Goblin Warren",
+      "enemies": {
+        "kingdom_core:tunnel_goblin": 4
+      },
+      "per_extra_player": 1,
+      "coin_reward": 15
+    },
+    {
+      "name": "Mushroom Maze",
+      "enemies": {
+        "kingdom_core:tunnel_goblin": 2,
+        "kingdom_core:hill_troll": 1,
+        "kingdom_core:thornling": 2
+      },
+      "per_extra_player": 1,
+      "coin_reward": 15
+    },
+    {
+      "name": "Horned Hall",
+      "guardian": "kingdom_core:hill_troll",
+      "guardian_name": "Mazekeeper",
+      "guardian_health": 2.0,
+      "enemies": {
+        "kingdom_core:tunnel_goblin": 2
+      },
+      "per_extra_player": 1,
+      "coin_reward": 30,
+      "supplies": true
+    }
+  ]
 }

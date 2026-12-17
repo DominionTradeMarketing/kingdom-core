@@ -13,5 +13,37 @@
   "theme": "hydra",
   "gate_distance": 1300,
   "gate_bearing": 200,
-  "gate_biome": "c:is_swamp"
+  "gate_biome": "c:is_swamp",
+  "halls": [
+    {
+      "name": "Ash Bog",
+      "enemies": {
+        "kingdom_core:mire_grabber": 2,
+        "kingdom_core:marsh_wisp": 2
+      },
+      "per_extra_player": 1,
+      "coin_reward": 20
+    },
+    {
+      "name": "Witch's Mire",
+      "enemies": {
+        "kingdom_core:bog_crone": 2,
+        "kingdom_core:sun_cursed": 2
+      },
+      "per_extra_player": 1,
+      "coin_reward": 20
+    },
+    {
+      "name": "Scorched Hall",
+      "guardian": "kingdom_core:mossback_troll",
+      "guardian_name": "Cinder Brute",
+      "guardian_health": 2.0,
+      "enemies": {
+        "kingdom_core:mire_grabber": 2
+      },
+      "per_extra_player": 1,
+      "coin_reward": 35,
+      "supplies": true
+    }
+  ]
 }
