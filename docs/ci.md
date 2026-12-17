@@ -1,0 +1,34 @@
+# How changes get tested and shipped
+
+**Short version for threads and helpers:** open a pull request, wait for its checks to go green, then
+add the label **`ready`**. The batch merge tests every ready pull request together and merges them.
+Merge by hand only if the pull request changes `.github/workflows/` (those can't be batched).
+
+## Pull request checks (Build workflow)
+- Quick jar build first, then side by side: boot check (+ screen layout + backups), agent play test,
+  Windows install.
+- **Targeted play test:** a pull request runs only the play test sections its change touches
+  (`tools/playtest/sections.json`, picked by `tools/playtest/select_sections.py`). Changes to
+  `PlaytestClient.java` pick sections line by line. Shared code (network, saved data, build files,
+  workflows, the play test harness) runs every section. The job summary says what was picked and why.
+  Try the rules: `python3 tools/playtest/select_sections.py --files <paths>`.
+- A newer push to the same pull request cancels the older run.
+
+## Batch merge (`batch-merge.yml`, every 15 minutes)
+1. Takes open, non-draft pull requests labeled `ready` whose own checks are green.
+2. Merges them on top of main in the `batch` branch. A conflicting one is left out, labeled
+   `batch-failed`, and gets a comment.
+3. Runs the **full** Build on `batch` (every play test section).
+4. Green and main unchanged: merges them in the same order and starts Build on main, which reuses the
+   batch's tested jar (identical code), so the server updates a few minutes later.
+5. Red: every pull request in it gets `batch-failed` and a comment with the run. Fix, then remove the label.
+
+## Main, deploy, nightly
+- Build on main reuses a fully tested jar when main's code is exactly what a pull request or batch
+  tested (same git tree); otherwise it runs everything.
+- A green main Build publishes the client pack (`publish-pack.yml`); xelabrain's `autodeploy.sh`
+  puts it on the server within 2 minutes (see `server/xelabrain/SETUP.md`).
+- Nightly at 2 AM Eastern: a full Build of main, every section.
+- Check that play test sections don't depend on each other: run Build by hand with
+  `playtest_each` = `all` (or a few keys). Every section passed on its own on 2026-12-17 (fast travel
+  brings the Naga gate section with it: it needs the gate visited first).
