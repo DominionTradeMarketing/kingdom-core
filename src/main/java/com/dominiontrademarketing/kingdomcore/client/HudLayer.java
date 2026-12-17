@@ -132,6 +132,9 @@ public final class HudLayer {
 
         // Next step: arrow, text, distance.
         JsonObject goal = ClientState.goal();
+        // On a quest: show the next step of the quest the player tracks (J), not whichever the server picked.
+        JsonObject tracked = ClientState.shownQuest();
+        if (goal != null && goal.has("quest") && tracked != null && tracked.has("step")) goal = tracked.getAsJsonObject("step");
         if (goal != null) {
             boolean hasTarget = goal.has("x");
             List<FormattedCharSequence> lines = font.split(Component.literal(ClientState.str(goal, "text")), inner - 14);

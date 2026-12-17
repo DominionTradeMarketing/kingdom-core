@@ -42,8 +42,9 @@ public record QuestDefinition(
     /**
      * KILL: defeat {@code count} of entity {@code target}. DELIVER: hand in {@code count} of item {@code target}.
      * BOSS: clear the boss dungeon {@code target} (like "naga"), alone or with friends; count is always 1.
+     * {@code hint} (optional) tells a new player how and where, for the HUD tracker: "Spiders come out at night".
      */
-    public record Objective(ObjectiveType type, String target, int count, String text) {}
+    public record Objective(ObjectiveType type, String target, int count, String text, String hint) {}
 
     public static QuestDefinition fromJson(String id, JsonObject json) {
         List<Objective> objectives = new ArrayList<>();
@@ -54,7 +55,7 @@ public record QuestDefinition(
                 ObjectiveType type = ObjectiveType.valueOf(o.get("type").getAsString().toUpperCase(java.util.Locale.ROOT));
                 int count = type == ObjectiveType.BOSS ? 1 : o.has("count") ? o.get("count").getAsInt() : 1;
                 if (count < 1) throw new IllegalArgumentException("Quest " + id + ": count must be at least 1");
-                objectives.add(new Objective(type, o.get("target").getAsString(), count, string(o, "text", "")));
+                objectives.add(new Objective(type, o.get("target").getAsString(), count, string(o, "text", ""), string(o, "hint", "")));
             }
         }
         JsonObject rewards = json.has("rewards") ? json.getAsJsonObject("rewards") : new JsonObject();

@@ -7,6 +7,7 @@
       "type": "deliver",
       "target": "minecraft:spider_eye",
       "text": "Spider eyes",
+      "hint": "Kill spiders at night. They drop eyes.",
       "count": 6
     }
   ],

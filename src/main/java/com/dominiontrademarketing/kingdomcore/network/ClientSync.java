@@ -371,6 +371,7 @@ public final class ClientSync {
             }
             q.add("objectives", objs);
             q.addProperty("ready", done);
+            if (status == QuestDefinition.Status.ACTIVE) q.add("step", questStep(player, data, quest, counts));
             quests.add(q);
         }
         o.add("quests", quests);
@@ -403,20 +404,22 @@ public final class ClientSync {
         if (r.skillsFor(def.id()).isEmpty()) {
             return goalJson("Learn your first skill (free) at the Class Master", npc(data, NpcManager.Role.CLASS_MASTER), player);
         }
-        for (Map.Entry<String, int[]> e : r.activeQuests.entrySet()) {
-            QuestDefinition quest = Definitions.quests().get(e.getKey());
+        // Quests the player is on come first, story quests before bounties (the HUD swaps in the tracked quest's step):
+        // the next step of the quest, with how and where, like the objective line of an RPG quest tracker.
+        QuestDefinition onQuest = null;
+        for (String id : r.activeQuests.keySet()) {
+            QuestDefinition quest = Definitions.quests().get(id);
             if (quest == null) continue;
-            boolean ready = true;
-            for (int i = 0; i < quest.objectives().size(); i++) {
-                QuestDefinition.Objective ob = quest.objectives().get(i);
-                int have = QuestManager.have(player, ob, i < e.getValue().length ? e.getValue()[i] : 0);
-                if (have < ob.count()) ready = false;
+            if (onQuest == null || (onQuest.repeatable() && !quest.repeatable())) onQuest = quest;
+            if (QuestManager.canTurnIn(player, quest, new com.dominiontrademarketing.kingdomcore.rules.QuestProgress(r.activeQuests.get(id)))) {
+                onQuest = quest;
+                break;
             }
-            if (ready) {
-                NpcManager.Role role = NpcManager.Role.byId(quest.giver());
-                return goalJson("Turn in " + quest.name() + " at the " + giverTitle(quest),
-                        role == null ? null : npc(data, role), player);
-            }
+        }
+        if (onQuest != null) {
+            JsonObject step = questStep(player, data, onQuest, r.activeQuests.get(onQuest.id()));
+            step.addProperty("quest", onQuest.id());
+            return step;
         }
         for (QuestDefinition quest : Definitions.quests().values()) {
             if (quest.repeatable() || QuestManager.status(player, r, quest) != QuestDefinition.Status.AVAILABLE) continue;
@@ -427,18 +430,63 @@ public final class ClientSync {
         for (DungeonDefinition dungeon : Definitions.dungeons().values()) {
             if (r.bossClears.contains(dungeon.id())) continue;
             if (!Progression.clearCounts(dungeon.requires(), r.bossClears)) continue;
+            // A boss with a story chain leading up to it (the Naga) is pointed at by that chain's last quest, not before.
+            if (storyLeadsTo(r, dungeon.id())) continue;
             GlobalPos gate = data.gates().get(dungeon.id());
             if (gate == null) continue;
             return goalJson("Defeat the " + dungeon.name() + " at its gate", gate, player);
-        }
-        if (!r.activeQuests.isEmpty()) {
-            QuestDefinition quest = Definitions.quests().get(r.activeQuests.keySet().iterator().next());
-            if (quest != null) return goalJson("Work on " + quest.name(), null, player);
         }
         if (r.activeQuests.isEmpty() && npc(data, NpcManager.Role.QUEST_BOARD) != null) {
             return goalJson("Earn coins: take a bounty from the Bounty Master", npc(data, NpcManager.Role.QUEST_BOARD), player);
         }
         return goalJson("Earn coins and learn new skills", npc(data, NpcManager.Role.CLASS_MASTER), player);
+    }
+
+    /** True while a story quest the player hasn't finished ends in beating {@code dungeonId}. */
+    private static boolean storyLeadsTo(PlayerRecord r, String dungeonId) {
+        for (QuestDefinition quest : Definitions.quests().values()) {
+            if (quest.repeatable() || r.completedQuests.contains(quest.id())) continue;
+            for (QuestDefinition.Objective ob : quest.objectives()) {
+                if (ob.type() == QuestDefinition.ObjectiveType.BOSS && ob.target().equals(dungeonId)) return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * What to do next on an active quest, for the HUD: the first unfinished objective as a plain instruction (its
+     * "hint" from the quest file, else one made from the target), with a place when there is one (boss gate, quest giver).
+     */
+    static JsonObject questStep(ServerPlayer player, KingdomData data, QuestDefinition quest, @Nullable int[] counts) {
+        NpcManager.Role giver = NpcManager.Role.byId(quest.giver());
+        for (int i = 0; i < quest.objectives().size(); i++) {
+            QuestDefinition.Objective ob = quest.objectives().get(i);
+            int have = QuestManager.have(player, ob, counts != null && i < counts.length ? counts[i] : 0);
+            if (have >= ob.count()) continue;
+            String hint = ob.hint();
+            switch (ob.type()) {
+                case BOSS -> {
+                    DungeonDefinition dungeon = Definitions.dungeons().get(ob.target());
+                    String name = dungeon != null ? dungeon.name() : ob.target();
+                    return goalJson(hint.isEmpty() ? "Defeat the " + name + " at its gate" : hint, data.gates().get(ob.target()), player);
+                }
+                case KILL -> {
+                    if (hint.isEmpty()) {
+                        var type = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getOptional(net.minecraft.resources.ResourceLocation.tryParse(ob.target()));
+                        hint = "Hunt: " + type.map(t -> t.getDescription().getString()).orElse(ob.text());
+                    }
+                    return goalJson(hint, null, player);
+                }
+                case DELIVER -> {
+                    if (hint.isEmpty()) {
+                        var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(net.minecraft.resources.ResourceLocation.tryParse(ob.target()));
+                        hint = "Get " + ob.count() + " " + item.map(it -> it.getDescription().getString()).orElse(ob.text());
+                    }
+                    return goalJson(hint, null, player);
+                }
+            }
+        }
+        return goalJson("Turn in " + quest.name() + " at the " + giverTitle(quest), giver == null ? null : npc(data, giver), player);
     }
 
     @Nullable
