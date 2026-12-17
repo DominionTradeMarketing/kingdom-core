@@ -96,21 +96,70 @@ public final class ClientSync {
     }
 
     public static void openGuide(ServerPlayer player) {
+        PlayerRecord r = KingdomData.get(player.server).player(player.getUUID());
         Dialog d = new Dialog("Welcome to the Kingdom", "minecraft:filled_map");
-        d.subtitle("A fantasy RPG server. Six steps to get going");
-        d.greet("The box on the right always shows your next step, with an arrow.");
-        d.chip("K skills", "info").chip("J quests", "info").chip("N bestiary", "info").chip("O party", "info")
-                .chip("P town map", "info").chip("M world map", "info").chip("H this guide", "info").chip("Alt+M fast travel", "info").chip("Alt+R mount", "info").chip("/hub /home", "info");
-        d.line("Go straight to someone: /quest  /bounty  /classmaster  /blacksmith  /market  /alchemist  /king  /registrar  /scout  /stable");
-        d.section("Your first steps (click to get an arrow)");
-        d.action("minecraft:iron_sword", "1. Pick a class", "Class Master. First class and first skill free", "kingdom town track npc class_master");
-        d.action("minecraft:honey_bottle", "2. Take story quests", "Tavern Keeper. Quests unlock companions (G)", "kingdom town track npc tavern");
-        d.action("minecraft:writable_book", "3. Grab bounties", "Bounty Board in the market. Repeatable coins", "kingdom town track npc quest_board");
-        d.action("minecraft:gold_nugget", "4. Earn coins", "Monsters, quests and bosses pay coins", "kingdom town track npc market_trader");
-        d.action("minecraft:totem_of_undying", "5. Team up with friends", "O or /party. Nearby members share XP, coins and quest kills", "kingdom party");
-        d.action("minecraft:dragon_head", "6. Beat the bosses", "Walk into a boss gate, alone or with friends", "kingdom town track npc dungeon_scout");
+        d.tab("guide");
+        d.subtitle("A fantasy RPG server to play with friends");
+        boolean onPath = !com.dominiontrademarketing.kingdomcore.quest.StarterPath.finished(r);
+        d.greet(onPath ? "Follow the gold Getting started box on the right. It points the way and pays coins each step."
+                : "The box on the right always shows your next step, with an arrow.");
+        d.chip("Menu: ` key", "good").chip("or the buttons by your inventory", "info").chip("Old keys still work", "info").chip("Alt+R mount", "info");
+        java.util.List<com.dominiontrademarketing.kingdomcore.rules.StarterSteps.Step> steps = com.dominiontrademarketing.kingdomcore.rules.StarterSteps.STEPS;
+        // Text lines always come before the clickable rows, so the whole path is listed as lines first
+        // and the step to do now is the first row.
+        if (onPath) {
+            d.line("§6Getting started, a reward every step:");
+            for (int i = 0; i < steps.size(); i++) {
+                var st = steps.get(i);
+                String reward = com.dominiontrademarketing.kingdomcore.rules.StarterSteps.reward(st, itemName(st.item()));
+                if (i < r.starterStep) d.line("§a✔ " + st.text());
+                else if (i == r.starterStep) d.line("§e▶ " + st.text() + "  §6(" + reward + ")");
+                else d.line("§7" + (i + 1) + ". " + st.text() + "  §6(" + reward + ")");
+            }
+            d.line("§8Played before? /kingdom starter skip hides this.");
+        }
+        d.line("One menu has it all: quests, skills, pouch, bestiary, maps, fast travel, party, your kingdom and this guide.");
+        if (onPath) {
+            var now = steps.get(r.starterStep);
+            d.section("Do this now");
+            d.action(stepIcon(now.kind()), now.text(), "Click for an arrow · Reward: "
+                    + com.dominiontrademarketing.kingdomcore.rules.StarterSteps.reward(now, itemName(now.item())), stepCommand(now.kind()));
+        }
+        d.section("Good to know");
+        d.action("minecraft:writable_book", "Bounties", "Bounty Master in the market. Repeatable coins", "kingdom town track npc quest_board");
+        d.action("minecraft:totem_of_undying", "Team up", "Nearby party members share XP, coins and quest kills", "kingdom party");
+        d.action("minecraft:dragon_head", "Bosses", "Walk into a boss gate, alone or with friends. The Dungeon Scout knows where", "kingdom town track npc dungeon_scout");
+        d.line("Go straight to someone: /quest  /bounty  /classmaster  /blacksmith  /market  /alchemist  /king  /registrar  /scout  /stable  ·  /hub  /home");
         d.close("Let's go");
         openDialog(player, d);
+    }
+
+    private static String itemName(String id) {
+        if (id.isEmpty()) return "";
+        var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(net.minecraft.resources.ResourceLocation.tryParse(id));
+        return item.map(it -> it.getDescription().getString()).orElse(id);
+    }
+
+    private static String stepIcon(com.dominiontrademarketing.kingdomcore.rules.StarterSteps.Kind kind) {
+        return switch (kind) {
+            case CLASS -> "minecraft:iron_sword";
+            case SKILL -> "minecraft:enchanted_book";
+            case HUNT -> "minecraft:bow";
+            case BOUNTY -> "minecraft:writable_book";
+            case STORY -> "minecraft:honey_bottle";
+            case SCOUT_GATE -> "minecraft:spyglass";
+        };
+    }
+
+    /** Clicking the current step puts the HUD arrow on where it happens. */
+    private static String stepCommand(com.dominiontrademarketing.kingdomcore.rules.StarterSteps.Kind kind) {
+        return switch (kind) {
+            case CLASS, SKILL -> "kingdom town track npc class_master";
+            case HUNT -> "kingdom town track npc gate_guard";
+            case BOUNTY -> "kingdom town track npc quest_board";
+            case STORY -> "kingdom town track npc tavern";
+            case SCOUT_GATE -> "kingdom town track gate " + com.dominiontrademarketing.kingdomcore.rules.StarterSteps.FIRST_BOSS;
+        };
     }
 
     /** An NPC (or guide) screen: a title, lines of text and buttons that run /kingdom commands. */
@@ -176,6 +225,12 @@ public final class ClientSync {
 
         public Dialog close(String label) {
             json.addProperty("close", label);
+            return this;
+        }
+
+        /** Marks the dialog as a tab of the Kingdom menu ("party", "guide", "kingdom"), so it gets the menu's tab bar. */
+        public Dialog tab(String tab) {
+            json.addProperty("tab", tab);
             return this;
         }
 
@@ -407,6 +462,9 @@ public final class ClientSync {
         }
         Waypoints.Waypoint waypoint = Waypoints.get(player);
         if (waypoint != null) return goalJson(waypoint.label(), waypoint.pos(), player);
+        // New players: the "Getting started" path, one step at a time with a reward each (quest/StarterPath).
+        JsonObject starter = com.dominiontrademarketing.kingdomcore.quest.StarterPath.goal(player, r, data);
+        if (starter != null) return starter;
         ClassDefinition def = Definitions.classes().get(r.classId);
         if (def == null) return goalJson("Pick a class at the Class Master", npc(data, NpcManager.Role.CLASS_MASTER), player);
         if (r.skillsFor(def.id()).isEmpty()) {
@@ -502,7 +560,7 @@ public final class ClientSync {
         return data.npcs().get(role.id());
     }
 
-    private static JsonObject goalJson(String text, @Nullable GlobalPos where, ServerPlayer player) {
+    public static JsonObject goalJson(String text, @Nullable GlobalPos where, ServerPlayer player) {
         JsonObject g = new JsonObject();
         g.addProperty("text", text);
         if (where != null) {

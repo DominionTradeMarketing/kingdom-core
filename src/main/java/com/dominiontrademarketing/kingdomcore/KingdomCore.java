@@ -105,6 +105,7 @@ public class KingdomCore {
         bus.addListener(com.dominiontrademarketing.kingdomcore.enemy.VanillaSpawns::onFinalizeSpawn);
         bus.addListener(com.dominiontrademarketing.kingdomcore.enemy.VanillaSpawns::onServerStarted);
         bus.addListener(QuestManager::onLivingDeath);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.quest.StarterPath::onLivingDeath);
         bus.addListener(QuestManager::onLivingDrops);
         bus.addListener(Coins::onLivingDeath);
         bus.addListener(Passives::onIncomingDamage);
@@ -180,6 +181,7 @@ public class KingdomCore {
 
     private static void onServerTick(ServerTickEvent.Post event) {
         NpcManager.tick(event.getServer());
+        com.dominiontrademarketing.kingdomcore.quest.StarterPath.tick(event.getServer());
         Abilities.tick(event.getServer());
         Passives.tick(event.getServer());
         DungeonManager.tick(event.getServer());

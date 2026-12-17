@@ -56,9 +56,10 @@ public class TownMapScreen extends Screen implements LayoutCheck {
 
     @Override
     protected void init() {
-        side = Math.max(120, Math.min(width - 20, height - 44));
+        int inset = KingdomMenu.inset(this);
+        side = Math.max(120, Math.min(width - 20, height - inset - 48));
         left = (width - side) / 2;
-        top = 26;
+        top = inset + 26;
     }
 
     @Override

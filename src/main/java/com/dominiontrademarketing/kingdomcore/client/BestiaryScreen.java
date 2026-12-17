@@ -71,9 +71,10 @@ public class BestiaryScreen extends Screen implements LayoutCheck {
     @Override
     protected void init() {
         panelW = Math.min(440, width - 12);
-        panelH = Math.min(260, height - 12);
+        int inset = KingdomMenu.inset(this);
+        panelH = Math.min(260, height - inset - 12);
         left = (width - panelW) / 2;
-        top = (height - panelH) / 2;
+        top = inset + (height - inset - panelH) / 2;
         visibleRows = Math.max(1, (panelH - 40) / ROW);
         if (selected >= listScroll + visibleRows) listScroll = selected - visibleRows + 1;
         visibleLines = Math.max(1, (panelH - 64) / 10);

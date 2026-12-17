@@ -54,6 +54,7 @@ public final class KingdomClient {
         TownClient.init(modBus);
         VitalsHud.init(modBus);
         TravelClient.init(modBus);
+        KingdomMenu.init(modBus);
         com.dominiontrademarketing.kingdomcore.client.map.MapLandmarks.init(modBus);
         KingdomPreview.init(modBus);
         LootBeams.init();
@@ -69,6 +70,11 @@ public final class KingdomClient {
     /** The key currently bound to skill slot {@code slot} (0 to 3), like "Z". */
     public static String keyName(int slot) {
         return ACTION_KEYS.get(slot).getTranslatedKeyMessage().getString();
+    }
+
+    /** The key that opens the Kingdom menu, like "`". */
+    public static String menuKeyName() {
+        return KingdomMenu.keyName();
     }
 
     /** The key bound to the quest log, like "J". */

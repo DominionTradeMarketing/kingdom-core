@@ -27,6 +27,7 @@ public final class MountMenus {
     public static void open(ServerPlayer player) {
         boolean stable = atStable(player);
         ClientSync.Dialog d = new ClientSync.Dialog(stable ? NpcManager.Role.STABLEMASTER.title() : "Mount Journal", "minecraft:saddle");
+        if (!stable) d.tab("mounts"); // the Mounts tab of the Kingdom menu
         MountData.Stable s = Mounts.stable(player);
         MountDefinition active = Mounts.get(s.active);
         long coins = Coins.balance(player.server, player.getUUID());

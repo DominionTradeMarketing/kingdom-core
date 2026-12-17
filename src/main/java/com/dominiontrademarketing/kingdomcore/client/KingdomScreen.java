@@ -101,9 +101,10 @@ public class KingdomScreen extends Screen implements LayoutCheck {
         pics.clear();
         cards.clear();
         panelW = Math.min(420, width - 20);
-        panelH = Math.min(270, height - 16);
+        int inset = KingdomMenu.inset(this);
+        panelH = Math.min(270, height - inset - 16);
         left = (width - panelW) / 2;
-        top = (height - panelH) / 2;
+        top = inset + (height - inset - panelH) / 2;
         int tx = left + 10;
         for (int i = 0; i < TABS.length; i++) {
             String id = TABS[i];

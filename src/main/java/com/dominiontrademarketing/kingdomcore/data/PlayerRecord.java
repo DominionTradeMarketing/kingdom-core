@@ -42,6 +42,10 @@ public final class PlayerRecord {
     public final Map<String, Long> questReadyAt = new LinkedHashMap<>();
     /** True once the welcome guide has been shown. */
     public boolean guideSeen = false;
+    /** Step of the "Getting started" path (quest/StarterPath); StarterSteps.STEPS.size() once finished or skipped. */
+    public int starterStep = 0;
+    /** Monsters hunted while on the path's hunt step. */
+    public int starterKills = 0;
     /** True once the town's map waypoints were sent to this player. */
     public boolean mapShared = false;
     /** "", "werewolf" or "vampire" (curse/Curses). */
@@ -132,6 +136,8 @@ public final class PlayerRecord {
         if (returnPoint != null) t.put("return", returnPoint.save());
         if (home != null) t.put("home", home.save());
         t.putBoolean("guideSeen", guideSeen);
+        t.putInt("starterStep", starterStep);
+        t.putInt("starterKills", starterKills);
         t.putBoolean("mapShared", mapShared);
         t.putString("curse", curse);
         t.put("travelSpots", strings(travelSpots));
@@ -178,6 +184,8 @@ public final class PlayerRecord {
         if (t.contains("return", Tag.TAG_COMPOUND)) r.returnPoint = ReturnPoint.load(t.getCompound("return"));
         if (t.contains("home", Tag.TAG_COMPOUND)) r.home = ReturnPoint.load(t.getCompound("home"));
         r.guideSeen = t.getBoolean("guideSeen");
+        r.starterStep = t.getInt("starterStep");
+        r.starterKills = t.getInt("starterKills");
         r.mapShared = t.getBoolean("mapShared");
         r.curse = t.getString("curse");
         readStrings(t.getList("travelSpots", Tag.TAG_STRING), r.travelSpots);

@@ -59,6 +59,11 @@ public class DialogScreen extends Screen implements LayoutCheck {
         }
     }
 
+    /** "party", "guide" or "kingdom" when this dialog is a tab of the Kingdom menu, else "". */
+    public String menuTab() {
+        return ClientState.str(data, "tab");
+    }
+
     public DialogScreen(JsonObject data) {
         super(Component.literal(ClientState.str(data, "title")));
         this.data = data;
@@ -97,7 +102,7 @@ public class DialogScreen extends Screen implements LayoutCheck {
             int texW = Math.max(1, ClientState.integer(p, "w"));
             int texH = Math.max(1, ClientState.integer(p, "h"));
             if (id != null && Minecraft.getInstance().getResourceManager().getResource(id).isPresent()) {
-                int maxH = Math.max(40, Math.min(150, (height - 12 - HEADER - FOOTER) / 2));
+                int maxH = Math.max(40, Math.min(150, (height - KingdomMenu.inset(this) - 12 - HEADER - FOOTER) / 2));
                 double scale = Math.min((panelW - 20) / (double) texW, maxH / (double) texH);
                 picture = id;
                 picW = Math.max(1, (int) Math.round(texW * scale));
@@ -147,9 +152,10 @@ public class DialogScreen extends Screen implements LayoutCheck {
             offset += ROW_H + ROW_GAP;
         }
         contentH = offset;
-        panelH = Math.min(HEADER + contentH + FOOTER + 4, height - 12);
+        int inset = KingdomMenu.inset(this);
+        panelH = Math.min(HEADER + contentH + FOOTER + 4, height - inset - 12);
         left = (width - panelW) / 2;
-        top = Math.max(6, (height - panelH) / 2);
+        top = inset + Math.max(6, (height - inset - panelH) / 2);
         for (Row r : rows) {
             if (r.section() != null) continue;
             RowWidget w = addRenderableWidget(new RowWidget(r));
