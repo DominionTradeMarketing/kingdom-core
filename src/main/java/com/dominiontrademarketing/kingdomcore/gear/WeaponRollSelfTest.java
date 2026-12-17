@@ -29,7 +29,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.SmithingRecipeInput;
 import net.neoforged.neoforge.common.util.FakePlayer;
 
-/** Boot check for weapon rolls and unbreakable weapons (called from {@link GearSelfTest}). Not a play test. */
+/** Boot check for weapon rolls and unbreakable gear (called from {@link GearSelfTest}). Not a play test. */
 final class WeaponRollSelfTest {
     private WeaponRollSelfTest() {}
 
@@ -41,7 +41,7 @@ final class WeaponRollSelfTest {
         hits(bad, server, player);
     }
 
-    /** Every weapon ignores wear; armor and tools still wear. */
+    /** Every weapon ignores wear. */
     private static void unbreakable(List<String> bad, FakePlayer player) {
         List<Item> weapons = new java.util.ArrayList<>(List.of(Items.WOODEN_SWORD, Items.DIAMOND_SWORD, Items.NETHERITE_AXE, Items.BOW,
                 Items.CROSSBOW, Items.TRIDENT, Items.MACE));
@@ -58,23 +58,30 @@ final class WeaponRollSelfTest {
             if (stack.isDamageableItem() || stack.getDamageValue() != 0 || player.getMainHandItem().isEmpty()) bad.add(name + " still wears out");
         }
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-        if (!new ItemStack(Items.DIAMOND_PICKAXE).isDamageableItem()) bad.add("pickaxes stopped wearing out");
-        for (Item i : Gear.items()) {
-            if (i instanceof ArmorItem && !new ItemStack(i).isDamageableItem()) bad.add(BuiltInRegistries.ITEM.getKey(i) + " armor stopped wearing out");
+        // tools, armor and the rest don't wear out either
+        List<Item> others = new java.util.ArrayList<>(List.of(Items.DIAMOND_PICKAXE, Items.IRON_SHOVEL, Items.SHEARS, Items.FISHING_ROD,
+                Items.FLINT_AND_STEEL, Items.SHIELD, Items.ELYTRA, Items.NETHERITE_CHESTPLATE, Items.LEATHER_BOOTS));
+        for (Item i : Gear.items()) if (i instanceof ArmorItem) others.add(i);
+        for (Item i : BuiltInRegistries.ITEM) {
+            if (i.components().has(net.minecraft.core.component.DataComponents.MAX_DAMAGE) && !new ItemStack(i).has(net.minecraft.core.component.DataComponents.UNBREAKABLE)) {
+                bad.add(BuiltInRegistries.ITEM.getKey(i) + " can still break");
+            }
+        }
+        for (Item i : others) {
+            ItemStack stack = new ItemStack(i);
+            if (stack.isDamageableItem()) bad.add(BuiltInRegistries.ITEM.getKey(i) + " still wears out");
         }
     }
 
-    /** Unbreaking and Mending are wasted on weapons, so the enchanting table must not offer them. */
+    /** Unbreaking and Mending are wasted when nothing breaks, so the enchanting table and anvil must not offer them. */
     @SuppressWarnings("deprecation")
     private static void enchantTag(List<String> bad) {
-        for (Item i : List.of(Items.DIAMOND_SWORD, Items.IRON_AXE, Items.BOW, Items.TRIDENT)) {
+        for (Item i : BuiltInRegistries.ITEM) {
+            // other mods' tag files may load after ours and add their own items back; those are harmless
+            String ns = BuiltInRegistries.ITEM.getKey(i).getNamespace();
+            if (!ns.equals("minecraft") && !ns.equals("kingdom_core")) continue;
             if (i.builtInRegistryHolder().is(ItemTags.DURABILITY_ENCHANTABLE)) bad.add(BuiltInRegistries.ITEM.getKey(i) + " can still get Unbreaking");
         }
-        for (Item i : Gear.items()) {
-            if (!(i instanceof ArmorItem) && i.builtInRegistryHolder().is(ItemTags.DURABILITY_ENCHANTABLE)) bad.add(BuiltInRegistries.ITEM.getKey(i) + " can still get Unbreaking");
-        }
-        if (!Items.DIAMOND_PICKAXE.builtInRegistryHolder().is(ItemTags.DURABILITY_ENCHANTABLE)
-                || !Items.DIAMOND_CHESTPLATE.builtInRegistryHolder().is(ItemTags.DURABILITY_ENCHANTABLE)) bad.add("tools or armor lost Unbreaking");
     }
 
     /** Rolls change the weapon's numbers and name, and lots of weapons all come out different. */

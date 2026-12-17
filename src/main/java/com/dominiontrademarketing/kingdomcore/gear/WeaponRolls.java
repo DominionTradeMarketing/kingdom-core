@@ -66,7 +66,7 @@ import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 /**
- * Weapons never wear out, and every weapon is one of a kind (loot-shooter style): the first time a player carries it,
+ * Nothing wears out (weapons, tools, armor), and every weapon is one of a kind (loot-shooter style): the first time a player carries it,
  * it rolls a rarity, a damage bonus, perks and maybe an element, and gets a name to match ("Searing Levy Longsword").
  * Numbers are in kingdom_settings/weapon_rolls.json (Draft). Rolls are stored in the item's custom data, so they
  * survive trading, dropping, dying and gear upgrades.
@@ -85,7 +85,7 @@ public final class WeaponRolls {
     private WeaponRolls() {}
 
     static void register(IEventBus modBus, IEventBus bus) {
-        modBus.addListener(WeaponRolls::onDefaultComponents);
+        modBus.addListener(EventPriority.LOWEST, WeaponRolls::onDefaultComponents);
         bus.addListener(WeaponRolls::onAttributes);
         bus.addListener(WeaponRolls::onPlayerTick);
         bus.addListener(EventPriority.HIGH, WeaponRolls::onDrops);
@@ -111,9 +111,13 @@ public final class WeaponRolls {
         return !(item instanceof ProjectileWeaponItem) && !(item instanceof GearWeapons.Staff);
     }
 
-    /** No durability: every weapon is unbreakable from the start, so old weapons in chests are too. */
+    /**
+     * No durability on anything: every weapon, tool, piece of armor, shield and elytra is unbreakable from the start,
+     * so old gear in chests is too. Lowest priority, so items other mods make breakable are caught as well.
+     */
     private static void onDefaultComponents(ModifyDefaultComponentsEvent event) {
-        event.modifyMatching(WeaponRolls::isWeapon, patch -> patch.set(DataComponents.UNBREAKABLE, new Unbreakable(true)));
+        event.modifyMatching(item -> item.components().has(DataComponents.MAX_DAMAGE),
+                patch -> patch.set(DataComponents.UNBREAKABLE, new Unbreakable(true)));
     }
 
     // ------------------------------------------------------------ reading and writing rolls
