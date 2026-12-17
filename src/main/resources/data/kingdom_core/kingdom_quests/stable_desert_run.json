@@ -1,14 +1,14 @@
 {
-  "name": "Stable Request: The Desert Run",
+  "name": "Stable: Desert Run",
   "giver": "quest_board",
-  "description": "Dune scorpions keep ambushing the desert caravans. Clear the trail and the caravan master will trade you a dune strider.",
+  "description": "Clear the scorpions from the strider trail.",
   "objectives": [
     {
       "type": "kill",
       "target": "kingdom_core:dune_scorpion",
       "count": 5,
       "text": "Dune Scorpions slain",
-      "hint": "Dune Scorpions hide in deserts"
+      "hint": "Hide in deserts"
     }
   ],
   "rewards": {

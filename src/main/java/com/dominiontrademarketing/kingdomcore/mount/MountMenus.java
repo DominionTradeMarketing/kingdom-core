@@ -93,7 +93,7 @@ public final class MountMenus {
         ClientSync.openDialog(player, d);
     }
 
-    /** The name of the quest the player must finish before buying {@code def} (without "Stable Request: "), or null. */
+    /** The name of the quest the player must finish before buying {@code def} (without a "Stable: " prefix), or null. */
     @javax.annotation.Nullable
     static String questNeeded(ServerPlayer player, MountDefinition def) {
         if (def.requiresQuest().isEmpty()) return null;

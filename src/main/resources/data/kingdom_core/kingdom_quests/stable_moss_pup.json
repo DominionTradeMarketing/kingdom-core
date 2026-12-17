@@ -1,14 +1,14 @@
 {
-  "name": "Stable Request: The Orphaned Pup",
+  "name": "Stable: Orphaned Pup",
   "giver": "quest_board",
-  "description": "A moss wolf pup was found alone by the river. Thin out the pack that keeps circling the Stable's paddock, and the Stablemaster will raise it for you.",
+  "description": "Thin the moss wolf pack and the Stable raises their pup.",
   "objectives": [
     {
       "type": "kill",
       "target": "kingdom_core:moss_wolf",
       "count": 5,
       "text": "Moss Wolves slain",
-      "hint": "Moss Wolves hunt in packs in forests"
+      "hint": "Packs roam forests"
     }
   ],
   "rewards": {
