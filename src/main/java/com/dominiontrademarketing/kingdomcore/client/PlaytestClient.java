@@ -517,7 +517,11 @@ public final class PlaytestClient {
         run(s, () -> {
             var inv = Minecraft.getInstance().player.getInventory();
             for (int i = 0; i < 9; i++) {
-                if (inv.getItem(i).getHoverName().getString().toLowerCase(Locale.ROOT).contains("keep")) {
+                // the blueprint item itself: "keep" alone also matches the Bastion's Gatekeeper Hammer
+                var stack = inv.getItem(i);
+                boolean blueprint = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath().equals("blueprint")
+                        || stack.is(net.minecraft.world.item.Items.PAPER);
+                if (blueprint && stack.getHoverName().getString().toLowerCase(Locale.ROOT).contains("keep")) {
                     inv.selected = i;
                     return;
                 }
