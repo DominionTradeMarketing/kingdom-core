@@ -175,6 +175,22 @@ public final class MountSelfTest {
 
             progress(level, hero, starter, s, r, bad);
 
+            // a tight spot (something right over the player's head): the mount appears on open ground next to them
+            BlockPos head = BlockPos.containing(hero.getX(), hero.getY() + 1, hero.getZ());
+            var was = level.getBlockState(head);
+            level.setBlockAndUpdate(head, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            try {
+                s.readyAt = 0;
+                Mounts.sendHome(hero, false);
+                String tight = Mounts.whistle(hero).getString();
+                MountEntity t = Mounts.outFor(hero);
+                if (t == null) bad.add("no mount under a low ceiling: " + tight);
+                else if (t.getBoundingBox().intersects(new net.minecraft.world.phys.AABB(head))) bad.add("mount placed inside a block");
+                Mounts.sendHome(hero, false);
+            } finally {
+                level.setBlockAndUpdate(head, was);
+            }
+
             // away from the Stablemaster: the journal opens, but nothing can be bought
             hero.moveTo(center.getX() - 10.5, center.getY(), center.getZ() + 0.5, 0, 0);
             MountMenus.open(hero);

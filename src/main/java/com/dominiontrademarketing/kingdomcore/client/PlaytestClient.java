@@ -1030,12 +1030,13 @@ public final class PlaytestClient {
             close(s);
             waitFor(s, "riding the " + m, () -> Minecraft.getInstance().player.getVehicle() instanceof com.dominiontrademarketing.kingdomcore.mount.MountEntity me
                     && me.getType().toShortString().equals("mount_" + m), 100);
-            // step off, walk a few blocks away and look back at it with the HUD hidden, so the model itself is on the picture
+            // step off and look at it with the HUD hidden, so the model itself is on the picture
             run(s, () -> Minecraft.getInstance().options.keyShift.setDown(true));
             waitTicks(s, 6);
             run(s, () -> Minecraft.getInstance().options.keyShift.setDown(false));
             waitFor(s, "off the " + m, () -> !Minecraft.getInstance().player.isPassenger(), 40);
-            cmd(s, "tp @s ~3 ~0.5 ~3");
+            // put the mount a few blocks ahead along the street (where the bot rode, so it's clear) and face it
+            cmd(s, "execute as @s at @s run tp @e[type=kingdom_core:mount_" + m + ",limit=1,sort=nearest] ^ ^ ^4");
             waitTicks(s, 10);
             cmd(s, "tp @s ~ ~ ~ facing entity @e[type=kingdom_core:mount_" + m + ",limit=1,sort=nearest] feet");
             waitTicks(s, 10);

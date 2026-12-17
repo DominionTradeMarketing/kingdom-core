@@ -17,6 +17,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -162,6 +163,13 @@ public final class Mounts {
             sendHome(player, true);
             return Chat.info("Your mount trots home.");
         }
+        // it's standing close by: hop straight back on instead of calling a new one
+        if (out != null && cantWhistle(player) == null && out.level() == player.level() && out.distanceTo(player) <= 16
+                && player.startRiding(out, true)) {
+            out.lastRidden = player.serverLevel().getGameTime();
+            player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.NOTE_BLOCK_FLUTE.value(), SoundSource.PLAYERS, 0.9f, 1.6f);
+            return Component.literal("Back in the saddle.").withStyle(ChatFormatting.AQUA);
+        }
         return summon(player);
     }
 
@@ -186,11 +194,8 @@ public final class Mounts {
         ServerLevel level = player.serverLevel();
         MountEntity mount = entityTypeFor(def).create(level);
         if (mount == null) return Chat.error("Couldn't call your mount.");
-        mount.moveTo(player.getX(), player.getY(), player.getZ(), player.getYRot(), 0);
-        mount.setYHeadRot(player.getYRot());
-        mount.setYBodyRot(player.getYRot());
-        if (!level.noCollision(mount, mount.getBoundingBox())) {
-            return Chat.error("There's no room for your " + def.name() + " here. Find a spot with more space overhead.");
+        if (!placeNear(level, mount, player)) {
+            return Chat.error("There's no room for your " + def.name() + " here. Step out into the open and whistle again.");
         }
         mount.setup(def, s.coat(def), player);
         MountProgress.apply(mount, def, s);
@@ -218,6 +223,36 @@ public final class Mounts {
         if (player.isPassenger() && !(player.getVehicle() instanceof MountEntity m && m.isOwner(player))) return "Get off what you're riding first.";
         if (player.isSleeping()) return "You can't whistle in bed.";
         return null;
+    }
+
+    /**
+     * Puts the mount where the player stands, or if that's too tight (a doorway, under a lamp, next to a tree), on the
+     * nearest open spot within 3 blocks that has ground under it. The whistle then lifts the player onto it.
+     */
+    static boolean placeNear(ServerLevel level, MountEntity mount, ServerPlayer player) {
+        float yaw = player.getYRot();
+        if (fits(level, mount, player.getX(), player.getY(), player.getZ(), yaw, false)) return true;
+        int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}};
+        for (int r = 1; r <= 3; r++) {
+            for (int dy : new int[] {0, 1, -1}) {
+                for (int[] d : dirs) {
+                    double x = Math.floor(player.getX()) + 0.5 + d[0] * r, z = Math.floor(player.getZ()) + 0.5 + d[1] * r;
+                    if (fits(level, mount, x, Math.floor(player.getY()) + dy, z, yaw, true)) return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean fits(ServerLevel level, MountEntity mount, double x, double y, double z, float yaw, boolean needGround) {
+        mount.moveTo(x, y, z, yaw, 0);
+        mount.setYHeadRot(yaw);
+        mount.setYBodyRot(yaw);
+        if (!level.noCollision(mount, mount.getBoundingBox())) return false;
+        if (!needGround) return true; // where the player stands: water is fine, mounts swim
+        if (level.containsAnyLiquid(mount.getBoundingBox())) return false;
+        BlockPos below = BlockPos.containing(x, y - 0.5, z);
+        return !level.getBlockState(below).getCollisionShape(level, below).isEmpty();
     }
 
     /** Removes the player's mount (puts it "home"). */
