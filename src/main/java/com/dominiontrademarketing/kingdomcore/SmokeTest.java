@@ -601,10 +601,81 @@ public final class SmokeTest {
             int inSafe = 0;
             for (int i = 0; i < 20; i++) inSafe += com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.trySpawn(level, inTown, random);
             if (inSafe > 0) problems.add(inSafe + " spawned in the safe ring");
+            firstRing(level, town, random, problems, seen);
         } finally {
             level.setDayTime(time);
         }
         return (problems.isEmpty() ? "OK" : "FAIL " + problems) + " " + seen + " difficulty=" + level.getDifficulty().getKey();
+    }
+
+    /**
+     * The first ring just outside town (play test 2026-12-17: "only bandits", spiders needed for the first quests):
+     * by day spiders spawn and the mix has at least two kinds, spiders spawn at night too, and wildlife is topped up.
+     */
+    private static void firstRing(net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos town,
+            net.minecraft.util.RandomSource random, List<String> problems, StringBuilder seen) {
+        net.minecraft.core.BlockPos ring = null;
+        for (int i = 0; i < 16; i++) {
+            double a = i * Math.PI / 8;
+            int px = town.getX() + (int) (Math.cos(a) * 280), pz = town.getZ() + (int) (Math.sin(a) * 280);
+            level.getChunk(px >> 4, pz >> 4);
+            net.minecraft.core.BlockPos p = new net.minecraft.core.BlockPos(px,
+                    level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, px, pz), pz);
+            if (!level.getFluidState(p.below()).isEmpty()) continue;
+            boolean grass = level.getBlockState(p.below()).is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK);
+            if (ring == null || grass) ring = p;
+            if (grass) break;
+        }
+        if (ring == null) {
+            problems.add("no dry land 280 blocks from town");
+            return;
+        }
+        for (int cx = (ring.getX() >> 4) - 4; cx <= (ring.getX() >> 4) + 4; cx++) {
+            for (int cz = (ring.getZ() >> 4) - 4; cz <= (ring.getZ() >> 4) + 4; cz++) level.getChunk(cx, cz);
+        }
+        seen.append(" ring1=").append(level.getBiome(ring).unwrapKey().map(k -> k.location().getPath()).orElse("?"));
+        java.util.Set<String> day = new java.util.TreeSet<>(), night = new java.util.TreeSet<>();
+        level.setDayTime(24_000L * 11 + 6_000);
+        for (int i = 0; i < 120 && (day.size() < 3 || !day.contains("spider")); i++) {
+            if (com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.trySpawn(level, ring, random) > 0) day.addAll(hostiles(level, ring, true));
+        }
+        level.setDayTime(24_000L * 11 + 18_000);
+        for (int i = 0; i < 120 && !night.contains("spider"); i++) {
+            if (com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.trySpawn(level, ring, random) > 0) night.addAll(hostiles(level, ring, true));
+        }
+        seen.append(" ring1day=").append(day).append(" ring1night=").append(night);
+        if (!day.contains("spider")) problems.add("no spiders by day just outside town");
+        if (!night.contains("spider")) problems.add("no spiders at night just outside town");
+        if (day.size() < 2) problems.add("only " + day + " by day just outside town");
+        // Wildlife top-up, by day on grass.
+        level.setDayTime(24_000L * 11 + 6_000);
+        level.getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class, new net.minecraft.world.phys.AABB(ring).inflate(80))
+                .forEach(net.minecraft.world.entity.Entity::discard);
+        boolean hasAnimals = !level.getBiome(ring).value().getMobSettings().getMobs(net.minecraft.world.entity.MobCategory.CREATURE).isEmpty();
+        int animals = 0;
+        for (int i = 0; i < 40 && animals == 0; i++) animals += com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.tryWildlife(level, ring, random);
+        java.util.Set<String> kinds = new java.util.TreeSet<>();
+        level.getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class, new net.minecraft.world.phys.AABB(ring).inflate(80))
+                .forEach(a -> kinds.add(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(a.getType()).getPath()));
+        seen.append(" wildlife=").append(kinds);
+        if (hasAnimals && level.getBlockState(ring.below()).is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK) && animals == 0) {
+            problems.add("no wildlife topped up just outside town");
+        }
+        // Inside town nothing tops up.
+        net.minecraft.core.BlockPos inTown = new net.minecraft.core.BlockPos(town.getX(), level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, town.getX(), town.getZ()), town.getZ());
+        int townAnimals = 0;
+        for (int i = 0; i < 10; i++) townAnimals += com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.tryWildlife(level, inTown, random);
+        if (townAnimals > 0) problems.add(townAnimals + " wild animals topped up in town");
+    }
+
+    /** Names of our enemies and spiders near a spot; removes them when {@code clear}. */
+    private static List<String> hostiles(net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos at, boolean clear) {
+        var mobs = level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(at).inflate(64),
+                m -> m.getType() == net.minecraft.world.entity.EntityType.SPIDER
+                        || net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(m.getType()).getNamespace().equals(KingdomCore.MODID));
+        List<String> out = mobs.stream().map(m -> net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(m.getType()).getPath()).distinct().toList();
+        if (clear) mobs.forEach(net.minecraft.world.entity.Entity::discard);
+        return out;
     }
 
     private static String names(net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos at) {

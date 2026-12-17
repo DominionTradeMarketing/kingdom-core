@@ -30,6 +30,15 @@ import net.minecraft.world.level.levelgen.Heightmap;
  * Every 10 seconds, for each player out in the wilds (tier 1 ring or further, overworld, survival), this may spawn
  * one group of Kingdom Core enemies 20 to 40 blocks away. It picks from the same biome spawn lists (the biome
  * modifier files) and checks the same placement rules (light, caves, distance ring), so the rules stay in one place.
+ * <p>Two extras (play test 2026-12-17: "only bandits right outside town", spiders needed for the first quests):
+ * <ul>
+ * <li>Vanilla spiders join the pick wherever the biome lists them, day and night. Vanilla only spawns them in the
+ * dark; by day a spider is neutral (it fights back only when hit), so daytime ones are easy prey for new players.</li>
+ * <li>The pick only counts enemies that can actually spawn at the chosen spot (ring, light, caves), so the first
+ * ring by day mixes bandits, thornlings and spiders instead of always rolling a bandit.</li>
+ * <li>Wildlife: the biome's own animals (rabbits, sheep, foxes...) are topped up near players out in the wilds,
+ * because vanilla only places most animals once, when the land is first made, and hunted land stays empty.</li>
+ * </ul>
  * Draft numbers, tuned in play testing.
  */
 public final class WildsSpawner {
@@ -41,6 +50,13 @@ public final class WildsSpawner {
     private static final int CAP_RADIUS = 48;
     private static final int MIN_DIST = 20, MAX_DIST = 40;
     private static final int TRIES = 16;
+    /** Spiders: weight in the pick (bandits are 20) and group size. */
+    public static final int SPIDER_WEIGHT = 20;
+    private static final int SPIDER_MIN = 1, SPIDER_MAX = 2;
+    /** Wildlife: chance per player per check, and no top-up while this many animals are near. */
+    public static final double ANIMAL_CHANCE = 0.3;
+    public static final int ANIMAL_CAP = 8;
+    private static final int ANIMAL_RADIUS = 64;
 
     private WildsSpawner() {}
 
@@ -50,15 +66,15 @@ public final class WildsSpawner {
         if (level.getDifficulty() == Difficulty.PEACEFUL || !level.getGameRules().getBoolean(GameRules.RULE_DOMOBSPAWNING)) return;
         for (ServerPlayer player : level.players()) {
             if (player.isSpectator() || player.isCreative() || !player.isAlive()) continue;
-            if (level.getRandom().nextDouble() >= CHANCE) continue;
-            trySpawn(level, player.blockPosition(), level.getRandom());
+            if (level.getRandom().nextDouble() < CHANCE) trySpawn(level, player.blockPosition(), level.getRandom());
+            if (level.getRandom().nextDouble() < ANIMAL_CHANCE) tryWildlife(level, player.blockPosition(), level.getRandom());
         }
     }
 
     /** Our enemies near a spot (any tier). */
     public static int nearby(ServerLevel level, BlockPos at) {
         return level.getEntitiesOfClass(Mob.class, new net.minecraft.world.phys.AABB(at).inflate(CAP_RADIUS),
-                m -> m instanceof Enemy && ours(m.getType())).size();
+                m -> m instanceof Enemy && (ours(m.getType()) || m.getType() == EntityType.SPIDER)).size();
     }
 
     static boolean ours(EntityType<?> type) {
@@ -72,6 +88,35 @@ public final class WildsSpawner {
             if (ours(d.type)) out.add(d);
         }
         return out;
+    }
+
+    /**
+     * Everything that may spawn at this exact spot right now, with its weight: our enemies whose spawn rules pass
+     * (ring, light, caves) plus spiders in any light where the biome has them.
+     */
+    public static List<MobSpawnSettings.SpawnerData> eligible(ServerLevel level, BlockPos spot, RandomSource random) {
+        List<MobSpawnSettings.SpawnerData> out = new ArrayList<>();
+        for (MobSpawnSettings.SpawnerData d : level.getBiome(spot).value().getMobSettings().getMobs(MobCategory.MONSTER).unwrap()) {
+            if (d.type == EntityType.SPIDER) {
+                if (spiderCanSpawn(level, spot, random)) out.add(new MobSpawnSettings.SpawnerData(EntityType.SPIDER, SPIDER_WEIGHT, SPIDER_MIN, SPIDER_MAX));
+            } else if (ours(d.type) && fits(d.type, level, spot, random)) {
+                out.add(d);
+            }
+        }
+        return out;
+    }
+
+    private static boolean fits(EntityType<?> type, ServerLevel level, BlockPos p, RandomSource random) {
+        return SpawnPlacements.isSpawnPositionOk(type, level, p)
+                && SpawnPlacements.checkSpawnRules(type, level, MobSpawnType.NATURAL, p, random);
+    }
+
+    /** Spiders: vanilla's rules minus the darkness, plus our first ring (never in or next to town). */
+    static boolean spiderCanSpawn(ServerLevel level, BlockPos p, RandomSource random) {
+        return level.getDifficulty() != Difficulty.PEACEFUL
+                && SpawnPlacements.isSpawnPositionOk(EntityType.SPIDER, level, p)
+                && Mob.checkMobSpawnRules(EntityType.SPIDER, level, MobSpawnType.NATURAL, p, random)
+                && EnemySpawns.ringAllows(level, MobSpawnType.NATURAL, p, 1);
     }
 
     /**
@@ -93,7 +138,7 @@ public final class WildsSpawner {
             if (spot == null) continue;
             if (Land.ownerAt(level.getServer(), level.dimension(), spot) != null) continue;
             if (level.getNearestPlayer(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 16, false) != null) continue;
-            List<MobSpawnSettings.SpawnerData> list = candidates(level, spot);
+            List<MobSpawnSettings.SpawnerData> list = eligible(level, spot, random);
             if (list.isEmpty()) continue;
             MobSpawnSettings.SpawnerData pick = pick(list, random);
             if (pick == null) continue;
@@ -122,8 +167,7 @@ public final class WildsSpawner {
         int spawned = 0;
         for (int i = 0; i < count; i++) {
             BlockPos p = i == 0 ? spot : spot.offset(random.nextInt(5) - 2, 0, random.nextInt(5) - 2);
-            if (!SpawnPlacements.isSpawnPositionOk(type, level, p)) continue;
-            if (!SpawnPlacements.checkSpawnRules(type, level, MobSpawnType.NATURAL, p, random)) continue;
+            if (type == EntityType.SPIDER ? !spiderCanSpawn(level, p, random) : !fits(type, level, p, random)) continue;
             if (!level.noCollision(type.getSpawnAABB(p.getX() + 0.5, p.getY(), p.getZ() + 0.5))) continue;
             Mob mob = type.create(level);
             if (mob == null) continue;
@@ -133,10 +177,50 @@ public final class WildsSpawner {
                 continue;
             }
             net.neoforged.neoforge.event.EventHooks.finalizeMobSpawn(mob, level, level.getCurrentDifficultyAt(p), MobSpawnType.NATURAL, null);
+            if (mob.isSpawnCancelled()) { // the town keeps its walls clear
+                mob.discard();
+                continue;
+            }
             level.addFreshEntityWithPassengers(mob);
             spawned++;
         }
         return spawned;
+    }
+
+    /** Animals (any mod) within the wildlife radius. */
+    public static int animalsNear(ServerLevel level, BlockPos at) {
+        return level.getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class,
+                new net.minecraft.world.phys.AABB(at).inflate(ANIMAL_RADIUS), a -> a.isAlive()).size();
+    }
+
+    /**
+     * Tops up the biome's own animals 24 to 48 blocks from a player out in the wilds (first ring or further), using
+     * the biome's creature list and vanilla's animal rules (grass, daylight). Returns how many spawned.
+     */
+    public static int tryWildlife(ServerLevel level, BlockPos center, RandomSource random) {
+        if (level.dimension() != Level.OVERWORLD) return 0;
+        if (EnemySpawns.tierAt(level.getServer(), center) < 1) return 0;
+        if (animalsNear(level, center) >= ANIMAL_CAP) return 0;
+        for (int i = 0; i < TRIES; i++) {
+            double a = random.nextDouble() * Math.PI * 2;
+            int dist = 24 + random.nextInt(25);
+            int x = center.getX() + (int) Math.round(Math.cos(a) * dist);
+            int z = center.getZ() + (int) Math.round(Math.sin(a) * dist);
+            if (!level.hasChunk(x >> 4, z >> 4)) continue;
+            BlockPos spot = surfaceSpot(level, x, z);
+            if (spot == null) continue;
+            if (Land.ownerAt(level.getServer(), level.dimension(), spot) != null) continue;
+            if (level.getNearestPlayer(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 16, false) != null) continue;
+            List<MobSpawnSettings.SpawnerData> list = new ArrayList<>();
+            for (MobSpawnSettings.SpawnerData d : level.getBiome(spot).value().getMobSettings().getMobs(MobCategory.CREATURE).unwrap()) {
+                if (fits(d.type, level, spot, random)) list.add(d);
+            }
+            MobSpawnSettings.SpawnerData pick = pick(list, random);
+            if (pick == null) continue;
+            int n = spawnGroup(level, pick, spot, random);
+            if (n > 0) return n;
+        }
+        return 0;
     }
 
     private static BlockPos surfaceSpot(ServerLevel level, int x, int z) {
