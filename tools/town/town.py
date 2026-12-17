@@ -1015,8 +1015,7 @@ def guard_tower(cx, cz, name=None, h=18, s=4):
     fill(x0, y0 - 1, z0, x1, y0 - 1, z1, "spruce_planks")
     stone_box(x0, y0, z0, x1, y0 + h - 1, z1)
     for y in range(y0 + 5, y0 + h, 5):
-        fill(x0 + 1, y, z0 + 1, x1 - 1, y, z1 - 1, "spruce_planks")
-        put(cx, y, cz, "air")
+        fill(x0 + 1, y, z0 + 1, x1 - 1, y, z1 - 1, "spruce_planks")   # the ladder by the wall goes through
         for i in range(4):
             put(cx, y - 1 - i, cz, "ladder[facing=north]") if False else None
     for y in range(y0, y0 + h):
@@ -1184,20 +1183,24 @@ def fountain(cx, cz):
             else:
                 put(cx + dx, y, cz + dz, "stone_bricks")
                 put(cx + dx, y + 1, cz + dz, "stone_brick_slab[type=bottom]" if d <= 42 else "air")
-    # column
+    # slim tiered centre (play test 2026-12-17: the old 3x3 column read as a dark stone box): a carved
+    # plinth in the pool, a slender shaft, an upper bowl brimming with water and a lantern finial
+    fill(cx - 1, y, cz - 1, cx + 1, y, cz + 1, "stone_bricks")
+    put(cx, y + 1, cz, "chiseled_stone_bricks")
+    for f, (dx, dz) in DXZ.items():
+        put(cx + dx, y + 1, cz + dz, f"stone_brick_stairs[facing={OPP[f]},half=bottom]")
     for dx in range(-1, 2):
         for dz in range(-1, 2):
-            for yy in range(y, y + 3):
-                put(cx + dx, yy, cz + dz, "chiseled_stone_bricks" if (dx, dz) == (0, 0) else "stone_bricks")
-    # upper bowl: a 5x5 stone ring holding water around a carved centre post with a lantern on top
-    for dx in range(-2, 3):
-        for dz in range(-2, 3):
-            edge = abs(dx) == 2 or abs(dz) == 2
-            put(cx + dx, y + 2, cz + dz, "stone_bricks")
-            put(cx + dx, y + 3, cz + dz, "polished_andesite" if edge else "water")
-    put(cx, y + 3, cz, "chiseled_stone_bricks")
-    put(cx, y + 4, cz, "stone_brick_wall")
-    put(cx, y + 5, cz, "lantern[hanging=false]")
+            if (dx, dz) == (0, 0):
+                put(cx, y + 3, cz, "water")
+            elif dx == 0 or dz == 0:
+                f = {(1, 0): "east", (-1, 0): "west", (0, 1): "south", (0, -1): "north"}[(dx, dz)]
+                put(cx + dx, y + 3, cz + dz, f"stone_brick_stairs[facing={OPP[f]},half=top]")
+            else:
+                put(cx + dx, y + 3, cz + dz, "stone_brick_slab[type=top]")
+    put(cx, y + 2, cz, "chiseled_stone_bricks")
+    for dx, dz in ((3, 1), (-2, 3), (-3, -2), (1, -4)):
+        put(cx + dx, y + 1, cz + dz, "lily_pad")
     mark(cx - 7, cz - 7, cx + 7, cz + 7)
 
 
@@ -1247,35 +1250,107 @@ def market_stall(cx, cz, facing, c1, c2, goods):
 
 
 def quest_board(cx, z, y):
-    """Notice board the Bounty Master stands at: two log posts, a plank board with notices (signs the
-    mod writes), a little roof and two lanterns. Faces north, toward the fountain."""
-    for x in range(cx - 3, cx + 4):
+    """Bounty board (play test 2026-12-17: the Bounty Master stood in front of it and the dark notices were hard
+    to read). Built like the notice boards of RPG towns: a timber frame on a stone step under its own shingled
+    gable, pale paper notices pinned at different heights, a header sign, lanterns under the eaves and a few
+    crates. The Bounty Master stands beside it, never in front. Faces north."""
+    for x in range(cx - 4, cx + 5):
         put(x, GROUND, z, "stone_bricks")
         put(x, GROUND, z - 1, "polished_andesite")
     for x in (cx - 3, cx + 3):
         for yy in range(y, y + 4):
             put(x, yy, z, "dark_oak_log[axis=y]")
     for x in range(cx - 2, cx + 3):
-        put(x, y, z, "spruce_planks")
-        put(x, y + 1, z, "spruce_planks")
-        put(x, y + 2, z, "spruce_planks")
-        put(x, y + 3, z, "dark_oak_planks")
+        put(x, y, z, "dark_oak_planks")
+        for yy in (y + 1, y + 2):
+            put(x, yy, z, "spruce_planks")
+        put(x, y + 3, z, "dark_oak_log[axis=x]")
+    # shingled gable over the board
     for x in range(cx - 4, cx + 5):
         put(x, y + 4, z - 1, "spruce_stairs[facing=south,half=bottom,shape=straight]")
-        put(x, y + 4, z, "spruce_slab[type=bottom]")
+        put(x, y + 4, z, "spruce_planks")
         put(x, y + 4, z + 1, "spruce_stairs[facing=north,half=bottom,shape=straight]")
+        put(x, y + 5, z, "spruce_slab[type=bottom]")
     for x in (cx - 3, cx + 3):
         put(x, y + 3, z - 1, "lantern[hanging=true]")
-    notes = [["BOUNTIES", "", "Ask the", "Bounty Master"], ["WANTED", "Wolves", "Spiders", "Zombies"],
-             ["REWARD", "Coins for", "every", "bounty"], ["NOTICE", "Up to 3", "bounties", "at once"],
-             ["TOWN MAP", "Lost? Press P", "to see every", "building"], ["NAGA", "seen in the", "swamps", "Beware!"]]
-    i = 0
-    for yy in (y + 2, y + 1):
-        for x in (cx - 2, cx, cx + 2):
-            SIGNS.append({"pos": [x, yy, z - 1], "block": "minecraft:spruce_wall_sign", "facing": "north",
-                          "lines": notes[i]})
-            i += 1
-    mark(cx - 4, z - 1, cx + 4, z + 1)
+    # crates beside the board, a rack of spears (fences) on the other side
+    put(cx - 5, y, z, "barrel[facing=up]")
+    put(cx - 5, y + 1, z, "barrel[facing=up]")
+    put(cx - 6, y, z, "barrel[facing=north]")
+    put(cx + 5, y, z + 1, "hay_block")
+    # notices: the header high in the middle, pale paper notes below it at two heights
+    SIGNS.append({"pos": [cx, y + 3, z - 1], "block": "minecraft:dark_oak_wall_sign", "facing": "north",
+                  "lines": ["", "BOUNTY BOARD", "", ""], "color": "yellow", "glow": True})
+    notes = [((cx - 2, y + 2), ["WANTED", "Wolves", "Spiders", "Zombies"]),
+             ((cx - 1, y + 1), ["REWARD", "Coins for", "every", "bounty"]),
+             ((cx, y + 2), ["BOUNTIES", "Talk to the", "Bounty Master", "beside me"]),
+             ((cx + 1, y + 1), ["NOTICE", "Up to 3", "bounties", "at once"]),
+             ((cx + 2, y + 2), ["NAGA", "seen in the", "swamps", "Beware!"])]
+    for (x, yy), lines in notes:
+        SIGNS.append({"pos": [x, yy, z - 1], "block": "minecraft:birch_wall_sign", "facing": "north",
+                      "lines": lines, "color": "black", "glow": False})
+    mark(cx - 6, z - 1, cx + 5, z + 1)
+
+
+def market_hall(x0, z0, x1, z1):
+    """Market house on oak pillars, after the timber market halls of English market towns (Ledbury, Ross,
+    Pembridge): an open ground floor where traders sell in the shade, a half-timbered upper room, a steep
+    gable roof. The Market Trader works under it."""
+    y = GROUND + 1
+    for x in range(x0, x1 + 1):
+        for z in range(z0, z1 + 1):
+            put(x, GROUND, z, "polished_andesite" if (x + z) % 2 else "stone_bricks")
+            for yy in range(y, y + 3):
+                put(x, yy, z, "air")
+    for x in range(x0, x1 + 1, 3):
+        for z in (z0, z1):
+            put(x, GROUND, z, "stone_bricks")
+            for yy in range(y, y + 3):
+                put(x, yy, z, "dark_oak_log[axis=y]")
+    # upper floor sticks out a block over the street on the long sides (jettied), on beams
+    fill(x0, y + 3, z0 - 1, x1, y + 3, z1 + 1, "spruce_planks")
+    for x in range(x0, x1 + 1, 3):
+        put(x, y + 3, z0 - 1, "dark_oak_log[axis=z]")
+        put(x, y + 3, z1 + 1, "dark_oak_log[axis=z]")
+    timber_walls(x0, z0 - 1, x1, z1 + 1, y + 4, 4, plaster="calcite")
+    for x in range(x0 + 2, x1 - 1, 3):
+        for zz in (z0 - 1, z1 + 1):
+            put(x, y + 5, zz, "glass_pane")
+            put(x + 1, y + 5, zz, "glass_pane")
+    gable_roof(x0, z0 - 1, x1, z1 + 1, y + 8, "spruce", "x")
+    # lamps under the upper floor, between the pillars
+    for x in range(x0 + 1, x1, 3):
+        for z in (z0 + 1, z1 - 1):
+            put(x, y + 2, z, "lantern[hanging=true]")
+    # the traders' counters and goods along the back
+    for x in range(x0 + 1, x1):
+        if (x - x0) % 3 == 0:
+            continue
+        put(x, y, z0 + 1, mix(("barrel[facing=up]", 2), ("hay_block", 1), ("pumpkin", 1), ("melon", 1)))
+    for x in (x0 + 4, x0 + 5, x1 - 5, x1 - 4):
+        put(x, y, z0 + 2, "spruce_slab[type=top]")
+    mark(x0 - 1, z0 - 2, x1 + 1, z1 + 2)
+
+
+def plaza_tree(x, z):
+    """A shade tree in a small grass planter with flowers (oak, persistent leaves)."""
+    for dx in range(-1, 2):
+        for dz in range(-1, 2):
+            put(x + dx, GROUND, z + dz, "grass_block")
+            if (dx, dz) != (0, 0):
+                put(x + dx, GROUND + 1, z + dz, mix(("poppy", 1), ("cornflower", 1), ("oxeye_daisy", 1), ("short_grass", 2)))
+    for dx in range(-2, 3):
+        for dz in range(-2, 3):
+            if max(abs(dx), abs(dz)) == 2:
+                put(x + dx, GROUND, z + dz, "stone_bricks")
+    for yy in range(GROUND + 1, GROUND + 6):
+        put(x, yy, z, "oak_log[axis=y]")
+    for dx in range(-2, 3):
+        for dz in range(-2, 3):
+            for yy, r in ((GROUND + 4, 2), (GROUND + 5, 2), (GROUND + 6, 1), (GROUND + 7, 0)):
+                if abs(dx) <= r and abs(dz) <= r and not (abs(dx) == 2 and abs(dz) == 2) and get(x + dx, yy, z + dz) == "minecraft:air":
+                    put(x + dx, yy, z + dz, "oak_leaves[persistent=true]")
+    mark(x - 2, z - 2, x + 2, z + 2)
 
 
 def market():
@@ -1296,23 +1371,27 @@ def market():
                 put(x, GROUND, z, "stone_bricks")
             elif SQUARE_R - 1.5 <= d <= SQUARE_R:
                 put(x, GROUND, z, "stone_bricks")
-    # stalls on the diagonals, opening toward the fountain (the streets come in from the sides)
+    # market house in the north-west corner, the bounty board in the south-east, shade trees, and stalls
+    # lining each quarter of the square facing the fountain and the streets (real market squares are full)
+    market_hall(cx - 22, cz - 19, cx - 10, cz - 13)
+    quest_board(cx + 14, cz + 20, GROUND + 1)
+    NPCS["quest_board"] = [cx + 19, GROUND + 1, cz + 19]
+    for dx, dz in ((17, -23), (24, 17), (-17, 23), (-7, -23)):
+        plaza_tree(cx + dx, cz + dz)
     goods = [("barrel[facing=up]", "composter", "hay_block"), ("melon", "pumpkin", "barrel[facing=up]"),
-             ("cauldron", "brewing_stand", "barrel[facing=up]"), ("loom[facing=north]", "barrel[facing=up]", "hay_block")]
-    spots = [(-14, -14, "south", "red", "white"), (14, -14, "south", "orange", "white"),
-             (-14, 14, "north", "red", "white"), (-19, -6, "east", "brown", "white"),
-             (19, -6, "west", "orange", "white"), (-19, 6, "east", "orange", "white")]
+             ("cauldron", "brewing_stand", "barrel[facing=up]"), ("loom[facing=north]", "barrel[facing=up]", "hay_block"),
+             ("decorated_pot", "flower_pot", "barrel[facing=up]"), ("smoker[facing=north]", "barrel[facing=up]", "hay_block")]
+    spots = [(13, -16, "south", "red", "white"), (22, -9, "west", "orange", "white"), (22, 9, "west", "red", "white"),
+             (-13, 16, "north", "orange", "white"), (-22, 9, "east", "red", "white"), (-22, -9, "east", "orange", "white"),
+             (7, -24, "west", "brown", "white"), (-7, 24, "east", "brown", "white")]
     for i, (dx, dz, f, c1, c2) in enumerate(spots):
         market_stall(cx + dx, cz + dz, f, c1, c2, goods[i % len(goods)])
-    # quest board south-east of the fountain, the Bounty Master in front of it
-    quest_board(cx + 13, cz + 14, GROUND + 1)
-    NPCS["quest_board"] = [cx + 13, GROUND + 1, cz + 12]
     # lamp posts with banners around the square
     for i in range(12):
         a = i / 12 * 2 * math.pi
         x = int(round(cx + math.cos(a) * 27))
         z = int(round(cz + math.sin(a) * 27))
-        if ROAD_MASK[x, z] and (abs(x - cx) < 6 or abs(z - cz) < 6):
+        if ROAD_MASK[x, z] and (abs(x - cx) < 6 or abs(z - cz) < 6) or USED[x - 1:x + 2, z - 1:z + 2].any():
             continue
         y = GROUND + 1
         for k in range(5):
@@ -1331,7 +1410,11 @@ def market():
         z = int(round(cz + math.sin(a) * 8.5))
         put(x, GROUND + 1, z, "stone_brick_wall")
         put(x, GROUND + 2, z, "lantern[hanging=false]")
-    NPCS["market_trader"] = [cx + 8, GROUND + 1, cz]
+    NPCS["market_trader"] = [cx - 16, GROUND + 1, cz - 15]   # under the market house
+    VIEWS["market-square"] = [cx + 12, GROUND + 1, cz + 12, cx - 12, GROUND + 4, cz - 12]
+    VIEWS["market-hall"] = [cx - 16, GROUND + 1, cz - 5, cx - 16, GROUND + 4, cz - 16]
+    VIEWS["bounty-board"] = [cx + 15, GROUND + 1, cz + 13, cx + 14, GROUND + 3, cz + 20]
+    LABEL_AT["market_trader"] = {"pos": [cx - 16, GROUND + 5, cz - 10], "ground": [cx - 16, GROUND + 1, cz - 11]}
     # village bell: the townsfolk gather here during the day
     put(cx, GROUND + 1, cz + 9, "polished_andesite")
     put(cx, GROUND + 2, cz + 9, "bell[attachment=floor,facing=north]")
@@ -1344,6 +1427,7 @@ def market():
 
 WALL_IN = 4          # wall from x/z = 2..4 (3 thick)
 WALL_H = 10
+WALL_DOORS = []  # (x, y, z, dx, dz) of each tower door onto the wall walk
 GATE_X = 150
 
 
@@ -1387,6 +1471,10 @@ def town_wall():
                     continue
                 wall_tower(x, z)
     gatehouse()
+    # play test camera spots: the slope outside the north wall and a tower door from the wall walk
+    walk = y0 + WALL_H + 1
+    VIEWS["north-wall-outside"] = [60, walk, lo + 1, 92, GROUND - 2, lo - 14]
+    VIEWS["wall-tower"] = [96, walk, lo + 1, 77, walk + 2, lo + 1]
     # stairs up to the wall walk next to the gate (inside)
     # a solid flight, two wide, built against the wall with stone under every step, a rail on the open side
     for i in range(WALL_H):
@@ -1420,11 +1508,23 @@ def wall_tower(cx, cz):
                 USED[x, z] = True
     for y in (y0 + 5, y0 + WALL_H):
         fill(x0 + 1, y, z0 + 1, x1 - 1, y, z1 - 1, "spruce_planks")
-    # door onto the wall walk on each side
+    # a door onto the wall walk only where the walk meets the tower, in line with it. Play test 2026-12-17:
+    # doors in the middle of every face opened onto thin air (outside the town, over the streets) and
+    # missed the walk, which reads as a hole in the tower.
+    walk = y0 + WALL_H + 1
     for (dx, dz) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-        x, z = cx + dx * s, cz + dz * s
-        for y in (y0 + WALL_H + 1, y0 + WALL_H + 2):
-            put(x, y, z, "air")
+        hits = []
+        for k in range(-s + 1, s):
+            fx, fz = (cx + dx * s, cz + k) if dx else (cx + k, cz + dz * s)
+            ox, oz = fx + dx, fz + dz
+            if 0 <= ox < SIZE and 0 <= oz < SIZE and get(ox, walk - 1, oz) != "minecraft:air" \
+                    and get(ox, walk, oz) == "minecraft:air" and get(ox, walk + 1, oz) == "minecraft:air":
+                hits.append((fx, fz))
+        if hits:
+            fx, fz = hits[len(hits) // 2]
+            for y in (walk, walk + 1):
+                put(fx, y, fz, "air")
+            WALL_DOORS.append((fx, walk, fz, dx, dz))
     # arrow slits
     for y in (y0 + 3, y0 + 8, y0 + 13):
         for (dx, dz) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
@@ -1520,6 +1620,151 @@ CASTLE_STONE = (("stone_bricks", 12), ("mossy_stone_bricks", 1), ("cracked_stone
 
 def castle_stone():
     return mix(*CASTLE_STONE)
+
+
+def keep_portal(kx0, kz0, kx1, kz1, y0):
+    """Grand entrance on the keep's south face (play test 2026-12-17: a lantern hung in the middle of a small
+    boxed-in double door and the name sign stuck out sideways). After castle gatehouses and great-hall
+    porches: a 3-wide, 4-tall arched opening, a stone porch with pillars and a lintel, the name on a hanging
+    sign under the lintel facing the courtyard, lamp posts and banners beside it, nothing in the way."""
+    cx, z = (kx0 + kx1) // 2, kz1
+    # the opening through the wall, arched at the top corners
+    for x in range(cx - 1, cx + 2):
+        for y in range(y0, y0 + 4):
+            put(x, y, z, "air")
+        put(x, y0 - 1, z, "polished_andesite")
+    put(cx - 1, y0 + 3, z, "stone_brick_stairs[facing=west,half=top,shape=straight]")
+    put(cx + 1, y0 + 3, z, "stone_brick_stairs[facing=east,half=top,shape=straight]")
+    for x in (cx - 2, cx + 2):
+        for y in range(y0, y0 + 4):
+            put(x, y, z, "chiseled_stone_bricks" if y in (y0, y0 + 3) else "stone_bricks")
+    # porch: pillars, a lintel with the arch under it, battlements on top
+    for zz in (z + 1, z + 2):
+        for x in range(cx - 2, cx + 3):
+            put(x, y0 - 1, zz, "polished_andesite")
+            for y in range(y0, y0 + 5):
+                put(x, y, zz, "air")
+        for x in (cx - 3, cx + 3):
+            for y in range(y0, y0 + 5):
+                put(x, y, zz, "chiseled_stone_bricks" if y == y0 else "stone_bricks")
+        for x in range(cx - 3, cx + 4):
+            put(x, y0 + 5, zz, "stone_bricks")
+        put(cx - 2, y0 + 4, zz, "stone_brick_stairs[facing=west,half=top,shape=straight]")
+        put(cx + 2, y0 + 4, zz, "stone_brick_stairs[facing=east,half=top,shape=straight]")
+    for x in range(cx - 3, cx + 4):
+        put(x, y0 + 6, z + 2, "stone_brick_wall" if (x - cx) % 2 else "air")
+        put(x, y0 + 5, z + 3, "stone_brick_stairs[facing=north,half=top,shape=straight]")
+    # lamp posts on either side of the steps, banners on the keep wall beside the porch
+    for x in (cx - 5, cx + 5):
+        put(x, y0, z + 3, "stone_brick_wall")
+        put(x, y0 + 1, z + 3, "stone_brick_wall")
+        put(x, y0 + 2, z + 3, "lantern[hanging=false]")
+        banner(x, y0 + 5, z + 1, "south", "blue")
+    for x in range(cx - 1, cx + 2):
+        put(x, y0, z + 1, "red_carpet")
+        put(x, y0, z + 2, "red_carpet")
+    # the castle's name hangs under the lintel, facing the courtyard
+    VIEWS["castle-entrance"] = [cx, y0, z + 10, cx, y0 + 3, z]
+    VIEWS["throne-room"] = [cx, y0, kz1 - 2, cx, y0 + 3, kz0 + 2]
+    VIEWS["keep-stairs"] = [kx0 + 6, y0, kz0 + 17, kx0 + 1, y0 + 4, kz0 + 9]
+    LABEL_AT["king"] = {"pos": [cx, y0 + 8, z + 5], "ground": [cx, y0, z + 4],
+                        "sign": {"pos": [cx, y0 + 4, z + 2], "facing": "south", "kind": "ceiling"}}
+
+
+def keep_stairs(kx0, kz0, kx1, kz1, y0):
+    """Real staircases between the keep's floors (play test: an open hole in the ceiling with no way up). One
+    flight along the west wall from the throne room to the council hall, one along the east wall up to the
+    royal chambers; each with a railing round its opening."""
+    for (xa, xb), base, upper in (((kx0 + 1, kx0 + 2), y0 - 1, y0 + 8), ((kx1 - 2, kx1 - 1), y0 + 8, y0 + 16)):
+        n = upper - base                       # one stair per block of rise; the last sits in the upper floor
+        z_last = kz0 + 14 - (n - 1)
+        for k in range(n):
+            z = kz0 + 14 - k
+            for x in range(xa, xb + 1):
+                for yy in range(base + 1, base + 1 + k):
+                    put(x, yy, z, "stone_bricks")
+                put(x, base + 1 + k, z, "spruce_stairs[facing=north,half=bottom,shape=straight]")
+                for yy in range(base + 2 + k, base + 4 + k):
+                    put(x, yy, z, "air")
+        # the opening in the floor above the flight, and a railing round it up there
+        for z in range(z_last + 1, kz0 + 15):
+            for x in range(xa, xb + 1):
+                put(x, upper, z, "air")
+        inner = xb + 1 if xa == kx0 + 1 else xa - 1
+        for z in range(z_last + 1, kz0 + 16):
+            put(inner, upper + 1, z, "spruce_fence")
+        for x in range(xa, xb + 1):
+            put(x, upper + 1, kz0 + 15, "spruce_fence")
+        put(inner, upper + 2, kz0 + 15, "lantern[hanging=false]")
+
+
+def chandelier(x, z, y_ceiling):
+    """Iron chain from the ceiling, a cross of dark oak, four lanterns hanging from its arms."""
+    put(x, y_ceiling - 1, z, "chain[axis=y]")
+    put(x, y_ceiling - 2, z, "dark_oak_fence")
+    for dx, dz in DXZ.values():
+        put(x + dx, y_ceiling - 2, z + dz, "dark_oak_fence")
+        put(x + dx, y_ceiling - 3, z + dz, "lantern[hanging=true]")
+
+
+def throne_room(kx0, kz0, kx1, kz1, y0):
+    """The keep's ground floor as a throne hall (play test 2026-12-17: an empty box with a carpet and the King
+    standing at the wall). From Minecraft and medieval references: a long red runner between two rows of
+    banner-hung columns, tall windows, chandeliers, and a two-step dais with a high-backed throne under the
+    royal banners. The King stands on the dais in front of his throne."""
+    cx = (kx0 + kx1) // 2
+    # floor: polished andesite with a stone brick border, red runner with a gold edge
+    for x in range(kx0 + 1, kx1):
+        for z in range(kz0 + 1, kz1):
+            border = x in (kx0 + 1, kx1 - 1) or z in (kz0 + 1, kz1 - 1)
+            put(x, y0 - 1, z, "stone_bricks" if border else ("polished_andesite" if (x + z) % 2 else "andesite"))
+    for z in range(kz0 + 8, kz1):
+        for x in range(cx - 1, cx + 2):
+            put(x, y0, z, "red_carpet")
+        for x in (cx - 2, cx + 2):
+            put(x, y0, z, "yellow_carpet")
+    # dais: a broad first step, a narrower second one, the throne on top
+    for x in range(cx - 7, cx + 8):
+        for z in range(kz0 + 1, kz0 + 8):
+            put(x, y0, z, "stone_brick_stairs[facing=north,half=bottom,shape=straight]" if z == kz0 + 7 else "polished_andesite")
+    for x in range(cx - 4, cx + 5):
+        for z in range(kz0 + 1, kz0 + 5):
+            put(x, y0 + 1, z, "stone_brick_stairs[facing=north,half=bottom,shape=straight]" if z == kz0 + 4 else "polished_andesite")
+    for x in range(cx - 1, cx + 2):
+        for z in (kz0 + 5, kz0 + 6):
+            put(x, y0 + 1, z, "red_carpet")
+    put(cx, y0 + 2, kz0 + 2, "dark_oak_stairs[facing=north,half=bottom,shape=straight]")
+    put(cx - 1, y0 + 2, kz0 + 2, "dark_oak_trapdoor[facing=west,half=bottom,open=true]")
+    put(cx + 1, y0 + 2, kz0 + 2, "dark_oak_trapdoor[facing=east,half=bottom,open=true]")
+    for yy in range(y0 + 2, y0 + 5):
+        put(cx, yy, kz0 + 1, "dark_oak_planks")
+    put(cx - 1, y0 + 4, kz0 + 1, "dark_oak_stairs[facing=east,half=bottom,shape=straight]")
+    put(cx + 1, y0 + 4, kz0 + 1, "dark_oak_stairs[facing=west,half=bottom,shape=straight]")
+    put(cx, y0 + 5, kz0 + 1, "gold_block")
+    banner(cx, y0 + 4, kz0 + 2, "south", "red") if False else None
+    # royal banners behind the throne
+    for x in (cx - 3, cx - 2, cx + 2, cx + 3):
+        banner(x, y0 + 6, kz0 + 1, "south", "blue" if abs(x - cx) == 3 else "yellow")
+    # two rows of columns along the hall, banners on the aisle side
+    for z in range(kz0 + 10, kz1 - 1, 4):
+        for x, f in ((cx - 6, "east"), (cx + 6, "west")):
+            for yy in range(y0, y0 + 8):
+                put(x, yy, z, "chiseled_stone_bricks" if yy in (y0, y0 + 7) else "stone_bricks")
+            put(x + (1 if f == "east" else -1), y0 + 5, z, f"red_wall_banner[facing={f}]")
+    # tall windows down both long walls, between the columns
+    for z in range(kz0 + 12, kz1 - 1, 4):
+        for x in (kx0, kx1):
+            for yy in range(y0 + 2, y0 + 6):
+                put(x, yy, z, "glass_pane")
+    # chandeliers down the middle and over the dais
+    for z in (kz0 + 6, kz0 + 13, kz0 + 19):
+        chandelier(cx, z, y0 + 8)
+    # benches for the court along the walls
+    for z in range(kz0 + 11, kz1 - 2, 4):
+        for x, f in ((kx0 + 4, "west"), (kx1 - 4, "east")):
+            if get(x, y0, z) == "minecraft:air" and get(x, y0, z + 1) == "minecraft:air":
+                put(x, y0, z, f"spruce_stairs[facing={f},half=bottom,shape=straight]")
+                put(x, y0, z + 1, f"spruce_stairs[facing={f},half=bottom,shape=straight]")
 
 
 def castle():
@@ -1624,10 +1869,6 @@ def castle():
     stone_box(kx0, y0, kz0, kx1, y0 + 24, kz1, floor="polished_andesite")
     for y in (y0 + 8, y0 + 16):
         fill(kx0 + 1, y, kz0 + 1, kx1 - 1, y, kz1 - 1, "spruce_planks")
-        fill(kx0 + 10, y, kz0 + 2, kx0 + 12, y, kz0 + 4, "air")
-    # ladder up through both upper floors
-    for y in range(y0, y0 + 17):
-        put(kx0 + 1, y, kz0 + 10, "ladder[facing=east]")
     for x in range(kx0 + 2, kx1 - 1, 3):
         for z in (kz0, kz1):
             for y in (y0 + 3, y0 + 11, y0 + 19):
@@ -1673,25 +1914,14 @@ def castle():
     put(150, yy, 36, "dark_oak_fence")
     put(150, yy + 1, 36, "dark_oak_fence")
     put(150, yy + 2, 36, "gold_block")
-    # keep door: a double door in a stone arch with lanterns, no gaps beside it
-    for x in range(147, 154):
-        for y in range(y0, y0 + 4):
-            put(x, y, kz1, "stone_bricks" if not (149 <= x <= 150 and y < y0 + 2) else "air")
-    put(149, y0, kz1, "dark_oak_door[facing=north,half=lower,hinge=left,open=false]")
-    put(149, y0 + 1, kz1, "dark_oak_door[facing=north,half=upper,hinge=left,open=false]")
-    put(150, y0, kz1, "dark_oak_door[facing=north,half=lower,hinge=right,open=false]")
-    put(150, y0 + 1, kz1, "dark_oak_door[facing=north,half=upper,hinge=right,open=false]")
-    put(149, y0 + 2, kz1, "chiseled_stone_bricks")
-    put(150, y0 + 2, kz1, "chiseled_stone_bricks")
-    for x in (147, 152):
-        put(x, y0 + 2, kz1 + 1, "stone_brick_wall")
-        put(x, y0 + 3, kz1 + 1, "lantern[hanging=false]")
+    keep_portal(kx0, kz0, kx1, kz1, y0)
     # closed ceiling under the roof, so the roof isn't a dark shaft; lanterns under every floor
     fill(kx0 + 1, y0 + 24, kz0 + 1, kx1 - 1, y0 + 24, kz1 - 1, "spruce_planks")
     for yc in (y0 + 16, y0 + 24):
         for x in range(kx0 + 3, kx1 - 2, 6):
             for z in range(kz0 + 3, kz1 - 2, 6):
-                put(x, yc - 1, z, "lantern[hanging=true]")
+                if not (kz0 + 5 <= z <= kz0 + 15 and (x <= kx0 + 4 or x >= kx1 - 4)):   # not over the stairs
+                    put(x, yc - 1, z, "lantern[hanging=true]")
     # furnish the upper floors: a council hall and the royal chambers
     for fy in (y0 + 9, y0 + 17):
         for x in range(kx0 + 1, kx1):
@@ -1705,20 +1935,9 @@ def castle():
             put(x, fy + 1, kz0 + 14, "spruce_pressure_plate")
             for dz, f in ((-1, "south"), (1, "north")):
                 put(x, fy, kz0 + 14 + dz, f"spruce_stairs[facing={f},half=bottom,shape=straight]")
-    # keep door + throne room
-    for z in range(kz0 + 2, kz1):
-        put(150, y0, z, "red_carpet")
-        put(149, y0, z, "red_carpet") if False else None
-    put(150, y0, kz0 + 3, "quartz_stairs[facing=south]")
-    put(150, y0 - 1, kz0 + 3, "gold_block")
-    put(149, y0, kz0 + 3, "gold_block")
-    put(151, y0, kz0 + 3, "gold_block")
-    for x in (146, 154):
-        put(x, y0 + 4, kz0 + 1, "blue_wall_banner[facing=south]")
-    for x in range(kx0 + 3, kx1 - 2, 6):
-        for z in range(kz0 + 3, kz1 - 2, 6):
-            put(x, y0 + 7, z, "lantern[hanging=true]")
-    NPCS["king"] = [150, y0, kz0 + 5]
+    keep_stairs(kx0, kz0, kx1, kz1, y0)
+    throne_room(kx0, kz0, kx1, kz1, y0)
+    NPCS["king"] = [150, y0 + 2, kz0 + 3]          # on the dais, in front of the throne
     PLACES["keep second floor"] = [kx0 + 4, y0 + 9, kz0 + 9]
     PLACES["keep top floor"] = [kx0 + 4, y0 + 17, kz0 + 9]
     PLACES["castle gate"] = [150, y0, z1]
@@ -1911,6 +2130,7 @@ def pen(x0, z0, w, d, animal, n):
         x, z = inner[i % len(inner)]
         mob(animal, x, y + 1, z, pen=box)
     mark(x0, z0, x0 + w - 1, z0 + d - 1, 1)
+    VIEWS.setdefault("pen", [x0 + w // 2, y + 1, z0 + d + 5, x0 + w // 2, y + 1, z0 + d // 2])
     return True
 
 
@@ -2121,7 +2341,12 @@ def entrances():
         # a lantern on a wooden bracket beside the door, so every entrance is lit and easy to spot at night
         ddx, ddz = ox - x, oz - z
         for s_ in (1, -1):
-            wx, wz = x + abs(ddz) * s_, z + abs(ddx) * s_
+            # beside the whole doorway: step past the other leaf of a double door (the play test found a
+            # lantern hanging in front of a castle door leaf)
+            k = 1
+            while "_door[" in get(x + abs(ddz) * s_ * k, y, z + abs(ddx) * s_ * k):
+                k += 1
+            wx, wz = x + abs(ddz) * s_ * k, z + abs(ddx) * s_ * k
             ax, az = wx + ddx, wz + ddz
             if not (inb(wx, y + 2, wz) and inb(ax, y + 1, az)):
                 continue
@@ -2622,6 +2847,9 @@ def write_nbt(path, x0, z0, w, d):
 TILE = 50
 
 
+VIEWS = {}      # name -> [x, y, z, look x, look y, look z]: camera spots the agent play test screenshots
+LABEL_AT = {}   # spot -> {"pos", "ground", optional "sign"}: buildings whose name doesn't go over a door
+
 LABEL_NAMES = {
     "king": "Castle", "gate_guard": "Main Gate", "market_trader": "Market",
     "tavern_keeper": "Tavern", "blacksmith": "Blacksmith", "alchemist": "Alchemist",
@@ -2656,6 +2884,10 @@ def labels():
             continue
         x, y, z = NPCS[spot]
         entry = {"name": label, "ground": [x, y, z]}
+        if spot in LABEL_AT:
+            entry.update(LABEL_AT[spot])
+            out.append(entry)
+            continue
         door = None if spot in ("market_trader", "gate_guard") else _door_near(x, y, z)
         if door:
             dx_, dy_, dz_, facing = door
@@ -2709,6 +2941,7 @@ def export(out_dir):
         "places": PLACES,
         "labels": labels(),
         "signs": SIGNS,
+        "views": VIEWS,
         "spawn": [GATE_X, GROUND + 1, SIZE - 20],
     }
     with open(os.path.join(out_dir, "town.json"), "w") as f:
@@ -2985,12 +3218,88 @@ def check_pens():
     return bad == 0 and len(pens) > 0
 
 
+DOORWAY_OK = ("air", "light", "carpet", "pressure_plate", "short_grass", "rail", "snow", "_door")
+
+
+def check_doorways():
+    """Fail if anything stands in a doorway or right in front of / behind a door at body height (play test
+    2026-12-17: a lantern hung in front of a castle door leaf)."""
+    bad = []
+    ids = [i for i, st in enumerate(PALETTE) if "_door[" in st and "half=lower" in st]
+    for x, y, z in np.argwhere(np.isin(W, ids)):
+        x, y, z = int(x), int(y), int(z)
+        fx, fz = DXZ[PALETTE[W[x, y, z]].split("facing=")[1].split(",")[0]]
+        for sgn in (1, -1):
+            for yy in (y, y + 1):
+                n = _base(get(x + fx * sgn, yy, z + fz * sgn))
+                if not any(k in n for k in DOORWAY_OK):
+                    bad.append((x + fx * sgn, yy, z + fz * sgn, n))
+    for b in bad[:10]:
+        print("check_doorways: in the way of a door:", b)
+    print(f"check_doorways: doors={len(np.argwhere(np.isin(W, ids)))} blocked={len(bad)}")
+    return not bad
+
+
+CLIMB = ("ladder", "stairs", "scaffolding", "vine")
+
+
+def check_holes():
+    """Fail on holes in an indoor floor/ceiling that nothing climbs through (play test 2026-12-17: an open
+    hole in the castle hall ceiling with no stairs). A hole: air in a floor layer of planks/stone, with room
+    below it and a roof above it, and no ladder or stairs in or next to it."""
+    solid = np.zeros(W.shape, bool)
+    climb = np.zeros(W.shape, bool)
+    for i, st in enumerate(PALETTE):
+        n = _base(st)
+        if any(k in n for k in CLIMB):
+            climb |= W == i
+        elif n not in ("air", "light") and _is_full(n):
+            solid |= W == i
+    air = ~solid & ~climb
+    roofed = np.zeros(W.shape, bool)
+    for y in range(HEIGHT - 2, -1, -1):
+        roofed[:, y, :] = roofed[:, y + 1, :] | solid[:, y + 1, :]
+    holes = 0
+    for y in range(GROUND + 2, HEIGHT - 2):
+        cells = set()
+        for x, z in np.argwhere(air[2:-2, y, 2:-2] & air[2:-2, y - 1, 2:-2] & roofed[2:-2, y, 2:-2]):
+            x, z = int(x) + 2, int(z) + 2
+            # a floor: mostly solid around it at this layer, an open room below it and above it
+            if solid[x - 2:x + 3, y, z - 2:z + 3].sum() < 14:
+                continue
+            if not air[x - 1:x + 2, y - 1, z - 1:z + 2].all() or air[x - 1:x + 2, y + 1, z - 1:z + 2].sum() < 7:
+                continue
+            cells.add((x, z))
+        # each opening (connected cells) must have a staircase or ladder reaching it: something climbable in
+        # the floor layer or the few blocks under it, in or right beside the opening
+        while cells:
+            todo, comp = [cells.pop()], []
+            while todo:
+                c = todo.pop()
+                comp.append(c)
+                for dx in (-1, 0, 1):
+                    for dz in (-1, 0, 1):
+                        n = (c[0] + dx, c[1] + dz)
+                        if n in cells:
+                            cells.remove(n)
+                            todo.append(n)
+            if any(climb[x - 2:x + 3, y - 3:y + 1, z - 2:z + 3].any() for x, z in comp):
+                continue
+            holes += 1
+            if holes <= 10:
+                print("check_holes: opening in a floor with no way up at", comp[0][0], y, comp[0][1], f"({len(comp)} cells)")
+    print(f"check_holes: holes={holes}")
+    return holes == 0
+
+
 if __name__ == "__main__":
     out = sys.argv[1] if len(sys.argv) > 1 else "src/main/resources/data/kingdom_core/structure/town"
     houses = build()
     ok = check_floating()
     ok = check_light() and ok
     ok = check_pens() and ok
+    ok = check_doorways() and ok
+    ok = check_holes() and ok
     meta = export(out)
     np.save("/tmp/town_blocks.npy", W)
     with open("/tmp/town_palette.json", "w") as f:
