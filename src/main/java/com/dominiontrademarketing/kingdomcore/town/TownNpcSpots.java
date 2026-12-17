@@ -46,6 +46,10 @@ public final class TownNpcSpots {
             anchor = at;
             break;
         }
+        if (data.townOrigin() != null) {
+            origin = data.townOrigin();
+            anchor = GlobalPos.of(net.minecraft.world.level.Level.OVERWORLD, origin);
+        }
         if (origin == null) return Chat.error("Can't find the town: place the Tavern Keeper or Class Master first.");
         ServerLevel level = server.getLevel(anchor.dimension());
         if (level == null) return Chat.error("The town's world isn't loaded.");
@@ -56,7 +60,9 @@ public final class TownNpcSpots {
         }
         // The Bounty Master stands 4 blocks east of the Market Trader (same as when the town is placed).
         BlockPos market = meta.npcs().get("market_trader");
-        if (market != null) wanted.put(NpcManager.Role.QUEST_BOARD, origin.offset(market).offset(4, 0, 0));
+        if (market != null && !meta.npcs().containsKey("quest_board")) {
+            wanted.put(NpcManager.Role.QUEST_BOARD, origin.offset(market).offset(4, 0, 0));
+        }
         int placed = 0;
         for (Map.Entry<NpcManager.Role, BlockPos> w : wanted.entrySet()) {
             NpcManager.Role role = w.getKey();
@@ -73,8 +79,10 @@ public final class TownNpcSpots {
             placed++;
         }
         int labels = TownLabels.place(level, meta, origin);
+        int animals = TownMobs.refill(level, meta, origin);
         return Component.literal((placed == 0 ? "Every town NPC is already in place." : "Placed " + placed + " town NPCs.")
-                        + " Put up " + labels + " building names.")
+                        + " Put up " + labels + " building names and " + meta.signs().size() + " signs. "
+                        + (animals == 0 ? "Every townsperson and animal is in place." : "Brought back " + animals + " townsfolk and animals."))
                 .withStyle(ChatFormatting.GREEN);
     }
 }

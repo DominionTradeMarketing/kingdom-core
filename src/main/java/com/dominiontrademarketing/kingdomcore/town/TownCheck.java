@@ -171,7 +171,26 @@ public final class TownCheck {
                 }
             }
         }
-        return (bad == 0 ? "OK" : "FAIL") + " columns=" + n + " off=" + bad + example;
+        // nothing left hanging in the air: tree tops whose trunks were cut away (play test: floating jungle canopy)
+        java.util.List<String> floating = new java.util.ArrayList<>();
+        int trees = TownLand.floatingTrees(level, x0 - TownBuilder.BLEND - 8, z0 - TownBuilder.BLEND - 8,
+                x1 + TownBuilder.BLEND + 8, z1 + TownBuilder.BLEND + 8, TownBuilder.footprint(meta, origin), false, floating);
+        // the slope outside the walls: how many neighbouring columns differ by more than 2 (cliffs)
+        int cliffs = 0, cols = 0;
+        for (int x = x0 - TownBuilder.BLEND; x <= x1 + TownBuilder.BLEND; x += 2) {
+            for (int z = z0 - TownBuilder.BLEND; z <= z1 + TownBuilder.BLEND; z += 2) {
+                if (x >= x0 && x <= x1 && z >= z0 && z <= z1) continue;
+                int h = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                int hx = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x + 1, z);
+                int hz = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z + 1);
+                cols++;
+                if (Math.abs(h - hx) > 2 || Math.abs(h - hz) > 2) cliffs++;
+            }
+        }
+        if (trees > 0) bad++;
+        return (bad == 0 ? "OK" : "FAIL") + " columns=" + n + " off=" + (bad - (trees > 0 ? 1 : 0)) + example
+                + " floatingTrees=" + trees + (floating.isEmpty() ? "" : " e.g. " + floating)
+                + " slopeCliffs=" + cliffs + "/" + cols;
     }
 
     /** Same block, and only side connections, stair shape or waterlogging differ: the game fixed those up itself. */

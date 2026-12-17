@@ -69,6 +69,8 @@ public final class TownCommands {
                         .then(Commands.literal("track")
                                 .then(Commands.literal("npc").then(Commands.argument("role", StringArgumentType.word()).suggests(ROLES)
                                         .executes(c -> reply(c, p -> TownNpcs.trackNpc(p, StringArgumentType.getString(c, "role"))))))
+                                .then(Commands.literal("place").then(Commands.argument("index", IntegerArgumentType.integer(0, 99))
+                                        .executes(c -> reply(c, p -> TownNpcs.trackPlace(p, IntegerArgumentType.getInteger(c, "index"))))))
                                 .then(Commands.literal("gate").then(Commands.argument("boss", StringArgumentType.word()).suggests(DUNGEONS)
                                         .executes(c -> reply(c, p -> TownNpcs.trackGate(p, StringArgumentType.getString(c, "boss"))))))))
                 .then(Commands.literal("waypoint").then(Commands.literal("clear").executes(c -> reply(c, p -> {
