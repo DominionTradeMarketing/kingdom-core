@@ -36,7 +36,7 @@ import net.minecraft.world.item.ItemStack;
  * <ul>
  * <li>Market Trader: coin shop (gear, potions, supplies)</li>
  * <li>Alchemist: potion shop, and removes bad effects for coins</li>
- * <li>Blacksmith: repairs your held item or worn armor for coins, and sells class gear sets</li>
+ * <li>Blacksmith: sells class gear sets (gear never wears out, so there's nothing to repair)</li>
  * <li>King: pays a one-time royal bounty for each boss you've beaten</li>
  * <li>Dungeon Scout: boss gates (with a HUD arrow to each) and the bestiary</li>
  * <li>Clan Registrar: parties and clan kingdoms (Blueprint book)</li>
@@ -170,30 +170,21 @@ public final class TownNpcs {
 
     private static void blacksmith(ServerPlayer player) {
         ClientSync.Dialog d = new ClientSync.Dialog(NpcManager.Role.BLACKSMITH.title(), "minecraft:anvil");
-        d.subtitle("Repairs and class gear");
+        d.subtitle("Class weapons, armor and salvage");
         d.greet(greeting(NpcManager.Role.BLACKSMITH, player));
-        ItemStack held = player.getMainHandItem();
-        int heldCost = cost(held);
-        int armor = armorCost(player);
         if (Definitions.shops().containsKey("blacksmith")) {
             d.action("minecraft:iron_sword", "Buy gear", "Class weapons and armor sets", "kingdom shop open blacksmith");
         }
-        if (heldCost > 0) {
-            d.action(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(held.getItem()).toString(),
-                    "Repair " + held.getHoverName().getString(), heldCost + " coins · the item in your hand", "kingdom town repair hand");
-        } else {
-            d.locked("minecraft:iron_pickaxe", "Repair held item", "Hold a damaged weapon or tool");
-        }
-        if (armor > 0) d.action("minecraft:iron_chestplate", "Repair worn armor", armor + " coins · every piece you wear", "kingdom town repair armor");
-        else d.locked("minecraft:iron_chestplate", "Repair worn armor", "Your armor is in good shape");
+        d.action("minecraft:grindstone", "Salvage weapons", "Trade weapons you don't want for coins", "kingdom town salvage");
         d.close("Goodbye");
         ClientSync.openDialog(player, d);
     }
 
     public static Component repair(ServerPlayer player, boolean armor) {
         if (!NpcManager.isNear(player, NpcManager.Role.BLACKSMITH)) return tooFar(NpcManager.Role.BLACKSMITH);
+        // Gear never wears out (gear/WeaponRolls), so this only matters for another mod's item that still can.
         int cost = armor ? armorCost(player) : cost(player.getMainHandItem());
-        if (cost <= 0) return Chat.info(armor ? "Your armor doesn't need repairs." : "That item doesn't need repairs.");
+        if (cost <= 0) return Chat.info("Gear never wears out here, so nothing needs repairs.");
         if (!Coins.spend(player, cost)) return Chat.error("You need " + cost + " coins.");
         if (armor) {
             for (EquipmentSlot slot : ARMOR) {

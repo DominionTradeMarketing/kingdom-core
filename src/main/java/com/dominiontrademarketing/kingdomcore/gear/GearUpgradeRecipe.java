@@ -51,6 +51,8 @@ public record GearUpgradeRecipe(Ingredient template, Ingredient base, Ingredient
                     out.getItem().components().getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY));
             KingdomStations.applyRune(out, rune);
         }
+        // a rolled weapon keeps its roll, but its name must follow the new item
+        WeaponRolls.refreshName(out);
         return out;
     }
 
