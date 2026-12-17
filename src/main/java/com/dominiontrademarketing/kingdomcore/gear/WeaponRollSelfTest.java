@@ -165,6 +165,8 @@ final class WeaponRollSelfTest {
                 }
             }
             player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            // the element hits above can fill its stagger bar; a staggered enemy takes more from anything (combat/Stagger)
+            target.removeEffect(com.dominiontrademarketing.kingdomcore.registry.ModEffects.STAGGERED);
             float before = target.getHealth();
             target.invulnerableTime = 0;
             target.hurt(player.damageSources().playerAttack(player), 4);

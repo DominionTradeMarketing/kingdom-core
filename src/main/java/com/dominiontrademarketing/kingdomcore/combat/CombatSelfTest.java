@@ -104,9 +104,8 @@ public final class CombatSelfTest {
         if (!Dodge.avoids(hero, hit)) bad.add("dodge didn't avoid a mob hit");
         if (Dodge.avoids(hero, hero.damageSources().fall())) bad.add("dodge avoided fall damage");
         // the dodged hit opened a counter: the next hit is stronger, once
-        float plain = hitOnce(hero, mob, 4f);
-        Dodge.avoids(hero, hit);
         Dodge.forget(hero.getUUID());
+        float plain = hitOnce(hero, mob, 4f);
         Dodge.use(hero, 0);
         Dodge.avoids(hero, hit);
         float counter = hitOnce(hero, mob, 4f);
