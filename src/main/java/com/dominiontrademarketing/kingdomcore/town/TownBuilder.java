@@ -89,9 +89,18 @@ public final class TownBuilder {
      * A townsperson, guard or animal to spawn once the town is placed. {@code pen} is the fenced pen a farm animal
      * belongs in (x0, z0, x1, z1 relative to the town origin, fence included), or null.
      */
-    public record MobSpot(String type, BlockPos pos, String name, int[] pen) {
+    /**
+     * A town mob. {@code pen} is the box it must stay in (farm pen, market stall, or the whole town for villagers;
+     * json "pen" or "home"). {@code merchant}: villager profession of a market stall trader that stands still
+     * behind its counter facing {@code yaw}.
+     */
+    public record MobSpot(String type, BlockPos pos, String name, int[] pen, String merchant, float yaw) {
         public MobSpot(String type, BlockPos pos, String name) {
-            this(type, pos, name, null);
+            this(type, pos, name, null, null, 0f);
+        }
+
+        public MobSpot(String type, BlockPos pos, String name, int[] pen) {
+            this(type, pos, name, pen, null, 0f);
         }
 
         /** Whether a block column lies strictly inside the pen's fence (null pen: always). */
@@ -150,12 +159,15 @@ public final class TownBuilder {
                 for (JsonElement e : o.getAsJsonArray("mobs")) {
                     JsonObject m = e.getAsJsonObject();
                     int[] pen = null;
-                    if (m.has("pen")) {
-                        JsonArray b = m.getAsJsonArray("pen");
+                    String penKey = m.has("pen") ? "pen" : m.has("home") ? "home" : null;
+                    if (penKey != null) {
+                        JsonArray b = m.getAsJsonArray(penKey);
                         pen = new int[] {b.get(0).getAsInt(), b.get(1).getAsInt(), b.get(2).getAsInt(), b.get(3).getAsInt()};
                     }
                     mobs.add(new MobSpot(m.get("type").getAsString(), pos(m.getAsJsonArray("pos")),
-                            m.has("name") ? m.get("name").getAsString() : null, pen));
+                            m.has("name") ? m.get("name").getAsString() : null, pen,
+                            m.has("merchant") ? m.get("merchant").getAsString() : null,
+                            m.has("yaw") ? m.get("yaw").getAsFloat() : 0f));
                 }
             }
             List<Label> labels = new ArrayList<>();

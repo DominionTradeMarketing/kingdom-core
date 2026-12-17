@@ -42,6 +42,8 @@ MOBS = []
 
 
 def mob(kind, x, y, z, **extra):
+    if kind == "villager" and "home" not in extra:
+        extra["home"] = TOWN_HOME
     MOBS.append(dict({"type": "minecraft:" + kind, "pos": [int(x), int(y), int(z)]}, **extra))
 
 
@@ -1207,7 +1209,12 @@ def fountain(cx, cz):
 SIGNS = []   # signs the mod places after the tiles (it sets their text): pos, block, facing, lines
 
 
-def market_stall(cx, cz, facing, c1, c2, goods):
+YAW = {"south": 0, "west": 90, "north": 180, "east": -90}
+# Every town villager stays inside the walls (the mod puts strays back); market merchants stay at their counter.
+TOWN_HOME = [5, 5, SIZE - 6, SIZE - 6]
+
+
+def market_stall(cx, cz, facing, c1, c2, goods, profession="farmer"):
     """Timber market stall: posts, a counter at the front, a back shelf with goods and a striped awning
     that slopes down over the counter. Opens toward `facing`."""
     fx, fz = DXZ[facing]          # toward the customers
@@ -1240,7 +1247,12 @@ def market_stall(cx, cz, facing, c1, c2, goods):
         x, z = at(a, -1)
         put(x, y + 2, z, col)
     x, z = at(0, 1)
-    mob("villager", x, y, z)
+    # play test 2026-12-17: stall villagers wandered off and left town. The merchant stands still behind the
+    # counter, faces the customers and trades (the mod gives it the profession and keeps its stock up)
+    hx0, hz0 = at(-2, 2)
+    hx1, hz1 = at(2, 0)
+    mob("villager", x, y, z, merchant=profession, yaw=YAW[facing],
+        home=[min(hx0, hx1) - 1, min(hz0, hz1) - 1, max(hx0, hx1) + 1, max(hz0, hz1) + 1])
     x, z = at(-2, -1)
     put(x, y, z, mix(("pumpkin", 1), ("melon", 1), ("hay_block", 1), ("barrel[facing=up]", 1)))
     x, z = at(2, -1)
@@ -1384,8 +1396,9 @@ def market():
     spots = [(13, -16, "south", "red", "white"), (22, -9, "west", "orange", "white"), (22, 9, "west", "red", "white"),
              (-13, 16, "north", "orange", "white"), (-22, 9, "east", "red", "white"), (-22, -9, "east", "orange", "white"),
              (7, -24, "west", "brown", "white"), (-7, 24, "east", "brown", "white")]
+    STALL_TRADES = ["farmer", "farmer", "cleric", "shepherd", "mason", "butcher", "fisherman", "fletcher"]
     for i, (dx, dz, f, c1, c2) in enumerate(spots):
-        market_stall(cx + dx, cz + dz, f, c1, c2, goods[i % len(goods)])
+        market_stall(cx + dx, cz + dz, f, c1, c2, goods[i % len(goods)], STALL_TRADES[i])
     # lamp posts with banners around the square
     for i in range(12):
         a = i / 12 * 2 * math.pi
@@ -2574,7 +2587,7 @@ def fix_mobs():
             keep.append(m)
             continue
         spot = None
-        box = m.get("pen")
+        box = m.get("pen") or m.get("home")
         def inside(px, pz):
             return box is None or (box[0] < px < box[2] and box[1] < pz < box[3])
         for r in range(1, 7):

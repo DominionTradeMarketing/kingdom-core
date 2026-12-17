@@ -75,6 +75,7 @@ public final class TownMobs {
             mob.setPersistenceRequired();
             mob.finalizeSpawn(level, level.getCurrentDifficultyAt(p), MobSpawnType.STRUCTURE, null);
             restrictToPen(mob, origin, m);
+            if (m.merchant() != null) makeMerchant(mob, m);
         }
         if (m.name() != null) e.setCustomName(Component.literal(m.name()));
         e.addTag(TAG);
@@ -125,7 +126,10 @@ public final class TownMobs {
         if (origin == null || data.townMobGen() == 0) return;
         TownBuilder.Meta meta = meta(server);
         if (meta == null) return;
-        if (refill) refill(server.overworld(), meta, origin, true);
+        if (refill) {
+            refill(server.overworld(), meta, origin, true);
+            restockMerchants(server.overworld(), meta);
+        }
         keepInPens(server.overworld(), meta, origin);
         clearWalls(server.overworld());
     }
@@ -186,10 +190,47 @@ public final class TownMobs {
             BlockPos p = origin.offset(m.pos());
             mob.getNavigation().stop();
             e.teleportTo(p.getX() + 0.5, p.getY(), p.getZ() + 0.5);
+            if (m.merchant() != null) makeMerchant(mob, m);
             back++;
         }
-        if (back > 0) KingdomCore.LOGGER.info("Town mobs: {} farm animals put back in their pens", back);
+        if (back > 0) KingdomCore.LOGGER.info("Town mobs: {} put back in their pens, stalls or inside the walls", back);
         return back;
+    }
+
+    /**
+     * Market stall trader (play test 2026-12-17: stall villagers wandered off and left town): a villager of the
+     * stall's profession that stands still behind the counter facing the customers. It can't lose its job (it
+     * has trade experience) and its stock is topped up by {@link #restockMerchants}.
+     */
+    static void makeMerchant(Mob mob, TownBuilder.MobSpot m) {
+        if (!(mob instanceof net.minecraft.world.entity.npc.Villager v)) return;
+        var prof = net.minecraft.core.registries.BuiltInRegistries.VILLAGER_PROFESSION
+                .getOptional(net.minecraft.resources.ResourceLocation.parse(m.merchant().contains(":") ? m.merchant() : "minecraft:" + m.merchant()));
+        if (prof.isPresent()) {
+            v.setVillagerData(v.getVillagerData().setProfession(prof.get()).setLevel(2));
+            v.setVillagerXp(10);
+        }
+        v.setNoAi(true);
+        v.setYRot(m.yaw());
+        v.setYHeadRot(m.yaw());
+        v.setYBodyRot(m.yaw());
+        v.getOffers(); // trades now, so they're there on the first click
+    }
+
+    /** Puts every stall trader's stock back (a standing trader never walks to a job site to restock). */
+    static int restockMerchants(ServerLevel level, TownBuilder.Meta meta) {
+        KingdomData data = KingdomData.get(level.getServer());
+        int n = 0;
+        for (Map.Entry<Integer, UUID> en : data.townMobIds().entrySet()) {
+            int i = en.getKey();
+            if (i < 0 || i >= meta.mobs().size() || meta.mobs().get(i).merchant() == null) continue;
+            if (level.getEntity(en.getValue()) instanceof net.minecraft.world.entity.npc.Villager v && v.isAlive()) {
+                if (!v.isNoAi()) makeMerchant(v, meta.mobs().get(i));
+                v.restock();
+                n++;
+            }
+        }
+        return n;
     }
 
     private static void restrictToPen(Mob mob, BlockPos origin, TownBuilder.MobSpot m) {
