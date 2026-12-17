@@ -1,0 +1,54 @@
+[
+  {
+    "x": -4384,
+    "z": -4352,
+    "score": 17.77,
+    "flat": 3.0,
+    "ground_y": 72,
+    "town_biome": "minecraft:forest",
+    "land_400_2500": 0.7,
+    "kinds_of_land": 7.04,
+    "gates_in_biome": 6,
+    "px": 357,
+    "pz": 217
+  },
+  {
+    "x": -3616,
+    "z": -3712,
+    "score": 16.3,
+    "flat": 11.0,
+    "ground_y": 113,
+    "town_biome": "minecraft:forest",
+    "land_400_2500": 0.81,
+    "kinds_of_land": 7.76,
+    "gates_in_biome": 5,
+    "px": 405,
+    "pz": 257
+  },
+  {
+    "x": -4704,
+    "z": -3584,
+    "score": 15.0,
+    "flat": 9.0,
+    "ground_y": 78,
+    "town_biome": "minecraft:birch_forest",
+    "land_400_2500": 0.63,
+    "kinds_of_land": 6.72,
+    "gates_in_biome": 5,
+    "px": 337,
+    "pz": 265
+  },
+  {
+    "x": -4320,
+    "z": -1792,
+    "score": 10.76,
+    "flat": 11.0,
+    "ground_y": 72,
+    "town_biome": "regions_unexplored:shrubland",
+    "land_400_2500": 0.56,
+    "kinds_of_land": 7.44,
+    "gates_in_biome": 2,
+    "px": 361,
+    "pz": 377
+  }
+]
