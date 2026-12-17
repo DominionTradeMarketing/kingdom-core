@@ -23,6 +23,11 @@ public final class DungeonRun {
     private final Set<UUID> members = new LinkedHashSet<>();
     private final Set<UUID> inFight = new LinkedHashSet<>();
     private final Set<UUID> fought = new LinkedHashSet<>();
+    /** Fallen fighters waiting to rejoin: the game tick they may come back. */
+    private final java.util.Map<UUID, Long> downed = new java.util.LinkedHashMap<>();
+    private final java.util.Map<UUID, Integer> falls = new java.util.HashMap<>();
+    /** How often each player may fall and come back in one run (Draft; Monster Hunter-style "faints"). */
+    public static final int REJOINS = 3;
     private UUID leader;
     private Phase phase = Phase.LOBBY;
     private Result result = Result.NONE;
@@ -86,13 +91,63 @@ public final class DungeonRun {
         fought.addAll(members);
     }
 
-    /** A fighter died, disconnected or left. If nobody is left fighting, the run is a wipe. */
+    /**
+     * A fighter disconnected, left, or fell with no rejoins left. If nobody is left fighting or waiting to rejoin,
+     * the run is a wipe.
+     */
     public void markOut(UUID player) {
-        if (!inFight.remove(player)) return;
-        if (phase == Phase.FIGHT && inFight.isEmpty()) {
+        boolean was = inFight.remove(player) | downed.remove(player) != null;
+        if (!was) return;
+        if (phase == Phase.FIGHT && inFight.isEmpty() && downed.isEmpty()) {
             end(Result.WIPE);
         }
     }
+
+    /**
+     * A fighter fell. While they have rejoins left they wait {@code waitTicks} and may come back (the boss keeps its
+     * damage, and the run isn't lost while someone is waiting). Otherwise they're out.
+     * @return true if they can rejoin
+     */
+    public boolean fall(UUID player, long now, long waitTicks) {
+        if (!inFight.contains(player)) return false;
+        int n = falls.merge(player, 1, Integer::sum);
+        if (n > REJOINS || (phase != Phase.FIGHT && phase != Phase.LOOT)) {
+            markOut(player);
+            return false;
+        }
+        inFight.remove(player);
+        downed.put(player, now + waitTicks);
+        return true;
+    }
+
+    /** Back in the fight (or the loot window) once the wait is over. */
+    public boolean rejoin(UUID player, long now) {
+        Long at = downed.get(player);
+        if (at == null || now < at || (phase != Phase.FIGHT && phase != Phase.LOOT)) return false;
+        downed.remove(player);
+        inFight.add(player);
+        return true;
+    }
+
+    public boolean isDowned(UUID player) { return downed.containsKey(player); }
+
+    /** Ticks until a fallen player may rejoin (0 when they can now, -1 if they aren't waiting). */
+    public long rejoinTicksLeft(UUID player, long now) {
+        Long at = downed.get(player);
+        return at == null ? -1 : Math.max(0, at - now);
+    }
+
+    /** The tick a fallen player may rejoin, or -1. */
+    public long rejoinAt(UUID player) {
+        Long at = downed.get(player);
+        return at == null ? -1 : at;
+    }
+
+    public int rejoinsLeft(UUID player) {
+        return Math.max(0, REJOINS - falls.getOrDefault(player, 0));
+    }
+
+    public Set<UUID> downed() { return Collections.unmodifiableSet(downed.keySet()); }
 
     public void bossKilled(long now, long lootTicks) {
         if (phase != Phase.FIGHT) return;

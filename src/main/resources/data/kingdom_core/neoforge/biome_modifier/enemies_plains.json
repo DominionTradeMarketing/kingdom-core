@@ -26,6 +26,12 @@
       "weight": 6,
       "minCount": 1,
       "maxCount": 1
+    },
+    {
+      "type": "kingdom_core:thornling",
+      "weight": 15,
+      "minCount": 2,
+      "maxCount": 3
     }
   ]
 }

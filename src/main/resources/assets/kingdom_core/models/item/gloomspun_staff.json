@@ -1,6 +1,20 @@
 {
-  "parent": "minecraft:item/handheld",
-  "textures": {
-    "layer0": "kingdom_core:item/gloomspun_staff"
+  "loader": "neoforge:separate_transforms",
+  "base": {
+    "parent": "kingdom_core:item/gloomspun_staff_held"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "minecraft:item/handheld",
+      "textures": {
+        "layer0": "kingdom_core:item/gloomspun_staff"
+      }
+    },
+    "fixed": {
+      "parent": "minecraft:item/handheld",
+      "textures": {
+        "layer0": "kingdom_core:item/gloomspun_staff"
+      }
+    }
   }
 }

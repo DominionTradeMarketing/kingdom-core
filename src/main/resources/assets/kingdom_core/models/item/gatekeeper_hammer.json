@@ -1,6 +1,20 @@
 {
-  "parent": "minecraft:item/handheld",
-  "textures": {
-    "layer0": "kingdom_core:item/gatekeeper_hammer"
+  "loader": "neoforge:separate_transforms",
+  "base": {
+    "parent": "kingdom_core:item/gatekeeper_hammer_held"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "minecraft:item/handheld",
+      "textures": {
+        "layer0": "kingdom_core:item/gatekeeper_hammer"
+      }
+    },
+    "fixed": {
+      "parent": "minecraft:item/handheld",
+      "textures": {
+        "layer0": "kingdom_core:item/gatekeeper_hammer"
+      }
+    }
   }
 }

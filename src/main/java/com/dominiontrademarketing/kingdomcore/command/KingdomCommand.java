@@ -134,7 +134,8 @@ public final class KingdomCommand {
                 .then(Commands.literal("join").then(Commands.argument("run", IntegerArgumentType.integer(1))
                         .executes(c -> reply(c, p -> DungeonManager.join(p, IntegerArgumentType.getInteger(c, "run"))))))
                 .then(Commands.literal("start").executes(c -> reply(c, DungeonManager::startNow)))
-                .then(Commands.literal("leave").executes(c -> reply(c, DungeonManager::leave)));
+                .then(Commands.literal("leave").executes(c -> reply(c, DungeonManager::leave)))
+                .then(Commands.literal("rejoin").executes(c -> reply(c, DungeonManager::rejoin)));
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> clan() {

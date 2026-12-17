@@ -185,6 +185,9 @@ public final class PlaytestClient {
         shot(s, "party-chat");
         close(s);
 
+        section(s, "Held weapons");
+        heldWeapons(s);
+
         section(s, "Naga gate and arena");
         later(s, PlaytestClient::nagaGate);
 
@@ -402,9 +405,43 @@ public final class PlaytestClient {
             return bosses == 0 ? "no Naga in the arena (chat: " + chatSince() + ")" : null;
         });
         shot(s, "naga-arena-fight");
+        fallAndRejoin(s);
         cmd(s, "kingdom dungeon leave");
         waitFor(s, "back in the overworld", () -> Minecraft.getInstance().level.dimension().location().toString().equals("minecraft:overworld"), 400);
         waitTicks(s, 40);
+    }
+
+    /**
+     * Dying in a boss fight (person 2026-12-17): respawn as a spirit watching the arena, the choice screen after
+     * 15 seconds, then "Rejoin the fight" puts you back at the entrance in survival, still in the run.
+     */
+    private static void fallAndRejoin(List<Step> s) {
+        cmd(s, "kill @s");
+        waitFor(s, "the death screen", () -> Minecraft.getInstance().screen instanceof net.minecraft.client.gui.screens.DeathScreen, 100);
+        run(s, () -> {
+            Minecraft.getInstance().player.respawn();
+            Minecraft.getInstance().setScreen(null);
+        });
+        waitFor(s, "a spirit in the arena", () -> {
+            var mc = Minecraft.getInstance();
+            return mc.player != null && mc.player.isSpectator() && mc.level.dimension().location().toString().equals("kingdom_core:dungeons");
+        }, 200);
+        waitTicks(s, 20);
+        shot(s, "dungeon-spirit");
+        waitFor(s, "the rejoin choice", () -> Minecraft.getInstance().screen instanceof DialogScreen, 400);
+        run(s, () -> note("rejoin screen: " + widgetsText(Minecraft.getInstance().screen)));
+        check(s, () -> widgetsText(Minecraft.getInstance().screen).contains("Rejoin the fight") ? null
+                : "no Rejoin button on the fall screen (" + widgetsText(Minecraft.getInstance().screen) + ")");
+        layout(s, "fall dialog");
+        shot(s, "dungeon-rejoin-choice");
+        click(s, "Rejoin the fight", l -> l.contains("Rejoin the fight"));
+        waitFor(s, "back in the fight", () -> {
+            var mc = Minecraft.getInstance();
+            return mc.player != null && !mc.player.isSpectator() && mc.level.dimension().location().toString().equals("kingdom_core:dungeons");
+        }, 100);
+        cmd(s, "effect give @s minecraft:resistance infinite 4 true");
+        waitTicks(s, 20);
+        shot(s, "dungeon-rejoined");
     }
 
     /**
@@ -534,6 +571,43 @@ public final class PlaytestClient {
         waitTicks(s, 40);
         run(s, () -> note("after travelling to " + id + ": at " + Minecraft.getInstance().player.blockPosition().toShortString() + ", chat: " + chatSince()));
         shot(s, arriveShot);
+    }
+
+    /** Each class weapon in the hand, first person (and a few in third person), so the held models can be judged. */
+    private static void heldWeapons(List<Step> s) {
+        String[] weapons = {"levy_longsword", "alley_knife", "gatekeeper_hammer", "hedge_wand", "fletcher_shortbow",
+                "trollhewn_cleaver", "mirefang_dagger", "shaleguard_maul", "gloomspun_staff", "greenwood_longbow",
+                "kingsward_longsword", "duskwoven_dagger", "dawnwall_warhammer", "emberveil_staff", "starfall_warbow"};
+        cmd(s, "clear @s");
+        cmd(s, "time set noon");
+        run(s, () -> Minecraft.getInstance().player.setXRot(10));
+        for (String id : weapons) {
+            cmd(s, "clear @s");
+            cmd(s, "give @s kingdom_core:" + id);
+            waitTicks(s, 10);
+            run(s, () -> Minecraft.getInstance().player.getInventory().selected = 0);
+            check(s, () -> {
+                String held = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(Minecraft.getInstance().player.getMainHandItem().getItem()).getPath();
+                return held.equals(id) ? null : "holding " + held + ", not " + id;
+            });
+            shot(s, "held-" + id);
+            if (id.endsWith("bow")) {   // drawn, with the arrow on the string
+                cmd(s, "give @s minecraft:arrow 4");
+                run(s, () -> Minecraft.getInstance().options.keyUse.setDown(true));
+                waitTicks(s, 25);
+                shot(s, "held-" + id + "-drawn");
+                run(s, () -> Minecraft.getInstance().options.keyUse.setDown(false));
+                waitTicks(s, 10);
+            }
+            if (id.equals("levy_longsword") || id.equals("dawnwall_warhammer") || id.equals("emberveil_staff") || id.equals("fletcher_shortbow")) {
+                run(s, () -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK));
+                waitTicks(s, 10);
+                shot(s, "held-" + id + "-third-person");
+                run(s, () -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+                waitTicks(s, 5);
+            }
+        }
+        cmd(s, "clear @s");
     }
 
     private static void enemies(List<Step> s) {
