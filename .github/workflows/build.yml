@@ -55,8 +55,9 @@ jobs:
       # then publishes a changed jar and checks the second start picks it up.
       - name: Test the friend install and auto-update
         env:
-          # the updater asks GitHub for the newest installer; shared CI addresses hit the anonymous limit
-          TOKEN: ${{ github.token }}
+          # the updater asks GitHub's API for the newest installer, and shared CI addresses hit the
+          # anonymous limit, so fetch it with our token first (a friend's PC fetches it by itself)
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -e
           JAR=$(ls build/libs/kingdom_core-*.jar | grep -v -- '-sources' | head -1)
@@ -66,8 +67,9 @@ jobs:
           cmd=$(sed -n 's/^PreLaunchCommand=//p' friend/instance.cfg)
           echo "Prism runs: $cmd"
           url="http://localhost:8765/pack.toml"
+          gh release download -R packwiz/packwiz-installer -p packwiz-installer.jar -D friend/.minecraft
           cd friend/.minecraft
-          java -jar packwiz-installer-bootstrap.jar --bootstrap-update-token "$TOKEN" -g -s client "$url"
+          java -jar packwiz-installer-bootstrap.jar --bootstrap-no-update -g -s client "$url"
           python3 - <<'PY'
           import hashlib, os, tomllib
           idx = tomllib.load(open("../../packwiz-check/index.toml", "rb"))
@@ -90,7 +92,7 @@ jobs:
           cp "$JAR" /tmp/new.jar && printf 'x' >> /tmp/new.jar
           mkdir -p /tmp/newjar && cp /tmp/new.jar "/tmp/newjar/$(basename "$JAR")"
           python3 tools/clientpack/build_packwiz.py tools/clientpack/pack.json "/tmp/newjar/$(basename "$JAR")" "$GITHUB_SHA" packwiz-check
-          (cd friend/.minecraft && java -jar packwiz-installer-bootstrap.jar --bootstrap-update-token "$TOKEN" -g -s client "$url")
+          (cd friend/.minecraft && java -jar packwiz-installer-bootstrap.jar --bootstrap-no-update -g -s client "$url")
           cmp "friend/.minecraft/mods/$(basename "$JAR")" /tmp/new.jar && echo "Auto-update picked up the new jar."
 
       - name: Upload client pack
