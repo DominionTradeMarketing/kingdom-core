@@ -430,6 +430,8 @@ public final class PlaytestClient {
      * the quest log shows today's contracts.
      */
     private static void qualityOfLife(List<Step> s) {
+        // no two Kingdom Core keys on the same default key + modifier
+        check(s, PlaytestClient::keyClashes);
         cmd(s, "clear @s");
         cmd(s, "kill @e[type=minecraft:item,distance=..24]");
         cmd(s, "summon minecraft:item ~4 ~0.5 ~ {Item:{id:\"minecraft:bone\",count:6}}");
@@ -1031,6 +1033,23 @@ public final class PlaytestClient {
             r.run();
             return true;
         });
+    }
+
+    /** Kingdom Core key bindings that share a default key and modifier with another Kingdom Core binding, or null. */
+    @javax.annotation.Nullable
+    private static String keyClashes() {
+        List<String> clashes = new java.util.ArrayList<>();
+        net.minecraft.client.KeyMapping[] all = Minecraft.getInstance().options.keyMappings;
+        for (net.minecraft.client.KeyMapping ours : all) {
+            if (!ours.getName().startsWith("key.kingdom_core.") || ours.getDefaultKey().getValue() == -1) continue;
+            for (net.minecraft.client.KeyMapping other : all) {
+                if (other == ours || !other.getName().startsWith("key.kingdom_core.")) continue;
+                if (!other.getDefaultKey().equals(ours.getDefaultKey()) || other.getDefaultKeyModifier() != ours.getDefaultKeyModifier()) continue;
+                if (other.getName().compareTo(ours.getName()) < 0) continue; // each pair once
+                clashes.add(ours.getName() + " = " + other.getName() + " (" + ours.getDefaultKey().getDisplayName().getString() + ")");
+            }
+        }
+        return clashes.isEmpty() ? null : "key bindings clash: " + clashes;
     }
 
     private static void check(List<Step> s, java.util.function.Supplier<String> problemOrNull) {
