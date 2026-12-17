@@ -268,10 +268,12 @@ public final class PlaytestClient {
                     run(more, () -> {
                         coinsBefore = ClientState.coins();
                         chatMark = CHAT.size();
-                        // buy the first thing on the shelf, the way a player clicks it
+                        // buy the first thing on the shelf the way a player does: pick its row, then press Buy
                         ShopScreen sc = (ShopScreen) Minecraft.getInstance().screen;
                         double[] at = sc.firstItemCenter();
                         sc.mouseClicked(at[0], at[1], 0);
+                        double[] buy = sc.buyButtonCenter();
+                        sc.mouseClicked(buy[0], buy[1], 0);
                     });
                     waitTicks(more, 30);
                     check(more, () -> ClientState.coins() < coinsBefore ? null
