@@ -634,7 +634,8 @@ public final class PlaytestClient {
         for (int i = 0; i < ids.size(); i++) {
             int col = i % 7, row = i / 7;
             cmd(s, "summon " + ids.get(i) + " " + (w[0] + col * 3 - 9) + " " + w[1] + " " + (w[2] - 8 - row * 5)
-                    + " {NoAI:1b,PersistenceRequired:1b,Tags:[\"pt_enemy\"],Rotation:[0f,0f]}");
+                    // Invulnerable: a 1-health Ilvrae shade breaks on any hit (by design), and once broke before the check.
+                    + " {NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,Tags:[\"pt_enemy\"],Rotation:[0f,0f]}");
         }
         waitTicks(s, 60);
         shot(s, "enemies-day");
