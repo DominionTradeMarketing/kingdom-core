@@ -433,15 +433,15 @@ public final class GameplaySelfTest {
             }
         }
         // Venom Tracks: every spider drops an eye while the hero still needs them (person: "can't find enough spiders").
-        QuestDefinition venom = Definitions.quests().get("venom_tracks");
-        if (venom != null) {
+        QuestDefinition venomQuest = Definitions.quests().get("venom_tracks");
+        if (venomQuest != null) {
             r.activeQuests.clear();
-            r.activeQuests.put("venom_tracks", new int[venom.objectives().size()]);
+            r.activeQuests.put("venom_tracks", new int[venomQuest.objectives().size()]);
             hero.getInventory().clearContent();
             home(hero, center);
             AABB around = new AABB(center).inflate(10);
             level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, around).forEach(Entity::discard);
-            int need = venom.objectives().get(0).count();
+            int need = venomQuest.objectives().get(0).count();
             for (int i = 0; i < need; i++) {
                 killOne(level, hero, EntityType.SPIDER, center);
                 // Pick the drops up, as a player walking over them would.
