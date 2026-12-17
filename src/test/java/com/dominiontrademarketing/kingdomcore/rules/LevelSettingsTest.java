@@ -47,6 +47,9 @@ class LevelSettingsTest {
         assertEquals(1.0, s.damageMultiplier(1), 1e-9);
         assertEquals(1.2, s.damageMultiplier(11), 1e-9);
         assertEquals(s.damageMultiplier(50), s.damageMultiplier(80), 1e-9);
+        assertEquals(0.0, s.speedBonus(1), 1e-9);
+        assertTrue(s.speedBonus(50) > 0.25 && s.speedBonus(50) < 0.35, "speed at 50: " + s.speedBonus(50));
+        assertEquals(s.speedBonus(50), s.speedBonus(90), 1e-9);
         assertEquals(0, s.bonusHearts(4));
         assertEquals(1, s.bonusHearts(5));
         assertEquals(10, s.bonusHearts(99));

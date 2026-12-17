@@ -77,6 +77,7 @@ public final class Levels {
     private Levels() {}
 
     static final ResourceLocation HEARTS = ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "level_hearts");
+    static final ResourceLocation SPEED = ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "level_speed");
     private static final Random RANDOM = new Random();
 
     /** Game time when a player's Second Wind / Heroic Leap is ready again. */
@@ -295,8 +296,9 @@ public final class Levels {
         LevelSettings s = settings();
         if (level > s.statCap()) return "Past level " + s.statCap() + ": coin purses every " + s.postCapEvery() + " levels";
         String hearts = s.bonusHearts(level) > s.bonusHearts(level - 1) ? " and +1 heart" : "";
-        return "+" + Math.round(s.damagePerLevel() * 100) + "% damage" + hearts + " (now +"
-                + Math.round((s.damageMultiplier(level) - 1) * 100) + "% damage, +" + s.bonusHearts(level) + " hearts)";
+        return "+" + Math.round(s.damagePerLevel() * 100) + "% damage, faster walking" + hearts + " (now +"
+                + Math.round((s.damageMultiplier(level) - 1) * 100) + "% damage, +" + Math.round(s.speedBonus(level) * 100) + "% speed, +"
+                + s.bonusHearts(level) + " hearts)";
     }
 
     /** A rolled weapon of the player's class (from its starter kit), at least {@code rarity}. */
@@ -322,20 +324,22 @@ public final class Levels {
 
     // ------------------------------------------------------------ stats and powers
 
-    /** Bonus hearts as a max-health modifier. Transient, so it's put back every couple of seconds (respawns). */
+    /** Bonus hearts and walking speed as attribute modifiers. Transient, so they're put back every couple of seconds (respawns). */
     public static void refreshStats(ServerPlayer p) {
-        AttributeInstance inst = p.getAttribute(Attributes.MAX_HEALTH);
-        if (inst == null) return;
-        int hearts = settings().bonusHearts(record(p).level);
-        if (hearts <= 0) {
-            if (inst.hasModifier(HEARTS)) inst.removeModifier(HEARTS);
-        } else {
-            AttributeModifier cur = inst.getModifier(HEARTS);
-            if (cur == null || cur.amount() != hearts * 2.0) {
-                inst.addOrUpdateTransientModifier(new AttributeModifier(HEARTS, hearts * 2.0, AttributeModifier.Operation.ADD_VALUE));
-            }
-        }
+        int lv = record(p).level;
+        setModifier(p.getAttribute(Attributes.MAX_HEALTH), HEARTS, settings().bonusHearts(lv) * 2.0, AttributeModifier.Operation.ADD_VALUE);
+        setModifier(p.getAttribute(Attributes.MOVEMENT_SPEED), SPEED, settings().speedBonus(lv), AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
         if (p.getHealth() > p.getMaxHealth()) p.setHealth(p.getMaxHealth());
+    }
+
+    private static void setModifier(@Nullable AttributeInstance inst, ResourceLocation id, double amount, AttributeModifier.Operation op) {
+        if (inst == null) return;
+        if (amount <= 0) {
+            if (inst.hasModifier(id)) inst.removeModifier(id);
+            return;
+        }
+        AttributeModifier cur = inst.getModifier(id);
+        if (cur == null || Math.abs(cur.amount() - amount) > 1e-9) inst.addOrUpdateTransientModifier(new AttributeModifier(id, amount, op));
     }
 
     private static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {

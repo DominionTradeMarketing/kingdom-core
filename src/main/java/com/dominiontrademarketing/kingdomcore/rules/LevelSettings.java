@@ -19,7 +19,7 @@ import com.google.gson.JsonObject;
  */
 public record LevelSettings(
         int xpBase, int xpStep, int xpMax,
-        int statCap, double damagePerLevel, int heartsEvery,
+        int statCap, double damagePerLevel, int heartsEvery, double speedPerLevel,
         Map<String, Double> xp,
         int[] ringLevels,
         int postCapEvery, int postCapCoins,
@@ -35,7 +35,7 @@ public record LevelSettings(
      */
     public record Milestone(int level, String name, String desc, int coins, String weapon, String power) {}
 
-    public static final LevelSettings DEFAULTS = new LevelSettings(150, 50, 2600, 50, 0.02, 5, Map.of(),
+    public static final LevelSettings DEFAULTS = new LevelSettings(150, 50, 2600, 50, 0.02, 5, 0.006, Map.of(),
             new int[] {1, 10, 20, 30, 40}, 5, 250, List.of(), Map.of());
 
     /** XP needed to go from {@code level} to the next. */
@@ -54,6 +54,11 @@ public record LevelSettings(
     /** Damage multiplier for a level: +{@code damagePerLevel} per level past 1, up to the stat cap. */
     public double damageMultiplier(int level) {
         return 1 + damagePerLevel * (Math.min(level, statCap) - 1);
+    }
+
+    /** Walking speed bonus for a level (a share of base speed): +{@code speedPerLevel} per level past 1, up to the cap. */
+    public double speedBonus(int level) {
+        return speedPerLevel * (Math.min(level, statCap) - 1);
     }
 
     /** Extra hearts for a level: one every {@code heartsEvery} levels, up to the stat cap. */
@@ -141,6 +146,7 @@ public record LevelSettings(
                 stats.has("cap_level") ? stats.get("cap_level").getAsInt() : DEFAULTS.statCap,
                 stats.has("damage_per_level") ? stats.get("damage_per_level").getAsDouble() : DEFAULTS.damagePerLevel,
                 stats.has("heart_every") ? stats.get("heart_every").getAsInt() : DEFAULTS.heartsEvery,
+                stats.has("speed_per_level") ? stats.get("speed_per_level").getAsDouble() : DEFAULTS.speedPerLevel,
                 xp, rings,
                 post.has("every") ? Math.max(1, post.get("every").getAsInt()) : DEFAULTS.postCapEvery,
                 post.has("coins") ? post.get("coins").getAsInt() : DEFAULTS.postCapCoins,

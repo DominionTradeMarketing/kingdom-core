@@ -89,6 +89,7 @@ public final class LevelCommands {
         d.chip("XP " + r.xp + " / " + s.need(lv), "info");
         d.chip("+" + Math.round((s.damageMultiplier(lv) - 1) * 100) + "% damage", "good");
         d.chip("+" + s.bonusHearts(lv) + " hearts", "good");
+        d.chip("+" + Math.round(s.speedBonus(lv) * 100) + "% speed", "good");
         Milestone next = s.nextMilestone(lv);
         d.greet(next == null
                 ? "Every reward is yours. Past level " + s.statCap() + " you get a coin purse every " + s.postCapEvery() + " levels."

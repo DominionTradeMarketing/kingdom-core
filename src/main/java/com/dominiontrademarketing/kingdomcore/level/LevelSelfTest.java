@@ -72,6 +72,9 @@ public final class LevelSelfTest {
             Levels.refreshStats(hero);
             double extra = hero.getAttributeValue(Attributes.MAX_HEALTH) - hero.getAttributeBaseValue(Attributes.MAX_HEALTH);
             if (extra < s.bonusHearts(5) * 2 - 0.01) bad.add("level 5 max health bonus " + extra + ", expected " + s.bonusHearts(5) * 2);
+            var speed = hero.getAttribute(Attributes.MOVEMENT_SPEED);
+            var mod = speed == null ? null : speed.getModifier(Levels.SPEED);
+            if (mod == null || Math.abs(mod.amount() - s.speedBonus(5)) > 1e-6) bad.add("level 5 walking speed bonus " + (mod == null ? "missing" : mod.amount()));
 
             // damage: level 11 hits 20% harder than level 1; Executioner doubles on a low enemy at 20
             Zombie z = EntityType.ZOMBIE.create(level);
