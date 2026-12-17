@@ -396,7 +396,10 @@ public final class PartyManager {
                 moved.add(quest.name());
             }
         }
-        if (!moved.isEmpty()) data.setDirty();
+        if (!moved.isEmpty()) {
+            data.setDirty();
+            com.dominiontrademarketing.kingdomcore.quest.QuestManager.autoComplete(mate);
+        }
         if (xp > 0) mate.giveExperiencePoints(xp);
         if (coins > 0) com.dominiontrademarketing.kingdomcore.economy.Coins.give(mate, coins, null);
         List<String> got = new ArrayList<>();

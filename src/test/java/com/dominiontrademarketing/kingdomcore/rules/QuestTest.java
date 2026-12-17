@@ -137,4 +137,22 @@ class QuestTest {
         assertFalse(p.canTurnIn(q, id -> 0, boss -> false));
         assertTrue(p.canTurnIn(q, id -> 0, boss -> boss.equals("naga")));
     }
+
+    @Test
+    void huntTargets() {
+        QuestDefinition q = quest();
+        // kill objectives hunt their target; hand-ins only hunt when they name a "from" creature
+        assertEquals("twilightforest:redcap", q.objectives().get(0).hunt());
+        assertEquals("", q.objectives().get(1).hunt());
+        JsonObject json = JsonParser.parseString("""
+                {"name": "Venom", "objectives": [
+                  {"type": "deliver", "target": "minecraft:spider_eye", "count": 3, "from": "minecraft:spider"},
+                  {"type": "kill", "target": "minecraft:slime", "count": 2, "from": "minecraft:ignored"}
+                ]}
+                """).getAsJsonObject();
+        QuestDefinition venom = QuestDefinition.fromJson("venom", json);
+        assertEquals("minecraft:spider", venom.objectives().get(0).hunt());
+        assertEquals("minecraft:slime", venom.objectives().get(1).hunt());
+        assertEquals("", venom.objectives().get(1).from());
+    }
 }

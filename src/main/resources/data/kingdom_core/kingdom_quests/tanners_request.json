@@ -9,7 +9,8 @@
       "type": "deliver",
       "target": "minecraft:leather",
       "count": 10,
-      "text": "Leather"
+      "text": "Leather",
+      "from": "minecraft:cow"
     }
   ],
   "rewards": {

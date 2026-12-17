@@ -8,7 +8,7 @@
     {
       "type": "kill",
       "target": "kingdom_core:carrion_ghoul",
-      "count": 8,
+      "count": 6,
       "text": "Ghouls slain"
     }
   ],

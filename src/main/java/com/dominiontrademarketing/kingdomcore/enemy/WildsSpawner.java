@@ -108,9 +108,55 @@ public final class WildsSpawner {
         return out;
     }
 
-    private static boolean fits(EntityType<?> type, ServerLevel level, BlockPos p, RandomSource random) {
+    public static boolean fits(EntityType<?> type, ServerLevel level, BlockPos p, RandomSource random) {
         return SpawnPlacements.isSpawnPositionOk(type, level, p)
                 && SpawnPlacements.checkSpawnRules(type, level, MobSpawnType.NATURAL, p, random);
+    }
+
+    /**
+     * Whether {@code type} may be placed at this spot by our wild rules: our enemies by their own spawn rules (ring,
+     * light, caves, but not the biome), vanilla spiders, cave spiders and slimes like {@link #spiderCanSpawn}.
+     */
+    public static boolean canSpawnAt(EntityType<?> type, ServerLevel level, BlockPos p, RandomSource random) {
+        if (type == EntityType.SPIDER || type == EntityType.CAVE_SPIDER || type == EntityType.SLIME) {
+            return level.getDifficulty() != Difficulty.PEACEFUL
+                    && SpawnPlacements.isSpawnPositionOk(type, level, p)
+                    && Mob.checkMobSpawnRules(cast(type), level, MobSpawnType.NATURAL, p, random)
+                    && EnemySpawns.ringAllows(level, MobSpawnType.NATURAL, p, 1);
+        }
+        return ours(type) && fits(type, level, p, random);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static EntityType<? extends Mob> cast(EntityType<?> type) {
+        return (EntityType<? extends Mob>) type;
+    }
+
+    /**
+     * Quest hunt helper: places up to {@code count} of {@code type} around {@code spot} (spot first, then nearby),
+     * each checked with {@link #canSpawnAt}. Returns the mobs placed.
+     */
+    public static List<Mob> spawnFor(ServerLevel level, EntityType<?> type, BlockPos spot, int count, RandomSource random) {
+        List<Mob> out = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            BlockPos p = i == 0 ? spot : spot.offset(random.nextInt(5) - 2, 0, random.nextInt(5) - 2);
+            if (!canSpawnAt(type, level, p, random)) continue;
+            if (!level.noCollision(type.getSpawnAABB(p.getX() + 0.5, p.getY(), p.getZ() + 0.5))) continue;
+            if (!(type.create(level) instanceof Mob mob)) continue;
+            mob.moveTo(p.getX() + 0.5, p.getY(), p.getZ() + 0.5, random.nextFloat() * 360, 0);
+            if (!mob.checkSpawnObstruction(level)) {
+                mob.discard();
+                continue;
+            }
+            net.neoforged.neoforge.event.EventHooks.finalizeMobSpawn(mob, level, level.getCurrentDifficultyAt(p), MobSpawnType.NATURAL, null);
+            if (mob.isSpawnCancelled()) {
+                mob.discard();
+                continue;
+            }
+            level.addFreshEntityWithPassengers(mob);
+            out.add(mob);
+        }
+        return out;
     }
 
     /** Spiders: vanilla's rules minus the darkness, plus our first ring (never in or next to town). */
@@ -227,7 +273,7 @@ public final class WildsSpawner {
         return 0;
     }
 
-    private static BlockPos surfaceSpot(ServerLevel level, int x, int z) {
+    public static BlockPos surfaceSpot(ServerLevel level, int x, int z) {
         int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
         BlockPos p = new BlockPos(x, y, z);
         if (!level.getBlockState(p.below()).isSolid() || !level.getFluidState(p).isEmpty()) return null;
@@ -235,7 +281,7 @@ public final class WildsSpawner {
     }
 
     /** An open floor within 10 blocks up or down of the player's height. */
-    private static BlockPos caveSpot(ServerLevel level, int x, int y0, int z) {
+    public static BlockPos caveSpot(ServerLevel level, int x, int y0, int z) {
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         for (int dy = 0; dy <= 10; dy++) {
             for (int sign = -1; sign <= 1; sign += 2) {

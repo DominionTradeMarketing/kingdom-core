@@ -3,16 +3,16 @@
   "giver": "quest_board",
   "repeatable": true,
   "cooldown_minutes": 30,
-  "description": "Tall dark things haunt the old portals. Bring proof.",
+  "description": "Strange lights drift around the old ruined portals at night, and travellers follow them into the bog. Snuff them out.",
   "objectives": [
     {
-      "type": "deliver",
-      "target": "minecraft:ender_pearl",
-      "text": "Ender pearls",
-      "count": 4
+      "type": "kill",
+      "target": "kingdom_core:marsh_wisp",
+      "text": "Marsh wisps snuffed",
+      "count": 6
     }
   ],
   "rewards": {
-    "coins": 45
+    "coins": 40
   }
 }

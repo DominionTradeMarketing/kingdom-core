@@ -51,6 +51,22 @@ public final class EnemySpawns {
     private static final Extra CAVES = (l, p, r) -> p.getY() < CAVE_MAX_Y && !l.canSeeSky(p);
     private static final Extra SURFACE = (l, p, r) -> l.canSeeSky(p);
 
+    /**
+     * Where each world enemy lives, for the quest tracker ("head out to tier 2 lands") and the quest hunt helper.
+     * Filled when spawn rules are registered; vanilla spiders and slimes are tier 1 (see WildsSpawner).
+     */
+    public record SpawnInfo(int tier, boolean caves, boolean night) {}
+
+    private static final Map<EntityType<?>, SpawnInfo> INFO = new HashMap<>();
+
+    /** Spawn facts for an enemy, or null for things that don't spawn in the wild by our rules (bosses, animals, Twilight Forest). */
+    @javax.annotation.Nullable
+    public static SpawnInfo info(EntityType<?> type) {
+        if (type == EntityType.SPIDER || type == EntityType.SLIME) return new SpawnInfo(1, false, false);
+        if (type == EntityType.CAVE_SPIDER) return new SpawnInfo(1, true, false);
+        return INFO.get(type);
+    }
+
     public static void onRegisterPlacements(RegisterSpawnPlacementsEvent event) {
         monster(event, ModEnemies.GREENWOOD_ARCHER.get(), 2, ANYWHERE, false);
         monster(event, ModEnemies.GREENWOOD_WARDEN.get(), 3, ANYWHERE, false);
@@ -88,6 +104,7 @@ public final class EnemySpawns {
 
     /** Monsters: vanilla monster rules (dark enough) when {@code needsDark}, otherwise any light, plus the ring. */
     private static <T extends Monster> void monster(RegisterSpawnPlacementsEvent event, EntityType<T> type, int tier, Extra extra, boolean needsDark) {
+        INFO.put(type, new SpawnInfo(tier, extra == CAVES, needsDark && extra != CAVES));
         event.register(type, SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                 (t, level, reason, pos, random) -> {
                     boolean base = needsDark
@@ -99,6 +116,7 @@ public final class EnemySpawns {
     }
 
     private static <T extends Mob> void slime(RegisterSpawnPlacementsEvent event, EntityType<T> type, int tier, Extra extra, boolean needsDark) {
+        INFO.put(type, new SpawnInfo(tier, extra == CAVES, needsDark && extra != CAVES));
         event.register(type, SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                 (t, level, reason, pos, random) -> level.getDifficulty() != Difficulty.PEACEFUL
                         && Mob.checkMobSpawnRules(t, level, reason, pos, random)
