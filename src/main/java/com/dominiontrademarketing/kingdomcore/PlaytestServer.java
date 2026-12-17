@@ -143,6 +143,22 @@ public final class PlaytestServer {
             gates.add(id, a);
         });
         o.add("gates", gates);
+        // camera spots in town for screenshots (market, bounty board, castle entrance, throne room...)
+        JsonObject views = new JsonObject();
+        BlockPos origin = data.townOrigin();
+        if (origin != null) {
+            com.dominiontrademarketing.kingdomcore.town.TownBuilder.views(server).forEach((name, v) -> {
+                JsonArray a = new JsonArray();
+                a.add(origin.getX() + v[0]);
+                a.add(origin.getY() + v[1]);
+                a.add(origin.getZ() + v[2]);
+                a.add(origin.getX() + v[3]);
+                a.add(origin.getY() + v[4]);
+                a.add(origin.getZ() + v[5]);
+                views.add(name, a);
+            });
+        }
+        o.add("views", views);
         // a spot where a clan may plant its Heart: land, far enough from the town and every boss site
         Map<String, com.dominiontrademarketing.kingdomcore.rules.Area> zones = new java.util.LinkedHashMap<>();
         Land.protectedZones(server).forEach((k, v) -> zones.put(Land.zoneLabel(k), v));

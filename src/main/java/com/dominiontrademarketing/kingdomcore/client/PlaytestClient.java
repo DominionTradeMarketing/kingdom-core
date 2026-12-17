@@ -123,6 +123,15 @@ public final class PlaytestClient {
             cmd(x, "gamemode survival");
             tp(x, c[0] + 0.5, c[1] + 2, c[2] + 0.5, c[0], c[1] + 2, c[2] - 20);
             shot(x, "town-center-hud");
+            // the town's showcase spots, as a player sees them (market, bounty board, castle, throne room...)
+            if (world.has("views")) {
+                for (Map.Entry<String, com.google.gson.JsonElement> v : world.getAsJsonObject("views").entrySet()) {
+                    int[] a = arr(v.getValue().getAsJsonArray());
+                    tp(x, a[0] + 0.5, a[1], a[2] + 0.5, a[3] + 0.5, a[4], a[5] + 0.5);
+                    waitTicks(x, 20);
+                    shot(x, "view-" + v.getKey());
+                }
+            }
             run(x, () -> {
                 int labels = 0;
                 for (Entity e : Minecraft.getInstance().level.entitiesForRendering()) {

@@ -70,10 +70,20 @@ public final class TownBuilder {
                        List<Label> labels, List<Sign> signs) {}
 
     /** A sign the mod puts up after the tiles, with its text (quest board notices, crossroads signposts). */
-    public record Sign(BlockPos pos, String block, String facing, List<String> lines) {}
+    /** A wall sign the mod writes; {@code color} is a dye name (white by default), {@code glow} glowing text. */
+    public record Sign(BlockPos pos, String block, String facing, List<String> lines, String color, boolean glow) {
+        public Sign(BlockPos pos, String block, String facing, List<String> lines) {
+            this(pos, block, facing, lines, "white", true);
+        }
+    }
 
     /** A building name floating at {@code pos}; {@code ground} is where a map waypoint for it goes. */
-    public record Label(String name, BlockPos pos, BlockPos ground, @javax.annotation.Nullable BlockPos sign, String signFacing) {}
+    public record Label(String name, BlockPos pos, BlockPos ground, @javax.annotation.Nullable BlockPos sign, String signFacing,
+            String signKind) {
+        public Label(String name, BlockPos pos, BlockPos ground, @javax.annotation.Nullable BlockPos sign, String signFacing) {
+            this(name, pos, ground, sign, signFacing, "wall");
+        }
+    }
 
     /**
      * A townsperson, guard or animal to spawn once the town is placed. {@code pen} is the fenced pen a farm animal
@@ -93,6 +103,26 @@ public final class TownBuilder {
     }
 
     public record Tile(String name, int x, int z) {}
+
+    /** Camera spots from town.json "views" (relative: x, y, z, look x, look y, look z), for the agent play test. */
+    public static Map<String, int[]> views(MinecraftServer server) {
+        Map<String, int[]> out = new java.util.LinkedHashMap<>();
+        Optional<Resource> res = server.getResourceManager().getResource(META);
+        if (res.isEmpty()) return out;
+        try (Reader reader = res.get().openAsReader()) {
+            JsonObject o = JsonParser.parseReader(reader).getAsJsonObject();
+            if (!o.has("views")) return out;
+            for (Map.Entry<String, JsonElement> e : o.getAsJsonObject("views").entrySet()) {
+                JsonArray a = e.getValue().getAsJsonArray();
+                int[] v = new int[6];
+                for (int i = 0; i < 6; i++) v[i] = a.get(i).getAsInt();
+                out.put(e.getKey(), v);
+            }
+        } catch (Exception e) {
+            KingdomCore.LOGGER.error("Could not read town.json views", e);
+        }
+        return out;
+    }
 
     public static Meta loadMeta(MinecraftServer server) {
         Optional<Resource> res = server.getResourceManager().getResource(META);
@@ -134,7 +164,8 @@ public final class TownBuilder {
                     JsonObject l = e.getAsJsonObject();
                     JsonObject sign = l.has("sign") ? l.getAsJsonObject("sign") : null;
                     labels.add(new Label(l.get("name").getAsString(), pos(l.getAsJsonArray("pos")), pos(l.getAsJsonArray("ground")),
-                            sign == null ? null : pos(sign.getAsJsonArray("pos")), sign == null ? "" : sign.get("facing").getAsString()));
+                            sign == null ? null : pos(sign.getAsJsonArray("pos")), sign == null ? "" : sign.get("facing").getAsString(),
+                            sign != null && sign.has("kind") ? sign.get("kind").getAsString() : "wall"));
                 }
             }
             List<Sign> signs = new ArrayList<>();
@@ -143,7 +174,8 @@ public final class TownBuilder {
                     JsonObject g = e.getAsJsonObject();
                     List<String> lines = new ArrayList<>();
                     for (JsonElement l : g.getAsJsonArray("lines")) lines.add(l.getAsString());
-                    signs.add(new Sign(pos(g.getAsJsonArray("pos")), g.get("block").getAsString(), g.get("facing").getAsString(), lines));
+                    signs.add(new Sign(pos(g.getAsJsonArray("pos")), g.get("block").getAsString(), g.get("facing").getAsString(), lines,
+                            g.has("color") ? g.get("color").getAsString() : "white", !g.has("glow") || g.get("glow").getAsBoolean()));
                 }
             }
             return new Meta(size.get(0).getAsInt(), size.get(1).getAsInt(), size.get(2).getAsInt(),
