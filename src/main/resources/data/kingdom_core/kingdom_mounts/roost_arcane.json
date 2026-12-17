@@ -1,0 +1,24 @@
+{
+  "_comment": "Draft. Lent to every member of a clan whose Beast Roost (this theme) is at roost_level in kingdom_settings/mounts.json. Flies: flight_seconds of climbing, then it glides.",
+  "name": "Crystal Dragon",
+  "order": 44,
+  "model": "roost_arcane",
+  "source": "roost",
+  "from_roost": "arcane",
+  "how": "Your clan builds a Crystal Dragon Roost and upgrades it to the top level",
+  "about": "A glittering dragon of living crystal. It flies: hold jump to climb, let go to glide.",
+  "icon": "minecraft:amethyst_shard",
+  "health": 44,
+  "speed": 0.31,
+  "jump": 0.7,
+  "armor": 2,
+  "step": 1.1,
+  "flight_seconds": 10,
+  "perks": [],
+  "coats": {
+    "arcane": {
+      "name": "Crystal Dragon",
+      "texture": "kingdom_core:textures/entity/beast_arcane.png"
+    }
+  }
+}

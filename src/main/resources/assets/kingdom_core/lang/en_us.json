@@ -260,6 +260,11 @@
   "entity.kingdom_core.mount_ghost_stag": "Ghost Stag",
   "entity.kingdom_core.mount_pale_dire_wolf": "Pale Dire Wolf",
   "entity.kingdom_core.mount_cinder_drake": "Cinder Drake",
+  "entity.kingdom_core.mount_roost_stone": "Griffin",
+  "entity.kingdom_core.mount_roost_dread": "Crimson Drake",
+  "entity.kingdom_core.mount_roost_sylvan": "Moss Owl",
+  "entity.kingdom_core.mount_roost_dwarven": "Clockwork Hawk",
+  "entity.kingdom_core.mount_roost_arcane": "Crystal Dragon",
   "block.kingdom_core.grave": "Grave",
   "key.kingdom_core.pouch": "Open the loot pouch",
   "item.kingdom_core.daily_chest": "Daily Chest"

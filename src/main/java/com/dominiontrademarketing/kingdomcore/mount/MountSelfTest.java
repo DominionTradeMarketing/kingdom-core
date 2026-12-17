@@ -50,10 +50,15 @@ public final class MountSelfTest {
             if (Mounts.entityTypeFor(def).create(level) == null) bad.add(def.id() + " entity can't be made");
         }
         for (String model : Mounts.GEO.keySet()) {
-            for (String f : new String[] {"geo/entity/mount_" + model + ".geo.json", "animations/entity/mount_" + model + ".animation.json",
-                    "textures/entity/mount_" + model + ".png"}) {
+            String a = Mounts.modelAsset(model);
+            for (String f : new String[] {"geo/entity/" + a + ".geo.json", "animations/entity/" + a + ".animation.json", "textures/entity/" + a + ".png"}) {
                 if (MountSelfTest.class.getResource("/assets/kingdom_core/" + f) == null) bad.add("missing " + f);
             }
+            // the animations the mount plays: idle and fly for Roost beasts, idle/walk/run for the rest (+ fly for flyers)
+            String anims = resourceText("/assets/kingdom_core/animations/entity/" + a + ".animation.json");
+            List<String> need = new ArrayList<>(model.startsWith("roost_") ? List.of("idle", "fly") : List.of("idle", "walk", "run"));
+            for (MountDefinition def : Mounts.all().values()) if (def.model().equals(model) && def.flies() && !need.contains("fly")) need.add("fly");
+            for (String n : need) if (!anims.contains("\"" + n + "\"")) bad.add(a + " has no " + n + " animation");
         }
         for (MountDefinition def : Mounts.all().values()) {
             for (MountDefinition.Coat coat : def.coats().values()) {
@@ -175,6 +180,7 @@ public final class MountSelfTest {
 
             progress(level, hero, starter, s, r, bad);
             bossMounts(level, hero, s, bad);
+            roostMounts(level, hero, s, bad);
 
             // a tight spot (something right over the player's head): the mount appears on open ground next to them
             BlockPos head = BlockPos.containing(hero.getX(), hero.getY() + 1, hero.getZ());
@@ -224,6 +230,48 @@ public final class MountSelfTest {
         r.coins = coinsBefore;
         hero.moveTo(center.getX() + 0.5, center.getY(), center.getZ() + 0.5, 0, 0);
         return verdict(bad, "mounts=" + Mounts.all().size());
+    }
+
+    /** A clan's top-level Beast Roost lends its beast (a flyer) to members; losing the Roost takes it back. */
+    private static void roostMounts(ServerLevel level, FakePlayer hero, MountData.Stable s, List<String> bad) {
+        var kd = KingdomData.get(level.getServer());
+        var existing = kd.clanOf(hero.getUUID());
+        var clan = existing != null ? existing : new com.dominiontrademarketing.kingdomcore.data.Clan("mountroost", "MountRoost", hero.getUUID());
+        if (existing == null) kd.clans().put(clan.id, clan);
+        var roost = new com.dominiontrademarketing.kingdomcore.data.Clan.PlacedModule(9997, "beast_roost", "sylvan", 2, BlockPos.ZERO, 0, 0);
+        clan.modules.add(roost);
+        try {
+            int roostMounts = 0;
+            for (MountDefinition def : Mounts.all().values()) {
+                if (def.fromRoost().isEmpty()) continue;
+                roostMounts++;
+                if (!Mounts.ROOST_THEMES.contains(def.fromRoost())) bad.add(def.id() + " has unknown Roost theme " + def.fromRoost());
+                if (!def.flies()) bad.add(def.id() + " (a Roost beast) doesn't fly");
+                s.owned.remove(def.id());
+            }
+            if (roostMounts != Mounts.ROOST_THEMES.size()) bad.add(roostMounts + " Roost mounts for " + Mounts.ROOST_THEMES.size() + " themes");
+            Mounts.syncRoost(hero);
+            if (s.owned.contains("roost_sylvan")) bad.add("a level 2 Roost already lends its beast");
+            roost.level = Mounts.settings().roostLevel();
+            Mounts.syncRoost(hero);
+            if (!s.owned.contains("roost_sylvan")) bad.add("a top-level Roost didn't lend its beast");
+            if (s.owned.contains("roost_dread")) bad.add("got another theme's Roost beast");
+            s.active = "roost_sylvan";
+            s.readyAt = 0;
+            Mounts.sendHome(hero, false);
+            Mounts.whistle(hero);
+            MountEntity m = Mounts.outFor(hero);
+            if (m == null || !(m instanceof GeoMountEntity) || !m.flies()) bad.add("the Roost beast didn't come, or can't fly");
+            clan.modules.remove(roost);
+            Mounts.syncRoost(hero);
+            if (s.owned.contains("roost_sylvan")) bad.add("kept the Roost beast after the Roost was gone");
+            if ("roost_sylvan".equals(s.active)) bad.add("the whistle still calls a beast that went home to the Roost");
+            if (Mounts.outFor(hero) != null && "roost_sylvan".equals(Mounts.outFor(hero).mountId())) bad.add("the lent beast stayed out");
+        } finally {
+            clan.modules.remove(roost);
+            if (existing == null) kd.clans().remove(clan.id);
+            Mounts.sendHome(hero, false);
+        }
     }
 
     /** Rare boss mounts go to everyone who helps (once), and the flyer climbs, tires and glides. */
@@ -401,6 +449,14 @@ public final class MountSelfTest {
             }
         }
         hero.removeAllEffects();
+    }
+
+    private static String resourceText(String path) {
+        try (var in = MountSelfTest.class.getResourceAsStream(path)) {
+            return in == null ? "" : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        } catch (java.io.IOException e) {
+            return "";
+        }
     }
 
     private static String verdict(List<String> bad, String notes) {
