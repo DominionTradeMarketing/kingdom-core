@@ -50,9 +50,9 @@ public final class WildsSpawner {
     private static final int CAP_RADIUS = 48;
     private static final int MIN_DIST = 20, MAX_DIST = 40;
     private static final int TRIES = 16;
-    /** Spiders: weight in the pick (bandits are 20) and group size. */
-    public static final int SPIDER_WEIGHT = 20;
-    private static final int SPIDER_MIN = 1, SPIDER_MAX = 2;
+    /** Spiders: weight in the pick (bandits are 20; spiders are the first quest) and group size. */
+    public static final int SPIDER_WEIGHT = 30;
+    private static final int SPIDER_MIN = 1, SPIDER_MAX = 3;
     /** Wildlife: chance per player per check, and no top-up while this many animals are near. */
     public static final double ANIMAL_CHANCE = 0.3;
     public static final int ANIMAL_CAP = 8;

@@ -432,6 +432,29 @@ public final class GameplaySelfTest {
                 giver.discard();
             }
         }
+        // Venom Tracks: every spider drops an eye while the hero still needs them (person: "can't find enough spiders").
+        QuestDefinition venom = Definitions.quests().get("venom_tracks");
+        if (venom != null) {
+            r.activeQuests.clear();
+            r.activeQuests.put("venom_tracks", new int[venom.objectives().size()]);
+            hero.getInventory().clearContent();
+            home(hero, center);
+            AABB around = new AABB(center).inflate(10);
+            level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, around).forEach(Entity::discard);
+            int need = venom.objectives().get(0).count();
+            for (int i = 0; i < need; i++) {
+                killOne(level, hero, EntityType.SPIDER, center);
+                // Pick the drops up, as a player walking over them would.
+                for (var drop : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, around)) {
+                    if (drop.getItem().is(Items.SPIDER_EYE)) hero.getInventory().placeItemBackInInventory(drop.getItem().copy());
+                    drop.discard();
+                }
+            }
+            int eyes = QuestManager.countItem(hero, "minecraft:spider_eye");
+            if (eyes < need) bad.add("venom_tracks: " + eyes + " spider eyes from " + need + " spiders (should be guaranteed)");
+            if (QuestManager.needs(hero, "minecraft:spider_eye")) bad.add("venom_tracks: still needs eyes with " + eyes);
+            hero.getInventory().clearContent();
+        }
         // bounty limit
         r.activeQuests.clear();
         r.questReadyAt.clear();

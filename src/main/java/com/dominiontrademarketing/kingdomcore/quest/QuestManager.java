@@ -318,6 +318,37 @@ public final class QuestManager {
         return Chat.info("Dropped " + (quest != null ? quest.name() : questId) + ".");
     }
 
+    /**
+     * Quest items a mob always drops while the killer still needs them for a hand-in quest (person 2026-12-17: hard
+     * to get spider eyes). Vanilla's 1 in 3 still applies to everyone else.
+     */
+    static final Map<String, String> QUEST_DROPS = Map.of(
+            "minecraft:spider", "minecraft:spider_eye",
+            "minecraft:cave_spider", "minecraft:spider_eye");
+
+    public static void onLivingDrops(net.neoforged.neoforge.event.entity.living.LivingDropsEvent event) {
+        if (!(event.getSource().getEntity() instanceof ServerPlayer player)) return;
+        String drop = QUEST_DROPS.get(BuiltInRegistries.ENTITY_TYPE.getKey(event.getEntity().getType()).toString());
+        if (drop == null || !needs(player, drop)) return;
+        Item item = item(drop);
+        if (event.getDrops().stream().anyMatch(e -> e.getItem().is(item))) return;
+        var e = event.getEntity();
+        event.getDrops().add(new net.minecraft.world.entity.item.ItemEntity(e.level(), e.getX(), e.getY() + 0.3, e.getZ(), new ItemStack(item)));
+    }
+
+    /** Whether the player still needs more of this item for an active quest's hand-in. */
+    public static boolean needs(ServerPlayer player, String itemId) {
+        PlayerRecord record = KingdomData.get(player.server).player(player.getUUID());
+        for (String id : record.activeQuests.keySet()) {
+            QuestDefinition quest = Definitions.quests().get(id);
+            if (quest == null) continue;
+            for (QuestDefinition.Objective o : quest.objectives()) {
+                if (o.type() == QuestDefinition.ObjectiveType.DELIVER && o.target().equals(itemId) && countItem(player, itemId) < o.count()) return true;
+            }
+        }
+        return false;
+    }
+
     /** Counts kills toward active kill objectives. */
     public static void onLivingDeath(LivingDeathEvent event) {
         if (!(event.getSource().getEntity() instanceof ServerPlayer player)) return;
