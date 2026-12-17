@@ -52,6 +52,8 @@ public final class KingdomClient {
     /** Longest press, in ticks, that still counts as a tap. */
     private static final int DODGE_TAP_TICKS = 8;
     private static int dodgeHeld = -1;
+    /** Dodge taps sent to the server (the agent play test reads it). */
+    public static int dodgesSent = 0;
     private static boolean dodgeComboKey = false;
 
     private KingdomClient() {}
@@ -171,6 +173,7 @@ public final class KingdomClient {
         }
         if (dodgeHeld >= 0 && dodgeHeld <= DODGE_TAP_TICKS && !dodgeComboKey && mc.screen == null) {
             PacketDistributor.sendToServer(new KingdomActionPayload(KingdomActionPayload.DODGE, moveInput(mc)));
+            dodgesSent++;
         }
         dodgeHeld = -1;
     }

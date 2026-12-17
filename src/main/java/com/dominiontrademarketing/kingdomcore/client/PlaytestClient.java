@@ -833,12 +833,15 @@ public final class PlaytestClient {
             fastest[0] = 0;
             KeyMapping k = key("key.kingdom_core.dodge");
             if (k == null) problem("no dodge key");
-            else KeyMapping.set(k.getKey(), true);
+            else k.setDown(true);
         });
+        final int[] sentBefore = new int[1];
+        run(s, () -> sentBefore[0] = KingdomClient.dodgesSent);
         waitTicks(s, 2);
         run(s, () -> {
             KeyMapping k = key("key.kingdom_core.dodge");
-            if (k != null) KeyMapping.set(k.getKey(), false);
+            note("dodge key held: down=" + (k != null && k.isDown()) + " key=" + (k == null ? "-" : k.getKey().getName()));
+            if (k != null) k.setDown(false);
         });
         s.add((mc, t) -> {
             var v = mc.player.getDeltaMovement();
@@ -846,7 +849,9 @@ public final class PlaytestClient {
             return t >= 15;
         });
         check(s, () -> {
-            note("dodge top speed " + String.format(Locale.ROOT, "%.2f", fastest[0]) + " blocks/tick");
+            note("dodge top speed " + String.format(Locale.ROOT, "%.2f", fastest[0]) + " blocks/tick, taps sent "
+                    + (KingdomClient.dodgesSent - sentBefore[0]) + ", on ground " + Minecraft.getInstance().player.onGround()
+                    + ", riding " + Minecraft.getInstance().player.isPassenger());
             return fastest[0] >= 0.4 ? null : "tapping the dodge key didn't throw the player (top speed " + fastest[0] + ")";
         });
         // hits on a practice dummy: damage numbers, then a sneaking heavy swing
