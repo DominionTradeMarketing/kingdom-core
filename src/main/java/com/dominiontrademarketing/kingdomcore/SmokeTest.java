@@ -396,6 +396,9 @@ public final class SmokeTest {
             int back = com.dominiontrademarketing.kingdomcore.town.TownMobs.keepInPens(lvl, m, o);
             if (back != 1 || !straySpot.inPen(o, stray.getX(), stray.getZ())) problems.add("stray not put back (" + back + ")");
         }
+        // buildNow skips the zone that "town place" sets when it starts; set it the same way for the spawn checks
+        var oldZone = data.zones().get("town");
+        data.zones().put("town", com.dominiontrademarketing.kingdomcore.land.ZoneAdmin.townArea(o.getX(), o.getZ(), m));
         var cow = net.minecraft.world.entity.EntityType.COW.create(lvl);
         double cx = o.getX() + m.sizeX() / 2.0, cz = o.getZ() + m.sizeZ() / 2.0;
         if (!com.dominiontrademarketing.kingdomcore.town.TownMobs.blocksSpawn(lvl, cow, net.minecraft.world.entity.MobSpawnType.NATURAL, cx, cz)) {
@@ -407,6 +410,8 @@ public final class SmokeTest {
         if (com.dominiontrademarketing.kingdomcore.town.TownMobs.blocksSpawn(lvl, cow, net.minecraft.world.entity.MobSpawnType.BREEDING, cx, cz)) {
             problems.add("breeding blocked in town");
         }
+        if (oldZone == null) data.zones().remove("town");
+        else data.zones().put("town", oldZone);
         return (problems.isEmpty() ? "OK" : "FAIL " + problems) + " penAnimals=" + penned;
     }
 
