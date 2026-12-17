@@ -114,27 +114,21 @@ def build(set_id, kind, look):
     if kind == "longsword":
         c(2, -3, -1, 2, "pommel")
         c(1, -1, 4, 1, "grip")
-        if set_id == "trollhewn":  # bone cleaver lashed with cord, widening to a square end
-            c(5, 4, 5, 2, "trim")
-            b.box(6.5, 5, 7.5, 9.5, 11, 8.5, "bone")
-            b.box(6.5, 11, 7.5, 10.5, 17, 8.5, "bone")
-            b.box(6.3, 7, 7.3, 9.7, 8, 8.7, "gem")
-            b.box(6.3, 13, 7.3, 10.7, 14, 8.7, "gem")
-        else:
-            wide = 7 if tier == 3 else 5
-            c(wide, 4, 5, 2, "trim")
-            if tier == 3:  # swept wings and a gem in the guard
-                b.box(8 - wide / 2, 5, 7.5, 8 - wide / 2 + 1, 6, 8.5, "trim")
-                b.box(8 + wide / 2 - 1, 5, 7.5, 8 + wide / 2, 6, 8.5, "trim")
-                c(1, 4, 5, 2.4, "gem")
-            # bevelled blade: a thicker core with thin bright edges either side, narrowing to the point
-            c(2, 5, 15, 1.2, "blade")
-            b.box(6.5, 5, 7.75, 7, 15, 8.25, "edge")
-            b.box(9, 5, 7.75, 9.5, 15, 8.25, "edge")
-            c(1.4, 15, 17, 1.0, "blade")
-            b.box(6.8, 15, 7.8, 7.3, 16.4, 8.2, "edge")
-            b.box(8.7, 15, 7.8, 9.2, 16.4, 8.2, "edge")
-            c(0.8, 17, 18.2, 0.8, "edge")
+        # one sword shape for every tier, as on the concept sheet
+        wide = 7 if tier >= 2 else 5
+        c(wide, 4, 5, 2, "trim")
+        if tier >= 2:  # swept wings (serpent heads / flames) and a gem in the guard
+            b.box(8 - wide / 2, 5, 7.5, 8 - wide / 2 + 1, 6, 8.5, "trim")
+            b.box(8 + wide / 2 - 1, 5, 7.5, 8 + wide / 2, 6, 8.5, "trim")
+            c(1, 4, 5, 2.4, "gem")
+        # bevelled blade: a thicker core with thin bright edges either side, narrowing to the point
+        c(2, 5, 15, 1.2, "blade")
+        b.box(6.5, 5, 7.75, 7, 15, 8.25, "edge")
+        b.box(9, 5, 7.75, 9.5, 15, 8.25, "edge")
+        c(1.4, 15, 17, 1.0, "blade")
+        b.box(6.8, 15, 7.8, 7.3, 16.4, 8.2, "edge")
+        b.box(8.7, 15, 7.8, 9.2, 16.4, 8.2, "edge")
+        c(0.8, 17, 18.2, 0.8, "edge")
     elif kind == "dagger":
         c(2, -1, 1, 2, "pommel")
         c(1, 1, 5, 1, "grip")
@@ -163,22 +157,18 @@ def build(set_id, kind, look):
         c(1, -5, 13, 1, "wood")
         c(2, -6, -5, 2, "trim")
         c(1.4, 2, 4, 1.4, "grip")
-        if tier == 1:      # hedge wand: forked tip cradling a gem
-            c(4, 12, 13, 1, "trim")
-            b.box(6, 13, 7.5, 7, 15, 8.5, "trim")
-            b.box(9, 13, 7.5, 10, 15, 8.5, "trim")
-            c(2, 13, 15, 2, "gem")
-        elif tier == 2:    # gloomspun: a tall crystal in claws
-            c(3, 12, 13, 2, "trim")
-            c(2, 13, 16, 2, "gem")
-            c(1, 16, 17, 1, "glow")
-        else:              # emberveil: a ring holding a burning gem
-            c(5, 12, 13, 1, "trim")
-            b.box(5.5, 13, 7.5, 6.5, 17, 8.5, "trim")
-            b.box(9.5, 13, 7.5, 10.5, 17, 8.5, "trim")
+        # every tier: a ring round an orb (concept sheet); tier 1 iron round a steel ball, tier 2 a serpent
+        # coil round a green orb, tier 3 bronze prongs round a fire orb with a flame on top
+        c(5, 12, 13, 1, "trim")
+        b.box(5.5, 13, 7.5, 6.5, 17, 8.5, "trim")
+        b.box(9.5, 13, 7.5, 10.5, 17, 8.5, "trim")
+        if tier != 3:
             c(5, 17, 18, 1, "trim")
-            c(2, 14, 16, 2, "gem")
+        c(2, 14, 16, 2, "head" if tier == 1 else "gem")
+        if tier >= 2:
             c(1, 14.5, 15.5, 2.4, "glow")
+        if tier == 3:
+            c(1, 17, 19, 1, "glow")
     return b
 
 
