@@ -33,6 +33,7 @@ public final class MountSelfTest {
         long coinsBefore = r.coins;
         hero.stopRiding();
         hero.moveTo(center.getX() + 0.5, center.getY(), center.getZ() + 0.5, 0, 0);
+        // earlier boot-check parts leave the hero "in a fight", which (rightly) blocks the whistle
         com.dominiontrademarketing.kingdomcore.dungeon.DungeonManager.forgetCombat(hero.getUUID());
 
         // data files
@@ -76,10 +77,10 @@ public final class MountSelfTest {
             if (!starter.id().equals(s.active)) bad.add("first mount isn't the active one");
 
             // whistle: on it straight away, with the data file's stats
-            Mounts.whistle(hero);
+            String called = Mounts.whistle(hero).getString();
             MountEntity m = Mounts.outFor(hero);
             if (m == null) {
-                bad.add("whistle brought no mount");
+                bad.add("whistle brought no mount: " + called);
             } else {
                 if (hero.getVehicle() != m) bad.add("not riding after the whistle");
                 if (!m.isSaddled() || !m.isTamed()) bad.add("not saddled and tame");
