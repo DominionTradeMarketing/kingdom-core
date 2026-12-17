@@ -17,8 +17,8 @@ import net.minecraft.core.GlobalPos;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * The named places a player sees on Xaero's minimap and world map: the town and each of its buildings, every boss
- * gate, their own clan kingdom and other clans' kingdoms. Sent in the HUD sync as "landmarks"; the client puts them
+ * The named places a player sees on Xaero's minimap and world map: the town and each of its buildings, each boss gate
+ * once the boss before it is beaten (the Naga's from the start), their own clan kingdom and other clans' kingdoms. Sent in the HUD sync as "landmarks"; the client puts them
  * on the maps (client/map). Play test 2026-12-17: "the map is serving 0 purpose unless nearby landmarks have names
  * on it and i can see whats around".
  */
@@ -49,6 +49,7 @@ public final class Landmarks {
             }
         }
         for (Map.Entry<String, GlobalPos> e : FastTravel.orderedGates(player.server).entrySet()) {
+            if (!FastTravel.gateRevealed(r, e.getKey())) continue; // hidden until the boss before it is beaten
             String id = FastTravel.GATE_PREFIX + e.getKey();
             boolean known = r.travelSpots.contains(id) || r.bossClears.contains(e.getKey());
             BlockPos g = e.getValue().pos();

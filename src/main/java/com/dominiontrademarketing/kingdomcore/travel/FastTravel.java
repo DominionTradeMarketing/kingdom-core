@@ -114,6 +114,7 @@ public final class FastTravel {
             out.add(new Point(KINGDOM, clan.name + " (your kingdom)", "kingdom", "minecraft:white_banner", GlobalPos.of(dim, clan.heart), true, "Your clan's Heart"));
         }
         for (Map.Entry<String, GlobalPos> e : orderedGates(server).entrySet()) {
+            if (!gateRevealed(r, e.getKey())) continue;
             String id = GATE_PREFIX + e.getKey();
             boolean unlocked = r.travelSpots.contains(id) || r.bossClears.contains(e.getKey());
             String icon = "minecraft:lodestone";
@@ -123,6 +124,17 @@ public final class FastTravel {
                     unlocked ? (r.bossClears.contains(e.getKey()) ? "Boss beaten" : "Discovered") : "Walk to this gate once to unlock it"));
         }
         return out;
+    }
+
+    /**
+     * True once a boss gate shows on the player's maps: when the boss before it in the chain is beaten (the Naga's
+     * gate from the start), or the player already found or beat it. Person 2026-12-17: "The boss location should
+     * be unlocked from beating the previous boss".
+     */
+    public static boolean gateRevealed(PlayerRecord r, String dungeon) {
+        if (r.bossClears.contains(dungeon) || r.travelSpots.contains(GATE_PREFIX + dungeon)) return true;
+        var def = Definitions.dungeons().get(dungeon);
+        return def == null || com.dominiontrademarketing.kingdomcore.rules.Progression.clearCounts(def.requires(), r.bossClears);
     }
 
     /** Built gates in the overworld, in dungeon order (Naga first). */
