@@ -1040,6 +1040,14 @@ public final class PlaytestClient {
         }
     }
 
+    /** The last "guards alive N" in the chat, or -1. */
+    private static int wildGuards(String chat) {
+        int at = chat.lastIndexOf("guards alive ");
+        if (at < 0) return -1;
+        String[] w = chat.substring(at + 13).split("[^0-9]", 2);
+        return w[0].isEmpty() ? -1 : Integer.parseInt(w[0]);
+    }
+
     private static void wildSites(List<Step> s) {
         cmd(s, "time set noon");
         cmd(s, "kill @e[type=!minecraft:player,tag=kingdom_wild_guard]");
@@ -1085,17 +1093,17 @@ public final class PlaytestClient {
             waitTicks(x, 60);
             var pos = new net.minecraft.core.BlockPos(c[0], c[1], c[2]);
             if (c[3] >= 1) {
-                // the server's own count: guards alive near the cache (the client may not see every one yet)
-                cmd(x, "kingdom admin wild info");
-                waitFor(x, "the cache info", () -> chatAll().contains("guards alive"), 100);
-                check(x, () -> {
-                    String chat = chatAll();
-                    int at = chat.indexOf("guards alive ");
-                    if (at < 0) return "no cache info (chat: " + chat + ")";
-                    String[] w = chat.substring(at + 13).split("[^0-9]", 2);
-                    int guards = w[0].isEmpty() ? -1 : Integer.parseInt(w[0]);
-                    return guards >= 3 ? null : "only " + guards + " guards at the camp (" + chat + ")";
-                });
+                // the server's own count: guards alive near the cache. Guards wait until the chunks around the
+                // camp are fully loaded, which takes a few seconds after a teleport on a busy server, so ask again
+                int[] asked = {0};
+                waitFor(x, "3 guards at the camp", () -> {
+                    if (wildGuards(chatAll()) >= 3) return true;
+                    if (asked[0]++ % 40 == 0) {
+                        chatMark = CHAT.size();
+                        Minecraft.getInstance().player.connection.sendCommand("kingdom admin wild info");
+                    }
+                    return false;
+                }, 20 * 40);
                 shot(x, "wild-guards");
             } else {
                 note("the camp is in the town's safe zone: no guards there");
