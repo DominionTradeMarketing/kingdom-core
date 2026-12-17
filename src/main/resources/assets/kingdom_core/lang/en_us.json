@@ -259,5 +259,7 @@
   "entity.kingdom_core.mount_dune_strider": "Dune Strider",
   "block.kingdom_core.grave": "Grave",
   "key.kingdom_core.pouch": "Open the loot pouch",
-  "item.kingdom_core.daily_chest": "Daily Chest"
+  "item.kingdom_core.daily_chest": "Daily Chest",
+  "block.kingdom_core.wild_cache": "Wild Cache",
+  "item.kingdom_core.wild_cache": "Wild Cache"
 }

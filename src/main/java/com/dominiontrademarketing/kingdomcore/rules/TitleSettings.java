@@ -54,7 +54,13 @@ public record TitleSettings(List<Collection> collections, List<Title> titles) {
         /** Win {@code count} world events. */
         WORLD_EVENTS,
         /** Earn {@code count} Daily Chests. */
-        DAILY_CHESTS
+        DAILY_CHESTS,
+        /** Find {@code count} wild sites. */
+        SITES_FOUND,
+        /** Loot {@code count} wild site caches. */
+        SITES_LOOTED,
+        /** Find every page of the traveler's journal. */
+        LORE
     }
 
     /** @param color a Minecraft text color name */

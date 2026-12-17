@@ -99,7 +99,7 @@ public final class ClientSync {
         PlayerRecord r = KingdomData.get(player.server).player(player.getUUID());
         Dialog d = new Dialog("Welcome to the Kingdom", "minecraft:filled_map");
         d.tab("guide");
-        d.subtitle("A fantasy RPG server to play with friends");
+        d.subtitle("A traveler, newly arrived in " + com.dominiontrademarketing.kingdomcore.data.Definitions.wild().realm());
         boolean onPath = !com.dominiontrademarketing.kingdomcore.quest.StarterPath.finished(r);
         d.greet(onPath ? "Follow the gold Getting started box on the right. It points the way and pays coins each step."
                 : "The box on the right always shows your next step, with an arrow.");
@@ -118,7 +118,9 @@ public final class ClientSync {
             }
             d.line("§8Played before? /kingdom starter skip hides this.");
         }
-        d.line("One menu has it all: quests, skills, pouch, bestiary, maps, fast travel, party, your kingdom and this guide.");
+        d.line(com.dominiontrademarketing.kingdomcore.data.Definitions.wild().realm()
+                + "'s throne is empty, and the Open Charter says anyone can earn it. Make a name, beat the gate guardians, raise your own kingdom.");
+        d.line("One menu has it all: quests, skills, pouch, bestiary, maps, fast travel, party, your kingdom, your journal and this guide.");
         if (onPath) {
             var now = steps.get(r.starterStep);
             d.section("Do this now");
@@ -128,6 +130,7 @@ public final class ClientSync {
         d.section("Good to know");
         d.action("minecraft:writable_book", "Bounties", "Bounty Master in the market. Repeatable coins", "kingdom town track npc quest_board");
         d.action("minecraft:totem_of_undying", "Team up", "Nearby party members share XP, coins and quest kills", "kingdom party");
+        d.action("minecraft:written_book", "Wild sites and your journal", "Ruins, camps and shrines out in the wilds. Each cache holds your own share", "kingdom journal");
         d.action("minecraft:dragon_head", "Bosses", "Walk into a boss gate, alone or with friends. The Dungeon Scout knows where", "kingdom town track npc dungeon_scout");
         d.line("Go straight to someone: /quest  /bounty  /classmaster  /blacksmith  /market  /alchemist  /king  /registrar  /scout  /stable  ·  /hub  /home");
         d.close("Let's go");

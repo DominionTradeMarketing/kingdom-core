@@ -65,6 +65,8 @@ public final class Definitions {
     private static com.dominiontrademarketing.kingdomcore.rules.SalvageSettings salvage = com.dominiontrademarketing.kingdomcore.rules.SalvageSettings.DEFAULTS;
     private static com.dominiontrademarketing.kingdomcore.rules.WorldEventSettings worldEvents = com.dominiontrademarketing.kingdomcore.rules.WorldEventSettings.DEFAULTS;
     private static com.dominiontrademarketing.kingdomcore.rules.TitleSettings titles = com.dominiontrademarketing.kingdomcore.rules.TitleSettings.DEFAULTS;
+    private static com.dominiontrademarketing.kingdomcore.rules.WildSettings wild = com.dominiontrademarketing.kingdomcore.rules.WildSettings.DEFAULTS;
+    private static com.dominiontrademarketing.kingdomcore.rules.WildSettings wild = com.dominiontrademarketing.kingdomcore.rules.WildSettings.DEFAULTS;
     private static Map<String, Chronicle> chronicles = Map.of();
     private static Map<String, com.dominiontrademarketing.kingdomcore.rules.CampLayout> camps = Map.of();
 
@@ -117,6 +119,10 @@ public final class Definitions {
     public static com.dominiontrademarketing.kingdomcore.rules.WorldEventSettings worldEvents() { return worldEvents; }
     /** Titles and collections, from kingdom_settings/titles.json. */
     public static com.dominiontrademarketing.kingdomcore.rules.TitleSettings titles() { return titles; }
+    /** Wild sites, their guards and loot, and the journal's pages, from kingdom_settings/wild.json. */
+    public static com.dominiontrademarketing.kingdomcore.rules.WildSettings wild() { return wild; }
+    /** Wild sites, their guards and loot, and the journal's pages, from kingdom_settings/wild.json. */
+    public static com.dominiontrademarketing.kingdomcore.rules.WildSettings wild() { return wild; }
     /** Theme story chains for kingdoms (kingdom_chronicles), by theme id. */
     public static Map<String, Chronicle> chronicles() { return chronicles; }
     /** Raid war camps (kingdom_camps), by theme id. */
@@ -148,6 +154,8 @@ public final class Definitions {
             case "salvage" -> com.dominiontrademarketing.kingdomcore.rules.SalvageSettings.fromJson(id, json);
             case "world_events" -> com.dominiontrademarketing.kingdomcore.rules.WorldEventSettings.fromJson(id, json);
             case "titles" -> com.dominiontrademarketing.kingdomcore.rules.TitleSettings.fromJson(id, json);
+            case "wild" -> com.dominiontrademarketing.kingdomcore.rules.WildSettings.fromJson(id, json);
+            case "wild" -> com.dominiontrademarketing.kingdomcore.rules.WildSettings.fromJson(id, json);
             default -> null;
         }, m -> {
             economy = m.get("economy") instanceof EconomySettings e ? e : EconomySettings.DEFAULTS;
@@ -165,6 +173,8 @@ public final class Definitions {
             salvage = m.get("salvage") instanceof com.dominiontrademarketing.kingdomcore.rules.SalvageSettings sv ? sv : com.dominiontrademarketing.kingdomcore.rules.SalvageSettings.DEFAULTS;
             worldEvents = m.get("world_events") instanceof com.dominiontrademarketing.kingdomcore.rules.WorldEventSettings we ? we : com.dominiontrademarketing.kingdomcore.rules.WorldEventSettings.DEFAULTS;
             titles = m.get("titles") instanceof com.dominiontrademarketing.kingdomcore.rules.TitleSettings ti ? ti : com.dominiontrademarketing.kingdomcore.rules.TitleSettings.DEFAULTS;
+            wild = m.get("wild") instanceof com.dominiontrademarketing.kingdomcore.rules.WildSettings wi ? wi : com.dominiontrademarketing.kingdomcore.rules.WildSettings.DEFAULTS;
+            wild = m.get("wild") instanceof com.dominiontrademarketing.kingdomcore.rules.WildSettings wi ? wi : com.dominiontrademarketing.kingdomcore.rules.WildSettings.DEFAULTS;
         }));
         event.addListener(new Loader<>("kingdom_chronicles", Chronicle::fromJson, m -> chronicles = m));
         event.addListener(new Loader<>("kingdom_camps", com.dominiontrademarketing.kingdomcore.rules.CampLayout::fromJson, m -> camps = m));
