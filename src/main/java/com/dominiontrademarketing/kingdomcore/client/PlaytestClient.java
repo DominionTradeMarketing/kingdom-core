@@ -175,6 +175,31 @@ public final class PlaytestClient {
         shot(s, "kingdom-book-no-clan");
         close(s);
 
+        section(s, "Kingdom menu: one key, a tab for every screen, buttons in the inventory");
+        close(s);
+        press(s, "key.kingdom_core.menu");
+        waitFor(s, "the Kingdom menu from its key", () -> KingdomMenu.tabOf(Minecraft.getInstance().screen) != null, 60);
+        layout(s, "menu");
+        shot(s, "menu");
+        for (String tab : new String[] {"Quests", "Skills", "Bestiary", "Town", "Travel", "Party", "Kingdom", "Guide"}) {
+            click(s, tab + " tab", l -> l.equals(tab));
+            waitFor(s, "the " + tab + " tab", () -> {
+                KingdomMenu.Tab t = KingdomMenu.tabOf(Minecraft.getInstance().screen);
+                return t != null && t.label.equals(tab);
+            }, 60);
+            layout(s, "menu-" + tab.toLowerCase(Locale.ROOT));
+            shot(s, "menu-" + tab.toLowerCase(Locale.ROOT));
+        }
+        close(s);
+        run(s, () -> Minecraft.getInstance().setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(Minecraft.getInstance().player)));
+        waitTicks(s, 5);
+        check(s, () -> widget(Minecraft.getInstance().screen, l -> l.equals("Quests")) != null ? null
+                : "no Kingdom menu buttons beside the inventory (buttons: " + widgetsText(Minecraft.getInstance().screen) + ")");
+        shot(s, "inventory-menu-buttons");
+        click(s, "inventory Skills button", l -> l.equals("Skills"));
+        waitFor(s, "skills from the inventory button", () -> Minecraft.getInstance().screen instanceof SkillScreen, 40);
+        close(s);
+
         section(s, "Classes and skills (Class Master)");
         later(s, PlaytestClient::classes);
 

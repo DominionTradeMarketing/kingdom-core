@@ -67,9 +67,10 @@ public class SkillScreen extends Screen implements LayoutCheck {
     @Override
     protected void init() {
         panelW = Math.min(430, width - 12);
-        panelH = Math.min(262, height - 12);
+        int inset = KingdomMenu.inset(this);
+        panelH = Math.min(262, height - inset - 12);
         left = (width - panelW) / 2;
-        top = (height - panelH) / 2;
+        top = inset + (height - inset - panelH) / 2;
         treeX = left + 124;
         treeY = top + 34;
         cellW = Math.max(60, (left + panelW - 8 - treeX) / 3);

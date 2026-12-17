@@ -92,9 +92,10 @@ public class TravelScreen extends Screen implements LayoutCheck {
     @Override
     protected void init() {
         panelW = Math.min(460, width - 12);
-        panelH = Math.min(270, height - 12);
+        int inset = KingdomMenu.inset(this);
+        panelH = Math.min(270, height - inset - 12);
         left = (width - panelW) / 2;
-        top = (height - panelH) / 2;
+        top = inset + (height - inset - panelH) / 2;
         mapX = left + 8;
         mapY = top + 34;
         mapSize = Math.max(60, Math.min(panelH - 42, (panelW - 24) / 2));

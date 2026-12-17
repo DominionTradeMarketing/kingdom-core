@@ -11,7 +11,6 @@ import com.dominiontrademarketing.kingdomcore.rules.KingdomSettings;
 import com.dominiontrademarketing.kingdomcore.rules.KingdomTiers;
 import com.dominiontrademarketing.kingdomcore.rules.ModuleDefinition;
 import com.dominiontrademarketing.kingdomcore.rules.ThemeDefinition;
-import com.dominiontrademarketing.kingdomcore.util.Chat;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 
@@ -27,7 +26,17 @@ public final class KingdomBook {
     public static void open(ServerPlayer player, String tab) {
         Clan clan = Kingdoms.clanOf(player);
         if (clan == null) {
-            player.sendSystemMessage(Chat.error("You're not in a clan. Found one with /kingdom clan create <name>, or visit the Clan Registrar in town."));
+            // The Kingdom tab of the menu without a clan: what a kingdom is and how to start one.
+            ClientSync.Dialog d = new ClientSync.Dialog("Your Kingdom", "minecraft:white_banner");
+            d.tab("kingdom");
+            d.subtitle("Clan kingdoms");
+            d.chip("No clan yet", "warn");
+            d.line("Found a clan with friends, then build your own kingdom out in the world: a Keep, workshops, guards and raids.");
+            d.line("Planting your kingdom's Heart needs the Naga beaten first.");
+            d.action("minecraft:writable_book", "Found a clan", "Type a name after the command", "kingdom clan create ");
+            d.action("minecraft:compass", "Find the Clan Registrar", "In town. Clans, parties and invites", "kingdom town track npc clan_registrar");
+            d.close("Close");
+            ClientSync.openDialog(player, d);
             return;
         }
         ClientSync.sync(player, true);

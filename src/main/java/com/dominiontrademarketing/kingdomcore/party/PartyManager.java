@@ -209,6 +209,7 @@ public final class PartyManager {
     /** Party screen (O key, /kingdom party): who's in it, invite, remove or leave. */
     public static void openScreen(ServerPlayer player, String title, String icon, List<String> intro) {
         ClientSync.Dialog d = new ClientSync.Dialog(title, icon);
+        d.tab("party");
         d.subtitle("Play together");
         d.chip("Share XP", "good").chip("Share kill coins", "good").chip("Share quest kills", "good")
                 .chip("Within " + Definitions.town().partyShareRange() + " blocks", "info").chip("No friendly fire", "info");

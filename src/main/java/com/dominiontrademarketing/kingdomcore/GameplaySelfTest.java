@@ -93,6 +93,7 @@ public final class GameplaySelfTest {
         out.add(part("coins", () -> coins(hero)));
         out.add(part("shops", () -> shops(level, hero, center)));
         out.add(part("quests and bounties", () -> quests(level, hero, center)));
+        out.add(part("Getting started path: steps, HUD arrow, rewards, skip", () -> starterPath(level, hero, center)));
         out.add(part("town services: repair, cleanse, royal bounty", () -> townServices(level, hero, center)));
         out.add(part("werewolf and vampire curses, Alchemist cure", () -> curses(level, hero, center)));
         out.add(part("party", () -> party(hero, friend)));
@@ -495,9 +496,12 @@ public final class GameplaySelfTest {
         // HUD next step: on a story quest it is that quest's step (with its hint), and the Naga is never suggested
         // before its story chain is done.
         String savedClass = r.classId;
+        int savedStarter = r.starterStep;
         try {
             ClassDefinition anyClass = Definitions.classes().values().iterator().next();
             r.classId = anyClass.id();
+            // past the Getting started path (its own part checks that), so the HUD shows quest steps
+            r.starterStep = com.dominiontrademarketing.kingdomcore.rules.StarterSteps.STEPS.size();
             com.dominiontrademarketing.kingdomcore.npc.Waypoints.clear(hero);
             if (r.skillsFor(anyClass.id()).isEmpty()) r.skillsFor(anyClass.id()).add("hud_goal_check");
             r.activeQuests.clear();
@@ -525,6 +529,7 @@ public final class GameplaySelfTest {
         } finally {
             r.skillsFor(r.classId).remove("hud_goal_check");
             r.classId = savedClass;
+            r.starterStep = savedStarter;
         }
         r.activeQuests.clear();
         r.completedQuests.clear();
@@ -532,6 +537,116 @@ public final class GameplaySelfTest {
         r.coins = 0;
         hero.getInventory().clearContent();
         return verdict(bad, "quests=" + done + "/" + Definitions.quests().size() + " kills=" + kills);
+    }
+
+    // ------------------------------------------------------------ getting started
+
+    /** A new player walks the whole Getting started path: each step finishes on its own, pays once, and moves the HUD on. */
+    private static String starterPath(ServerLevel level, FakePlayer hero, BlockPos center) {
+        List<String> bad = new ArrayList<>();
+        KingdomData data = KingdomData.get(level.getServer());
+        PlayerRecord r = data.player(hero.getUUID());
+        var steps = com.dominiontrademarketing.kingdomcore.rules.StarterSteps.STEPS;
+        String savedClass = r.classId;
+        ClassDefinition cls = Definitions.classes().values().iterator().next();
+        java.util.Set<String> savedSkills = new java.util.LinkedHashSet<>(r.skillsFor(cls.id()));
+        try {
+            r.classId = "";
+            r.skillsFor(cls.id()).clear();
+            r.starterStep = 0;
+            r.starterKills = 0;
+            r.coins = 0;
+            r.activeQuests.clear();
+            r.completedQuests.clear();
+            r.bossClears.clear();
+            com.dominiontrademarketing.kingdomcore.npc.Waypoints.clear(hero);
+            hero.getInventory().clearContent();
+
+            com.google.gson.JsonObject goal = hudGoal(hero);
+            if (!goal.has("path")) bad.add("a new player's HUD has no Getting started step: '" + goal.get("text").getAsString() + "'");
+            else if (!goal.get("text").getAsString().equals(steps.get(0).text())) bad.add("first step on the HUD is '" + goal.get("text").getAsString() + "'");
+            if (!goal.has("reward") || goal.get("reward").getAsString().isEmpty()) bad.add("HUD step shows no reward");
+            if (data.npcs().containsKey(NpcManager.Role.CLASS_MASTER.id()) && !goal.has("x") && !goal.has("elsewhere")) bad.add("pick-a-class step has no arrow");
+            com.dominiontrademarketing.kingdomcore.quest.StarterPath.check(hero);
+            if (r.starterStep != 0) bad.add("step 1 finished without a class");
+            // the guide as a new player sees it (the longest version), for the client layout check
+            ClientSync.openGuide(hero);
+            if (data.clanOf(hero.getUUID()) == null) com.dominiontrademarketing.kingdomcore.kingdom.KingdomBook.open(hero, "build");
+
+            r.classId = cls.id();
+            expectStep(hero, r, 1, "picking a class", bad);
+            if (cls.skills().isEmpty()) bad.add("class " + cls.id() + " has no skills");
+            else r.skillsFor(cls.id()).add(cls.skills().get(0).id());
+            expectStep(hero, r, 2, "learning a skill", bad);
+
+            for (int i = 0; i < com.dominiontrademarketing.kingdomcore.rules.StarterSteps.HUNT_KILLS - 1; i++) {
+                com.dominiontrademarketing.kingdomcore.quest.StarterPath.countKill(hero);
+            }
+            expectStep(hero, r, 2, "one kill short of the hunt", bad);
+            if (!hudGoal(hero).get("text").getAsString().contains((com.dominiontrademarketing.kingdomcore.rules.StarterSteps.HUNT_KILLS - 1) + "/")) {
+                bad.add("hunt step doesn't show the count: '" + hudGoal(hero).get("text").getAsString() + "'");
+            }
+            com.dominiontrademarketing.kingdomcore.quest.StarterPath.countKill(hero);
+            expectStep(hero, r, 3, "hunting", bad);
+            if (hero.getInventory().countItem(Items.COOKED_BEEF) < 1) bad.add("hunt reward item missing");
+
+            QuestDefinition bounty = Definitions.quests().values().stream().filter(QuestDefinition::repeatable).findFirst().orElse(null);
+            if (bounty == null) bad.add("no bounty quest for the bounty step");
+            else r.activeQuests.put(bounty.id(), new int[bounty.objectives().size()]);
+            expectStep(hero, r, 4, "taking a bounty", bad);
+
+            QuestDefinition story = Definitions.quests().get(com.dominiontrademarketing.kingdomcore.rules.StarterSteps.FIRST_STORY);
+            if (story == null) bad.add("story quest " + com.dominiontrademarketing.kingdomcore.rules.StarterSteps.FIRST_STORY + " is missing");
+            else r.activeQuests.put(story.id(), new int[story.objectives().size()]);
+            expectStep(hero, r, 5, "starting the story", bad);
+
+            net.minecraft.core.GlobalPos gate = data.gates().get(com.dominiontrademarketing.kingdomcore.rules.StarterSteps.FIRST_BOSS);
+            if (gate != null && gate.dimension().equals(level.dimension())) {
+                goal = hudGoal(hero);
+                if (!goal.has("x")) bad.add("scout step has no arrow to the Naga's gate");
+                if (hero.blockPosition().distSqr(gate.pos()) > 40 * 40) expectStep(hero, r, 5, "being far from the gate", bad);
+                hero.moveTo(gate.pos().getX() + 0.5, gate.pos().getY(), gate.pos().getZ() + 0.5, 0, 0);
+            }
+            expectStep(hero, r, steps.size(), "scouting the gate", bad);
+            if (r.coins != com.dominiontrademarketing.kingdomcore.rules.StarterSteps.totalCoins()) {
+                bad.add("path paid " + r.coins + " coins, expected " + com.dominiontrademarketing.kingdomcore.rules.StarterSteps.totalCoins());
+            }
+            if (hudGoal(hero).has("path")) bad.add("HUD still shows Getting started after the last step");
+            long paid = r.coins;
+            com.dominiontrademarketing.kingdomcore.quest.StarterPath.check(hero);
+            if (r.coins != paid) bad.add("finished path paid again");
+
+            // skip and restart
+            r.starterStep = 2;
+            r.starterKills = 0;
+            com.dominiontrademarketing.kingdomcore.quest.StarterPath.skip(hero);
+            if (!com.dominiontrademarketing.kingdomcore.quest.StarterPath.finished(r)) bad.add("skip didn't end the path");
+            r.activeQuests.clear();
+            com.dominiontrademarketing.kingdomcore.quest.StarterPath.restart(hero);
+            if (r.starterStep != 2) bad.add("restart went to step " + r.starterStep + ", expected the hunt (2)");
+            if (r.coins != paid) bad.add("restart paid coins");
+            // veterans who beat the Naga skip it
+            r.bossClears.add(com.dominiontrademarketing.kingdomcore.rules.StarterSteps.FIRST_BOSS);
+            com.dominiontrademarketing.kingdomcore.quest.StarterPath.check(hero);
+            if (!com.dominiontrademarketing.kingdomcore.quest.StarterPath.finished(r) || r.coins != paid) bad.add("Naga beaten: path not skipped quietly");
+        } finally {
+            r.classId = savedClass;
+            r.skillsFor(cls.id()).clear();
+            r.skillsFor(cls.id()).addAll(savedSkills);
+            r.activeQuests.clear();
+            r.completedQuests.clear();
+            r.bossClears.clear();
+            r.coins = 0;
+            r.starterKills = 0;
+            hero.getInventory().clearContent();
+            home(hero, center);
+        }
+        return verdict(bad, "steps=" + steps.size() + " coins=" + com.dominiontrademarketing.kingdomcore.rules.StarterSteps.totalCoins());
+    }
+
+    private static void expectStep(FakePlayer hero, PlayerRecord r, int want, String after, List<String> bad) {
+        com.dominiontrademarketing.kingdomcore.quest.StarterPath.check(hero);
+        if (r.starterStep != want) bad.add("after " + after + " the path is on step " + r.starterStep + ", expected " + want);
     }
 
     private static com.google.gson.JsonObject hudGoal(FakePlayer hero) {

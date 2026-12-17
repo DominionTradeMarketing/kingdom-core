@@ -127,6 +127,9 @@ public final class LayoutTest {
             String name = "'" + wd.getMessage().getString() + "'";
             if (wd.getX() < 0 || wd.getY() < 0 || wd.getX() + wd.getWidth() > w || wd.getY() + wd.getHeight() > h) {
                 problems.add(at + "button " + name + " off screen at " + wd.getX() + "," + wd.getY());
+            } else if (KingdomMenu.isTab(wd)) {
+                // the menu's tab row sits above the panel, by design
+                if (wd.getY() + wd.getHeight() > py) problems.add(at + "menu tab " + name + " runs into the panel");
             } else if (wd.getX() < px || wd.getY() < py || wd.getX() + wd.getWidth() > px + pw || wd.getY() + wd.getHeight() > py + ph) {
                 problems.add(at + "button " + name + " sticks out of the panel at " + wd.getX() + "," + wd.getY());
             }

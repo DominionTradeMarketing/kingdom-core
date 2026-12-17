@@ -135,6 +135,23 @@ public final class HudLayer {
         // On a quest: show the next step of the quest the player tracks (J), not whichever the server picked.
         JsonObject tracked = ClientState.shownQuest();
         if (goal != null && goal.has("quest") && tracked != null && tracked.has("step")) goal = tracked.getAsJsonObject("step");
+        if (goal != null && goal.has("path")) {
+            // "Getting started 3/6" with a small progress bar, above the step
+            cy[0] += 2;
+            String path = ClientState.str(goal, "path");
+            int stepNo = ClientState.integer(goal, "pathStep");
+            int steps = Math.max(1, ClientState.integer(goal, "pathSteps"));
+            int py = cy[0];
+            draw.add(() -> {
+                g.drawString(font, path, x + 4, py, 0xFFFFD84A, true);
+                int bx = x + 8 + font.width(path), bw = x + TRACKER_WIDTH - 5 - bx;
+                if (bw > 12) {
+                    g.fill(bx, py + 3, bx + bw, py + 6, 0xFF302814);
+                    g.fill(bx, py + 3, bx + bw * stepNo / steps, py + 6, 0xFFE0B040);
+                }
+            });
+            cy[0] += 11;
+        }
         if (goal != null) {
             boolean hasTarget = goal.has("x");
             List<FormattedCharSequence> lines = font.split(Component.literal(ClientState.str(goal, "text")), inner - 14);
@@ -158,6 +175,13 @@ public final class HudLayer {
                 cy[0] += 10;
             } else {
                 draw.add(() -> g.drawString(font, "»", x + 6, textY, 0xFF7FD4FF, true));
+            }
+            String reward = ClientState.str(goal, "reward");
+            if (!reward.isEmpty()) {
+                String line = font.plainSubstrByWidth("Reward: " + reward, inner - 14);
+                int ry = cy[0];
+                draw.add(() -> g.drawString(font, line, x + 18, ry, 0xFFC8A860, true));
+                cy[0] += 10;
             }
         }
 
@@ -192,8 +216,7 @@ public final class HudLayer {
                 }
             }
         }
-        String more = active.size() > 1 ? "+" + (active.size() - 1) + " more quests · " + KingdomClient.questKeyName() + ": log"
-                : active.isEmpty() ? "" : KingdomClient.questKeyName() + ": quest log";
+        String more = (active.size() > 1 ? "+" + (active.size() - 1) + " more quests · " : "") + KingdomClient.menuKeyName() + ": menu";
         if (!more.isEmpty()) {
             int my = cy[0];
             draw.add(() -> g.drawString(font, more, x + TRACKER_WIDTH - 4 - font.width(more), my, 0xFF707070, false));

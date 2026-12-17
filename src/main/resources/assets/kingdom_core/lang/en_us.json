@@ -8,6 +8,7 @@
   "entity.kingdom_core.companion": "Companion",
   "entity.kingdom_core.npc": "Townsfolk",
   "key.kingdom_core.skills": "Open skills",
+  "key.kingdom_core.menu": "Open the Kingdom menu (all screens)",
   "key.kingdom_core.guide": "Open the guide",
   "key.kingdom_core.quests": "Open quest log",
   "key.kingdom_core.open_bestiary": "Open the bestiary",
