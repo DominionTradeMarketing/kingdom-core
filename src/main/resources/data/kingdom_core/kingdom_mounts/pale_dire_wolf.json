@@ -1,0 +1,20 @@
+{
+  "_comment": "Draft. Rare boss mount: everyone who helps defeat the Pale Alpha gets one.",
+  "name": "Pale Dire Wolf",
+  "order": 31,
+  "model": "pale_dire_wolf",
+  "source": "boss",
+  "from_boss": "pale_alpha",
+  "how": "Help defeat the Pale Alpha (a rare boss that hunts at night)",
+  "about": "A huge, scarred wolf. Tough, quick, sees in the dark and bowls monsters over.",
+  "icon": "kingdom_core:moonhide_hood",
+  "health": 48,
+  "speed": 0.33,
+  "jump": 0.95,
+  "armor": 4,
+  "step": 1.1,
+  "perks": ["night_vision", "trample"],
+  "coats": {
+    "pale": {"name": "Pale", "texture": "kingdom_core:textures/entity/mount_pale_dire_wolf.png"}
+  }
+}

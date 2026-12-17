@@ -174,6 +174,7 @@ public final class MountSelfTest {
             }
 
             progress(level, hero, starter, s, r, bad);
+            bossMounts(level, hero, s, bad);
 
             // a tight spot (something right over the player's head): the mount appears on open ground next to them
             BlockPos head = BlockPos.containing(hero.getX(), hero.getY() + 1, hero.getZ());
@@ -223,6 +224,65 @@ public final class MountSelfTest {
         r.coins = coinsBefore;
         hero.moveTo(center.getX() + 0.5, center.getY(), center.getZ() + 0.5, 0, 0);
         return verdict(bad, "mounts=" + Mounts.all().size());
+    }
+
+    /** Rare boss mounts go to everyone who helps (once), and the flyer climbs, tires and glides. */
+    private static void bossMounts(ServerLevel level, FakePlayer hero, MountData.Stable s, List<String> bad) {
+        int bosses = 0;
+        MountDefinition flyer = null;
+        for (MountDefinition def : Mounts.all().values()) {
+            if (def.fromBoss().isEmpty()) continue;
+            bosses++;
+            if (com.dominiontrademarketing.kingdomcore.boss.RareBosses.byId(def.fromBoss()) == null) bad.add(def.id() + " comes from unknown boss " + def.fromBoss());
+            if (def.soldAtStable() || def.starter()) bad.add(def.id() + " is a boss mount but also sold");
+            s.owned.remove(def.id());
+            Mounts.onRareBossKilled(hero, def.fromBoss());
+            if (!s.owned.contains(def.id())) bad.add("helping defeat " + def.fromBoss() + " didn't give the " + def.name());
+            int owned = s.owned.size();
+            Mounts.onRareBossKilled(hero, def.fromBoss());
+            if (s.owned.size() != owned) bad.add("a second " + def.fromBoss() + " kill gave another mount");
+            if (def.flies()) flyer = def;
+        }
+        if (bosses < 3) bad.add("only " + bosses + " boss mounts");
+        Mounts.onRareBossKilled(hero, "grimtooth"); // a boss with no mount: nothing happens
+        if (flyer == null) {
+            bad.add("no flying mount");
+            return;
+        }
+        s.active = flyer.id();
+        s.readyAt = 0;
+        Mounts.sendHome(hero, false);
+        Mounts.whistle(hero);
+        MountEntity m = Mounts.outFor(hero);
+        if (m == null) {
+            bad.add("the " + flyer.name() + " didn't come");
+            return;
+        }
+        if (!m.flies() || m.maxWingStamina() != Math.round(flyer.flightSeconds() * 20)) bad.add("flyer wings " + m.maxWingStamina());
+        if (m.canJump()) bad.add("a flyer still has the charge jump");
+        var climb = MountEntity.climbKey;
+        try {
+            m.setOnGround(false);
+            m.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+            MountEntity.climbKey = () -> true;
+            for (int i = 0; i < 5; i++) m.fly();
+            if (m.getDeltaMovement().y <= 0.2) bad.add("holding jump didn't climb: " + m.getDeltaMovement().y);
+            if (m.wingStamina != m.maxWingStamina() - 5) bad.add("climbing didn't use wing stamina");
+            m.wingStamina = 0;
+            double before = m.getDeltaMovement().y;
+            m.fly();
+            if (m.getDeltaMovement().y >= before) bad.add("tired wings still climb");
+            MountEntity.climbKey = () -> false;
+            for (int i = 0; i < 40; i++) m.fly();
+            double y = m.getDeltaMovement().y;
+            if (y >= 0 || y < -0.25) bad.add("glide fall speed " + y);
+            m.setOnGround(true);
+            m.fly();
+            if (m.wingStamina <= 0) bad.add("landing didn't refill the wings");
+        } finally {
+            MountEntity.climbKey = climb;
+        }
+        Mounts.sendHome(hero, false);
     }
 
     /** Mount levels from riding, Stable upgrades (coins, ranks, stats on the mount) and saddlebags that keep their items. */

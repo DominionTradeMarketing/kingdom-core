@@ -234,6 +234,7 @@ public final class RareBosses {
             ItemStack stack = new ItemStack(item);
             if (!p.getInventory().add(stack)) p.drop(stack, false);
             Coins.give(p, REWARD_COINS, "defeated " + b.name());
+            com.dominiontrademarketing.kingdomcore.mount.Mounts.onRareBossKilled(p, b.id());
         }
         if (names.isEmpty()) return;
         broadcast(server, Component.literal(String.join(", ", names) + " defeated " + b.name() + "! Each found a "

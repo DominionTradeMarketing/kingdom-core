@@ -254,7 +254,151 @@ def make_dune_strider():
     return g.img
 
 
-MAKERS = {"moss_wolf": make_moss_wolf, "thorn_boar": make_thorn_boar, "ridge_ram": make_ridge_ram, "dune_strider": make_dune_strider}
+# --------------------------------------------------------------------------- Ghost Stag (Hollow Stag reward)
+
+def make_ghost_stag():
+    g = me.Geo("mount_ghost_stag", 128, 128, 305)
+    coat = solid("d8dce4", "c8ccd8", speck="a8b0c4", n=5)
+    belly = solid("eef0f6", "e0e4ec")
+    antler = solid("e8e4dc", "c8c4b8", speck="9aa8c8", n=4)
+    glow = solid("9ae8ff", "7ad8f8")
+    root = g.bone("root", (0, 0, 0))
+    body = g.bone("body", (0, 20, 0), root)
+    g.cube(body, (-5, 17, -11), (10, 9, 22), coat)
+    g.cube(body, (-4, 16, -9), (8, 1, 18), belly)
+    seat = saddle(g, body, 26, -4, 10, 10, leather="3a4258", dark="262c3c", trim="9ae8ff",
+                  blanket=solid("4a5878", "3a4868", speck="9ae8ff", n=8))
+    neck = g.bone("neck", (0, 24, -11), body, rotation=(-25, 0, 0))
+    g.cube(neck, (-2.5, 22, -16), (5, 7, 6), coat)
+    head = g.bone("head", (0, 29, -15), neck)
+    g.cube(head, (-3, 27, -22), (6, 6, 8), with_eyes(coat, "9ae8ff", 2, 0, 1))
+    g.cube(head, (-2, 27, -25), (4, 4, 3), solid("b8bcc8", speck="8890a4"))
+    g.cube(head, (-1, 30, -25.5), (2, 1, 1), solid("2a2e3a"))
+    g.cube(head, (-4, 32, -17), (2, 2, 1), coat)                          # ears
+    g.cube(head, (2, 32, -17), (2, 2, 1), coat)
+    for side in (-1, 1):                                                   # branching antlers
+        b = g.bone("antler_l" if side > 0 else "antler_r", (side * 2, 33, -18), head)
+        x = 1.5 if side > 0 else -2.5
+        g.cube(b, (x, 33, -19), (1, 5, 1), antler)
+        g.cube(b, (x + side * 1, 37, -19), (1, 1, 1), antler)
+        g.cube(b, (x + side * 2, 37, -19), (1, 5, 1), antler)
+        g.cube(b, (x + side * 3, 41, -19), (1, 1, 1), antler)
+        g.cube(b, (x + side * 4, 41, -19), (1, 4, 1), antler)
+        g.cube(b, (x, 38, -21), (1, 1, 2), antler)
+        g.cube(b, (x, 39, -22), (1, 3, 1), antler)
+        g.cube(b, (x + side * 2, 42, -20), (1, 1, 1), glow)                # ghost-light tips
+        g.cube(b, (x + side * 4, 45, -19), (1, 1, 1), glow)
+    legs(g, root, 17, 3, 3, (("front_right", -4.5, -9), ("front_left", 1.5, -9), ("back_right", -4.5, 6), ("back_left", 1.5, 6)),
+         coat, hoof=solid("4a5068"))
+    tail = g.bone("tail", (0, 25, 11), body, rotation=(30, 0, 0))
+    g.cube(tail, (-1.5, 22, 11), (3, 4, 2), belly)
+    g.write(quad_anims(0.8, 0.4, 30, 52, neck="neck"))
+    SEATS["ghost_stag"] = seat
+    return g.img
+
+
+# --------------------------------------------------------------------------- Pale Dire Wolf (Pale Alpha reward)
+
+def make_pale_dire_wolf():
+    g = me.Geo("mount_pale_dire_wolf", 128, 128, 306)
+    fur = solid("dcd8d0", "ccc8c0", speck="a8a49c", n=5)
+    dark = solid("8a8680", "7a766e")
+    scar = solid("a84a4a")
+    bone_c = solid("f0ece0", "d8d4c8")
+    root = g.bone("root", (0, 0, 0))
+    body = g.bone("body", (0, 17, 0), root)
+    g.cube(body, (-6, 13, -13), (12, 10, 26), fur)
+    g.cube(body, (-6.5, 18, -15), (13, 7, 9), solid("eeeae4", "e0dcd4", speck="b8b4ac", n=4), 0.25)  # shaggy ruff
+    g.cube(body, (-5, 12, -11), (10, 1, 22), dark)
+    g.cube(body, (-6.2, 17, 2), (1, 1, 6), scar)                            # old scars
+    seat = saddle(g, body, 23, -5, 11, 12, leather="3a2a22", dark="22160e", trim="f0ece0",
+                  blanket=solid("5a2a2a", "4a2020", speck="dcd8d0", n=8))
+    for z in (-11, -8):                                                     # bone charms on the ruff
+        g.cube(body, (-7, 19, z), (1, 2, 1), bone_c)
+        g.cube(body, (6, 19, z), (1, 2, 1), bone_c)
+    head = g.bone("head", (0, 21, -14), body)
+    g.cube(head, (-5, 17, -23), (10, 9, 9), with_eyes(fur, "e83030", 3, 1, 2))
+    g.cube(head, (-3, 17, -29), (6, 5, 6), solid("c8c4bc", speck="8a8680"))
+    g.cube(head, (-1, 20, -29.5), (2, 1, 1), solid("1a1a1a"))
+    for x in (-2.5, 1.5):                                                    # fangs
+        g.cube(head, (x, 16, -28), (1, 2, 1), bone_c)
+    g.cube(head, (-4.5, 26, -18), (3, 4, 2), fur)                            # ears
+    g.cube(head, (1.5, 26, -18), (3, 4, 2), fur)
+    legs(g, root, 13, 5, 5, (("front_right", -6, -11), ("front_left", 1, -11), ("back_right", -6, 6), ("back_left", 1, 6)), fur,
+         hoof=dark)
+    tail = g.bone("tail", (0, 21, 13), body, rotation=(-30, 0, 0))
+    g.cube(tail, (-2, 19, 13), (4, 4, 13), fur, 0.3)
+    g.write(quad_anims(0.75, 0.4, 32, 52))
+    SEATS["pale_dire_wolf"] = seat
+    return g.img
+
+
+# --------------------------------------------------------------------------- Cinder Drake (Cinderwing reward, flies)
+
+def make_cinder_drake():
+    g = me.Geo("mount_cinder_drake", 256, 128, 307)
+    scale = solid("3a2a2a", "2e2020", speck="6a2a1a", n=5)
+    belly = solid("c86a2a", "b05a22", speck="f0a040", n=5)
+    ember = solid("f08a20", "e06a10", speck="ffd060", n=3)
+    horn = solid("2a2222", "1a1414")
+    membrane = solid("8a2a1a", "6a2014", speck="f08a20", n=6)
+    root = g.bone("root", (0, 0, 0))
+    body = g.bone("body", (0, 19, 0), root)
+    g.cube(body, (-6, 15, -12), (12, 10, 24), scale)
+    g.cube(body, (-5, 14, -10), (10, 1, 20), belly)
+    for z in (-11, -7, 8, 11):                                              # back spines, clear of the saddle
+        g.cube(body, (-0.5, 25, z), (1, 2, 1), ember)
+    seat = saddle(g, body, 25, -5, 11, 12, leather="2a1a14", dark="1a100a", trim="f08a20",
+                  blanket=solid("6a1a14", "5a1410", speck="f0a040", n=8))
+    neck = g.bone("neck", (0, 23, -12), body, rotation=(-30, 0, 0))
+    g.cube(neck, (-3, 20, -19), (6, 6, 8), scale)
+    head = g.bone("head", (0, 26, -19), neck)
+    g.cube(head, (-4, 23, -27), (8, 7, 8), with_eyes(scale, "ffb020", 2, 1, 1))
+    g.cube(head, (-3, 23, -32), (6, 4, 5), scale)
+    g.cube(head, (-3, 22, -31), (6, 1, 4), ember)                           # glowing jaw
+    for side in (-1, 1):
+        x = 2 if side > 0 else -3
+        g.cube(head, (x, 30, -23), (1, 4, 1), horn)
+        g.cube(head, (x, 33, -21), (1, 1, 2), horn)
+    for side, name in ((-1, "right_wing"), (1, "left_wing")):
+        w = g.bone(name, (side * 6, 24, -6), body)
+        x = 6 if side > 0 else -24
+        g.cube(w, (x, 24, -8), (18, 1, 3), scale)                            # wing arm
+        g.cube(w, (x, 23.5, -5), (18, 1, 12), membrane)                      # membrane
+        g.cube(w, (x + (16 if side > 0 else 0), 24, -9), (2, 2, 2), horn)    # claw
+    legs(g, root, 15, 4, 4, (("front_right", -6, -10), ("front_left", 2, -10), ("back_right", -6, 6), ("back_left", 2, 6)), scale,
+         hoof=horn)
+    t1 = g.bone("tail", (0, 21, 12), body, rotation=(15, 0, 0))
+    g.cube(t1, (-2.5, 19, 12), (5, 4, 10), scale)
+    t2 = g.bone("tail2", (0, 20, 22), t1)
+    g.cube(t2, (-1.5, 19.5, 22), (3, 3, 10), scale)
+    g.cube(t2, (-2.5, 19, 31), (5, 4, 2), ember)
+    anims = quad_anims(0.75, 0.4, 30, 50, neck="neck")
+    for a in ("idle", "walk", "run"):                                       # wings folded on the ground
+        L = anims[a]["animation_length"]
+        anims[a]["bones"]["right_wing"] = {"rotation": me.swing(L, 4, 0, 2, (0, 0, -70))}
+        anims[a]["bones"]["left_wing"] = {"rotation": me.swing(L, 4, 0, 2, (0, 0, 70))}
+        anims[a]["bones"]["tail2"] = {"rotation": me.swing(L, 10, 0.9, 1)}
+    fly_len = 0.8
+    anims["fly"] = {"loop": True, "animation_length": fly_len, "bones": {
+        "right_wing": {"rotation": me.swing(fly_len, 40, 0, 2, (0, 0, 5))},
+        "left_wing": {"rotation": me.swing(fly_len, 40, 3.14159, 2, (0, 0, -5))},
+        "body": {"position": me.swing(fly_len, 0.8, 1.5, 1)},
+        "neck": {"rotation": me.swing(fly_len, 3, 0.5, 0, (12, 0, 0))},
+        "tail": {"rotation": me.swing(fly_len, 6, 1.2, 0, (-10, 0, 0))},
+        "tail2": {"rotation": me.swing(fly_len, 8, 1.6, 0)},
+        "front_right": {"rotation": me.swing(fly_len, 2, 0, 0, (50, 0, 0))},
+        "front_left": {"rotation": me.swing(fly_len, 2, 0, 0, (50, 0, 0))},
+        "back_right": {"rotation": me.swing(fly_len, 2, 0, 0, (-40, 0, 0))},
+        "back_left": {"rotation": me.swing(fly_len, 2, 0, 0, (-40, 0, 0))},
+    }}
+    g.write(anims)
+    SEATS["cinder_drake"] = seat
+    return g.img
+
+
+MAKERS = {"moss_wolf": make_moss_wolf, "thorn_boar": make_thorn_boar, "ridge_ram": make_ridge_ram, "dune_strider": make_dune_strider,
+          "ghost_stag": make_ghost_stag, "pale_dire_wolf": make_pale_dire_wolf, "cinder_drake": make_cinder_drake}
 
 if __name__ == "__main__":
     for name, fn in MAKERS.items():

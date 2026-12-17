@@ -1,0 +1,19 @@
+{
+  "_comment": "Draft. Rare boss mount: everyone who helps defeat the Hollow Stag gets one.",
+  "name": "Ghost Stag",
+  "order": 30,
+  "model": "ghost_stag",
+  "source": "boss",
+  "from_boss": "hollow_stag",
+  "how": "Help defeat the Hollow Stag (a rare boss in foggy forests at night)",
+  "about": "The fastest thing on four legs. Leaps like a deer and sees in the dark.",
+  "icon": "kingdom_core:hollowhorn",
+  "health": 32,
+  "speed": 0.36,
+  "jump": 1.05,
+  "step": 1.1,
+  "perks": ["night_vision"],
+  "coats": {
+    "spirit": {"name": "Spirit", "texture": "kingdom_core:textures/entity/mount_ghost_stag.png"}
+  }
+}
