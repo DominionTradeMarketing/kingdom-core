@@ -90,6 +90,13 @@ if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
     rm -f mods/kingdom_core-*.jar
     find "$TMP" -name 'kingdom_core-*.jar' ! -name '*-sources.jar' -exec cp {} mods/ \;
     rm -rf "$TMP"
+    # Friends' auto-updating pack follows the server: publish it for this exact commit.
+    SHA="$(gh run view "$RUN_ID" -R "$REPO" --json headSha -q .headSha 2>/dev/null)"
+    if [ -n "$SHA" ] && gh workflow run publish-pack.yml -R "$REPO" -f sha="$SHA" >/dev/null 2>&1; then
+      log "Friends' client pack is being published for ${SHA:0:7} (they get it next time they press Play)."
+    else
+      log "NOTE: couldn't start 'Publish client pack'. Run it from the Actions tab with sha=${SHA:-<this commit>}."
+    fi
   fi
 fi
 if ! ls mods/kingdom_core-*.jar >/dev/null 2>&1; then

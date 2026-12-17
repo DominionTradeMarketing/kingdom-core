@@ -51,6 +51,58 @@ jobs:
           VER=$(sed -n 's/^mod_version=//p' gradle.properties)+${GITHUB_RUN_NUMBER}
           python3 tools/clientpack/build_pack.py "$JAR" "$VER"
 
+      # Same pins, as the auto-updating packwiz pack (published per deploy by publish-pack.yml).
+      # Checks every link and checksum now, so a bad pin fails here and not on a friend's PC.
+      - name: Check auto-updating pack
+        run: |
+          JAR=$(ls build/libs/kingdom_core-*.jar | grep -v -- '-sources' | head -1)
+          python3 tools/clientpack/build_packwiz.py tools/clientpack/pack.json "$JAR" "$GITHUB_SHA" packwiz-check
+          python3 -c "import tomllib,glob; [tomllib.load(open(p,'rb')) for p in glob.glob('packwiz-check/**/*.toml', recursive=True)]; print('pack files OK')"
+
+      # Installs the pack the way a friend's Prism does (same zip, same pre-launch updater, no GUI),
+      # then publishes a changed jar and checks the second start picks it up.
+      - name: Test the friend install and auto-update
+        env:
+          # the updater asks GitHub's API for the newest installer, and shared CI addresses hit the
+          # anonymous limit, so fetch it with our token first (a friend's PC fetches it by itself)
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          JAR=$(ls build/libs/kingdom_core-*.jar | grep -v -- '-sources' | head -1)
+          (cd packwiz-check && python3 -m http.server 8765 >/dev/null 2>&1 &)
+          sleep 2
+          rm -rf friend && mkdir friend && unzip -q packwiz-check/KingdomCore-Prism.zip -d friend
+          cmd=$(sed -n 's/^PreLaunchCommand=//p' friend/instance.cfg)
+          echo "Prism runs: $cmd"
+          url="http://localhost:8765/pack.toml"
+          gh release download -R packwiz/packwiz-installer -p packwiz-installer.jar -D friend/.minecraft
+          cd friend/.minecraft
+          java -jar packwiz-installer-bootstrap.jar --bootstrap-no-update -g -s client "$url"
+          python3 - <<'PY'
+          import hashlib, os, tomllib
+          idx = tomllib.load(open("../../packwiz-check/index.toml", "rb"))
+          want = []
+          for f in idx["files"]:
+              if f.get("metafile"):
+                  m = tomllib.load(open("../../packwiz-check/" + f["file"], "rb"))
+                  path = os.path.join(os.path.dirname(f["file"]), m["filename"])
+                  algo, h = m["download"]["hash-format"], m["download"]["hash"]
+              else:
+                  path, algo, h = f["file"], "sha256", f["hash"]
+              data = open(path, "rb").read()
+              assert hashlib.new(algo, data).hexdigest() == h, "wrong file: " + path
+              want.append(path)
+          print("Installed and verified %d files:" % len(want))
+          for p in sorted(want): print("  " + p)
+          PY
+          # Second start after a deploy: a new jar must replace the old one.
+          cd ../..
+          cp "$JAR" /tmp/new.jar && printf 'x' >> /tmp/new.jar
+          mkdir -p /tmp/newjar && cp /tmp/new.jar "/tmp/newjar/$(basename "$JAR")"
+          python3 tools/clientpack/build_packwiz.py tools/clientpack/pack.json "/tmp/newjar/$(basename "$JAR")" "$GITHUB_SHA" packwiz-check
+          (cd friend/.minecraft && java -jar packwiz-installer-bootstrap.jar --bootstrap-no-update -g -s client "$url")
+          cmp "friend/.minecraft/mods/$(basename "$JAR")" /tmp/new.jar && echo "Auto-update picked up the new jar."
+
       - name: Upload client pack
         uses: actions/upload-artifact@v4
         with:
@@ -203,6 +255,8 @@ jobs:
             tutorialStep:none renderDistance:8 simulationDistance:6 guiScale:0 narrator:0 soundCategory_master:0.0 \
             > run-playtest/options.txt
           ls -1 run-playtest/mods
+          # the pack's default settings (tidy map radar), as friends get them
+          cp -r tools/clientpack/files/. run-playtest/
 
       - name: Play the beta checklist (real client)
         run: |
@@ -235,6 +289,21 @@ jobs:
             grep -nE "^\s+at com\.dominiontrademarketing" "playtest-out/$f.log" | sed "s/^/$f: /" >> playtest-out/log-errors.txt || true
             grep -nE "/(ERROR|FATAL)\]" "playtest-out/$f.log" | sed "s/^/$f: /" >> playtest-out/all-errors.txt || true
           done
+          # Xaero's map settings the real client wrote (used to make the pack's tidy map defaults)
+          mkdir -p playtest-out/xaero
+          find run-playtest/config/xaero* run-playtest/xaero -maxdepth 4 | tee playtest-out/xaero/files.txt
+          cp -r run-playtest/config/xaero* playtest-out/xaero/ 2>/dev/null || true
+          # Xaero must have loaded the pack's radar settings, not thrown them away as broken.
+          if grep -q "entity radar config file is not usable" playtest-out/client.log 2>/dev/null; then
+            echo "::error::Xaero's rejected the pack's radar settings"; echo "xaero radar settings rejected" >> playtest-out/log-errors.txt
+          else
+            python3 -c "
+          import json
+          d = json.load(open('run-playtest/config/xaero/minimap/default_radar_categories_client.json'))
+          f = [c for c in d['subCategories'][0]['subCategories'] if c['name'].endswith('_friendly')][0]
+          assert f['settingOverrides'].get('displayed') is False, 'friendly mobs shown again'
+          print('Xaero kept the tidy radar settings')" || echo "xaero radar settings not kept" >> playtest-out/log-errors.txt
+          fi
           echo "run $GITHUB_RUN_ID, commit $GITHUB_SHA, ref $GITHUB_REF" > playtest-out/RUN.txt
           ls -la playtest-out playtest-out/screenshots
 

@@ -1,39 +1,49 @@
 # Join Kingdom Core (for friends)
 
-About 10 minutes, once. You need a Minecraft Java account.
+About 10 minutes, once. After that the game **updates itself** every time you press Play,
+so you always match the server. You never need a new file.
 
-## 1. Get on the network (Tailscale)
+You need a Minecraft Java account.
 
-1. Accept the Tailscale invite link you were sent (make a free account if asked).
-2. Install Tailscale from https://tailscale.com/download and sign in with that same account.
-   Leave it running.
+## 1. Install Prism Launcher
 
-## 2. Install the game with one file (Prism Launcher)
+Download and install it: https://prismlauncher.org/download
 
-1. Install **Prism Launcher**: https://prismlauncher.org/download
-2. Open it, go to **Accounts** (top right), **Add Microsoft**, sign in with your Minecraft account.
-3. Drag the **`KingdomCore-….mrpack`** file you were sent onto the Prism window
-   (or **Add Instance**, **Import**, pick the file). Click **OK**.
-   Prism installs Minecraft 1.21.1, NeoForge, every mod and the shaders by itself.
-   If it asks about optional files: keep **Iris** and **Complementary** for shaders,
-   or untick them on a slow PC.
-4. Give the game more memory: right-click the instance, **Edit**, **Settings**,
-   tick **Memory**, set **Maximum memory** to **6144** MB (4096 on an 8 GB PC).
-5. Double-click the instance to play.
+Open it. Click **Accounts** (top right), then **Manage Accounts**, **Add Microsoft**, and sign in
+with your Minecraft account.
 
-## 3. Join
+## 2. Add Kingdom Core (one paste)
 
-**Multiplayer**, then **Kingdom Core** is already in the list. Click **Join**.
-Say **Yes** to the texture pack.
+1. Click **Add Instance**, then **Import** on the left.
+2. Paste this link into the box and click **OK**:
+
+   ```
+   https://github.com/DominionTradeMarketing/kingdom-core/raw/pack/KingdomCore-Prism.zip
+   ```
+
+Prism sets up Minecraft 1.21.1, NeoForge and 6 GB of memory by itself.
+(On a PC with only 8 GB of RAM: right-click the instance, **Edit**, **Settings**, **Java**,
+and set Maximum memory to 4096.)
+
+## 3. Play
+
+Double-click **Kingdom Core**. The first start downloads every mod (a minute or two).
+
+- It asks about **Iris Shaders** and **Complementary**: keep both ticked for the nice look,
+  or untick both on a slow PC.
+- In the game: **Multiplayer**, then **Kingdom Core** is already in the list. Click **Join**.
+- Say **Yes** to the texture pack.
 
 Not on the whitelist yet? Send your Minecraft name to the server owner.
 
 ## When the server updates
 
-You'll get a new `.mrpack`. Drag it onto Prism again (it makes a new instance; you can delete the old one).
+Nothing to do. Press Play as usual and it downloads only what changed.
 
 ## Problems
 
-- **"Can't connect"**: check Tailscale is running and signed in.
-- **"Mod mismatch" / missing mods**: you're on an old pack. Import the newest one.
+- **"Mod mismatch" or "incompatible"**: close the game and press Play again. It updates first.
+- **The update window says it can't reach the pack**: check your internet and press Play again.
 - **Low FPS**: Options, Video Settings, Shader Packs, pick **OFF**.
+- **Normal Minecraft launcher instead of Prism?** Ask the owner for the `client-files` zip
+  (it doesn't update itself).
