@@ -1,0 +1,78 @@
+package com.dominiontrademarketing.kingdomcore.travel;
+
+import java.util.Map;
+
+import javax.annotation.Nullable;
+
+import com.dominiontrademarketing.kingdomcore.data.Clan;
+import com.dominiontrademarketing.kingdomcore.data.KingdomData;
+import com.dominiontrademarketing.kingdomcore.data.PlayerRecord;
+import com.dominiontrademarketing.kingdomcore.kingdom.Kingdoms;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.server.level.ServerPlayer;
+
+/**
+ * The named places a player sees on Xaero's minimap and world map: the town and each of its buildings, every boss
+ * gate, their own clan kingdom and other clans' kingdoms. Sent in the HUD sync as "landmarks"; the client puts them
+ * on the maps (client/map). Play test 2026-12-17: "the map is serving 0 purpose unless nearby landmarks have names
+ * on it and i can see whats around".
+ */
+public final class Landmarks {
+    /** Kinds, which the client uses for colour, symbol and how far out the name is shown. */
+    public static final String TOWN = "town", BUILDING = "building", GATE = "gate", KINGDOM = "kingdom", CLAN = "clan";
+
+    private Landmarks() {}
+
+    /**
+     * The landmarks for a player. {@code town} is the cached town JSON from the HUD sync (origin, size and buildings
+     * with "x", "y", "z" relative to the origin), or null before the town is placed.
+     */
+    public static JsonArray forPlayer(ServerPlayer player, @Nullable JsonObject town) {
+        KingdomData data = KingdomData.get(player.server);
+        PlayerRecord r = data.player(player.getUUID());
+        JsonArray out = new JsonArray();
+        if (town != null) {
+            int ox = town.get("x").getAsInt(), oz = town.get("z").getAsInt();
+            int oy = town.has("y") ? town.get("y").getAsInt() : 64;
+            out.add(entry("town", "Town", TOWN, ox + town.get("w").getAsInt() / 2, oy, oz + town.get("d").getAsInt() / 2, true));
+            int i = 0;
+            for (JsonElement e : town.getAsJsonArray("places")) {
+                JsonObject p = e.getAsJsonObject();
+                int y = p.has("y") ? p.get("y").getAsInt() : 0;
+                out.add(entry("building_" + i++, p.get("name").getAsString(), BUILDING,
+                        ox + p.get("x").getAsInt(), oy + y, oz + p.get("z").getAsInt(), true));
+            }
+        }
+        for (Map.Entry<String, GlobalPos> e : FastTravel.orderedGates(player.server).entrySet()) {
+            String id = FastTravel.GATE_PREFIX + e.getKey();
+            boolean known = r.travelSpots.contains(id) || r.bossClears.contains(e.getKey());
+            BlockPos g = e.getValue().pos();
+            out.add(entry(id, Kingdoms.bossName(e.getKey()) + " Gate", GATE, g.getX(), g.getY(), g.getZ(), known));
+        }
+        Clan own = data.clanOf(player.getUUID());
+        for (Clan clan : data.clans().values()) {
+            if (clan.heart == null || !"minecraft:overworld".equals(clan.heartDim)) continue;
+            boolean mine = clan == own;
+            out.add(entry((mine ? "kingdom_" : "clan_") + clan.name, mine ? clan.name + " (your kingdom)" : clan.name,
+                    mine ? KINGDOM : CLAN, clan.heart.getX(), clan.heart.getY(), clan.heart.getZ(), true));
+        }
+        return out;
+    }
+
+    private static JsonObject entry(String id, String name, String kind, int x, int y, int z, boolean known) {
+        JsonObject o = new JsonObject();
+        o.addProperty("id", id);
+        o.addProperty("name", name);
+        o.addProperty("kind", kind);
+        o.addProperty("x", x);
+        o.addProperty("y", y);
+        o.addProperty("z", z);
+        o.addProperty("known", known);
+        return o;
+    }
+}

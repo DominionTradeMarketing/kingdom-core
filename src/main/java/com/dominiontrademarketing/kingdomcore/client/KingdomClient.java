@@ -50,6 +50,7 @@ public final class KingdomClient {
         TownClient.init(modBus);
         VitalsHud.init(modBus);
         TravelClient.init(modBus);
+        com.dominiontrademarketing.kingdomcore.client.map.MapLandmarks.init(modBus);
         KingdomPreview.init(modBus);
         LayoutTest.register();
         PlaytestClient.register();
