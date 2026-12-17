@@ -70,6 +70,7 @@ public final class KingdomClient {
         KingdomPreview.init(modBus);
         LootBeams.init();
         CombatFxClient.init();
+        OreSenseClient.init();
         NeoForge.EVENT_BUS.addListener(KingdomClient::onKey);
         NeoForge.EVENT_BUS.addListener(KingdomClient::onScreenInit);
         com.dominiontrademarketing.kingdomcore.skills.ArcherAmmo.clientIsArcher =

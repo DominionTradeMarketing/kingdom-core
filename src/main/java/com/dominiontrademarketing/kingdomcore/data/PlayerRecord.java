@@ -74,6 +74,10 @@ public final class PlayerRecord {
     /** Wild sites found and looted, and the journal pages found (ids in kingdom_settings/wild.json). */
     public int sitesFound = 0;
     public int sitesLooted = 0;
+    /** Mining (mining/MiningPerks): ores mined with a pickaxe (not silk touch), the best mining rank paid out, geodes cracked. */
+    public long oresMined = 0;
+    public int miningRank = 0;
+    public int geodesCracked = 0;
     public final Set<String> lore = new LinkedHashSet<>();
     public int chestsEarned = 0;
     /** Daily contracts (qol/Contracts): the day the progress below is for, progress per contract, which were paid, and the chest. */
@@ -178,6 +182,9 @@ public final class PlayerRecord {
         t.putInt("eventsWon", eventsWon);
         t.putInt("sitesFound", sitesFound);
         t.putInt("sitesLooted", sitesLooted);
+        t.putLong("oresMined", oresMined);
+        t.putInt("miningRank", miningRank);
+        t.putInt("geodesCracked", geodesCracked);
         t.put("lore", strings(lore));
         t.putInt("chestsEarned", chestsEarned);
         t.putLong("contractDay", contractDay);
@@ -241,6 +248,9 @@ public final class PlayerRecord {
         r.eventsWon = t.getInt("eventsWon");
         r.sitesFound = t.getInt("sitesFound");
         r.sitesLooted = t.getInt("sitesLooted");
+        r.oresMined = t.getLong("oresMined");
+        r.miningRank = t.getInt("miningRank");
+        r.geodesCracked = t.getInt("geodesCracked");
         readStrings(t.getList("lore", Tag.TAG_STRING), r.lore);
         r.chestsEarned = t.getInt("chestsEarned");
         r.contractDay = t.contains("contractDay") ? t.getLong("contractDay") : -1;

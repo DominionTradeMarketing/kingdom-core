@@ -20,15 +20,106 @@ import com.google.gson.JsonObject;
  * @param wantedBonus  extra percent the Jeweler pays for wanted items
  * @param wantedPool   item ids the wanted list picks from
  * @param sellAll      item ids the "Sell all" button sells (the rest sell one row at a time, so nothing useful goes by accident)
+ * @param perks        mining feel: Ore Sense, vein mining, rich ore, geodes, Miner's Frenzy and the mining ranks
  */
 public record MiningSettings(Map<String, Integer> gemPrices, Map<String, Integer> prices, int cutCount, int wantedCount,
-                             int wantedBonus, List<String> wantedPool, List<String> sellAll) {
+                             int wantedBonus, List<String> wantedPool, List<String> sellAll, Perks perks) {
+    /** One in this many ore blocks is rich (sparkles, drops double). Fixed, because the client works it out too. */
+    public static final int RICH_ONE_IN = 20;
+
+    /**
+     * Whether the ore block at this spot is rich. The same answer on the server (drops) and the client (sparkles),
+     * from the position alone.
+     */
+    public static boolean rich(int x, int y, int z) {
+        long h = x * 0x9E3779B97F4A7C15L ^ y * 0xC2B2AE3D27D4EB4FL ^ z * 0x165667B19E3779F9L ^ 0x5DEECE66DL;
+        h ^= h >>> 31;
+        h *= 0xBF58476D1CE4E5B9L;
+        h ^= h >>> 29;
+        return Math.floorMod(h, RICH_ONE_IN) == 0;
+    }
+
+    /**
+     * A mining rank, reached by mining {@code ores} ores. Perks add up as ranks go up.
+     *
+     * @param senseRadius  how far Ore Sense reaches, in blocks
+     * @param geodeOneIn   one ore in this many drops a geode
+     * @param frenzy       Miner's Frenzy unlocked
+     * @param autoSmelt    raw metal drops come out smelted
+     * @param coins        coins paid once on reaching the rank
+     */
+    public record Rank(String id, String name, int ores, int coins, int senseRadius, int geodeOneIn, boolean frenzy, boolean autoSmelt) {}
+
+    /** One geode loot line: {@code item} is an item id or "gem:quality" (a random gem of that quality). */
+    public record GeodeLoot(String item, int min, int max, int weight) {}
+
+    /**
+     * @param senseSeconds    how long ores stay lit after Ore Sense
+     * @param senseCooldown   seconds between Ore Senses
+     * @param senseMax        most ores lit at once
+     * @param veinMax         most blocks one vein-mine breaks
+     * @param richGeodeOneIn  one rich ore in this many drops a geode
+     * @param frenzySeconds   how long Miner's Frenzy lasts
+     * @param frenzyCooldown  seconds between Frenzies
+     * @param frenzyLevel     Haste level during a Frenzy (1 = Haste I)
+     * @param crackCost       coins the Jeweler takes to crack a geode
+     */
+    public record Perks(int senseSeconds, int senseCooldown, int senseMax, int veinMax, int richGeodeOneIn, int frenzySeconds,
+                        int frenzyCooldown, int frenzyLevel, int crackCost, List<Rank> ranks, List<GeodeLoot> geode) {
+        /** The rank a player with this many ores mined has (0 = the first). */
+        public int rankIndex(long ores) {
+            int best = 0;
+            for (int i = 0; i < ranks.size(); i++) if (ores >= ranks.get(i).ores()) best = i;
+            return best;
+        }
+
+        public Rank rank(long ores) {
+            return ranks.get(rankIndex(ores));
+        }
+
+        /** The next rank, or null at the top. */
+        public Rank next(long ores) {
+            int i = rankIndex(ores) + 1;
+            return i < ranks.size() ? ranks.get(i) : null;
+        }
+
+        /** Picks a geode loot line with a number from 0 (inclusive) to the total weight (exclusive). */
+        public GeodeLoot pick(int roll) {
+            int left = Math.floorMod(roll, Math.max(1, totalWeight()));
+            for (GeodeLoot g : geode) {
+                if (left < g.weight()) return g;
+                left -= g.weight();
+            }
+            return geode.get(geode.size() - 1);
+        }
+
+        public int totalWeight() {
+            int t = 0;
+            for (GeodeLoot g : geode) t += g.weight();
+            return t;
+        }
+    }
+
+    public static final Perks DEFAULT_PERKS = new Perks(10, 45, 300, 16, 4, 15, 120, 3, 0, List.of(
+            new Rank("novice", "Novice", 0, 0, 8, 40, false, false),
+            new Rank("prospector", "Prospector", 100, 50, 10, 36, true, false),
+            new Rank("delver", "Delver", 400, 150, 12, 32, true, true),
+            new Rank("gemcutter", "Gemcutter", 1000, 300, 14, 28, true, true),
+            new Rank("deepmaster", "Deepmaster", 2500, 600, 16, 24, true, true)), List.of(
+            new GeodeLoot("gem:rough", 2, 4, 40),
+            new GeodeLoot("gem:polished", 1, 2, 25),
+            new GeodeLoot("gem:flawless", 1, 1, 8),
+            new GeodeLoot("gem:royal", 1, 1, 1),
+            new GeodeLoot("kingdom_core:raw_silver", 3, 6, 14),
+            new GeodeLoot("kingdom_core:raw_deepsteel", 2, 3, 6),
+            new GeodeLoot("minecraft:diamond", 1, 2, 4),
+            new GeodeLoot("minecraft:amethyst_shard", 4, 8, 2)));
     /** The six gems, in display order. */
     public static final List<String> GEMS = List.of("ruby", "sapphire", "topaz", "jade", "onyx", "moonstone");
     /** Gem qualities, worst to best. */
     public static final List<String> QUALITIES = List.of("rough", "polished", "flawless", "royal");
 
-    public static final MiningSettings DEFAULTS = new MiningSettings(defaultGemPrices(), defaultPrices(), 3, 2, 50, defaultPool(), defaultSellAll());
+    public static final MiningSettings DEFAULTS = new MiningSettings(defaultGemPrices(), defaultPrices(), 3, 2, 50, defaultPool(), defaultSellAll(), DEFAULT_PERKS);
 
     private static Map<String, Integer> defaultGemPrices() {
         Map<String, Integer> m = new LinkedHashMap<>();
@@ -50,6 +141,7 @@ public record MiningSettings(Map<String, Integer> gemPrices, Map<String, Integer
         m.put("minecraft:raw_gold", 2);
         m.put("minecraft:diamond", 15);
         m.put("minecraft:emerald", 10);
+        m.put("kingdom_core:geode", 8);
         return m;
     }
 
@@ -105,7 +197,41 @@ public record MiningSettings(Map<String, Integer> gemPrices, Map<String, Integer
                 json.has("cut_count") ? Math.max(2, json.get("cut_count").getAsInt()) : DEFAULTS.cutCount,
                 Math.min(wanted, pool.size()),
                 json.has("wanted_bonus_percent") ? Math.max(0, json.get("wanted_bonus_percent").getAsInt()) : DEFAULTS.wantedBonus,
-                pool, idList(json, "sell_all", DEFAULTS.sellAll));
+                pool, idList(json, "sell_all", DEFAULTS.sellAll),
+                json.has("perks") && json.get("perks").isJsonObject() ? perks(json.getAsJsonObject("perks")) : DEFAULT_PERKS);
+    }
+
+    private static int num(JsonObject o, String key, int fallback, int min) {
+        return o.has(key) ? Math.max(min, o.get(key).getAsInt()) : fallback;
+    }
+
+    private static Perks perks(JsonObject o) {
+        Perks d = DEFAULT_PERKS;
+        List<Rank> ranks = new ArrayList<>();
+        if (o.has("ranks") && o.get("ranks").isJsonArray()) {
+            for (JsonElement e : o.getAsJsonArray("ranks")) {
+                JsonObject r = e.getAsJsonObject();
+                ranks.add(new Rank(r.get("id").getAsString(), r.get("name").getAsString(), num(r, "ores", 0, 0), num(r, "coins", 0, 0),
+                        num(r, "sense_radius", 8, 1), num(r, "geode_one_in", 40, 1),
+                        r.has("frenzy") && r.get("frenzy").getAsBoolean(), r.has("auto_smelt") && r.get("auto_smelt").getAsBoolean()));
+            }
+            ranks.sort(java.util.Comparator.comparingInt(Rank::ores));
+        }
+        if (ranks.isEmpty() || ranks.get(0).ores() != 0) ranks = d.ranks();
+        List<GeodeLoot> geode = new ArrayList<>();
+        if (o.has("geode") && o.get("geode").isJsonArray()) {
+            for (JsonElement e : o.getAsJsonArray("geode")) {
+                JsonObject g = e.getAsJsonObject();
+                int min = num(g, "min", 1, 1);
+                int weight = num(g, "weight", 1, 0);
+                if (weight > 0) geode.add(new GeodeLoot(g.get("item").getAsString(), min, Math.max(min, num(g, "max", min, 1)), weight));
+            }
+        }
+        if (geode.isEmpty()) geode = d.geode();
+        return new Perks(num(o, "sense_seconds", d.senseSeconds(), 1), num(o, "sense_cooldown", d.senseCooldown(), 0),
+                num(o, "sense_max", d.senseMax(), 1), num(o, "vein_max", d.veinMax(), 1), num(o, "rich_geode_one_in", d.richGeodeOneIn(), 1),
+                num(o, "frenzy_seconds", d.frenzySeconds(), 1), num(o, "frenzy_cooldown", d.frenzyCooldown(), 0),
+                num(o, "frenzy_level", d.frenzyLevel(), 1), num(o, "crack_cost", d.crackCost(), 0), List.copyOf(ranks), List.copyOf(geode));
     }
 
     /** The gem name ("ruby") and quality ("rough") of a gem item id, or null if it isn't one. */

@@ -97,7 +97,7 @@ public final class GameplaySelfTest {
         out.add(part("quests and bounties", () -> quests(level, hero, center)));
         out.add(part("Getting started path: steps, HUD arrow, rewards, skip", () -> starterPath(level, hero, center)));
         out.add(part("town services: repair, cleanse, royal bounty", () -> townServices(level, hero, center)));
-        out.add(part("Jeweler: sells ore and gems, cuts gems, wanted list", () -> jeweler(level, hero, center)));
+        out.add(part("mining: Jeweler sells, cuts, cracks geodes; vein mining, rich ore, ranks, Ore Sense, Frenzy", () -> jeweler(level, hero, center)));
         out.add(part("werewolf and vampire curses, Alchemist cure", () -> curses(level, hero, center)));
         out.add(part("party", () -> party(hero, friend)));
         out.add(part("combat: dodge, counter, stagger, heavy attacks, combos, damage numbers",
@@ -1443,7 +1443,8 @@ public final class GameplaySelfTest {
     private static String jeweler(ServerLevel level, FakePlayer hero, BlockPos center) {
         NpcEntity jeweler = npc(level, center, NpcManager.Role.JEWELER);
         try {
-            List<String> bad = com.dominiontrademarketing.kingdomcore.mining.Jeweler.selfTest(hero);
+            List<String> bad = new ArrayList<>(com.dominiontrademarketing.kingdomcore.mining.Jeweler.selfTest(hero));
+            bad.addAll(com.dominiontrademarketing.kingdomcore.mining.MiningPerks.selfTest(level, hero, center));
             return verdict(bad, "");
         } finally {
             jeweler.discard();
