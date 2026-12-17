@@ -7,6 +7,7 @@
       "type": "deliver",
       "target": "minecraft:spider_eye",
       "text": "Spider eyes",
+      "hint": "Kill spiders just past the safe ring. Each drops an eye.",
       "count": 3
     }
   ],

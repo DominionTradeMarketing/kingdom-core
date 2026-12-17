@@ -147,6 +147,39 @@ function Sync-Mods($java) {
     } finally { Pop-Location }
 }
 
+# Checks that every file of the pack is in the game folder (names from the pack's own index).
+function Test-Pack {
+    $base = $PackUrl.Substring(0, $PackUrl.LastIndexOf('/') + 1)
+    $index = (Invoke-WebRequest -UseBasicParsing -Uri ($base + 'index.toml')).Content
+    $missing = @()
+    foreach ($block in ($index -split '\[\[files\]\]' | Select-Object -Skip 1)) {
+        if ($block -notmatch 'file = "([^"]+)"') { continue }
+        $path = $Matches[1]
+        if ($block -match 'metafile = true') {
+            $meta = (Invoke-WebRequest -UseBasicParsing -Uri ($base + $path)).Content
+            if ($meta -notmatch 'filename = "([^"]+)"') { continue }
+            $file = $Matches[1]
+            if ($meta -match '(?s)\[option\].*optional = true') { continue }   # shaders etc. may be unticked
+            $path = (Split-Path $path -Parent) + '/' + $file
+        }
+        if (-not (Test-Path (Join-Path $GameDir $path))) { $missing += $path }
+    }
+    return $missing
+}
+
+# Sync, check, and if anything is missing, forget the updater's cache and sync once more.
+function Sync-AndCheck($java) {
+    Sync-Mods $java
+    $missing = Test-Pack
+    if ($missing) {
+        Say ('Repairing missing files: ' + ($missing -join ', ')) 'Yellow'
+        Remove-Item (Join-Path $GameDir 'packwiz.json') -ErrorAction SilentlyContinue
+        Sync-Mods $java
+        $missing = Test-Pack
+    }
+    return $missing
+}
+
 # ---- Launcher profile ------------------------------------------------------------
 function Get-HeapGB {
     $gb = [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB)
@@ -170,6 +203,15 @@ function Add-Profile {
             lastUsed      = $now   # newest = selected when the launcher opens
         }
         $json.profiles | Add-Member -NotePropertyName 'kingdom-core' -NotePropertyValue $profile -Force
+        # The NeoForge installer adds its own "NeoForge" profile that runs from the plain .minecraft folder,
+        # without the Kingdom Core mods. Picking it by mistake gives "channel is missing on the client side"
+        # on join, so remove it (a backup of the file is kept next to it).
+        foreach ($prop in @($json.profiles.PSObject.Properties)) {
+            $v = $prop.Value
+            if ($prop.Name -ne 'kingdom-core' -and $v.lastVersionId -eq $VersionId -and -not $v.gameDir) {
+                $json.profiles.PSObject.Properties.Remove($prop.Name)
+            }
+        }
         Copy-Item $file "$file.kingdom-backup" -Force
         $text = $json | ConvertTo-Json -Depth 32
         [IO.File]::WriteAllText($file, $text, (New-Object Text.UTF8Encoding $false))
@@ -204,8 +246,10 @@ if (-not $Play -and (Get-Process -Name 'MinecraftLauncher', 'Minecraft' -ErrorAc
 try { $java = Find-Java } catch { Fail "Couldn't get Java 21: $($_.Exception.Message)" }
 
 if ($Play) {
-    try { Sync-Mods $java; Say 'Mods are up to date.' 'Green' }
+    $missing = $null
+    try { $missing = Sync-AndCheck $java; if (-not $missing) { Say 'Mods are up to date.' 'Green' } }
     catch { Say "Couldn't check for updates ($($_.Exception.Message)). Starting with the mods you have." 'Yellow'; Start-Sleep 3 }
+    if ($missing) { Fail ("These mods are missing: " + ($missing -join ', ') + '. Check your internet (or antivirus) and try again.') }
     Add-Profile | Out-Null
     Open-Launcher
     exit 0
@@ -229,8 +273,9 @@ if (Test-Path $versionJson) {
 }
 
 # Mods
-try { Sync-Mods $java } catch { Fail "Couldn't download the mods: $($_.Exception.Message)" }
-Say 'Mods installed.' 'Green'
+try { $missing = Sync-AndCheck $java } catch { Fail "Couldn't download the mods: $($_.Exception.Message)" }
+if ($missing) { Fail ("These mods didn't download: " + ($missing -join ', ') + '. Check your internet (or antivirus) and run this again.') }
+Say 'Mods installed and checked.' 'Green'
 
 # Profile + shortcut
 try { $heap = Add-Profile } catch { Fail "Couldn't add the launcher profile: $($_.Exception.Message). Close the Minecraft Launcher and run this again." }

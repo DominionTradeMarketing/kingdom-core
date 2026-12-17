@@ -8,12 +8,14 @@
       "type": "kill",
       "target": "minecraft:slime",
       "text": "Swamp slimes cleared",
+      "hint": "Slimes spawn in swamps at night.",
       "count": 8
     },
     {
       "type": "deliver",
       "target": "minecraft:lily_pad",
       "text": "Lily pad from the swamp",
+      "hint": "Pick a lily pad off swamp water.",
       "count": 1
     }
   ],

@@ -491,11 +491,50 @@ public final class GameplaySelfTest {
             }
             r.activeQuests.clear();
         }
+        // HUD next step: on a story quest it is that quest's step (with its hint), and the Naga is never suggested
+        // before its story chain is done.
+        String savedClass = r.classId;
+        try {
+            ClassDefinition anyClass = Definitions.classes().values().iterator().next();
+            r.classId = anyClass.id();
+            com.dominiontrademarketing.kingdomcore.npc.Waypoints.clear(hero);
+            if (r.skillsFor(anyClass.id()).isEmpty()) r.skillsFor(anyClass.id()).add("hud_goal_check");
+            r.activeQuests.clear();
+            r.completedQuests.clear();
+            r.bossClears.clear();
+            QuestDefinition venom = Definitions.quests().get("venom_tracks");
+            if (venom != null) {
+                r.activeQuests.put(venom.id(), new int[venom.objectives().size()]);
+                com.google.gson.JsonObject goal = hudGoal(hero);
+                String want = venom.objectives().get(0).hint();
+                if (want.isEmpty()) bad.add("venom_tracks objective has no hint");
+                if (!want.equals(goal.get("text").getAsString())) bad.add("HUD step on venom_tracks is '" + goal.get("text").getAsString() + "', expected '" + want + "'");
+                if (!goal.has("quest")) bad.add("HUD step on venom_tracks isn't tied to the quest");
+                r.activeQuests.clear();
+            }
+            String idle = hudGoal(hero).get("text").getAsString();
+            if (idle.contains("Naga")) bad.add("HUD suggests the Naga before its story: '" + idle + "'");
+            QuestDefinition naga = Definitions.quests().get("slay_the_naga");
+            if (naga != null) {
+                r.activeQuests.put(naga.id(), new int[naga.objectives().size()]);
+                com.google.gson.JsonObject goal = hudGoal(hero);
+                if (!goal.get("text").getAsString().contains("Naga")) bad.add("HUD step on slay_the_naga is '" + goal.get("text").getAsString() + "'");
+                if (KingdomData.get(level.getServer()).gates().containsKey("naga") && !goal.has("x") && !goal.has("elsewhere")) bad.add("HUD step on slay_the_naga has no place");
+            }
+        } finally {
+            r.skillsFor(r.classId).remove("hud_goal_check");
+            r.classId = savedClass;
+        }
         r.activeQuests.clear();
         r.completedQuests.clear();
+        r.bossClears.clear();
         r.coins = 0;
         hero.getInventory().clearContent();
         return verdict(bad, "quests=" + done + "/" + Definitions.quests().size() + " kills=" + kills);
+    }
+
+    private static com.google.gson.JsonObject hudGoal(FakePlayer hero) {
+        return com.google.gson.JsonParser.parseString(ClientSync.json(hero)).getAsJsonObject().getAsJsonObject("goal");
     }
 
     /** Spawns one mob and kills it with a player hit, so the real death events run. */

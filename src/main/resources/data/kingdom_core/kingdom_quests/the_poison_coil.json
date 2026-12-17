@@ -8,12 +8,14 @@
       "type": "kill",
       "target": "minecraft:cave_spider",
       "text": "Cave spiders slain",
+      "hint": "Cave spiders guard mineshaft spawners.",
       "count": 4
     },
     {
       "type": "deliver",
       "target": "minecraft:fermented_spider_eye",
       "text": "Fermented spider eyes",
+      "hint": "Craft: spider eye, sugar, brown mushroom.",
       "count": 4
     }
   ],
