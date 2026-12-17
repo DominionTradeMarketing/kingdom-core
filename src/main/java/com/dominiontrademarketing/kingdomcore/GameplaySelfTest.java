@@ -646,6 +646,18 @@ public final class GameplaySelfTest {
         if (bread != 32) bad.add("welcome kit gave " + bread + " bread");
         if (com.dominiontrademarketing.kingdomcore.skills.Skills.giveWelcomeKit(a, ra)) bad.add("welcome kit given twice");
         a.getInventory().clearOrCountMatchingItems(st -> st.is(net.minecraft.world.item.Items.BREAD), -1, a.inventoryMenu.getCraftSlots());
+
+        // archers never run out of arrows (and can't pick the free ones up); other classes need arrows
+        String classBefore = ra.classId;
+        a.getInventory().clearOrCountMatchingItems(st -> st.is(net.minecraft.world.item.Items.ARROW), -1, a.inventoryMenu.getCraftSlots());
+        ItemStack bow = new ItemStack(net.minecraft.world.item.Items.BOW);
+        ra.classId = "archer";
+        ItemStack ammo = a.getProjectile(bow);
+        if (ammo.isEmpty()) bad.add("archer with no arrows has no ammo");
+        else if (!ammo.has(net.minecraft.core.component.DataComponents.INTANGIBLE_PROJECTILE)) bad.add("archer's free arrow could be picked up");
+        ra.classId = "warrior";
+        if (!a.getProjectile(bow).isEmpty()) bad.add("non-archer with no arrows got ammo");
+        ra.classId = classBefore;
         return verdict(bad, notes);
     }
 
