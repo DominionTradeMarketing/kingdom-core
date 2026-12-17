@@ -82,11 +82,11 @@ public final class HallLayout {
     public int hallAt(double x, double z) {
         // A doorway (the wall row) counts as part of the room south of it.
         if (halls == 0) return OUTSIDE;
-        if (z >= southWall(0) + 1 && z < backWall() && Math.abs(x) < ENTRY_HALF + 1) return ENTRY;
+        if (z >= southWall(0) && z < backWall() && Math.abs(x) < ENTRY_HALF + 1) return ENTRY;
         for (int i = 0; i < halls; i++) {
-            if (z >= northWall(i) + 1 && z < southWall(i) + 1 && Math.abs(x) < HALF + 1) return i;
+            if (z >= northWall(i) && z < southWall(i) && Math.abs(x) < HALF + 1) return i;
         }
-        if (z < bossDoorZ() + 1 && z > radius - 2 && Math.abs(x) < CORRIDOR_HALF + 1) return CORRIDOR;
+        if (z < bossDoorZ() && z > radius - 2 && Math.abs(x) < CORRIDOR_HALF + 1) return CORRIDOR;
         return OUTSIDE;
     }
 
