@@ -38,6 +38,8 @@ public final class KingdomClient {
             new KeyMapping("key.kingdom_core.quests", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_J, CATEGORY);
     private static final KeyMapping CURSE_KEY =
             new KeyMapping("key.kingdom_core.curse", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Y, CATEGORY);
+    private static final KeyMapping POUCH_KEY =
+            new KeyMapping("key.kingdom_core.pouch", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_P, CATEGORY);
     private static final KeyMapping GUIDE_KEY =
             new KeyMapping("key.kingdom_core.guide", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_H, CATEGORY);
 
@@ -53,6 +55,8 @@ public final class KingdomClient {
         KingdomMenu.init(modBus);
         com.dominiontrademarketing.kingdomcore.client.map.MapLandmarks.init(modBus);
         KingdomPreview.init(modBus);
+        LootBeams.init();
+        NeoForge.EVENT_BUS.addListener(KingdomClient::onScreenInit);
         com.dominiontrademarketing.kingdomcore.skills.ArcherAmmo.clientIsArcher =
                 p -> p == net.minecraft.client.Minecraft.getInstance().player && com.dominiontrademarketing.kingdomcore.skills.ArcherAmmo.ARCHER.equals(ClientState.classId());
         LayoutTest.register();
@@ -82,6 +86,7 @@ public final class KingdomClient {
         event.register(CURSE_KEY);
         event.register(QUESTS_KEY);
         event.register(GUIDE_KEY);
+        event.register(POUCH_KEY);
     }
 
     private static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
@@ -121,9 +126,37 @@ public final class KingdomClient {
         while (QUESTS_KEY.consumeClick()) {
             if (mc.screen == null) mc.setScreen(new QuestLogScreen());
         }
+        while (POUCH_KEY.consumeClick()) {
+            if (mc.screen == null) mc.player.connection.sendCommand("kingdom pouch");
+        }
         while (GUIDE_KEY.consumeClick()) {
             if (mc.screen == null) mc.player.connection.sendCommand("kingdom guide");
         }
+    }
+
+    /** The key bound to the loot pouch, like "P". */
+    public static String pouchKeyName() {
+        return POUCH_KEY.getTranslatedKeyMessage().getString();
+    }
+
+    /** A Pouch button on the inventory screen, top right of the panel (it follows the panel when the recipe book opens). */
+    private static void onScreenInit(net.neoforged.neoforge.client.event.ScreenEvent.Init.Post event) {
+        if (!(event.getScreen() instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen inv)) return;
+        net.minecraft.client.gui.components.Button b = new net.minecraft.client.gui.components.Button(0, 0, 44, 14,
+                net.minecraft.network.chat.Component.literal("Pouch"), btn -> {
+                    Minecraft mc = Minecraft.getInstance();
+                    if (mc.player != null) mc.player.connection.sendCommand("kingdom pouch");
+                }, java.util.function.Supplier::get) {
+            @Override
+            protected void renderWidget(net.minecraft.client.gui.GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+                setX(inv.getGuiLeft() + inv.getXSize() - 44);
+                setY(inv.getGuiTop() - 15);
+                super.renderWidget(g, mouseX, mouseY, partialTick);
+            }
+        };
+        b.setTooltip(net.minecraft.client.gui.components.Tooltip.create(net.minecraft.network.chat.Component.literal(
+                "Open your loot pouch (" + pouchKeyName() + "): mob drops, ores and boss materials")));
+        event.addListener(b);
     }
 
     /** The movement keys held right now, for dodges that go the way the player steers. */

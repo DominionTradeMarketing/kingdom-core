@@ -71,6 +71,7 @@ public final class Gear {
         GearUpgradeRecipe.register(modBus);
         modBus.addListener(Gear::onCreativeTabs);
         GearBonuses.register(NeoForge.EVENT_BUS);
+        WeaponRolls.register(modBus, NeoForge.EVENT_BUS);
         if (FMLEnvironment.dist == Dist.CLIENT) GearClient.init(modBus);
     }
 

@@ -146,7 +146,7 @@ public final class PlaytestClient {
         section(s, "Map: landmark names on Xaero's minimap and world map");
         later(s, PlaytestClient::mapNames);
 
-        section(s, "Town NPCs: dialogs, shops, Blacksmith repair");
+        section(s, "Town NPCs: dialogs, shops, unbreakable rolled weapon");
         later(s, PlaytestClient::townNpcs);
 
         section(s, "Key screens (J quest log, N bestiary, K skills, O party, H guide, I kingdom book)");
@@ -181,7 +181,7 @@ public final class PlaytestClient {
         waitFor(s, "the Kingdom menu from its key", () -> KingdomMenu.tabOf(Minecraft.getInstance().screen) != null, 60);
         layout(s, "menu");
         shot(s, "menu");
-        for (String tab : new String[] {"Quests", "Skills", "Bestiary", "Town", "Travel", "Party", "Kingdom", "Guide"}) {
+        for (String tab : new String[] {"Quests", "Skills", "Pouch", "Bestiary", "Town", "Travel", "Party", "Kingdom", "Guide"}) {
             click(s, tab + " tab", l -> l.equals(tab));
             waitFor(s, "the " + tab + " tab", () -> {
                 KingdomMenu.Tab t = KingdomMenu.tabOf(Minecraft.getInstance().screen);
@@ -209,6 +209,9 @@ public final class PlaytestClient {
         run(s, () -> note("Party with one real player only: inviting needs a second client. The boot check covers parties with two fake players. Chat: " + chatSince()));
         shot(s, "party-chat");
         close(s);
+
+        section(s, "Loot pouch, item magnet, loot beams, death grave, daily contracts");
+        later(s, PlaytestClient::qualityOfLife);
 
         section(s, "Held weapons");
         heldWeapons(s);
@@ -275,18 +278,20 @@ public final class PlaytestClient {
             }
             int[] p = arr(npcs.getAsJsonArray(role.id()));
             if (role == NpcManager.Role.BLACKSMITH) {
-                cmd(s, "give @s minecraft:iron_sword[minecraft:damage=200] 1");
-                cmd(s, "item replace entity @s weapon.mainhand with minecraft:iron_sword[minecraft:damage=200] 1");
+                cmd(s, "item replace entity @s weapon.mainhand with minecraft:iron_sword 1");
             }
             talkTo(s, role.title(), p);
             layout(s, role.title() + " dialog");
             shot(s, "npc-" + role.id());
             if (role == NpcManager.Role.BLACKSMITH) {
-                click(s, "Repair", l -> l.startsWith("Repair ") && !l.contains("armor"));
-                waitTicks(s, 30);
+                // gear never wears out, so there is no repair button; the sword has rolled its stats by now
+                check(s, () -> widget(Minecraft.getInstance().screen, l -> l.startsWith("Repair")) != null ? "Blacksmith still offers repairs" : null);
                 check(s, () -> {
                     ItemStack held = Minecraft.getInstance().player.getMainHandItem();
-                    return held.isDamaged() ? "Blacksmith didn't repair the sword (damage " + held.getDamageValue() + "), chat: " + chatSince() : null;
+                    if (held.isDamageableItem()) return "the sword can still wear out";
+                    if (!com.dominiontrademarketing.kingdomcore.gear.WeaponRolls.isRolled(held)) return "the sword never rolled its stats";
+                    note("rolled sword: " + held.getHoverName().getString());
+                    return null;
                 });
                 close(s);
                 talkTo(s, role.title(), p);
@@ -440,6 +445,99 @@ public final class PlaytestClient {
      * Dying in a boss fight (person 2026-12-17): respawn as a spirit watching the arena, the choice screen after
      * 15 seconds, then "Rejoin the fight" puts you back at the entrance in survival, still in the run.
      */
+    /**
+     * The quality-of-life batch as a player meets it: bones dropped 4 blocks away drift over (magnet) and go in the
+     * pouch, not the inventory; the pouch screen; a loot beam over an enchanted sword; dying in town makes a grave,
+     * the respawn brings a Grave Compass and the HUD arrow, and right-clicking the grave gives everything back;
+     * the quest log shows today's contracts.
+     */
+    private static void qualityOfLife(List<Step> s) {
+        cmd(s, "clear @s");
+        cmd(s, "kill @e[type=minecraft:item,distance=..24]");
+        cmd(s, "summon minecraft:item ~4 ~0.5 ~ {Item:{id:\"minecraft:bone\",count:6}}");
+        waitTicks(s, 80);
+        check(s, () -> Minecraft.getInstance().player.getInventory().countItem(net.minecraft.world.item.Items.BONE) == 0 ? null
+                : "bones went into the inventory instead of the pouch");
+        check(s, () -> Minecraft.getInstance().level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                Minecraft.getInstance().player.getBoundingBox().inflate(8)).isEmpty() ? null : "the magnet didn't bring the bones over");
+        cmd(s, "kingdom pouch");
+        waitFor(s, "the pouch screen", () -> Minecraft.getInstance().screen instanceof PouchScreen, 100);
+        check(s, () -> Minecraft.getInstance().screen instanceof PouchScreen p && p.count("minecraft:bone") == 6 ? null
+                : "the pouch screen doesn't show 6 bones");
+        layout(s, "pouch");
+        shot(s, "loot-pouch");
+        close(s);
+        // the inventory's Pouch button
+        run(s, () -> Minecraft.getInstance().setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(Minecraft.getInstance().player)));
+        waitTicks(s, 10);
+        check(s, () -> widgetsText(Minecraft.getInstance().screen).contains("Pouch") ? null : "no Pouch button on the inventory");
+        shot(s, "inventory-pouch-button");
+        close(s);
+
+        // a loot beam over good loot (it can't be picked up, so the magnet leaves it)
+        cmd(s, "summon minecraft:item ^ ^ ^6 {PickupDelay:32767,Item:{id:\"minecraft:diamond_sword\",count:1,"
+                + "components:{\"minecraft:enchantments\":{levels:{\"minecraft:sharpness\":3}}}}}");
+        waitTicks(s, 30);
+        shot(s, "loot-beam");
+        cmd(s, "kill @e[type=minecraft:item,distance=..24]");
+
+        // dying in town: the grave
+        cmd(s, "give @s minecraft:torch 20");
+        cmd(s, "give @s minecraft:oak_log 16");
+        cmd(s, "kill @s");
+        waitFor(s, "the death screen", () -> Minecraft.getInstance().screen instanceof net.minecraft.client.gui.screens.DeathScreen, 100);
+        run(s, () -> {
+            Minecraft.getInstance().player.respawn();
+            Minecraft.getInstance().setScreen(null);
+        });
+        waitFor(s, "the Grave Compass", () -> {
+            var mc = Minecraft.getInstance();
+            if (mc.player == null) return false;
+            for (ItemStack st : mc.player.getInventory().items) if (st.getHoverName().getString().equals("Grave Compass")) return true;
+            return false;
+        }, 200);
+        for (String c : List.of("effect give @s minecraft:resistance infinite 4 true", "effect give @s minecraft:saturation infinite 0 true",
+                "effect give @s minecraft:regeneration infinite 2 true")) cmd(s, c);
+        waitTicks(s, 20);
+        check(s, () -> {
+            JsonObject g = ClientState.goal();
+            return g != null && ClientState.str(g, "text").contains("grave") && g.has("x") ? null : "the HUD doesn't point at the grave (" + g + ")";
+        });
+        shot(s, "grave-compass-hud");
+        later(s, x -> {
+            JsonObject g = ClientState.goal();
+            if (g == null || !g.has("x")) return;
+            double gx = g.get("x").getAsDouble(), gy = g.get("y").getAsDouble(), gz = g.get("z").getAsDouble();
+            tp(x, gx + 2.5, gy, gz - 2.5, gx, gy + 0.5, gz);
+            shot(x, "grave");
+            run(x, () -> {
+                Minecraft mc = Minecraft.getInstance();
+                net.minecraft.core.BlockPos pos = net.minecraft.core.BlockPos.containing(gx, gy, gz);
+                mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, new net.minecraft.world.phys.BlockHitResult(
+                        net.minecraft.world.phys.Vec3.atCenterOf(pos), net.minecraft.core.Direction.UP, pos, false));
+            });
+            waitTicks(x, 20);
+            check(x, () -> {
+                var inv = Minecraft.getInstance().player.getInventory();
+                int torches = inv.countItem(net.minecraft.world.item.Items.TORCH), logs = inv.countItem(net.minecraft.world.item.Items.OAK_LOG);
+                return torches == 20 && logs == 16 ? null : "grave gave back " + torches + " torches and " + logs + " logs (chat: " + chatSince() + ")";
+            });
+            check(x, () -> Minecraft.getInstance().player.getInventory().countItem(net.minecraft.world.item.Items.COMPASS) == 0 ? null
+                    : "the Grave Compass is still there after opening the grave");
+            shot(x, "grave-opened");
+        });
+
+        // today's contracts in the quest log
+        run(s, () -> Minecraft.getInstance().setScreen(new QuestLogScreen()));
+        waitTicks(s, 10);
+        check(s, () -> ClientState.contracts() != null && ClientState.contracts().getAsJsonArray("list").size() == 3 ? null
+                : "no daily contracts reached the client");
+        layout(s, "daily contracts");
+        shot(s, "daily-contracts");
+        close(s);
+        cmd(s, "clear @s");
+    }
+
     private static void fallAndRejoin(List<Step> s) {
         cmd(s, "kill @s");
         waitFor(s, "the death screen", () -> Minecraft.getInstance().screen instanceof net.minecraft.client.gui.screens.DeathScreen, 100);

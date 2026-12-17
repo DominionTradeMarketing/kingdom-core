@@ -1,0 +1,13 @@
+{
+  "replace": false,
+  "values": [
+    "#minecraft:undead",
+    "kingdom_core:carrion_ghoul",
+    "kingdom_core:grave_knight",
+    "kingdom_core:bone_caller",
+    "kingdom_core:wailing_banshee",
+    "kingdom_core:sun_cursed",
+    "kingdom_core:blizzard_wraith",
+    "kingdom_core:bloodthrall"
+  ]
+}

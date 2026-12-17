@@ -75,6 +75,8 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.gear.Gear.register(modEventBus);
         KingdomItems.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.kingdom.HeartPedestal.register(modEventBus);
+        com.dominiontrademarketing.kingdomcore.qol.QolBlocks.register(modEventBus);
+        com.dominiontrademarketing.kingdomcore.qol.QolItems.register(modEventBus);
         SkillRegistry.init();
         modEventBus.addListener(KingdomPayloads::register);
         if (FMLEnvironment.dist == Dist.CLIENT) {
@@ -115,6 +117,8 @@ public class KingdomCore {
         bus.addListener(DungeonManager::onExperienceDrop);
         bus.addListener(DungeonManager::onClone);
         bus.addListener(net.neoforged.bus.api.EventPriority.LOWEST, com.dominiontrademarketing.kingdomcore.rules.KeepGear::onDeath);
+        // Death graves: after KeepGear (same priority, registered later), so only what isn't kept goes in the grave.
+        bus.addListener(net.neoforged.bus.api.EventPriority.LOWEST, com.dominiontrademarketing.kingdomcore.qol.Graves::onDeath);
         bus.addListener(com.dominiontrademarketing.kingdomcore.rules.KeepGear::onClone);
         bus.addListener(DungeonManager::onRespawn);
         bus.addListener(DungeonManager::onLogin);
@@ -165,6 +169,7 @@ public class KingdomCore {
         bus.addListener(KingdomCore::onServerStopped);
         DiscordBridge.register(bus);
         com.dominiontrademarketing.kingdomcore.travel.FastTravel.register(bus);
+        com.dominiontrademarketing.kingdomcore.qol.Qol.register(bus);
 
         if (SmokeTest.isEnabled()) {
             bus.register(SmokeTest.class);

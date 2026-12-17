@@ -249,5 +249,8 @@
   "item.kingdom_core.warden_glaive": "Warden Glaive",
   "item.kingdom_core.blueprint": "Blueprint",
   "item.kingdom_core.kingdom_heart": "Kingdom Heart",
-  "block.kingdom_core.heart_pedestal": "Kingdom Heart"
+  "block.kingdom_core.heart_pedestal": "Kingdom Heart",
+  "block.kingdom_core.grave": "Grave",
+  "key.kingdom_core.pouch": "Open the loot pouch",
+  "item.kingdom_core.daily_chest": "Daily Chest"
 }

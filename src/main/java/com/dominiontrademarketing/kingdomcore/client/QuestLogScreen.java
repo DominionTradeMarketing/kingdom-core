@@ -25,6 +25,8 @@ public class QuestLogScreen extends Screen implements LayoutCheck {
     private static final String[][] GROUPS = {
             {"active", "Active"}, {"available", "Available"}, {"cooldown", "Coming back soon"}, {"locked", "Locked"}, {"done", "Done"}};
 
+    /** The list row for today's daily contracts. */
+    private static final String DAILY = "__daily";
     private String selected = "";
     private boolean confirmDrop = false;
     private int left;
@@ -39,6 +41,7 @@ public class QuestLogScreen extends Screen implements LayoutCheck {
         super(Component.literal("Quest log"));
         JsonObject shown = ClientState.shownQuest();
         if (shown != null) selected = ClientState.str(shown, "id");
+        else selected = DAILY;
     }
 
     void refresh() {
@@ -127,6 +130,19 @@ public class QuestLogScreen extends Screen implements LayoutCheck {
         rows.clear();
         int y = top + 30;
         int bottom = top + panelH - 8;
+        JsonObject daily = ClientState.contracts();
+        if (daily != null && daily.has("list") && daily.getAsJsonArray("list").size() > 0) {
+            int done = 0;
+            for (JsonElement e : daily.getAsJsonArray("list")) if (ClientState.bool(e.getAsJsonObject(), "done")) done++;
+            int total = daily.getAsJsonArray("list").size();
+            boolean sel = DAILY.equals(selected);
+            boolean hover = mouseX >= left + 6 && mouseX < left + listW && mouseY >= y - 1 && mouseY < y + ROW - 1;
+            if (sel || hover) g.fill(left + 6, y - 2, left + listW, y + ROW - 2, sel ? 0x60E0B040 : 0x30FFFFFF);
+            g.drawString(font, Panels.fit(font, "Daily contracts " + done + "/" + total, listW - 6), left + 8, y,
+                    done == total ? 0xFF7CFC7C : 0xFFFFB040, false);
+            rows.add(new Object[] {DAILY, y});
+            y += ROW + 3;
+        }
         for (String[] group : GROUPS) {
             List<JsonObject> in = new ArrayList<>();
             for (JsonElement e : ClientState.quests()) {
@@ -155,13 +171,17 @@ public class QuestLogScreen extends Screen implements LayoutCheck {
             }
             y += 3;
         }
-        if (rows.isEmpty()) g.drawString(font, "No quests yet.", left + 8, y, 0xFF808080, false);
+        if (rows.stream().allMatch(r -> DAILY.equals(r[0]))) g.drawString(font, "No quests yet.", left + 8, y, 0xFF808080, false);
     }
 
     private void renderDetail(GuiGraphics g) {
         int x = left + listW + 10;
         int w = left + panelW - 10 - x;
         int y = top + 30;
+        if (DAILY.equals(selected) && ClientState.contracts() != null) {
+            renderDaily(g, x, w, y, ClientState.contracts());
+            return;
+        }
         JsonObject q = quest(selected);
         if (q == null) {
             for (FormattedCharSequence line : font.split(Component.literal(
@@ -219,6 +239,41 @@ public class QuestLogScreen extends Screen implements LayoutCheck {
         };
         for (FormattedCharSequence line : font.split(Component.literal(note), w)) {
             if (y > top + panelH - 40) break;
+            g.drawString(font, line, x, y, 0xFFFFFFFF, false);
+            y += 10;
+        }
+    }
+
+    private void renderDaily(GuiGraphics g, int x, int w, int y, JsonObject daily) {
+        g.drawString(font, "Daily contracts", x, y, 0xFFFFD84A, true);
+        y += 11;
+        long mins = daily.has("resetIn") ? daily.get("resetIn").getAsLong() : 0;
+        String reset = "New ones in " + (mins >= 60 ? (mins / 60) + "h " + (mins % 60) + "m" : mins + "m");
+        g.drawString(font, Panels.fit(font, reset, w), x, y, 0xFF9A9A9A, false);
+        y += 13;
+        for (FormattedCharSequence line : font.split(Component.literal(
+                "The same three for everyone each day. They count by themselves; party members nearby share kills."), w)) {
+            g.drawString(font, line, x, y, 0xFFE8E8E8, false);
+            y += 10;
+        }
+        y += 4;
+        for (JsonElement e : daily.getAsJsonArray("list")) {
+            JsonObject c = e.getAsJsonObject();
+            boolean done = ClientState.bool(c, "done");
+            int count = ClientState.integer(c, "count");
+            String text = (done ? "✔ " : "• ") + ClientState.str(c, "text") + (count > 1 ? "  " + ClientState.integer(c, "have") + "/" + count : "")
+                    + "  §e+" + ClientState.integer(c, "coins");
+            for (FormattedCharSequence line : font.split(Component.literal(text), w - 6)) {
+                g.drawString(font, line, x + 4, y, done ? 0xFF7CFC7C : 0xFFE8E8E8, false);
+                y += 10;
+            }
+        }
+        y += 6;
+        String chest = ClientState.bool(daily, "chest")
+                ? "§aDaily Chest earned! Right-click it to open."
+                : "§7Finish all three for a §6Daily Chest§7 (" + ClientState.integer(daily, "chestCoins") + " coins and loot).";
+        for (FormattedCharSequence line : font.split(Component.literal(chest), w)) {
+            if (y > top + panelH - 14) break;
             g.drawString(font, line, x, y, 0xFFFFFFFF, false);
             y += 10;
         }

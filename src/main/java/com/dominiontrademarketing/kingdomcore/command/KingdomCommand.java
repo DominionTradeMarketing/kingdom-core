@@ -197,7 +197,7 @@ public final class KingdomCommand {
                         .executes(c -> reply(c, p -> ClanNpcs.hire(p, StringArgumentType.getString(c, "role"))))))
                 .then(Commands.literal("fire").then(Commands.argument("role", StringArgumentType.word()).suggests(CLAN_NPCS)
                         .executes(c -> reply(c, p -> ClanNpcs.fire(p, StringArgumentType.getString(c, "role"))))))
-                .then(Commands.literal("repair").executes(c -> reply(c, ClanNpcs::repair)))
+                .then(Commands.literal("reforge").executes(c -> reply(c, ClanNpcs::reforge)))
                 .then(Commands.literal("sell").executes(c -> reply(c, ClanNpcs::sell)))
                 .then(Commands.literal("bless").executes(c -> reply(c, ClanNpcs::bless)))
                 .then(Commands.literal("travel").then(Commands.argument("where", StringArgumentType.word())

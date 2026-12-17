@@ -42,6 +42,7 @@ public final class KingdomMenu {
     public enum Tab {
         QUESTS("Quests", "minecraft:writable_book", "key.kingdom_core.quests"),
         SKILLS("Skills", "minecraft:iron_sword", "key.kingdom_core.skills"),
+        POUCH("Pouch", "minecraft:bundle", "key.kingdom_core.pouch"),
         BESTIARY("Bestiary", "minecraft:zombie_head", "key.kingdom_core.open_bestiary"),
         TOWN("Town", "minecraft:filled_map", "key.kingdom_core.town_map"),
         WORLD("World map", "minecraft:compass", ""),
@@ -106,6 +107,7 @@ public final class KingdomMenu {
         if (screen == null) return null;
         if (screen instanceof QuestLogScreen) return Tab.QUESTS;
         if (screen instanceof SkillScreen) return Tab.SKILLS;
+        if (screen instanceof PouchScreen) return Tab.POUCH;
         if (screen instanceof BestiaryScreen) return Tab.BESTIARY;
         if (screen instanceof TownMapScreen) return Tab.TOWN;
         if (screen instanceof TravelScreen) return Tab.TRAVEL;
@@ -145,6 +147,7 @@ public final class KingdomMenu {
         switch (tab) {
             case QUESTS -> mc.setScreen(new QuestLogScreen());
             case SKILLS -> mc.setScreen(new SkillScreen(false));
+            case POUCH -> mc.player.connection.sendCommand("kingdom pouch");
             case TOWN -> TownMapScreen.open();
             case WORLD -> {
                 KeyMapping k = xaeroMapKey();
@@ -248,7 +251,7 @@ public final class KingdomMenu {
             if (selected) g.fill(x + 1, y + 1, x + w - 1, y + 2, 0xFFFFD84A);
             var font = Minecraft.getInstance().font;
             int iconX = label ? x + 2 : x + (w - 16) / 2;
-            g.renderItem(ClientState.icon(tab.icon), iconX, y + 1);
+            g.renderItem(ClientState.icon(tab.icon), iconX, y + (h - 16) / 2);
             if (label) {
                 g.drawString(font, tab.label, x + 20, y + (h - 8) / 2 + 1, selected ? 0xFFFFD84A : 0xFFE0E0E0, true);
             }
@@ -273,8 +276,9 @@ public final class KingdomMenu {
      */
     private static void addInventoryButtons(ScreenEvent.Init.Post event, InventoryScreen inv) {
         List<Tab> tabs = tabs();
+        int size = Math.min(INV_BUTTON, 176 / tabs.size() - 1);
         for (int i = 0; i < tabs.size(); i++) {
-            TabButton b = new TabButton(0, 0, INV_BUTTON, INV_BUTTON, tabs.get(i), false, false);
+            TabButton b = new TabButton(0, 0, size, size, tabs.get(i), false, false);
             place(inv, b, i, tabs.size());
             event.addListener(b);
         }
@@ -283,10 +287,10 @@ public final class KingdomMenu {
     static final int INV_BUTTON = 18;
 
     private static void place(InventoryScreen inv, TabButton b, int i, int n) {
-        int step = Math.min(INV_BUTTON + 1, 176 / n);
+        int step = b.getWidth() + 1;
         int row = n * step - 1;
         b.setX(inv.getGuiLeft() + (176 - row) / 2 + i * step);
-        b.setY(inv.getGuiTop() - INV_BUTTON - 2);
+        b.setY(inv.getGuiTop() - b.getHeight() - 2);
         b.visible = b.getY() >= 0;
     }
 
