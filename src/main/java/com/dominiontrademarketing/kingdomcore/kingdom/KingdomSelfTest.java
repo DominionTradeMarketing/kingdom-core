@@ -132,6 +132,16 @@ public final class KingdomSelfTest {
             Kingdoms.setCrest(king, "unicorn");
             if (!clan.crest.equals("wolf")) bad.add("crest: " + clan.crest);
 
+            // the Keep snaps to the Heart's cell even when aimed one cell over (the play test slid off the Heart)
+            Planner.Plan aimed = Planner.plan(level, clan, Definitions.modules().get("keep"), 1, new BlockPos(baseX + 3 - 16, Y, baseZ + 3 + 16), 0, null);
+            if (!aimed.area(clan.heartDim).contains(clan.heartDim, clan.heart.getX(), clan.heart.getZ()))
+                bad.add("keep aimed one cell over didn't snap to the Heart: " + aimed.origin());
+            // the Waykeeper's landing by a far gate whose chunk isn't loaded is on the ground, not the bottom of the world
+            BlockPos farGate = new BlockPos(baseX + 4000, 90, baseZ + 4000);
+            boolean wasLoaded = level.hasChunk((farGate.getX() + 12) >> 4, (farGate.getZ() + 12) >> 4);
+            BlockPos land = ClanNpcs.besideGate(level.getServer(), level, farGate);
+            if (land.getY() <= level.getMinBuildHeight() + 1) bad.add("waykeeper landing at the world floor: " + land);
+            notes.add("waykeeper landing " + land.toShortString() + (wasLoaded ? " (chunk was loaded)" : " (chunk was not loaded)"));
             // Keep on the Heart's cell takes the Heart in
             Kingdoms.Placed keep = Kingdoms.placeResult(king, "keep", "stone", new BlockPos(baseX + 3, Y, baseZ + 3), 0, 0);
             ModuleBuilder.finishAll();

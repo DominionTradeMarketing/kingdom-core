@@ -49,6 +49,7 @@ public final class KingdomClient {
         modBus.addListener(KingdomClient::onRegisterGuiLayers);
         TownClient.init(modBus);
         VitalsHud.init(modBus);
+        TravelClient.init(modBus);
         KingdomPreview.init(modBus);
         LayoutTest.register();
         PlaytestClient.register();

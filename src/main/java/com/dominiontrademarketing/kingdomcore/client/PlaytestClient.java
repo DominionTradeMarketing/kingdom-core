@@ -174,6 +174,9 @@ public final class PlaytestClient {
         section(s, "Naga gate and arena");
         later(s, PlaytestClient::nagaGate);
 
+        section(s, "Fast travel (Xaero's map button, town and Naga gate)");
+        later(s, PlaytestClient::fastTravel);
+
         section(s, "World enemies");
         later(s, PlaytestClient::enemies);
 
@@ -366,7 +369,8 @@ public final class PlaytestClient {
             return;
         }
         int[] g = arr(gates.getAsJsonArray("naga"));
-        tp(s, g[0] + 0.5, g[1] + 1, g[2] + 6.5, g[0], g[1] + 2, g[2]);
+        // Stand 3 blocks from the gate stone: inside the enter range (6), clear of the shrine's posts, stumps and frame.
+        tp(s, g[0] + 0.5, g[1], g[2] + 3.5, g[0], g[1] + 2, g[2]);
         shot(s, "naga-gate");
         cmd(s, "kingdom dungeon enter naga private");
         waitFor(s, "the Naga arena", () -> Minecraft.getInstance().level.dimension().location().toString().equals("kingdom_core:dungeons"), 400);
@@ -385,6 +389,73 @@ public final class PlaytestClient {
         cmd(s, "kingdom dungeon leave");
         waitFor(s, "back in the overworld", () -> Minecraft.getInstance().level.dimension().location().toString().equals("minecraft:overworld"), 400);
         waitTicks(s, 40);
+    }
+
+    /**
+     * Opens Xaero's world map (M), clicks its Fast Travel button, checks the Naga gate was unlocked by the earlier
+     * visit, travels to town, then (cooldown reset) back to the Naga gate from the map screen.
+     */
+    private static void fastTravel(List<Step> s) {
+        run(s, () -> note("fast travel key: " + TravelClient.keyName()));
+        waitTicks(s, 220); // let the "in combat" time from the arena run out
+        close(s);
+        run(s, () -> {
+            chatMark = CHAT.size();
+            KeyMapping map = null;
+            for (KeyMapping k : Minecraft.getInstance().options.keyMappings) {
+                String n = k.getName().toLowerCase(Locale.ROOT);
+                if (n.contains("xaero") && n.contains("map") && k.getKey().getValue() == org.lwjgl.glfw.GLFW.GLFW_KEY_M) map = k;
+            }
+            if (map == null) problem("no Xaero's world map key on M");
+            else {
+                note("Xaero map key: " + map.getName());
+                KeyMapping.click(map.getKey());
+            }
+        });
+        waitFor(s, "Xaero's world map", () -> Minecraft.getInstance().screen != null, 100);
+        waitTicks(s, 20);
+        run(s, () -> {
+            Screen sc = Minecraft.getInstance().screen;
+            note("map screen: " + (sc == null ? "none" : sc.getClass().getName()) + ", buttons: " + widgetsText(sc));
+            if (sc == null || !TravelClient.isXaeroWorldMap(sc)) problem("M didn't open Xaero's world map (screen " + screenName() + ")");
+        });
+        shot(s, "xaero-map-fast-travel-button");
+        click(s, "Fast Travel", l -> l.equals("Fast Travel"));
+        waitFor(s, "the Fast Travel map", () -> Minecraft.getInstance().screen instanceof TravelScreen, 100);
+        run(s, () -> { // keep going without Xaero's button, so the rest still gets checked
+            if (!(Minecraft.getInstance().screen instanceof TravelScreen)) Minecraft.getInstance().player.connection.sendCommand("kingdom travel");
+        });
+        waitFor(s, "the Fast Travel map", () -> Minecraft.getInstance().screen instanceof TravelScreen, 100);
+        travelTo(s, "town", pos("spawn"), 8, "fast-travel-map", "fast-travel-arrived-town");
+        cmd(s, "kingdom travel resetcooldown");
+        cmd(s, "kingdom travel");
+        waitFor(s, "the Fast Travel map", () -> Minecraft.getInstance().screen instanceof TravelScreen, 100);
+        JsonObject gates = world.getAsJsonObject("gates");
+        if (gates.has("naga")) travelTo(s, "gate_naga", arr(gates.getAsJsonArray("naga")), 24, "fast-travel-map-gate", "fast-travel-arrived-naga");
+        else problem("no Naga gate to travel to");
+        cmd(s, "kingdom travel resetcooldown");
+    }
+
+    /** On the open Fast Travel map: picks {@code id}, clicks Travel, and waits to arrive within {@code within} blocks of {@code at}. */
+    private static void travelTo(List<Step> s, String id, int[] at, int within, String mapShot, String arriveShot) {
+        layout(s, "fast travel map");
+        run(s, () -> {
+            if (Minecraft.getInstance().screen instanceof TravelScreen ts) {
+                if (!ts.isUnlocked(id)) problem(id + " isn't unlocked on the Fast Travel map");
+                if (!ts.select(id)) problem(id + " isn't on the Fast Travel map");
+            } else {
+                problem("the Fast Travel map isn't open (screen " + screenName() + ")");
+            }
+        });
+        shot(s, mapShot);
+        click(s, "Travel", l -> l.equals("Travel"));
+        waitFor(s, "arriving at " + id, () -> {
+            var p = Minecraft.getInstance().player;
+            return Math.abs(p.getX() - at[0]) <= within && Math.abs(p.getZ() - at[2]) <= within;
+        }, 20 * 15);
+        waitTicks(s, 40);
+        run(s, () -> note("after travelling to " + id + ": at " + Minecraft.getInstance().player.blockPosition().toShortString() + ", chat: " + chatSince()));
+        shot(s, arriveShot);
     }
 
     private static void enemies(List<Step> s) {

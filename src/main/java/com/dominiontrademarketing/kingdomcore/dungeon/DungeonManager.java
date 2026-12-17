@@ -168,7 +168,13 @@ public final class DungeonManager {
             if (level == null) continue;
             BlockPos p = g.getValue().pos();
             if (!level.getPlayers(pl -> pl.blockPosition().closerThan(p, 32)).isEmpty()) {
-                level.sendParticles(ParticleTypes.PORTAL, p.getX() + 0.5, p.getY() + 1, p.getZ() + 0.5, 30, 0.6, 1.0, 0.6, 0.3);
+                if (g.getKey().equals("naga")) {
+                    // Venom: a column of green sparks rising through the portal frame, slime drips at its foot.
+                    level.sendParticles(ParticleTypes.HAPPY_VILLAGER, p.getX() + 0.5, p.getY() + 2.5, p.getZ() + 0.5, 30, 0.5, 2.0, 0.5, 0.1);
+                    level.sendParticles(ParticleTypes.ITEM_SLIME, p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5, 12, 0.5, 0.6, 0.5, 0.05);
+                } else {
+                    level.sendParticles(ParticleTypes.PORTAL, p.getX() + 0.5, p.getY() + 1, p.getZ() + 0.5, 30, 0.6, 1.0, 0.6, 0.3);
+                }
             }
         }
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
@@ -663,6 +669,11 @@ public final class DungeonManager {
             sendHome(player);
             player.sendSystemMessage(Chat.info("You were sent back from the dungeon."));
         }
+    }
+
+    /** Ends the player's "in combat" time now (CI boot check: its game clock doesn't move between parts). */
+    public static void forgetCombat(UUID player) {
+        COMBAT.forget(player);
     }
 
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {

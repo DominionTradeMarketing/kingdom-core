@@ -318,6 +318,20 @@ public final class TownNpcs {
         return Chat.info("Follow the arrow on the right to the " + role.title() + ".");
     }
 
+    /** Waypoint to a building of the main town, by its index in town.json "labels" (the town map uses this). */
+    public static Component trackPlace(ServerPlayer player, int index) {
+        KingdomData data = KingdomData.get(player.server);
+        var meta = com.dominiontrademarketing.kingdomcore.town.TownBuilder.loadMeta(player.server);
+        if (meta == null || data.townOrigin() == null || index < 0 || index >= meta.labels().size()) {
+            return Chat.error("That place isn't in town.");
+        }
+        var label = meta.labels().get(index);
+        GlobalPos pos = GlobalPos.of(net.minecraft.world.level.Level.OVERWORLD, data.townOrigin().offset(label.ground()));
+        Waypoints.set(player, "Go to the " + label.name(), pos);
+        ClientSync.sync(player, true);
+        return Chat.info("Follow the arrow on the right to the " + label.name() + ".");
+    }
+
     public static Component trackGate(ServerPlayer player, String dungeonId) {
         DungeonDefinition d = Definitions.dungeon(dungeonId);
         GlobalPos pos = d == null ? null : KingdomData.get(player.server).gates().get(d.id());

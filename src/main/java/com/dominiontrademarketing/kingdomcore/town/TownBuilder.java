@@ -67,7 +67,10 @@ public final class TownBuilder {
     /** Parsed town.json. */
     public record Meta(int sizeX, int height, int sizeZ, int groundY, List<Tile> tiles,
                        Map<String, BlockPos> npcs, BlockPos spawn, List<MobSpot> mobs, Map<String, BlockPos> places,
-                       List<Label> labels) {}
+                       List<Label> labels, List<Sign> signs) {}
+
+    /** A sign the mod puts up after the tiles, with its text (quest board notices, crossroads signposts). */
+    public record Sign(BlockPos pos, String block, String facing, List<String> lines) {}
 
     /** A building name floating at {@code pos}; {@code ground} is where a map waypoint for it goes. */
     public record Label(String name, BlockPos pos, BlockPos ground, @javax.annotation.Nullable BlockPos sign, String signFacing) {}
@@ -115,8 +118,17 @@ public final class TownBuilder {
                             sign == null ? null : pos(sign.getAsJsonArray("pos")), sign == null ? "" : sign.get("facing").getAsString()));
                 }
             }
+            List<Sign> signs = new ArrayList<>();
+            if (o.has("signs")) {
+                for (JsonElement e : o.getAsJsonArray("signs")) {
+                    JsonObject g = e.getAsJsonObject();
+                    List<String> lines = new ArrayList<>();
+                    for (JsonElement l : g.getAsJsonArray("lines")) lines.add(l.getAsString());
+                    signs.add(new Sign(pos(g.getAsJsonArray("pos")), g.get("block").getAsString(), g.get("facing").getAsString(), lines));
+                }
+            }
             return new Meta(size.get(0).getAsInt(), size.get(1).getAsInt(), size.get(2).getAsInt(),
-                    o.get("ground_y").getAsInt(), tiles, npcs, pos(o.getAsJsonArray("spawn")), mobs, places, labels);
+                    o.get("ground_y").getAsInt(), tiles, npcs, pos(o.getAsJsonArray("spawn")), mobs, places, labels, signs);
         } catch (Exception e) {
             KingdomCore.LOGGER.error("Could not read town.json", e);
             return null;
@@ -233,7 +245,7 @@ public final class TownBuilder {
     }
 
     /** Ring of land outside the town walls that is sloped to meet the town's ground. */
-    public static final int BLEND = 24;
+    public static final int BLEND = com.dominiontrademarketing.kingdomcore.rules.BlendShape.RING;
     /** Width of the strip outside the walls that is shaped a second time after the tiles are placed. */
     private static final int EDGE_PASS = 6;
     private static final int TREE_REACH = 7;
@@ -255,6 +267,12 @@ public final class TownBuilder {
             if (!kinds.isEmpty()) KingdomCore.LOGGER.info("TOWN_SWEEP removed dropped items: {}", kinds);
             return sw.level().getGameTime() > sw.until();
         });
+    }
+
+    /** The town's own columns (its walls included), from bedrock to sky. */
+    public static net.minecraft.world.level.levelgen.structure.BoundingBox footprint(Meta meta, BlockPos origin) {
+        return new net.minecraft.world.level.levelgen.structure.BoundingBox(origin.getX(), -2048, origin.getZ(),
+                origin.getX() + meta.sizeX() - 1, 2048, origin.getZ() + meta.sizeZ() - 1);
     }
 
     /** Ground height for a town centered on x z: the median of the natural land just outside its walls. */
@@ -341,13 +359,15 @@ public final class TownBuilder {
         final Meta meta;
         final BlockPos origin;
         @javax.annotation.Nullable final CommandSourceStack source;
-        int phase;      // 0 clear + foundation, 1 blend the land around, 2 tiles, 3 npcs + spawn
+        int phase;      // 0 clear + foundation, 1 blend the land around, 2 tiles, 3 edges, 4 floating trees, 5 plants, 6 npcs + spawn
         int column;
         int tileIndex;
         final int ringX0, ringZ0, ringW, ringD;
         private boolean startCleared;
         /** Items that dropped during this build (after the old ones were cleared at the start). */
         int droppedWhileBuilding;
+        /** Columns outside the walls whose height was changed (BlockPos.asLong(x, 0, z)); planted afterwards. */
+        final java.util.Set<Long> reshaped = new java.util.HashSet<>();
 
         Job(ServerLevel level, Meta meta, BlockPos origin, @javax.annotation.Nullable CommandSourceStack source) {
             this.level = level;
@@ -388,27 +408,6 @@ public final class TownBuilder {
             }
             if (!items.isEmpty()) KingdomCore.LOGGER.info("TOWN_SWEEP items on the ground while building (relative to the town corner): {}", items);
             return items.values().stream().mapToInt(Integer::intValue).sum();
-        }
-
-        private void spawnMob(MobSpot m) {
-            Optional<EntityType<?>> type = EntityType.byString(m.type());
-            if (type.isEmpty()) return;
-            Entity e = type.get().create(level);
-            if (e == null) return;
-            BlockPos p = origin.offset(m.pos());
-            e.moveTo(p.getX() + 0.5, p.getY(), p.getZ() + 0.5, level.random.nextFloat() * 360f, 0f);
-            if (!level.noCollision(e)) {
-                KingdomCore.LOGGER.warn("Town mob {} skipped: no room at {}", m.type(), p.toShortString());
-                return;
-            }
-            if (e instanceof Mob mob) {
-                mob.setPersistenceRequired();
-                mob.finalizeSpawn(level, level.getCurrentDifficultyAt(p), MobSpawnType.STRUCTURE, null);
-            }
-            if (m.name() != null) {
-                e.setCustomName(Component.literal(m.name()));
-            }
-            level.addFreshEntity(e);
         }
 
         private void spawnNpc(String spot, NpcManager.Role role) {
@@ -463,10 +462,9 @@ public final class TownBuilder {
             if (d > BLEND) return false;
             int ground = origin.getY() + meta.groundY();
             int natural = naturalTop(level, x, z);
-            double t = Math.max(0, Math.min(1, (d - 2) / (BLEND - 2)));
-            t = t * t * (3 - 2 * t);
-            int target = (int) Math.round(ground + (natural - ground) * t);
+            int target = com.dominiontrademarketing.kingdomcore.rules.BlendShape.target(x, z, d, ground, natural);
             if (target == natural) return false;
+            reshaped.add(BlockPos.asLong(x, 0, z));
             BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(x, natural, z);
             BlockState top = level.getBlockState(m);
             BlockState surface = (!top.getFluidState().isEmpty() || top.is(net.minecraft.tags.BlockTags.LOGS)
@@ -559,17 +557,37 @@ public final class TownBuilder {
                 placeTile(level, meta, meta.tiles().get(tileIndex), origin);
                 tileIndex++;
             }
+            // the slow land work runs one step per tick so the server keeps answering players
             if (phase == 3) {
                 reblendEdges();
+                phase = 4;
+                return false;
+            }
+            if (phase == 4) {
+                // tree tops we cut the trunks out from under, left hanging over the slope
+                java.util.List<String> examples = new java.util.ArrayList<>();
+                TownLand.floatingTrees(level, origin.getX() - BLEND - 8, origin.getZ() - BLEND - 8,
+                        origin.getX() + meta.sizeX() + BLEND + 8, origin.getZ() + meta.sizeZ() + BLEND + 8,
+                        footprint(meta, origin), true, examples);
+                phase = 5;
+                return false;
+            }
+            if (phase == 5) {
+                TownLand.dress(level, origin, meta.sizeX(), meta.sizeZ(), reshaped, BLEND);
+                phase = 6;
+                return false;
+            }
+            if (phase == 6) {
                 droppedWhileBuilding = clearOldEntities();
-                for (MobSpot spot : meta.mobs()) spawnMob(spot);
+                int gen = TownMobs.newGeneration(level);
+                for (int i = 0; i < meta.mobs().size(); i++) TownMobs.spawn(level, origin, meta.mobs().get(i), i, gen);
                 BlockPos spawn = origin.offset(meta.spawn());
                 level.setDefaultSpawnPos(spawn, 180f);
                 for (String spot : meta.npcs().keySet()) {
                     NpcManager.Role role = TownNpcSpots.roleForSpot(spot);
                     if (role != null) spawnNpc(spot, role);
                 }
-                spawnNpc("market_trader", NpcManager.Role.QUEST_BOARD, 4, 0);
+                if (!meta.npcs().containsKey("quest_board")) spawnNpc("market_trader", NpcManager.Role.QUEST_BOARD, 4, 0);
                 TownLabels.place(level, meta, origin);
                 SWEEPS.add(new Sweep(level, area(BLEND + 8), level.getGameTime() + 20 * 60 * 5));
                 return true;

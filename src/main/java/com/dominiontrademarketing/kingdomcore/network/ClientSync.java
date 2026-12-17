@@ -100,7 +100,7 @@ public final class ClientSync {
         d.subtitle("A fantasy RPG server. Five steps to get going");
         d.greet("The box on the right always shows your next step, with an arrow.");
         d.chip("K skills", "info").chip("J quests", "info").chip("N bestiary", "info").chip("O party", "info")
-                .chip("M map", "info").chip("H this guide", "info").chip("/hub /home", "info");
+                .chip("P town map", "info").chip("M world map", "info").chip("H this guide", "info").chip("Alt+M fast travel", "info").chip("/hub /home", "info");
         d.section("Your first steps (click to get an arrow)");
         d.action("minecraft:iron_sword", "1. Pick a class", "Class Master. First class and first skill free", "kingdom town track npc class_master");
         d.action("minecraft:honey_bottle", "2. Take story quests", "Tavern Keeper. Quests unlock companions (G)", "kingdom town track npc tavern");
@@ -237,12 +237,48 @@ public final class ClientSync {
 
     // ------------------------------------------------------------ state
 
+    @Nullable
+    private static net.minecraft.core.BlockPos townCacheOrigin;
+    @Nullable
+    private static JsonObject townCache;
+
+    /** Where the main town is and its buildings, for the town map (P). Null before the town is placed. */
+    @javax.annotation.Nullable
+    private static JsonObject townJson(MinecraftServer server) {
+        KingdomData data = KingdomData.get(server);
+        if (data.townOrigin() == null) return null;
+        // town.json is big: read it once per town placement, not every sync
+        if (data.townOrigin().equals(townCacheOrigin) && townCache != null) return townCache;
+        townCacheOrigin = data.townOrigin();
+        townCache = null;
+        var meta = com.dominiontrademarketing.kingdomcore.town.TownBuilder.loadMeta(server);
+        if (meta == null) return null;
+        JsonObject t = new JsonObject();
+        t.addProperty("x", data.townOrigin().getX());
+        t.addProperty("z", data.townOrigin().getZ());
+        t.addProperty("w", meta.sizeX());
+        t.addProperty("d", meta.sizeZ());
+        JsonArray places = new JsonArray();
+        for (var l : meta.labels()) {
+            JsonObject p = new JsonObject();
+            p.addProperty("name", l.name());
+            p.addProperty("x", l.ground().getX());
+            p.addProperty("z", l.ground().getZ());
+            places.add(p);
+        }
+        t.add("places", places);
+        townCache = t;
+        return t;
+    }
+
     private static JsonObject state(ServerPlayer player) {
         KingdomData data = KingdomData.get(player.server);
         PlayerRecord r = data.player(player.getUUID());
         EconomySettings eco = Definitions.economy();
         JsonObject o = new JsonObject();
         o.addProperty("coins", r.coins);
+        JsonObject town = townJson(player.server);
+        if (town != null) o.add("town", town);
         o.addProperty("class", r.classId);
         o.addProperty("inDungeon", DungeonManager.isInRun(player.getUUID()));
 

@@ -310,6 +310,13 @@ public final class KingdomCommand {
                                     c.getSource().sendSuccess(() -> msg, true);
                                     return 1;
                                 })))))
+                // Biome map around town from the world generator (no chunks generated); tools/worldgen/biomemap.py draws it.
+                .then(Commands.literal("biomemap")
+                        .executes(c -> server(c, s -> com.dominiontrademarketing.kingdomcore.world.BiomeMap.command(s, 4096, 8)))
+                        .then(Commands.argument("radius", IntegerArgumentType.integer(256, 16384))
+                                .then(Commands.argument("step", IntegerArgumentType.integer(4, 64))
+                                        .executes(c -> server(c, s -> com.dominiontrademarketing.kingdomcore.world.BiomeMap.command(s,
+                                                IntegerArgumentType.getInteger(c, "radius"), IntegerArgumentType.getInteger(c, "step")))))))
                 // Boss gate sites: build all missing ones (works from the console), move one, or build one where you stand.
                 .then(Commands.literal("gates")
                         .executes(c -> server(c, BossGates::list))
@@ -317,6 +324,8 @@ public final class KingdomCommand {
                         .then(Commands.literal("build").executes(c -> server(c, s -> BossGates.buildMissing(s, c.getSource().getPlayer()))))
                         .then(Commands.literal("rebuild").then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)
                                 .executes(c -> server(c, s -> BossGates.rebuild(s, StringArgumentType.getString(c, "id"), c.getSource().getPlayer())))))
+                        .then(Commands.literal("restyle").then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)
+                                .executes(c -> server(c, s -> BossGates.restyle(s, StringArgumentType.getString(c, "id"))))))
                         .then(Commands.literal("here").then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)
                                 .executes(c -> reply(c, p -> BossGates.buildHere(p, StringArgumentType.getString(c, "id")))))))
                 .then(Commands.literal("setgate").then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)

@@ -25,6 +25,7 @@ import com.dominiontrademarketing.kingdomcore.rules.ThemeDefinition;
 import com.dominiontrademarketing.kingdomcore.rules.QuestDefinition;
 import com.dominiontrademarketing.kingdomcore.rules.ShopDefinition;
 import com.dominiontrademarketing.kingdomcore.rules.TownSettings;
+import com.dominiontrademarketing.kingdomcore.rules.TravelSettings;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -58,6 +59,7 @@ public final class Definitions {
     private static GearMagicSettings gearMagic = GearMagicSettings.DEFAULTS;
     private static ClanNpcSettings clanNpcs = ClanNpcSettings.DEFAULTS;
     private static RaidSettings raids = RaidSettings.DEFAULTS;
+    private static TravelSettings travel = TravelSettings.DEFAULTS;
     private static Map<String, Chronicle> chronicles = Map.of();
     private static Map<String, com.dominiontrademarketing.kingdomcore.rules.CampLayout> camps = Map.of();
 
@@ -97,6 +99,8 @@ public final class Definitions {
     public static ClanNpcSettings clanNpcs() { return clanNpcs; }
     /** Monster raids on kingdoms, from kingdom_settings/raids.json. */
     public static RaidSettings raids() { return raids; }
+    /** Fast travel costs, cooldown and warm-up, from kingdom_settings/travel.json. */
+    public static TravelSettings travel() { return travel; }
     /** Theme story chains for kingdoms (kingdom_chronicles), by theme id. */
     public static Map<String, Chronicle> chronicles() { return chronicles; }
     /** Raid war camps (kingdom_camps), by theme id. */
@@ -122,6 +126,7 @@ public final class Definitions {
             case "gear_magic" -> GearMagicSettings.fromJson(id, json);
             case "clan_npcs" -> ClanNpcSettings.fromJson(id, json);
             case "raids" -> RaidSettings.fromJson(id, json);
+            case "travel" -> TravelSettings.fromJson(id, json);
             default -> null;
         }, m -> {
             economy = m.get("economy") instanceof EconomySettings e ? e : EconomySettings.DEFAULTS;
@@ -131,6 +136,7 @@ public final class Definitions {
             gearMagic = m.get("gear_magic") instanceof GearMagicSettings g ? g : GearMagicSettings.DEFAULTS;
             clanNpcs = m.get("clan_npcs") instanceof ClanNpcSettings n ? n : ClanNpcSettings.DEFAULTS;
             raids = m.get("raids") instanceof RaidSettings r ? r : RaidSettings.DEFAULTS;
+            travel = m.get("travel") instanceof TravelSettings v ? v : TravelSettings.DEFAULTS;
         }));
         event.addListener(new Loader<>("kingdom_chronicles", Chronicle::fromJson, m -> chronicles = m));
         event.addListener(new Loader<>("kingdom_camps", com.dominiontrademarketing.kingdomcore.rules.CampLayout::fromJson, m -> camps = m));

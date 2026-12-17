@@ -90,6 +90,13 @@ if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
     rm -f mods/kingdom_core-*.jar
     find "$TMP" -name 'kingdom_core-*.jar' ! -name '*-sources.jar' -exec cp {} mods/ \;
     rm -rf "$TMP"
+    # Friends' auto-updating pack follows the server: publish it for this exact commit.
+    SHA="$(gh run view "$RUN_ID" -R "$REPO" --json headSha -q .headSha 2>/dev/null)"
+    if [ -n "$SHA" ] && gh workflow run publish-pack.yml -R "$REPO" -f sha="$SHA" >/dev/null 2>&1; then
+      log "Friends' client pack is being published for ${SHA:0:7} (they get it next time they press Play)."
+    else
+      log "NOTE: couldn't start 'Publish client pack'. Run it from the Actions tab with sha=${SHA:-<this commit>}."
+    fi
   fi
 fi
 if ! ls mods/kingdom_core-*.jar >/dev/null 2>&1; then
@@ -136,6 +143,15 @@ if [ -n "$PACK" ]; then
   set_prop resource-pack-prompt '{"text":"Kingdom Core look: Excalibur texture pack (recommended)","color":"gold"}'
 else
   log "NOTE: couldn't look up the Excalibur texture pack; server.properties left as is."
+fi
+
+# 5b. World-gen settings: Tectonic with 2x bigger biome regions (see tools/worldgen/, biome map job).
+#     Only chunks generated after this see it, so it's meant for a fresh world.
+mkdir -p config
+if ! cmp -s "$HERE/config/tectonic.json" config/tectonic.json; then
+  [ -f config/tectonic.json ] && cp config/tectonic.json config/tectonic.json.bak
+  cp "$HERE/config/tectonic.json" config/tectonic.json
+  log "World-gen: installed config/tectonic.json (bigger biomes; applies to newly generated land)."
 fi
 
 # 6. Automatic world backups: backup.sh every 6 hours via cron (no sudo needed).

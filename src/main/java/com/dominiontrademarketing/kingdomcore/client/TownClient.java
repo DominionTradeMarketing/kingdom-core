@@ -20,14 +20,20 @@ import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
-/** Client only: bestiary (N) and party (O) keys, and the party health list on the left of the screen. */
+/** Client only: bestiary (N), party (O) and town map (P) keys, and the party health list on the left of the screen. */
 public final class TownClient {
     private static final String CATEGORY = "key.categories.kingdom_core";
     private static final KeyMapping BESTIARY_KEY =
             new KeyMapping("key.kingdom_core.open_bestiary", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_N, CATEGORY);
     private static final KeyMapping PARTY_KEY =
             new KeyMapping("key.kingdom_core.party", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_O, CATEGORY);
+    private static final KeyMapping MAP_KEY =
+            new KeyMapping("key.kingdom_core.town_map", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_P, CATEGORY);
     private static final int PARTY_W = 96;
+
+    static boolean isMapKey(int key, int scan) {
+        return MAP_KEY.matches(key, scan);
+    }
 
     private TownClient() {}
 
@@ -40,6 +46,7 @@ public final class TownClient {
     private static void onRegisterKeys(RegisterKeyMappingsEvent event) {
         event.register(BESTIARY_KEY);
         event.register(PARTY_KEY);
+        event.register(MAP_KEY);
     }
 
     private static void onRegisterGuiLayers(RegisterGuiLayersEvent event) {
@@ -51,6 +58,9 @@ public final class TownClient {
         if (mc.player == null || mc.getConnection() == null) return;
         while (BESTIARY_KEY.consumeClick()) {
             if (mc.screen == null) mc.player.connection.sendCommand("kingdom bestiary");
+        }
+        while (MAP_KEY.consumeClick()) {
+            if (mc.screen == null) TownMapScreen.open();
         }
         while (PARTY_KEY.consumeClick()) {
             if (mc.screen == null) mc.player.connection.sendCommand("kingdom party");

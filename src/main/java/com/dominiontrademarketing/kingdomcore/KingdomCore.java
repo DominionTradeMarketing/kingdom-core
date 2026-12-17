@@ -94,6 +94,9 @@ public class KingdomCore {
         bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownLabels::onLogin);
         bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownLabels::onEntityJoin);
         bus.addListener(Skills::onLogin);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownMobs::onEntityJoin);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownMobs::onLivingDeath);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownMobs::onFinalizeSpawn);
         bus.addListener(QuestManager::onLivingDeath);
         bus.addListener(Coins::onLivingDeath);
         bus.addListener(Passives::onIncomingDamage);
@@ -153,11 +156,13 @@ public class KingdomCore {
         bus.addListener(KingdomCore::onServerTick);
         bus.addListener(KingdomCore::onServerStopped);
         DiscordBridge.register(bus);
+        com.dominiontrademarketing.kingdomcore.travel.FastTravel.register(bus);
 
         if (SmokeTest.isEnabled()) {
             bus.register(SmokeTest.class);
         }
         PlaytestServer.register(bus);
+        com.dominiontrademarketing.kingdomcore.world.BiomeMap.register(bus);
     }
 
     private static void onServerTick(ServerTickEvent.Post event) {
@@ -168,6 +173,7 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.dungeon.BossGates.tick(event.getServer());
         CompanionManager.tick(event.getServer());
         TownBuilder.tick(event.getServer());
+        com.dominiontrademarketing.kingdomcore.town.TownMobs.tick(event.getServer());
         ModuleBuilder.tick(event.getServer());
         Blueprints.tick(event.getServer());
         Production.tick(event.getServer());
@@ -178,6 +184,7 @@ public class KingdomCore {
         Land.tick(event.getServer());
         ClientSync.tick(event.getServer());
         EnemySpawns.tick(event.getServer());
+        com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.tick(event.getServer());
         TempBlocks.tick(event.getServer());
         RareBosses.tick(event.getServer());
     }
@@ -200,6 +207,7 @@ public class KingdomCore {
 
     private static void onServerStopped(ServerStoppedEvent event) {
         DungeonManager.reset();
+        com.dominiontrademarketing.kingdomcore.travel.FastTravel.reset();
         com.dominiontrademarketing.kingdomcore.dungeon.BossGates.reset();
         TownBuilder.reset();
         ModuleBuilder.reset();

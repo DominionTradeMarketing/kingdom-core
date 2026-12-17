@@ -104,6 +104,7 @@ public final class GameplaySelfTest {
         out.add(part("town building names", () -> townLabels(level)));
         out.add(part("every item, mob and effect has a name, model and icon", GameplaySelfTest::assets));
         out.add(part("kingdom book and station screens", () -> kingdomScreens(level, hero)));
+        out.add(part("fast travel: map screen, unlocking gates, costs, cooldown, Xaero map clicks", () -> fastTravel(level, hero, center)));
         com.dominiontrademarketing.kingdomcore.network.KingdomPayloads.recorder = null;
         out.add(part("screens saved for the client layout check", () -> saveScreens()));
         server.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(spawning, server);
@@ -827,7 +828,7 @@ public final class GameplaySelfTest {
         for (String line : SCREENS) {
             kinds.merge(com.google.gson.JsonParser.parseString(line).getAsJsonObject().get("screen").getAsString(), 1, Integer::sum);
         }
-        boolean ok = kinds.keySet().containsAll(List.of("dialog", "shop", "skills", "bestiary", "questlog", "kingdom"));
+        boolean ok = kinds.keySet().containsAll(List.of("dialog", "shop", "skills", "bestiary", "questlog", "kingdom", "travel"));
         return (ok ? "OK" : "FAIL missing kinds") + " " + kinds + " -> " + file;
     }
 
@@ -941,6 +942,97 @@ public final class GameplaySelfTest {
             if (KingdomCore.class.getResource("/assets/kingdom_core/textures/mob_effect/" + id.getPath() + ".png") == null) bad.add("icon " + id.getPath());
         }
         return verdict(bad, "items=" + items + " mobs=" + mobs + " effects=" + effects);
+    }
+
+    // ------------------------------------------------------------ fast travel
+
+    /**
+     * A made-up gate 300 blocks east: locked until the hero walks near it, then travel there (warm-up finished at once),
+     * pay for it, hit the cooldown, travel home for free, and turn Xaero "Teleport here" clicks into trips.
+     */
+    private static String fastTravel(ServerLevel level, FakePlayer hero, BlockPos center) {
+        List<String> bad = new ArrayList<>();
+        var travel = com.dominiontrademarketing.kingdomcore.travel.FastTravel.class;
+        KingdomData data = KingdomData.get(level.getServer());
+        PlayerRecord r = data.player(hero.getUUID());
+        String gateId = "smoke_travel";
+        String pointId = com.dominiontrademarketing.kingdomcore.travel.FastTravel.GATE_PREFIX + gateId;
+        BlockPos gate = new BlockPos(center.getX() + 300, level.getSeaLevel(), center.getZ());
+        long coinsBefore = r.coins;
+        try {
+            home(hero, center);
+            com.dominiontrademarketing.kingdomcore.dungeon.DungeonManager.forgetCombat(hero.getUUID());
+            com.dominiontrademarketing.kingdomcore.travel.FastTravel.resetCooldown(hero);
+            data.gates().put(gateId, net.minecraft.core.GlobalPos.of(net.minecraft.world.level.Level.OVERWORLD, gate));
+            r.coins = 100;
+            com.dominiontrademarketing.kingdomcore.travel.FastTravel.open(hero);
+            var points = com.dominiontrademarketing.kingdomcore.travel.FastTravel.points(hero);
+            if (points.isEmpty() || !points.get(0).id().equals("town") || !points.get(0).unlocked()) bad.add("town isn't the first, open point");
+            var p = points.stream().filter(x -> x.id().equals(pointId)).findFirst().orElse(null);
+            if (p == null) bad.add("the test gate isn't on the map");
+            else if (p.unlocked()) bad.add("the gate is open before visiting it");
+            String msg = com.dominiontrademarketing.kingdomcore.travel.FastTravel.travel(hero, pointId).getString();
+            if (!msg.contains("isn't unlocked")) bad.add("locked gate: " + msg);
+            msg = com.dominiontrademarketing.kingdomcore.travel.FastTravel.travel(hero, "town").getString();
+            if (!msg.contains("already")) bad.add("trip to where you stand: " + msg);
+
+            hero.moveTo(gate.getX() + 10.5, center.getY(), gate.getZ() + 0.5, 0, 0);
+            if (com.dominiontrademarketing.kingdomcore.travel.FastTravel.discover(hero) != 1) bad.add("walking up to the gate didn't unlock it");
+            if (!r.travelSpots.contains(pointId)) bad.add("unlock not saved");
+            home(hero, center);
+
+            int cost = com.dominiontrademarketing.kingdomcore.travel.FastTravel.cost(hero,
+                    com.dominiontrademarketing.kingdomcore.travel.FastTravel.points(hero).stream().filter(x -> x.id().equals(pointId)).findFirst().orElseThrow());
+            if (cost != Definitions.travel().cost(300, false)) bad.add("cost " + cost);
+            msg = com.dominiontrademarketing.kingdomcore.travel.FastTravel.travel(hero, pointId).getString();
+            if (Definitions.travel().warmupSeconds() > 0) {
+                if (!com.dominiontrademarketing.kingdomcore.travel.FastTravel.isWarmingUp(hero)) bad.add("no warm-up: " + msg);
+                msg = com.dominiontrademarketing.kingdomcore.travel.FastTravel.finishNow(hero).getString();
+            }
+            if (!msg.startsWith("You arrive")) bad.add("trip to the gate: " + msg);
+            var landed = com.dominiontrademarketing.kingdomcore.travel.FastTravel.lastLanding(hero);
+            if (landed == null || Math.abs(landed.pos().getX() - gate.getX()) > 20 || Math.abs(landed.pos().getZ() - gate.getZ()) > 20) {
+                bad.add("landed at " + landed + ", gate at " + gate.toShortString());
+            } else if (!level.getBlockState(landed.pos()).isAir() && !level.getBlockState(landed.pos()).canBeReplaced()) {
+                bad.add("landed inside a block at " + landed.pos().toShortString());
+            }
+            if (r.coins != 100 - cost) bad.add("coins after the trip " + r.coins + ", expected " + (100 - cost));
+
+            hero.moveTo(gate.getX() + 0.5, center.getY(), gate.getZ() + 0.5, 0, 0); // standing at the gate now
+            msg = com.dominiontrademarketing.kingdomcore.travel.FastTravel.travel(hero, "town").getString();
+            if (!msg.contains("ready again")) bad.add("no cooldown: " + msg);
+            com.dominiontrademarketing.kingdomcore.travel.FastTravel.resetCooldown(hero);
+            long coins = r.coins;
+            msg = com.dominiontrademarketing.kingdomcore.travel.FastTravel.travel(hero, "town").getString();
+            if (com.dominiontrademarketing.kingdomcore.travel.FastTravel.isWarmingUp(hero)) msg = com.dominiontrademarketing.kingdomcore.travel.FastTravel.finishNow(hero).getString();
+            landed = com.dominiontrademarketing.kingdomcore.travel.FastTravel.lastLanding(hero);
+            BlockPos spawn = level.getSharedSpawnPos();
+            if (!msg.startsWith("You arrive") || landed == null || Math.abs(landed.pos().getX() - spawn.getX()) > 2 || Math.abs(landed.pos().getZ() - spawn.getZ()) > 2) {
+                bad.add("trip home: " + msg + " landed " + landed);
+            }
+            if (Definitions.travel().townFree() && r.coins != coins) bad.add("town trip wasn't free");
+
+            home(hero, center);
+            com.dominiontrademarketing.kingdomcore.travel.FastTravel.resetCooldown(hero);
+            msg = com.dominiontrademarketing.kingdomcore.travel.FastTravel.fromMap(hero, gate.getX() - 40, gate.getZ() + 30).getString();
+            if (!msg.contains("Travelling") && !msg.startsWith("You arrive")) bad.add("Xaero click near the gate: " + msg);
+            com.dominiontrademarketing.kingdomcore.travel.FastTravel.cancel(hero);
+            msg = com.dominiontrademarketing.kingdomcore.travel.FastTravel.fromMap(hero, center.getX() + 5000, center.getZ() + 5000).getString();
+            if (!msg.contains("no fast travel point")) bad.add("Xaero click in the wild: " + msg);
+            var click = com.dominiontrademarketing.kingdomcore.rules.TravelSettings.parseTeleport("tp @s " + gate.getX() + " ~ " + gate.getZ(), 0, 0);
+            if (click == null || click.x() != gate.getX()) bad.add("Xaero /tp line not understood");
+            for (String icon : List.of("town", "kingdom", "gate", "gate_locked")) {
+                if (travel.getResource("/assets/kingdom_core/textures/gui/travel/" + icon + ".png") == null) bad.add("missing map icon " + icon);
+            }
+        } finally {
+            com.dominiontrademarketing.kingdomcore.travel.FastTravel.cancel(hero);
+            com.dominiontrademarketing.kingdomcore.travel.FastTravel.resetCooldown(hero);
+            data.gates().remove(gateId);
+            r.travelSpots.remove(pointId);
+            r.coins = coinsBefore;
+            home(hero, center);
+        }
+        return verdict(bad, "class=" + travel.getSimpleName());
     }
 
     // ------------------------------------------------------------ helpers

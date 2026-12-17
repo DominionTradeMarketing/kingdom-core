@@ -415,12 +415,18 @@ public final class ClanNpcs {
     }
 
     /** A spot 12 blocks from a gate toward town, on the ground, so travelling doesn't walk you into the fight. */
-    static BlockPos besideGate(MinecraftServer server, ServerLevel level, BlockPos gate) {
+    public static BlockPos besideGate(MinecraftServer server, ServerLevel level, BlockPos gate) {
         int[] town = BossGates.townCenter(server);
         double dx = town[0] - gate.getX(), dz = town[1] - gate.getZ();
         double len = Math.max(1, Math.sqrt(dx * dx + dz * dz));
         BlockPos side = new BlockPos(gate.getX() + (int) Math.round(dx / len * 12), gate.getY(), gate.getZ() + (int) Math.round(dz / len * 12));
-        return level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, side);
+        // Level.getHeight answers the bottom of the world for a chunk that isn't loaded, which dropped players
+        // at y=-64 under the gate. Load (or generate) the spot's chunk first, like any teleport does.
+        level.getChunk(side.getX() >> 4, side.getZ() >> 4);
+        BlockPos top = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, side);
+        // never below the world's floor or deep under the gate (a void or cave column): stand on the gate's own height instead
+        if (top.getY() <= level.getMinBuildHeight() + 1) return new BlockPos(side.getX(), gate.getY() + 1, side.getZ());
+        return top;
     }
 
     /** Why a perk can't be used: not in a clan, no working NPC, or not standing by it. */
