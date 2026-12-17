@@ -3,7 +3,7 @@
   "giver": "quest_board",
   "repeatable": true,
   "cooldown_minutes": 20,
-  "description": "Three craters in the wheat field this week. Find the creepers before they find the houses.",
+  "description": "Craters in the wheat field. Stop the creepers before they reach the houses.",
   "objectives": [
     {
       "type": "kill",

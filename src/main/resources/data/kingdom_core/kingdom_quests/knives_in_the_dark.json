@@ -3,7 +3,7 @@
   "giver": "quest_board",
   "repeatable": true,
   "cooldown_minutes": 60,
-  "description": "Duskblades, the dark elves of the deep caves, have been ambushing miners. Watch your back: they blink behind you.",
+  "description": "Dark elves are ambushing miners. Watch your back: they blink behind you.",
   "objectives": [
     {
       "type": "kill",

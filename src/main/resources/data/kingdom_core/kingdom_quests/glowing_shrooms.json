@@ -3,7 +3,7 @@
   "giver": "quest_board",
   "repeatable": true,
   "cooldown_minutes": 30,
-  "description": "The alchemist needs the glowing growth from deep caves for her tinctures.",
+  "description": "Glowing growth from deep caves, for her tinctures.",
   "objectives": [
     {
       "type": "deliver",

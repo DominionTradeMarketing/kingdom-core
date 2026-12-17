@@ -3,7 +3,7 @@
   "giver": "quest_board",
   "repeatable": true,
   "cooldown_minutes": 60,
-  "description": "Travellers by day, beasts by night. Hunt down werewolves after dark, when they show their true face.",
+  "description": "Travellers by day, beasts by night. Hunt werewolves after dark.",
   "objectives": [
     {
       "type": "kill",

@@ -21,7 +21,7 @@ import net.neoforged.neoforge.common.NeoForge;
 /**
  * CI only (client started with -Dkingdom_core.layoutTest=&lt;screens.jsonl&gt;): lays out every screen the server's boot
  * check really sent (every NPC dialog, shop, skill tree, quest log, bestiary, kingdom book, station) at common window
- * sizes and GUI scales, and fails if a panel or button goes off screen, a button leaves its panel, or two buttons overlap.
+ * sizes and GUI scales, and fails if a panel or button goes off screen, a button leaves its panel, two buttons overlap, or a screen reports text it would have to cut (bounty notices).
  * Each screen is also drawn once, so a crash in drawing code fails too. Logs KINGDOM_CORE_LAYOUT_TEST: PASS or FAIL, then quits.
  */
 public final class LayoutTest {
@@ -118,6 +118,7 @@ public final class LayoutTest {
         if (px < 2 || py < 2 || px + pw > w - 2 || py + ph > h - 2) {
             problems.add(at + "panel " + px + "," + py + " " + pw + "x" + ph + " goes off screen");
         }
+        if (screen instanceof LayoutCheck lc) for (String t : lc.textProblems()) problems.add(at + t);
         List<AbstractWidget> widgets = new ArrayList<>();
         for (GuiEventListener child : screen.children()) {
             if (child instanceof AbstractWidget wd && wd.visible) widgets.add(wd);
