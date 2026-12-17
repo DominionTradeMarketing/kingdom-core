@@ -14,7 +14,7 @@ Merge by hand only if the pull request changes `.github/workflows/` (those can't
   Try the rules: `python3 tools/playtest/select_sections.py --files <paths>`.
 - A newer push to the same pull request cancels the older run.
 
-## Batch merge (`batch-merge.yml`, every 15 minutes)
+## Batch merge (`batch-merge.yml`: when a PR gets `ready`, when any Build finishes, and every 15 minutes)
 1. Takes open, non-draft pull requests labeled `ready` whose own checks are green.
 2. Merges them on top of main in the `batch` branch. A conflicting one is left out, labeled
    `batch-failed`, and gets a comment.

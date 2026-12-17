@@ -3,7 +3,7 @@ name: Batch merge
 # Tests several finished pull requests together in ONE full run, then merges them all.
 #
 # How to use: when a pull request is finished and its own checks are green, add the label "ready"
-# (instead of merging it). Every 15 minutes this workflow:
+# (instead of merging it). Right away (and every 15 minutes as a backup) this workflow:
 #   1. takes every open, non-draft "ready" pull request whose own checks are green,
 #   2. merges them on top of main in the `batch` branch (one that conflicts is left out and labeled),
 #   3. runs the full Build on `batch` (every play test section),
@@ -14,6 +14,15 @@ name: Batch merge
 # workflow files), so merge those by hand.
 
 on:
+  # Right away when a pull request gets the "ready" label. pull_request_target runs this file as it is on
+  # main, and the job never runs code from the pull request (it only git-merges and calls the API).
+  pull_request_target:
+    types: [labeled]
+  # When any Build finishes: a "ready" pull request whose checks just went green gets picked up.
+  workflow_run:
+    workflows: [Build]
+    types: [completed]
+  # Backup (GitHub's scheduler can run late or skip).
   schedule:
     - cron: '*/15 * * * *'
   workflow_dispatch:
@@ -31,6 +40,7 @@ concurrency:
 
 jobs:
   batch:
+    if: github.event_name != 'pull_request_target' || github.event.label.name == 'ready'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
@@ -39,6 +49,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: main        # never the pull request's code
           fetch-depth: 0
 
       - name: Pick the ready pull requests
