@@ -394,9 +394,43 @@ public final class PlaytestClient {
             return bosses == 0 ? "no Naga in the arena (chat: " + chatSince() + ")" : null;
         });
         shot(s, "naga-arena-fight");
+        fallAndRejoin(s);
         cmd(s, "kingdom dungeon leave");
         waitFor(s, "back in the overworld", () -> Minecraft.getInstance().level.dimension().location().toString().equals("minecraft:overworld"), 400);
         waitTicks(s, 40);
+    }
+
+    /**
+     * Dying in a boss fight (person 2026-12-17): respawn as a spirit watching the arena, the choice screen after
+     * 15 seconds, then "Rejoin the fight" puts you back at the entrance in survival, still in the run.
+     */
+    private static void fallAndRejoin(List<Step> s) {
+        cmd(s, "kill @s");
+        waitFor(s, "the death screen", () -> Minecraft.getInstance().screen instanceof net.minecraft.client.gui.screens.DeathScreen, 100);
+        run(s, () -> {
+            Minecraft.getInstance().player.respawn();
+            Minecraft.getInstance().setScreen(null);
+        });
+        waitFor(s, "a spirit in the arena", () -> {
+            var mc = Minecraft.getInstance();
+            return mc.player != null && mc.player.isSpectator() && mc.level.dimension().location().toString().equals("kingdom_core:dungeons");
+        }, 200);
+        waitTicks(s, 20);
+        shot(s, "dungeon-spirit");
+        waitFor(s, "the rejoin choice", () -> Minecraft.getInstance().screen instanceof DialogScreen, 400);
+        run(s, () -> note("rejoin screen: " + widgetsText(Minecraft.getInstance().screen)));
+        check(s, () -> widgetsText(Minecraft.getInstance().screen).contains("Rejoin the fight") ? null
+                : "no Rejoin button on the fall screen (" + widgetsText(Minecraft.getInstance().screen) + ")");
+        layout(s, "fall dialog");
+        shot(s, "dungeon-rejoin-choice");
+        click(s, "Rejoin the fight", l -> l.contains("Rejoin the fight"));
+        waitFor(s, "back in the fight", () -> {
+            var mc = Minecraft.getInstance();
+            return mc.player != null && !mc.player.isSpectator() && mc.level.dimension().location().toString().equals("kingdom_core:dungeons");
+        }, 100);
+        cmd(s, "effect give @s minecraft:resistance infinite 4 true");
+        waitTicks(s, 20);
+        shot(s, "dungeon-rejoined");
     }
 
     /**
