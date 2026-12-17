@@ -1424,6 +1424,7 @@ def market():
         put(x, GROUND + 1, z, "stone_brick_wall")
         put(x, GROUND + 2, z, "lantern[hanging=false]")
     NPCS["market_trader"] = [cx - 16, GROUND + 1, cz - 15]   # under the market house
+    NPCS["jeweler"] = [cx - 12, GROUND + 1, cz - 15]   # the other end of the market house (mining thread)
     VIEWS["market-square"] = [cx + 12, GROUND + 1, cz + 12, cx - 12, GROUND + 4, cz - 12]
     VIEWS["market-hall"] = [cx - 16, GROUND + 1, cz - 5, cx - 16, GROUND + 4, cz - 16]
     VIEWS["bounty-board"] = [cx + 15, GROUND + 1, cz + 13, cx + 14, GROUND + 3, cz + 20]

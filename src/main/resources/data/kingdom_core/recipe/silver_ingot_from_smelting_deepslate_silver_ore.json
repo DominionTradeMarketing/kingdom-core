@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "cookingtime": 200,
+  "experience": 0.7,
+  "ingredient": {
+    "item": "kingdom_core:deepslate_silver_ore"
+  },
+  "result": {
+    "id": "kingdom_core:silver_ingot"
+  },
+  "group": "silver_ingot"
+}
