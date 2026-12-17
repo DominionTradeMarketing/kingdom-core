@@ -64,6 +64,9 @@ public final class Planner {
      */
     public static Plan plan(ServerLevel level, Clan clan, ModuleDefinition def, int buildLevel, BlockPos target, int rot,
                             @Nullable Clan.PlacedModule moving) {
+        // The Keep can only stand on the Heart's cell, so it snaps there wherever in the kingdom the player looks:
+        // aiming at a cell edge (or sliding off the Heart) no longer puts it one cell over.
+        if (def.isCore() && clan.hasHeart() && clan.heartDim.equals(level.dimension().location().toString())) target = clan.heart;
         int[] s = ModuleShape.snap(def.snap(), def.sizeX(), def.sizeZ(), target.getX(), target.getZ(), rot, KingdomTiers.CELL);
         int r = s[2];
         int w = ModuleShape.width(def.sizeX(), def.sizeZ(), r);
