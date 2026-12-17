@@ -598,9 +598,9 @@ public final class GameplaySelfTest {
             QuestDefinition story = Definitions.quests().get(com.dominiontrademarketing.kingdomcore.rules.StarterSteps.FIRST_STORY);
             if (story == null) bad.add("story quest " + com.dominiontrademarketing.kingdomcore.rules.StarterSteps.FIRST_STORY + " is missing");
             else r.activeQuests.put(story.id(), new int[story.objectives().size()]);
-            expectStep(hero, r, 5, "starting the story", bad);
-
             net.minecraft.core.GlobalPos gate = data.gates().get(com.dominiontrademarketing.kingdomcore.rules.StarterSteps.FIRST_BOSS);
+            // with no Naga gate built (the boot check's bare world) the scout step is skipped rather than pointing nowhere
+            expectStep(hero, r, gate != null ? 5 : steps.size(), "starting the story", bad);
             if (gate != null && gate.dimension().equals(level.dimension())) {
                 goal = hudGoal(hero);
                 if (!goal.has("x")) bad.add("scout step has no arrow to the Naga's gate");
