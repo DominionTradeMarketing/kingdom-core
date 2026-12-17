@@ -30,4 +30,5 @@ Merge by hand only if the pull request changes `.github/workflows/` (those can't
   puts it on the server within 2 minutes (see `server/xelabrain/SETUP.md`).
 - Nightly at 2 AM Eastern: a full Build of main, every section.
 - Check that play test sections don't depend on each other: run Build by hand with
-  "Run every play test section on its own".
+  `playtest_each` = `all` (or a few keys). Every section passed on its own on 2026-12-17 (fast travel
+  brings the Naga gate section with it: it needs the gate visited first).

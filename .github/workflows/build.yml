@@ -17,9 +17,9 @@ on:
   workflow_dispatch:
     inputs:
       playtest_each:
-        description: "Run every play test section on its own (checks the sections don't depend on each other)"
-        type: boolean
-        default: false
+        description: "Run play test sections each on their own: 'all', or keys like 'travel,bosses' (checks they don't depend on each other)"
+        type: string
+        default: 
 
 permissions:
   contents: read
@@ -52,7 +52,7 @@ jobs:
           echo "tree=$TREE" >> "$GITHUB_OUTPUT"
           # main after a merge (push) or after a batch merge (the batch workflow starts this run)
           case "$GITHUB_EVENT_NAME" in push|workflow_dispatch) ;; *) exit 0 ;; esac
-          [ "$GITHUB_REF" = refs/heads/main ] && [ "${{ inputs.playtest_each }}" != true ] || exit 0
+          [ "$GITHUB_REF" = refs/heads/main ] && [ -z "${{ inputs.playtest_each }}" ] || exit 0
           for RUN in $(gh api "repos/$REPO/actions/artifacts?name=tested-tree-$TREE&per_page=20" -q '.artifacts[] | select(.expired | not) | .workflow_run.id'); do
             # a pull request run from this repository, or a batch run (batch-merge.yml)
             OK=$(gh api "repos/$REPO/actions/runs/$RUN" -q 'select(.conclusion == "success" and .path == ".github/workflows/build.yml" and .head_repository.full_name == "'"$REPO"'" and (.event == "pull_request" or (.event == "workflow_dispatch" and .head_branch == "batch"))) | .id')
@@ -115,8 +115,8 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          if [ "$EACH" = "true" ]; then
-            KEYS=$(python3 -c "import json; print(json.dumps(list(json.load(open('tools/playtest/sections.json'))['sections'])))")
+          if [ -n "$EACH" ]; then
+            KEYS=$(python3 -c "import json,sys; k=list(json.load(open('tools/playtest/sections.json'))['sections']); e=sys.argv[1]; print(json.dumps(k if e=='all' else [x.strip() for x in e.split(',') if x.strip() in k]))" "$EACH")
             echo "matrix=$KEYS" >> "$GITHUB_OUTPUT"; echo "full=false" >> "$GITHUB_OUTPUT"
             echo "### Play test: every section on its own" >> "$GITHUB_STEP_SUMMARY"; exit 0
           fi

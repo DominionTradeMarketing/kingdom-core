@@ -103,6 +103,8 @@ public final class PlaytestClient {
         SECTION_KEYS.put("Rare bosses", "bosses");
         SECTION_KEYS.put("Clan: Heart, Keep, Steward and raid", "clan");
     }
+    /** Sections that need another one first in a targeted run (fast travel needs the Naga gate visited). */
+    private static final Map<String, List<String>> SECTION_NEEDS = Map.of("travel", List.of("naga"));
     /** Where each top-level section starts in STEPS while the script is built (name, first step index). */
     private static final List<Map.Entry<String, Integer>> SECTION_STARTS = new ArrayList<>();
     /** Sections left out of a targeted run, for the report. */
@@ -135,6 +137,7 @@ public final class PlaytestClient {
             KingdomCore.LOGGER.warn("{}couldn't read playtest-sections.txt, running every section", PREFIX, e);
         }
         if (want.isEmpty() || want.contains("all")) return;
+        for (String k : List.copyOf(want)) want.addAll(SECTION_NEEDS.getOrDefault(k, List.of()));
         for (String k : want) {
             if (!SECTION_KEYS.containsValue(k)) KingdomCore.LOGGER.warn("{}unknown play test section key: {}", PREFIX, k);
         }
@@ -911,6 +914,10 @@ public final class PlaytestClient {
     }
 
     private static void rareBosses(List<Step> s) {
+        // out in the wilds (bosses can't spawn in town); the same spot the World enemies section uses,
+        // so this section also works on its own in a targeted run
+        int[] w = wild();
+        tp(s, w[0] + 0.5, w[1] + 1, w[2] + 0.5, w[0], w[1] + 1, w[2] - 12);
         for (RareBosses.Boss boss : RareBosses.BOSSES) {
             if (boss.nightOnly()) cmd(s, "time set midnight");
             cmd(s, "kingdom admin rareboss spawn " + boss.id());
