@@ -116,7 +116,7 @@
    "x": 100,
    "z": 150,
    "height": 20,
-   "blocks": 11175
+   "blocks": 11225
   },
   {
    "name": "tile_2_4",
@@ -158,7 +158,7 @@
    "x": 150,
    "z": 150,
    "height": 20,
-   "blocks": 11330
+   "blocks": 11418
   },
   {
    "name": "tile_3_4",
@@ -512,9 +512,9 @@
   {
    "type": "minecraft:cat",
    "pos": [
-    145,
-    5,
-    171
+    146,
+    4,
+    178
    ]
   },
   {
@@ -522,15 +522,15 @@
    "pos": [
     151,
     4,
-    167
+    178
    ]
   },
   {
    "type": "minecraft:cat",
    "pos": [
     155,
-    5,
-    165
+    4,
+    158
    ]
   },
   {
@@ -2002,108 +2002,6 @@
  "signs": [
   {
    "pos": [
-    164,
-    7,
-    187
-   ],
-   "block": "minecraft:dark_oak_wall_sign",
-   "facing": "north",
-   "lines": [
-    "",
-    "BOUNTY BOARD",
-    "",
-    ""
-   ],
-   "color": "yellow",
-   "glow": true
-  },
-  {
-   "pos": [
-    162,
-    6,
-    187
-   ],
-   "block": "minecraft:birch_wall_sign",
-   "facing": "north",
-   "lines": [
-    "WANTED",
-    "Wolves",
-    "Spiders",
-    "Zombies"
-   ],
-   "color": "black",
-   "glow": false
-  },
-  {
-   "pos": [
-    163,
-    5,
-    187
-   ],
-   "block": "minecraft:birch_wall_sign",
-   "facing": "north",
-   "lines": [
-    "REWARD",
-    "Coins for",
-    "every",
-    "bounty"
-   ],
-   "color": "black",
-   "glow": false
-  },
-  {
-   "pos": [
-    164,
-    6,
-    187
-   ],
-   "block": "minecraft:birch_wall_sign",
-   "facing": "north",
-   "lines": [
-    "BOUNTIES",
-    "Talk to the",
-    "Bounty Master",
-    "beside me"
-   ],
-   "color": "black",
-   "glow": false
-  },
-  {
-   "pos": [
-    165,
-    5,
-    187
-   ],
-   "block": "minecraft:birch_wall_sign",
-   "facing": "north",
-   "lines": [
-    "NOTICE",
-    "Up to 3",
-    "bounties",
-    "at once"
-   ],
-   "color": "black",
-   "glow": false
-  },
-  {
-   "pos": [
-    166,
-    6,
-    187
-   ],
-   "block": "minecraft:birch_wall_sign",
-   "facing": "north",
-   "lines": [
-    "NAGA",
-    "seen in the",
-    "swamps",
-    "Beware!"
-   ],
-   "color": "black",
-   "glow": false
-  },
-  {
-   "pos": [
     145,
     5,
     256
@@ -2883,6 +2781,134 @@
    ]
   }
  ],
+ "posters": [
+  {
+   "pos": [
+    164.5,
+    8.15,
+    187.97
+   ],
+   "facing": "north",
+   "scale": 1.5,
+   "background": "#00000000",
+   "lines": [
+    {
+     "text": "BOUNTY BOARD",
+     "color": "#FFD24A",
+     "bold": true
+    }
+   ]
+  },
+  {
+   "pos": [
+    162.5,
+    5.35,
+    187.97
+   ],
+   "facing": "north",
+   "scale": 0.75,
+   "background": "#FFEBDDB8",
+   "lines": [
+    {
+     "text": "WANTED",
+     "color": "#8E1B12",
+     "bold": true
+    },
+    {
+     "text": "Duskblades",
+     "color": "#3A2614"
+    },
+    {
+     "text": "Mossback Trolls",
+     "color": "#3A2614"
+    },
+    {
+     "text": "Carrion Ghouls",
+     "color": "#3A2614"
+    },
+    {
+     "text": "Bloodthralls",
+     "color": "#3A2614"
+    }
+   ]
+  },
+  {
+   "pos": [
+    164.5,
+    5.35,
+    187.97
+   ],
+   "facing": "north",
+   "scale": 0.75,
+   "background": "#FFEBDDB8",
+   "lines": [
+    {
+     "text": "BOUNTIES",
+     "color": "#1F4F8E",
+     "bold": true
+    },
+    {
+     "text": "Ask the",
+     "color": "#3A2614"
+    },
+    {
+     "text": "Bounty Master",
+     "color": "#3A2614"
+    },
+    {
+     "text": "Coins for each",
+     "color": "#3A2614"
+    },
+    {
+     "text": "3 at a time",
+     "color": "#3A2614"
+    }
+   ]
+  },
+  {
+   "pos": [
+    166.5,
+    5.35,
+    187.97
+   ],
+   "facing": "north",
+   "scale": 0.75,
+   "background": "#FFEBDDB8",
+   "lines": [
+    {
+     "text": "BEWARE",
+     "color": "#8E1B12",
+     "bold": true
+    },
+    {
+     "text": "The Naga",
+     "color": "#3A2614"
+    },
+    {
+     "text": "stirs in the",
+     "color": "#3A2614"
+    },
+    {
+     "text": "swamps",
+     "color": "#3A2614"
+    }
+   ]
+  }
+ ],
+ "regions": {
+  "fountain": [
+   143,
+   161,
+   157,
+   175
+  ],
+  "market": [
+   119,
+   137,
+   181,
+   199
+  ]
+ },
  "views": {
   "north-wall-outside": [
    60,
@@ -2923,6 +2949,14 @@
    139,
    22,
    35
+  ],
+  "fountain": [
+   159,
+   4,
+   177,
+   150,
+   5,
+   168
   ],
   "market-square": [
    162,
