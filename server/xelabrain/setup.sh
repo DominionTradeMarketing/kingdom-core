@@ -165,6 +165,17 @@ if command -v crontab >/dev/null 2>&1; then
 else
   log "NOTE: crontab not found, so automatic backups are not scheduled. Run: sudo apt install -y cron"
 fi
+# 6b. Auto-deploy: every 2 minutes, put the newest tested version on the server (see autodeploy.sh).
+#     Pause: touch $SERVER_DIR/autodeploy.off
+cp "$HERE/autodeploy.sh" "$SERVER_DIR/autodeploy.sh"
+chmod +x "$SERVER_DIR/autodeploy.sh"
+if [ -n "${CI:-}" ]; then
+  log "Auto-deploy: not scheduled in CI."
+elif command -v crontab >/dev/null 2>&1; then
+  CRON_LINE="*/2 * * * * SERVER_DIR=$SERVER_DIR REPO_DIR=$(cd "$HERE/../.." && pwd) bash $SERVER_DIR/autodeploy.sh >/dev/null 2>&1 # kingdom-core-autodeploy"
+  { crontab -l 2>/dev/null | grep -v '# kingdom-core-autodeploy' || true; echo "$CRON_LINE"; } | crontab -
+  log "Auto-deploy: checks for updates every 2 minutes (log: $SERVER_DIR/logs/autodeploy.log)."
+fi
 command -v zstd >/dev/null 2>&1 || log "TIP: sudo apt install -y zstd makes backups faster and smaller."
 
 # 7. Discord link: the mod writes config/kingdom_core-discord.json on first start.

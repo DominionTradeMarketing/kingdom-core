@@ -1,15 +1,23 @@
 name: Publish client pack
 
-# Publishes the auto-updating client pack for the commit the server runs.
-# Friends' Prism Launcher pulls it from the `pack` branch every time they press Play.
-# Run it after every server deploy (setup.sh on xelabrain does this by itself):
-#   gh workflow run publish-pack.yml -R DominionTradeMarketing/kingdom-core -f sha=<deployed commit>
+# Publishes the auto-updating client pack. Friends' launchers pull it from the `pack` branch
+# every time they press Play, and xelabrain's autodeploy.sh deploys the jar in it to the server
+# (it checks server-commit.txt every 2 minutes).
+#
+# Runs by itself after every green Build of main. To hold updates back (for example before a
+# fresh-world reset), commit an empty file server/xelabrain/autodeploy-paused to main.
+# Publish a given commit by hand (also works while paused):
+#   gh workflow run publish-pack.yml -R DominionTradeMarketing/kingdom-core -f sha=<commit>
 
 on:
+  workflow_run:
+    workflows: [Build]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       sha:
-        description: "Commit the server runs now"
+        description: "Commit to put on the server and in the pack"
         required: true
 
 permissions:
@@ -22,6 +30,7 @@ concurrency:
 
 jobs:
   publish:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -35,8 +44,20 @@ jobs:
 
       - name: Find the server's jar
         run: |
-          SHA=$(git rev-parse --verify "${{ inputs.sha }}^{commit}")
+          SHA=$(git rev-parse --verify "${{ inputs.sha || github.event.workflow_run.head_sha }}^{commit}")
           echo "SHA=$SHA" >> "$GITHUB_ENV"
+          if [ "$GITHUB_EVENT_NAME" = workflow_run ]; then
+            if git cat-file -e "$SHA:server/xelabrain/autodeploy-paused" 2>/dev/null; then
+              echo "### Updates are paused (server/xelabrain/autodeploy-paused), so nothing was published" >> "$GITHUB_STEP_SUMMARY"
+              echo "SKIP=1" >> "$GITHUB_ENV"; exit 0
+            fi
+            # never go back to an older commit if a newer one was already published
+            PUB=$(git fetch -q origin pack 2>/dev/null && git show FETCH_HEAD:server-commit.txt 2>/dev/null || true)
+            if [ -n "$PUB" ] && [ "$PUB" != "$SHA" ] && git merge-base --is-ancestor "$SHA" "$PUB" 2>/dev/null; then
+              echo "### $PUB is already published and is newer than ${SHA:0:7}; nothing to do" >> "$GITHUB_STEP_SUMMARY"
+              echo "SKIP=1" >> "$GITHUB_ENV"; exit 0
+            fi
+          fi
           RUN_ID=$(gh api "repos/$REPO/actions/runs?head_sha=$SHA&status=success&per_page=50" \
             -q '[.workflow_runs[] | select(.name == "Build")][0].id')
           if [ -z "$RUN_ID" ] || [ "$RUN_ID" = "null" ]; then
@@ -48,6 +69,7 @@ jobs:
           ls -l jar
 
       - name: Build the pack
+        if: env.SKIP != '1'
         run: |
           # Mod versions as they were at that commit; the server address as it is now.
           mkdir -p cfg
@@ -57,8 +79,11 @@ jobs:
           python3 tools/clientpack/build_packwiz.py cfg/pack.json "$JAR" "$SHA" out
           # Windows installer for the normal Minecraft Launcher (always the newest from main)
           cp tools/clientpack/windows/install.ps1 "tools/clientpack/windows/Install Kingdom Core.bat" out/
+          # what the server should run: xelabrain's autodeploy.sh reads this
+          echo "$SHA" > out/server-commit.txt
 
       - name: Publish to the pack branch
+        if: env.SKIP != '1'
         run: |
           cd out
           git init -q -b pack
@@ -68,4 +93,4 @@ jobs:
           git commit -q -m "Client pack for server commit ${SHA:0:7}"
           git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" pack
           echo "### Client pack published for \`${SHA:0:7}\`" >> "$GITHUB_STEP_SUMMARY"
-          echo "Friends get it the next time they press Play." >> "$GITHUB_STEP_SUMMARY"
+          echo "Friends get it the next time they press Play. The server updates itself within about 2 minutes." >> "$GITHUB_STEP_SUMMARY"

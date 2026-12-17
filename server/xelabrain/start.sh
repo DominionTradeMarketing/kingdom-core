@@ -79,9 +79,15 @@ else
   log "WARNING: lms (LM Studio CLI) not found. Xela was not turned off."
 fi
 
+# autodeploy.sh sets this flag just before it stops the server for an update, so Xela isn't loaded
+# only to be unloaded again a few seconds later. A fresh start clears it.
+rm -f "$SERVER_DIR/.restarting"
 reload_xela() {
   trap - EXIT INT TERM HUP
-  if [ -n "$LMS" ] && [ "$XELA_RELOAD" = "1" ]; then
+  if [ -f "$SERVER_DIR/.restarting" ]; then
+    rm -f "$SERVER_DIR/.restarting"
+    log "Server stopped for an update; it starts again in a moment, so Xela stays off."
+  elif [ -n "$LMS" ] && [ "$XELA_RELOAD" = "1" ]; then
     log "Server stopped. Turning Xela back on ($RELOAD_MODEL)..."
     "$LMS" load "$RELOAD_MODEL" --context-length "$XELA_CONTEXT" -y \
       || log "WARNING: could not reload Xela. Run: $LMS load $RELOAD_MODEL"
