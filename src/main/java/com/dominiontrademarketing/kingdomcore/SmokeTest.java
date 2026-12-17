@@ -416,16 +416,16 @@ public final class SmokeTest {
         // the town is safe: no monster spawns on the slope outside the walls, none left pressed against them
         var zone = data.zones().get("town");
         var zombie = net.minecraft.world.entity.EntityType.ZOMBIE.create(lvl);
-        if (!com.dominiontrademarketing.kingdomcore.town.TownMobs.blocksSpawn(lvl, zombie, net.minecraft.world.entity.MobSpawnType.NATURAL, cx, zone.minZ() - 40)) {
-            problems.add("monster can spawn on the slope outside the wall");
+        if (!com.dominiontrademarketing.kingdomcore.town.TownMobs.blocksSpawn(lvl, zombie, net.minecraft.world.entity.MobSpawnType.NATURAL, cx, zone.minZ() - 140)) {
+            problems.add("monster can spawn in the safe ring outside the wall");
         }
-        if (com.dominiontrademarketing.kingdomcore.town.TownMobs.blocksSpawn(lvl, zombie, net.minecraft.world.entity.MobSpawnType.NATURAL, cx, zone.minZ() - 120)) {
+        if (com.dominiontrademarketing.kingdomcore.town.TownMobs.blocksSpawn(lvl, zombie, net.minecraft.world.entity.MobSpawnType.NATURAL, cx, zone.minZ() - 200)) {
             problems.add("monster blocked far outside the wall");
         }
         int wallY = o.getY() + m.groundY() + 1;
         java.util.List<net.minecraft.world.entity.Mob> testMobs = new java.util.ArrayList<>();
         String[] what = {"at wall", "named at wall", "far out"};
-        double[] dz = {-3, -3, -40};
+        double[] dz = {-3, -3, -60};
         for (int i = 0; i < 3; i++) {
             var z = net.minecraft.world.entity.EntityType.ZOMBIE.create(lvl);
             z.moveTo(cx + i * 3, wallY + 40, zone.minZ() + dz[i], 0, 0);

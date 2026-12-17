@@ -44,11 +44,12 @@ public final class TownMobs {
     private static final int REFILL_EVERY = 20 * 120;
     /**
      * Extra blocks around the town zone where monsters don't spawn either: the whole reshaped slope outside the
-     * walls. Play test 2026-12-17: ~40 enemies crowded right outside the north wall with the old 16.
+     * walls and well beyond. Play test 2026-12-17: ~40 enemies crowded outside the north wall with the old 16,
+     * and the person got blown up every time they left spawn. Draft: 150 blocks beyond the walls is safe.
      */
-    private static final int MONSTER_MARGIN = 48;
-    /** Wild monsters that still walk up to the walls (chasing a player inside) are sent off this close. */
-    private static final int WALL_CLEAR_MARGIN = 8;
+    public static final int MONSTER_MARGIN = 150;
+    /** Wild monsters that still walk in close (chasing a player) are sent off this near the walls. */
+    private static final int WALL_CLEAR_MARGIN = 32;
     /** How often (ticks) farm animals outside their pens are put back. */
     private static final int PEN_CHECK_EVERY = 20 * 5;
 
