@@ -146,6 +146,7 @@ public class Ilvrae extends HumanoidEnemy {
             s.moveTo(getX() + Math.cos(a) * 2, getY(), getZ() + Math.sin(a) * 2, getYRot(), 0);
             s.setItemSlot(EquipmentSlot.MAINHAND, getMainHandItem().copy());
             s.setTarget(target);
+            s.timed = true;
             level.addFreshEntity(s);
             shades.add(s);
             level.sendParticles(ParticleTypes.LARGE_SMOKE, s.getX(), s.getY() + 1, s.getZ(), 20, 0.3, 0.6, 0.3, 0.01);
@@ -224,6 +225,8 @@ public class Ilvrae extends HumanoidEnemy {
     /** A shadow copy of Ilvrae: same look, no shadow, breaks in one hit, gone after 15 s. Drops nothing. */
     public static class Shade extends HumanoidEnemy {
         private static final int LIFETIME = 300;
+        /** Only shades Ilvrae calls fade after LIFETIME; one from a spawn egg or /summon stays (it isn't saved anyway). */
+        public boolean timed;
 
         public Shade(EntityType<? extends Monster> type, Level level) {
             super(type, level);
@@ -255,7 +258,7 @@ public class Ilvrae extends HumanoidEnemy {
             super.tick();
             if (level() instanceof ServerLevel level) {
                 if (tickCount % 5 == 0) level.sendParticles(ParticleTypes.SMOKE, getX(), getY() + 1, getZ(), 2, 0.2, 0.5, 0.2, 0.0);
-                if (tickCount > LIFETIME) fade();
+                if (timed && tickCount > LIFETIME) fade();
             }
         }
 

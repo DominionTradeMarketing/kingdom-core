@@ -100,6 +100,7 @@ public class HollowStag extends Creatures.GeoMonster {
             double a = random.nextDouble() * Math.PI * 2;
             w.moveTo(getX() + Math.cos(a) * 4, getY(), getZ() + Math.sin(a) * 4, random.nextFloat() * 360, 0);
             w.setTarget(getTarget());
+            w.timed = true;
             level.addFreshEntity(w);
             level.sendParticles(ParticleTypes.SOUL, w.getX(), w.getY() + 0.5, w.getZ(), 12, 0.4, 0.4, 0.4, 0.02);
         }
@@ -169,6 +170,9 @@ public class HollowStag extends Creatures.GeoMonster {
 
     /** A wolf of blue light, called by the Hollow Stag. Fades after 30 seconds and drops nothing. */
     public static class SpiritWolf extends Creatures.MossWolf {
+        /** Only wolves the Stag calls fade after 30 s; one from a spawn egg or /summon stays (it isn't saved anyway). */
+        public boolean timed;
+
         public SpiritWolf(EntityType<? extends Monster> type, Level level) {
             super(type, level);
             this.xpReward = 0;
@@ -181,7 +185,7 @@ public class HollowStag extends Creatures.GeoMonster {
         @Override
         public void tick() {
             super.tick();
-            if (!level().isClientSide && tickCount > 600) {
+            if (!level().isClientSide && timed && tickCount > 600) {
                 ((ServerLevel) level()).sendParticles(ParticleTypes.SOUL, getX(), getY() + 0.5, getZ(), 10, 0.3, 0.3, 0.3, 0.02);
                 discard();
             }
