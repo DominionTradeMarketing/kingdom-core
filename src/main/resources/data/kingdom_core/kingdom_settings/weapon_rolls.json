@@ -1,0 +1,31 @@
+{
+  "_comment": "Random weapon rolls (Draft numbers). Every weapon gets its roll the first time a player carries it; rolls are only upgrades, never downsides. Rarities are listed lowest first. damage is the bonus damage share range. perks: speed/crit/leech are shares, reach is blocks. Element chance is per hit. Boss and rare-enemy drops roll at least boss_floor; boss secret items (purple names) roll at least epic.",
+  "rarities": {
+    "common":    {"name": "Common",    "color": "white",        "weight": 46,  "damage": [0.00, 0.05], "perks": 0, "element_chance": 0.00},
+    "uncommon":  {"name": "Uncommon",  "color": "green",        "weight": 30,  "damage": [0.03, 0.10], "perks": 1, "element_chance": 0.15},
+    "rare":      {"name": "Rare",      "color": "aqua",         "weight": 16,  "damage": [0.06, 0.15], "perks": 1, "element_chance": 0.40},
+    "epic":      {"name": "Epic",      "color": "light_purple", "weight": 6.5, "damage": [0.10, 0.20], "perks": 2, "element_chance": 0.75},
+    "legendary": {"name": "Legendary", "color": "gold",         "weight": 1.5, "damage": [0.15, 0.30], "perks": 3, "element_chance": 1.00}
+  },
+  "perks": {
+    "speed": {"range": [0.04, 0.12], "melee_only": true, "names": ["Swift", "Quick", "Darting"]},
+    "crit":  {"range": [0.05, 0.15], "names": ["Keen", "Cruel", "Deadeye"]},
+    "leech": {"range": [0.03, 0.08], "names": ["Thirsting", "Leeching", "Hungry"]},
+    "reach": {"range": [0.3, 0.8], "melee_only": true, "names": ["Long", "Reaching"]}
+  },
+  "elements": {
+    "fire":  {"chance": [0.15, 0.30], "names": ["Searing", "Emberforged", "Blazing"]},
+    "frost": {"chance": [0.15, 0.30], "names": ["Rimebound", "Frostbitten", "Wintry"]},
+    "venom": {"chance": [0.15, 0.30], "names": ["Venomous", "Blighted", "Viperous"]},
+    "shock": {"chance": [0.10, 0.25], "names": ["Stormcalled", "Crackling", "Thundering"]}
+  },
+  "damage_names": ["Brutal", "Heavy", "Wicked", "Fierce"],
+  "plain_names": ["Trusty", "Sturdy", "Honest", "Steady"],
+  "legendary_titles": ["of the Fallen King", "of Ashen Vows", "the Kingmaker", "of the Last Dawn", "of Hollow Stars",
+    "the Wyrmbane", "of a Thousand Oaths", "the Widowmaker", "of the Drowned Crown", "the Unbroken"],
+  "boss_floor": "rare",
+  "crit_multiplier": 1.5,
+  "shock_share": 0.4,
+  "shock_radius": 4,
+  "shock_targets": 2
+}

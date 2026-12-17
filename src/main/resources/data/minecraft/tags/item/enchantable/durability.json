@@ -1,5 +1,13 @@
 {
-  "values": [
+  "_comment": "Weapons never wear out (gear/WeaponRolls), so Unbreaking and Mending would be wasted on them: take every weapon out of this tag. The remove list is a NeoForge feature.",
+  "values": [],
+  "remove": [
+    "#minecraft:swords",
+    "#minecraft:axes",
+    "minecraft:bow",
+    "minecraft:crossbow",
+    "minecraft:trident",
+    "minecraft:mace",
     "kingdom_core:fletcher_shortbow",
     "kingdom_core:gatekeeper_hammer",
     "kingdom_core:hedge_wand",
@@ -8,6 +16,9 @@
     "kingdom_core:gloomspun_staff",
     "kingdom_core:starfall_warbow",
     "kingdom_core:dawnwall_warhammer",
-    "kingdom_core:emberveil_staff"
+    "kingdom_core:emberveil_staff",
+    "kingdom_core:tollbreaker_maul",
+    "kingdom_core:crimson_kiss",
+    "kingdom_core:hollowhorn"
   ]
 }
