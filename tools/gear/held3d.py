@@ -33,7 +33,7 @@ UV = 16 / SHEET
 
 def colours(look):
     blade, grip, trim, gem = (W.hexc(look[k]) for k in ("blade", "grip", "trim", "gem"))
-    return {"blade": blade, "edge": W.mix(blade, W.WARM, 0.45), "trim": trim, "grip": grip, "gem": gem,
+    return {"blade": blade, "edge": W.mix(blade, (255, 255, 255, 255), 0.35), "trim": trim, "grip": grip, "gem": gem,
             "wood": grip, "head": blade, "pommel": W.mix(trim, (0, 0, 0), 0.15), "glow": W.mix(gem, W.WARM, 0.35),
             "bone": blade}
 
@@ -44,9 +44,11 @@ def paint_face(img, x0, y0, w, h, part, face, base, seed):
     for y in range(h):
         for x in range(w):
             n = ((x * 73 + y * 151 + seed * 17) % 11) / 10.0   # fixed per-texel noise
-            if part in ("blade", "head", "bone"):
+            if part == "edge" and face == "front":   # honed edge: bright, with a few glints
+                c = W.mix(r[0], (255, 255, 255, 255), 0.4) if (y * 5 + seed) % 7 == 0 else r[0] if x == 0 else r[1]
+            elif part in ("blade", "head", "bone"):
                 if face == "front":
-                    c = r[0] if x == 0 else r[3] if x == w - 1 and w > 2 else r[1] if x < w / 2 else r[2]
+                    c = r[0] if x == 0 else r[4] if x == w - 1 and w > 2 else r[1] if x < w / 2 else r[3]
                     if part == "blade" and w >= 3 and x == w // 2 and 1 < y < h - 2:
                         c = W.mix(c, r[3], 0.35)                      # fuller
                     if part == "head" and (y == 0 or y == h - 1 or x == w - 1):
@@ -125,20 +127,25 @@ def build(set_id, kind, look):
                 b.box(8 - wide / 2, 5, 7.5, 8 - wide / 2 + 1, 6, 8.5, "trim")
                 b.box(8 + wide / 2 - 1, 5, 7.5, 8 + wide / 2, 6, 8.5, "trim")
                 c(1, 4, 5, 2.4, "gem")
-            c(3, 5, 15, 1, "blade")
-            c(2, 15, 17, 1, "blade")
-            c(1, 17, 18, 1, "blade")
+            # bevelled blade: a thicker core with thin bright edges either side, narrowing to the point
+            c(2, 5, 15, 1.2, "blade")
+            b.box(6.5, 5, 7.75, 7, 15, 8.25, "edge")
+            b.box(9, 5, 7.75, 9.5, 15, 8.25, "edge")
+            c(1.4, 15, 17, 1.0, "blade")
+            b.box(6.8, 15, 7.8, 7.3, 16.4, 8.2, "edge")
+            b.box(8.7, 15, 7.8, 9.2, 16.4, 8.2, "edge")
+            c(0.8, 17, 18.2, 0.8, "edge")
     elif kind == "dagger":
         c(2, -1, 1, 2, "pommel")
         c(1, 1, 5, 1, "grip")
         c(4 if tier < 3 else 5, 5, 6, 2, "trim")
         if tier == 3:
             c(1, 5, 6, 2.4, "gem")
-        c(3, 6, 11, 1, "blade")
-        if set_id == "mirefang" or tier == 3:
-            c(1, 7, 11, 1.2, "glow" if tier == 3 else "gem")
-        c(2, 11, 13, 1, "blade")
-        c(1, 13, 14, 1, "blade")
+        c(2, 6, 11, 1.1, "blade")
+        b.box(6.5, 6, 7.8, 7, 11, 8.2, "glow" if tier == 3 else "gem" if set_id == "mirefang" else "edge")
+        b.box(9, 6, 7.8, 9.5, 11, 8.2, "edge")
+        c(1.2, 11, 13, 0.9, "blade")
+        c(0.6, 13, 14.2, 0.7, "edge")
     elif kind == "hammer":
         c(1, -4, 12, 1, "wood")
         c(2, -5, -4, 2, "trim")

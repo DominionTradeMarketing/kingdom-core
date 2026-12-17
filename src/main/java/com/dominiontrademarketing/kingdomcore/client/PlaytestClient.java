@@ -553,7 +553,7 @@ public final class PlaytestClient {
                 waitTicks(s, 10);
             }
             if (id.equals("levy_longsword") || id.equals("dawnwall_warhammer") || id.equals("emberveil_staff") || id.equals("fletcher_shortbow")) {
-                run(s, () -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT));
+                run(s, () -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK));
                 waitTicks(s, 10);
                 shot(s, "held-" + id + "-third-person");
                 run(s, () -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
