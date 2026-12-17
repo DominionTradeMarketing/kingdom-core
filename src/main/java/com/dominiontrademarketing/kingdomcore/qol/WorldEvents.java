@@ -381,6 +381,9 @@ public final class WorldEvents {
     private static void reward(ServerPlayer p, Active a, int coins) {
         p.sendSystemMessage(Component.literal("⚔ " + a.kind.name() + " won!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
         Coins.give(p, coins, a.kind.name());
+        KingdomData data = KingdomData.get(p.server);
+        data.player(p.getUUID()).eventsWon++;
+        data.setDirty();
         LootTable table = p.server.reloadableRegistries().getLootTable(LOOT);
         LootParams params = new LootParams.Builder(p.serverLevel())
                 .withParameter(LootContextParams.ORIGIN, p.position())

@@ -76,11 +76,17 @@ public class QuestLogScreen extends Screen implements LayoutCheck {
                 if (mc.player != null) mc.player.connection.sendCommand(on ? "kingdom events off" : "kingdom events on");
                 eventsOn = !on;
                 rebuildWidgets();
-            }).bounds(left + listW + 10, top + panelH - 26, 150, 20).build();
+            }).bounds(left + listW + 10, top + panelH - 26, 120, 20).build();
             events.setTooltip(Tooltip.create(Component.literal(on
                     ? "World events are on: every so often bandits, fallen stars or the restless dead turn up near someone out in the wilds. Join in for coins and loot. Click to turn off."
                     : "Off: nothing happens to you. Turn on to get optional world events near you out in the wilds (waves of enemies and an elite, for coins and loot).")));
             addRenderableWidget(events);
+            Button titles = Button.builder(Component.literal("Titles"), b -> {
+                Minecraft mc = Minecraft.getInstance();
+                if (mc.player != null) mc.player.connection.sendCommand("kingdom titles");
+            }).bounds(left + listW + 134, top + panelH - 26, 100, 20).build();
+            titles.setTooltip(Tooltip.create(Component.literal("Titles you've earned (wear one before your name) and your collections.")));
+            addRenderableWidget(titles);
             return;
         }
         JsonObject q = quest(selected);

@@ -65,6 +65,13 @@ public final class PlayerRecord {
     public boolean magnet = true;
     /** Optional world events (qol/WorldEvents). Off until the player turns them on (person 2026-12-17: must be optional). */
     public boolean worldEvents = false;
+    /** Titles and collections (qol/Titles): items collected per collection, titles earned, the one worn ("" for none). */
+    public final Map<String, Long> collected = new LinkedHashMap<>();
+    public final Set<String> titles = new LinkedHashSet<>();
+    public String title = "";
+    /** World events won and Daily Chests earned, for titles. */
+    public int eventsWon = 0;
+    public int chestsEarned = 0;
     /** Daily contracts (qol/Contracts): the day the progress below is for, progress per contract, which were paid, and the chest. */
     public long contractDay = -1;
     public int[] contractProgress = new int[0];
@@ -152,6 +159,13 @@ public final class PlayerRecord {
         t.putBoolean("pouchOff", !pouchAuto);
         t.putBoolean("magnetOff", !magnet);
         t.putBoolean("worldEvents", worldEvents);
+        CompoundTag collectedTag = new CompoundTag();
+        collected.forEach(collectedTag::putLong);
+        t.put("collected", collectedTag);
+        t.put("titles", strings(titles));
+        t.putString("title", title);
+        t.putInt("eventsWon", eventsWon);
+        t.putInt("chestsEarned", chestsEarned);
         t.putLong("contractDay", contractDay);
         t.putIntArray("contractProgress", contractProgress);
         t.putInt("contractPaid", contractPaid);
@@ -202,6 +216,12 @@ public final class PlayerRecord {
         r.pouchAuto = !t.getBoolean("pouchOff");
         r.magnet = !t.getBoolean("magnetOff");
         r.worldEvents = t.getBoolean("worldEvents");
+        CompoundTag collectedTag = t.getCompound("collected");
+        for (String id : collectedTag.getAllKeys()) r.collected.put(id, collectedTag.getLong(id));
+        readStrings(t.getList("titles", Tag.TAG_STRING), r.titles);
+        r.title = t.getString("title");
+        r.eventsWon = t.getInt("eventsWon");
+        r.chestsEarned = t.getInt("chestsEarned");
         r.contractDay = t.contains("contractDay") ? t.getLong("contractDay") : -1;
         r.contractProgress = t.getIntArray("contractProgress");
         r.contractPaid = t.getInt("contractPaid");

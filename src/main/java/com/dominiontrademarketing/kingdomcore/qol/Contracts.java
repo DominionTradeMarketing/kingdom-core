@@ -107,6 +107,7 @@ public final class Contracts {
         int all = (1 << list.size()) - 1;
         if (!r.contractChest && (r.contractPaid & all) == all) {
             r.contractChest = true;
+            r.chestsEarned++;
             ItemStack chest = new ItemStack(QolItems.DAILY_CHEST.get());
             if (!p.getInventory().add(chest)) p.drop(chest, false);
             p.sendSystemMessage(Component.literal("All of today's contracts are done! You got a Daily Chest: right-click it to open.")

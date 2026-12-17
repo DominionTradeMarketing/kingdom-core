@@ -213,7 +213,7 @@ public final class PlaytestClient {
         shot(s, "party-chat");
         close(s);
 
-        section(s, "Loot pouch, item magnet, loot beams, death grave, daily contracts, world events");
+        section(s, "Loot pouch, item magnet, loot beams, death grave, daily contracts, world events, titles");
         later(s, PlaytestClient::qualityOfLife);
 
         section(s, "Held weapons");
@@ -562,6 +562,15 @@ public final class PlaytestClient {
         cmd(s, "kingdom events off");
         waitTicks(s, 20);
         check(s, () -> !ClientState.bool(ClientState.contracts(), "events") ? null : "world events didn't turn off");
+
+        // titles and collections: the dialog opens and fits
+        cmd(s, "kingdom titles");
+        waitTicks(s, 20);
+        check(s, () -> Minecraft.getInstance().screen instanceof DialogScreen ? null
+                : "titles screen didn't open (screen: " + Minecraft.getInstance().screen + ")");
+        layout(s, "titles and collections");
+        shot(s, "titles-and-collections");
+        close(s);
         cmd(s, "clear @s");
     }
 
