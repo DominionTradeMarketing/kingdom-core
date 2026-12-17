@@ -3,7 +3,7 @@
   "giver": "quest_board",
   "repeatable": true,
   "cooldown_minutes": 30,
-  "description": "Strange lights drift around the old ruined portals at night, and travellers follow them into the bog. Snuff them out.",
+  "description": "Strange lights lure travellers into the bog at night. Snuff them out.",
   "objectives": [
     {
       "type": "kill",
