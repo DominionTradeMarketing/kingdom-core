@@ -81,6 +81,33 @@ public final class PlaytestClient {
     private static long coinsBefore;
     private static int castMark;
 
+    /**
+     * Section keys for targeted play tests (CI runs only the sections a change touches; see
+     * tools/playtest/sections.json). Join, Setup and Finish always run.
+     */
+    private static final Map<String, String> SECTION_KEYS = new LinkedHashMap<>();
+    static {
+        SECTION_KEYS.put("Town, HUD and building names", "town");
+        SECTION_KEYS.put("Map: landmark names on Xaero's minimap and world map", "map");
+        SECTION_KEYS.put("Town NPCs: dialogs, shops, unbreakable rolled weapon", "npcs");
+        SECTION_KEYS.put("Mounts: Stablemaster, whistle, ride, Mount Journal", "mounts");
+        SECTION_KEYS.put("Key screens (J quest log, N bestiary, K skills, O party, H guide, I kingdom book)", "screens");
+        SECTION_KEYS.put("Kingdom menu: one key, a tab for every screen, buttons in the inventory", "menu");
+        SECTION_KEYS.put("Classes and skills (Class Master)", "classes");
+        SECTION_KEYS.put("Party", "party");
+        SECTION_KEYS.put("Loot pouch, item magnet, loot beams, death grave, daily contracts, world events, titles", "qol");
+        SECTION_KEYS.put("Held weapons", "weapons");
+        SECTION_KEYS.put("Naga gate and arena", "naga");
+        SECTION_KEYS.put("Fast travel (Xaero's map button, town and Naga gate)", "travel");
+        SECTION_KEYS.put("World enemies", "enemies");
+        SECTION_KEYS.put("Rare bosses", "bosses");
+        SECTION_KEYS.put("Clan: Heart, Keep, Steward and raid", "clan");
+    }
+    /** Where each top-level section starts in STEPS while the script is built (name, first step index). */
+    private static final List<Map.Entry<String, Integer>> SECTION_STARTS = new ArrayList<>();
+    /** Sections left out of a targeted run, for the report. */
+    private static final List<String> SKIPPED = new ArrayList<>();
+
     private PlaytestClient() {}
 
     public static void register() {
@@ -90,6 +117,39 @@ public final class PlaytestClient {
         NeoForge.EVENT_BUS.addListener(PlaytestClient::onTick);
         NeoForge.EVENT_BUS.addListener(PlaytestClient::onChat);
         script();
+        keepOnlySelectedSections();
+    }
+
+    /**
+     * Targeted run: playtest-sections.txt in the game folder lists section keys (comma or newline
+     * separated). Sections not listed are taken out before the run starts. No file, or "all": every section.
+     */
+    private static void keepOnlySelectedSections() {
+        java.util.Set<String> want = new java.util.HashSet<>();
+        try {
+            Path f = Path.of("playtest-sections.txt");
+            if (Files.exists(f)) {
+                for (String k : Files.readString(f).split("[,\\s]+")) if (!k.isBlank()) want.add(k.trim().toLowerCase(Locale.ROOT));
+            }
+        } catch (java.io.IOException e) {
+            KingdomCore.LOGGER.warn("{}couldn't read playtest-sections.txt, running every section", PREFIX, e);
+        }
+        if (want.isEmpty() || want.contains("all")) return;
+        for (String k : want) {
+            if (!SECTION_KEYS.containsValue(k)) KingdomCore.LOGGER.warn("{}unknown play test section key: {}", PREFIX, k);
+        }
+        // remove from the back so earlier start indexes stay right
+        for (int i = SECTION_STARTS.size() - 1; i >= 0; i--) {
+            String name = SECTION_STARTS.get(i).getKey();
+            String key = SECTION_KEYS.get(name);
+            if (key == null || want.contains(key)) continue;
+            int from = SECTION_STARTS.get(i).getValue();
+            int to = i + 1 < SECTION_STARTS.size() ? SECTION_STARTS.get(i + 1).getValue() : STEPS.size();
+            STEPS.subList(from, to).clear();
+            SKIPPED.add(0, name);
+        }
+        KingdomCore.LOGGER.info("{}targeted run: {} of {} sections ({}), skipped: {}", PREFIX,
+                SECTION_KEYS.size() - SKIPPED.size(), SECTION_KEYS.size(), String.join(", ", want), SKIPPED);
     }
 
     // ------------------------------------------------------------ the beta checklist
@@ -1084,6 +1144,7 @@ public final class PlaytestClient {
     }
 
     private static void section(List<Step> s, String name) {
+        if (s == STEPS && index == 0 && !finished) SECTION_STARTS.add(Map.entry(name, s.size()));
         s.add((mc, t) -> {
             section = name;
             PROBLEMS.computeIfAbsent(name, k -> new ArrayList<>());
@@ -1440,6 +1501,14 @@ public final class PlaytestClient {
             secs.add(so);
             KingdomCore.LOGGER.info("{}{} {}", PREFIX, ok ? "PASS" : "FAIL", e.getKey());
         }
+        if (!SKIPPED.isEmpty()) {
+            md.append("## Skipped (this change doesn't touch them; main and the nightly run test every section)\n\n");
+            for (String sk : SKIPPED) md.append("- ").append(sk).append('\n');
+            md.append('\n');
+        }
+        JsonArray skipped = new JsonArray();
+        SKIPPED.forEach(skipped::add);
+        json.add("skipped", skipped);
         json.addProperty("pass", pass);
         json.add("sections", secs);
         JsonArray shots = new JsonArray();

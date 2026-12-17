@@ -11,7 +11,15 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Nightly full run of main (2 AM Eastern), so every play test section runs at least once a day.
+  schedule:
+    - cron: '0 7 * * *'
   workflow_dispatch:
+    inputs:
+      playtest_each:
+        description: "Run every play test section on its own (checks the sections don't depend on each other)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -42,12 +50,15 @@ jobs:
         run: |
           TREE=$(git rev-parse "HEAD^{tree}")
           echo "tree=$TREE" >> "$GITHUB_OUTPUT"
-          [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ] || exit 0
+          # main after a merge (push) or after a batch merge (the batch workflow starts this run)
+          case "$GITHUB_EVENT_NAME" in push|workflow_dispatch) ;; *) exit 0 ;; esac
+          [ "$GITHUB_REF" = refs/heads/main ] && [ "${{ inputs.playtest_each }}" != true ] || exit 0
           for RUN in $(gh api "repos/$REPO/actions/artifacts?name=tested-tree-$TREE&per_page=20" -q '.artifacts[] | select(.expired | not) | .workflow_run.id'); do
-            OK=$(gh api "repos/$REPO/actions/runs/$RUN" -q 'select(.conclusion == "success" and .event == "pull_request" and .path == ".github/workflows/build.yml" and .head_repository.full_name == "'"$REPO"'") | .id')
+            # a pull request run from this repository, or a batch run (batch-merge.yml)
+            OK=$(gh api "repos/$REPO/actions/runs/$RUN" -q 'select(.conclusion == "success" and .path == ".github/workflows/build.yml" and .head_repository.full_name == "'"$REPO"'" and (.event == "pull_request" or (.event == "workflow_dispatch" and .head_branch == "batch"))) | .id')
             if [ -n "$OK" ]; then
               echo "run_id=$RUN" >> "$GITHUB_OUTPUT"
-              echo "### Reusing the tested jar from run $RUN (same code, all checks passed)" >> "$GITHUB_STEP_SUMMARY"
+              echo "### Reusing the tested jar from run $RUN (same code, every check passed)" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
           done
@@ -84,6 +95,39 @@ jobs:
           name: client-pack
           path: dist/*
           if-no-files-found: error
+
+  # Which play test sections to run. Pull requests run only the sections their change touches
+  # (tools/playtest/sections.json); main, batches, the nightly run and manual runs run every section.
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.pick.outputs.matrix }}
+      full: ${{ steps.pick.outputs.full }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Pick the play test sections
+        id: pick
+        env:
+          EACH: ${{ inputs.playtest_each }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$EACH" = "true" ]; then
+            KEYS=$(python3 -c "import json; print(json.dumps(list(json.load(open('tools/playtest/sections.json'))['sections'])))")
+            echo "matrix=$KEYS" >> "$GITHUB_OUTPUT"; echo "full=false" >> "$GITHUB_OUTPUT"
+            echo "### Play test: every section on its own" >> "$GITHUB_STEP_SUMMARY"; exit 0
+          fi
+          SEL=all
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            SEL=$(python3 tools/playtest/select_sections.py "$BASE" "$HEAD" 2> why.txt) || SEL=all
+            cat why.txt
+          fi
+          echo "matrix=[\"$SEL\"]" >> "$GITHUB_OUTPUT"
+          [ "$SEL" = all ] && echo "full=true" >> "$GITHUB_OUTPUT" || echo "full=false" >> "$GITHUB_OUTPUT"
+          { echo "### Play test sections: \`$SEL\`"; echo; [ -f why.txt ] && sed 's/^ */- /' why.txt; } >> "$GITHUB_STEP_SUMMARY"
 
   build:
     needs: reuse
@@ -377,8 +421,13 @@ jobs:
           Write-Host 'A deleted mod was restored on the next start.'
 
   playtest:
-    name: Agent play test (real server + real client)
-    needs: build
+    name: Agent play test (real server + real client)${{ matrix.sections != 'all' && format(' [{0}]', matrix.sections) || '' }}
+    needs: [build, plan]
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        sections: ${{ fromJSON(needs.plan.outputs.matrix) }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -401,6 +450,15 @@ jobs:
         with:
           name: kingdom_core-jar
           path: dl
+
+      # NeoForge server libraries and the other mods, kept between runs (setup.sh skips what's already there)
+      - name: Cached server install
+        uses: actions/cache@v4
+        with:
+          path: |
+            run-playtest-server/libraries
+            run-playtest-server/mods
+          key: playtest-server-${{ hashFiles('server/xelabrain/setup.sh') }}
 
       - name: Install the server the xelabrain way (setup.sh)
         run: |
@@ -457,7 +515,11 @@ jobs:
           cp -r tools/clientpack/files/. run-playtest/
 
       - name: Play the beta checklist (real client)
+        env:
+          SECTIONS: ${{ matrix.sections }}
         run: |
+          echo "$SECTIONS" > run-playtest/playtest-sections.txt
+          echo "Play test sections: $SECTIONS"
           sudo apt-get install -y -qq xvfb libgl1-mesa-dri > /dev/null
           export LIBGL_ALWAYS_SOFTWARE=1
           timeout 40m xvfb-run -a -s "-screen 0 1920x1080x24" ./gradlew runPlaytestClient 2>&1 | tee playtest.log || true
@@ -509,12 +571,12 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: playtest
+          name: playtest${{ strategy.job-total > 1 && format('-{0}', matrix.sections) || '' }}
           path: playtest-out/
           if-no-files-found: warn
 
       - name: Publish results to the playtest-results branch
-        if: always()
+        if: always() && strategy.job-total == 1
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -540,8 +602,10 @@ jobs:
           [ "$ok" = 1 ]
 
   # Marks this exact code as fully tested, so main can reuse the jar after the merge.
+  # Only a run with every play test section counts as fully tested (a targeted PR run does not).
   all-passed:
-    needs: [build, boot-check, playtest, windows-install]
+    needs: [plan, build, boot-check, playtest, windows-install]
+    if: needs.plan.outputs.full == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

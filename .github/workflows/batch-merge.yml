@@ -1,0 +1,156 @@
+name: Batch merge
+
+# Tests several finished pull requests together in ONE full run, then merges them all.
+#
+# How to use: when a pull request is finished and its own checks are green, add the label "ready"
+# (instead of merging it). Every 15 minutes this workflow:
+#   1. takes every open, non-draft "ready" pull request whose own checks are green,
+#   2. merges them on top of main in the `batch` branch (one that conflicts is left out and labeled),
+#   3. runs the full Build on `batch` (every play test section),
+#   4. if it's green and main hasn't moved, merges the pull requests in the same order and starts
+#      Build on main, which reuses the batch's tested jar (same code), so the server updates in minutes.
+# If the batch fails, each pull request in it gets the label "batch-failed" and a comment with the run.
+# Pull requests that change .github/workflows can't be batched (GitHub doesn't let this workflow push
+# workflow files), so merge those by hand.
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  actions: write
+  checks: read
+
+concurrency:
+  group: batch-merge
+  cancel-in-progress: false
+
+jobs:
+  batch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Pick the ready pull requests
+        id: pick
+        run: |
+          gh api "repos/$REPO/labels/ready" >/dev/null 2>&1 || gh api "repos/$REPO/labels" -f name=ready -f color=0e8a16 \
+            -f description="Finished and green: the batch merge tests it with the others and merges it" >/dev/null
+          gh api "repos/$REPO/labels/batch-failed" >/dev/null 2>&1 || gh api "repos/$REPO/labels" -f name=batch-failed -f color=d93f0b \
+            -f description="Failed in a batch merge run, see the comment" >/dev/null
+          PRS=""
+          for N in $(gh api "repos/$REPO/pulls?state=open&per_page=100&sort=created&direction=asc" \
+              -q '.[] | select(.draft | not) | select(.head.repo.full_name == "'"$REPO"'") | select([.labels[].name] | index("ready")) | select([.labels[].name] | index("batch-failed") | not) | .number'); do
+            HEAD=$(gh api "repos/$REPO/pulls/$N" -q .head.sha)
+            FILES=$(gh api "repos/$REPO/pulls/$N/files?per_page=100" -q '.[].filename')
+            if grep -q '^\.github/workflows/' <<< "$FILES"; then
+              echo "#$N changes workflow files: can't be batched, merge it by hand."; continue
+            fi
+            # its own checks: all finished, none failed (skipped is fine)
+            STATES=$(gh api "repos/$REPO/commits/$HEAD/check-runs?per_page=100" -q '[.check_runs[] | select(.app.slug == "github-actions") | .status + ":" + (.conclusion // "")] | join(" ")')
+            if [ -z "$STATES" ] || ! grep -qE '^(completed:(success|skipped|neutral)( |$))+$' <<< "$STATES"; then
+              echo "#$N: its checks aren't all green yet ($STATES)"; continue
+            fi
+            PRS="$PRS $N"
+          done
+          PRS=$(echo $PRS)
+          echo "prs=$PRS" >> "$GITHUB_OUTPUT"
+          echo "Ready and green: ${PRS:-none}"
+
+      - name: Merge them on top of main (batch branch)
+        id: merge
+        if: steps.pick.outputs.prs != ''
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          BASE=$(git rev-parse origin/main)
+          git checkout -q -B batch "$BASE"
+          IN=""
+          for N in ${{ steps.pick.outputs.prs }}; do
+            git fetch -q origin "pull/$N/head:pr-$N"
+            if git merge -q --no-ff --no-edit -m "Merge pull request #$N" "pr-$N"; then
+              IN="$IN $N"
+            else
+              git merge --abort
+              echo "#$N conflicts with main or with the others in this batch, so it's left out."
+              gh api "repos/$REPO/issues/$N/labels" -f 'labels[]=batch-failed' >/dev/null
+              gh api "repos/$REPO/issues/$N/comments" -f body="This pull request conflicts with main (or with another ready pull request: ${{ steps.pick.outputs.prs }}), so the batch merge left it out. Merge main into it, fix the conflict, then remove the \`batch-failed\` label.
+
+          ---
+          _Batch merge run: $GITHUB_SERVER_URL/$REPO/actions/runs/$GITHUB_RUN_ID_" >/dev/null
+            fi
+          done
+          IN=$(echo $IN)
+          [ -n "$IN" ] || { echo "Nothing left to batch."; exit 0; }
+          git push -q -f origin batch
+          echo "prs=$IN" >> "$GITHUB_OUTPUT"
+          echo "base=$BASE" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "### Batch: #${IN// / #} on main ${BASE:0:7}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Full test of the batch
+        id: test
+        if: steps.merge.outputs.prs != ''
+        run: |
+          SHA=${{ steps.merge.outputs.sha }}
+          gh api -X POST "repos/$REPO/actions/workflows/build.yml/dispatches" -f ref=batch
+          RUN=""
+          for _ in $(seq 1 30); do
+            sleep 10
+            RUN=$(gh api "repos/$REPO/actions/workflows/build.yml/runs?branch=batch&event=workflow_dispatch&head_sha=$SHA&per_page=1" -q '.workflow_runs[0].id // empty')
+            [ -n "$RUN" ] && break
+          done
+          [ -n "$RUN" ] || { echo "::error::The Build run for the batch didn't start"; exit 1; }
+          echo "run=$RUN" >> "$GITHUB_OUTPUT"
+          echo "Build run: $GITHUB_SERVER_URL/$REPO/actions/runs/$RUN"
+          for _ in $(seq 1 600); do
+            read -r STATUS CONCLUSION < <(gh api "repos/$REPO/actions/runs/$RUN" -q '.status + " " + (.conclusion // "")')
+            [ "$STATUS" = completed ] && break
+            sleep 10
+          done
+          echo "conclusion=$CONCLUSION" >> "$GITHUB_OUTPUT"
+          echo "Batch run finished: $CONCLUSION"
+
+      - name: Merge the batch
+        if: steps.test.outputs.conclusion == 'success'
+        run: |
+          NOW=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ "$NOW" != "${{ steps.merge.outputs.base }}" ]; then
+            echo "Main moved while the batch was tested, so nothing is merged; the next run tests them again with the new main."
+            echo "Main moved during the test; the pull requests stay ready for the next batch." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          for N in ${{ steps.merge.outputs.prs }}; do
+            gh api -X PUT "repos/$REPO/pulls/$N/merge" -f merge_method=merge \
+              -f commit_title="Merge pull request #$N (batch)" -q .sha || { echo "::error::Merging #$N failed"; exit 1; }
+            gh api -X DELETE "repos/$REPO/issues/$N/labels/ready" >/dev/null 2>&1 || true
+          done
+          # merges made by this workflow don't start Build on main by themselves, so start it
+          # (it reuses the batch's jar when main's code matches what was tested, then the server updates)
+          gh api -X POST "repos/$REPO/actions/workflows/build.yml/dispatches" -f ref=main
+          echo "### Merged #${{ steps.merge.outputs.prs }}" | sed 's/ / #/g;s/##/#/' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Report a failed batch
+        if: steps.test.outputs.conclusion != '' && steps.test.outputs.conclusion != 'success'
+        run: |
+          RUN_URL="$GITHUB_SERVER_URL/$REPO/actions/runs/${{ steps.test.outputs.run }}"
+          for N in ${{ steps.merge.outputs.prs }}; do
+            gh api "repos/$REPO/issues/$N/labels" -f 'labels[]=batch-failed' >/dev/null
+            gh api "repos/$REPO/issues/$N/comments" -f body="The full test of a batch with this pull request failed (${{ steps.test.outputs.conclusion }}): $RUN_URL
+          Batch: #${{ steps.merge.outputs.prs }}. Check whether this pull request caused it; after a fix (or if another one in the batch did), remove the \`batch-failed\` label to try again.
+
+          ---
+          _Batch merge run: $GITHUB_SERVER_URL/$REPO/actions/runs/$GITHUB_RUN_ID_" >/dev/null
+          done
+          echo "::error::The batch failed: $RUN_URL"
+          exit 1
