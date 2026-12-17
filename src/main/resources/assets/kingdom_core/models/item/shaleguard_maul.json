@@ -1,6 +1,20 @@
 {
-  "parent": "minecraft:item/handheld",
-  "textures": {
-    "layer0": "kingdom_core:item/shaleguard_maul"
+  "loader": "neoforge:separate_transforms",
+  "base": {
+    "parent": "kingdom_core:item/shaleguard_maul_held"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "minecraft:item/handheld",
+      "textures": {
+        "layer0": "kingdom_core:item/shaleguard_maul"
+      }
+    },
+    "fixed": {
+      "parent": "minecraft:item/handheld",
+      "textures": {
+        "layer0": "kingdom_core:item/shaleguard_maul"
+      }
+    }
   }
 }

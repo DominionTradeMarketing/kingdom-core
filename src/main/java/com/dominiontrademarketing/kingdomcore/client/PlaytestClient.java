@@ -174,6 +174,9 @@ public final class PlaytestClient {
         shot(s, "party-chat");
         close(s);
 
+        section(s, "Held weapons");
+        heldWeapons(s);
+
         section(s, "Naga gate and arena");
         later(s, PlaytestClient::nagaGate);
 
@@ -521,6 +524,43 @@ public final class PlaytestClient {
         waitTicks(s, 40);
         run(s, () -> note("after travelling to " + id + ": at " + Minecraft.getInstance().player.blockPosition().toShortString() + ", chat: " + chatSince()));
         shot(s, arriveShot);
+    }
+
+    /** Each class weapon in the hand, first person (and a few in third person), so the held models can be judged. */
+    private static void heldWeapons(List<Step> s) {
+        String[] weapons = {"levy_longsword", "alley_knife", "gatekeeper_hammer", "hedge_wand", "fletcher_shortbow",
+                "trollhewn_cleaver", "mirefang_dagger", "shaleguard_maul", "gloomspun_staff", "greenwood_longbow",
+                "kingsward_longsword", "duskwoven_dagger", "dawnwall_warhammer", "emberveil_staff", "starfall_warbow"};
+        cmd(s, "clear @s");
+        cmd(s, "time set noon");
+        run(s, () -> Minecraft.getInstance().player.setXRot(10));
+        for (String id : weapons) {
+            cmd(s, "clear @s");
+            cmd(s, "give @s kingdom_core:" + id);
+            waitTicks(s, 10);
+            run(s, () -> Minecraft.getInstance().player.getInventory().selected = 0);
+            check(s, () -> {
+                String held = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(Minecraft.getInstance().player.getMainHandItem().getItem()).getPath();
+                return held.equals(id) ? null : "holding " + held + ", not " + id;
+            });
+            shot(s, "held-" + id);
+            if (id.endsWith("bow")) {   // drawn, with the arrow on the string
+                cmd(s, "give @s minecraft:arrow 4");
+                run(s, () -> Minecraft.getInstance().options.keyUse.setDown(true));
+                waitTicks(s, 25);
+                shot(s, "held-" + id + "-drawn");
+                run(s, () -> Minecraft.getInstance().options.keyUse.setDown(false));
+                waitTicks(s, 10);
+            }
+            if (id.equals("levy_longsword") || id.equals("dawnwall_warhammer") || id.equals("emberveil_staff") || id.equals("fletcher_shortbow")) {
+                run(s, () -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT));
+                waitTicks(s, 10);
+                shot(s, "held-" + id + "-third-person");
+                run(s, () -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+                waitTicks(s, 5);
+            }
+        }
+        cmd(s, "clear @s");
     }
 
     private static void enemies(List<Step> s) {

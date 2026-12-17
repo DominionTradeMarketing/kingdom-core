@@ -1,6 +1,20 @@
 {
-  "parent": "minecraft:item/handheld",
-  "textures": {
-    "layer0": "kingdom_core:item/alley_knife"
+  "loader": "neoforge:separate_transforms",
+  "base": {
+    "parent": "kingdom_core:item/alley_knife_held"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "minecraft:item/handheld",
+      "textures": {
+        "layer0": "kingdom_core:item/alley_knife"
+      }
+    },
+    "fixed": {
+      "parent": "minecraft:item/handheld",
+      "textures": {
+        "layer0": "kingdom_core:item/alley_knife"
+      }
+    }
   }
 }

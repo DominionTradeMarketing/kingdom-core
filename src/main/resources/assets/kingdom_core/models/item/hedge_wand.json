@@ -1,6 +1,20 @@
 {
-  "parent": "minecraft:item/handheld",
-  "textures": {
-    "layer0": "kingdom_core:item/hedge_wand"
+  "loader": "neoforge:separate_transforms",
+  "base": {
+    "parent": "kingdom_core:item/hedge_wand_held"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "minecraft:item/handheld",
+      "textures": {
+        "layer0": "kingdom_core:item/hedge_wand"
+      }
+    },
+    "fixed": {
+      "parent": "minecraft:item/handheld",
+      "textures": {
+        "layer0": "kingdom_core:item/hedge_wand"
+      }
+    }
   }
 }
