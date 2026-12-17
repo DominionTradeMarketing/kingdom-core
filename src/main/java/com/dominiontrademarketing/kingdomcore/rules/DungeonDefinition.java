@@ -8,6 +8,7 @@ import com.google.gson.JsonObject;
  * (the Knight Phantoms come as six); the fight is won when all of them are dead.
  * {@code gateDistance}, {@code gateBearing} (compass degrees, 0 = north) and {@code gateBiome}
  * (a biome tag such as "c:is_swamp", or empty) say where /kingdom admin gates build puts its overworld gate.
+ * {@code halls} (optional) are the rooms of enemies the party fights through before the boss room (see HallRoom).
  */
 public record DungeonDefinition(
         String id,
@@ -25,7 +26,8 @@ public record DungeonDefinition(
         int bossCount,
         int gateDistance,
         int gateBearing,
-        String gateBiome) {
+        String gateBiome,
+        java.util.List<HallRoom> halls) {
 
     public static DungeonDefinition fromJson(String id, JsonObject json) {
         DungeonDefinition def = new DungeonDefinition(
@@ -44,11 +46,25 @@ public record DungeonDefinition(
                 json.has("boss_count") ? json.get("boss_count").getAsInt() : 1,
                 json.has("gate_distance") ? json.get("gate_distance").getAsInt() : 0,
                 json.has("gate_bearing") ? json.get("gate_bearing").getAsInt() : 0,
-                QuestDefinition.string(json, "gate_biome", ""));
+                QuestDefinition.string(json, "gate_biome", ""),
+                parseHalls(id, json));
         if (def.arenaRadius < 8 || def.arenaRadius > 60) throw new IllegalArgumentException("Dungeon " + id + ": arena_radius must be 8 to 60");
         if (def.maxPlayers < 1) throw new IllegalArgumentException("Dungeon " + id + ": max_players must be at least 1");
         if (def.bossCount < 1 || def.bossCount > 8) throw new IllegalArgumentException("Dungeon " + id + ": boss_count must be 1 to 8");
         if (def.gateDistance < 0 || def.gateDistance > 10_000) throw new IllegalArgumentException("Dungeon " + id + ": gate_distance must be 0 to 10000");
+        if (def.halls.size() > 5) throw new IllegalArgumentException("Dungeon " + id + ": at most 5 halls");
         return def;
+    }
+
+    private static java.util.List<HallRoom> parseHalls(String id, JsonObject json) {
+        if (!json.has("halls")) return java.util.List.of();
+        java.util.List<HallRoom> out = new java.util.ArrayList<>();
+        for (var e : json.getAsJsonArray("halls")) out.add(HallRoom.fromJson(id, e.getAsJsonObject()));
+        return java.util.List.copyOf(out);
+    }
+
+    /** True when the party fights through halls before reaching the boss (a dungeon raid). */
+    public boolean hasHalls() {
+        return !halls.isEmpty();
     }
 }

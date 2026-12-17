@@ -37,6 +37,13 @@ import net.minecraft.world.phys.Vec3;
 public class MountEntity extends AbstractHorse {
     private static final EntityDataAccessor<String> MOUNT_ID = SynchedEntityData.defineId(MountEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<String> TEXTURE = SynchedEntityData.defineId(MountEntity.class, EntityDataSerializers.STRING);
+    /** Ticks of climbing its wings hold (0 = it doesn't fly). Synced: the rider's client flies it. */
+    private static final EntityDataAccessor<Integer> WINGS = SynchedEntityData.defineId(MountEntity.class, EntityDataSerializers.INT);
+
+    /** The rider's client fills this in: is the jump key held? (Flying mounts climb while it is.) */
+    public static java.util.function.BooleanSupplier climbKey = () -> false;
+    /** Climbing left (ticks), on the rider's client. Refills on the ground. */
+    public float wingStamina = -1;
 
     /** Set by {@link Mounts} before it adds the mount. A mount that turns up any other way (an old save) is removed. */
     boolean summoned;
@@ -63,6 +70,7 @@ public class MountEntity extends AbstractHorse {
         super.defineSynchedData(builder);
         builder.define(MOUNT_ID, "");
         builder.define(TEXTURE, "");
+        builder.define(WINGS, 0);
     }
 
     /** Sets the mount's kind, owner, coat and stats from its data file. */
@@ -78,8 +86,19 @@ public class MountEntity extends AbstractHorse {
         getAttribute(Attributes.JUMP_STRENGTH).setBaseValue(def.jump());
         getAttribute(Attributes.ARMOR).setBaseValue(def.armor());
         getAttribute(Attributes.STEP_HEIGHT).setBaseValue(def.step());
+        entityData.set(WINGS, (int) Math.round(def.flightSeconds() * 20));
         setHealth(getMaxHealth());
         setPersistenceRequired();
+    }
+
+    /** It can fly (Cinder Drake and other winged mounts). */
+    public boolean flies() {
+        return entityData.get(WINGS) > 0;
+    }
+
+    /** Ticks of climbing on full wings. */
+    public int maxWingStamina() {
+        return entityData.get(WINGS);
     }
 
     public String mountId() {
@@ -179,13 +198,48 @@ public class MountEntity extends AbstractHorse {
             Vec3 v = getDeltaMovement();
             setDeltaMovement(v.x, Math.min(0.12, v.y + 0.06), v.z);
         }
+        if (flies() && isVehicle() && isControlledByLocalInstance()) fly();
         super.travel(input);
+    }
+
+    /**
+     * Flying, run on the rider's own client (a ridden mount moves on its rider's client). Hold jump to climb while
+     * the wings have stamina; let go (or run out) and it glides down gently. Landing refills the wings. The server
+     * keeps the mount weightless while ridden ({@link #tick}), so it doesn't treat the glide as cheating.
+     */
+    void fly() {
+        int max = maxWingStamina();
+        if (wingStamina < 0 || wingStamina > max) wingStamina = max;
+        boolean climb = climbKey.getAsBoolean();
+        Vec3 v = getDeltaMovement();
+        if (climb && wingStamina > 0) {
+            v = new Vec3(v.x, Math.min(0.42, v.y + 0.09), v.z);
+            wingStamina--;
+        } else if (!onGround()) {
+            v = new Vec3(v.x, Math.max(-0.22, v.y - 0.035), v.z); // glide
+        }
+        if (onGround() && !climb) wingStamina = Math.min(max, wingStamina + 3);
+        setDeltaMovement(v);
+    }
+
+    /** In the air a flyer keeps up a good pace (a horse in the air barely steers). */
+    @Override
+    protected float getFlyingSpeed() {
+        if (flies() && getControllingPassenger() instanceof Player) return getSpeed() * 0.22f;
+        return super.getFlyingSpeed();
+    }
+
+    /** Flyers don't use the horse's charge-up jump: holding jump climbs instead. */
+    @Override
+    public boolean canJump() {
+        return !flies() && super.canJump();
     }
 
     @Override
     public void tick() {
         super.tick();
         if (level().isClientSide) return;
+        if (flies()) setNoGravity(isVehicle());
         if (isVehicle()) lastRidden = level().getGameTime();
         if (tickCount % 5 == 0) {
             MountDefinition def = Mounts.get(mountId());

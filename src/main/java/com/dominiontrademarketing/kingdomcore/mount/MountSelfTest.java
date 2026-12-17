@@ -50,10 +50,15 @@ public final class MountSelfTest {
             if (Mounts.entityTypeFor(def).create(level) == null) bad.add(def.id() + " entity can't be made");
         }
         for (String model : Mounts.GEO.keySet()) {
-            for (String f : new String[] {"geo/entity/mount_" + model + ".geo.json", "animations/entity/mount_" + model + ".animation.json",
-                    "textures/entity/mount_" + model + ".png"}) {
+            String a = Mounts.modelAsset(model);
+            for (String f : new String[] {"geo/entity/" + a + ".geo.json", "animations/entity/" + a + ".animation.json", "textures/entity/" + a + ".png"}) {
                 if (MountSelfTest.class.getResource("/assets/kingdom_core/" + f) == null) bad.add("missing " + f);
             }
+            // the animations the mount plays: idle and fly for Roost beasts, idle/walk/run for the rest (+ fly for flyers)
+            String anims = resourceText("/assets/kingdom_core/animations/entity/" + a + ".animation.json");
+            List<String> need = new ArrayList<>(model.startsWith("roost_") ? List.of("idle", "fly") : List.of("idle", "walk", "run"));
+            for (MountDefinition def : Mounts.all().values()) if (def.model().equals(model) && def.flies() && !need.contains("fly")) need.add("fly");
+            for (String n : need) if (!anims.contains("\"" + n + "\"")) bad.add(a + " has no " + n + " animation");
         }
         for (MountDefinition def : Mounts.all().values()) {
             for (MountDefinition.Coat coat : def.coats().values()) {
@@ -174,6 +179,8 @@ public final class MountSelfTest {
             }
 
             progress(level, hero, starter, s, r, bad);
+            bossMounts(level, hero, s, bad);
+            roostMounts(level, hero, s, bad);
 
             // a tight spot (something right over the player's head): the mount appears on open ground next to them
             BlockPos head = BlockPos.containing(hero.getX(), hero.getY() + 1, hero.getZ());
@@ -223,6 +230,107 @@ public final class MountSelfTest {
         r.coins = coinsBefore;
         hero.moveTo(center.getX() + 0.5, center.getY(), center.getZ() + 0.5, 0, 0);
         return verdict(bad, "mounts=" + Mounts.all().size());
+    }
+
+    /** A clan's top-level Beast Roost lends its beast (a flyer) to members; losing the Roost takes it back. */
+    private static void roostMounts(ServerLevel level, FakePlayer hero, MountData.Stable s, List<String> bad) {
+        var kd = KingdomData.get(level.getServer());
+        var existing = kd.clanOf(hero.getUUID());
+        var clan = existing != null ? existing : new com.dominiontrademarketing.kingdomcore.data.Clan("mountroost", "MountRoost", hero.getUUID());
+        if (existing == null) kd.clans().put(clan.id, clan);
+        var roost = new com.dominiontrademarketing.kingdomcore.data.Clan.PlacedModule(9997, "beast_roost", "sylvan", 2, BlockPos.ZERO, 0, 0);
+        clan.modules.add(roost);
+        try {
+            int roostMounts = 0;
+            for (MountDefinition def : Mounts.all().values()) {
+                if (def.fromRoost().isEmpty()) continue;
+                roostMounts++;
+                if (!Mounts.ROOST_THEMES.contains(def.fromRoost())) bad.add(def.id() + " has unknown Roost theme " + def.fromRoost());
+                if (!def.flies()) bad.add(def.id() + " (a Roost beast) doesn't fly");
+                s.owned.remove(def.id());
+            }
+            if (roostMounts != Mounts.ROOST_THEMES.size()) bad.add(roostMounts + " Roost mounts for " + Mounts.ROOST_THEMES.size() + " themes");
+            Mounts.syncRoost(hero);
+            if (s.owned.contains("roost_sylvan")) bad.add("a level 2 Roost already lends its beast");
+            roost.level = Mounts.settings().roostLevel();
+            Mounts.syncRoost(hero);
+            if (!s.owned.contains("roost_sylvan")) bad.add("a top-level Roost didn't lend its beast");
+            if (s.owned.contains("roost_dread")) bad.add("got another theme's Roost beast");
+            s.active = "roost_sylvan";
+            s.readyAt = 0;
+            Mounts.sendHome(hero, false);
+            Mounts.whistle(hero);
+            MountEntity m = Mounts.outFor(hero);
+            if (m == null || !(m instanceof GeoMountEntity) || !m.flies()) bad.add("the Roost beast didn't come, or can't fly");
+            clan.modules.remove(roost);
+            Mounts.syncRoost(hero);
+            if (s.owned.contains("roost_sylvan")) bad.add("kept the Roost beast after the Roost was gone");
+            if ("roost_sylvan".equals(s.active)) bad.add("the whistle still calls a beast that went home to the Roost");
+            if (Mounts.outFor(hero) != null && "roost_sylvan".equals(Mounts.outFor(hero).mountId())) bad.add("the lent beast stayed out");
+        } finally {
+            clan.modules.remove(roost);
+            if (existing == null) kd.clans().remove(clan.id);
+            Mounts.sendHome(hero, false);
+        }
+    }
+
+    /** Rare boss mounts go to everyone who helps (once), and the flyer climbs, tires and glides. */
+    private static void bossMounts(ServerLevel level, FakePlayer hero, MountData.Stable s, List<String> bad) {
+        int bosses = 0;
+        MountDefinition flyer = null;
+        for (MountDefinition def : Mounts.all().values()) {
+            if (def.fromBoss().isEmpty()) continue;
+            bosses++;
+            if (com.dominiontrademarketing.kingdomcore.boss.RareBosses.byId(def.fromBoss()) == null) bad.add(def.id() + " comes from unknown boss " + def.fromBoss());
+            if (def.soldAtStable() || def.starter()) bad.add(def.id() + " is a boss mount but also sold");
+            s.owned.remove(def.id());
+            Mounts.onRareBossKilled(hero, def.fromBoss());
+            if (!s.owned.contains(def.id())) bad.add("helping defeat " + def.fromBoss() + " didn't give the " + def.name());
+            int owned = s.owned.size();
+            Mounts.onRareBossKilled(hero, def.fromBoss());
+            if (s.owned.size() != owned) bad.add("a second " + def.fromBoss() + " kill gave another mount");
+            if (def.flies()) flyer = def;
+        }
+        if (bosses < 3) bad.add("only " + bosses + " boss mounts");
+        Mounts.onRareBossKilled(hero, "grimtooth"); // a boss with no mount: nothing happens
+        if (flyer == null) {
+            bad.add("no flying mount");
+            return;
+        }
+        s.active = flyer.id();
+        s.readyAt = 0;
+        Mounts.sendHome(hero, false);
+        Mounts.whistle(hero);
+        MountEntity m = Mounts.outFor(hero);
+        if (m == null) {
+            bad.add("the " + flyer.name() + " didn't come");
+            return;
+        }
+        if (!m.flies() || m.maxWingStamina() != Math.round(flyer.flightSeconds() * 20)) bad.add("flyer wings " + m.maxWingStamina());
+        if (m.canJump()) bad.add("a flyer still has the charge jump");
+        var climb = MountEntity.climbKey;
+        try {
+            m.setOnGround(false);
+            m.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+            MountEntity.climbKey = () -> true;
+            for (int i = 0; i < 5; i++) m.fly();
+            if (m.getDeltaMovement().y <= 0.2) bad.add("holding jump didn't climb: " + m.getDeltaMovement().y);
+            if (m.wingStamina != m.maxWingStamina() - 5) bad.add("climbing didn't use wing stamina");
+            m.wingStamina = 0;
+            double before = m.getDeltaMovement().y;
+            m.fly();
+            if (m.getDeltaMovement().y >= before) bad.add("tired wings still climb");
+            MountEntity.climbKey = () -> false;
+            for (int i = 0; i < 40; i++) m.fly();
+            double y = m.getDeltaMovement().y;
+            if (y >= 0 || y < -0.25) bad.add("glide fall speed " + y);
+            m.setOnGround(true);
+            m.fly();
+            if (m.wingStamina <= 0) bad.add("landing didn't refill the wings");
+        } finally {
+            MountEntity.climbKey = climb;
+        }
+        Mounts.sendHome(hero, false);
     }
 
     /** Mount levels from riding, Stable upgrades (coins, ranks, stats on the mount) and saddlebags that keep their items. */
@@ -341,6 +449,14 @@ public final class MountSelfTest {
             }
         }
         hero.removeAllEffects();
+    }
+
+    private static String resourceText(String path) {
+        try (var in = MountSelfTest.class.getResourceAsStream(path)) {
+            return in == null ? "" : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        } catch (java.io.IOException e) {
+            return "";
+        }
     }
 
     private static String verdict(List<String> bad, String notes) {

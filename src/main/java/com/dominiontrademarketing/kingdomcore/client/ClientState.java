@@ -123,6 +123,18 @@ public final class ClientState {
         return state.has("coins") ? state.get("coins").getAsLong() : 0;
     }
 
+    /** Player level (0 before the server has sent one). */
+    public static int level() {
+        return state.has("level") ? state.get("level").getAsInt() : 0;
+    }
+
+    /** Share of the way to the next level, 0..1. */
+    public static float levelProgress() {
+        if (!state.has("xp") || !state.has("xpNeed")) return 0;
+        long need = Math.max(1, state.get("xpNeed").getAsLong());
+        return Math.min(1f, Math.max(0f, state.get("xp").getAsLong() / (float) need));
+    }
+
     public static String classId() {
         return str(state, "class");
     }

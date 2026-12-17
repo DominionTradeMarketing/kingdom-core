@@ -81,6 +81,13 @@ public final class PlayerRecord {
     public int[] contractProgress = new int[0];
     public int contractPaid = 0;
     public boolean contractChest = false;
+    /** Player level (1 and up) and XP toward the next level. */
+    public int level = 1;
+    public long xp = 0;
+    /** Biomes this player has found (each pays XP once). */
+    public final Set<String> biomes = new LinkedHashSet<>();
+    /** Level powers the player switched off: "aura", "heroic_leap". */
+    public final Set<String> powersOff = new LinkedHashSet<>();
 
     public record ReturnPoint(String dimension, double x, double y, double z, float yaw, float pitch) {
         CompoundTag save() {
@@ -177,6 +184,10 @@ public final class PlayerRecord {
         t.putIntArray("contractProgress", contractProgress);
         t.putInt("contractPaid", contractPaid);
         t.putBoolean("contractChest", contractChest);
+        t.putInt("level", level);
+        t.putLong("xp", xp);
+        t.put("biomes", strings(biomes));
+        t.put("powersOff", strings(powersOff));
         return t;
     }
 
@@ -236,6 +247,10 @@ public final class PlayerRecord {
         r.contractProgress = t.getIntArray("contractProgress");
         r.contractPaid = t.getInt("contractPaid");
         r.contractChest = t.getBoolean("contractChest");
+        r.level = Math.max(1, t.getInt("level"));
+        r.xp = Math.max(0, t.getLong("xp"));
+        readStrings(t.getList("biomes", Tag.TAG_STRING), r.biomes);
+        readStrings(t.getList("powersOff", Tag.TAG_STRING), r.powersOff);
         return r;
     }
 

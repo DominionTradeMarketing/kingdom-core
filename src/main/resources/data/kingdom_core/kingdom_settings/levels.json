@@ -1,0 +1,53 @@
+{
+  "_comment": "Player levels (Draft, person 2026-12-17: levels yes, skill points no). XP comes from kills, bosses, quests, contracts, events and finding new places; nothing to spend. Each level: +damage_per_level damage, +speed_per_level walking speed (a share of base speed; about +30% at level 50) and a heart every heart_every levels (up to cap_level). Milestones hand out coins, a rolled weapon (weapon = lowest rarity) and powers automatically. Pace target: about level 10 the first evening, 30 in a week of play, 50 as the long goal. XP to go from level L to L+1 = min(max, base + step*(L-1)). No hard cap: past cap_level, stats stop growing and every past_cap.every levels pays past_cap.coins.",
+  "xp_curve": {"base": 150, "step": 50, "max": 2600},
+  "stats": {"cap_level": 50, "damage_per_level": 0.02, "heart_every": 5, "speed_per_level": 0.006},
+  "xp": {
+    "kill_per_health": 0.5,
+    "kill_min": 2,
+    "kill_max": 60,
+    "kill_ring_bonus": 0.25,
+    "party_radius": 48,
+    "boss_first": 600,
+    "boss_repeat": 200,
+    "rare_boss": 400,
+    "quest_min": 50,
+    "quest_per_coin": 1.5,
+    "contract": 60,
+    "daily_chest": 100,
+    "world_event": 150,
+    "world_event_per_tier": 40,
+    "gate_found": 75,
+    "biome_found": 40,
+    "collection_tier": 60,
+    "starter_step": 60
+  },
+  "ring_levels": [1, 10, 20, 30, 40],
+  "past_cap": {"every": 5, "coins": 250},
+  "powers": {
+    "second_wind_cooldown": 120,
+    "second_wind_below": 0.3,
+    "second_wind_heal": 12,
+    "lifesteal": 0.05,
+    "lifesteal_max": 4,
+    "executioner_below": 0.2,
+    "executioner_mult": 2.0,
+    "executioner_boss_mult": 1.5,
+    "battle_fury_seconds": 4,
+    "heroic_leap_cooldown": 8,
+    "heroic_leap_damage": 8,
+    "heroic_leap_radius": 4
+  },
+  "milestones": [
+    {"level": 5, "name": "Battle-Tested", "desc": "A rolled weapon for your class (Uncommon or better)", "coins": 50, "weapon": "uncommon"},
+    {"level": 10, "name": "Second Wind", "desc": "When you drop low or would die, you heal 6 hearts at once (every 2 minutes)", "coins": 100, "power": "second_wind"},
+    {"level": 15, "name": "Lifesteal", "desc": "Every hit heals you for 5% of the damage you deal", "coins": 150, "power": "lifesteal"},
+    {"level": 20, "name": "Executioner", "desc": "Enemies under 20% health take double damage from you (bosses 1.5x)", "coins": 200, "power": "executioner"},
+    {"level": 25, "name": "Hero's Aura", "desc": "A glowing aura, plus an Epic weapon for your class", "coins": 250, "weapon": "epic", "power": "aura"},
+    {"level": 30, "name": "Battle Fury", "desc": "Each kill gives you Speed II and Strength for 4 seconds", "coins": 300, "power": "battle_fury"},
+    {"level": 35, "name": "Warlord's Arms", "desc": "Another Epic weapon for your class", "coins": 350, "weapon": "epic"},
+    {"level": 40, "name": "Heroic Leap", "desc": "Sneak and jump to leap high; landing slams enemies around you, no fall damage", "coins": 400, "power": "heroic_leap"},
+    {"level": 45, "name": "King's Purse", "desc": "A big purse of coins and an Epic weapon", "coins": 600, "weapon": "epic"},
+    {"level": 50, "name": "Legend", "desc": "A Legendary weapon, a golden aura and the Legend title", "coins": 1000, "weapon": "legendary", "power": "gold_aura"}
+  ]
+}

@@ -60,7 +60,9 @@ public record TitleSettings(List<Collection> collections, List<Title> titles) {
         /** Loot {@code count} wild site caches. */
         SITES_LOOTED,
         /** Find every page of the traveler's journal. */
-        LORE
+        LORE,
+        /** Reach player level {@code count}. */
+        LEVEL
     }
 
     /** @param color a Minecraft text color name */

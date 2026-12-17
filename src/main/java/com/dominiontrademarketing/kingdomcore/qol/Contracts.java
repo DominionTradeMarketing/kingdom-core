@@ -95,6 +95,7 @@ public final class Contracts {
             if (r.contractProgress[i] >= d.count() && (r.contractPaid & (1 << i)) == 0) {
                 r.contractPaid |= 1 << i;
                 Coins.give(p, d.template().coins(), null);
+                com.dominiontrademarketing.kingdomcore.level.Levels.onContract(p);
                 p.sendSystemMessage(Component.literal("Daily contract done: " + d.text() + " (+" + d.template().coins() + " coins)")
                         .withStyle(ChatFormatting.GOLD));
                 p.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.6f, 1.3f);
@@ -108,6 +109,7 @@ public final class Contracts {
         if (!r.contractChest && (r.contractPaid & all) == all) {
             r.contractChest = true;
             r.chestsEarned++;
+            com.dominiontrademarketing.kingdomcore.level.Levels.onDailyChest(p);
             ItemStack chest = new ItemStack(QolItems.DAILY_CHEST.get());
             if (!p.getInventory().add(chest)) p.drop(chest, false);
             p.sendSystemMessage(Component.literal("All of today's contracts are done! You got a Daily Chest: right-click it to open.")
