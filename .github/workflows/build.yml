@@ -233,6 +233,10 @@ jobs:
           $k = $p.profiles.'kingdom-core'
           if (-not $k -or $k.lastVersionId -ne 'neoforge-21.1.268' -or $k.gameDir -ne $game) { Write-Error "profile wrong: $($k | ConvertTo-Json)"; exit 1 }
           if (-not $p.profiles.abc123) { Write-Error "the player's own profile was lost"; exit 1 }
+          foreach ($pr in $p.profiles.PSObject.Properties) {
+            if ($pr.Name -ne 'kingdom-core' -and $pr.Value.lastVersionId -eq 'neoforge-21.1.268' -and -not $pr.Value.gameDir) {
+              Write-Error "profile '$($pr.Name)' runs NeoForge without the Kingdom Core mods"; exit 1 }
+          }
           if (-not (Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Kingdom Core.lnk'))) { Write-Error 'no desktop shortcut'; exit 1 }
           python -c "import sys,os,tomllib,hashlib; g=sys.argv[1]; idx=tomllib.load(open('pack/index.toml','rb')); n=0
           for f in idx['files']:
@@ -257,6 +261,16 @@ jobs:
           $got = (Get-FileHash (Join-Path $env:APPDATA ".kingdom-core\mods\$($jar.Name)")).Hash
           if ($got -ne (Get-FileHash $new).Hash) { Write-Error 'the update did not replace the mod jar'; exit 1 }
           Write-Host 'Desktop shortcut update picked up the new jar.'
+
+      - name: A missing mod is reported, not ignored
+        run: |
+          Get-ChildItem (Join-Path $env:APPDATA '.kingdom-core\mods') -Filter 'geckolib*' | Remove-Item
+          # a friend's antivirus or a stray delete took a mod: the next start must put it back
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools/clientpack/windows/install.ps1 `
+            -Play -PackUrl http://localhost:8765/pack.toml -NoGui -NoLaunch -NoUpdaterSelfUpdate
+          if ($LASTEXITCODE) { exit 1 }
+          if (-not (Get-ChildItem (Join-Path $env:APPDATA '.kingdom-core\mods') -Filter 'geckolib*')) { Write-Error 'GeckoLib not restored'; exit 1 }
+          Write-Host 'A deleted mod was restored on the next start.'
 
   playtest:
     name: Agent play test (real server + real client)
