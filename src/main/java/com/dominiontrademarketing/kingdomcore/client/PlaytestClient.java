@@ -512,6 +512,8 @@ public final class PlaytestClient {
         shot(s, "clan-heart");
         // build the Keep from a blueprint, looking at the ground next to the Heart
         cmd(s, "kingdom clan theme stone");
+        // empty bag first: the starter weapons from trying every class fill the hotbar, and the blueprint must land in it
+        cmd(s, "clear @s");
         cmd(s, "kingdom clan blueprint keep stone");
         waitTicks(s, 20);
         run(s, () -> {
