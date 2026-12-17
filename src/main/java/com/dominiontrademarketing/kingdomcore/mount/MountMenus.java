@@ -163,9 +163,9 @@ public final class MountMenus {
     private static void swapOut(ServerPlayer player, String id) {
         MountEntity out = Mounts.outFor(player);
         if (out == null || id.equals(out.mountId())) return;
-        boolean wasRiding = player.getVehicle() == out;
+        // the one that's out goes home and the new pick comes straight over
         Mounts.sendHome(player, true);
-        if (wasRiding) player.sendSystemMessage(Mounts.summon(player));
+        player.sendSystemMessage(Mounts.summon(player));
     }
 
     public static Component coat(ServerPlayer player, String coatId) {
