@@ -257,6 +257,9 @@
   "entity.kingdom_core.mount_thorn_boar": "Thorn Boar",
   "entity.kingdom_core.mount_ridge_ram": "Ridge Ram",
   "entity.kingdom_core.mount_dune_strider": "Dune Strider",
+  "entity.kingdom_core.mount_ghost_stag": "Ghost Stag",
+  "entity.kingdom_core.mount_pale_dire_wolf": "Pale Dire Wolf",
+  "entity.kingdom_core.mount_cinder_drake": "Cinder Drake",
   "block.kingdom_core.grave": "Grave",
   "key.kingdom_core.pouch": "Open the loot pouch",
   "item.kingdom_core.daily_chest": "Daily Chest"
