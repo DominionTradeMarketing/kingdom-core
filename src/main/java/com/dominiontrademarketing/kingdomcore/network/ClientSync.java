@@ -101,6 +101,7 @@ public final class ClientSync {
         d.greet("The box on the right always shows your next step, with an arrow.");
         d.chip("K skills", "info").chip("J quests", "info").chip("N bestiary", "info").chip("O party", "info")
                 .chip("P town map", "info").chip("M world map", "info").chip("H this guide", "info").chip("Alt+M fast travel", "info").chip("/hub /home", "info");
+        d.line("Go straight to someone: /quest  /bounty  /classmaster  /blacksmith  /market  /alchemist  /king  /registrar  /scout");
         d.section("Your first steps (click to get an arrow)");
         d.action("minecraft:iron_sword", "1. Pick a class", "Class Master. First class and first skill free", "kingdom town track npc class_master");
         d.action("minecraft:honey_bottle", "2. Take story quests", "Tavern Keeper. Quests unlock companions (G)", "kingdom town track npc tavern");

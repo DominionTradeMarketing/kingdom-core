@@ -502,6 +502,24 @@ public final class GameplaySelfTest {
         List<String> bad = new ArrayList<>();
         PlayerRecord r = KingdomData.get(level.getServer()).player(hero.getUUID());
         home(hero, center);
+        // /quest, /blacksmith ...: land next to the NPC, facing it
+        {
+            var npcs = KingdomData.get(level.getServer()).npcs();
+            var role = NpcManager.Role.BLACKSMITH;
+            var saved = npcs.get(role.id());
+            try {
+                npcs.put(role.id(), net.minecraft.core.GlobalPos.of(level.dimension(), center));
+                hero.teleportTo(level, center.getX() + 40.5, center.getY(), center.getZ() + 0.5, 0f, 0f);
+                com.dominiontrademarketing.kingdomcore.travel.Travel.toNpc(hero, role);
+                double dist = Math.sqrt(hero.distanceToSqr(center.getX() + 0.5, center.getY(), center.getZ() + 0.5));
+                if (dist > 4.5) bad.add("/blacksmith landed " + Math.round(dist) + " blocks from the NPC");
+                if (!com.dominiontrademarketing.kingdomcore.travel.Travel.NPC_COMMANDS.containsKey("quest")) bad.add("no /quest command");
+            } finally {
+                if (saved != null) npcs.put(role.id(), saved);
+                else npcs.remove(role.id());
+                home(hero, center);
+            }
+        }
 
         // Blacksmith: a half-broken sword comes back whole for coins
         NpcEntity smith = npc(level, center, NpcManager.Role.BLACKSMITH);
