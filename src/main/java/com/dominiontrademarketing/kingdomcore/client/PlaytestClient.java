@@ -149,6 +149,9 @@ public final class PlaytestClient {
         section(s, "Town NPCs: dialogs, shops, unbreakable rolled weapon");
         later(s, PlaytestClient::townNpcs);
 
+        section(s, "Mounts: Stablemaster, whistle, ride, Mount Journal");
+        later(s, PlaytestClient::mounts);
+
         section(s, "Key screens (J quest log, N bestiary, K skills, O party, H guide, I kingdom book)");
         for (String[] k : new String[][] {{"key.kingdom_core.quests", "QuestLogScreen", "quest-log"},
                 {"key.kingdom_core.open_bestiary", "BestiaryScreen", "bestiary"},
@@ -938,6 +941,58 @@ public final class PlaytestClient {
     }
 
     // ------------------------------------------------------------ building blocks
+
+    private static double[] mountStart = {0, 0};
+
+    /** Claim the free horse at the Stablemaster, whistle (you're put on it), ride forward, open the journal, whistle it home. */
+    private static void mounts(List<Step> s) {
+        JsonObject npcs = world.getAsJsonObject("npcs");
+        if (!npcs.has(NpcManager.Role.STABLEMASTER.id())) {
+            problem("no Stablemaster in town");
+            return;
+        }
+        int[] p = arr(npcs.getAsJsonArray(NpcManager.Role.STABLEMASTER.id()));
+        talkTo(s, "Stablemaster", p);
+        run(s, () -> {
+            chatMark = CHAT.size();
+            AbstractWidget b = widget(Minecraft.getInstance().screen, l -> l.startsWith("Claim"));
+            if (b != null) clickWidget(b);
+            else note("Stablemaster: no Claim button (buttons: " + widgetsText(Minecraft.getInstance().screen) + ")");
+        });
+        waitTicks(s, 30);
+        layout(s, "Stablemaster after claiming");
+        shot(s, "stablemaster-claimed");
+        close(s);
+        cmd(s, "kingdom mount whistle");
+        waitFor(s, "riding the whistled mount", () -> Minecraft.getInstance().player.getVehicle() instanceof com.dominiontrademarketing.kingdomcore.mount.MountEntity, 100);
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            mc.player.setYRot(mc.player.getYRot() + 180f);
+            mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+            mountStart = new double[] {mc.player.getX(), mc.player.getZ()};
+        });
+        shot(s, "mount-whistled");
+        run(s, () -> Minecraft.getInstance().options.keyUp.setDown(true));
+        waitTicks(s, 50);
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            mc.options.keyUp.setDown(false);
+            double dx = mc.player.getX() - mountStart[0], dz = mc.player.getZ() - mountStart[1];
+            double moved = Math.sqrt(dx * dx + dz * dz);
+            note(String.format(Locale.ROOT, "rode %.1f blocks in 2.5 seconds", moved));
+            if (moved < 1) problem("the mount didn't move when riding forward");
+            if (!(mc.player.getVehicle() instanceof com.dominiontrademarketing.kingdomcore.mount.MountEntity)) problem("thrown off the mount while riding");
+        });
+        shot(s, "mount-riding");
+        run(s, () -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+        cmd(s, "kingdom mount journal");
+        waitFor(s, "the Mount Journal", () -> Minecraft.getInstance().screen instanceof DialogScreen, 60);
+        layout(s, "Mount Journal");
+        shot(s, "mount-journal");
+        close(s);
+        cmd(s, "kingdom mount whistle");
+        waitFor(s, "the mount to go home", () -> !Minecraft.getInstance().player.isPassenger(), 60);
+    }
 
     private static void section(List<Step> s, String name) {
         s.add((mc, t) -> {

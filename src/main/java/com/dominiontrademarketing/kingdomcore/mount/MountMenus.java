@@ -1,0 +1,178 @@
+package com.dominiontrademarketing.kingdomcore.mount;
+
+import com.dominiontrademarketing.kingdomcore.economy.Coins;
+import com.dominiontrademarketing.kingdomcore.network.ClientSync;
+import com.dominiontrademarketing.kingdomcore.npc.NpcManager;
+import com.dominiontrademarketing.kingdomcore.npc.TownNpcs;
+import com.dominiontrademarketing.kingdomcore.util.Chat;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+
+/**
+ * The Stablemaster's screen and the Mount Journal. Both list every mount; the Stablemaster also sells mounts and
+ * patches up knocked-out ones. Choosing a mount and changing its coat work from either.
+ */
+public final class MountMenus {
+    private MountMenus() {}
+
+    public static boolean atStable(ServerPlayer player) {
+        return NpcManager.isNear(player, NpcManager.Role.STABLEMASTER);
+    }
+
+    /** Opens the Stablemaster's screen (when next to them) or the Mount Journal. */
+    public static void open(ServerPlayer player) {
+        boolean stable = atStable(player);
+        ClientSync.Dialog d = new ClientSync.Dialog(stable ? NpcManager.Role.STABLEMASTER.title() : "Mount Journal", "minecraft:saddle");
+        MountData.Stable s = Mounts.stable(player);
+        MountDefinition active = Mounts.get(s.active);
+        long coins = Coins.balance(player.server, player.getUUID());
+        if (stable) {
+            d.subtitle("Mounts, coats and care");
+            d.greet(TownNpcs.greeting(NpcManager.Role.STABLEMASTER, player));
+        } else {
+            d.subtitle("Every mount, and how to get it");
+        }
+        d.chip(active != null ? "Whistle calls: " + active.name() : "No mount yet", active != null ? "good" : "bad");
+        int wait = Mounts.recoverySeconds(player);
+        if (wait > 0) d.chip("Resting " + wait + "s", "bad");
+        d.chip(coins + " coins", "info");
+
+        MountDefinition starter = Mounts.all().values().stream().filter(MountDefinition::starter).findFirst().orElse(null);
+        if (starter != null && !s.owned.contains(starter.id())) {
+            if (stable) d.action(starter.icon(), "Claim your " + starter.name(), "Free · " + stats(starter), "kingdom mount claim");
+            else d.locked(starter.icon(), "Free " + starter.name(), "Ask the Stablemaster in town (/stable)");
+        }
+        if (stable && wait > 0 && active != null) {
+            int cost = Mounts.settings().healCost();
+            d.action("minecraft:golden_carrot", "Patch up your " + active.name(), cost + " coins · ready to ride right now", "kingdom mount heal");
+        }
+
+        if (!s.owned.isEmpty()) {
+            d.section("Your mounts");
+            for (MountDefinition def : Mounts.all().values()) {
+                if (!s.owned.contains(def.id())) continue;
+                String stats = stats(def) + " · " + s.ridden.getOrDefault(def.id(), 0L) + " blocks ridden";
+                if (def.id().equals(s.active)) d.locked(def.icon(), def.name() + " (whistle calls this one)", stats);
+                else d.action(def.icon(), "Ride the " + def.name(), stats, "kingdom mount choose " + def.id());
+            }
+            if (active != null && active.coats().size() > 1) {
+                d.section(active.name() + " coats");
+                String current = s.coat(active);
+                for (MountDefinition.Coat coat : active.coats().values()) {
+                    if (coat.id().equals(current)) d.locked("minecraft:leather_horse_armor", coat.name(), "Wearing this coat");
+                    else d.action("minecraft:leather_horse_armor", coat.name(), "Free · change any time", "kingdom mount coat " + coat.id());
+                }
+            }
+        }
+
+        boolean anyForSale = false;
+        for (MountDefinition def : Mounts.all().values()) {
+            if (s.owned.contains(def.id()) || !def.soldAtStable()) continue;
+            if (!anyForSale) d.section(stable ? "For sale" : "Sold at the Stable");
+            anyForSale = true;
+            String detail = def.price() + " coins · " + stats(def);
+            if (stable) d.action(def.icon(), "Buy a " + def.name(), detail, "kingdom mount buy " + def.id());
+            else d.locked(def.icon(), def.name(), detail + " · buy from the Stablemaster");
+        }
+        boolean anyElse = false;
+        for (MountDefinition def : Mounts.all().values()) {
+            if (s.owned.contains(def.id()) || def.soldAtStable() || def.starter()) continue;
+            if (!anyElse) d.section("Found elsewhere");
+            anyElse = true;
+            d.locked(def.icon(), def.name(), def.how().isEmpty() ? stats(def) : def.how());
+        }
+        d.line("Whistle with Alt+R and open this journal with Ctrl+R (change them in Controls). Your mount goes home by itself "
+                + Mounts.settings().leaveSeconds() + "s after you step off, so it is never lost.");
+        d.close(stable ? "Goodbye" : "Close");
+        ClientSync.openDialog(player, d);
+    }
+
+    /** "8 blocks/s · jumps 3 · 30 health", for menus. */
+    static String stats(MountDefinition def) {
+        double j = def.jumpBlocks();
+        String jump = j == Math.floor(j) ? Integer.toString((int) j) : Double.toString(j);
+        String armor = def.armor() > 0 ? " · " + (int) def.armor() + " armor" : "";
+        return def.blocksPerSecond() + " blocks/s · jumps " + jump + " · " + (int) def.health() + " health" + armor;
+    }
+
+    // ------------------------------------------------------------ actions (from the buttons)
+
+    public static Component claim(ServerPlayer player) {
+        if (!atStable(player)) return Chat.error("Stand next to the Stablemaster.");
+        MountDefinition starter = Mounts.all().values().stream().filter(MountDefinition::starter).findFirst().orElse(null);
+        if (starter == null) return Chat.error("The Stablemaster has no starter mount (data file missing).");
+        if (Mounts.stable(player).owned.contains(starter.id())) return Chat.info("You already have your " + starter.name() + ".");
+        Mounts.give(player, starter.id());
+        Mounts.stable(player).active = starter.id();
+        MountData.get(player.server).setDirty();
+        swapOut(player, starter.id());
+        player.level().playSound(null, player.blockPosition(), SoundEvents.HORSE_SADDLE, SoundSource.PLAYERS, 1.0f, 1.0f);
+        open(player);
+        return Component.literal("The " + starter.name() + " is yours! Press Alt+R anywhere to whistle for it. ").withStyle(ChatFormatting.GREEN)
+                .append(Chat.button("Whistle now", "/kingdom mount whistle", "Call your mount", ChatFormatting.AQUA));
+    }
+
+    public static Component buy(ServerPlayer player, String id) {
+        if (!atStable(player)) return Chat.error("Stand next to the Stablemaster.");
+        MountDefinition def = Mounts.get(id);
+        if (def == null || !def.soldAtStable()) return Chat.error("The Stablemaster doesn't sell that.");
+        if (Mounts.stable(player).owned.contains(id)) return Chat.info("You already own a " + def.name() + ".");
+        if (!Coins.spend(player, def.price())) return Chat.error("A " + def.name() + " costs " + def.price() + " coins.");
+        Mounts.give(player, id);
+        Mounts.stable(player).active = id;
+        MountData.get(player.server).setDirty();
+        swapOut(player, id);
+        player.level().playSound(null, player.blockPosition(), SoundEvents.HORSE_SADDLE, SoundSource.PLAYERS, 1.0f, 1.0f);
+        open(player);
+        return Component.literal("You bought a " + def.name() + " for " + def.price() + " coins. Your whistle now calls it.").withStyle(ChatFormatting.GREEN);
+    }
+
+    public static Component choose(ServerPlayer player, String id) {
+        MountDefinition def = Mounts.get(id);
+        MountData.Stable s = Mounts.stable(player);
+        if (def == null || !s.owned.contains(id)) return Chat.error("You don't own that mount.");
+        s.active = id;
+        MountData.get(player.server).setDirty();
+        swapOut(player, id);
+        open(player);
+        return Component.literal("Your whistle now calls the " + def.name() + ".").withStyle(ChatFormatting.AQUA);
+    }
+
+    /** If a different mount is out, sends it home, and if the player was riding it, puts them on {@code id} instead. */
+    private static void swapOut(ServerPlayer player, String id) {
+        MountEntity out = Mounts.outFor(player);
+        if (out == null || id.equals(out.mountId())) return;
+        // the one that's out goes home and the new pick comes straight over
+        Mounts.sendHome(player, true);
+        player.sendSystemMessage(Mounts.summon(player));
+    }
+
+    public static Component coat(ServerPlayer player, String coatId) {
+        MountData.Stable s = Mounts.stable(player);
+        MountDefinition def = Mounts.get(s.active);
+        if (def == null) return Chat.error("You don't have a mount yet.");
+        MountDefinition.Coat coat = def.coats().get(coatId);
+        if (coat == null) return Chat.error("The " + def.name() + " has no coat called " + coatId + ".");
+        s.coats.put(def.id(), coatId);
+        MountData.get(player.server).setDirty();
+        Mounts.refreshCoat(player, def, coatId);
+        open(player);
+        return Component.literal("Your " + def.name() + " now has the " + coat.name() + " coat.").withStyle(ChatFormatting.AQUA);
+    }
+
+    public static Component heal(ServerPlayer player) {
+        if (!atStable(player)) return Chat.error("Stand next to the Stablemaster.");
+        if (Mounts.recoverySeconds(player) <= 0) return Chat.info("Your mount is fit and ready.");
+        int cost = Mounts.settings().healCost();
+        if (!Coins.spend(player, cost)) return Chat.error("Patching up costs " + cost + " coins.");
+        Mounts.stable(player).readyAt = 0;
+        MountData.get(player.server).setDirty();
+        player.level().playSound(null, player.blockPosition(), SoundEvents.HORSE_EAT, SoundSource.NEUTRAL, 1.0f, 1.0f);
+        open(player);
+        return Component.literal("Patched up for " + cost + " coins. Your mount is ready to ride.").withStyle(ChatFormatting.GREEN);
+    }
+}

@@ -73,6 +73,9 @@ public final class TownNpcs {
             NpcManager.Role.DUNGEON_SCOUT, List.of(
                     "I've scouted the woods. The Naga is restless tonight.",
                     "I've mapped every boss gate I could find. Pick one and I'll point the way."),
+            NpcManager.Role.STABLEMASTER, List.of(
+                    "Every hero needs a good horse. Let's find you one.",
+                    "Whistle and they come running. Well, trotting."),
             NpcManager.Role.GATE_GUARD, List.of(
                     "Welcome, traveller. Lost? Tell me who you're looking for.",
                     "Keep your blade sheathed inside the walls."));
@@ -95,6 +98,7 @@ public final class TownNpcs {
             case DUNGEON_SCOUT -> scout(player);
             case CLAN_REGISTRAR -> registrar(player);
             case GATE_GUARD -> guard(player);
+            case STABLEMASTER -> com.dominiontrademarketing.kingdomcore.mount.MountMenus.open(player);
             default -> { }
         }
     }

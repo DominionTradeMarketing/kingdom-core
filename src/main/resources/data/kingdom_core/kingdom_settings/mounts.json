@@ -1,0 +1,7 @@
+{
+  "_comment": "Mounts (Draft). recall_seconds: a knocked-out mount rests this long before you can whistle again. leave_seconds: a mount you step off goes home by itself after this. heal_cost: coins the Stablemaster charges to skip the rest. max_distance: a mount left further away than this goes home.",
+  "recall_seconds": 60,
+  "leave_seconds": 20,
+  "heal_cost": 15,
+  "max_distance": 64
+}
