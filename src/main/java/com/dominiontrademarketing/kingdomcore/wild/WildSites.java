@@ -243,6 +243,10 @@ public final class WildSites {
         BlockPos pos = be.getBlockPos();
         int tier = EnemySpawns.tierAt(level.getServer(), pos);
         if (tier < 1) return; // the town's safe zone: no guards
+        // every chunk the guards could stand in must have its entities loaded, or a guard put there is lost from view
+        for (int dx : new int[] {-GUARD_SPREAD, GUARD_SPREAD}) {
+            for (int dz : new int[] {-GUARD_SPREAD, GUARD_SPREAD}) if (!entitiesReady(level, pos.offset(dx, 0, dz))) return;
+        }
         List<ServerPlayer> wanting = new ArrayList<>();
         for (ServerPlayer p : level.players()) {
             if (!p.isSpectator() && !be.hasLooted(p.getUUID()) && horizontal(p.blockPosition(), pos) <= settings().guardRadius() + 8) wanting.add(p);
@@ -334,8 +338,17 @@ public final class WildSites {
         return cache.above();
     }
 
+    /** How far from the cache a guard may be placed. */
+    static final int GUARD_SPREAD = 8;
+
+    /** Whether an entity put at {@code p} right now is in a loaded, full chunk (so it can be found again). */
+    static boolean entitiesReady(ServerLevel level, BlockPos p) {
+        int cx = p.getX() >> 4, cz = p.getZ() >> 4;
+        return level.getChunkSource().getChunkNow(cx, cz) != null && level.areEntitiesLoaded(ChunkPos.asLong(cx, cz));
+    }
+
     static boolean standable(ServerLevel level, BlockPos p) {
-        return level.getBlockState(p.below()).isSolidRender(level, p.below())
+        return entitiesReady(level, p) && level.getBlockState(p.below()).isSolidRender(level, p.below())
                 && level.getBlockState(p).getCollisionShape(level, p).isEmpty() && level.getFluidState(p).isEmpty()
                 && level.getBlockState(p.above()).getCollisionShape(level, p.above()).isEmpty();
     }
