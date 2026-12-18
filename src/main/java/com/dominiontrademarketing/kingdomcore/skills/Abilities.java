@@ -158,6 +158,68 @@ public final class Abilities {
         return block.getType() != HitResult.Type.MISS ? block.getLocation() : end;
     }
 
+    /**
+     * Where a ground-aimed skill (Arrow Rain, Meteor, Blizzard) lands. The enemy being looked at wins, so aiming at
+     * a mob never sends the skill to the hill behind it. Otherwise it is the looked-at spot moved off the wall or
+     * ceiling that was hit and dropped onto the floor below, so the skill always lands where enemies can stand.
+     */
+    public static Vec3 groundTarget(ServerPlayer player, double range) {
+        LivingEntity enemy = lookTarget(player, range);
+        if (enemy != null) return enemy.position();
+        Vec3 eye = player.getEyePosition();
+        Vec3 end = eye.add(player.getViewVector(1f).scale(range));
+        BlockHitResult block = player.level().clip(new ClipContext(eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+        Vec3 at = end;
+        if (block.getType() != HitResult.Type.MISS) {
+            at = block.getLocation();
+            if (block.getDirection() == net.minecraft.core.Direction.UP) return at;
+            var n = block.getDirection().getNormal();
+            at = at.add(n.getX() * 0.6, n.getY() * 0.6, n.getZ() * 0.6);
+        }
+        return floorBelow(player.serverLevel(), at, 24);
+    }
+
+    /** The top of the first block under {@code at}, within {@code max} blocks, or {@code at} itself over a deeper drop. */
+    public static Vec3 floorBelow(ServerLevel level, Vec3 at, double max) {
+        BlockHitResult down = level.clip(new ClipContext(at, at.subtract(0, max, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE,
+                net.minecraft.world.phys.shapes.CollisionContext.empty()));
+        return down.getType() != HitResult.Type.MISS ? down.getLocation() : at;
+    }
+
+    /** Free height above {@code at} before a ceiling, up to {@code max}. 0 when {@code at} is inside a block. */
+    public static double headroom(ServerLevel level, Vec3 at, double max) {
+        BlockHitResult up = level.clip(new ClipContext(at, at.add(0, max, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE,
+                net.minecraft.world.phys.shapes.CollisionContext.empty()));
+        return up.getType() != HitResult.Type.MISS ? Math.max(0, up.getLocation().y - at.y) : max;
+    }
+
+    /** How far the player's line of sight runs before a block stops it, up to {@code range}. */
+    public static double sightReach(ServerPlayer player, double range) {
+        Vec3 eye = player.getEyePosition();
+        Vec3 end = eye.add(player.getViewVector(1f).scale(range));
+        BlockHitResult block = player.level().clip(new ClipContext(eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+        return block.getType() != HitResult.Type.MISS ? block.getLocation().distanceTo(eye) : range;
+    }
+
+    /**
+     * The points a ground wave passes, one block apart, starting one block ahead of {@code start}. It climbs steps of
+     * one block, drops down ledges of up to 3, and stops at a wall, so a shockwave follows slopes and stairs.
+     */
+    public static List<Vec3> groundPath(ServerLevel level, Vec3 start, Vec3 dir, int steps) {
+        List<Vec3> out = new ArrayList<>();
+        var ctx = net.minecraft.world.phys.shapes.CollisionContext.empty();
+        Vec3 at = start;
+        for (int i = 0; i < steps; i++) {
+            Vec3 next = at.add(dir);
+            Vec3 chest = at.add(0, 1.3, 0);
+            if (level.clip(new ClipContext(chest, next.add(0, 1.3, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, ctx)).getType() != HitResult.Type.MISS) break;
+            BlockHitResult floor = level.clip(new ClipContext(next.add(0, 1.3, 0), next.subtract(0, 3, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, ctx));
+            at = floor.getType() != HitResult.Type.MISS ? floor.getLocation() : next;
+            out.add(at);
+        }
+        return out;
+    }
+
     /** True if {@code attacker} is behind {@code target} (relative to where the target faces). */
     public static boolean isBehind(Entity attacker, LivingEntity target) {
         Vec3 facing = Vec3.directionFromRotation(0, target.getYHeadRot());
