@@ -21,20 +21,23 @@ import net.neoforged.neoforge.common.NeoForge;
 
 /**
  * Client only: RPG style bars in place of vanilla's hearts, drumsticks, armor and air icons and the XP bar.
- * Above the hotbar: a red health bar (left) and an orange food bar (right), each with numbers, a thin XP
- * bar with the level, and small chips for armor and air. Vanilla's own versions are hidden while this draws.
+ * Above the hotbar: one wide red health bar with numbers, a thin XP bar with the level, and small chips for
+ * armor and air. There is no hunger (food heals instead, see qol.NoHunger), so no food bar. Vanilla's own
+ * versions are hidden while this draws.
  */
 public final class VitalsHud {
     private static final Set<ResourceLocation> REPLACED = Set.of(
             VanillaGuiLayers.PLAYER_HEALTH, VanillaGuiLayers.FOOD_LEVEL, VanillaGuiLayers.ARMOR_LEVEL,
             VanillaGuiLayers.AIR_LEVEL, VanillaGuiLayers.EXPERIENCE_BAR, VanillaGuiLayers.EXPERIENCE_LEVEL);
 
-    /** Bar size on screen; the art is 192x36 (health, food) and 256x32 (XP). */
-    private static final int BAR_W = 91;
+    /** Bar size on screen; the art is 192x36 (health) and 256x32 (XP). The health bar spans the hotbar. */
+    private static final int BAR_W = 182;
     private static final int BAR_H = 17;
     private static final int XP_H = 9;
-    /** Where the fill sits in the health and food art, as fractions of its width (from tools/hud/cut_hud.py). */
-    private static final float FILL_FROM = 0.141f, FILL_TO = 0.958f;
+    /** The health art's ends that keep their shape when the bar stretches (heart cap, right rim), in texture pixels. */
+    private static final int CAP_L = 27, CAP_R = 8;
+    /** Where the fill sits on screen in the stretched bar, as fractions of its width. */
+    private static final float FILL_FROM = Math.round(CAP_L * 17f / 36) / (float) 182, FILL_TO = 1f - Math.round(CAP_R * 17f / 36) / (float) 182;
     private static final float XP_FILL_FROM = 0.05f, XP_FILL_TO = 0.95f;
     private static final int TRIM = 0xFF8A6A3A;
 
@@ -46,6 +49,7 @@ public final class VitalsHud {
     public static void init(IEventBus modBus) {
         modBus.addListener(VitalsHud::onRegisterGuiLayers);
         NeoForge.EVENT_BUS.addListener(VitalsHud::onRenderLayer);
+        NeoForge.EVENT_BUS.addListener(VitalsHud::onTooltip);
         NeoForge.EVENT_BUS.addListener(VitalsHud::onChat);
     }
 
@@ -53,8 +57,8 @@ public final class VitalsHud {
     static final int HUD_TOP_FROM_BOTTOM = 74;
 
     /**
-     * Chat lifts above these bars when the two would overlap, so death messages and rewards never cover health,
-     * food or coins (play test 2026-12-17: "the chat blocks the UI"). Only the faded, unfocused chat moves; the open
+     * Chat lifts above these bars when the two would overlap, so death messages and rewards never cover health
+     * or coins (play test 2026-12-17: "the chat blocks the UI"). Only the faded, unfocused chat moves; the open
      * chat window stays where vanilla puts it. Wide screens where chat ends left of the bars keep vanilla's spot.
      */
     private static void onChat(net.neoforged.neoforge.client.event.CustomizeGuiOverlayEvent.Chat event) {
@@ -70,6 +74,15 @@ public final class VitalsHud {
     /** Where the bottom of the chat goes when it has to clear the bars. */
     static int chatY(int guiHeight) {
         return guiHeight - HUD_TOP_FROM_BOTTOM;
+    }
+
+    /** Food tooltips say how much they heal, since food heals instead of filling hunger. */
+    private static void onTooltip(net.neoforged.neoforge.event.entity.player.ItemTooltipEvent event) {
+        var food = event.getItemStack().get(net.minecraft.core.component.DataComponents.FOOD);
+        if (food == null || food.nutrition() <= 0) return;
+        int pct = Math.round(Math.min(1f, food.nutrition() * com.dominiontrademarketing.kingdomcore.qol.NoHunger.HEAL_PER_NUTRITION) * 100);
+        event.getToolTip().add(1, net.minecraft.network.chat.Component.literal("Heals " + pct + "% of your health")
+                .withStyle(net.minecraft.ChatFormatting.RED));
     }
 
     private static void onRegisterGuiLayers(RegisterGuiLayersEvent event) {
@@ -98,7 +111,6 @@ public final class VitalsHud {
         int w = g.guiWidth();
         int h = g.guiHeight();
         int left = w / 2 - 91;
-        int right = w / 2;
 
         // XP: the painted gem bar right above the hotbar. It shows the player level (gold number on the gem) once the
         // server has sent one; vanilla XP levels (for enchanting) sit small in green at the bar's right end.
@@ -133,16 +145,16 @@ public final class VitalsHud {
         float absorb = p.getAbsorptionAmount();
         if (shownHealth < 0 || shownHealth < hp) shownHealth = hp;
         else shownHealth = Math.max(hp, shownHealth - max * 0.01f);
-        HudArt.draw(g, "health_empty", left, barY, BAR_W, BAR_H, 192, 36);
+        HudArt.bar(g, "health_empty", left, barY, BAR_W, BAR_H, 192, 36, CAP_L, CAP_R, 1f);
         // Recent damage: a pale copy of the fill that fades down to the real value.
         HudArt.tint(1f, 0.85f, 0.7f, 0.55f);
-        HudArt.part(g, "health_full", left, barY, BAR_W, BAR_H, 192, 36, fill(shownHealth / max));
+        HudArt.bar(g, "health_full", left, barY, BAR_W, BAR_H, 192, 36, CAP_L, CAP_R, fill(shownHealth / max));
         boolean wither = p.hasEffect(MobEffects.WITHER), poison = p.hasEffect(MobEffects.POISON), frozen = p.isFullyFrozen();
         if (wither) HudArt.tint(0.35f, 0.3f, 0.4f, 1f);
         else if (poison) HudArt.tint(0.55f, 1f, 0.35f, 1f);
         else if (frozen) HudArt.tint(0.6f, 0.85f, 1.3f, 1f);
         else HudArt.tint(1f, 1f, 1f, 1f);
-        HudArt.part(g, "health_full", left, barY, BAR_W, BAR_H, 192, 36, fill(hp / max));
+        HudArt.bar(g, "health_full", left, barY, BAR_W, BAR_H, 192, 36, CAP_L, CAP_R, fill(hp / max));
         HudArt.tint(1f, 1f, 1f, 1f);
         int innerTop = barY + Math.round(BAR_H * 0.28f);
         int innerBottom = barY + Math.round(BAR_H * 0.75f);
@@ -157,20 +169,6 @@ public final class VitalsHud {
         String hpText = fmt(hp) + (absorb > 0 ? "+" + fmt(absorb) : "") + " / " + fmt(max);
         int textY = (innerTop + innerBottom) / 2 - 4;
         outlined(g, font, hpText, left + Math.round(BAR_W * FILL_TO) - 2 - font.width(hpText), textY, 0xFFFFFFFF);
-
-        // Food.
-        int food = p.getFoodData().getFoodLevel();
-        float sat = p.getFoodData().getSaturationLevel();
-        HudArt.draw(g, "food_empty", right, barY, BAR_W, BAR_H, 192, 36);
-        if (p.hasEffect(MobEffects.HUNGER)) HudArt.tint(0.6f, 0.8f, 0.35f, 1f);
-        HudArt.part(g, "food_full", right, barY, BAR_W, BAR_H, 192, 36, fill(food / 20f));
-        HudArt.tint(1f, 1f, 1f, 1f);
-        if (sat > 0) {
-            int x0 = right + Math.round(BAR_W * FILL_FROM);
-            g.fill(x0, innerBottom - 1, x0 + Math.round(BAR_W * (FILL_TO - FILL_FROM) * Math.min(1, sat / 20f)), innerBottom, 0xFFFFE08A);
-        }
-        String foodText = food + " / 20";
-        outlined(g, font, foodText, right + Math.round(BAR_W * FILL_TO) - 2 - font.width(foodText), textY, 0xFFFFFFFF);
 
         // Chips above the bars: armor and air (only while it's running out) on the left, coins on the right.
         int chipY = barY - 13; // chip plates have a 2 px rim
@@ -189,7 +187,7 @@ public final class VitalsHud {
             chip(g, font, text, chipX, chipY, air < maxAir / 4 ? 0xFFFF6060 : 0xFF8FD8FF);
             HudArt.icon(g, "air", chipX + 1, chipY + 1, 8);
         }
-        coins(g, font, right + BAR_W, chipY);
+        coins(g, font, left + BAR_W, chipY);
     }
 
     /** Coins the HUD last saw, and a "+N" that floats up from the purse for a moment after earning. */
