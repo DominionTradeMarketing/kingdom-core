@@ -12,10 +12,14 @@ import com.dominiontrademarketing.kingdomcore.KingdomCore;
 import com.dominiontrademarketing.kingdomcore.data.Definitions;
 import com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns;
 import com.dominiontrademarketing.kingdomcore.gear.GearUpgradeRecipe;
+import com.dominiontrademarketing.kingdomcore.kingdom.ModuleBlocks;
 import com.dominiontrademarketing.kingdomcore.npc.GearPath;
 import com.dominiontrademarketing.kingdomcore.registry.ModEnemies;
 import com.dominiontrademarketing.kingdomcore.rules.BestiaryEntry;
+import com.dominiontrademarketing.kingdomcore.rules.ModuleDefinition;
+import com.dominiontrademarketing.kingdomcore.rules.RaidSettings;
 import com.dominiontrademarketing.kingdomcore.rules.ShopDefinition;
+import com.dominiontrademarketing.kingdomcore.rules.ThemeDefinition;
 import com.dominiontrademarketing.kingdomcore.rules.StationRecipe;
 
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -41,7 +45,10 @@ import net.minecraft.world.level.storage.loot.LootTable;
  * <li><b>Every world enemy can be met:</b> it has wild spawn rules, sits on some biome's spawn list, and has a
  * bestiary page that says where it lives.</li>
  * <li><b>Every enemy drop that a recipe needs is reliable:</b> some wild enemy drops it on every kill by a player
- * (unless it can also be crafted or bought), and the gear path can say who drops it and where they live.</li>
+ * (unless it can also be crafted or bought), and the gear path can say who drops it and where they live.
+ * Recipes here means crafting, gear upgrades, kingdom station recipes, building costs at every level and
+ * kingdom tier upgrades (hiring costs coins only).</li>
+ * <li><b>Kingdom data is real:</b> every raid creature and raid reward exists.</li>
  * </ul>
  * Quest and contract targets have their own check (the "quest guidance" part of the gameplay self test), and quest
  * hand-ins always drop while a player still needs them (quest/QuestManager).
@@ -113,6 +120,31 @@ public final class Findable {
         }
         for (ShopDefinition shop : Definitions.shops().values()) {
             for (ShopDefinition.Entry e : shop.entries()) made.add(item(e.item()));
+        }
+        // Kingdom costs: what buildings take at every level (hiring costs coins only), and what raids bring and pay.
+
+        List<ThemeDefinition> themes = new ArrayList<>(Definitions.themes().values());
+        themes.add(null); // plain item ids, no theme roles
+        for (ThemeDefinition theme : themes) {
+            for (ModuleDefinition m : Definitions.modules().values()) {
+                for (ModuleDefinition.Cost c : m.costs()) {
+                    for (String id : ModuleBlocks.materials(c.materials(), theme).keySet()) needed.putIfAbsent(item(id), "building " + m.id());
+                }
+            }
+        }
+        for (int tier = 0; tier <= 5; tier++) {
+            for (String id : ModuleBlocks.materials(Definitions.kingdom().materialsFor(tier), null).keySet()) needed.putIfAbsent(item(id), "kingdom tier " + tier);
+        }
+        for (RaidSettings.Raiders r : Definitions.raids().raiders().values()) {
+            List<String> mobs = new ArrayList<>(r.wave().keySet());
+            if (!r.captain().isEmpty()) mobs.add(r.captain());
+            for (String id : mobs) {
+                ResourceLocation rl = ResourceLocation.tryParse(id);
+                if (rl == null || !BuiltInRegistries.ENTITY_TYPE.containsKey(rl)) bad.add("raid " + r.theme() + " sends " + id + ", which isn't a creature");
+            }
+            for (String id : r.loot().keySet()) {
+                if (item(id) == Items.AIR) bad.add("raid " + r.theme() + " pays " + id + ", which isn't an item");
+            }
         }
         needed.remove(Items.AIR);
 
