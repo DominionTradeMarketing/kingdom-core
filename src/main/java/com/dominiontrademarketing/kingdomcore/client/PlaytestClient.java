@@ -1731,7 +1731,10 @@ public final class PlaytestClient {
                 var hit = net.minecraft.world.phys.Vec3.atCenterOf(bell).add(side.getStepX() * 0.3, -0.1, side.getStepZ() * 0.3);
                 mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, new net.minecraft.world.phys.BlockHitResult(hit, side, bell, false));
             });
-            waitFor(x, "the survey", () -> chatAll().contains("Surveyed " + name) && chatAll().contains(name + ": "), 20 * 30);
+            waitFor(x, "the survey to start", () -> chatAll().contains("Surveyed " + name), 20 * 15);
+            // the sites around are worked out a few milliseconds a tick: wait for the closing line, not the first one
+            waitFor(x, "the survey to finish", () -> chatAll().contains("Fast travel here is unlocked"), 20 * 120);
+            shot(x, "tower-survey-done");
             check(x, () -> chatAll().contains("Fast travel here is unlocked") ? null : "ringing the bell didn't finish a survey (chat: " + chatSince() + ")");
             run(x, () -> note("watchtower: " + name + " at " + bell.toShortString()));
         });
