@@ -29,7 +29,7 @@ public final class TownClient {
             new KeyMapping("key.kingdom_core.party", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_O, CATEGORY);
     private static final KeyMapping MAP_KEY =
             new KeyMapping("key.kingdom_core.town_map", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_P, CATEGORY);
-    private static final int PARTY_W = 96;
+    private static final int PARTY_W = 118;
 
     static boolean isMapKey(int key, int scan) {
         return MAP_KEY.matches(key, scan);
@@ -67,7 +67,12 @@ public final class TownClient {
         }
     }
 
-    /** Party members' names and health bars, on the left edge, halfway down. */
+    /**
+     * Party frames on the left edge, halfway down, in the shared HUD style (see {@link HudStyle}): like the unit frames
+     * of WoW or FFXIV, each member is a face, a name cut to fit, their level, and a small copy of our painted health
+     * bar with the number inside it. Play test 2026-12-17: long names ran into the health number and the box didn't
+     * match the rest of the HUD.
+     */
     private static void renderParty(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.options.hideGui || mc.getDebugOverlay().showDebugScreen()) return;
@@ -76,34 +81,83 @@ public final class TownClient {
         JsonArray party = state.getAsJsonArray("party");
         if (party.isEmpty()) return;
         Font font = mc.font;
-        int rowH = 20;
-        int x = 4;
-        int y = Math.max(4, g.guiHeight() / 2 - 10);
-        g.fill(x, y, x + PARTY_W, y + 12 + party.size() * rowH, 0x90000000);
-        g.fill(x, y, x + PARTY_W, y + 1, 0xFF7FD4FF);
-        g.drawString(font, "PARTY", x + 4, y + 3, 0xFF7FD4FF, true);
-        int ry = y + 13;
+        int rowH = 26;
+        int x = 6;
+        int h = 13 + party.size() * rowH;
+        int y = Math.max(6, g.guiHeight() / 2 - h / 2);
+        HudStyle.plate(g, x, y, PARTY_W, h);
+        HudArt.icon(g, "party", x + 3, y + 2, 9);
+        HudStyle.header(g, font, "Party", x + 14, y + 3, x + PARTY_W - 4);
+        int ry = y + 14;
         for (JsonElement e : party) {
             JsonObject m = e.getAsJsonObject();
-            String name = ClientState.str(m, "name") + (ClientState.bool(m, "leader") ? " ★" : "");
-            boolean offline = ClientState.bool(m, "offline");
-            boolean dead = ClientState.bool(m, "dead");
-            g.drawString(font, font.plainSubstrByWidth(name, PARTY_W - 8), x + 4, ry, offline ? 0xFF808080 : 0xFFFFFFFF, true);
-            int barY = ry + 10;
-            int barW = PARTY_W - 8;
-            g.fill(x + 4, barY, x + 4 + barW, barY + 5, 0xFF301010);
-            if (offline) {
-                g.drawString(font, "offline", x + PARTY_W - 4 - font.width("offline"), ry, 0xFF808080, false);
-            } else {
-                double hp = m.has("hp") ? m.get("hp").getAsDouble() : 0;
-                double max = m.has("max") ? Math.max(1, m.get("max").getAsDouble()) : 20;
-                int fill = dead ? 0 : (int) Math.round(barW * Math.min(1, hp / max));
-                int color = hp / max > 0.5 ? 0xFF3CC83C : hp / max > 0.25 ? 0xFFE0B040 : 0xFFE03C3C;
-                g.fill(x + 4, barY, x + 4 + fill, barY + 5, color);
-                String tag = dead ? "dead" : ClientState.bool(m, "away") ? "away" : (int) Math.ceil(hp) + "♥";
-                g.drawString(font, tag, x + PARTY_W - 4 - font.width(tag), ry, dead ? 0xFFE03C3C : 0xFFB0B0B0, false);
-            }
+            member(g, mc, font, m, x + 3, ry, PARTY_W - 6);
             ry += rowH;
         }
+    }
+
+    private static void member(GuiGraphics g, Minecraft mc, Font font, JsonObject m, int x, int y, int w) {
+        String name = ClientState.str(m, "name");
+        boolean offline = ClientState.bool(m, "offline");
+        boolean dead = ClientState.bool(m, "dead");
+        boolean away = ClientState.bool(m, "away");
+        boolean leader = ClientState.bool(m, "leader");
+        int lv = ClientState.integer(m, "lv");
+
+        // face: their skin's head, framed like an item slot; greyed when offline
+        Panels.slot(g, x + 1, y + 1, 20, offline ? 0xFF3A3842 : HudStyle.TRIM, 0xFF101018);
+        var info = mc.getConnection() == null ? null : mc.getConnection().getPlayerInfo(name);
+        if (info != null) net.minecraft.client.gui.components.PlayerFaceRenderer.draw(g, info.getSkin(), x + 3, y + 3, 16);
+        else g.renderItem(ClientState.icon("minecraft:player_head"), x + 3, y + 3);
+        if (offline || dead) {
+            g.pose().pushPose();
+            g.pose().translate(0, 0, 200);
+            g.fill(x + 1, y + 1, x + 21, y + 21, 0xA0101018);
+            if (dead) HudArt.icon(g, "skull", x + 5, y + 5, 12);
+            g.pose().popPose();
+        }
+
+        // name line: crown for the leader, name cut to fit, level on the right
+        int tx = x + 25;
+        int right = x + w;
+        String lvText = lv > 0 ? "Lv " + lv : "";
+        int nameW = right - tx - (lvText.isEmpty() ? 0 : font.width(lvText) + 4);
+        int nx = tx;
+        if (leader) {
+            HudArt.icon(g, "crown", tx, y + 1, 8);
+            nx += 10;
+            nameW -= 10;
+        }
+        g.drawString(font, HudStyle.fit(font, name, nameW), nx, y + 1, offline ? HudStyle.MUTED : HudStyle.TEXT, true);
+        if (!lvText.isEmpty()) g.drawString(font, lvText, right - font.width(lvText), y + 1, HudStyle.GOLD, true);
+
+        // health: the painted bar, small, with the number (or state) inside
+        int bw = right - tx;
+        int bh = 11;
+        int by = y + 11;
+        HudArt.draw(g, "health_empty", tx, by, bw, bh, 192, 36);
+        String inBar;
+        int inColor = HudStyle.TEXT;
+        if (offline) {
+            inBar = "Offline";
+            inColor = HudStyle.MUTED;
+        } else if (dead) {
+            inBar = "Down";
+            inColor = 0xFFFF7070;
+        } else {
+            double hp = m.has("hp") ? m.get("hp").getAsDouble() : 0;
+            double max = m.has("max") ? Math.max(1, m.get("max").getAsDouble()) : 20;
+            float f = (float) Math.min(1, Math.max(0, hp / max));
+            if (f < 0.3f) HudArt.tint(1f, 0.55f, 0.45f, 1f);
+            HudArt.part(g, "health_full", tx, by, bw, bh, 192, 36, f <= 0 ? 0 : 0.141f + f * (0.958f - 0.141f));
+            HudArt.tint(1f, 1f, 1f, 1f);
+            inBar = away ? "Elsewhere" : (int) Math.ceil(hp) + " / " + (int) Math.round(max);
+            if (away) inColor = HudStyle.MUTED;
+        }
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 50);
+        int textX = tx + Math.round(bw * 0.958f) - 2 - font.width(inBar);
+        HudStyle.outlined(g, font, inBar, Math.max(tx + Math.round(bw * 0.16f), textX), by + 2, inColor);
+        g.pose().popPose();
     }
 }

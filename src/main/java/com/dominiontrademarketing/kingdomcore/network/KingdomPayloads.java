@@ -79,6 +79,21 @@ public final class KingdomPayloads {
         }
     }
 
+    /**
+     * Ore Sense (mining/MiningPerks): ores to light up through walls for a while.
+     * {"seconds":10,"ores":[[x,y,z,rgb,rich],...]} ({"ores":[]} clears them).
+     */
+    public record OreSense(String json) implements CustomPacketPayload {
+        public static final Type<OreSense> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "ore_sense"));
+        public static final StreamCodec<ByteBuf, OreSense> STREAM_CODEC =
+                ByteBufCodecs.stringUtf8(1 << 16).map(OreSense::new, OreSense::json);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     /** Records what fake players are sent (the CI boot check saves the screens for the client layout check). */
     @javax.annotation.Nullable
     public static java.util.function.Consumer<CustomPacketPayload> recorder;
@@ -92,6 +107,7 @@ public final class KingdomPayloads {
     public static void register(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar registrar = event.registrar("5");
         KingdomActionPayload.register(registrar);
+        com.dominiontrademarketing.kingdomcore.update.ClientVersion.registerPayload(registrar);
         // The client classes are only touched when a packet arrives, which only happens on a client.
         registrar.playToClient(Sync.TYPE, Sync.STREAM_CODEC, (payload, context) -> context.enqueueWork(() -> {
             if (FMLEnvironment.dist.isClient()) com.dominiontrademarketing.kingdomcore.client.ClientState.receive(payload.json());
@@ -101,6 +117,9 @@ public final class KingdomPayloads {
         }));
         registrar.playToClient(CombatFx.TYPE, CombatFx.STREAM_CODEC, (payload, context) -> context.enqueueWork(() -> {
             if (FMLEnvironment.dist.isClient()) com.dominiontrademarketing.kingdomcore.client.CombatFxClient.receive(payload);
+        }));
+        registrar.playToClient(OreSense.TYPE, OreSense.STREAM_CODEC, (payload, context) -> context.enqueueWork(() -> {
+            if (FMLEnvironment.dist.isClient()) com.dominiontrademarketing.kingdomcore.client.OreSenseClient.receive(payload.json());
         }));
         registrar.playToClient(OpenScreen.TYPE, OpenScreen.STREAM_CODEC, (payload, context) -> context.enqueueWork(() -> {
             if (FMLEnvironment.dist.isClient()) com.dominiontrademarketing.kingdomcore.client.ClientState.open(payload.screen(), payload.json());

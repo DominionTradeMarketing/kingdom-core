@@ -72,6 +72,17 @@
       "coins": 25
     },
     {
+      "id": "gem_ores",
+      "text": "Mine {n} gem ores",
+      "type": "mine",
+      "target": "#kingdom_core:gem_ores",
+      "count": [
+        4,
+        8
+      ],
+      "coins": 35
+    },
+    {
       "id": "logs",
       "text": "Chop {n} logs",
       "type": "mine",

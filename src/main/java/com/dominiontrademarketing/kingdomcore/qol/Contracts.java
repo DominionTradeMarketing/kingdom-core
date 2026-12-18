@@ -94,10 +94,16 @@ public final class Contracts {
             changed = true;
             if (r.contractProgress[i] >= d.count() && (r.contractPaid & (1 << i)) == 0) {
                 r.contractPaid |= 1 << i;
-                Coins.give(p, d.template().coins(), null);
-                com.dominiontrademarketing.kingdomcore.level.Levels.onContract(p);
-                p.sendSystemMessage(Component.literal("Daily contract done: " + d.text() + " (+" + d.template().coins() + " coins)")
-                        .withStyle(ChatFormatting.GOLD));
+                // one banner with the rewards on it, not a chat line plus reward lines (play test 2026-12-18)
+                java.util.List<String> chips;
+                com.dominiontrademarketing.kingdomcore.network.Toasts.begin(p);
+                try {
+                    Coins.give(p, d.template().coins(), "Daily contract");
+                    com.dominiontrademarketing.kingdomcore.level.Levels.onContract(p);
+                } finally {
+                    chips = com.dominiontrademarketing.kingdomcore.network.Toasts.end(p);
+                }
+                com.dominiontrademarketing.kingdomcore.network.Toasts.show(p, "quest", "Daily contract done", d.text(), "", chips);
                 p.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.6f, 1.3f);
             } else if (r.contractProgress[i] < d.count()) {
                 p.displayClientMessage(Component.literal(d.text() + " " + r.contractProgress[i] + "/" + d.count()).withStyle(ChatFormatting.YELLOW), true);

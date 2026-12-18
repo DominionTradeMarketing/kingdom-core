@@ -31,7 +31,8 @@ public final class Coins {
         r.coins = Wallet.add(r.coins, amount);
         data.setDirty();
         if (reason != null) {
-            player.sendSystemMessage(Component.literal("+" + amount + " coins (" + reason + "). Balance: " + r.coins).withStyle(ChatFormatting.YELLOW));
+            // one small banner (or a chip on the quest banner), not a chat line: play test 2026-12-18
+            com.dominiontrademarketing.kingdomcore.network.Toasts.reward(player, "+" + amount + " coin" + (amount == 1 ? "" : "s"), reason);
         }
     }
 
