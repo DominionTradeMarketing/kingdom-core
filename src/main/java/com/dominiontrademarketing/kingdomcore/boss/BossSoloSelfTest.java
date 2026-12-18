@@ -69,6 +69,7 @@ public final class BossSoloSelfTest {
         arrow.discard();
         if (shot <= 0) bad.add("arrow");
 
+        HydraFight.forgetWeakHits(); // earlier checks this tick (the arena's mechanics check) used the same fake player
         float skill = dealt(boss, () -> Abilities.hit(tester, boss, 6f));
         if (skill <= 0) bad.add("skill/bolt");
 

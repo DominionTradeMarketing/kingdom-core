@@ -1053,7 +1053,8 @@ public final class DungeonManager {
                 parts++;
                 var hit = new net.neoforged.neoforge.event.entity.player.AttackEntityEvent(tester, part);
                 net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(hit);
-                if (hit.isCanceled()) blocked.add("part " + EntityType.getKey(part.getType()));
+                // The Hydra's own handler takes every swing on its parts and deals the damage itself (BossSoloSelfTest checks it lands).
+                if (hit.isCanceled() && !com.dominiontrademarketing.kingdomcore.boss.BossParts.isHydra(boss)) blocked.add("part " + EntityType.getKey(part.getType()));
                 break;
             }
         }
