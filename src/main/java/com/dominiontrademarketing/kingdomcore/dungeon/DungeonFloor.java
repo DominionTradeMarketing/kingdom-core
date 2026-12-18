@@ -25,7 +25,8 @@ import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
  * Like the auto pickup plugins on RPG servers:
  * <ul>
  * <li>Everything a dungeon enemy drops goes straight into the killer's bag (or the nearest fighter's, when no player
- * landed the kill), so bones, flesh, bows and loot never pile up on the floor.</li>
+ * landed the kill), so bones, flesh, bows and loot never pile up on the floor. It is put away as if picked up
+ * ({@link SharedLoot#store}): pouch items into the pouch, collections count.</li>
  * <li>Arrows that land in a wall or the floor vanish after two seconds. A player's own arrow (one they could have
  * picked up) goes back into their bag.</li>
  * </ul>
@@ -99,7 +100,8 @@ public final class DungeonFloor {
     static void clear(AbstractArrow arrow) {
         if (arrow.pickup == AbstractArrow.Pickup.ALLOWED && arrow.getOwner() instanceof ServerPlayer p && !p.getAbilities().instabuild) {
             ItemStack back = arrow.getPickupItemStackOrigin().copy();
-            if (!back.isEmpty()) SharedLoot.give(p, List.of(back));
+            // straight back (not a "pick-up": your own arrow shouldn't count toward collections)
+            if (!back.isEmpty() && !p.getInventory().add(back) && !back.isEmpty()) p.drop(back, false);
         }
         arrow.discard();
     }

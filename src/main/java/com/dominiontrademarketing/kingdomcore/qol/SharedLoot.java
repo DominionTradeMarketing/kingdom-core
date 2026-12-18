@@ -101,15 +101,29 @@ public final class SharedLoot {
         return new java.util.ArrayList<>(table.getRandomItems(params));
     }
 
-    /** Into the bag; anything that doesn't fit drops at their feet. */
+    /** Into the bag like a pick-up (see {@link #store}), with the pick-up sound. */
     public static void give(ServerPlayer player, List<ItemStack> items) {
+        if (store(player, items)) player.playNotifySound(SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 0.3f, 1.6f);
+    }
+
+    /**
+     * Puts loot away exactly as if the player had walked over it, so every way of getting loot fits together: items the
+     * pouch auto-collects (and junk, if they turned that on) go into the pouch, the rest into the inventory, and it
+     * counts toward collections and titles. Anything that doesn't fit drops at their feet. True if anything was given.
+     */
+    public static boolean store(ServerPlayer player, List<ItemStack> items) {
         boolean any = false;
         for (ItemStack stack : items) {
             if (stack.isEmpty()) continue;
             any = true;
             ItemStack copy = stack.copy();
+            Titles.collected(player, null, copy.getItem(), copy.getCount());
+            if (Pouch.collects(player, copy)) {
+                Pouch.add(player, copy);
+                continue;
+            }
             if (!player.getInventory().add(copy) && !copy.isEmpty()) player.drop(copy, false);
         }
-        if (any) player.playNotifySound(SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 0.3f, 1.6f);
+        return any;
     }
 }

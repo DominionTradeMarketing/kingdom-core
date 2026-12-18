@@ -55,9 +55,8 @@ public final class BossLoot {
             for (ItemStack stack : items) {
                 if (stack.isEmpty()) continue;
                 count += stack.getCount();
-                ItemStack copy = stack.copy();
-                if (!p.getInventory().add(copy) && !copy.isEmpty()) p.drop(copy, false);
             }
+            com.dominiontrademarketing.kingdomcore.qol.SharedLoot.store(p, items);
             p.sendSystemMessage(Component.literal("Boss loot: " + count + (count == 1 ? " item" : " items") + " added to your bag.")
                     .withStyle(ChatFormatting.GOLD));
             p.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.8f, 1.4f);
