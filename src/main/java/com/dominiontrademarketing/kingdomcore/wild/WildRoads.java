@@ -70,8 +70,8 @@ public final class WildRoads {
      * first version (8-block grid, 20000 steps a road) was still planning after 20 minutes on the test server.
      */
     static final int ROUTE = 16;
-    static final double HEURISTIC = 1.5;
-    static final int MAX_EXPANSIONS = 8000;
+    static final double HEURISTIC = 2.0;
+    static final int MAX_EXPANSIONS = 12000;
     /** The steepest a road climbs: one block up in this many along. Steeper land is gone around, or cut and filled. */
     static final int GRADE = 3;
     /** For the admin build's progress line. */
@@ -239,7 +239,7 @@ public final class WildRoads {
      */
     static List<int[]> route(Heights h, int ax, int az, int bx, int bz, @Nullable BlockPos town) {
         int gx0 = Math.floorDiv(ax, ROUTE), gz0 = Math.floorDiv(az, ROUTE), gx1 = Math.floorDiv(bx, ROUTE), gz1 = Math.floorDiv(bz, ROUTE);
-        int margin = 400 / ROUTE;
+        int margin = 240 / ROUTE;
         int minX = Math.min(gx0, gx1) - margin, maxX = Math.max(gx0, gx1) + margin, minZ = Math.min(gz0, gz1) - margin, maxZ = Math.max(gz0, gz1) + margin;
         record Open(int x, int z, double f) {}
         PriorityQueue<Open> open = new PriorityQueue<>((p, q) -> Double.compare(p.f(), q.f()));
@@ -250,7 +250,7 @@ public final class WildRoads {
         open.add(new Open(gx0, gz0, 0));
         int expanded = 0;
         boolean found = false;
-        while (!open.isEmpty() && expanded++ < MAX_EXPANSIONS) {
+        while (!open.isEmpty() && expanded < MAX_EXPANSIONS) {
             Open c = open.poll();
             long ck = BlockPos.asLong(c.x(), 0, c.z());
             if (ck == goal) {
@@ -259,6 +259,7 @@ public final class WildRoads {
             }
             double cg = g.get(ck);
             if (c.f() > cg + Math.hypot(gx1 - c.x(), gz1 - c.z()) * ROUTE * HEURISTIC + 1e-6) continue; // an older, worse entry
+            expanded++;
             int cy = h.walk(c.x() * ROUTE + ROUTE / 2, c.z() * ROUTE + ROUTE / 2);
             for (int dx = -1; dx <= 1; dx++) {
                 for (int dz = -1; dz <= 1; dz++) {
@@ -272,7 +273,8 @@ public final class WildRoads {
                     // a road climbs one block in GRADE: gentle land is free, steeper costs fast, and land steeper than
                     // the road can climb is only crossed when there is no way around
                     double slope = Math.abs(h.walk(wx, wz) - cy) / len;
-                    double cost = len * (1 + 8 * Math.max(0, slope - 0.15)) + (slope > 1.0 / GRADE ? 300 : 0);
+                    // (a 300 penalty here made the search flood its whole box and give up: straight roads up cliffs)
+                    double cost = len * (1 + 8 * Math.max(0, slope - 0.15)) + (slope > 1.0 / GRADE ? 60 : 0);
                     if (h.wet(wx, wz)) cost += len * 2.5;
                     double ng = cg + cost;
                     Double old = g.get(nk);
@@ -726,10 +728,21 @@ public final class WildRoads {
         // heights are counted in half blocks (a slab is a half step)
         int n = Math.min(cells.size(), segs * SEG), paved = 0, step = 0, jumps = 0, halves = 0, prev = Integer.MIN_VALUE, first = -1;
         int[] ys = new int[n];
+        int blocked = 0;
+        String blocker = "";
         for (int i = 0; i < n; i++) {
             ys[i] = pavedTop(level, cells.get(i)[0], cells.get(i)[1]);
             if (ys[i] == Integer.MIN_VALUE) {
                 prev = Integer.MIN_VALUE;
+                // land the road may not touch: someone's, the town's, or a generated structure
+                BlockPos at0 = new BlockPos(cells.get(i)[0], RoadKit.naturalTop(level, cells.get(i)[0], cells.get(i)[1]), cells.get(i)[1]);
+                if (!free(level, p.server, at0)) {
+                    blocked++;
+                    if (blocker.isEmpty()) {
+                        Land.Owner o = Land.ownerAt(p.server, level.dimension(), at0);
+                        blocker = (o != null ? o.label() : "a generated structure") + " at " + at0.getX() + " " + at0.getZ();
+                    }
+                }
                 continue;
             }
             paved++;
@@ -748,7 +761,7 @@ public final class WildRoads {
         float yaw = (float) Math.toDegrees(Math.atan2(-(ahead[0] - c[0]), ahead[1] - c[1]));
         p.teleportTo(level, c[0] + 0.5, y, c[1] + 0.5, yaw, 12f);
         return Chat.info("ROAD " + best.from() + " to " + best.to() + ", " + best.length() + " blocks, start " + c[0] + " " + y + " " + c[1]
-                + ", paved " + paved + " of " + n + " cells, biggest step " + (step / 2.0) + ", jumps " + jumps + ", half steps " + halves
+                + ", paved " + paved + " of " + (n - blocked) + " cells, blocked " + blocked + (blocked > 0 ? " by " + blocker : "") + ", biggest step " + (step / 2.0) + ", jumps " + jumps + ", half steps " + halves
                 + " (" + ROUTES.getOrDefault(best.id(), "route planned before this start") + "; " + what + ")");
     }
 
