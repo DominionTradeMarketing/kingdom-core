@@ -119,6 +119,7 @@ public final class TownMobs {
      * seconds, farm animals are kept in their pens.
      */
     public static void tick(MinecraftServer server) {
+        if (server.getTickCount() % INSIDE_CHECK_EVERY == 0) clearInside(server.overworld());
         boolean refill = server.getTickCount() % REFILL_EVERY == 0;
         if (!refill && server.getTickCount() % PEN_CHECK_EVERY != 0) return;
         KingdomData data = KingdomData.get(server);
@@ -152,6 +153,64 @@ public final class TownMobs {
             removed++;
         }
         return removed;
+    }
+
+    /** How often (ticks) hostiles inside the walls are looked for. */
+    private static final int INSIDE_CHECK_EVERY = 20;
+    /** A hostile with at least this much max health is a boss: walked back out instead of removed. */
+    private static final double BOSS_HEALTH = 150;
+    /** Admins can tag a hostile with this to keep it in town (a show fight, a test). */
+    public static final String ALLOWED_TAG = "kingdom_core_town_ok";
+
+    /**
+     * Play test 2026-12-18: "They spawned in town" (three hostile enemies under the Training Yard roof).
+     * {@link #clearWalls} skips named and persistent monsters, so anything that wasn't a plain wild spawn (world
+     * event waves, raiders, quest mobs, anything that followed a player through the gate) could stand in town for
+     * good. Inside the town itself nothing hostile stays, whatever spawned it: it is removed within a second, and
+     * a boss is put back outside with its target dropped. Left alone: the town's own mobs, NPCs, frozen (NoAI)
+     * mobs and ones an admin tagged {@link #ALLOWED_TAG}. Returns how many were removed or moved.
+     */
+    public static int clearInside(ServerLevel level) {
+        Area town = KingdomData.get(level.getServer()).zones().get("town");
+        if (town == null) return 0;
+        var box = new net.minecraft.world.phys.AABB(town.minX(), level.getMinBuildHeight(), town.minZ(),
+                town.maxX() + 1, level.getMaxBuildHeight(), town.maxZ() + 1);
+        int n = 0;
+        for (Mob m : level.getEntitiesOfClass(Mob.class, box, TownMobs::hostileInTown)) {
+            if (m.getMaxHealth() >= BOSS_HEALTH && sendOutside(level, m, town)) {
+                KingdomCore.LOGGER.info("Town: {} walked back outside the walls", m.getType().getDescriptionId());
+            } else {
+                KingdomCore.LOGGER.info("Town: removed hostile {} at {} (tags {})", m.getType().getDescriptionId(),
+                        m.blockPosition().toShortString(), m.getTags());
+                m.discard();
+            }
+            n++;
+        }
+        return n;
+    }
+
+    /** Anything hostile that isn't part of the town. */
+    public static boolean hostileInTown(Mob m) {
+        return m.isAlive() && m instanceof Enemy && !m.isNoAi() && !m.getTags().contains(TAG)
+                && !m.getTags().contains(ALLOWED_TAG) && !NpcManager.isNpc(m);
+    }
+
+    /** Puts a boss on the ground 48 blocks outside the nearest town edge and makes it forget its target. */
+    private static boolean sendOutside(ServerLevel level, Mob m, Area town) {
+        int x = m.getBlockX(), z = m.getBlockZ();
+        int west = x - town.minX(), east = town.maxX() - x, north = z - town.minZ(), south = town.maxZ() - z;
+        int least = Math.min(Math.min(west, east), Math.min(north, south));
+        int out = WALL_CLEAR_MARGIN + 16;
+        if (least == west) x = town.minX() - out;
+        else if (least == east) x = town.maxX() + out;
+        else if (least == north) z = town.minZ() - out;
+        else z = town.maxZ() + out;
+        if (!level.hasChunk(x >> 4, z >> 4)) return false;
+        int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+        m.setTarget(null);
+        m.getNavigation().stop();
+        m.teleportTo(x + 0.5, y, z + 0.5);
+        return true;
     }
 
     public static boolean wildMonster(Mob m) {
