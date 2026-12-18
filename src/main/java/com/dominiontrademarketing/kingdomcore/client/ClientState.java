@@ -80,6 +80,7 @@ public final class ClientState {
             case "kingdom" -> new KingdomScreen(o);
             case "station" -> new StationScreen(o);
             case "questlog" -> new QuestLogScreen();
+            case "bosses" -> new BossPathScreen(o);
             case "travel" -> new TravelScreen(o);
             case "pouch" -> new PouchScreen(o);
             default -> null;

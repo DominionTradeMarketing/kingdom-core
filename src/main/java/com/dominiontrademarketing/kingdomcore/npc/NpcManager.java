@@ -40,11 +40,11 @@ public final class NpcManager {
     public static final String ROLE_TAG = "kingdom_core_npc";
 
     public enum Role {
-        TAVERN("Tavern Keeper", "Companions and their quests",
+        TAVERN("Tavern Keeper", "Main story and boss quests",
                 "kingdom_core:textures/entity/npc/tavern.png", 0x6B4226, Items.HONEY_BOTTLE, Items.LEATHER_BOOTS),
         CLASS_MASTER("Class Master", "Classes and skills",
                 "kingdom_core:textures/entity/npc/class_master.png", 0x7A1F1F, Items.IRON_SWORD, Items.IRON_BOOTS),
-        QUEST_BOARD("Bounty Master", "Repeatable bounties for coins",
+        QUEST_BOARD("Bounty Master", "Bounties: farm coins and XP",
                 "minecraft:textures/entity/player/wide/kai.png", 0x2F3B2A, Items.WRITABLE_BOOK, Items.CHAINMAIL_BOOTS),
         MARKET_TRADER("Market Trader", "Gear, potions and supplies for coins",
                 "minecraft:textures/entity/player/wide/alex.png", 0x8A6D1E, Items.EMERALD, Items.LEATHER_BOOTS),

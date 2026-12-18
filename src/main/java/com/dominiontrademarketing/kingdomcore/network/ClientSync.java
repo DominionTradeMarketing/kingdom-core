@@ -588,6 +588,8 @@ public final class ClientSync {
         }
         for (QuestDefinition quest : Definitions.quests().values()) {
             if (quest.repeatable() || QuestManager.status(player, r, quest) != QuestDefinition.Status.AVAILABLE) continue;
+            // The Tavern Keeper is the main quest giver; the Bounty Master's jobs are optional farming (person 2026-12-18).
+            if (quest.giver().equals(NpcManager.Role.QUEST_BOARD.id())) continue;
             NpcManager.Role role = NpcManager.Role.byId(quest.giver());
             if (role == null) continue;
             return goalJson("The " + role.title() + " has a quest for you", npc(data, role), player);

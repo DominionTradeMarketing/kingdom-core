@@ -607,6 +607,20 @@ public final class GameplaySelfTest {
             if (r.activeQuests.isEmpty() && storyNow != null && QuestManager.status(hero, r, storyNow) == QuestDefinition.Status.AVAILABLE
                     && (next == null || !next.id().equals(storyNow.id())))
                 bad.add("quest log's 'Next' for a new player is " + (next == null ? "nothing" : next.id()) + ", not the main story");
+            // Boss path (quest/BossPath): every boss in order, the Naga first and current for a new player, with its
+            // four story parts as the road to the fight and one button for the next step.
+            if (r.bossClears.isEmpty()) {
+                com.google.gson.JsonObject path = com.dominiontrademarketing.kingdomcore.quest.BossPath.json(hero);
+                var list = path.getAsJsonArray("bosses");
+                if (list.size() != Definitions.dungeons().size()) bad.add("boss path shows " + list.size() + " of " + Definitions.dungeons().size() + " bosses");
+                if (!path.has("current") || !path.get("current").getAsString().equals("naga")) bad.add("boss path current is " + path.get("current"));
+                var first = list.get(0).getAsJsonObject();
+                if (!first.get("state").getAsString().equals("current")) bad.add("boss path: the Naga isn't current");
+                if (first.getAsJsonArray("steps").size() != 4) bad.add("boss path: Naga road has " + first.getAsJsonArray("steps").size() + " steps");
+                if (!first.has("action")) bad.add("boss path: no next-step button for the Naga");
+                if (first.getAsJsonArray("unlocks").isEmpty()) bad.add("boss path: the Naga unlocks nothing");
+                if (!list.get(1).getAsJsonObject().get("state").getAsString().equals("locked")) bad.add("boss path: boss 2 isn't locked");
+            }
             QuestDefinition naga = Definitions.quests().get("slay_the_naga");
             if (naga != null) {
                 r.activeQuests.put(naga.id(), new int[naga.objectives().size()]);
