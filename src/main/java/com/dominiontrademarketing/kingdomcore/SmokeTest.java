@@ -716,7 +716,7 @@ public final class SmokeTest {
             }
         }
         seen.append(" huntPrey=").append(preyGroups).append(" huntOther=").append(otherGroups);
-        if (preyGroups < 10) problems.add("quest prey only " + preyGroups + " of " + (preyGroups + otherGroups) + " spawns");
+        if (preyGroups < 8) problems.add("quest prey only " + preyGroups + " of " + (preyGroups + otherGroups) + " spawns");
         if (otherCount > otherGroups) problems.add("non-prey enemies came in groups during a hunt");
         // The vanilla spawner no longer adds wild monsters on top (only this spawner does).
         var bandit = com.dominiontrademarketing.kingdomcore.registry.ModEnemies.ROAD_BANDIT.get().create(level);

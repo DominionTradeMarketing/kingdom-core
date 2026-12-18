@@ -57,7 +57,7 @@ public final class WildsSpawner {
     /** Biggest group in one spawn. */
     public static final int MAX_GROUP = 3;
     /** A quest prey that can spawn at the spot is picked this often for a player hunting it. */
-    public static final double PREY_CHANCE = 0.6;
+    public static final double PREY_CHANCE = 0.75;
     /** True while this class places a mob, so {@link #onFinalizeSpawn} lets it through. */
     private static boolean placing;
     private static final int CAP_RADIUS = 48;
