@@ -1255,8 +1255,15 @@ public final class PlaytestClient {
      * The lookbook: every class in its tier 1, 6 and 10 set, seen from behind with the weapon put away (it must show
      * on the back) and from the front with it in the hand. These are the pictures gear looks are judged from.
      */
+    private static int lookArmorMark;
+
     private static void gearLookbook(List<Step> s) {
-        int[] tiers = {1, 6, 10};
+        // One tier from each armor look step (look/GearLooks: tiers 2-3, 4-5, 6-7 and 8-9 share a look).
+        int[] tiers = {1, 2, 4, 6, 8, 10};
+        check(s, () -> com.dominiontrademarketing.kingdomcore.look.GearLookClient.weaponModels() >= 40
+                && com.dominiontrademarketing.kingdomcore.look.GearLookClient.armorIcons() == 200 ? null
+                : "gear looks: only " + com.dominiontrademarketing.kingdomcore.look.GearLookClient.weaponModels() + " weapons and "
+                        + com.dominiontrademarketing.kingdomcore.look.GearLookClient.armorIcons() + " armor icons use the look mods' models (want 40 and 200)");
         cmd(s, "clear @s");
         cmd(s, "gamemode creative"); // creative may wear any tier; the level and boss gates aren't what this shows
         cmd(s, "time set noon");
@@ -1293,6 +1300,7 @@ public final class PlaytestClient {
                 run(s, () -> {
                     Minecraft.getInstance().player.getInventory().selected = 0;
                     lookMark = com.dominiontrademarketing.kingdomcore.look.SheathedWeaponClient.drawn();
+                    lookArmorMark = com.dominiontrademarketing.kingdomcore.look.GearLookClient.armorDrawn();
                     Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
                 });
                 waitFor(s, weapon + " showing put away on the " + cls + "'s back", () -> {
@@ -1305,6 +1313,25 @@ public final class PlaytestClient {
                     String worn = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).getItem()).getPath();
                     return worn.equals(set + "_chestplate") ? null : "lookbook " + name + ": wearing " + worn + " on the chest, not " + set + "_chestplate";
                 });
+                // Four pieces a frame: a handful of frames of the 3D armor look, not the flat armor.
+                waitFor(s, set + " drawn with its 3D armor look", () ->
+                        com.dominiontrademarketing.kingdomcore.look.GearLookClient.armorDrawn() >= lookArmorMark + 16, 20 * 5);
+                net.minecraft.resources.ResourceLocation weaponLook = com.dominiontrademarketing.kingdomcore.look.GearLooks.weapon(def);
+                if (weaponLook != null) {
+                    boolean dagger = def.weapon().type() == com.dominiontrademarketing.kingdomcore.gear.GearDefinition.WeaponType.DAGGER;
+                    check(s, () -> {
+                        net.minecraft.world.entity.player.Player p = Minecraft.getInstance().player;
+                        net.minecraft.world.item.ItemStack held = p.getInventory().getItem(1);
+                        net.minecraft.world.item.ItemStack lookStack = new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(weaponLook));
+                        net.minecraft.client.renderer.entity.ItemRenderer items = Minecraft.getInstance().getItemRenderer();
+                        if (lookStack.isEmpty() || items.getModel(held, p.level(), null, 0) != items.getModel(lookStack, p.level(), null, 0)) {
+                            return "lookbook " + name + ": " + weapon + " isn't drawn with the model of " + weaponLook;
+                        }
+                        // Daggers are small on purpose; every other class weapon must be a big model in the hand.
+                        return dagger || com.dominiontrademarketing.kingdomcore.look.GearLookClient.bigModel(held, p) != null ? null
+                                : "lookbook " + name + ": " + weapon + " has no big in-hand model";
+                    });
+                }
                 waitTicks(s, 5);
                 shot(s, name + "-back");
                 run(s, () -> {

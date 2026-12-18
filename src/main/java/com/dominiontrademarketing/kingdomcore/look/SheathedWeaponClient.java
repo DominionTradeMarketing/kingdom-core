@@ -30,13 +30,15 @@ import net.neoforged.neoforge.common.NeoForge;
 /**
  * Client half of {@link SheathedWeapons}: remembers each visible player's put-away weapon and draws it on their body.
  *
- * <p>The item is drawn with its "ground" display, which every item model has and which the class weapons' 3D held
- * models also use (tools/gear/held3d.py), so a sword on the back is the same chunky model as in the hand.
+ * <p>A class weapon with a big in-hand model ({@link GearLooks}) is drawn with that model; anything else with its
+ * "ground" display, which every item model has.
  */
 public final class SheathedWeaponClient {
     private static final Map<Integer, ItemStack> BY_ENTITY = new HashMap<>();
     /** Put-away weapons drawn since the game started (the agent play test reads it). */
     private static int drawn = 0;
+    /** How much of its in-hand size a big weapon keeps on the back. */
+    private static final float BIG_ON_BACK = 0.67f;
 
     private SheathedWeaponClient() {}
 
@@ -113,11 +115,21 @@ public final class SheathedWeaponClient {
                     size = 0.9f;
                 }
             }
-            // The ground display is half size and lifted two pixels: undo both so `size` is the real scale.
-            pose.scale(size * 2, size * 2, size * 2);
-            pose.translate(0f, -0.125f, 0f);
-            Minecraft.getInstance().getItemRenderer().renderStatic(null, stack, ItemDisplayContext.GROUND, false, pose, buffers,
-                    player.level(), light, OverlayTexture.NO_OVERLAY, player.getId());
+            net.minecraft.client.resources.model.BakedModel big = GearLookClient.bigModel(stack, player);
+            if (big != null) {
+                // A weapon with a big in-hand model (look/GearLooks) wears that one on the back too. Its hand display
+                // is 2 or 3 times a normal sword; two thirds of that keeps a greatsword's point off the ground.
+                float times = Math.max(1f, big.getTransforms().thirdPersonRightHand.scale.x() / 0.85f * BIG_ON_BACK);
+                pose.scale(size * times, size * times, size);
+                Minecraft.getInstance().getItemRenderer().render(stack, ItemDisplayContext.NONE, false, pose, buffers, light,
+                        OverlayTexture.NO_OVERLAY, big);
+            } else {
+                // The ground display is half size and lifted two pixels: undo both so `size` is the real scale.
+                pose.scale(size * 2, size * 2, size * 2);
+                pose.translate(0f, -0.125f, 0f);
+                Minecraft.getInstance().getItemRenderer().renderStatic(null, stack, ItemDisplayContext.GROUND, false, pose, buffers,
+                        player.level(), light, OverlayTexture.NO_OVERLAY, player.getId());
+            }
             pose.popPose();
             drawn++;
         }

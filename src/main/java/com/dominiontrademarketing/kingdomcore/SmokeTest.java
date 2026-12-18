@@ -287,6 +287,9 @@ public final class SmokeTest {
         String sheathed = com.dominiontrademarketing.kingdomcore.look.SheathedWeapons.selfTest(server);
         KingdomCore.LOGGER.info("{}put-away weapons: {}", RESULT_PREFIX, sheathed);
         check(failures, "put-away weapons show on the back (never the held one, never a twin)", sheathed.startsWith("OK"));
+        String looks = com.dominiontrademarketing.kingdomcore.look.GearLooks.selfTest();
+        KingdomCore.LOGGER.info("{}gear looks: {}", RESULT_PREFIX, looks);
+        check(failures, "every class gear set wears a Fantasy Armor look and a Fantasy Weapons model that exist", looks.startsWith("OK"));
 
         // Play the main loops with fake players, then let the server tick so delayed skill effects run.
         for (GameplaySelfTest.Result r : GameplaySelfTest.run(server)) {

@@ -1,0 +1,27 @@
+{
+  "_comment": [
+    "Which Fantasy Armor set and Fantasy Weapons weapon each class's gear LOOKS like (card 2026-12-18). Looks only:",
+    "names, stats, tiers and boss gates stay ours (kingdom_gear/, gear_tiers.json). All picks are Draft.",
+    "armor: one set per step, per class. armor_steps is the first gear tier of each step, so tiers 2-3 share a look.",
+    "weapons: one per gear tier (1..10), per class. A class left out (archer: the mod has no bows) keeps our own models.",
+    "Read by look/GearLooks on the server and on every client, straight from the mod jar (a data pack can't change it)."
+  ],
+  "armor_steps": [1, 2, 4, 6, 8, 10],
+  "armor": {
+    "warrior": ["dead_gladiator", "old_knight", "hero", "silver_knight", "dragonslayer", "gilded_hunt"],
+    "bastion": ["fog_guard", "golden_horns", "chess_board_knight", "redeemer", "crucible_knight", "ornstein"],
+    "archer": ["eclipse_soldier", "forgotten_trace", "flesh_of_the_feaster", "malenia", "dawncrest", "twinned"],
+    "mage": ["wandering_wizard", "wind_worshipper", "lady_maria", "spark_of_dawn", "grave_sentinel", "golden_execution"],
+    "assassin": ["thief", "evening_ghost", "ronin", "dark_cover", "sunset_wings", "dark_lord"]
+  },
+  "weapons": {
+    "warrior": ["old_blade", "old_broadsword", "sharp_sword", "dark_cover_sword", "silver_knight_sword",
+      "volcano_flame", "knight_greatsword", "dark_moon_greatsword", "banished_knight_greatsword", "royal_greatsword"],
+    "bastion": ["hefty_club", "savage_hammer", "old_knight_hammer", "ashen_judgment_battleaxe", "golden_horns_battleaxe",
+      "fury_of_the_storm", "grave_sentinel_halberd", "dragonslayer_halberd", "golden_execution_battleaxe", "marika_hammer"],
+    "assassin": ["old_dagger", "savage_dagger", "thief_dagger", "fog_guard_dagger", "misericorde",
+      "evening_ghost_dagger", "wakizashi", "phantom_needle", "black_katana", "rivers_of_blood"],
+    "mage": ["savage_spear", "forgotten_trace_spear", "sharp_spear", "eclipse_soldier_spear", "spark_of_dawn_polearm",
+      "dragons_doom", "dawncrest_glaive", "twinned_glaive", "spider_fang", "crimson_reaper"]
+  }
+}

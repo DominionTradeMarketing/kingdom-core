@@ -7,7 +7,7 @@ Several people (each with their own Claude Code) work on this repo at once. **Re
 | Area | Owner |
 |---|---|
 | Weapons and armor (items, stats, recipes, textures) | **blacklaminatebayonet** (the owner's friend) |
-| Put-away weapons shown on the body (`look/`), the play test's class lookbook | Owner's Claude threads (gear looks plan: issue #30) |
+| Put-away weapons shown on the body, and which Fantasy Armor set / Fantasy Weapons model each gear set looks like (`look/`, `kingdom_settings/gear_looks.json`), the play test's class lookbook | Owner's Claude threads (gear looks plan: issue #30). Worn armor, held weapons and their item icons come from the two mods since 2026-12-18, so `tools/gear` art for those is no longer seen in game; never copy the mods' files into the repo (All Rights Reserved) |
 | World enemies and bosses, boss gates and arenas | Owner's Claude threads |
 | Clan kingdoms | Owner's Claude threads |
 | Main town (layout, NPCs, shops, town life) | Owner's Claude threads |
