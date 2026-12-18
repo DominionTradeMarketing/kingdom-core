@@ -126,6 +126,7 @@ public final class ClientSync {
                     + com.dominiontrademarketing.kingdomcore.rules.StarterSteps.reward(now, itemName(now.item())) + " · click for an arrow", stepCommand(now.kind()));
         }
         d.section("Good to know");
+        d.action("minecraft:anvil", "Get stronger", "Blacksmith: gear for your class · Class Master: skills · bosses: parts for the best gear", "kingdom stronger");
         d.action("minecraft:writable_book", "Bounties", "Bounty Master in the market pays coins, again and again", "kingdom town track npc quest_board");
         d.action("minecraft:gold_ingot", "Bank your coins", "Dying drops a few carried coins · the Banker keeps them safe and pays interest", "kingdom town track npc banker");
         d.action("minecraft:iron_sword", "Fight smart", "Alt to dodge · sneak + full swing for a heavy hit", "kingdom combat");
@@ -377,6 +378,7 @@ public final class ClientSync {
         o.addProperty("level", r.level);
         o.addProperty("xp", r.xp);
         o.addProperty("xpNeed", Definitions.levels().need(r.level));
+        o.addProperty("gearTier", com.dominiontrademarketing.kingdomcore.gear.GearTiers.allowed(player));
         JsonObject town = townJson(player.server);
         if (town != null) o.add("town", town);
         // named places for Xaero's minimap and world map (client/map)
@@ -510,6 +512,9 @@ public final class ClientSync {
             o.add("questNext", n);
         }
         o.add("goal", goal(player, r, data));
+        JsonArray prey = new JsonArray();
+        for (int id : com.dominiontrademarketing.kingdomcore.quest.QuestHunt.marked(player)) prey.add(id);
+        o.add("prey", prey);
         o.add("contracts", com.dominiontrademarketing.kingdomcore.qol.Contracts.json(player));
         o.add("party", PartyManager.hud(player));
         com.dominiontrademarketing.kingdomcore.data.Clan clan = data.clanOf(player.getUUID());
@@ -565,7 +570,7 @@ public final class ClientSync {
             }
             if (st == QuestDefinition.Status.AVAILABLE) {
                 NpcManager.Role role = NpcManager.Role.byId(story.giver());
-                JsonObject g = goalJson(label + "accept " + story.name() + " (quest log J or the " + (role != null ? role.title() : "quest giver") + ")",
+                JsonObject g = goalJson(label + "start " + story.name() + " at the " + (role != null ? role.title() : "quest giver"),
                         role != null ? npc(data, role) : null, player);
                 g.addProperty("story", true);
                 return g;
@@ -588,6 +593,9 @@ public final class ClientSync {
             step.addProperty("quest", onQuest.id());
             return step;
         }
+        // After the Naga: starting the clan kingdom, one step at a time (Heart, theme, Keep, Steward)
+        JsonObject kingdom = com.dominiontrademarketing.kingdomcore.kingdom.KingdomGuide.goal(player);
+        if (kingdom != null) return kingdom;
         for (QuestDefinition quest : Definitions.quests().values()) {
             if (quest.repeatable() || QuestManager.status(player, r, quest) != QuestDefinition.Status.AVAILABLE) continue;
             // The Tavern Keeper is the main quest giver; the Bounty Master's jobs are optional farming (person 2026-12-18).

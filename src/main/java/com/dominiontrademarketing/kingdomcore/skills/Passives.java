@@ -27,7 +27,6 @@ import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.HitResult;
-import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.ProjectileImpactEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingHealEvent;
@@ -118,6 +117,7 @@ public final class Passives {
             if (direct instanceof AbstractArrow) {
                 if (has(p, "archer", "eagle_eye")) mult *= 1.2f;
                 if (has(p, "archer", "hunters_instinct")) victim.addEffect(new MobEffectInstance(MobEffects.GLOWING, 120, 0), p);
+                if (!skillHit) ricochet(p, victim, (AbstractArrow) direct);
             }
             if (has(p, "mage", "frostbite") && victim.getTicksFrozen() > 0) mult *= 1.2f;
             if (skillHit && has(p, "mage", "arcane_mastery")) mult *= 1.15f;
@@ -175,15 +175,40 @@ public final class Passives {
         }
     }
 
-    /** Full Quiver: 30% of bow shots give the arrow back. */
-    public static void onEntityJoin(EntityJoinLevelEvent event) {
-        if (event.getLevel().isClientSide() || event.loadedFromDisk()) return;
-        if (!(event.getEntity() instanceof AbstractArrow arrow) || arrow.getTags().contains(Abilities.SKILL_PROJECTILE)) return;
-        if (!(arrow.getOwner() instanceof ServerPlayer p) || p.getAbilities().instabuild) return;
-        if (arrow.pickup != AbstractArrow.Pickup.ALLOWED || !has(p, "archer", "full_quiver")) return;
-        if (p.getRandom().nextFloat() < 0.3f) {
-            arrow.pickup = AbstractArrow.Pickup.CREATIVE_ONLY;
-            if (!p.getInventory().add(new ItemStack(Items.ARROW))) p.drop(new ItemStack(Items.ARROW), false);
+    public static final String RICOCHET = "kingdom_ricochet";
+
+    /**
+     * Ricochet (Archer passive, id full_quiver): a fully drawn bow hit bounces a second arrow into the nearest other enemy
+     * within 8 blocks for 70% of the damage. The bounce can't bounce again. Skill arrows (Barrage, Arrow Rain) don't bounce.
+     */
+    public static void ricochet(ServerPlayer p, LivingEntity victim, AbstractArrow arrow) {
+        if (!arrow.isCritArrow() || arrow.getTags().contains(RICOCHET) || arrow.getTags().contains(Abilities.SKILL_PROJECTILE)) return;
+        if (!has(p, "archer", "full_quiver")) return;
+        ServerLevel level = (ServerLevel) victim.level();
+        net.minecraft.world.phys.Vec3 from = victim.getEyePosition();
+        LivingEntity next = null;
+        double best = Double.MAX_VALUE;
+        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, victim.getBoundingBox().inflate(8))) {
+            if (e == victim || !Abilities.isEnemy(e, p) || !victim.hasLineOfSight(e)) continue;
+            double d = e.distanceToSqr(victim);
+            if (d < best) {
+                best = d;
+                next = e;
+            }
         }
+        if (next == null) return;
+        net.minecraft.world.phys.Vec3 to = next.getBoundingBox().getCenter();
+        net.minecraft.world.phys.Vec3 dir = to.subtract(from).normalize();
+        net.minecraft.world.phys.Vec3 start = from.add(dir.scale(victim.getBbWidth() * 0.5 + 0.6));
+        net.minecraft.world.entity.projectile.Arrow bounce = new net.minecraft.world.entity.projectile.Arrow(level, start.x, start.y, start.z,
+                new ItemStack(Items.ARROW), null);
+        bounce.setOwner(p);
+        bounce.pickup = AbstractArrow.Pickup.DISALLOWED;
+        bounce.setBaseDamage(arrow.getBaseDamage() * 0.7);
+        bounce.addTag(RICOCHET);
+        bounce.shoot(dir.x, dir.y, dir.z, 2.5f, 0f);
+        level.addFreshEntity(bounce);
+        level.sendParticles(ParticleTypes.CRIT, start.x, start.y, start.z, 8, 0.15, 0.15, 0.15, 0.2);
+        level.playSound(null, start.x, start.y, start.z, SoundEvents.ARROW_HIT, SoundSource.PLAYERS, 0.7f, 1.6f);
     }
 }

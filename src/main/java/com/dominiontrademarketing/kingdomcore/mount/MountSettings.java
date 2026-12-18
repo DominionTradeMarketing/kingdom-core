@@ -10,8 +10,8 @@ import com.google.gson.JsonObject;
  * Mount numbers from data/kingdom_core/kingdom_settings/mounts.json (all Draft).
  *
  * @param recallSeconds    how long a knocked-out mount rests at the Stable before it can be whistled again
- * @param leaveSeconds     a mount left alone this long goes home by itself
- * @param healCost         coins the Stablemaster charges to patch up a knocked-out mount right away
+ * @param leaveSeconds     a mount left alone this long goes home by itself (unless the player turned on "stay")
+ * @param healCost         coins to revive a knocked-out mount right away (waiting is free)
  * @param maxDistance      a mount left further than this from its owner goes home
  * @param levelBlocks      blocks ridden to reach each level (index 0 = level 1, always 0)
  * @param levelSpeed       extra speed per level above 1 (0.015 = +1.5%)
@@ -28,7 +28,7 @@ public record MountSettings(int recallSeconds, int leaveSeconds, int healCost, i
                             List<Integer> horseshoeCosts, double horseshoeSpeed,
                             List<Integer> bardingCosts, double bardingArmor,
                             List<Integer> saddlebagCosts, int roostLevel) {
-    public static final MountSettings DEFAULTS = new MountSettings(60, 20, 15, 64,
+    public static final MountSettings DEFAULTS = new MountSettings(60, 3, 15, 64,
             List.of(0, 300, 800, 1500, 2500, 4000, 6000, 8500, 11500, 15000), 0.015, 2,
             List.of(150, 350, 700), 0.05,
             List.of(150, 350, 700), 2,
@@ -53,7 +53,7 @@ public record MountSettings(int recallSeconds, int leaveSeconds, int healCost, i
         if (bagCosts.size() > 3) bagCosts = bagCosts.subList(0, 3); // a chest screen holds at most 3 rows here
         return new MountSettings(
                 o.has("recall_seconds") ? Math.max(0, o.get("recall_seconds").getAsInt()) : DEFAULTS.recallSeconds(),
-                o.has("leave_seconds") ? Math.max(3, o.get("leave_seconds").getAsInt()) : DEFAULTS.leaveSeconds(),
+                o.has("leave_seconds") ? Math.max(1, o.get("leave_seconds").getAsInt()) : DEFAULTS.leaveSeconds(),
                 o.has("heal_cost") ? Math.max(0, o.get("heal_cost").getAsInt()) : DEFAULTS.healCost(),
                 o.has("max_distance") ? Math.max(16, o.get("max_distance").getAsInt()) : DEFAULTS.maxDistance(),
                 List.copyOf(levels),

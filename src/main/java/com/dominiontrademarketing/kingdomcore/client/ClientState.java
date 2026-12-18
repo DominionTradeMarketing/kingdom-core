@@ -63,6 +63,11 @@ public final class ClientState {
             RaidBanner.show(o);
             return;
         }
+        // biome names for Xaero's world map (world/BiomeRegions), sent once per login: not a screen
+        if (screen.equals("biome_regions")) {
+            com.dominiontrademarketing.kingdomcore.client.map.BiomeLabels.receive(o);
+            return;
+        }
         if (screen.equals("pouch") && Minecraft.getInstance().screen instanceof PouchScreen open) {
             open.update(o);
             return;
@@ -136,6 +141,11 @@ public final class ClientState {
     /** Player level (0 before the server has sent one). */
     public static int level() {
         return state.has("level") ? state.get("level").getAsInt() : 0;
+    }
+
+    /** The highest gear tier the player may use (level and bosses, gear/GearTiers); 0 before the server has sent one. */
+    public static int gearTier() {
+        return state.has("gearTier") ? state.get("gearTier").getAsInt() : 0;
     }
 
     /** Share of the way to the next level, 0..1. */

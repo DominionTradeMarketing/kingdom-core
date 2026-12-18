@@ -1,0 +1,16 @@
+{
+  "type": "kingdom_core:gear_upgrade",
+  "template": {
+    "item": "kingdom_core:royal_ruby"
+  },
+  "base": {
+    "item": "kingdom_core:frostforged_warrior_leggings"
+  },
+  "addition": {
+    "item": "kingdom_core:crownmetal"
+  },
+  "result": {
+    "id": "kingdom_core:crown_warrior_leggings",
+    "count": 1
+  }
+}

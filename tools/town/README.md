@@ -21,3 +21,8 @@ and puts the Tavern Keeper and Class Master in their buildings. Other NPC spots 
 From the server console (or by an operator anywhere): `/kingdom admin town placeat <x> <z>` centers the
 town on x z in the overworld, sitting on the ground found at that spot. No confirm step, so double-check
 the coordinates.
+
+To update one part of a town that is already placed (after changing it here), without touching the rest:
+`/kingdom admin town redo <part>` (console too). Parts are town.json `regions`: `market` (the whole market square)
+and `fountain`. It clears that part, places it again from the tiles, puts the names, signs and bounty board
+posters back up and moves any townsfolk out of new walls or water.

@@ -1,0 +1,16 @@
+{
+  "type": "kingdom_core:gear_upgrade",
+  "template": {
+    "item": "kingdom_core:necrotic_bone"
+  },
+  "base": {
+    "item": "kingdom_core:duskwoven_boots"
+  },
+  "addition": {
+    "item": "kingdom_core:deepsteel_ingot"
+  },
+  "result": {
+    "id": "kingdom_core:deepsteel_assassin_boots",
+    "count": 1
+  }
+}

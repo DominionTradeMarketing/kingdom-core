@@ -85,6 +85,7 @@ public final class MapLandmarks {
 
     private static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         list = List.of();
+        BiomeLabels.clear();
         lastJson = "";
         version++;
     }

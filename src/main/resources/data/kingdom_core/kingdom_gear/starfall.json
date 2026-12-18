@@ -1,24 +1,24 @@
 {
-  "_comment": "Draft numbers. Item stats are read when the game starts; set_bonus.amount also reloads with /reload. damage and speed are what the tooltip shows.",
+  "_comment": "Draft numbers, written by tools/gear/make_tiers.py (edit the curve there). Item stats are read when the game starts; set_bonus.amount also reloads with /reload. damage and speed are what the tooltip shows.",
   "name": "Starfall",
   "class": "archer",
-  "tier": 3,
+  "tier": 6,
   "armor": {
     "helmet": 3,
     "chestplate": 6,
     "leggings": 5,
-    "boots": 3,
+    "boots": 2,
     "toughness": 1,
-    "durability": 35,
-    "enchantability": 15,
+    "durability": 36,
+    "enchantability": 17,
     "sound": "leather",
-    "repair": "kingdom_core:warden_bark"
+    "repair": "kingdom_core:hydrafire_bronze"
   },
   "weapon": {
     "id": "starfall_warbow",
     "type": "bow",
     "durability": 1600,
-    "arrow_bonus": 0.3
+    "arrow_bonus": 0.6
   },
   "set_bonus": {
     "type": "arrow_slow",

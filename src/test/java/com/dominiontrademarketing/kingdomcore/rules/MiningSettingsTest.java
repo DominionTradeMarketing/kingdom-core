@@ -158,4 +158,22 @@ class MiningSettingsTest {
         assertTrue(Math.abs(share - want) < want * 0.15, "rich share " + share);
         assertEquals(MiningSettings.rich(12, -30, 7), MiningSettings.rich(12, -30, 7), "same block, same answer");
     }
+
+    @Test
+    void socketsGrowWithQualityAndShippedMatchesDefaults() throws Exception {
+        MiningSettings.Sockets shipped = shipped().sockets();
+        assertEquals(MiningSettings.DEFAULT_SOCKETS, shipped, "mining.json sockets and DEFAULT_SOCKETS should agree");
+        for (String gem : MiningSettings.GEMS) {
+            for (boolean weapon : new boolean[] {true, false}) {
+                double last = 0;
+                for (String q : MiningSettings.QUALITIES) {
+                    double v = shipped.value(MiningSettings.gemId(gem, q), weapon);
+                    assertTrue(v > last, gem + " " + q + " should beat the quality below");
+                    last = v;
+                }
+            }
+        }
+        assertEquals(0.0, shipped.value("minecraft:dirt", true));
+        assertTrue(shipped.bigWeaponSlots() >= shipped.weaponSlots());
+    }
 }

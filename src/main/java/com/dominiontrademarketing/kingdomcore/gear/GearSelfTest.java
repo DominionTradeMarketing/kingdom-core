@@ -73,9 +73,79 @@ public final class GearSelfTest {
             if (GearBonuses.active(player) != null) bad.add(def.id() + " bonus given to another class");
         }
         record.classId = classBefore;
+        tiers(bad, player, record);
         WeaponRollSelfTest.run(bad, server, player);
         for (EquipmentSlot slot : Gear.ARMOR_SLOTS) player.setItemSlot(slot, ItemStack.EMPTY);
         return (bad.isEmpty() ? "OK" : "FAIL") + " sets=" + Gear.SETS.size() + " items=" + Gear.items().size() + " problems=" + bad;
+    }
+
+    /**
+     * The ladder's gate: a level 1 player with no bosses can't wear tier 6 armor (it goes back to the bag), a tier 10
+     * sword hits like their tier 1 one, and once they have every level and boss both work and the top tiers' extra
+     * hearts show up.
+     */
+    private static void tiers(List<String> bad, FakePlayer player, com.dominiontrademarketing.kingdomcore.data.PlayerRecord record) {
+        int levelBefore = record.level;
+        java.util.Set<String> clearsBefore = new java.util.LinkedHashSet<>(record.bossClears);
+        try {
+            record.level = 1;
+            record.bossClears.clear();
+            if (GearTiers.allowed(player) != 1) bad.add("fresh player may use tier " + GearTiers.allowed(player));
+            GearDefinition six = null, ten = null, one = null;
+            for (GearDefinition d : Gear.definitions()) {
+                if (!d.classId().equals("warrior")) continue;
+                if (d.tier() == 1) one = d;
+                if (d.tier() == 6) six = d;
+                if (d.tier() == GearDefinition.MAX_TIER) ten = d;
+            }
+            if (one == null || six == null || ten == null) {
+                bad.add("warrior ladder incomplete");
+                return;
+            }
+            player.getInventory().clearContent();
+            Item chest = item(six.id() + "_chestplate");
+            player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(chest));
+            GearTiers.refresh(player);
+            if (!player.getItemBySlot(EquipmentSlot.CHEST).isEmpty()) bad.add("tier 6 armor stayed on a level 1 player");
+            if (player.getInventory().countItem(chest) != 1) bad.add("too-high armor wasn't put back in the bag");
+            ItemStack sword = new ItemStack(item(ten.weapon().id()));
+            double want = one.weapon().damage() / ten.weapon().damage();
+            if (Math.abs(GearTiers.scale(player, sword) - want) > 1e-6) bad.add("tier 10 sword at level 1 scales " + GearTiers.scale(player, sword) + ", want " + want);
+            if (GearTiers.scale(player, new ItemStack(item(one.weapon().id()))) != 1) bad.add("tier 1 sword scaled down");
+
+            record.level = 50;
+            for (var t : GearTiers.ladder().tiers()) if (!t.boss().isEmpty()) record.bossClears.add(t.boss());
+            if (GearTiers.allowed(player) != GearDefinition.MAX_TIER) bad.add("every boss and level 50 allow tier " + GearTiers.allowed(player));
+            if (GearTiers.scale(player, sword) != 1) bad.add("tier 10 sword still scaled at level 50");
+            for (EquipmentSlot slot : Gear.ARMOR_SLOTS) {
+                String name = switch (slot) {
+                    case HEAD -> "_helmet";
+                    case CHEST -> "_chestplate";
+                    case LEGS -> "_leggings";
+                    default -> "_boots";
+                };
+                player.setItemSlot(slot, new ItemStack(item(ten.id() + name)));
+            }
+            double before = player.getMaxHealth();
+            GearTiers.refresh(player);
+            if (player.getItemBySlot(EquipmentSlot.HEAD).isEmpty()) bad.add("tier 10 armor taken off a player who may wear it");
+            if (Math.abs(player.getMaxHealth() - before - ten.armor().health()) > 1e-6 && ten.armor().health() > 0) {
+                bad.add("tier 10 set gives " + (player.getMaxHealth() - before) + " extra health, want " + ten.armor().health());
+            }
+            if (GearTiers.lock(player, GearDefinition.MAX_TIER) != null) bad.add("tier 10 still locked: " + GearTiers.lock(player, GearDefinition.MAX_TIER));
+        } finally {
+            for (EquipmentSlot slot : Gear.ARMOR_SLOTS) player.setItemSlot(slot, ItemStack.EMPTY);
+            GearTiers.refresh(player);
+            GearTiers.resetSeen(player);
+            player.getInventory().clearContent();
+            record.level = levelBefore;
+            record.bossClears.clear();
+            record.bossClears.addAll(clearsBefore);
+        }
+    }
+
+    private static Item item(String path) {
+        return BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, path));
     }
 
     /** A kingdom rune must add to the piece's own stats, not replace them. */
