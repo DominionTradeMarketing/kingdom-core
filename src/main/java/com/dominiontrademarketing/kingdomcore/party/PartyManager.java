@@ -215,6 +215,11 @@ public final class PartyManager {
                 .chip("Within " + Definitions.town().partyShareRange() + " blocks", "info").chip("No friendly fire", "info");
         intro.forEach(d::line);
         partyRows(d, player);
+        d.section("Companions");
+        var r = com.dominiontrademarketing.kingdomcore.data.KingdomData.get(player.server).player(player.getUUID());
+        d.action("minecraft:totem_of_undying", "Companions", r.companions.isEmpty()
+                ? "Allies who fight beside you. Your first: the Cleric, after the Naga"
+                : "What each one does, and call one (G key)", "kingdom companion");
         d.close("Close");
         ClientSync.openDialog(player, d);
     }
