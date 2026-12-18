@@ -284,8 +284,8 @@ class Items:
                 if not item:
                     continue
                 n = it.get("count", 1)
-                each = f"{n} for " if n and n != 1 else ""
-                self.add_get(item, f"Buy it from the {npc} in town ({who}): {each}{it.get('price')} coins.",
+                price = f"{it.get('price')} coins buys {n} (sold {n} at a time)" if n and n != 1 else f"{it.get('price')} coins each"
+                self.add_get(item, f"Buy it from the {npc} in town ({who}): {price}.",
                              f"sold by the {npc}")
 
     def read_loot(self):

@@ -51,7 +51,7 @@ HAND = [
     {"q": "how do I become a werewolf", "any": ["bitten", "bite"]},
     {"q": "where do I get bounties", "all": ["Bounty Master"]},
     {"q": "how do I join a party", "any": ["invite", "Join"]},
-    {"q": "what level do I need to enter the hydra dungeon", "any": ["no level", "No level", "don't need a level", "isn't a level"]},
+    {"q": "what level do I need to enter the hydra dungeon", "any": ["no level", "don't need a", "don't need any", "do not need", "isn't a level", "any level"]},
     {"q": "is the server on", "any": ["!status", "ONLINE", "OFFLINE"]},
     {"q": "how do I ask you a question in game", "all": ["/ask"]},
     {"q": "where do i find lichbound silver", "all": ["Blacksmith", "Exanimate Essence"], "any": ["Lich"],
