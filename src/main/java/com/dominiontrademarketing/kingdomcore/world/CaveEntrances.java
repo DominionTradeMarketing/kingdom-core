@@ -388,6 +388,22 @@ public final class CaveEntrances {
                 if (level.getBlockState(m).canBeReplaced()) set(level, m, fence);
             }
         }
+        // walking up to the mouth never needs a jump: ground in front lower than one block per row gets an earth ramp
+        // (a 2026-12-18 play test stood 2 blocks below the path, at the foot of a ledge, on a slope)
+        for (int i = -2; i >= -4; i--) {
+            int want = gy - (-1 - i);
+            for (int w = -1; w <= 1; w++) {
+                at(m, sx, sz, d, side, i, w, 0);
+                if (!canTouch.test(m)) continue;
+                int surf = surface(level, hm, m, canTouch);
+                if (surf == Integer.MIN_VALUE || surf >= want || surf < want - 4) continue;
+                for (int y = surf + 1; y <= want; y++) {
+                    at(m, sx, sz, d, side, i, w, y);
+                    if (!level.getBlockState(m).canBeReplaced() || !level.getFluidState(m).isEmpty()) break;
+                    set(level, m, y == want ? Blocks.DIRT_PATH.defaultBlockState() : Blocks.DIRT.defaultBlockState());
+                }
+            }
+        }
         // two lamp posts either side of the way in
         for (int w : new int[] {-2, 2}) {
             at(m, sx, sz, d, side, -2, w, 0);
