@@ -1440,6 +1440,15 @@ public final class PlaytestClient {
                 if (Minecraft.getInstance().level.canSeeSky(p.blockPosition().above())) problem("still under the open sky after walking in");
             });
             shot(x, "cave-inside");
+            // nothing in the way of the walk back: no screen left open, no mob on the steps (a run on 2026-12-18 got
+            // stuck at the bottom step), and stand in the middle of the bottom step facing up
+            run(x, () -> Minecraft.getInstance().setScreen(null));
+            cmd(x, "kill @e[type=!minecraft:player,type=!minecraft:item_frame,distance=..32]");
+            int sx = e[0] + 2 * e[3], sz = e[2] + 2 * e[4], gy = e[1] - 1;
+            int bi = e[8] > 0 ? e[5] + 1 - e[8] : e[5], bw = e[8] > 0 ? 4 : 0;
+            double bx = sx + e[3] * bi + e[6] * bw + 0.5, bz = sz + e[4] * bi + e[7] * bw + 0.5;
+            int up = e[8] > 0 ? 1 : -1; // the second flight goes up the way the first went down
+            tp(x, bx, gy - depth + 1.6, bz, bx + e[3] * up * 5, gy - depth + 4, bz + e[4] * up * 5);
             // and back out the same way, still W only (stairs, no jumping)
             if (e[8] > 0) {
                 walk(x, e[3], e[4], (e[8] + 6) * 5 + 20);
@@ -1448,7 +1457,20 @@ public final class PlaytestClient {
             walk(x, -e[3], -e[4], (e[5] + 6) * 5 + 20);
             run(x, () -> {
                 var p = Minecraft.getInstance().player;
-                if (p.getBlockY() < e[1] - 1) problem("walking back out stopped " + (e[1] - p.getBlockY()) + " blocks down at " + p.blockPosition().toShortString());
+                if (p.getBlockY() < e[1] - 1) {
+                    // say what's in the way, so a failure can be fixed without the screenshots
+                    var lv = Minecraft.getInstance().level;
+                    StringBuilder around = new StringBuilder();
+                    for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                        net.minecraft.core.BlockPos f = p.blockPosition().relative(d);
+                        around.append(' ').append(d.getName()).append('=')
+                                .append(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(lv.getBlockState(f).getBlock()).getPath()).append('/')
+                                .append(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(lv.getBlockState(f.above()).getBlock()).getPath());
+                    }
+                    problem("walking back out stopped " + (e[1] - p.getBlockY()) + " blocks down at " + p.blockPosition().toShortString()
+                            + " (feet " + net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(lv.getBlockState(p.blockPosition().below()).getBlock()).getPath()
+                            + "; around" + around + "; screen " + Minecraft.getInstance().screen + ")");
+                }
             });
             shot(x, "cave-back-out");
         });
