@@ -36,6 +36,8 @@ import net.neoforged.neoforge.event.tick.EntityTickEvent;
  * <li>No vanilla XP orbs anywhere: enchanting is gone and the player Level has its own XP, so the green number did
  * nothing. Experience a player already has still goes into their grave and back (Graves gives it directly).</li>
  * <li>Chickens don't lay eggs on the ground (kingdom farms still produce eggs into the clan stores).</li>
+ * <li>Twilight Forest critter blocks (fireflies, cicadas, moonworms; fireflies light the dungeon arena walls) drop
+ * nothing when broken: data/twilightforest/loot_table/blocks/{firefly,cicada,moonworm}.json.</li>
  * </ul>
  * Items already in bags keep working and still sell to the Market Trader. See docs/lean-loot.md.
  */
@@ -130,6 +132,19 @@ public final class LeanLoot {
             }
         }
         if (tables < 50) bad.add("only " + tables + " kingdom_core loot tables checked");
+
+        // Twilight Forest critter blocks (arena wall lights) drop nothing
+        if (net.neoforged.fml.ModList.get().isLoaded("twilightforest")) {
+            for (String critter : List.of("firefly", "cicada", "moonworm")) {
+                LootTable table = registry.getLootTable(ResourceKey.create(Registries.LOOT_TABLE,
+                        ResourceLocation.fromNamespaceAndPath("twilightforest", "blocks/" + critter)));
+                try {
+                    if (!table.getRandomItems(params(level, hero, false)).isEmpty()) bad.add("twilightforest " + critter + " still drops itself");
+                } catch (RuntimeException e) {
+                    bad.add("twilightforest " + critter + " loot not overridden (" + e.getMessage() + ")");
+                }
+            }
+        }
 
         // enemies that lost their trophy pay its worth as coins
         var economy = Definitions.economy();
