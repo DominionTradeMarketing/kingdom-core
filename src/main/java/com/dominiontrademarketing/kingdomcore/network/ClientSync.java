@@ -510,6 +510,9 @@ public final class ClientSync {
             o.add("questNext", n);
         }
         o.add("goal", goal(player, r, data));
+        JsonArray prey = new JsonArray();
+        for (int id : com.dominiontrademarketing.kingdomcore.quest.QuestHunt.marked(player)) prey.add(id);
+        o.add("prey", prey);
         o.add("contracts", com.dominiontrademarketing.kingdomcore.qol.Contracts.json(player));
         o.add("party", PartyManager.hud(player));
         com.dominiontrademarketing.kingdomcore.data.Clan clan = data.clanOf(player.getUUID());

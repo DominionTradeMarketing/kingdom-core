@@ -31,8 +31,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Difficulty;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -45,8 +43,8 @@ import net.minecraft.world.phys.AABB;
  * Quest hunts without the wandering (play test 2026-12-17: "killed 5 spiders, got 1 eye, then it was day, no
  * direction"). For every unfinished kill objective, and every hand-in objective with a {@code from} creature:
  * <ul>
- * <li><b>Tracker:</b> the nearest one within {@link #SEARCH} blocks is what the HUD arrow points at, and it glows
- * when close. Too near town for that creature's tier, the arrow points straight out to its lands instead.</li>
+ * <li><b>Tracker:</b> the nearest one within {@link #SEARCH} blocks is what the HUD arrow points at, and prey
+ * within {@link #GLOW_RANGE} blocks gets a yellow marker over its head (this player's screen only). Too near town for that creature's tier, the arrow points straight out to its lands instead.</li>
  * <li><b>Hunt helper:</b> out in the wilds, when fewer than {@link #WANT_NEAR} are around, a small pack is placed
  * 22 to 40 blocks away (same ring, light and cave rules as natural spawns, any biome), at most every 20 seconds.</li>
  * </ul>
@@ -55,8 +53,12 @@ import net.minecraft.world.phys.AABB;
 public final class QuestHunt {
     /** How far the HUD tracker looks for prey. */
     public static final int SEARCH = 96;
-    /** Prey this close glows (through walls) so it's easy to spot. */
+    /**
+     * Prey this close gets a yellow marker over its head on the hunter's screen only (play test 2026-12-17: the old
+     * glow effect showed for everyone, so a mate's quest prey lit up for the person).
+     */
     public static final int GLOW_RANGE = 40;
+    public static final int MAX_MARKED = 16;
     /** The helper adds a pack when fewer than this many of the prey are within {@link #NEAR} blocks. */
     public static final int WANT_NEAR = 2;
     public static final int NEAR = 48;
@@ -70,6 +72,12 @@ public final class QuestHunt {
     /** Where the nearest prey was at the last scan, per player and creature (refreshed every second). */
     private static final Map<UUID, Map<EntityType<?>, BlockPos>> NEAREST = new HashMap<>();
     private static final Map<UUID, Long> LAST_HELP = new HashMap<>();
+    /** Entity ids of this player's quest prey nearby, for the yellow markers (sent in the HUD sync). */
+    private static final Map<UUID, List<Integer>> MARKED = new HashMap<>();
+
+    public static List<Integer> marked(ServerPlayer player) {
+        return MARKED.getOrDefault(player.getUUID(), List.of());
+    }
 
     private QuestHunt() {}
 
@@ -154,27 +162,36 @@ public final class QuestHunt {
     public static void forget(UUID player) {
         NEAREST.remove(player);
         LAST_HELP.remove(player);
+        MARKED.remove(player);
     }
 
     /** Remembers the nearest prey for the HUD and makes close prey glow. */
     public static void scan(ServerPlayer player) {
         if (player.isSpectator() || !player.isAlive()) {
             NEAREST.remove(player.getUUID());
+            MARKED.remove(player.getUUID());
             return;
         }
         Set<EntityType<?>> targets = targets(player);
         if (targets.isEmpty()) {
             NEAREST.remove(player.getUUID());
+            MARKED.remove(player.getUUID());
             return;
         }
         Map<EntityType<?>, BlockPos> seen = new HashMap<>();
+        List<Integer> marked = new ArrayList<>();
         for (EntityType<?> type : targets) {
             LivingEntity prey = nearest(player, type, SEARCH);
             if (prey == null) continue;
             seen.put(type, prey.blockPosition());
-            if (prey.distanceTo(player) <= GLOW_RANGE) prey.addEffect(new MobEffectInstance(MobEffects.GLOWING, 40, 0, false, false));
+            // Prey close by gets a yellow marker over its head, on this player's screen only (client/QuestMarkers).
+            AABB box = player.getBoundingBox().inflate(GLOW_RANGE);
+            for (LivingEntity e : player.serverLevel().getEntitiesOfClass(LivingEntity.class, box, e -> e.isAlive() && e.getType() == type)) {
+                if (marked.size() < MAX_MARKED) marked.add(e.getId());
+            }
         }
         NEAREST.put(player.getUUID(), seen);
+        MARKED.put(player.getUUID(), List.copyOf(marked));
     }
 
     /** Brings a small pack of the player's prey near, out in the wilds, when there's little around. */
@@ -218,7 +235,6 @@ public final class QuestHunt {
             List<Mob> placed = WildsSpawner.spawnFor(level, type, spot, size, random);
             if (placed.isEmpty()) continue;
             LAST_HELP.put(player.getUUID(), now);
-            for (Mob m : placed) m.addEffect(new MobEffectInstance(MobEffects.GLOWING, 200, 0, false, false));
             String name = type.getDescription().getString();
             player.displayClientMessage(Component.literal((placed.size() > 1 ? "Prey spotted: " + placed.size() + " " : "Prey spotted: ")
                     + name + " nearby. Follow the arrow!").withStyle(ChatFormatting.GOLD), true);

@@ -486,7 +486,7 @@ public final class GameplaySelfTest {
             AABB around = new AABB(center).inflate(10);
             level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, around).forEach(Entity::discard);
             int need = venomQuest.objectives().get(0).count();
-            // Quest tracker (quest/QuestHunt): a spider nearby is what the HUD points at, and it glows.
+            // Quest tracker (quest/QuestHunt): a spider nearby is what the HUD points at, and it gets a marker.
             if (!"minecraft:spider".equals(venomQuest.objectives().get(0).hunt())) bad.add("venom_tracks doesn't name spiders as the eye source (\"from\")");
             net.minecraft.world.entity.monster.Spider prey = EntityType.SPIDER.create(level);
             if (prey != null) {
@@ -497,7 +497,10 @@ public final class GameplaySelfTest {
                 BlockPos seen = com.dominiontrademarketing.kingdomcore.quest.QuestHunt.lastSeen(hero, EntityType.SPIDER);
                 if (seen == null) bad.add("quest tracker didn't find a spider 6 blocks away");
                 else if (seen.distSqr(prey.blockPosition()) > 4) bad.add("quest tracker points at " + seen + ", spider is at " + prey.blockPosition());
-                if (!prey.hasEffect(net.minecraft.world.effect.MobEffects.GLOWING)) bad.add("nearby quest prey doesn't glow");
+                if (!com.dominiontrademarketing.kingdomcore.quest.QuestHunt.marked(hero).contains(prey.getId())) bad.add("nearby quest prey has no marker");
+                // the marker is for the hunter only: no glow effect that every player would see
+                if (prey.hasEffect(net.minecraft.world.effect.MobEffects.GLOWING)) bad.add("quest prey glows for everyone");
+                if (!com.dominiontrademarketing.kingdomcore.network.ClientSync.json(hero).contains("\"prey\":[")) bad.add("HUD sync has no prey list");
                 var step = com.dominiontrademarketing.kingdomcore.network.ClientSync.huntStep(hero, venomQuest.objectives().get(0), "x");
                 if (!step.has("x")) bad.add("hunt step with a spider nearby has no arrow");
                 prey.discard();

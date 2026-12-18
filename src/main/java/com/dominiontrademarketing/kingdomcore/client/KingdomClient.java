@@ -71,6 +71,7 @@ public final class KingdomClient {
         MatesClient.init(modBus);
         TargetPlate.init();
         KingdomPreview.init(modBus);
+        QuestMarkers.init();
         LootBeams.init();
         CombatFxClient.init();
         OreSenseClient.init();
