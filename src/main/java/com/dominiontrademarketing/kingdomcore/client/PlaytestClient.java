@@ -2681,6 +2681,14 @@ public final class PlaytestClient {
             tp(x, rx + 0.5, ry + 1, rz + 4.5, rx + 0.5, ry + 1.5, rz - 6);
             waitTicks(x, 40);
             lightShot(x, "cave-room-unlit", LIGHT_MIN_CAVE);
+            // a torch in the hand must light the room too (LambDynamicLights without shaders, the shader's own held light with)
+            cmd(x, "item replace entity @s weapon.offhand with minecraft:torch");
+            waitTicks(x, 40);
+            lightShot(x, "cave-room-held-torch", LIGHT_MIN_CAVE);
+            check(x, () -> LIGHT_SEEN.getOrDefault("cave-room-held-torch", 0.0) >= LIGHT_SEEN.getOrDefault("cave-room-unlit", 0.0) + 8 ? null
+                    : "a held torch doesn't light the room (brightness " + LIGHT_SEEN.get("cave-room-held-torch") + " with it, "
+                            + LIGHT_SEEN.get("cave-room-unlit") + " without)");
+            cmd(x, "item replace entity @s weapon.offhand with minecraft:air");
             cmd(x, "setblock " + (rx + 4) + " " + (ry + 1) + " " + rz + " minecraft:torch");
             waitTicks(x, 40);
             lightShot(x, "cave-room-one-torch", LIGHT_MIN_CAVE);
@@ -2695,6 +2703,8 @@ public final class PlaytestClient {
      * shaders, without shaders.
      */
     private static final double[] LIGHT_MIN_DAY = {0, 0}, LIGHT_MIN_NIGHT = {0, 0}, LIGHT_MIN_CAVE = {0, 0};
+    /** Brightness measured per place in this run. */
+    private static final Map<String, Double> LIGHT_SEEN = new java.util.HashMap<>();
 
     /** True when Iris is drawing the world with a shader pack. */
     private static boolean shadersOn() {
@@ -2721,6 +2731,7 @@ public final class PlaytestClient {
         run(s, () -> {
             double[] now = measureLight("light-" + name);
             double floor = min[shadersOn() ? 0 : 1];
+            LIGHT_SEEN.put(name, now[0]);
             note(String.format(Locale.ROOT, "%s: brightness %.0f of 255, %.0f%% of the ground nearly black (at Minecraft's 50%% brightness: %.0f)",
                     name, now[0], now[1] * 100, old[0]));
             if (now[0] < floor) problem(String.format(Locale.ROOT, "%s is too dark to see: brightness %.0f, at least %.0f needed", name, now[0], floor));

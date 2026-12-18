@@ -82,7 +82,8 @@ Every player needs the NeoForge 21.1.268 client with kingdom_core, curios (acces
 regions-unexplored, lithostitched (Regions Unexplored adds new blocks), geckolib (animated enemies) and
 better-combat with playeranimator and cloth-config (animated swings and combos).
 Tectonic is server only. The friends' pack also adds client-only AmbientSounds with its library CreativeCore
-(birds, crickets, wind and water sounds; approved 2026-12-18); the server doesn't need them.
+(birds, crickets, wind and water sounds; approved 2026-12-18); the server doesn't need them. It also adds client-only
+LambDynamicLights (a held torch lights the ground around you; approved 2026-12-18, see `docs/lighting.md`).
 
 ## 6. Keep the laptop awake
 

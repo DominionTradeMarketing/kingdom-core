@@ -632,7 +632,7 @@ jobs:
           python3 - <<'PY'
           import json, os, urllib.request
           pack = json.load(open("tools/clientpack/pack.json"))
-          want = ["sodium", "xaeros-minimap", "xaeros-world-map"]
+          want = ["sodium", "xaeros-minimap", "xaeros-world-map", "lambdynamiclights"]
           shaders = os.environ.get("SHADERS") == "true"
           if shaders:
               want += ["iris", "complementary-reimagined"]
