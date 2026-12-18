@@ -93,7 +93,7 @@ public final class VanillaCuts {
         if (!(event.getContainer() instanceof net.minecraft.world.inventory.EnchantmentMenu)) return;
         if (event.getEntity() instanceof ServerPlayer p && !p.isCreative()) {
             p.closeContainer();
-            p.displayClientMessage(Component.literal("Vanilla enchanting is off. Gear magic comes from runes at a kingdom Enchanter's Altar.")
+            p.displayClientMessage(Component.literal("Vanilla enchanting is off. For runes, right-click your kingdom's Enchanter's Altar without sneaking.")
                     .withStyle(ChatFormatting.GRAY), true);
         }
     }
