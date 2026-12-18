@@ -2113,7 +2113,6 @@ public final class PlaytestClient {
         waitFor(s, "back on the mount", () -> Minecraft.getInstance().player.isPassenger(), 60);
         cmd(s, "kingdom mount whistle");
         waitFor(s, "the mount to go home", () -> !Minecraft.getInstance().player.isPassenger(), 60);
-        farWhistle(s);
         // default setting: step off and the mount goes home by itself 3 seconds later
         cmd(s, "kingdom mount stay off");
         waitTicks(s, 5);
@@ -2133,50 +2132,6 @@ public final class PlaytestClient {
         }, 140);
         waterCrossing(s);
     }
-
-    /**
-     * Whistling right after a long teleport (fast travel, /home, a boss gate): the mount must come AND stay. It used to answer
-     * and then vanish a few seconds later, because the server lost track of it while the new area was still loading.
-     */
-    private static void farWhistle(List<Step> s) {
-        run(s, () -> {
-            Minecraft mc = Minecraft.getInstance();
-            farHome = new double[] {mc.player.getX(), mc.player.getY(), mc.player.getZ()};
-        });
-        int[] w = wild();
-        int cx = w[0] + 60; // beside the enemy lookbook yard, not over it (a roof would darken its pictures)
-        int y = w[1] + 40, x1 = cx - 6, x2 = cx + 6, z1 = w[2] - 30, z2 = w[2] + 4;
-        cmd(s, "forceload add " + x1 + " " + z1 + " " + x2 + " " + z2);
-        waitTicks(s, 60);
-        fillYard(s, x1, x2, y - 1, z1, z2, 1);
-        tp(s, cx + 0.5, y, w[2] + 0.5, cx + 0.5, y + 1, w[2] - 20);
-        cmd(s, "forceload remove " + x1 + " " + z1 + " " + x2 + " " + z2);
-        cmd(s, "kingdom mount whistle");
-        // (the new area is still loading on both sides, so the client can take a few seconds to see itself in the saddle)
-        waitFor(s, "riding after a long teleport", () -> Minecraft.getInstance().player.isPassenger(), 400);
-        run(s, () -> {
-            mountStart = new double[] {Minecraft.getInstance().player.getZ(), 0};
-            Minecraft.getInstance().options.keyUp.setDown(true);
-        });
-        waitTicks(s, 20);
-        run(s, () -> Minecraft.getInstance().options.keyUp.setDown(false));
-        waitTicks(s, 120); // the old bug took the mount away 2 to 4 seconds after the whistle
-        run(s, () -> {
-            Minecraft mc = Minecraft.getInstance();
-            double rode = Math.abs(mc.player.getZ() - mountStart[0]);
-            if (!(mc.player.getVehicle() instanceof com.dominiontrademarketing.kingdomcore.mount.MountEntity)) problem("the mount whistled after a long teleport vanished from under its rider");
-            else if (rode < 3) problem("the mount whistled after a long teleport barely moved (" + rode + " blocks)");
-            else note(String.format(Locale.ROOT, "whistled after a long teleport, rode %.1f blocks and kept the mount", rode));
-        });
-        cmd(s, "kingdom mount whistle"); // send it home
-        waitFor(s, "the mount to go home after the long teleport", () -> !Minecraft.getInstance().player.isPassenger(), 60);
-        // and back to town, where the rest of the mount checks run
-        run(s, () -> Minecraft.getInstance().player.connection.sendCommand(
-                String.format(Locale.ROOT, "tp @s %.1f %.1f %.1f", farHome[0], farHome[1], farHome[2])));
-        waitTicks(s, 40);
-    }
-
-    private static double[] farHome = {0, 0, 0};
 
     /**
      * Water: a glass tank of deep water high above town (nothing of the town is touched). Drop in, whistle while
@@ -2240,7 +2195,52 @@ public final class PlaytestClient {
         run(s, () -> Minecraft.getInstance().player.connection.sendCommand(
                 String.format(Locale.ROOT, "tp @s %.2f %.2f %.2f", waterHome[0], waterHome[1], waterHome[2])));
         waitTicks(s, 20);
+        farWhistle(s);
     }
+
+    /**
+     * Whistling right after a long teleport (fast travel, /home, a boss gate): the mount must come AND stay. It used to answer
+     * and then vanish a few seconds later, because the server lost track of it while the new area was still loading.
+     */
+    private static void farWhistle(List<Step> s) {
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            farHome = new double[] {mc.player.getX(), mc.player.getY(), mc.player.getZ()};
+        });
+        int[] w = wild();
+        int cx = w[0] + 60; // beside the enemy lookbook yard, not over it (a roof would darken its pictures)
+        int y = w[1] + 40, x1 = cx - 6, x2 = cx + 6, z1 = w[2] - 30, z2 = w[2] + 4;
+        cmd(s, "forceload add " + x1 + " " + z1 + " " + x2 + " " + z2);
+        waitTicks(s, 60);
+        fillYard(s, x1, x2, y - 1, z1, z2, 1);
+        tp(s, cx + 0.5, y, w[2] + 0.5, cx + 0.5, y + 1, w[2] - 20);
+        cmd(s, "forceload remove " + x1 + " " + z1 + " " + x2 + " " + z2);
+        cmd(s, "kingdom mount whistle");
+        // (the new area is still loading on both sides, so the client can take a few seconds to see itself in the saddle)
+        waitFor(s, "riding after a long teleport", () -> Minecraft.getInstance().player.isPassenger(), 400);
+        run(s, () -> {
+            mountStart = new double[] {Minecraft.getInstance().player.getZ(), 0};
+            Minecraft.getInstance().options.keyUp.setDown(true);
+        });
+        waitTicks(s, 20);
+        run(s, () -> Minecraft.getInstance().options.keyUp.setDown(false));
+        waitTicks(s, 120); // the old bug took the mount away 2 to 4 seconds after the whistle
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            double rode = Math.abs(mc.player.getZ() - mountStart[0]);
+            if (!(mc.player.getVehicle() instanceof com.dominiontrademarketing.kingdomcore.mount.MountEntity)) problem("the mount whistled after a long teleport vanished from under its rider");
+            else if (rode < 3) problem("the mount whistled after a long teleport barely moved (" + rode + " blocks)");
+            else note(String.format(Locale.ROOT, "whistled after a long teleport, rode %.1f blocks and kept the mount", rode));
+        });
+        cmd(s, "kingdom mount whistle"); // send it home
+        waitFor(s, "the mount to go home after the long teleport", () -> !Minecraft.getInstance().player.isPassenger(), 60);
+        // and back to town, where the rest of the mount checks run
+        run(s, () -> Minecraft.getInstance().player.connection.sendCommand(
+                String.format(Locale.ROOT, "tp @s %.1f %.1f %.1f", farHome[0], farHome[1], farHome[2])));
+        waitTicks(s, 40);
+    }
+
+    private static double[] farHome = {0, 0, 0};
 
     private static void section(List<Step> s, String name) {
         if (s == STEPS && index == 0 && !finished) SECTION_STARTS.add(Map.entry(name, s.size()));
