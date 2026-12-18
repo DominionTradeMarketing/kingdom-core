@@ -1063,6 +1063,43 @@ MAKERS = {"dune_strider": make_dune_strider, "cinder_drake": make_cinder_drake,
           "trail_horse": lambda: make_horses("trail_horse"), "swift_courser": lambda: make_horses("swift_courser"),
           "war_charger": lambda: make_horses("war_charger")}
 
+
+def fit_loops(name):
+    """Every looping channel must end where it starts, at the animation's own length. A channel sampled over a longer
+    period (Cinderwing's tail sways over two wing beats) snapped back each time the loop restarted, so it is squeezed
+    into one loop here (it just sways a little faster)."""
+    import json, os
+    p = os.path.join(os.path.dirname(__file__), "..", "..", "src", "main", "resources", "assets", "kingdom_core",
+                     "animations", "entity", name + ".animation.json")
+    d = json.load(open(p))
+    changed = 0
+    for anim in d["animations"].values():
+        if not anim.get("loop"):
+            continue
+        length = anim["animation_length"]
+        for chans in anim.get("bones", {}).values():
+            for c, k in list(chans.items()):
+                if not isinstance(k, dict) or len(k) < 2:
+                    continue
+                last = max(float(t) for t in k)
+                if last > length + 0.02:
+                    chans[c] = {f"{float(t) * length / last:.4f}": v for t, v in sorted(k.items(), key=lambda e: float(e[0]))}
+                    changed += 1
+    if changed:
+        json.dump(d, open(p, "w"), indent=1)
+    return changed
+
+
+def _fitted(key, make):
+    def run():
+        out = make()
+        fit_loops("mount_" + key)
+        return out
+    return run
+
+
+MAKERS = {k: _fitted(k, m) for k, m in MAKERS.items()}
+
 if __name__ == "__main__":
     for n in sys.argv[1:] or MAKERS:
         MAKERS[n]()
