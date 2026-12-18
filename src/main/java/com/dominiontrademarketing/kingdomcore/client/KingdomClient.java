@@ -121,6 +121,7 @@ public final class KingdomClient {
         event.registerEntityRenderer(ModEntities.RAID_CAPTAIN.get(), CaptainRenderer::new);
         event.registerEntityRenderer(ModEntities.ROOST_BEAST.get(), BeastRenderer::new);
         event.registerEntityRenderer(ModEntities.RAID_TROOPER.get(), SkinnedHumanoidRenderer::new);
+        event.registerEntityRenderer(ModEntities.TRAINING_DUMMY.get(), SkinnedHumanoidRenderer::new);
         EnemyRenderers.register(event);
     }
 

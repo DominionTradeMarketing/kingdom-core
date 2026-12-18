@@ -7,6 +7,7 @@
   "key.kingdom_core.companion": "Call / dismiss companion",
   "entity.kingdom_core.companion": "Companion",
   "entity.kingdom_core.npc": "Townsfolk",
+  "entity.kingdom_core.training_dummy": "Training Dummy",
   "key.kingdom_core.skills": "Open skills",
   "key.kingdom_core.menu": "Open the Kingdom menu (all screens)",
   "key.kingdom_core.guide": "Open the guide",

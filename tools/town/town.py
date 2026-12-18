@@ -2474,6 +2474,10 @@ def signposts():
             d = math.hypot(tx - x, tz - z)
             if d > 12:
                 dests.append((d, label, tx, tz))
+        for label, (tx, tz) in SIGN_PLACES.items():
+            d = math.hypot(tx - x, tz - z)
+            if d > 12:
+                dests.append((d, label, tx, tz))
         dests.sort()
         for fi, face in enumerate(FACES):
             fx, fz = DXZ[face]
@@ -2828,6 +2832,57 @@ def meadow(x0, z0, x1, z1):
     return True
 
 
+
+EXTRA_LABELS = []   # names over places with no NPC (Training Yard)
+SIGN_PLACES = {}    # extra signpost destinations: name -> (x, z)
+
+
+def training_yard(x0, z0, x1, z1):
+    """Training Yard (person 2026-12-18, town life plan item 3): a fenced, packed-earth yard with a row of straw
+    training dummies (kingdom_core:training_dummy: take any hit, show your DPS, never die), an archery lane with
+    target blocks, weapon barrels and benches for onlookers. Like the striking dummies in WoW's capitals and FFXIV."""
+    if not _plot_ok(x0, z0, x1, z1):
+        return False
+    for x in range(x0, x1 + 1):
+        for z in range(z0, z1 + 1):
+            put(x, GROUND, z, mix(("coarse_dirt", 4), ("dirt_path", 3), ("gravel", 1), ("packed_mud", 1)))
+    _fence_ring(x0, z0, x1, z1, "north", wood="spruce")
+    gx, gz = front_door_pos(x0, z0, x1, z1, "west")
+    put(gx, GROUND + 1, gz, "spruce_fence_gate[facing=west,open=false]")
+    # lantern posts on the corners
+    for cx, cz in ((x0, z0), (x1, z0), (x0, z1), (x1, z1)):
+        put(cx, GROUND + 2, cz, "spruce_fence")
+        put(cx, GROUND + 3, cz, "lantern")
+    # dummies in a row across the west half, each on a hay-bale footing with a red banner behind it
+    dz = (z0 + z1) // 2
+    dummies = 0
+    for x in range(x0 + 4, x0 + (x1 - x0) // 2 + 1, 4):
+        MOBS.append({"type": "kingdom_core:training_dummy", "pos": [x, GROUND + 1, dz]})
+        put(x, GROUND, dz, "hay_block")
+        put(x, GROUND + 1, dz + 2, "red_banner[rotation=8]")
+        dummies += 1
+    # archery lane in the east half: targets on hay against the east fence, a stone shooting line 14 back
+    tz0 = dz - 4
+    for i, tz in enumerate(range(tz0, tz0 + 9, 4)):
+        put(x1 - 2, GROUND + 1, tz, "hay_block")
+        put(x1 - 2, GROUND + 2, tz, "target")
+    for z in range(tz0 - 1, tz0 + 10):
+        put(x1 - 16, GROUND, z, "polished_andesite")
+    # weapon barrels and a grindstone by the gate, benches along the south fence
+    for i, b in enumerate(("barrel[facing=up]", "barrel[facing=up]", "grindstone[face=floor,facing=north]")):
+        put(x0 + 2 + i, GROUND + 1, z0 + 2, b)
+    for x in range(x0 + 3, x1 - 2, 4):
+        put(x, GROUND + 1, z1 - 1, "spruce_stairs[facing=north]")
+        put(x + 1, GROUND + 1, z1 - 1, "spruce_stairs[facing=north]")
+    mark(x0, z0, x1, z1, 1)
+    cx = (x0 + x1) // 2
+    EXTRA_LABELS.append({"name": "Training Yard", "ground": [cx, GROUND + 1, z0 - 1], "pos": [cx, GROUND + 5, z0 - 1]})
+    SIGN_PLACES["Training Yard"] = (cx, (z0 + z1) // 2)
+    VIEWS["training-yard"] = [x0 - 4, GROUND + 6, z0 - 4, x0 + (x1 - x0) // 3, GROUND + 1, dz]
+    print("training yard: dummies", dummies, "at", x0, z0, x1, z1)
+    return True
+
+
 def place_near(fn, x0, z0, w, d, reach=16):
     """Runs fn(x0, z0, x1, z1) at the first spot near (x0, z0) where the plot is free (closest first)."""
     for r in range(0, reach + 1, 2):
@@ -2844,6 +2899,7 @@ def town_life():
     place_near(herb_garden, 72, 176, 29, 27)
     place_near(tavern_garden, 20, 204, 23, 21)
     place_near(meadow, 12, 66, 31, 31)
+    place_near(training_yard, 236, 170, 38, 28, reach=24)
     wells([(200, 236), (96, 236), (220, 170), (104, 136)])
     print("house yards:", YARDS)
 
@@ -2876,6 +2932,7 @@ def build():
     decorate()
     entrances()
     storybook_theme()
+    fix_paths()
     fix_support()
     fix_floating()
     connect_shapes()
@@ -3348,7 +3405,7 @@ def labels():
         else:
             entry["pos"] = [x, y + 4, z]
         out.append(entry)
-    return out
+    return out + EXTRA_LABELS
 
 
 def export(out_dir):
@@ -3669,6 +3726,25 @@ def check_doorways():
         print("check_doorways: in the way of a door:", b)
     print(f"check_doorways: doors={len(np.argwhere(np.isin(W, ids)))} blocked={len(bad)}")
     return not bad
+
+
+# blocks the game counts as solid on top of a dirt path, which turns the path to dirt (boot check: "dirt_path
+# can't survive" under the Training Yard banners)
+# (also stairs, fences, slabs and most other blocks); only these keep the path
+PATH_KEEPERS = ("fence_gate", "carpet", "short_grass", "tall_grass", "fern", "flower", "tulip", "poppy", "dandelion",
+                "daisy", "allium", "orchid", "cornflower", "bluet", "lily_of_the_valley", "rail", "button", "tripwire")
+
+
+def fix_paths():
+    """A dirt path with a banner, sign or the like standing on it is laid as coarse dirt instead."""
+    paths = [i for i, st in enumerate(PALETTE) if _base(st) == "dirt_path"]
+    n = 0
+    for x, y, z in np.argwhere(np.isin(W, paths)):
+        above = _base(get(int(x), int(y) + 1, int(z)))
+        if above not in ("air", "light") and not any(k in above for k in PATH_KEEPERS):
+            put(int(x), int(y), int(z), "coarse_dirt")
+            n += 1
+    print(f"fix_paths: {n} paths under something solid laid as coarse dirt")
 
 
 CLIMB = ("ladder", "stairs", "scaffolding", "vine")

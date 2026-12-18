@@ -131,6 +131,8 @@ public final class GameplaySelfTest {
         out.add(part("pistons and monsters can't grief protected land", () -> landGuards(level, center)));
         out.add(part("cave spiders find cave mouths", () -> caveMouths(level)));
         out.add(part("town building names", () -> townLabels(level)));
+        out.add(part("training dummy: counts player hits, never dies, ignores monsters and falls, heals after a burst",
+                () -> com.dominiontrademarketing.kingdomcore.town.TrainingDummy.selfTest(level, hero, center)));
         out.add(part("townsfolk chatter: a villager speaks, bubble over its head, line filled in, bubble goes away",
                 () -> com.dominiontrademarketing.kingdomcore.town.TownChatter.selfTest(level, hero, center)));
         out.add(part("every item, mob and effect has a name, model and icon", GameplaySelfTest::assets));
