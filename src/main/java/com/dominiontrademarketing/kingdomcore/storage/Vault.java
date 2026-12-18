@@ -36,13 +36,13 @@ import net.minecraft.world.item.component.ItemContainerContents;
  * gear and anything else, opened from the menu anywhere out of combat (card 2026-12-18 09:25 UTC), with search,
  * filters and sorting, and a compare pane against what you're wearing (client/VaultScreen). Nothing in it is lost on
  * death. Plain materials belong in the pouch; the Vault takes them too, but stacks them.
- * Starts at {@link #START} slots; each expansion adds {@link #STEP} for coins (Draft numbers).
+ * Starts at {@link #START} slots; each expansion adds {@link #STEP} for coins (Draft numbers), up to 180: a full Vault of rolled weapons is about 190 KB, well under the 256 KB screen packet.
  */
 public final class Vault {
     /** Slots to start with, slots each expansion adds, and what each expansion costs (Draft). */
     public static final int START = 45;
     public static final int STEP = 45;
-    public static final long[] EXPAND_COSTS = {300, 900, 2500, 6000};
+    public static final long[] EXPAND_COSTS = {300, 1000, 3000};
 
     private Vault() {}
 
