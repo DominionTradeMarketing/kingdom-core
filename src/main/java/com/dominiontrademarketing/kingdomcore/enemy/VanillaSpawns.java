@@ -44,6 +44,19 @@ public final class VanillaSpawns {
         return BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getNamespace().equals("minecraft");
     }
 
+    /**
+     * Skeleton traps (play test 2026-12-18, "They spawned in town": a thunderstorm dropped a trap horse inside the
+     * walls and it sprang into four skeleton horsemen). The game adds the trap horse and its riders directly, with
+     * no spawn event, so the rule above never saw them. A new trap horse is refused, and one already saved in the
+     * world is defused when it loads (it stays as a plain skeleton horse).
+     */
+    public static void onJoin(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event) {
+        if (!(event.getLevel() instanceof ServerLevel level) || !level.dimension().equals(Level.OVERWORLD)) return;
+        if (!(event.getEntity() instanceof net.minecraft.world.entity.animal.horse.SkeletonHorse horse) || !horse.isTrap()) return;
+        if (event.loadedFromDisk()) horse.setTrap(false);
+        else event.setCanceled(true);
+    }
+
     /** Phantoms don't go through the spawn event: turn off insomnia. */
     public static void onServerStarted(ServerStartedEvent event) {
         event.getServer().getGameRules().getRule(GameRules.RULE_DOINSOMNIA).set(false, event.getServer());

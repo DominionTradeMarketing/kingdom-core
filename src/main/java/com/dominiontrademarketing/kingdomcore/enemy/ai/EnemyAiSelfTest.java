@@ -39,6 +39,13 @@ public final class EnemyAiSelfTest {
             pack(bad, level, hero, center, mobs);
             leap(bad, level, hero, center, mobs);
             notes += " " + ranged(bad, level, hero, center, mobs);
+            var trap = net.minecraft.world.entity.EntityType.SKELETON_HORSE.create(level);
+            trap.setTrap(true);
+            trap.moveTo(center.getX() + 0.5, center.getY(), center.getZ() + 8.5, 0, 0);
+            if (level.addFreshEntity(trap)) {
+                bad.add("a skeleton trap horse could be added to the overworld");
+                trap.discard();
+            }
         } finally {
             mobs.forEach(m -> {
                 AttackTokens.release(m, hero);
