@@ -412,12 +412,69 @@ public final class PlaytestClient {
                     waitTicks(more, 30);
                     check(more, () -> ClientState.coins() < coinsBefore ? null
                             : role.title() + " shop: clicking the first item didn't buy it (chat: " + chatSince() + ")");
+                    sellTabs(more, role);
                     insert(more);
                 }
                 return true;
             });
             close(s);
         }
+    }
+
+    /**
+     * Shops that buy things back (Market Trader): open the Sell tab, sell a stack of cobblestone like a player
+     * (pick its row, press Sell all), then undo it from the Buyback tab. Screenshots of both tabs.
+     */
+    private static void sellTabs(List<Step> s, NpcManager.Role role) {
+        s.add((mc, t) -> {
+            if (!(mc.screen instanceof ShopScreen sc) || sc.modeTabCenter("sell") == null) return true;
+            List<Step> more = new ArrayList<>();
+            String shopId = sc.shopId();
+            cmd(more, "give @s minecraft:cobblestone 64");
+            cmd(more, "give @s minecraft:rotten_flesh 40");
+            waitTicks(more, 10);
+            // reopen so the Sell tab lists what was just given, straight on the Sell tab
+            cmd(more, "kingdom shop open " + shopId + " sell");
+            waitTicks(more, 20);
+            check(more, () -> Minecraft.getInstance().screen instanceof ShopScreen sh && sh.mode().equals("sell") ? null
+                    : role.title() + ": the Sell tab didn't open");
+            layout(more, role.title() + " sell tab");
+            shot(more, "shop-" + role.id() + "-sell");
+            run(more, () -> {
+                coinsBefore = ClientState.coins();
+                chatMark = CHAT.size();
+                ShopScreen sh = (ShopScreen) Minecraft.getInstance().screen;
+                double[] row = sh.sellRowCenter("minecraft:cobblestone");
+                if (row == null) return;
+                sh.mouseClicked(row[0], row[1], 0);
+                double[] all = sh.sellAllButtonCenter();
+                if (all != null) sh.mouseClicked(all[0], all[1], 0);
+            });
+            waitTicks(more, 30);
+            check(more, () -> chatSince().contains("Sold") ? null
+                    : role.title() + ": Sell all on the cobblestone didn't sell it (chat: " + chatSince() + ")");
+            check(more, () -> ClientState.coins() > coinsBefore ? null
+                    : role.title() + ": a stack of cobblestone paid no coin");
+            run(more, () -> {
+                if (!(Minecraft.getInstance().screen instanceof ShopScreen sh)) return;
+                double[] tab = sh.modeTabCenter("buyback");
+                if (tab != null) sh.mouseClicked(tab[0], tab[1], 0);
+            });
+            waitTicks(more, 5);
+            layout(more, role.title() + " buyback tab");
+            shot(more, "shop-" + role.id() + "-buyback");
+            run(more, () -> {
+                chatMark = CHAT.size();
+                if (!(Minecraft.getInstance().screen instanceof ShopScreen sh)) return;
+                double[] b = sh.buyBackButtonCenter();
+                if (b != null) sh.mouseClicked(b[0], b[1], 0);
+            });
+            waitTicks(more, 30);
+            check(more, () -> chatSince().contains("Bought back") ? null
+                    : role.title() + ": Buy back didn't return the cobblestone (chat: " + chatSince() + ")");
+            insert(more);
+            return true;
+        });
     }
 
     private static void classes(List<Step> s) {
