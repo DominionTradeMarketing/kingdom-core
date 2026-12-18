@@ -50,7 +50,9 @@ CASES = {
     "what order do I fight the bosses in": "guide/getting-stronger",
     "how do I start a kingdom": "guide/playing-with-friends",
     "how does the werewolf curse work": "system/curse/",
-    "how do I fly": "kingdom_mounts/",
+    "how do I fly": "overview/mounts",
+    "which mounts can fly": "overview/mounts",
+    "what boss comes after the hydra": "overview/bosses",
     "what does the mage meteor skill do": "kingdom_classes/mage",
 }
 

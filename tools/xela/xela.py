@@ -387,7 +387,10 @@ def main() -> int:
         print(f"- {c.title}")
     if a.ask:
         ans = Xela(idx, Settings.load(Path(a.config) if a.config else None)).answer(a.question)
-        print("\n" + ans.text + "\n\nSources: " + ", ".join(ans.sources) + f"  ({ans.model})")
+        print("\n" + ans.text + "\n")
+        if ans.sources:
+            print("Sources: " + ", ".join(ans.sources))
+        print(f"Model: {ans.model or 'none (fallback)'}")
     return 0
 
 

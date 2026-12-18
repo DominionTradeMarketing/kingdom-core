@@ -302,12 +302,36 @@ def commands_chunk(path: Path | None) -> list[dict]:
                  ["Commands any player can type in chat (from the live server):"] + rows)
 
 
+def overview_chunks(repo: Path) -> list[dict]:
+    """One-line-per-entry lists, for questions about "which ones" (which mounts fly, boss order)."""
+    out = []
+    rows = []
+    for f in sorted((repo / DATA / "kingdom_mounts").glob("*.json")):
+        j = json.loads(f.read_text(encoding="utf-8"))
+        fly = f" FLIES ({j['flight_seconds']} seconds of climbing, then glides)" if j.get("flight_seconds") else ""
+        how = j.get("how") or (f"buy from the Stablemaster for {j['price']} coins" if j.get("price") else j.get("source", ""))
+        rows.append(f"- {j.get('name', f.stem)}:{fly} how to get: {how}")
+    if rows:
+        out.append({"id": "overview/mounts", "title": "All mounts: which fly and how to get each", "kind": "overview",
+                    "text": "Every mount (flying ones say FLIES; the rest walk or run):\n" + "\n".join(rows)})
+    rows = []
+    for f in (repo / DATA / "kingdom_dungeons").glob("*.json"):
+        j = json.loads(f.read_text(encoding="utf-8"))
+        req = j.get("requires") or ""
+        rows.append((j.get("tier", 0), f"- Tier {j.get('tier')}: {j.get('name', f.stem)}"
+                     + (f" (after beating the {req.replace('_', ' ').title()})" if req else " (the first boss)")))
+    if rows:
+        out.append({"id": "overview/bosses", "title": "Boss order: all boss dungeons", "kind": "overview",
+                    "text": "Boss dungeons in the order they open:\n" + "\n".join(r for _, r in sorted(rows))})
+    return out
+
+
 def build(repo: Path, commands: Path | None = None) -> list[dict]:
     lang_path = repo / LANG
     lang = json.loads(lang_path.read_text(encoding="utf-8")) if lang_path.exists() else {}
     names = Names(lang)
     chunks = guide_chunks(repo) + controls_chunk(repo, lang) + npc_chunk(repo) + commands_chunk(commands) \
-        + data_chunks(repo, names) + system_chunks(repo)
+        + overview_chunks(repo) + data_chunks(repo, names) + system_chunks(repo)
     seen = set()
     for c in chunks:
         assert c["id"] not in seen, c["id"]
