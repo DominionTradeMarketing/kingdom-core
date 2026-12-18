@@ -1,21 +1,14 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "category": "equipment",
-  "key": {
-    "M": {
-      "item": "kingdom_core:shale_gel"
-    },
-    "F": {
-      "item": "minecraft:iron_ingot"
-    },
-    "N": {
-      "item": "kingdom_core:naga_steel"
-    }
+  "type": "kingdom_core:gear_upgrade",
+  "template": {
+    "item": "kingdom_core:shale_gel"
   },
-  "pattern": [
-    "MNM",
-    "F F"
-  ],
+  "base": {
+    "item": "kingdom_core:steel_bastion_helmet"
+  },
+  "addition": {
+    "item": "kingdom_core:naga_steel"
+  },
   "result": {
     "id": "kingdom_core:shaleguard_helmet",
     "count": 1

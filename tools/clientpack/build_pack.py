@@ -19,7 +19,7 @@ import urllib.request
 import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-UA = {"User-Agent": "DominionTradeMarketing/kingdom-core clientpack (github.com/DominionTradeMarketing/kingdom-core)"}
+UA = {"User-Agent": "xelaton/kingdom-core clientpack (github.com/xelaton/kingdom-core)"}
 
 
 def get(url):

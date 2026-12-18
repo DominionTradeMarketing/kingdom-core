@@ -105,6 +105,7 @@ public class KingdomCore {
         bus.addListener(Skills::onLogin);
         bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownMobs::onEntityJoin);
         bus.addListener(net.neoforged.bus.api.EventPriority.LOWEST, com.dominiontrademarketing.kingdomcore.town.TrainingDummy::onDamaged);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownChatter::onEntityJoin);
         bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownMobs::onLivingDeath);
         bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownMobs::onFinalizeSpawn);
         bus.addListener(com.dominiontrademarketing.kingdomcore.enemy.VanillaSpawns::onFinalizeSpawn);
@@ -175,6 +176,7 @@ public class KingdomCore {
         bus.addListener(KingdomCore::onServerTick);
         bus.addListener(KingdomCore::onServerStopped);
         DiscordBridge.register(bus);
+        com.dominiontrademarketing.kingdomcore.discord.PlayerCommandList.register(bus);
         com.dominiontrademarketing.kingdomcore.update.ClientVersion.register(bus);
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) com.dominiontrademarketing.kingdomcore.client.ClientVersionClient.init();
         com.dominiontrademarketing.kingdomcore.travel.FastTravel.register(bus);
@@ -205,13 +207,16 @@ public class KingdomCore {
         TownBuilder.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.town.TownMobs.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.town.TownAmbience.tick(event.getServer());
+        com.dominiontrademarketing.kingdomcore.town.TownChatter.tick(event.getServer());
         ModuleBuilder.tick(event.getServer());
         Blueprints.tick(event.getServer());
+        KingdomEvents.tick(event.getServer());
         Production.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.kingdom.ClanNpcs.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.kingdom.Raids.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.kingdom.HeartCrystals.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.kingdom.WarCamps.tick(event.getServer());
+        com.dominiontrademarketing.kingdomcore.kingdom.KingdomGuide.tick(event.getServer());
         Land.tick(event.getServer());
         ClientSync.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.party.MatesSync.tick(event.getServer());

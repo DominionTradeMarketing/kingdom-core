@@ -1,0 +1,29 @@
+{
+  "_comment": "Draft numbers, written by tools/gear/make_tiers.py (edit the curve there). Item stats are read when the game starts; set_bonus.amount also reloads with /reload. damage and speed are what the tooltip shows.",
+  "name": "Frostforged",
+  "class": "archer",
+  "tier": 9,
+  "armor": {
+    "helmet": 3,
+    "chestplate": 6,
+    "leggings": 5,
+    "boots": 2,
+    "toughness": 2.5,
+    "health": 6,
+    "durability": 48,
+    "enchantability": 20,
+    "sound": "leather",
+    "repair": "kingdom_core:frostforged_steel"
+  },
+  "weapon": {
+    "id": "frostforged_bow",
+    "type": "bow",
+    "durability": 2600,
+    "arrow_bonus": 1.15
+  },
+  "set_bonus": {
+    "type": "arrow_slow",
+    "amount": 0.26,
+    "text": "26% chance for arrows to slow the target for 2s"
+  }
+}

@@ -99,6 +99,13 @@ public record ModuleDefinition(String id, String name, String about, Snap snap, 
             }
         }
 
+        /** A fingerprint of this shape's blocks, to notice when an update changed a blueprint. Never 0. */
+        public int stamp() {
+            int h = 31 * palette.hashCode() + java.util.Arrays.hashCode(cells);
+            h = 31 * h + sizeX * 7919 + sizeZ;
+            return h == 0 ? 1 : h;
+        }
+
         public int count() {
             int n = 0;
             for (byte b : cells) if (b >= 0) n++;

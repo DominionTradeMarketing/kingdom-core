@@ -1,27 +1,27 @@
 {
-  "_comment": "Draft numbers. Item stats are read when the game starts; set_bonus.amount also reloads with /reload. damage and speed are what the tooltip shows.",
+  "_comment": "Draft numbers, written by tools/gear/make_tiers.py (edit the curve there). Item stats are read when the game starts; set_bonus.amount also reloads with /reload. damage and speed are what the tooltip shows.",
   "name": "Emberveil",
   "class": "mage",
-  "tier": 3,
+  "tier": 6,
   "armor": {
     "helmet": 3,
     "chestplate": 5,
     "leggings": 4,
     "boots": 2,
-    "toughness": 0,
-    "durability": 35,
-    "enchantability": 22,
+    "toughness": 0.5,
+    "durability": 36,
+    "enchantability": 23,
     "sound": "leather",
-    "repair": "kingdom_core:blood_vial"
+    "repair": "kingdom_core:hydrafire_bronze"
   },
   "weapon": {
     "id": "emberveil_staff",
     "type": "staff",
-    "damage": 4,
+    "damage": 3,
     "speed": 1.6,
     "durability": 1600,
-    "bolt_damage": 6,
-    "skill_bonus": 0.25
+    "bolt_damage": 6.5,
+    "skill_bonus": 0.3
   },
   "set_bonus": {
     "type": "magic_resist",

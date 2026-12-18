@@ -378,6 +378,7 @@ public final class ClientSync {
         o.addProperty("level", r.level);
         o.addProperty("xp", r.xp);
         o.addProperty("xpNeed", Definitions.levels().need(r.level));
+        o.addProperty("gearTier", com.dominiontrademarketing.kingdomcore.gear.GearTiers.allowed(player));
         JsonObject town = townJson(player.server);
         if (town != null) o.add("town", town);
         // named places for Xaero's minimap and world map (client/map)
@@ -592,6 +593,9 @@ public final class ClientSync {
             step.addProperty("quest", onQuest.id());
             return step;
         }
+        // After the Naga: starting the clan kingdom, one step at a time (Heart, theme, Keep, Steward)
+        JsonObject kingdom = com.dominiontrademarketing.kingdomcore.kingdom.KingdomGuide.goal(player);
+        if (kingdom != null) return kingdom;
         for (QuestDefinition quest : Definitions.quests().values()) {
             if (quest.repeatable() || QuestManager.status(player, r, quest) != QuestDefinition.Status.AVAILABLE) continue;
             // The Tavern Keeper is the main quest giver; the Bounty Master's jobs are optional farming (person 2026-12-18).

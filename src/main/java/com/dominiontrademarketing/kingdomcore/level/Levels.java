@@ -303,9 +303,15 @@ public final class Levels {
                 + s.bonusHearts(level) + " hearts)";
     }
 
-    /** A rolled weapon of the player's class (from its starter kit), at least {@code rarity}. */
+    /**
+     * A rolled weapon of the player's class at least {@code rarity}: the class weapon of the highest gear tier the
+     * player may use (gear/GearTiers), so a milestone keeps up with the ladder without skipping it. Without a class
+     * set, the starter kit's weapon.
+     */
     static ItemStack giveWeapon(ServerPlayer p, String rarity) {
-        ItemStack w = new ItemStack(classWeapon(record(p).classId));
+        Item tiered = com.dominiontrademarketing.kingdomcore.gear.GearTiers.classWeapon(record(p).classId,
+                com.dominiontrademarketing.kingdomcore.gear.GearTiers.allowed(p));
+        ItemStack w = new ItemStack(tiered != Items.AIR ? tiered : classWeapon(record(p).classId));
         WeaponRolls.rollIfNew(w, RANDOM, rarity);
         Component name = w.getHoverName();
         if (!p.getInventory().add(w)) p.drop(w, false);
