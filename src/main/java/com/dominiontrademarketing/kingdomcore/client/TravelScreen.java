@@ -194,9 +194,9 @@ public class TravelScreen extends Screen implements LayoutCheck {
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
         g.renderItem(ClientState.icon("minecraft:compass"), left + 10, top + 9);
-        g.drawString(font, "Fast Travel", left + 32, top + 13, 0xFFFFD84A, true);
+        g.drawString(font, "Fast Travel", left + 32, top + 13, 0xFFFFD84A, false);
         String coinText = coins + " coins";
-        g.drawString(font, coinText, left + panelW - 10 - font.width(coinText), top + 13, 0xFFFFE680, true);
+        g.drawString(font, coinText, left + panelW - 10 - font.width(coinText), top + 13, 0xFFFFE680, false);
         g.fill(left + 10, top + 28, left + panelW - 10, top + 29, 0x80E0B040);
 
         JsonObject hovered = renderMap(g, mouseX, mouseY);
@@ -205,13 +205,13 @@ public class TravelScreen extends Screen implements LayoutCheck {
         int by = top + panelH - 18;
         int textW = travelButton.getX() - listX - 6;
         if (!blocked.isEmpty()) {
-            g.drawString(font, Panels.fit(font, blocked, textW), listX, by, HudStyle.BAD, true);
+            g.drawString(font, Panels.fit(font, blocked, textW), listX, by, HudStyle.BAD, false);
         } else if (!points.isEmpty()) {
             JsonObject p = points.get(selected);
             String info = !ClientState.bool(p, "unlocked") ? "Locked"
                     : ClientState.bool(p, "here") ? "You're here"
                     : costText(p);
-            g.drawString(font, Panels.fit(font, info, textW), listX, by, HudStyle.MUTED, true);
+            g.drawString(font, Panels.fit(font, info, textW), listX, by, HudStyle.MUTED, false);
         }
         if (hovered != null) g.renderComponentTooltip(font, tooltip(hovered), mouseX, mouseY);
     }
@@ -242,10 +242,10 @@ public class TravelScreen extends Screen implements LayoutCheck {
             g.fill(gx, y0, gx + 1, y1, 0x2AFFFFFF);
             g.fill(x0, gy, x1, gy + 1, 0x2AFFFFFF);
         }
-        g.drawString(font, "N", x0 + mapSize / 2 - 2, y0 + 3, GOLD, true);
+        g.drawString(font, "N", x0 + mapSize / 2 - 2, y0 + 3, GOLD, false);
         String scale = String.format(Locale.ROOT, "%,d blocks", (int) Math.round(blocksPerPixel * mapSize / 4));
         g.fill(x0 + 4, y1 - 5, x0 + 4 + mapSize / 4, y1 - 4, 0xC0FFFFFF);
-        g.drawString(font, scale, x0 + 4, y1 - 15, 0xFFD0D0D0, true);
+        g.drawString(font, scale, x0 + 4, y1 - 15, 0xFFD0D0D0, false);
 
         g.enableScissor(x0, y0, x1, y1);
         // dotted lines from you to the selected point
@@ -280,14 +280,14 @@ public class TravelScreen extends Screen implements LayoutCheck {
             g.pose().popPose();
         }
         g.disableScissor();
-        if (!overworld) g.drawString(font, Panels.fit(font, "You're not in the overworld", mapSize - 8), x0 + 4, y0 + 14, HudStyle.MUTED, true);
+        if (!overworld) g.drawString(font, Panels.fit(font, "You're not in the overworld", mapSize - 8), x0 + 4, y0 + 14, HudStyle.MUTED, false);
         return hovered;
     }
 
     private void renderList(GuiGraphics g, int mouseX, int mouseY) {
         int y0 = mapY;
         if (points.isEmpty()) {
-            g.drawString(font, "No travel points yet.", listX + 4, y0 + 4, HudStyle.MUTED, true);
+            g.drawString(font, "No travel points yet.", listX + 4, y0 + 4, HudStyle.MUTED, false);
             return;
         }
         for (int i = listScroll; i < points.size() && i < listScroll + visibleRows; i++) {
@@ -297,7 +297,7 @@ public class TravelScreen extends Screen implements LayoutCheck {
             HudStyle.row(g, listX, y, listW, ROW - 2, i == selected, hover);
             boolean unlocked = ClientState.bool(p, "unlocked");
             drawIcon(g, p, listX + 1, y + 1, 18);
-            g.drawString(font, Panels.fit(font, ClientState.str(p, "name"), listW - 24), listX + 22, y + 2, unlocked ? HudStyle.TEXT : HudStyle.DISABLED, true);
+            g.drawString(font, Panels.fit(font, ClientState.str(p, "name"), listW - 24), listX + 22, y + 2, unlocked ? HudStyle.TEXT : HudStyle.DISABLED, false);
             int d = ClientState.integer(p, "distance");
             String sub = !unlocked ? "Locked: walk there once"
                     : ClientState.bool(p, "here") ? "You're here"

@@ -77,7 +77,7 @@ public class BestiaryScreen extends Screen implements LayoutCheck {
         top = inset + (height - inset - panelH) / 2;
         visibleRows = Math.max(1, (panelH - 40) / ROW);
         if (selected >= listScroll + visibleRows) listScroll = selected - visibleRows + 1;
-        visibleLines = Math.max(1, (panelH - 64) / 10);
+        visibleLines = Math.max(1, (panelH - 90) / 10); // stop above the Close button
         buildDetail();
         int tabX = left + panelW - 8;
         int[] widths = {72, 72, 56};
@@ -161,8 +161,7 @@ public class BestiaryScreen extends Screen implements LayoutCheck {
             JsonObject b = bosses.get(i);
             int y = listY + (i - listScroll) * ROW;
             boolean hover = mouseX >= listX && mouseX < listX + LIST_W && mouseY >= y && mouseY < y + ROW - 2;
-            if (i == selected) g.fill(listX, y, listX + LIST_W, y + ROW - 2, 0x60E0B040);
-            else if (hover) g.fill(listX, y, listX + LIST_W, y + ROW - 2, 0x30FFFFFF);
+            HudStyle.row(g, listX, y, LIST_W, ROW - 2, i == selected, hover);
             g.renderItem(ClientState.icon(ClientState.str(b, "icon")), listX + 2, y + 2);
             g.drawString(font, font.plainSubstrByWidth(ClientState.str(b, "name"), LIST_W - 24), listX + 22, y + 2, HudStyle.TEXT, true);
             g.drawString(font, ClientState.str(b, "status"), listX + 22, y + 11, b.has("color") ? HudStyle.readableColor(b.get("color").getAsInt()) : HudStyle.MUTED, false);
