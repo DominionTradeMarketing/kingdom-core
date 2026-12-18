@@ -2188,6 +2188,15 @@ public final class GameplaySelfTest {
                     if (!rung.boss().isEmpty()) r.bossClears.add(rung.boss());
                     steps = com.dominiontrademarketing.kingdomcore.npc.GearPath.next(hero, cls);
                     if (steps.get(0).lock() != null) bad.add(cls.id() + ": tier " + tier + " still locked: " + steps.get(0).lock());
+                    // The mage's tier 3 part (Gloom Gel): the Need line says where Gloom Slimes live, and the hunt
+                    // helper treats them as prey while a piece still needs gel (a mage looked for an hour, 2026-12-18).
+                    if (tier == 3 && cls.id().equals("mage")) {
+                        var gloom = com.dominiontrademarketing.kingdomcore.registry.ModEnemies.GLOOM_SLIME.get();
+                        if (!com.dominiontrademarketing.kingdomcore.npc.GearPath.prey(hero).contains(gloom)) bad.add("mage: Gloom Slimes aren't hunt prey while tier 3 needs Gloom Gel");
+                        if (!com.dominiontrademarketing.kingdomcore.quest.QuestHunt.prey(hero).contains(gloom)) bad.add("mage: the spawner doesn't favour Gloom Slimes for tier 3");
+                        String need = com.dominiontrademarketing.kingdomcore.npc.GearPath.strip(com.dominiontrademarketing.kingdomcore.npc.GearPath.needText(steps.get(0).needs()));
+                        if (!need.contains("Gloom Slime: 600+ blocks from town, in any cave, or anywhere at night")) bad.add("mage: tier 3 doesn't say where Gloom Slimes live: " + need);
+                    }
                     for (var s : steps) {
                         if (s.bought() || s.needs().isEmpty()) { bad.add(cls.id() + ": " + s.name() + " has no recipe"); continue; }
                         if (s.ready()) bad.add(cls.id() + ": " + s.name() + " ready before having the parts");

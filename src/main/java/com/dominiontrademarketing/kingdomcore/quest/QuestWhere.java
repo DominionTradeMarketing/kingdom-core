@@ -115,9 +115,11 @@ public final class QuestWhere {
     }
 
     /** "600+ blocks from town, at night" for a creature with our spawn rules; animals live just outside town. */
-    static String creatureWhere(EntityType<?> type) {
+    public static String creatureWhere(EntityType<?> type) {
         EnemySpawns.SpawnInfo info = EnemySpawns.info(type);
         if (info == null) return "Grassy lands outside town";
+        String note = EnemySpawns.note(type);
+        if (note != null) return EnemyRings.start(info.tier()) + "+ blocks from town, " + note;
         return EnemyRings.start(info.tier()) + "+ blocks from town" + (info.caves() ? ", in caves" : info.night() ? ", at night" : "");
     }
 

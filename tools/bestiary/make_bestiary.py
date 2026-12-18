@@ -63,7 +63,7 @@ enemy('mossback_troll',2,'Forests, in the open.','A grey stone-skinned troll wit
  ['Big, slow and heals fast: keep hitting it so it can\'t heal.','Fire stops its healing.','Look out for mossy mounds that have eyes.'])
 enemy('bloodthrall',2,'Anywhere at night, often near a Vampire Noble.','A grey, hunched servant of the vampires. Weak, but each hit it lands heals the nearest Vampire Noble.',
  ['Kill the thralls first, or the Noble keeps healing.'])
-enemy('gloom_slime',2,'Caves below Y 40, in the dark.','A pitch-black slime with purple eyes. Eats the torches and lanterns around you, then fights in the dark.',
+enemy('gloom_slime',2,'Any cave, or anywhere once it is dark.','A pitch-black slime with purple eyes. Eats the torches and lanterns around you, then fights in the dark.',
  ['Bring spare torches.','Its touch can bring the Darkness for a moment.'])
 enemy('shale_slime',2,'Mountains.','A slime that looks just like a cobblestone block, with a hard shell.',
  ['Swords barely scratch it. Use a pickaxe or a mace.','A cobblestone block that moves is not a block.'])

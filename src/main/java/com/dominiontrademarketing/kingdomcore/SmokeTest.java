@@ -820,6 +820,7 @@ public final class SmokeTest {
             for (int i = 0; i < 40 && night == 0; i++) night += com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.trySpawn(level, wild, random);
             seen.append(" night=").append(names(level, wild));
             clearOurs(level, wild);
+            gloomSlimes(level, wild, random, problems, seen);
             if (day == 0 && group) problems.add("nothing spawned by day in the wilds");
             if (night == 0) problems.add("nothing spawned at night in the wilds");
             // Never in the safe ring around town.
@@ -974,6 +975,61 @@ public final class SmokeTest {
         List<String> out = mobs.stream().map(m -> net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(m.getType()).getPath()).distinct().toList();
         if (clear) mobs.forEach(net.minecraft.world.entity.Entity::discard);
         return out;
+    }
+
+    /**
+     * Gloom Slimes carry the mage's tier 3 gear part, so they must be easy to meet (a mage found none in an hour,
+     * 2026-12-18): under any roof at any height in any light, on open ground at night but not by day, and every
+     * kill drops Gloom Gel.
+     */
+    private static void gloomSlimes(net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos wild,
+                                    net.minecraft.util.RandomSource random, List<String> problems, StringBuilder seen) {
+        var type = com.dominiontrademarketing.kingdomcore.registry.ModEnemies.GLOOM_SLIME.get();
+        // A stone room in the sky: floor, 4 blocks of air, a wide roof (well above Y 40, where they used to be banned).
+        net.minecraft.core.BlockPos floor = wild.above(30);
+        List<net.minecraft.core.BlockPos> placed = new ArrayList<>();
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                placed.add(floor.offset(dx, 0, dz));
+                placed.add(floor.offset(dx, 5, dz));
+            }
+        }
+        long time = level.getDayTime();
+        try {
+            for (var p : placed) level.setBlockAndUpdate(p, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            net.minecraft.core.BlockPos inside = floor.above(), onRoof = floor.above(6);
+            level.setDayTime(24_000L * 10 + 6_000);
+            level.updateSkyBrightness(); // the sky's darkness is only refreshed once a tick
+            boolean roofDay = com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.fits(type, level, inside, random);
+            boolean openDay = com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.fits(type, level, onRoof, random);
+            level.setDayTime(24_000L * 10 + 18_000);
+            level.updateSkyBrightness();
+            boolean openNight = com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.fits(type, level, onRoof, random);
+            if (!roofDay) problems.add("Gloom Slimes can't spawn under a roof above Y 40");
+            if (openDay) problems.add("Gloom Slimes spawn on open ground by day");
+            if (!openNight) problems.add("Gloom Slimes can't spawn on open ground at night");
+            seen.append(" gloom=").append(roofDay).append('/').append(openDay).append('/').append(openNight);
+        } finally {
+            level.setDayTime(time);
+            level.updateSkyBrightness();
+            for (var p : placed) level.setBlockAndUpdate(p, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        }
+        var table = level.getServer().reloadableRegistries().getLootTable(type.getDefaultLootTable());
+        var mob = type.create(level);
+        if (mob == null) return;
+        mob.moveTo(wild.getX() + 0.5, wild.getY(), wild.getZ() + 0.5);
+        var gel = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "gloom_gel"));
+        int empty = 0;
+        for (int i = 0; i < 50; i++) {
+            var params = new net.minecraft.world.level.storage.loot.LootParams.Builder(level)
+                    .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.THIS_ENTITY, mob)
+                    .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN, mob.position())
+                    .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.DAMAGE_SOURCE, level.damageSources().generic())
+                    .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.ENTITY);
+            if (table.getRandomItems(params).stream().noneMatch(s -> s.is(gel))) empty++;
+        }
+        mob.discard();
+        if (empty > 0) problems.add("Gloom Slime dropped no Gloom Gel in " + empty + " of 50 kills");
     }
 
     private static String names(net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos at) {
