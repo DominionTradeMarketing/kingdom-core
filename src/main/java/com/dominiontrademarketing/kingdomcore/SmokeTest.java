@@ -141,6 +141,25 @@ public final class SmokeTest {
         check(failures, "mining ores, gems and ore spawning by land " + mining, mining.isEmpty());
         check(failures, "npc entity", ModEntities.NPC.get().create(server.overworld()) != null);
         check(failures, "companion entity", ModEntities.COMPANION.get().create(server.overworld()) != null);
+        check(failures, "animal companion entity", ModEntities.ANIMAL_COMPANION.get().create(server.overworld()) != null);
+        // every animal companion's model, animations (idle, walk, attack) and texture are in the jar
+        for (var def : Definitions.companions().values()) {
+            if (!def.animal()) continue;
+            String m = def.model();
+            boolean ok = KingdomCore.class.getResource("/assets/kingdom_core/geo/entity/" + m + ".geo.json") != null
+                    && KingdomCore.class.getResource("/assets/kingdom_core/textures/entity/" + m + ".png") != null;
+            var anims = KingdomCore.class.getResourceAsStream("/assets/kingdom_core/animations/entity/" + m + ".animation.json");
+            if (anims == null) ok = false;
+            else {
+                try (var r = new java.io.InputStreamReader(anims, java.nio.charset.StandardCharsets.UTF_8)) {
+                    var all = com.google.gson.JsonParser.parseReader(r).getAsJsonObject().getAsJsonObject("animations");
+                    for (String n : List.of("idle", "walk", "attack")) if (!all.has(n)) ok = false;
+                } catch (java.io.IOException | RuntimeException e) {
+                    ok = false;
+                }
+            }
+            check(failures, "animal companion model " + def.id() + " (" + m + ")", ok);
+        }
         check(failures, "progress_naga advancement", server.getAdvancements().get(ResourceLocation.parse("twilightforest:progress_naga")) != null);
 
         // Every boss dungeon: its file, its advancement, its arena (each theme) and its boss spawning with a home point.

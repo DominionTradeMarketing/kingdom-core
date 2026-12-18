@@ -171,7 +171,7 @@ public final class CompanionManager {
 
     /** Every companion entity of this owner in the player's world (should be at most one). */
     public static List<CompanionEntity> allOf(ServerPlayer player) {
-        return new ArrayList<>(player.serverLevel().getEntities(ModEntities.COMPANION.get(),
+        return new ArrayList<>(player.serverLevel().getEntities(net.minecraft.world.level.entity.EntityTypeTest.forClass(CompanionEntity.class),
                 e -> player.getUUID().equals(e.ownerId()) && !e.isRemoved()));
     }
 
@@ -179,7 +179,8 @@ public final class CompanionManager {
         ServerLevel level = player.serverLevel();
         // one companion per player: clear out any copy left behind before making the new one
         for (CompanionEntity old : allOf(player)) old.discard();
-        CompanionEntity companion = ModEntities.COMPANION.get().create(level);
+        // animals (Wolfhound, War Boar, ...) are their own entity type, drawn with their GeckoLib model
+        CompanionEntity companion = def.animal() ? ModEntities.ANIMAL_COMPANION.get().create(level) : ModEntities.COMPANION.get().create(level);
         if (companion == null) return null;
         companion.moveTo(player.getX() + 1, player.getY(), player.getZ() + 1, player.getYRot(), 0);
         companion.setup(def, player);
@@ -204,7 +205,7 @@ public final class CompanionManager {
         JsonObject m = new JsonObject();
         m.addProperty("name", def.name());
         m.addProperty("companion", true);
-        m.addProperty("icon", def.hand().isEmpty() ? "minecraft:totem_of_undying" : def.hand());
+        m.addProperty("icon", def.iconItem());
         m.addProperty("hp", Math.round(c.getHealth() * 2) / 2.0);
         m.addProperty("max", c.getMaxHealth());
         m.addProperty("status", c.status());
@@ -220,7 +221,7 @@ public final class CompanionManager {
         ClientSync.Dialog d = new ClientSync.Dialog("Companions", "minecraft:totem_of_undying");
         d.tab("party");
         d.subtitle("Allies who fight beside you");
-        d.chip("One out at a time", "info").chip("G: call / send home", "info").chip("Fights what you fight", "good");
+        d.chip("One out at a time: a person or an animal", "info").chip("G: call / send home", "info").chip("Fights what you fight", "good");
         CompanionEntity outNow = out(player);
         if (outNow != null && outNow.definition() != null) d.chip("Out: " + outNow.definition().name(), "good");
         d.section("Your companions");
@@ -232,12 +233,12 @@ public final class CompanionManager {
             }
             int lv = r.companionLevel(def.id());
             boolean isOut = outNow != null && def.id().equals(outNow.companionId());
-            String icon = def.hand().isEmpty() ? "minecraft:totem_of_undying" : def.hand();
-            if (isOut) d.action(icon, def.name() + " \u00b7 " + def.role() + " (out now)", def.summary() + " Click to send home.", "kingdom companion dismiss").tag("Out");
-            else d.action(icon, "Call the " + def.name() + " \u00b7 " + def.role(), def.summary(), "kingdom companion summon " + def.id())
+            String icon = def.iconItem();
+            if (isOut) d.action(icon, def.name() + " \u00b7 " + kindLabel(def) + def.role() + " (out now)", def.summary() + " Click to send home.", "kingdom companion dismiss").tag("Out");
+            else d.action(icon, "Call the " + def.name() + " \u00b7 " + kindLabel(def) + def.role(), def.summary(), "kingdom companion summon " + def.id())
                     .tag(lv > 1 ? "Lv " + lv : "Call");
         }
-        if (r.companions.isEmpty()) d.line("You have no companions yet. Beat the Naga, then take The Wandering Cleric quest at the Tavern.");
+        if (r.companions.isEmpty()) d.line("You have no companions yet. Take the Wolfhound's quest at the Tavern to get your first one now, or beat the Naga for the Cleric.");
         if (!locked.isEmpty()) {
             d.section("Still to find");
             for (CompanionDefinition def : locked) {
@@ -247,7 +248,7 @@ public final class CompanionManager {
                     var boss = q.requiresBoss().isEmpty() ? null : Definitions.dungeons().get(q.requiresBoss());
                     where = "Tavern quest \"" + q.name() + "\"" + (boss != null ? ", after the " + boss.name() : "");
                 }
-                d.locked(def.hand().isEmpty() ? "minecraft:totem_of_undying" : def.hand(), def.name() + " \u00b7 " + def.role(),
+                d.locked(def.iconItem(), def.name() + " \u00b7 " + kindLabel(def) + def.role(),
                         def.summary() + " " + where + ".");
             }
         }
@@ -255,6 +256,11 @@ public final class CompanionManager {
         d.after("If one is knocked out it goes back to town; call it again after a minute.");
         d.close("Close");
         ClientSync.openDialog(player, d);
+    }
+
+    /** "Animal · " before an animal's role in menus, so players see which allies are beasts. */
+    private static String kindLabel(CompanionDefinition def) {
+        return def.animal() ? "Animal \u00b7 " : "";
     }
 
     private static Entity find(MinecraftServer server, UUID owner) {

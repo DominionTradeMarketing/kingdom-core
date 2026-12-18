@@ -1016,8 +1016,10 @@ public final class GameplaySelfTest {
             if (!r.companions.contains(id)) bad.add(id + " not unlocked");
             r.companionReadyAt = 0;
             CompanionManager.summon(hero, id);
-            List<Entity> out = level.getEntities((Entity) null, hero.getBoundingBox().inflate(6), e -> e.getType() == ModEntities.COMPANION.get());
+            List<Entity> out = level.getEntities((Entity) null, hero.getBoundingBox().inflate(6), e -> e instanceof com.dominiontrademarketing.kingdomcore.companion.CompanionEntity);
             if (out.size() != 1) bad.add(id + " summoned " + out.size());
+            if (out.size() == 1 && Definitions.companions().get(id).animal() != out.get(0) instanceof com.dominiontrademarketing.kingdomcore.companion.AnimalCompanionEntity)
+                bad.add(id + " is the wrong kind of entity (animal or person)");
             // its ability does what it says: a hurt hero, a zombie after the hero
             if (out.size() == 1 && out.get(0) instanceof com.dominiontrademarketing.kingdomcore.companion.CompanionEntity c) {
                 String ability = Definitions.companions().get(id).ability();
@@ -1039,7 +1041,14 @@ public final class GameplaySelfTest {
                     case "resistance" -> hero.hasEffect(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE) ? null : "gave no resistance";
                     case "taunt" -> !hero.hasEffect(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE) ? "gave no resistance"
                             : zombie != null && zombie.getTarget() != c ? "did not pull the zombie off the hero" : null;
-                    case "lightning", "burst" -> zombie != null && (!zombie.isAlive() || zombie.getHealth() < before) ? null : "did not hurt the zombie";
+                    case "lightning", "burst", "breath" -> zombie != null && (!zombie.isAlive() || zombie.getHealth() < before) ? null : "did not hurt the zombie";
+                    case "pounce" -> zombie == null || !(zombie.isAlive() && zombie.getHealth() >= before) && zombie.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN)
+                            ? null : "did not bite and slow the zombie";
+                    case "howl" -> hero.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED) && hero.hasEffect(net.minecraft.world.effect.MobEffects.DAMAGE_BOOST)
+                            ? null : "gave no speed and strength";
+                    case "fairy" -> zombie != null && zombie.hasEffect(net.minecraft.world.effect.MobEffects.LEVITATION) ? null : "did not lift the zombie";
+                    case "mark" -> zombie != null && com.dominiontrademarketing.kingdomcore.companion.CompanionEntity.marked(zombie)
+                            && zombie.hasEffect(net.minecraft.world.effect.MobEffects.GLOWING) ? null : "did not mark the zombie";
                     default -> "unknown ability " + ability;
                 };
                 if (miss != null) bad.add(id + " " + miss);
@@ -1048,7 +1057,7 @@ public final class GameplaySelfTest {
                 hero.setHealth(hero.getMaxHealth());
             }
             CompanionManager.dismiss(hero);
-            List<Entity> left = level.getEntities((Entity) null, hero.getBoundingBox().inflate(6), e -> e.getType() == ModEntities.COMPANION.get() && e.isAlive());
+            List<Entity> left = level.getEntities((Entity) null, hero.getBoundingBox().inflate(6), e -> e instanceof com.dominiontrademarketing.kingdomcore.companion.CompanionEntity && e.isAlive());
             if (!left.isEmpty()) bad.add(id + " still out after dismiss");
             count++;
         }
@@ -1071,14 +1080,14 @@ public final class GameplaySelfTest {
             r.companions.add(id);
             r.companionReadyAt = 0;
             CompanionManager.summon(hero, id);
-            List<Entity> out = level.getEntities((Entity) null, hero.getBoundingBox().inflate(6), e -> e.getType() == ModEntities.COMPANION.get());
+            List<Entity> out = level.getEntities((Entity) null, hero.getBoundingBox().inflate(6), e -> e instanceof com.dominiontrademarketing.kingdomcore.companion.CompanionEntity);
             if (out.size() != 1 || !(out.get(0) instanceof com.dominiontrademarketing.kingdomcore.companion.CompanionEntity c)) {
                 bad.add(id + " not summoned");
                 CompanionManager.dismiss(hero);
                 continue;
             }
-            boolean healer = "heal".equals(def.ability());
-            if (healer) hero.setHealth(hero.getMaxHealth() * 0.5f);
+            boolean healer = "heal".equals(def.ability()) || "fairy".equals(def.ability());
+            if (healer) hero.setHealth(hero.getMaxHealth() * ("fairy".equals(def.ability()) ? 0.4f : 0.5f));
             var zombie = net.minecraft.world.entity.EntityType.ZOMBIE.create(level);
             var cow = net.minecraft.world.entity.EntityType.COW.create(level);
             if (zombie == null || cow == null) {
@@ -1095,7 +1104,9 @@ public final class GameplaySelfTest {
             cow.setNoAi(true);
             level.addFreshEntity(cow);
             float heroStart = hero.getHealth();
-            boolean blessed = false, taunted = false, weakened = false, strength = false;
+            boolean blessed = false, taunted = false, weakened = false, strength = false, slowed = false, speed = false, burned = false, markedZ = false;
+            double startY = c.getY();
+            boolean rose = false;
             String seen = "";
             for (int t = 0; t < 240 && c.isAlive(); t++) {
                 zombie.invulnerableTime = 0;
@@ -1105,6 +1116,11 @@ public final class GameplaySelfTest {
                 if (zombie.getTarget() == c) taunted = true;
                 if (zombie.hasEffect(net.minecraft.world.effect.MobEffects.WEAKNESS)) weakened = true;
                 if (hero.hasEffect(net.minecraft.world.effect.MobEffects.DAMAGE_BOOST)) strength = true;
+                if (zombie.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN)) slowed = true;
+                if (hero.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED)) speed = true;
+                if (zombie.isOnFire()) burned = true;
+                if (com.dominiontrademarketing.kingdomcore.companion.CompanionEntity.marked(zombie)) markedZ = true;
+                if (c.getY() > startY + 1) rose = true;
                 if (!c.status().equals("Following") && !seen.contains(c.status())) seen += (seen.isEmpty() ? "" : "/") + c.status();
             }
             float dealt = 1000 - zombie.getHealth();
@@ -1113,7 +1129,25 @@ public final class GameplaySelfTest {
             if (dealt <= 0) bad.add(id + " never hurt the zombie");
             if (cow.getHealth() < cow.getMaxHealth()) bad.add(id + " hit a peaceful cow");
             if (healer && healed <= 0) bad.add(id + " did not heal the hurt hero");
-            if (healer && !blessed) bad.add(id + " gave no blessing in the fight");
+            if ("heal".equals(def.ability()) && !blessed) bad.add(id + " gave no blessing in the fight");
+            if ("pounce".equals(def.ability()) && !slowed) bad.add(id + " never slowed the zombie");
+            if ("howl".equals(def.ability()) && !(speed && strength)) bad.add(id + " never howled (speed + strength)");
+            if ("breath".equals(def.ability()) && !burned) bad.add(id + " never set the zombie alight");
+            if ("mark".equals(def.ability()) && !markedZ) bad.add(id + " never marked the zombie");
+            if (def.flies() && !rose) bad.add(id + " flies but never rose off the ground");
+            if (healer) {
+                // balance (play test 2026-12-18 "the cleric literally heals 24/7"): someone only a little hurt gets no
+                // healing; heals only cover real trouble
+                hero.removeAllEffects();
+                hero.setHealth(hero.getMaxHealth() * 0.8f);
+                float topped = hero.getHealth();
+                for (int t = 0; t < 200 && c.isAlive(); t++) {
+                    zombie.invulnerableTime = 0;
+                    c.tickCount++;
+                    c.tick();
+                }
+                if (hero.getHealth() > topped + 0.01f) bad.add(id + " still heals someone at 80% health (" + topped + " -> " + hero.getHealth() + ")");
+            }
             if ("taunt".equals(def.ability()) && !taunted) bad.add(id + " did not taunt the zombie");
             if ("strength".equals(def.ability()) && !weakened) bad.add(id + " flasks did not weaken the zombie");
             if ("strength".equals(def.ability()) && !strength) bad.add(id + " gave no Strength");

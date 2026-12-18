@@ -1,11 +1,11 @@
 {
-  "_comment": "Healer. amount = % of the hurt ally's max health per quick heal (every interval_seconds, anyone under 90%). Also a big heal under 40% (every 15s) and a blessing when a fight starts (every 30s). Smites between heals (double on undead). Draft numbers.",
+  "_comment": "Healer. Rebalanced 2026-12-18 (\"the cleric literally heals 24/7\"): amount = % of max health per quick heal, only on allies under heal_below (70%), at most every interval_seconds. A big save (save_share) under save_below at most every save_seconds, a small shield + cleanse when a fight starts at most every bless_seconds. About 1% of max health a second at most: it covers mistakes, it doesn't make you unkillable. Draft numbers.",
   "name": "Cleric",
   "role": "Healer",
-  "summary": "Heals you and your party when hurt, saves anyone near death, and blesses everyone at the start of a fight (shield, regen, cleanses poison). Smites monsters between heals, double on undead.",
+  "summary": "Patches you and your party up when you're hurt and saves anyone near death (once in a while), and shields everyone with a blessing when a fight starts. Smites monsters between heals, double on undead. You still need to dodge.",
   "ability": "heal",
-  "amount": 12,
-  "interval_seconds": 3,
+  "amount": 6,
+  "interval_seconds": 6,
   "radius": 14,
   "recall_seconds": 60,
   "max_health": 30,
@@ -16,11 +16,36 @@
   "offhand": "minecraft:totem_of_undying",
   "skin": "minecraft:textures/entity/player/wide/sunny.png",
   "barks": {
-    "call": ["Light keep you. I'm here.", "Ready when you are. I'll keep you standing."],
-    "fight": ["Stay close, I'll mend you!", "I see them. Light, guide my hand!"],
-    "heal": ["Mend!", "Hold still, I've got you.", "Light, close these wounds."],
-    "save": ["Not today! Stay with me!", "Don't you dare fall!"],
-    "bless": ["Blessing on you all!", "Be shielded!"],
-    "down": ["I... must rest. Call me soon."]
+    "call": [
+      "Light keep you. I'm here.",
+      "Ready when you are. I'll keep you standing."
+    ],
+    "fight": [
+      "Stay close, I'll mend you!",
+      "I see them. Light, guide my hand!"
+    ],
+    "heal": [
+      "Mend!",
+      "Hold still, I've got you.",
+      "Light, close these wounds."
+    ],
+    "save": [
+      "Not today! Stay with me!",
+      "Don't you dare fall!"
+    ],
+    "bless": [
+      "Blessing on you all!",
+      "Be shielded!"
+    ],
+    "down": [
+      "I... must rest. Call me soon."
+    ]
+  },
+  "tuning": {
+    "heal_below": 0.7,
+    "save_below": 0.35,
+    "save_share": 0.25,
+    "save_seconds": 45,
+    "bless_seconds": 60
   }
 }
