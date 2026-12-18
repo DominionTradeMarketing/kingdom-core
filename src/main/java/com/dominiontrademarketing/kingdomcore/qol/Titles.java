@@ -365,7 +365,10 @@ public final class Titles {
             wear(hero, "naga_slayer");
             if (!hero.getDisplayName().getString().matches("Lv \\d+ \\[Naga Slayer\\] .*")) bad.add("chat name is '" + hero.getDisplayName().getString() + "'");
             wear(hero, "");
-            if (hero.getDisplayName().getString().contains("[")) bad.add("title still shown after taking it off");
+            // with no title worn, the level rank takes its place ("Lv 3 [Wanderer] Name")
+            String rank = com.dominiontrademarketing.kingdomcore.data.Definitions.levels().rank(r.level).name();
+            if (hero.getDisplayName().getString().contains("Naga Slayer")) bad.add("title still shown after taking it off");
+            if (!hero.getDisplayName().getString().contains("[" + rank + "]")) bad.add("rank not shown with no title: '" + hero.getDisplayName().getString() + "'");
             open(hero);
         } finally {
             r.collected.clear();
