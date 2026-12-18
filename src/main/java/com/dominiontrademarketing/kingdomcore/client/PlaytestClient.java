@@ -1592,7 +1592,8 @@ public final class PlaytestClient {
         }
         int[] p = arr(npcs.getAsJsonArray(NpcManager.Role.STABLEMASTER.id()));
         talkTo(s, "Stablemaster", p);
-        // where the first whistle works: open ground by the stable (the glide later can land anywhere in town)
+        // where the first whistle works: open ground by the stable (the glide later can land anywhere in town);
+        // replaced by the drake's take-off spot once it has one
         run(s, () -> MOUNT_START = Minecraft.getInstance().player.position());
         run(s, () -> {
             chatMark = CHAT.size();
@@ -1669,6 +1670,8 @@ public final class PlaytestClient {
         // Up to open sky first: the Stable may be under a roof, where a flyer can't climb.
         cmd(s, "execute at @s positioned over motion_blocking run tp @e[type=kingdom_core:mount_cinder_drake,limit=1,sort=nearest] ~ ~ ~");
         cmd(s, "execute at @s positioned over motion_blocking run tp @s ~ ~ ~");
+        // open sky where the drake took off: the step-off whistle below comes back here
+        run(s, () -> MOUNT_START = Minecraft.getInstance().player.position());
         waitTicks(s, 10);
         cmd(s, "kingdom mount whistle");
         waitFor(s, "on the Cinder Drake", () -> Minecraft.getInstance().player.getVehicle() instanceof com.dominiontrademarketing.kingdomcore.mount.MountEntity me && me.flies(), 60);
@@ -1705,7 +1708,7 @@ public final class PlaytestClient {
         waitFor(s, "back on the mount", () -> Minecraft.getInstance().player.isPassenger(), 60);
         cmd(s, "kingdom mount whistle");
         waitFor(s, "the mount to go home", () -> !Minecraft.getInstance().player.isPassenger(), 60);
-        // default setting: step off and the mount goes home by itself 3 seconds later. Back to open ground first:
+        // default setting: step off and the mount goes home by itself 3 seconds later. Back to the take-off spot first:
         // where the glide ended depends on the town's layout (a roof or a yard with no room for a drake)
         run(s, () -> {
             net.minecraft.world.phys.Vec3 v = MOUNT_START;
