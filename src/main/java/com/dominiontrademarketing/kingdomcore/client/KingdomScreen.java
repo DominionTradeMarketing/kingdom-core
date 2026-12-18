@@ -195,7 +195,8 @@ public class KingdomScreen extends Screen implements LayoutCheck {
                 addRenderableWidget(b);
                 glow.add(b);
             }
-            int room = panelW - 16 - (bw > 0 ? bw + 10 : 0);
+            // text from left + 12 to the strip's inner edge (left + panelW - 8), or to 6 short of the button
+            int room = bw > 0 ? panelW - 32 - bw : panelW - 20;
             lines.add(new Line(left + 12, listTop + 3, "§lNext step " + ClientState.integer(next, "number") + "/" + ClientState.integer(next, "of")
                     + ":§r " + ClientState.str(next, "text"), 0xFFFFD84A, detail, ItemStack.EMPTY, room));
             lines.add(new Line(left + 12, listTop + 12, detail, 0xFFB0B0B0, detail, ItemStack.EMPTY, room));
