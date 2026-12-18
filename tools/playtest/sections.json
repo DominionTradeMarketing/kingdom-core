@@ -97,6 +97,8 @@
       "src/main/java/com/dominiontrademarketing/kingdomcore/rules/EconomySettings.java",
       "src/main/resources/data/kingdom_core/kingdom_settings/economy.json",
       "src/main/java/com/dominiontrademarketing/kingdomcore/economy/**",
+      "src/main/resources/data/kingdom_core/kingdom_settings/bank.json",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/rules/BankSettings.java",
       "src/main/java/com/dominiontrademarketing/kingdomcore/mining/**",
       "src/main/java/com/dominiontrademarketing/kingdomcore/rules/MiningSettings.java",
       "src/main/resources/data/kingdom_core/kingdom_settings/mining.json",

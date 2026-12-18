@@ -79,6 +79,9 @@ public final class TownNpcs {
             NpcManager.Role.JEWELER, List.of(
                     "Every stone has a story. Show me yours.",
                     "Rough gems, raw silver, deep metal. I buy it all."),
+            NpcManager.Role.BANKER, List.of(
+                    "Coins in your pocket are coins at risk. Coins in my vault grow.",
+                    "Deposits, withdrawals, sending coin to friends or your clan. All counted twice."),
             NpcManager.Role.GATE_GUARD, List.of(
                     "Welcome, traveller. Lost? Tell me who you're looking for.",
                     "Keep your blade sheathed inside the walls."));
@@ -103,6 +106,7 @@ public final class TownNpcs {
             case GATE_GUARD -> guard(player);
             case STABLEMASTER -> com.dominiontrademarketing.kingdomcore.mount.MountMenus.open(player);
             case JEWELER -> com.dominiontrademarketing.kingdomcore.mining.Jeweler.open(player);
+            case BANKER -> com.dominiontrademarketing.kingdomcore.economy.Bank.menu(player);
             default -> { }
         }
     }
