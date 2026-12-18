@@ -96,6 +96,91 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+  # Main after a merge reuses the tested jar and plays nothing, so no saved test world exists for the new
+  # code. This builds one (town and every boss gate, about 5 minutes) and saves it from main, where every
+  # pull request can read it: their play tests then start the server in 30 seconds instead of 5 minutes.
+  # (A cache saved by a pull request or the batch branch is only visible to that branch.) Nothing waits for it.
+  seed-test-world:
+    needs: [reuse, reused-jar]
+    if: needs.reuse.outputs.run_id != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # a speed-up only: if it fails, play tests build their own world as before, and main stays green
+    continue-on-error: true
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # the same key as the play test's "Saved test world" step: keep the two the same
+      - name: Is there a saved test world for this code already?
+        id: world
+        uses: actions/cache/restore@v4
+        with:
+          path: world-cache
+          lookup-only: true
+          key: playtest-world-v1-${{ hashFiles('server/xelabrain/setup.sh', 'server/xelabrain/config/**', 'build.gradle', 'gradle.properties', 'src/main/java/com/dominiontrademarketing/kingdomcore/PlaytestServer.java', 'src/main/java/com/dominiontrademarketing/kingdomcore/town/**', 'src/main/java/com/dominiontrademarketing/kingdomcore/dungeon/**', 'src/main/java/com/dominiontrademarketing/kingdomcore/npc/**', 'src/main/java/com/dominiontrademarketing/kingdomcore/data/**', 'src/main/java/com/dominiontrademarketing/kingdomcore/rules/**', 'src/main/java/com/dominiontrademarketing/kingdomcore/world/**', 'src/main/java/com/dominiontrademarketing/kingdomcore/wild/**', 'src/main/java/com/dominiontrademarketing/kingdomcore/mixin/**', 'src/main/java/com/dominiontrademarketing/kingdomcore/registry/**', 'src/main/resources/data/kingdom_core/structure/**', 'src/main/resources/data/kingdom_core/worldgen/**', 'src/main/resources/data/kingdom_core/tags/**', 'src/main/resources/data/kingdom_core/neoforge/**', 'src/main/resources/data/kingdom_core/dimension/**', 'src/main/resources/data/kingdom_core/dimension_type/**', 'src/main/resources/data/kingdom_core/kingdom_dungeons/**', 'src/main/resources/data/kingdom_core/kingdom_settings/**', 'src/main/resources/data/kingdom_core/loot_table/**', 'src/main/resources/data/minecraft/**', 'src/main/resources/data/c/**') }}
+
+      - name: Setup JDK 21
+        if: steps.world.outputs.cache-hit != 'true'
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Download the mod jar
+        if: steps.world.outputs.cache-hit != 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: kingdom_core-jar
+          path: dl
+
+      - name: Cached server install
+        if: steps.world.outputs.cache-hit != 'true'
+        uses: actions/cache@v4
+        with:
+          path: |
+            run-playtest-server/libraries
+            run-playtest-server/mods
+          key: playtest-server-${{ hashFiles('server/xelabrain/setup.sh') }}
+
+      - name: Build the test world (town and gates) on the real server
+        if: steps.world.outputs.cache-hit != 'true'
+        run: |
+          export HOME="$RUNNER_TEMP/home" && mkdir -p "$HOME"
+          bash server/xelabrain/setup.sh "$PWD/run-playtest-server"
+          cp "$(ls dl/kingdom_core-*.jar | grep -v -- '-sources' | head -1)" run-playtest-server/mods/
+          cd run-playtest-server
+          set_prop() { if grep -q "^$1=" server.properties; then sed -i "s|^$1=.*|$1=$2|" server.properties; else echo "$1=$2" >> server.properties; fi; }
+          # the same settings as the play test's server
+          set_prop online-mode false
+          set_prop white-list false
+          set_prop enforce-whitelist false
+          set_prop level-seed kingdom-core-ci
+          set_prop view-distance 8
+          set_prop max-tick-time -1
+          set_prop spawn-protection 0
+          set_prop allow-flight true
+          nohup java -Xms3G -Xmx4G -Dkingdom_core.playtest="$PWD/playtest-world.json" \
+            @libraries/net/neoforged/neoforge/21.1.268/unix_args.txt nogui >> server.log 2>&1 < /dev/null &
+          echo $! > server.pid
+          for i in $(seq 1 240); do
+            [ -s playtest-world.json ] && break
+            kill -0 "$(cat server.pid)" || { tail -150 server.log; echo "::error::The server stopped while building the test world"; exit 1; }
+            sleep 5
+          done
+          grep "KINGDOM_CORE_PLAYTEST_SERVER" server.log || true
+          grep -qE '"allGates" *: *true' playtest-world.json || { tail -150 server.log; echo "::error::The town and gates weren't all built"; exit 1; }
+          kill "$(cat server.pid)"
+          for i in $(seq 1 60); do kill -0 "$(cat server.pid)" 2>/dev/null || break; sleep 1; done
+          mkdir -p ../world-cache && cp -r world ../world-cache/world
+
+      - name: Keep the test world for every pull request
+        if: steps.world.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: world-cache
+          key: ${{ steps.world.outputs.cache-primary-key }}
+
   # Which play test sections to run. Pull requests run only the sections their change touches
   # (tools/playtest/sections.json); main, batches, the nightly run and manual runs run every section.
   plan:
@@ -270,7 +355,8 @@ jobs:
   boot-check:
     needs: [build, plan]
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # about 15 minutes; a pull request that adds many screens has run to 25, so leave room
+    timeout-minutes: 45
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

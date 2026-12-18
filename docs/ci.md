@@ -13,6 +13,7 @@ Merge by hand only if the pull request changes `.github/workflows/` (those can't
   workflows, the play test harness) runs every section. The job summary says what was picked and why.
   Try the rules: `python3 tools/playtest/select_sections.py --files <paths>`.
 - A newer push to the same pull request cancels the older run.
+- The boot check may take 45 minutes before it is stopped (it needs about 15).
 - **Files `sections.json` doesn't list** (usually ones a change just added) get the sections of the files that
   name them, followed through other unlisted files. Every section still runs when that can't be told safely:
   the file registers itself with the game (`@EventBusSubscriber`, `@SubscribeEvent`, a mixin), nothing names
@@ -23,7 +24,7 @@ Merge by hand only if the pull request changes `.github/workflows/` (those can't
 - The Windows install test runs on a pull request only when it changes `tools/clientpack/`,
   `server/xelabrain/setup.sh` or workflows; main, batches and the nightly run always run it.
 
-## Batch merge (`batch-merge.yml`: when a PR gets `ready`, when any Build finishes, and every 15 minutes)
+## Batch merge (`batch-merge.yml`: when any Build finishes, and every 5 minutes)
 1. Takes open, non-draft pull requests labeled `ready` whose own checks are green.
 2. Merges them on top of main in the `batch` branch. A conflicting one is left out, labeled
    `batch-failed`, and gets a comment.
@@ -45,7 +46,9 @@ Merge by hand only if the pull request changes `.github/workflows/` (those can't
   as `repeats skipped`) and writes its pictures on background threads.
 - **Saved test world:** the play test reuses a world with the town and every boss gate already built
   (`actions/cache`, key = hash of the town, gate, NPC, world-gen and data files). A change to any of those
-  builds a fresh one and saves it. Batches share one cache (the `batch` branch), so most batches start ~3 minutes sooner.
+  builds a fresh one and saves it. A cache saved by a pull request or the `batch` branch is only visible to that
+  branch, so after every merge main builds the world for the new code once (`seed-test-world`, beside the deploy)
+  and saves it from main, where every pull request that doesn't change those files can read it.
 - Build on main reuses a fully tested jar when main's code is exactly what a pull request or batch
   tested (same git tree); otherwise it runs everything.
 - A green main Build publishes the client pack (its `deploy` job starts `publish-pack.yml`); xelabrain's `autodeploy.sh`
