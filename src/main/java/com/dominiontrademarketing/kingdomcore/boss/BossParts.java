@@ -48,6 +48,8 @@ public final class BossParts {
      */
     @Nullable
     public static Boolean route(Player attacker, LivingEntity target, DamageSource source, float amount) {
+        // The Lich's shield swallows hits before any damage event: tell its fight a skill landed.
+        LichFight.onSkillHit(attacker, target);
         if (!isHydra(target)) return null;
         if (attacker instanceof net.minecraft.server.level.ServerPlayer sp && HydraFight.tooFar(sp, target)) return false;
         if (HydraFight.exposed(target)) return HydraFight.hitExposed(target, source, amount);

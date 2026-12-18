@@ -1150,6 +1150,11 @@ public final class DungeonManager {
             fight = com.dominiontrademarketing.kingdomcore.boss.NagaFight.selfTest(level, mob);
             if (!fight.startsWith("ok")) blocked.add("naga fight " + fight);
             fight = " fight=" + fight;
+        } else if (bosses.get(0) instanceof net.minecraft.world.entity.Mob mob && com.dominiontrademarketing.kingdomcore.boss.LichFight.isLich(mob)) {
+            // The Lich's: every class cracks the shield.
+            fight = com.dominiontrademarketing.kingdomcore.boss.LichFight.selfTest(level, mob);
+            if (!fight.startsWith("ok")) blocked.add("lich fight " + fight);
+            fight = " fight=" + fight;
         }
         String result = "boss=" + EntityType.getKey(bosses.get(0).getType()) + " x" + bosses.size() + " homePos=" + allHome + " scaled=" + scaled
                 + " mechanics=" + (blocked.isEmpty() ? "ok(parts " + parts + ")" : "blocked" + blocked) + " classes=" + solo + fight
