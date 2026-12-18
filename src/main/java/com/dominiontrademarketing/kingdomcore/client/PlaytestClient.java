@@ -828,6 +828,9 @@ public final class PlaytestClient {
         });
         shot(s, "dungeon-wipe-home");
         cmd(s, "clear @s minecraft:emerald");
+        // dying cleared the Resistance the Naga section gave; later sections (rare bosses) count on it, as they did
+        // when the old rejoin flow gave it back
+        cmd(s, "effect give @s minecraft:resistance infinite 4 true");
     }
 
     /**
