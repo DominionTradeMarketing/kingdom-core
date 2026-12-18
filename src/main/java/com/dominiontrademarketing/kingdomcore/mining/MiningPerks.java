@@ -545,6 +545,7 @@ public final class MiningPerks {
             hero.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, ItemStack.EMPTY);
             countOre(hero, 1);
             if (Gemforged.fullSet(hero) || Gemforged.charges(hero) != 2) bad.add("charges grew without the full set");
+            hero.removeEffect(MobEffects.ABSORPTION);
             hero.setHealth(hero.getMaxHealth());
             hero.setAbsorptionAmount(0);
             open(hero);

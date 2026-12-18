@@ -56,7 +56,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
  * <li>Full set, Crystal Charge: every ore you mine stores a charge (up to 20). Your next melee hit spends up to 5,
  * +1.5 damage each, and crystal shards hit enemies around the target for half.</li>
  * <li>Full set, Crystal Shell: dropping below 30% health turns every stored charge into a point of absorption
- * (once a minute).</li>
+ * for 30 seconds (once a minute).</li>
  * </ul>
  */
 public final class Gemforged {
@@ -71,6 +71,8 @@ public final class Gemforged {
     static final double SHARD_RADIUS = 3.0;
     static final float SHELL_BELOW = 0.3f;
     static final int SHELL_COOLDOWN_TICKS = 60 * 20;
+    /** How long Crystal Shell's absorption lasts. */
+    static final int SHELL_SECONDS = 30;
     static final double MINING_SPEED_PER_PIECE = 0.05;
     public static final int SENSE_BONUS = 4;
 
@@ -220,7 +222,12 @@ public final class Gemforged {
         if (have <= 0 || now < SHELL_READY.getOrDefault(p.getUUID(), 0L)) return 0;
         CHARGES.put(p.getUUID(), 0);
         SHELL_READY.put(p.getUUID(), now + SHELL_COOLDOWN_TICKS);
-        p.setAbsorptionAmount(Math.max(p.getAbsorptionAmount(), have));
+        // Absorption is capped by the max_absorption attribute (0 for players), so the shell rides on the Absorption
+        // effect (4 per level, lasts SHELL_SECONDS) and is then trimmed to exactly one point per charge.
+        float before = p.getAbsorptionAmount();
+        p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.ABSORPTION,
+                SHELL_SECONDS * 20, Math.max(0, (have + 3) / 4 - 1), false, true, true));
+        p.setAbsorptionAmount(Math.max(before, have));
         p.level().playSound(null, p.blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1f, 0.8f);
         Abilities.particles(p.serverLevel(), ParticleTypes.END_ROD, p.position().add(0, 1, 0), 24, 0.6, 0.05);
         p.displayClientMessage(Component.literal("Crystal Shell! +" + have + " absorption").withStyle(ChatFormatting.AQUA), true);
