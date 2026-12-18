@@ -1495,7 +1495,11 @@ public final class GameplaySelfTest {
                         if (s.ready()) bad.add(cls.id() + ": " + s.name() + " ready before having the parts");
                         if (tier == 2 && s.needs().stream().noneMatch(n -> n.where().equals("clan Forge"))) bad.add(cls.id() + ": " + s.name() + " doesn't say Naga Steel is from the clan Forge");
                         if (s.needs().stream().anyMatch(n -> n.where().isEmpty() && net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(n.item()).getNamespace().equals("kingdom_core")
-                                && com.dominiontrademarketing.kingdomcore.gear.Gear.of(new ItemStack(n.item())) == null)) bad.add(cls.id() + ": " + s.name() + " needs a part with no known source");
+                                && com.dominiontrademarketing.kingdomcore.gear.Gear.of(new ItemStack(n.item())) == null)) {
+                            bad.add(cls.id() + ": " + s.name() + " needs a part with no known source: " + s.needs().stream()
+                                    .map(n -> net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(n.item()) + "='" + com.dominiontrademarketing.kingdomcore.npc.GearPath.name(n.item()) + "'@" + n.where())
+                                    .toList() + " bestiary=" + Definitions.bestiary().size());
+                        }
                         for (var n : s.needs()) {
                             int missing = n.need() - n.have();
                             if (missing > 0 && com.dominiontrademarketing.kingdomcore.gear.Gear.of(new ItemStack(n.item())) == null) hero.getInventory().add(new ItemStack(n.item(), missing));
