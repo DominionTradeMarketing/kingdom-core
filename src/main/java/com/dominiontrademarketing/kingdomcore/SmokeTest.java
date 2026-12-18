@@ -101,7 +101,7 @@ public final class SmokeTest {
             if (!net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.containsKey(ResourceLocation.parse(b.entity()))) badBoss.add(b.id() + " entity " + b.entity());
         }
         KingdomCore.LOGGER.info("{}bad bestiary entries: {}", RESULT_PREFIX, badBoss);
-        check(failures, "8 bestiary bosses with real icons and entities", Definitions.bestiary().size() == 8 && badBoss.isEmpty());
+        check(failures, "a bestiary page with real icon and entity for every gate boss", Definitions.bestiary().size() == Definitions.dungeons().size() && badBoss.isEmpty());
         // every rare boss and world enemy has a bestiary page (summons, raiders and town folk don't)
         List<String> badCreature = new ArrayList<>();
         java.util.Set<String> noPage = java.util.Set.of("spirit_wolf", "ilvrae_shade", "countess_mirror", "raid_captain", "raid_trooper",
@@ -110,6 +110,7 @@ public final class SmokeTest {
             var key = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(type);
             if (!key.getNamespace().equals(KingdomCore.MODID) || noPage.contains(key.getPath())) continue;
             if (type.getCategory() == net.minecraft.world.entity.MobCategory.MISC) continue;
+            if (Definitions.bestiary().containsKey(key.getPath())) continue; // our own gate bosses: on the boss pages
             if (!Definitions.creatures().containsKey(key.getPath())) badCreature.add(key.getPath() + " has no page");
         }
         for (var b : Definitions.creatures().values()) {

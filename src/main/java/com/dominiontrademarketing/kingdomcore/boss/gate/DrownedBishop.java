@@ -73,7 +73,12 @@ public class DrownedBishop extends GateBoss {
     }
 
     public static AttributeSupplier.Builder createAttributes() {
-        return gateAttributes(2400, 13, 0.24);
+        return gateAttributes(13, 0.24);
+    }
+
+    @Override
+    protected float designHealth() {
+        return 2400;
     }
 
     @Override

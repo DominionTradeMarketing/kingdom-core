@@ -54,6 +54,12 @@ public abstract class GateBoss extends Monster implements GeoEntity {
     public static final float STUN_DAMAGE = 2.0f, WARD_DAMAGE = 0.3f;
     /** How far from its home it may chase (arenas are 36 to 50 blocks across). */
     public static final int LEASH = 34;
+    /**
+     * Max health on the attribute. Minecraft caps max health at 1024, and party scaling multiplies it by up to 4x for
+     * six players, so a gate boss keeps a small bar health and takes only {@link #hitShare} of every hit; its
+     * {@link #designHealth} is how much damage it really soaks (same idea as dungeon/PowerScaling's damage share).
+     */
+    public static final double BAR_HEALTH = 250;
 
     private static final EntityDataAccessor<Boolean> STUNNED = SynchedEntityData.defineId(GateBoss.class, EntityDataSerializers.BOOLEAN);
     protected static final RawAnimation IDLE = RawAnimation.begin().thenLoop("idle");
@@ -73,10 +79,10 @@ public abstract class GateBoss extends Monster implements GeoEntity {
         setPersistenceRequired();
     }
 
-    /** Base numbers for a gate boss; each boss adds or overrides its own. */
-    public static AttributeSupplier.Builder gateAttributes(double health, double damage, double speed) {
+    /** Base numbers for a gate boss (health is {@link #BAR_HEALTH}; see {@link #designHealth}). */
+    public static AttributeSupplier.Builder gateAttributes(double damage, double speed) {
         return Monster.createMonsterAttributes()
-                .add(Attributes.MAX_HEALTH, health)
+                .add(Attributes.MAX_HEALTH, BAR_HEALTH)
                 .add(Attributes.ATTACK_DAMAGE, damage)
                 .add(Attributes.MOVEMENT_SPEED, speed)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 1.0)
@@ -155,6 +161,14 @@ public abstract class GateBoss extends Monster implements GeoEntity {
         return wardTicks > 0;
     }
 
+    /** How much damage this boss soaks for one player before party scaling (its real health). */
+    protected abstract float designHealth();
+
+    /** The share of each hit that comes off its health bar: {@link #BAR_HEALTH} / {@link #designHealth}. */
+    public float hitShare() {
+        return (float) (BAR_HEALTH / designHealth());
+    }
+
     /** The damage this boss takes from a hit, after its stun / ward. Plain function for the boot check. */
     public static float takenDamage(float amount, boolean stunned, boolean warded) {
         if (stunned) return amount * STUN_DAMAGE;
@@ -165,7 +179,10 @@ public abstract class GateBoss extends Monster implements GeoEntity {
     @Override
     public boolean hurt(DamageSource source, float amount) {
         if (source.is(DamageTypes.IN_WALL) || source.is(DamageTypes.DROWN) || source.is(DamageTypes.FALL)) return false;
-        return super.hurt(source, takenDamage(amount, isStunned(), warded()));
+        float taken = takenDamage(amount, isStunned(), warded());
+        // /kill and the void still end it outright.
+        if (!source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) taken *= hitShare();
+        return super.hurt(source, taken);
     }
 
     /** Everyone this boss is fighting: players in the arena who can be hit. */

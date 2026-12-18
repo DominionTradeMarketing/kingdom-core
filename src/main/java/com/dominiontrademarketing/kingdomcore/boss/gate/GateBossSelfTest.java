@@ -21,6 +21,7 @@ public final class GateBossSelfTest {
     public static String run(MinecraftServer server) {
         ServerLevel level = server.overworld();
         List<String> bad = new ArrayList<>();
+        if (GateBoss.BAR_HEALTH * 4 > 1024) bad.add("bar health x4 party scaling passes Minecraft's 1024 cap");
         if (GateBoss.takenDamage(10, true, false) != 20f || GateBoss.takenDamage(10, false, true) != 3f || GateBoss.takenDamage(10, false, false) != 10f) {
             bad.add("stun/ward damage rule");
         }
@@ -36,6 +37,9 @@ public final class GateBossSelfTest {
             bishop.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
             level.addFreshEntity(bishop);
             float plain = hit(level, bishop);
+            if (bishop.getMaxHealth() > 1024 || bishop.hitShare() > 0.2f || plain > 10f * bishop.hitShare() + 0.01f) {
+                bad.add("bishop health " + bishop.getMaxHealth() + " share " + bishop.hitShare() + " plain hit " + plain);
+            }
             bishop.stun(40);
             float stunned = hit(level, bishop);
             if (!bishop.isStunned()) bad.add("stun didn't take");
