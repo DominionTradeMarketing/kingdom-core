@@ -286,7 +286,7 @@ public final class GearPath {
         return first.isEmpty() ? new ItemStack(item) : first;
     }
 
-    static String strip(String s) {
+    public static String strip(String s) {
         return s.replaceAll("§.", "");
     }
 
