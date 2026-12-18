@@ -38,6 +38,7 @@ public final class HudLayer {
         renderSkillBar(g, mc);
         renderTracker(g, mc);
         RaidBanner.render(g, delta.getGameTimeDeltaPartialTick(false));
+        RewardToasts.render(g, delta.getGameTimeDeltaPartialTick(false));
     }
 
     // ------------------------------------------------------------ skill bar
@@ -246,8 +247,7 @@ public final class HudLayer {
         int bottom = cy[0] + 1;
         g.pose().pushPose();
         g.pose().scale(scale, scale, 1);
-        g.fill(x, y, x + TRACKER_WIDTH, bottom, 0x70000000);
-        g.fill(x, y, x + TRACKER_WIDTH, y + 1, 0xFFE0B040);
+        HudStyle.plate(g, x, y, TRACKER_WIDTH, bottom - y); // same plate as the party frames and chips
         draw.forEach(Runnable::run);
         g.pose().popPose();
     }

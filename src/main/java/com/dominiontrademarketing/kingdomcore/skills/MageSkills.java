@@ -37,7 +37,7 @@ final class MageSkills {
     }
 
     private static void burn(ServerPlayer p, LivingEntity t, int seconds) {
-        t.igniteForSeconds(ignite(p) ? seconds * 2 : seconds);
+        com.dominiontrademarketing.kingdomcore.registry.ModEffects.burn(t, ignite(p) ? seconds * 2 : seconds, p);
     }
 
     private static void freeze(LivingEntity t, int ticks) {

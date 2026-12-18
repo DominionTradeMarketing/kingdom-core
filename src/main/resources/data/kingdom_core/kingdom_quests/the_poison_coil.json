@@ -8,7 +8,7 @@
       "type": "kill",
       "target": "minecraft:cave_spider",
       "text": "Cave spiders slain",
-      "hint": "Go into any cave or dig down below the surface: cave spiders come to you.",
+      "hint": "Day or night, past the safe ring. They come to you; follow the arrow.",
       "count": 4
     },
     {
