@@ -1,5 +1,5 @@
 {
-  "_comment": "Draft numbers. theme = arena + gate look. gate_distance (blocks from town), gate_bearing (compass degrees, 0 = north) and gate_biome (biome tag, optional) are used by /kingdom admin gates build.",
+  "_comment": "Draft numbers. theme = arena + gate look. gate_distance (blocks from town), gate_bearing (compass degrees, 0 = north) and gate_biome (biome tag, optional) are used by /kingdom admin gates build. halls = the rooms fought through before the boss room (Draft): kind = room shape (hall, great_hall, pit, ambush, flooded, guardian); waves = enemies (and elites: tougher, glowing, one random trick) for one player, the next wave comes when the last is nearly down; per_extra_player = extra enemies per wave for each extra player; guardian = a named tougher enemy (guardian_health = health multiplier for one player, +0.5 per extra player); coin_reward per fighter on clear; supplies = a chest of food/arrows/healing. pool = rooms a run picks from at random; pool_picks = how many it picks.",
   "name": "Ur-Ghast",
   "boss": "twilightforest:ur_ghast",
   "tier": 6,
@@ -17,34 +17,171 @@
   "halls": [
     {
       "name": "Dark Stair",
-      "enemies": {
-        "kingdom_core:bloodthrall": 3,
-        "kingdom_core:night_bat": 2
-      },
-      "per_extra_player": 1,
+      "kind": "hall",
+      "waves": [
+        {
+          "enemies": {
+            "kingdom_core:bloodthrall": 3,
+            "kingdom_core:night_bat": 2
+          }
+        },
+        {
+          "enemies": {
+            "kingdom_core:bloodthrall": 3
+          },
+          "elites": {
+            "kingdom_core:bloodthrall": 1
+          }
+        }
+      ],
+      "per_extra_player": 2,
       "coin_reward": 25
     },
     {
       "name": "Wailing Gallery",
-      "enemies": {
-        "kingdom_core:wailing_banshee": 2,
-        "kingdom_core:bone_caller": 1,
-        "kingdom_core:bloodthrall": 1
-      },
-      "per_extra_player": 1,
+      "kind": "great_hall",
+      "pool": true,
+      "waves": [
+        {
+          "enemies": {
+            "kingdom_core:wailing_banshee": 2,
+            "kingdom_core:bone_caller": 1,
+            "kingdom_core:bloodthrall": 1
+          }
+        },
+        {
+          "enemies": {
+            "kingdom_core:bloodthrall": 3
+          },
+          "elites": {
+            "kingdom_core:wailing_banshee": 1
+          }
+        }
+      ],
+      "per_extra_player": 2,
       "coin_reward": 25
     },
     {
+      "name": "Blood Run",
+      "kind": "ambush",
+      "pool": true,
+      "waves": [
+        {
+          "enemies": {
+            "kingdom_core:bloodthrall": 4
+          }
+        },
+        {
+          "enemies": {
+            "kingdom_core:night_bat": 2,
+            "kingdom_core:bloodthrall": 2
+          },
+          "elites": {
+            "kingdom_core:bloodthrall": 1
+          }
+        }
+      ],
+      "per_extra_player": 2,
+      "coin_reward": 25
+    },
+    {
+      "name": "Weeping Cistern",
+      "kind": "flooded",
+      "pool": true,
+      "waves": [
+        {
+          "enemies": {
+            "kingdom_core:bloodthrall": 2,
+            "kingdom_core:wailing_banshee": 2
+          }
+        },
+        {
+          "enemies": {
+            "kingdom_core:bone_caller": 1,
+            "kingdom_core:bloodthrall": 2
+          },
+          "elites": {
+            "kingdom_core:bloodthrall": 1
+          }
+        }
+      ],
+      "per_extra_player": 2,
+      "coin_reward": 25
+    },
+    {
+      "name": "Hall of Chains",
+      "kind": "hall",
+      "pool": true,
+      "waves": [
+        {
+          "enemies": {
+            "kingdom_core:bloodthrall": 2,
+            "kingdom_core:bone_caller": 2
+          }
+        },
+        {
+          "enemies": {
+            "kingdom_core:night_bat": 3,
+            "kingdom_core:bloodthrall": 1
+          },
+          "elites": {
+            "kingdom_core:wailing_banshee": 1
+          }
+        }
+      ],
+      "per_extra_player": 2,
+      "coin_reward": 25
+    },
+    {
+      "name": "Tear Pit",
+      "kind": "pit",
+      "guardian": "kingdom_core:hill_troll",
+      "guardian_name": "Chained Beast",
+      "guardian_health": 2.0,
+      "waves": [
+        {
+          "enemies": {
+            "kingdom_core:bloodthrall": 3
+          }
+        },
+        {
+          "enemies": {
+            "kingdom_core:night_bat": 2,
+            "kingdom_core:bloodthrall": 2
+          }
+        }
+      ],
+      "per_extra_player": 2,
+      "coin_reward": 35,
+      "supplies": true
+    },
+    {
       "name": "Blood Court",
+      "kind": "guardian",
       "guardian": "kingdom_core:vampire_noble",
       "guardian_name": "Tower Lord",
-      "guardian_health": 2.0,
-      "enemies": {
-        "kingdom_core:bloodthrall": 2
-      },
-      "per_extra_player": 1,
-      "coin_reward": 45,
+      "guardian_health": 3.0,
+      "waves": [
+        {
+          "enemies": {
+            "kingdom_core:bloodthrall": 2,
+            "kingdom_core:bone_caller": 1
+          }
+        },
+        {
+          "enemies": {
+            "kingdom_core:bloodthrall": 2,
+            "kingdom_core:wailing_banshee": 1
+          },
+          "elites": {
+            "kingdom_core:bloodthrall": 1
+          }
+        }
+      ],
+      "per_extra_player": 2,
+      "coin_reward": 50,
       "supplies": true
     }
-  ]
+  ],
+  "pool_picks": 2
 }

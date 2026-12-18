@@ -39,20 +39,33 @@ import net.minecraft.world.level.levelgen.Heightmap;
  * <li>Wildlife: the biome's own animals (rabbits, sheep, foxes...) are topped up near players out in the wilds,
  * because vanilla only places most animals once, when the land is first made, and hunted land stays empty.</li>
  * </ul>
+ * <p>Calmer wilds (play test 2026-12-18: "I have to fight 15 different mobs if I stand still for 10 seconds; half
+ * the time I fight 2 other mob types to beat my quest mob"). The cause was vanilla's own spawner: it fills a monster
+ * cap of 70 per player with whatever the biome lists, and our enemies may spawn in daylight. Now this spawner is the
+ * only source of wild overworld monsters (see {@link #onFinalizeSpawn}), with small local caps, like the fixed
+ * camps with a max-mobs cap that RPG servers use (MythicMobs spawners) instead of vanilla's per-player cap.
+ * While a player hunts for a quest, the pick near them favours their prey and other enemies come alone.
  * Draft numbers, tuned in play testing.
  */
 public final class WildsSpawner {
     public static final int PERIOD_TICKS = 200;
     /** Chance per player per check. */
-    public static final double CHANCE = 0.4;
-    /** No new group while this many of our enemies are already near the player. */
-    public static final int LOCAL_CAP = 5;
+    public static final double CHANCE = 0.3;
+    /** No new group while this many of our enemies are already near the player (first ring: {@link #LOCAL_CAP_RING1}). */
+    public static final int LOCAL_CAP = 4;
+    public static final int LOCAL_CAP_RING1 = 3;
+    /** Biggest group in one spawn. */
+    public static final int MAX_GROUP = 3;
+    /** A quest prey that can spawn at the spot is picked this often for a player hunting it. */
+    public static final double PREY_CHANCE = 0.75;
+    /** True while this class places a mob, so {@link #onFinalizeSpawn} lets it through. */
+    private static boolean placing;
     private static final int CAP_RADIUS = 48;
     private static final int MIN_DIST = 20, MAX_DIST = 40;
     private static final int TRIES = 16;
     /** Spiders: weight in the pick (bandits are 20; spiders are the first quest) and group size. */
     public static final int SPIDER_WEIGHT = 30;
-    private static final int SPIDER_MIN = 1, SPIDER_MAX = 3;
+    private static final int SPIDER_MIN = 1, SPIDER_MAX = 2;
     /** Wildlife: chance per player per check, and no top-up while this many animals are near. */
     public static final double ANIMAL_CHANCE = 0.3;
     public static final int ANIMAL_CAP = 8;
@@ -68,7 +81,8 @@ public final class WildsSpawner {
         if (level.getDifficulty() == Difficulty.PEACEFUL || !level.getGameRules().getBoolean(GameRules.RULE_DOMOBSPAWNING)) return;
         for (ServerPlayer player : level.players()) {
             if (player.isSpectator() || player.isCreative() || !player.isAlive()) continue;
-            if (level.getRandom().nextDouble() < CHANCE) trySpawn(level, player.blockPosition(), level.getRandom());
+            if (level.getRandom().nextDouble() < CHANCE) trySpawn(level, player.blockPosition(), level.getRandom(),
+                    com.dominiontrademarketing.kingdomcore.quest.QuestHunt.targets(player));
             if (level.getRandom().nextDouble() < ANIMAL_CHANCE) tryWildlife(level, player.blockPosition(), level.getRandom());
         }
     }
@@ -101,6 +115,8 @@ public final class WildsSpawner {
         for (MobSpawnSettings.SpawnerData d : level.getBiome(spot).value().getMobSettings().getMobs(MobCategory.MONSTER).unwrap()) {
             if (d.type == EntityType.SPIDER) {
                 if (spiderCanSpawn(level, spot, random)) out.add(new MobSpawnSettings.SpawnerData(EntityType.SPIDER, SPIDER_WEIGHT, SPIDER_MIN, SPIDER_MAX));
+            } else if (d.type == EntityType.SLIME) { // swamp bounties: vanilla's spawner no longer places them
+                if (canSpawnAt(EntityType.SLIME, level, spot, random)) out.add(d);
             } else if (ours(d.type) && fits(d.type, level, spot, random)) {
                 out.add(d);
             }
@@ -150,15 +166,42 @@ public final class WildsSpawner {
                 mob.discard();
                 continue;
             }
-            net.neoforged.neoforge.event.EventHooks.finalizeMobSpawn(mob, level, level.getCurrentDifficultyAt(p), MobSpawnType.NATURAL, null);
-            if (mob.isSpawnCancelled()) {
-                mob.discard();
-                continue;
-            }
-            level.addFreshEntityWithPassengers(mob);
+            if (!place(level, mob, p)) continue;
             out.add(mob);
         }
         return out;
+    }
+
+    /** Finalizes and adds a mob as a natural spawn (town and land rules still apply). False if it was cancelled. */
+    private static boolean place(ServerLevel level, Mob mob, BlockPos p) {
+        placing = true;
+        try {
+            net.neoforged.neoforge.event.EventHooks.finalizeMobSpawn(mob, level, level.getCurrentDifficultyAt(p), MobSpawnType.NATURAL, null);
+        } finally {
+            placing = false;
+        }
+        if (mob.isSpawnCancelled()) {
+            mob.discard();
+            return false;
+        }
+        level.addFreshEntityWithPassengers(mob);
+        return true;
+    }
+
+    /**
+     * Vanilla's natural spawner no longer places wild monsters in the overworld; this class does, with its caps.
+     * Spawners, structures, commands, eggs, events and boss summons are untouched.
+     */
+    public static void onFinalizeSpawn(net.neoforged.neoforge.event.entity.living.FinalizeSpawnEvent event) {
+        if (!(event.getLevel().getLevel() instanceof ServerLevel level)) return;
+        if (blocksNatural(level, event.getEntity(), event.getSpawnType())) event.setSpawnCancelled(true);
+    }
+
+    /** Whether this is a vanilla-spawner wild monster in the overworld (also used by the boot check). */
+    public static boolean blocksNatural(Level level, net.minecraft.world.entity.Entity e, MobSpawnType type) {
+        if (placing || !level.dimension().equals(Level.OVERWORLD) || !(e instanceof Enemy)) return false;
+        if (type != MobSpawnType.NATURAL && type != MobSpawnType.CHUNK_GENERATION) return false;
+        return ours(e.getType()) || VanillaSpawns.ALLOWED.contains(e.getType());
     }
 
     /** Spiders: vanilla's rules minus the darkness, plus our first ring (never in or next to town). */
@@ -174,9 +217,19 @@ public final class WildsSpawner {
      * wrong ring, too bright, no room, already crowded, or inside town or another protected place).
      */
     public static int trySpawn(ServerLevel level, BlockPos center, RandomSource random) {
+        return trySpawn(level, center, random, java.util.Set.of());
+    }
+
+    /**
+     * As {@link #trySpawn(ServerLevel, BlockPos, RandomSource)} for a player hunting {@code prey}: a prey creature
+     * that fits the spot is picked {@link #PREY_CHANCE} of the time, and anything else comes alone.
+     */
+    public static int trySpawn(ServerLevel level, BlockPos center, RandomSource random, java.util.Set<EntityType<?>> prey) {
         if (level.dimension() != Level.OVERWORLD) return 0;
-        if (EnemySpawns.tierAt(level.getServer(), center) < 1) return 0;
-        if (nearby(level, center) >= LOCAL_CAP) return 0;
+        int tier = EnemySpawns.tierAt(level.getServer(), center);
+        if (tier < 1) return 0;
+        int room = capAt(tier) - nearby(level, center);
+        if (room <= 0) return 0;
         boolean underground = !level.canSeeSky(center.above()) && center.getY() < level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, center.getX(), center.getZ()) - 8;
         for (int i = 0; i < TRIES; i++) {
             double a = random.nextDouble() * Math.PI * 2;
@@ -190,12 +243,23 @@ public final class WildsSpawner {
             if (level.getNearestPlayer(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 16, false) != null) continue;
             List<MobSpawnSettings.SpawnerData> list = eligible(level, spot, random);
             if (list.isEmpty()) continue;
-            MobSpawnSettings.SpawnerData pick = pick(list, random);
+            MobSpawnSettings.SpawnerData pick = null;
+            List<MobSpawnSettings.SpawnerData> wanted = new ArrayList<>();
+            for (var d : list) if (prey.contains(d.type)) wanted.add(d);
+            if (!wanted.isEmpty() && random.nextDouble() < PREY_CHANCE) pick = pick(wanted, random);
+            if (pick == null) pick = pick(list, random);
             if (pick == null) continue;
-            int n = spawnGroup(level, pick, spot, random);
+            int max = Math.min(room, MAX_GROUP);
+            if (!prey.isEmpty() && !prey.contains(pick.type)) max = 1;
+            int n = spawnGroup(level, pick, spot, random, max);
             if (n > 0) return n;
         }
         return 0;
+    }
+
+    /** How many of our enemies may be near a player before no more spawn, by ring. */
+    public static int capAt(int tier) {
+        return tier <= 1 ? LOCAL_CAP_RING1 : LOCAL_CAP;
     }
 
     private static MobSpawnSettings.SpawnerData pick(List<MobSpawnSettings.SpawnerData> list, RandomSource random) {
@@ -211,13 +275,14 @@ public final class WildsSpawner {
     }
 
     @SuppressWarnings("unchecked")
-    private static int spawnGroup(ServerLevel level, MobSpawnSettings.SpawnerData data, BlockPos spot, RandomSource random) {
+    private static int spawnGroup(ServerLevel level, MobSpawnSettings.SpawnerData data, BlockPos spot, RandomSource random, int max) {
         EntityType<? extends Mob> type = (EntityType<? extends Mob>) data.type;
-        int count = data.minCount + random.nextInt(Math.max(1, data.maxCount - data.minCount + 1));
+        int count = Math.min(max, data.minCount + random.nextInt(Math.max(1, data.maxCount - data.minCount + 1)));
         int spawned = 0;
         for (int i = 0; i < count; i++) {
             BlockPos p = i == 0 ? spot : spot.offset(random.nextInt(5) - 2, 0, random.nextInt(5) - 2);
-            if (type == EntityType.SPIDER ? !spiderCanSpawn(level, p, random) : !fits(type, level, p, random)) continue;
+            boolean pest = type == EntityType.SPIDER || type == EntityType.SLIME || type == EntityType.CAVE_SPIDER;
+            if (pest ? !canSpawnAt(type, level, p, random) : !fits(type, level, p, random)) continue;
             if (!level.noCollision(type.getSpawnAABB(p.getX() + 0.5, p.getY(), p.getZ() + 0.5))) continue;
             Mob mob = type.create(level);
             if (mob == null) continue;
@@ -226,12 +291,7 @@ public final class WildsSpawner {
                 mob.discard();
                 continue;
             }
-            net.neoforged.neoforge.event.EventHooks.finalizeMobSpawn(mob, level, level.getCurrentDifficultyAt(p), MobSpawnType.NATURAL, null);
-            if (mob.isSpawnCancelled()) { // the town keeps its walls clear
-                mob.discard();
-                continue;
-            }
-            level.addFreshEntityWithPassengers(mob);
+            if (!place(level, mob, p)) continue; // the town keeps its walls clear
             spawned++;
         }
         return spawned;
@@ -269,7 +329,7 @@ public final class WildsSpawner {
             }
             MobSpawnSettings.SpawnerData pick = pick(list, random);
             if (pick == null) continue;
-            int n = spawnGroup(level, pick, spot, random);
+            int n = spawnGroup(level, pick, spot, random, MAX_GROUP);
             if (n > 0) return n;
         }
         return 0;

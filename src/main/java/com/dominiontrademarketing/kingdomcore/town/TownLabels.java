@@ -26,6 +26,8 @@ import net.minecraft.world.phys.AABB;
 public final class TownLabels {
     /** Tag on every floating name, so re-placing them removes the old ones. */
     public static final String TAG = "kingdom_core_town_label";
+    /** Extra tag on the bounty board posters (they are put up and cleared with the names). */
+    public static final String POSTER_TAG = "kingdom_core_town_poster";
 
     private TownLabels() {}
 
@@ -52,6 +54,16 @@ public final class TownLabels {
             if (label.sign() != null) hangSign(level, origin.offset(label.sign()), label.signFacing(), label.name(), label.signKind());
         }
         for (TownBuilder.Sign sign : meta.signs()) putSign(level, origin.offset(sign.pos()), sign);
+        for (TownBuilder.Poster poster : meta.posters()) {
+            double x = origin.getX() + poster.x(), y = origin.getY() + poster.y(), z = origin.getZ() + poster.z();
+            level.getChunk(net.minecraft.util.Mth.floor(x) >> 4, net.minecraft.util.Mth.floor(z) >> 4);
+            Entity e = EntityType.loadEntityRecursive(poster(level, poster, x, y, z), level, v -> v);
+            if (e == null) continue;
+            e.addTag(TAG);
+            e.addTag(POSTER_TAG);
+            e.addTag(TAG + "_" + gen);
+            level.addFreshEntity(e);
+        }
         return n;
     }
 
@@ -84,6 +96,50 @@ public final class TownLabels {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < 4; i++) sb.append(be.getFrontText().getMessage(i, false).getString()).append('|');
         return sb.toString();
+    }
+
+    /**
+     * A poster: a text display lying flat against a wall (fixed, not turning to the viewer), lit, with a paper
+     * background. About twice the size of sign text at scale 0.75 (play test 2026-12-17: the board's sign
+     * notices were unreadable).
+     */
+    static CompoundTag poster(ServerLevel level, TownBuilder.Poster poster, double x, double y, double z) {
+        CompoundTag t = new CompoundTag();
+        t.putString("id", "minecraft:text_display");
+        ListTag pos = new ListTag();
+        pos.add(DoubleTag.valueOf(x));
+        pos.add(DoubleTag.valueOf(y));
+        pos.add(DoubleTag.valueOf(z));
+        t.put("Pos", pos);
+        net.minecraft.core.Direction dir = net.minecraft.core.Direction.byName(poster.facing());
+        ListTag rot = new ListTag();
+        rot.add(FloatTag.valueOf(dir == null ? 0f : dir.toYRot()));
+        rot.add(FloatTag.valueOf(0f));
+        t.put("Rotation", rot);
+        net.minecraft.network.chat.MutableComponent text = Component.empty();
+        for (int i = 0; i < poster.lines().size(); i++) {
+            TownBuilder.PosterLine l = poster.lines().get(i);
+            if (i > 0) text.append("\n");
+            text.append(Component.literal(l.text()).withStyle(st -> st.withColor(l.color()).withBold(l.bold())));
+        }
+        t.putString("text", Component.Serializer.toJson(text, level.registryAccess()));
+        t.putString("billboard", "fixed");
+        t.putString("alignment", "center");
+        t.putInt("background", poster.background());
+        t.putInt("line_width", 200);
+        t.putFloat("view_range", 1.0f);
+        CompoundTag light = new CompoundTag();
+        light.putInt("sky", 15);
+        light.putInt("block", 15);
+        t.put("brightness", light);
+        t.putBoolean("shadow", poster.background() == 0);
+        CompoundTag tr = new CompoundTag();
+        tr.put("left_rotation", floats(0, 0, 0, 1));
+        tr.put("right_rotation", floats(0, 0, 0, 1));
+        tr.put("translation", floats(0, 0, 0));
+        tr.put("scale", floats(poster.scale(), poster.scale(), poster.scale()));
+        t.put("transformation", tr);
+        return t;
     }
 
     private static CompoundTag display(ServerLevel level, String name, BlockPos p) {
