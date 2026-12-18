@@ -283,6 +283,9 @@ public final class Jeweler {
             String rough = MiningSettings.gemId(w[0], "rough");
             d.action(rough, name(rough).replace("Rough ", ""), w[1], "kingdom jeweler");
         }
+        d.section("What gems are for");
+        d.line("Set gems into weapons and armor here: hold the item and talk to me. Better cut gems are stronger, and I take them out for free.");
+        d.line("Gemforged gear: craft it from Deepsteel ingots and a polished gem. Made for mining, with a crystal punch in a fight.");
         d.action("minecraft:arrow", "Back", "Sell and cut gems", "kingdom jeweler");
         d.close("Goodbye");
         ClientSync.openDialog(p, d);
