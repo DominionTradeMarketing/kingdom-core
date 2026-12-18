@@ -32,6 +32,7 @@ public class SkinnedHumanoidRenderer<T extends Mob & Skinned> extends HumanoidMo
                 new HumanoidArmorModel<>(context.bakeLayer(ModelLayers.PLAYER_INNER_ARMOR)),
                 new HumanoidArmorModel<>(context.bakeLayer(ModelLayers.PLAYER_OUTER_ARMOR)),
                 context.getModelManager()));
+        addLayer(new HumanoidDecor<>(this));   // 3D hoods, capes, robes... for enemies that have decor/<id>.json
     }
 
     /** Bow drawn while fighting; items held out rather than hanging by the side. */
