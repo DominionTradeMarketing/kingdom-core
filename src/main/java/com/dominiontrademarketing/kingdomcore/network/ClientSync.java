@@ -794,14 +794,24 @@ public final class ClientSync {
         }
         if (info != null && player.level().dimension() == net.minecraft.world.level.Level.OVERWORLD) {
             int tier = com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns.tierAt(player.server, player.blockPosition());
+            // Night creatures by day: nothing to hunt yet, so say so and when (play test 2026-12-18: the Lich story's
+            // arrow led to an empty spot at noon). Sleeping skips to night.
+            boolean waitForNight = info.night() && player.level().isDay();
+            String nightNote = "";
+            if (waitForNight) {
+                long t = player.level().getDayTime() % 24000L;
+                long mins = Math.max(1, (13000L - t + 1199L) / 1200L);
+                nightNote = "Night only: " + mins + " min to dusk";
+            }
             if (tier < info.tier()) {
                 String text = tier == 0 ? "Leave town: " + name + " live past the safe ring" : "Head out: " + name + " live in tier " + info.tier() + " lands";
                 net.minecraft.core.BlockPos out = com.dominiontrademarketing.kingdomcore.quest.QuestHunt.outward(player.serverLevel(), player.blockPosition(), info.tier());
                 return guide(goalJson(text, GlobalPos.of(net.minecraft.world.level.Level.OVERWORLD, out), player),
-                        name, tier == 0 ? "Head out of town" : "Head farther from town");
+                        name, waitForNight ? nightNote + ". Head out meanwhile" : tier == 0 ? "Head out of town" : "Head farther from town");
             }
-            if (info.night() && player.level().isDay() && !hint.toLowerCase(java.util.Locale.ROOT).contains("night")) {
-                return guide(goalJson(hint + " (they come out at night)", null, player), name, "They come out at night");
+            if (waitForNight) {
+                return guide(goalJson("Wait for nightfall: " + name + " come out at night", null, player), name,
+                        "You're in their lands. " + nightNote);
             }
             return guide(goalJson("Search nearby: " + name, null, player), name, "You're here. More come to you: look for the yellow !");
         }
