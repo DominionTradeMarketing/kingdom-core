@@ -71,10 +71,12 @@ public final class AccessoryShop {
         if (cr != null) {
             String gem = "kingdom_core:flawless_" + cr.gem();
             AccessorySettings.ClassRingCost c = s().classRing();
-            String need = "1 " + Jeweler.name(gem) + " (have " + Jeweler.count(p, gem) + ") · " + c.silver() + " Silver Ingots (have "
-                    + Jeweler.count(p, SILVER) + ") · " + c.coins() + " coins";
+            // what the ring does is its own line: a row's detail has room for three lines at most
+            String need = Jeweler.name(gem) + " " + Math.min(1, Jeweler.count(p, gem)) + "/1 · Silver Ingot "
+                    + Math.min(c.silver(), Jeweler.count(p, SILVER)) + "/" + c.silver() + " · " + c.coins() + " coins";
             if (Accessories.record(p).level < c.level()) need = "From Lv " + c.level() + " · " + need;
-            d.action(cr.item(), "Make my class ring", cr.text() + "\n" + need, "kingdom accessory ring");
+            d.line("Your class ring: " + cr.text());
+            d.action(cr.item(), "Make my class ring", need, "kingdom accessory ring");
         }
         AccessorySettings.GemRing g = s().gemRing();
         int ringSlot = find(p, st -> Accessories.gemOf(st) != null);
