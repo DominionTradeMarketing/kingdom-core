@@ -1666,9 +1666,22 @@ public final class PlaytestClient {
             var sp = steward.blockPosition();
             tp(more, sp.getX() + 2.5, sp.getY(), sp.getZ() + 0.5, sp.getX() + 0.5, sp.getY() + 1.5, sp.getZ() + 0.5);
             more.add((m, u) -> {
-                NpcEntity st = nearestNpc(m, "Steward", 8);
-                if (st != null) m.gameMode.interact(m.player, st, InteractionHand.MAIN_HAND);
-                else problem("lost the Steward");
+                // the Steward walks about the Keep (and the spot beside him can be a wall): stand next to him again
+                NpcEntity st = nearestNpc(m, "Steward", 64);
+                if (st == null) {
+                    if (u < 100) return false;
+                    problem("lost the Steward");
+                    return true;
+                }
+                if (st.distanceTo(m.player) > 3) {
+                    if (u % 40 == 0) {
+                        m.player.connection.sendCommand(String.format(Locale.ROOT, "tp @s %.2f %.2f %.2f facing %.2f %.2f %.2f",
+                                st.getX(), st.getY(), st.getZ(), st.getX(), st.getEyeY(), st.getZ() + 1));
+                    }
+                    if (u < 160) return false;
+                    note("the Steward stayed " + String.format(Locale.ROOT, "%.1f", st.distanceTo(m.player)) + " blocks away");
+                }
+                m.gameMode.interact(m.player, st, InteractionHand.MAIN_HAND);
                 return true;
             });
             waitFor(more, "a screen from the Steward", () -> Minecraft.getInstance().screen != null, 100);
