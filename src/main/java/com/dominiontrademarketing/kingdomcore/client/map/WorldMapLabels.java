@@ -115,6 +115,9 @@ public final class WorldMapLabels {
             String text = l.kind().equals("gate") && !l.known() ? l.name() + " (not found yet)" : l.name();
             if (MapLandmarks.label(g, mc.font, text, MapLandmarks.textColor(l), (float) p[0], (float) p[1] + 6, 1f, taken)) drawn++;
         }
+        // biome region names go in the space the landmark names left, then the biome under the mouse
+        BiomeLabels.draw(g, mc.font, cam, screen.width, screen.height, mc.getWindow().getGuiScale(), taken);
+        BiomeLabels.drawHover(g, mc.font, cam, mc.mouseHandler.xpos(), mc.mouseHandler.ypos(), screen.width, screen.height);
         g.pose().popPose();
         lastDrawn = drawn;
         lastOnScreen = onScreen;

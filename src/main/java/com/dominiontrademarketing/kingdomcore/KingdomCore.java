@@ -106,7 +106,9 @@ public class KingdomCore {
         bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownMobs::onLivingDeath);
         bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownMobs::onFinalizeSpawn);
         bus.addListener(com.dominiontrademarketing.kingdomcore.enemy.VanillaSpawns::onFinalizeSpawn);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.enemy.AntiKite::onIncomingDamage);
         bus.addListener(com.dominiontrademarketing.kingdomcore.enemy.VanillaSpawns::onServerStarted);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner::onFinalizeSpawn);
         bus.addListener(QuestManager::onLivingDeath);
         bus.addListener(com.dominiontrademarketing.kingdomcore.quest.StarterPath::onLivingDeath);
         bus.addListener(QuestManager::onLivingDrops);
@@ -115,10 +117,10 @@ public class KingdomCore {
         bus.addListener(Passives::onHeal);
         bus.addListener(Passives::onDeath);
         bus.addListener(Passives::onProjectileImpact);
-        bus.addListener(Passives::onEntityJoin);
         // Lowest priority so the inventory is only kept if nothing else cancelled the death (like a totem).
         bus.addListener(EventPriority.LOWEST, DungeonManager::onLivingDeath);
         bus.addListener(DungeonManager::onExperienceDrop);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.dungeon.BossLoot::onDrops);
         bus.addListener(DungeonManager::onClone);
         bus.addListener(net.neoforged.bus.api.EventPriority.LOWEST, com.dominiontrademarketing.kingdomcore.rules.KeepGear::onDeath);
         // Death graves: after KeepGear (same priority, registered later), so only what isn't kept goes in the grave.
@@ -188,6 +190,7 @@ public class KingdomCore {
         }
         PlaytestServer.register(bus);
         com.dominiontrademarketing.kingdomcore.world.BiomeMap.register(bus);
+        com.dominiontrademarketing.kingdomcore.world.BiomeRegions.register(bus);
     }
 
     private static void onServerTick(ServerTickEvent.Post event) {
@@ -211,10 +214,12 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.kingdom.KingdomGuide.tick(event.getServer());
         Land.tick(event.getServer());
         ClientSync.tick(event.getServer());
+        com.dominiontrademarketing.kingdomcore.party.MatesSync.tick(event.getServer());
         EnemySpawns.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.quest.QuestHunt.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.quest.StoryChains.tick(event.getServer());
+        com.dominiontrademarketing.kingdomcore.enemy.CaveSpiders.tick(event.getServer());
         TempBlocks.tick(event.getServer());
         RareBosses.tick(event.getServer());
     }
@@ -225,6 +230,7 @@ public class KingdomCore {
             CompanionManager.onLogout(player);
             Skills.forget(player.getUUID());
             ClientSync.forget(player.getUUID());
+            com.dominiontrademarketing.kingdomcore.party.MatesSync.forget(player.getUUID());
             com.dominiontrademarketing.kingdomcore.level.Levels.forget(player.getUUID());
             Land.forget(player.getUUID());
             Waypoints.forget(player.getUUID());
@@ -249,6 +255,7 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.kingdom.ClanNpcs.reset();
         com.dominiontrademarketing.kingdomcore.kingdom.Raids.reset();
         PartyManager.reset();
+        com.dominiontrademarketing.kingdomcore.party.MatesSync.reset();
         Abilities.reset();
         com.dominiontrademarketing.kingdomcore.curse.Curses.reset();
         Abilities.Timers.reset();

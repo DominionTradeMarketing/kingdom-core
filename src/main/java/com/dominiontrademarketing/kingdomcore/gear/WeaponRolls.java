@@ -250,7 +250,7 @@ public final class WeaponRolls {
         for (ItemEntity drop : event.getDrops()) rollIfNew(drop.getItem(), new Random(dead.getRandom().nextLong()), floor);
     }
 
-    static boolean isBoss(LivingEntity e) {
+    public static boolean isBoss(LivingEntity e) {
         if (e.getType().is(Tags.EntityTypes.BOSSES)) return true;
         for (RareBosses.Boss b : RareBosses.BOSSES) if (b.type().get() == e.getType()) return true;
         return false;

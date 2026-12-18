@@ -4,7 +4,6 @@
   "order": 3,
   "model": "horse",
   "source": "stable",
-  "price": 250,
   "about": "Big, armored and hard to knock out. A little slower than the others.",
   "icon": "minecraft:iron_horse_armor",
   "health": 46,

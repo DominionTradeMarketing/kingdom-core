@@ -2,19 +2,22 @@
   "name": "The Wandering Cleric",
   "giver": "tavern",
   "requires_boss": "naga",
-  "description": "With the Naga gone, a cleric was seen near the courtyard, hiding from redcaps. Clear them out and bring proof of your victory, and she'll travel with you.",
+  "description": "With the Naga gone, a cleric was seen hiding near the old road, robbed by bandits. Drive them off and bring back the Naga scales they stole from her, and she'll travel with you.",
   "objectives": [
     {
       "type": "kill",
-      "target": "twilightforest:redcap",
+      "target": "kingdom_core:road_bandit",
       "count": 8,
-      "text": "Redcaps defeated"
+      "text": "Road bandits defeated",
+      "hint": "Day or night, 300+ blocks from town. They come to you; follow the arrow."
     },
     {
       "type": "deliver",
       "target": "twilightforest:naga_scale",
+      "from": "kingdom_core:road_bandit",
       "count": 3,
-      "text": "Naga Scales"
+      "text": "Stolen Naga scales",
+      "hint": "Every bandit drops a scale while you need them."
     }
   ],
   "rewards": {

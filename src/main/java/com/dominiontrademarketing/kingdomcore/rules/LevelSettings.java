@@ -24,7 +24,8 @@ public record LevelSettings(
         int[] ringLevels,
         int postCapEvery, int postCapCoins,
         List<Milestone> milestones,
-        Map<String, Double> powers) {
+        Map<String, Double> powers,
+        List<Rank> ranks) {
 
     /** The powers a milestone can unlock. */
     public static final Set<String> POWERS = Set.of("second_wind", "lifesteal", "executioner", "aura", "battle_fury", "heroic_leap", "gold_aura");
@@ -35,8 +36,23 @@ public record LevelSettings(
      */
     public record Milestone(int level, String name, String desc, int coins, String weapon, String power) {}
 
+    /** A level rank shown in front of names (tab list, chat, name tags): from {@code from} up to the next rank. */
+    public record Rank(int from, String name, int color) {}
+
+    /** Picked by the person 2026-12-18: six ranks, ten levels each, Legend from 50 on. */
+    public static final List<Rank> DEFAULT_RANKS = List.of(
+            new Rank(1, "Wanderer", 0xAAAAAA), new Rank(10, "Adventurer", 0x55FF55), new Rank(20, "Veteran", 0x55FFFF),
+            new Rank(30, "Champion", 0xD27CFF), new Rank(40, "Hero", 0xFFA030), new Rank(50, "Legend", 0xFFD84A));
+
     public static final LevelSettings DEFAULTS = new LevelSettings(150, 50, 2600, 0, 0, 50, 0.02, 5, 0.006, Map.of(),
-            new int[] {1, 10, 20, 30, 40}, 5, 250, List.of(), Map.of());
+            new int[] {1, 10, 20, 30, 40}, 5, 250, List.of(), Map.of(), DEFAULT_RANKS);
+
+    /** The rank for a level: the highest one whose {@code from} it has reached (the first rank below that). */
+    public Rank rank(int level) {
+        Rank best = ranks.get(0);
+        for (Rank r : ranks) if (level >= r.from()) best = r;
+        return best;
+    }
 
     /**
      * XP needed to go from {@code level} to the next. Past {@code lateFrom} each level adds {@code lateStep} more on
@@ -143,6 +159,17 @@ public record LevelSettings(
             }
         }
         milestones.sort(java.util.Comparator.comparingInt(Milestone::level));
+        List<Rank> ranks = new ArrayList<>();
+        if (json.has("ranks")) {
+            for (JsonElement e : json.getAsJsonArray("ranks")) {
+                JsonObject r = e.getAsJsonObject();
+                String c = r.get("color").getAsString();
+                if (!c.matches("#[0-9A-Fa-f]{6}")) throw new IllegalArgumentException(id + ": rank color must look like #A1B2C3, not " + c);
+                ranks.add(new Rank(r.get("from").getAsInt(), r.get("name").getAsString(), Integer.parseInt(c.substring(1), 16)));
+            }
+            ranks.sort(java.util.Comparator.comparingInt(Rank::from));
+        }
+        if (ranks.isEmpty()) ranks.addAll(DEFAULT_RANKS);
         JsonObject post = json.has("past_cap") ? json.getAsJsonObject("past_cap") : new JsonObject();
         return new LevelSettings(
                 curve.has("base") ? curve.get("base").getAsInt() : DEFAULTS.xpBase,
@@ -157,7 +184,7 @@ public record LevelSettings(
                 xp, rings,
                 post.has("every") ? Math.max(1, post.get("every").getAsInt()) : DEFAULTS.postCapEvery,
                 post.has("coins") ? post.get("coins").getAsInt() : DEFAULTS.postCapCoins,
-                List.copyOf(milestones), powers);
+                List.copyOf(milestones), powers, List.copyOf(ranks));
     }
 
     private static Map<String, Double> numbers(JsonObject json, String key) {

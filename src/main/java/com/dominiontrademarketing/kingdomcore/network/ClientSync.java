@@ -523,6 +523,9 @@ public final class ClientSync {
             o.add("questNext", n);
         }
         o.add("goal", goal(player, r, data));
+        JsonArray prey = new JsonArray();
+        for (int id : com.dominiontrademarketing.kingdomcore.quest.QuestHunt.marked(player)) prey.add(id);
+        o.add("prey", prey);
         o.add("contracts", com.dominiontrademarketing.kingdomcore.qol.Contracts.json(player));
         o.add("party", PartyManager.hud(player));
         com.dominiontrademarketing.kingdomcore.data.Clan clan = data.clanOf(player.getUUID());
@@ -595,7 +598,7 @@ public final class ClientSync {
             }
             if (st == QuestDefinition.Status.AVAILABLE) {
                 NpcManager.Role role = NpcManager.Role.byId(story.giver());
-                JsonObject g = goalJson(label + "accept " + story.name() + " (quest log J or the " + (role != null ? role.title() : "quest giver") + ")",
+                JsonObject g = goalJson(label + "start " + story.name() + " at the " + (role != null ? role.title() : "quest giver"),
                         role != null ? npc(data, role) : null, player);
                 g.addProperty("story", true);
                 return g;

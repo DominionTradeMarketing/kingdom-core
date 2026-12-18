@@ -87,6 +87,7 @@ public final class MiningContent {
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
         modBus.addListener(MiningContent::onCreativeTabs);
+        Gemforged.registerContent(modBus);
     }
 
     private static void onCreativeTabs(BuildCreativeModeTabContentsEvent event) {

@@ -122,9 +122,11 @@ public final class GameplaySelfTest {
         out.add(part("companions", () -> companions(level, hero, center)));
         out.add(part("mounts: whistle, Stablemaster, buy, coats, knock out", () -> com.dominiontrademarketing.kingdomcore.mount.MountSelfTest.run(level, hero, center)));
         out.add(part("bestiary", () -> bestiary(hero)));
+        out.add(part("no kiting: shot melee enemies leap and rush, trolls throw rocks", () -> antiKite(level, hero, center)));
         out.add(part("screens and HUD data", () -> screens(level, hero, center)));
         out.add(part("discord bridge off without a config", GameplaySelfTest::discord));
         out.add(part("pistons and monsters can't grief protected land", () -> landGuards(level, center)));
+        out.add(part("cave spiders find cave mouths", () -> caveMouths(level)));
         out.add(part("town building names", () -> townLabels(level)));
         out.add(part("every item, mob and effect has a name, model and icon", GameplaySelfTest::assets));
         out.add(part("kingdom book and station screens", () -> kingdomScreens(level, hero)));
@@ -429,6 +431,18 @@ public final class GameplaySelfTest {
                                 || o.type() == QuestDefinition.ObjectiveType.VISIT);
                 QuestDefinition.Objective lastObjective = quest.objectives().isEmpty() ? null : quest.objectives().get(quest.objectives().size() - 1);
                 for (QuestDefinition.Objective o : quest.objectives()) {
+                    // Every creature a quest sends you after must spawn in our wilds, so the arrow and the hunt helper can
+                    // lead you to it (play test 2026-12-18: "How do you find this?" for Twilight Forest redcaps), and every
+                    // modded hand-in item must name the creature that drops it.
+                    if (!o.hunt().isEmpty()) {
+                        var huntType = EntityType.byString(o.hunt());
+                        // monsters only: farm animals (the Tanner's cows) live everywhere already
+                        if (huntType.isPresent() && huntType.get().getCategory() == net.minecraft.world.entity.MobCategory.MONSTER
+                                && com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns.info(huntType.get()) == null)
+                            bad.add(quest.id() + " sends players after " + o.hunt() + ", which never spawns in the wilds");
+                    }
+                    if (o.type() == QuestDefinition.ObjectiveType.DELIVER && !o.target().startsWith("minecraft:") && o.from().isEmpty())
+                        bad.add(quest.id() + " asks for " + o.target() + " with no creature that drops it (\"from\")");
                     switch (o.type()) {
                         case KILL -> {
                             var type = EntityType.byString(o.target());
@@ -515,7 +529,7 @@ public final class GameplaySelfTest {
             AABB around = new AABB(center).inflate(10);
             level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, around).forEach(Entity::discard);
             int need = venomQuest.objectives().get(0).count();
-            // Quest tracker (quest/QuestHunt): a spider nearby is what the HUD points at, and it glows.
+            // Quest tracker (quest/QuestHunt): a spider nearby is what the HUD points at, and it gets a marker.
             if (!"minecraft:spider".equals(venomQuest.objectives().get(0).hunt())) bad.add("venom_tracks doesn't name spiders as the eye source (\"from\")");
             net.minecraft.world.entity.monster.Spider prey = EntityType.SPIDER.create(level);
             if (prey != null) {
@@ -526,7 +540,10 @@ public final class GameplaySelfTest {
                 BlockPos seen = com.dominiontrademarketing.kingdomcore.quest.QuestHunt.lastSeen(hero, EntityType.SPIDER);
                 if (seen == null) bad.add("quest tracker didn't find a spider 6 blocks away");
                 else if (seen.distSqr(prey.blockPosition()) > 4) bad.add("quest tracker points at " + seen + ", spider is at " + prey.blockPosition());
-                if (!prey.hasEffect(net.minecraft.world.effect.MobEffects.GLOWING)) bad.add("nearby quest prey doesn't glow");
+                if (!com.dominiontrademarketing.kingdomcore.quest.QuestHunt.marked(hero).contains(prey.getId())) bad.add("nearby quest prey has no marker");
+                // the marker is for the hunter only: no glow effect that every player would see
+                if (prey.hasEffect(net.minecraft.world.effect.MobEffects.GLOWING)) bad.add("quest prey glows for everyone");
+                if (!com.dominiontrademarketing.kingdomcore.network.ClientSync.json(hero).contains("\"prey\":[")) bad.add("HUD sync has no prey list");
                 var step = com.dominiontrademarketing.kingdomcore.network.ClientSync.huntStep(hero, venomQuest.objectives().get(0), "x");
                 if (!step.has("x")) bad.add("hunt step with a spider nearby has no arrow");
                 prey.discard();
@@ -922,6 +939,18 @@ public final class GameplaySelfTest {
         if (!PartyManager.sameParty(a.getUUID(), b.getUUID())) bad.add("accept did not join");
         if (!PartyManager.isLeader(a)) bad.add("inviter is not leader");
         if (PartyManager.members(a.getUUID()).size() != 2) bad.add("members " + PartyManager.members(a.getUUID()).size());
+        // where your mates are, for the outline, markers and map faces (party/MatesSync)
+        {
+            var mates = com.dominiontrademarketing.kingdomcore.party.MatesSync.json(a, id -> id.equals(b.getUUID()) ? b : null);
+            if (mates.size() != 1) bad.add("mates list has " + mates.size() + " entries, expected the one party mate");
+            else {
+                var m = mates.get(0).getAsJsonObject();
+                if (!"party".equals(m.get("kind").getAsString())) bad.add("mate kind " + m.get("kind"));
+                if (!b.getUUID().toString().equals(m.get("id").getAsString())) bad.add("mate id is not the friend");
+                if (Math.abs(m.get("x").getAsDouble() - b.getX()) > 0.1) bad.add("mate x " + m.get("x") + " vs " + b.getX());
+            }
+            if (!com.dominiontrademarketing.kingdomcore.party.MatesSync.json(a, id -> null).isEmpty()) bad.add("offline mate listed");
+        }
         PartyManager.invite(a, a);
         PartyManager.hud(a);
         PartyManager.openScreen(a, "Party", "minecraft:writable_book", List.of());
@@ -1120,6 +1149,37 @@ public final class GameplaySelfTest {
 
     // ------------------------------------------------------------ land guards
 
+    /** A pit with a tunnel going in counts as a cave mouth (enemy/CaveSpiders); flat ground and a shallow dip don't. */
+    private static String caveMouths(ServerLevel level) {
+        List<String> bad = new ArrayList<>();
+        int x0 = 430_000, z0 = 430_000;
+        // a block of stone up to y 70, nothing above
+        for (int dx = -7; dx <= 7; dx++) {
+            for (int dz = -7; dz <= 7; dz++) {
+                for (int y = 55; y < level.getMaxBuildHeight(); y++) {
+                    BlockPos p = new BlockPos(x0 + dx, y, z0 + dz);
+                    if (y <= 70) level.setBlock(p, Blocks.STONE.defaultBlockState(), 2);
+                    else if (!level.getBlockState(p).isAir()) level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+                }
+            }
+        }
+        if (com.dominiontrademarketing.kingdomcore.enemy.CaveSpiders.caveMouth(level, x0 + 2, z0 + 2) != null) bad.add("flat ground counted as a cave");
+        // a shaft 6 deep with a tunnel going in at the bottom
+        for (int y = 65; y <= 70; y++) level.setBlock(new BlockPos(x0, y, z0), Blocks.AIR.defaultBlockState(), 2);
+        level.setBlock(new BlockPos(x0 + 1, 65, z0), Blocks.AIR.defaultBlockState(), 2);
+        level.setBlock(new BlockPos(x0 + 2, 65, z0), Blocks.AIR.defaultBlockState(), 2);
+        BlockPos mouth = com.dominiontrademarketing.kingdomcore.enemy.CaveSpiders.caveMouth(level, x0, z0);
+        if (mouth == null || mouth.getY() != 65) bad.add("cave mouth not found in a shaft with a tunnel (got " + mouth + ", surface y "
+                + level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x0, z0) + ", rim y "
+                + level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x0 + 5, z0) + ", floor "
+                + level.getBlockState(new BlockPos(x0, 65, z0)) + ", tunnel " + level.getBlockState(new BlockPos(x0 + 1, 65, z0)) + ")");
+        // a 2-deep dip is just a dip
+        level.setBlock(new BlockPos(x0 - 2, 70, z0 - 2), Blocks.AIR.defaultBlockState(), 2);
+        level.setBlock(new BlockPos(x0 - 2, 69, z0 - 2), Blocks.AIR.defaultBlockState(), 2);
+        if (com.dominiontrademarketing.kingdomcore.enemy.CaveSpiders.caveMouth(level, x0 - 2, z0 - 2) != null) bad.add("a 2-block dip counted as a cave");
+        return bad.isEmpty() ? "OK" : "FAIL " + bad;
+    }
+
     private static String landGuards(ServerLevel level, BlockPos center) {
         List<String> bad = new ArrayList<>();
         KingdomData data = KingdomData.get(level.getServer());
@@ -1177,7 +1237,8 @@ public final class GameplaySelfTest {
     private static String townLabels(ServerLevel level) {
         List<String> bad = new ArrayList<>();
         AABB box = new AABB(299_000, level.getMinBuildHeight(), 299_000, 301_000, level.getMaxBuildHeight(), 301_000);
-        List<Entity> labels = level.getEntities((Entity) null, box, e -> e.getTags().contains(com.dominiontrademarketing.kingdomcore.town.TownLabels.TAG));
+        List<Entity> labels = level.getEntities((Entity) null, box, e -> e.getTags().contains(com.dominiontrademarketing.kingdomcore.town.TownLabels.TAG)
+                && !e.getTags().contains(com.dominiontrademarketing.kingdomcore.town.TownLabels.POSTER_TAG));
         if (labels.isEmpty()) return "OK none near the boot-check town (not built here)";
         int i = 0;
         for (Entity e : labels) {
@@ -1561,6 +1622,39 @@ public final class GameplaySelfTest {
     }
 
     /** An NPC standing two blocks from the player, so "talk to the NPC" checks pass. */
+    private static String antiKite(ServerLevel level, FakePlayer hero, BlockPos center) {
+        List<String> bad = new ArrayList<>();
+        var bandit = com.dominiontrademarketing.kingdomcore.registry.ModEnemies.ROAD_BANDIT.get().create(level);
+        var troll = com.dominiontrademarketing.kingdomcore.registry.ModEnemies.MOSSBACK_TROLL.get().create(level);
+        var arrow = new net.minecraft.world.entity.projectile.Arrow(level, hero, new ItemStack(Items.ARROW), null);
+        try {
+            home(hero, center);
+            bandit.moveTo(center.getX() + 12.5, center.getY(), center.getZ() + 0.5, 0, 0);
+            bandit.setOnGround(true);
+            level.addFreshEntity(bandit);
+            if (!com.dominiontrademarketing.kingdomcore.enemy.AntiKite.reacts(bandit)) bad.add("bandit not covered");
+            var shot = new LivingIncomingDamageEvent(bandit, new DamageContainer(level.damageSources().arrow(arrow, hero), 2f));
+            com.dominiontrademarketing.kingdomcore.enemy.AntiKite.onIncomingDamage(shot);
+            if (bandit.getTarget() != hero) bad.add("shot bandit didn't target the archer");
+            if (!bandit.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED)) bad.add("shot bandit didn't rush");
+            if (bandit.getDeltaMovement().y < 0.3) bad.add("shot bandit didn't leap (dy " + bandit.getDeltaMovement().y + ")");
+            if (bandit.getDeltaMovement().x >= 0) bad.add("bandit leapt away from the archer");
+
+            troll.moveTo(center.getX() + 0.5, center.getY(), center.getZ() + 10.5, 0, 0);
+            level.addFreshEntity(troll);
+            if (!com.dominiontrademarketing.kingdomcore.enemy.AntiKite.throwRock(troll, hero, 16)) bad.add("troll didn't throw a rock at 10 blocks");
+            else if (level.getEntitiesOfClass(com.dominiontrademarketing.kingdomcore.enemy.Trolls.Boulder.class,
+                    new AABB(center).inflate(20)).isEmpty()) bad.add("no boulder in the air");
+        } finally {
+            level.getEntitiesOfClass(com.dominiontrademarketing.kingdomcore.enemy.Trolls.Boulder.class, new AABB(center).inflate(40)).forEach(Entity::discard);
+            bandit.discard();
+            troll.discard();
+            arrow.discard();
+            home(hero, center);
+        }
+        return verdict(bad, "");
+    }
+
     private static String curses(ServerLevel level, FakePlayer hero, BlockPos center) {
         List<String> bad = new ArrayList<>();
         long time = level.getDayTime();
