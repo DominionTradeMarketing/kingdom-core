@@ -1,0 +1,29 @@
+{
+  "biomes_x2_no_ravines": {
+    "land_above_sea": 13.5,
+    "hills_40": 0.336,
+    "relief_256": 62.5,
+    "peaks_2000": 12,
+    "sightline_hidden_300": 0.5,
+    "highest": 303,
+    "water_share": 0.284
+  },
+  "peaks": {
+    "land_above_sea": 24.8,
+    "hills_40": 0.45,
+    "relief_256": 80.5,
+    "peaks_2000": 25,
+    "sightline_hidden_300": 0.99,
+    "highest": 304,
+    "water_share": 0.297
+  },
+  "high": {
+    "land_above_sea": 31.6,
+    "hills_40": 0.476,
+    "relief_256": 104.9,
+    "peaks_2000": 19,
+    "sightline_hidden_300": 0.99,
+    "highest": 412,
+    "water_share": 0.296
+  }
+}
