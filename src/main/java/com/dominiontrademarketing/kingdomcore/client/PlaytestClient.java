@@ -1666,13 +1666,14 @@ public final class PlaytestClient {
                 cmd(x, "execute at @s run setblock ~" + o[0] + " ~-1 ~" + o[1] + " minecraft:grass_block");
                 cmd(x, "execute at @s run place feature minecraft:fancy_oak ~" + o[0] + " ~ ~" + o[1]);
             }
+            cmd(x, "kill @e[type=!minecraft:player,tag=kingdom_wild_guard]");
             cmd(x, "weather clear");
             cmd(x, "time set 18000");
             int[] before = new int[1];
             run(x, () -> before[0] = Ambience.fireflies);
             waitTicks(x, 200);
             shot(x, "ambience-night-fireflies");
-            check(x, () -> Ambience.fireflies > before[0] ? null : "no fireflies at night in a forest");
+            check(x, () -> Ambience.fireflies > before[0] ? null : "no fireflies at night in a forest: " + Ambience.debug());
             int[] day = new int[2];
             run(x, () -> {
                 day[0] = Ambience.leaves;
@@ -1681,8 +1682,8 @@ public final class PlaytestClient {
             cmd(x, "time set 6000");
             waitTicks(x, 200);
             shot(x, "ambience-day-leaves");
-            check(x, () -> Ambience.leaves > day[0] ? null : "no falling leaves under trees by day");
-            check(x, () -> Ambience.motes > day[1] ? null : "no pollen in a forest by day");
+            check(x, () -> Ambience.leaves > day[0] ? null : "no falling leaves under trees by day: " + Ambience.debug());
+            check(x, () -> Ambience.motes > day[1] ? null : "no pollen in a forest by day: " + Ambience.debug());
             run(x, () -> note("ambience: " + Ambience.fireflies + " fireflies, " + Ambience.leaves + " leaves, " + Ambience.motes
                     + " motes, " + Ambience.mists + " mist, " + Ambience.birds + " birds"));
             cmd(x, "time set noon");

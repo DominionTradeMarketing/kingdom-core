@@ -2,6 +2,7 @@ package com.dominiontrademarketing.kingdomcore.client;
 
 import com.dominiontrademarketing.kingdomcore.registry.ModParticles;
 
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.ParticleStatus;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -57,6 +58,13 @@ public final class Ambience {
     /** Particles made since the game started, by kind (the agent play test reads them). */
     public static int fireflies, leaves, motes, mists, birds;
     private static ClientLevel lastLevel;
+    /** Why the last tick made nothing, and what it saw: for the agent play test's failure message. */
+    private static String why = "not run yet";
+    private static int tooSteep, tried;
+
+    public static String debug() {
+        return why + " (alive " + alive + ", tries " + tried + ", skipped for height " + tooSteep + ")";
+    }
     /** Wind: direction (radians) and strength (blocks per tick), wandering slowly. */
     static float windAngle = 0.6f, windStrength = 0.02f;
 
@@ -102,16 +110,31 @@ public final class Ambience {
         }
         LIVE.removeIf(AmbientParticle::gone);
         alive = LIVE.size();
-        if (level == null || mc.player == null || mc.isPaused() || fireflySprites == null) return;
-        if (!level.dimension().equals(Level.OVERWORLD)) return;
+        if (level == null || mc.player == null || mc.isPaused() || fireflySprites == null) {
+            why = level == null || mc.player == null ? "no world" : mc.isPaused() ? "game paused" : "no sprites";
+            return;
+        }
+        if (!level.dimension().equals(Level.OVERWORLD)) {
+            why = "not the overworld";
+            return;
+        }
+        // left behind by a teleport or fast travel: they'd hold the cap where nobody sees them
+        Vec3 eye = mc.player.position();
+        for (AmbientParticle a : LIVE) if (a.farFrom(eye, a instanceof Bird ? 300 : 64)) a.remove();
         ParticleStatus status = mc.options.particles().get();
         float scale = status == ParticleStatus.ALL ? 1f : status == ParticleStatus.DECREASED ? 0.5f : 0f;
-        if (scale == 0f) return;
+        if (scale == 0f) {
+            why = "Particles setting is Minimal";
+            return;
+        }
         RandomSource r = level.random;
         windAngle += (r.nextFloat() - 0.5f) * 0.01f;
         windStrength = Mth.clamp(windStrength + (r.nextFloat() - 0.5f) * 0.002f, 0.008f, 0.04f);
         int cap = (int) (CAP * scale);
-        if (alive >= cap) return;
+        if (alive >= cap) {
+            why = "at the cap of " + cap;
+            return;
+        }
 
         long day = level.getDayTime() % 24000L;
         boolean night = day >= 13000 && day < 23000;
@@ -120,13 +143,22 @@ public final class Ambience {
         boolean rain = level.isRaining();
         BlockPos me = mc.player.blockPosition();
         int playerSurface = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, me.getX(), me.getZ());
-        if (me.getY() < playerSurface - 12) return; // underground
+        if (me.getY() < playerSurface - 12) { // underground
+            why = "underground: y " + me.getY() + " under surface " + playerSurface;
+            return;
+        }
+        why = "ran at y " + me.getY() + ", surface " + playerSurface + ", day time " + day + (rain ? ", rain" : "")
+                + ", biome " + level.getBiome(me).unwrapKey().map(k -> k.location().toString()).orElse("?");
 
         int tries = Math.max(1, (int) (TRIES * scale));
         for (int i = 0; i < tries && alive < cap; i++) {
             int x = me.getX() + r.nextInt(RANGE * 2 + 1) - RANGE, z = me.getZ() + r.nextInt(RANGE * 2 + 1) - RANGE;
             int surf = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-            if (Math.abs(surf - me.getY()) > 20) continue;
+            tried++;
+            if (Math.abs(surf - me.getY()) > 20) {
+                tooSteep++;
+                continue;
+            }
             BlockPos ground = new BlockPos(x, surf, z);
             Holder<Biome> b = level.getBiome(ground);
             boolean water = !level.getFluidState(ground.below()).isEmpty();
@@ -239,6 +271,11 @@ public final class Ambience {
         }
 
         final long born;
+
+        boolean farFrom(Vec3 v, double blocks) {
+            double dx = x - v.x, dz = z - v.z;
+            return dx * dx + dz * dz > blocks * blocks;
+        }
 
         /** Removed, or older than its lifetime by 5 s (no longer ticked: dropped by the engine). */
         boolean gone() {
