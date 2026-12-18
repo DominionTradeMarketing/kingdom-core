@@ -99,6 +99,7 @@ public final class PlaytestClient {
         SECTION_KEYS.put("Held weapons", "weapons");
         SECTION_KEYS.put("Naga gate and arena", "naga");
         SECTION_KEYS.put("Fast travel (Xaero's map button, town and Naga gate)", "travel");
+        SECTION_KEYS.put("Party and clan mates: outline, head markers, map faces; enemies on the minimap", "mates");
         SECTION_KEYS.put("World enemies", "enemies");
         SECTION_KEYS.put("Rare bosses", "bosses");
         SECTION_KEYS.put("Clan: Heart, Keep, Steward and raid", "clan");
@@ -305,6 +306,9 @@ public final class PlaytestClient {
 
         section(s, "Fast travel (Xaero's map button, town and Naga gate)");
         later(s, PlaytestClient::fastTravel);
+
+        section(s, "Party and clan mates: outline, head markers, map faces; enemies on the minimap");
+        later(s, PlaytestClient::mates);
 
         section(s, "World enemies");
         later(s, PlaytestClient::enemies);
@@ -982,6 +986,77 @@ public final class PlaytestClient {
         }
         mc.gameMode.attack(mc.player, dummy);
         mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+    }
+
+    /**
+     * Party and clan mates (person 2026-12-18: "see your party and clan mates easier on the map and from first
+     * person"). The play test has one real player, so made-up mates stand in (op command kingdom admin mates demo):
+     * Ash (party) is an armor stand behind a wall, Freya (clan) an armor stand in the open 32 blocks off, Rowan
+     * (party) is 400 blocks away with no entity. Also enemies on the minimap: a bandit at your height shows, one
+     * 12 blocks up doesn't. And the level rank in the player list name.
+     */
+    private static void mates(List<Step> s) {
+        int[] w = wild();
+        int x = w[0], y = w[1], z = w[2];
+        tp(s, x + 0.5, y, z + 0.5, x + 0.5, y + 1.5, z - 20);
+        int x1 = x - 14, x2 = x + 20, z1 = z - 32, z2 = z + 2;
+        cmd(s, "forceload add " + x1 + " " + z1 + " " + x2 + " " + z2);
+        waitTicks(s, 60);
+        fillYard(s, x1, x2, y - 1, z1, z2, 1);
+        cmd(s, "fill " + (x - 2) + " " + y + " " + (z - 6) + " " + (x + 2) + " " + (y + 3) + " " + (z - 6) + " minecraft:stone_bricks");
+        // armor stands with known ids stand in for the mates' bodies
+        cmd(s, "summon minecraft:armor_stand " + x + " " + y + " " + (z - 10) + " {UUID:[I;1,2,3,4],NoGravity:1b,Tags:[\"pt_mate\"]}");
+        cmd(s, "summon minecraft:armor_stand " + (x + 16) + " " + y + " " + (z - 28) + " {UUID:[I;1,2,3,5],NoGravity:1b,Tags:[\"pt_mate\"]}");
+        cmd(s, "kingdom admin mates demo party Ash " + x + " " + y + " " + (z - 10) + " 00000001-0000-0002-0000-000300000004");
+        cmd(s, "kingdom admin mates demo clan Freya " + (x + 16) + " " + y + " " + (z - 28) + " 00000001-0000-0002-0000-000300000005");
+        cmd(s, "kingdom admin mates demo party Rowan " + (x + 300) + " " + y + " " + (z + 300));
+        cmd(s, "summon kingdom_core:road_bandit " + (x + 6) + " " + y + " " + (z - 12) + " {NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,Tags:[\"pt_mate\"]}");
+        cmd(s, "summon kingdom_core:road_bandit " + (x - 6) + " " + (y + 12) + " " + (z - 12) + " {NoAI:1b,NoGravity:1b,Invulnerable:1b,PersistenceRequired:1b,Tags:[\"pt_mate\"]}");
+        waitTicks(s, 60);
+        check(s, () -> {
+            int[] c = MatesClient.counts();
+            int[] m = com.dominiontrademarketing.kingdomcore.client.map.MapMates.counts();
+            note("mates: " + c[0] + ", outlined " + c[1] + ", head markers " + c[2] + " (" + c[3] + " at the screen edge); minimap mates "
+                    + m[1] + ", minimap enemies " + m[2] + " (" + m[3] + " left off for height)");
+            List<String> bad = new ArrayList<>();
+            if (c[0] != 3) bad.add("expected 3 mates from the server, got " + c[0]);
+            if (c[1] < 2) bad.add("Ash (behind the wall) and Freya (32 blocks) should both be outlined, " + c[1] + " are");
+            if (c[2] < 2) bad.add("expected head markers for Freya and Rowan at least, got " + c[2]);
+            if (c[3] < 1) bad.add("Rowan (off screen) should have an edge marker");
+            if (MatesClient.icon(java.util.UUID.fromString("00000001-0000-0002-0000-000300000004")) == null) bad.add("no party icon for Ash");
+            if (m[1] == 0) bad.add("no mates on the minimap");
+            if (m[2] < 1) bad.add("the bandit at your height isn't on the minimap");
+            if (m[3] < 1) bad.add("the bandit 12 blocks up wasn't left off the minimap");
+            var info = Minecraft.getInstance().getConnection().getPlayerInfo(Minecraft.getInstance().player.getUUID());
+            String tab = info == null || info.getTabListDisplayName() == null ? "" : info.getTabListDisplayName().getString();
+            note("player list name: " + tab);
+            if (!tab.matches("Lv \\d+ \\[[A-Za-z ]+\\] .*")) bad.add("player list name isn't 'Lv N [Rank] Name': '" + tab + "'");
+            return bad.isEmpty() ? null : String.join("; ", bad);
+        });
+        shot(s, "mates-first-person");
+        cmd(s, "tp @s ~ ~ ~ facing " + (x + 300) + " " + y + " " + (z + 300));
+        waitTicks(s, 20);
+        check(s, () -> {
+            int[] c = MatesClient.counts();
+            note("facing Rowan: head markers " + c[2] + ", at the edge " + c[3]);
+            return c[2] - c[3] < 1 ? "Rowan's marker should be on screen when facing him" : null;
+        });
+        shot(s, "mates-far-marker");
+        openXaeroMap(s);
+        waitTicks(s, 40);
+        check(s, () -> {
+            int on = com.dominiontrademarketing.kingdomcore.client.map.MapMates.counts()[0];
+            note("mates on the world map: " + on);
+            return on < 2 ? "Ash and Freya should be on the world map, " + on + " are" : null;
+        });
+        shot(s, "mates-world-map");
+        close(s);
+        cmd(s, "kingdom admin mates clear");
+        cmd(s, "kill @e[tag=pt_mate]");
+        cmd(s, "fill " + (x - 2) + " " + y + " " + (z - 6) + " " + (x + 2) + " " + (y + 3) + " " + (z - 6) + " minecraft:air");
+        cmd(s, "forceload remove " + x1 + " " + z1 + " " + x2 + " " + z2);
+        waitTicks(s, 20);
+        check(s, () -> MatesClient.counts()[0] == 0 ? null : "made-up mates still listed after clearing");
     }
 
     private static void enemies(List<Step> s) {

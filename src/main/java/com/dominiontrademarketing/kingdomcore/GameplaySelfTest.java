@@ -826,6 +826,18 @@ public final class GameplaySelfTest {
         if (!PartyManager.sameParty(a.getUUID(), b.getUUID())) bad.add("accept did not join");
         if (!PartyManager.isLeader(a)) bad.add("inviter is not leader");
         if (PartyManager.members(a.getUUID()).size() != 2) bad.add("members " + PartyManager.members(a.getUUID()).size());
+        // where your mates are, for the outline, markers and map faces (party/MatesSync)
+        {
+            var mates = com.dominiontrademarketing.kingdomcore.party.MatesSync.json(a, id -> id.equals(b.getUUID()) ? b : null);
+            if (mates.size() != 1) bad.add("mates list has " + mates.size() + " entries, expected the one party mate");
+            else {
+                var m = mates.get(0).getAsJsonObject();
+                if (!"party".equals(m.get("kind").getAsString())) bad.add("mate kind " + m.get("kind"));
+                if (!b.getUUID().toString().equals(m.get("id").getAsString())) bad.add("mate id is not the friend");
+                if (Math.abs(m.get("x").getAsDouble() - b.getX()) > 0.1) bad.add("mate x " + m.get("x") + " vs " + b.getX());
+            }
+            if (!com.dominiontrademarketing.kingdomcore.party.MatesSync.json(a, id -> null).isEmpty()) bad.add("offline mate listed");
+        }
         PartyManager.invite(a, a);
         PartyManager.hud(a);
         PartyManager.openScreen(a, "Party", "minecraft:writable_book", List.of());

@@ -206,11 +206,11 @@ public final class Titles {
                 : Component.literal("You're now ").withStyle(ChatFormatting.GREEN).append(p.getDisplayName()).append(".");
     }
 
-    /** Wearing a title: "[Naga Slayer] Name" in chat. */
+    /** "Lv 12 [Adventurer] Name" in chat, or "Lv 12 [Naga Slayer] Name" when a title is worn. The name stays plain. */
     public static void onNameFormat(PlayerEvent.NameFormat event) {
         if (!(event.getEntity() instanceof ServerPlayer p)) return;
         MutableComponent prefix = prefix(p);
-        if (prefix != null) event.setDisplayname(prefix.append(event.getDisplayname()));
+        if (prefix != null) event.setDisplayname(Component.empty().append(prefix).append(event.getDisplayname()));
     }
 
     /** ... and in the player list. */
@@ -219,18 +219,22 @@ public final class Titles {
         MutableComponent prefix = prefix(p);
         if (prefix == null) return;
         Component base = event.getDisplayName() != null ? event.getDisplayName() : p.getName();
-        event.setDisplayName(prefix.append(base));
+        event.setDisplayName(Component.empty().append(prefix).append(base));
     }
 
-    /** "Lv 12 " always (player levels), then "[Title] " when one is worn. */
+    /**
+     * "Lv 12 " in the level's rank colour (levels.json ranks, picked by the person 2026-12-18), then "[Adventurer] "
+     * (the rank) or "[Naga Slayer] " when a title is worn.
+     */
     @Nullable
     private static MutableComponent prefix(ServerPlayer p) {
         PlayerRecord r = KingdomData.get(p.server).player(p.getUUID());
-        MutableComponent out = Component.literal("Lv " + r.level + " ").withStyle(ChatFormatting.GREEN);
-        if (r.title.isEmpty()) return out;
-        Title t = settings().title(r.title);
-        if (t == null) return out;
-        return out.append(Component.literal("[").withStyle(ChatFormatting.DARK_GRAY)).append(styled(t))
+        var rank = com.dominiontrademarketing.kingdomcore.data.Definitions.levels().rank(r.level);
+        net.minecraft.network.chat.TextColor rc = net.minecraft.network.chat.TextColor.fromRgb(rank.color());
+        MutableComponent out = Component.literal("Lv " + r.level + " ").withStyle(st -> st.withColor(rc));
+        Title t = r.title.isEmpty() ? null : settings().title(r.title);
+        MutableComponent tag = t != null ? styled(t) : Component.literal(rank.name()).withStyle(st -> st.withColor(rc));
+        return out.append(Component.literal("[").withStyle(ChatFormatting.DARK_GRAY)).append(tag)
                 .append(Component.literal("] ").withStyle(ChatFormatting.DARK_GRAY));
     }
 

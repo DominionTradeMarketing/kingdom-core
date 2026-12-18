@@ -30,6 +30,23 @@ class LevelSettingsTest {
     }
 
     @Test
+    void ranksPickedByThePerson() throws Exception {
+        LevelSettings s = shipped();
+        assertEquals(6, s.ranks().size());
+        assertEquals("Wanderer", s.rank(1).name());
+        assertEquals("Wanderer", s.rank(9).name());
+        assertEquals("Adventurer", s.rank(10).name());
+        assertEquals("Veteran", s.rank(29).name());
+        assertEquals("Champion", s.rank(30).name());
+        assertEquals("Hero", s.rank(49).name());
+        assertEquals("Legend", s.rank(50).name());
+        assertEquals("Legend", s.rank(120).name());
+        assertEquals(0xFFD84A, s.rank(50).color());
+        assertThrows(IllegalArgumentException.class, () -> LevelSettings.fromJson("bad",
+                JsonParser.parseString("{\"ranks\":[{\"from\":1,\"name\":\"X\",\"color\":\"red\"}]}").getAsJsonObject()));
+    }
+
+    @Test
     void curveGrowsAndFlattens() throws Exception {
         LevelSettings s = shipped();
         assertEquals(150, s.need(1));

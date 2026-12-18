@@ -79,6 +79,18 @@ public final class KingdomPayloads {
         }
     }
 
+    /** Where the player's party and clan mates are (party/MatesSync), as a JSON array, twice a second when it changes. */
+    public record Mates(String json) implements CustomPacketPayload {
+        public static final Type<Mates> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "mates"));
+        public static final StreamCodec<ByteBuf, Mates> STREAM_CODEC =
+                ByteBufCodecs.stringUtf8(1 << 16).map(Mates::new, Mates::json);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     /** Records what fake players are sent (the CI boot check saves the screens for the client layout check). */
     @javax.annotation.Nullable
     public static java.util.function.Consumer<CustomPacketPayload> recorder;
@@ -101,6 +113,9 @@ public final class KingdomPayloads {
         }));
         registrar.playToClient(CombatFx.TYPE, CombatFx.STREAM_CODEC, (payload, context) -> context.enqueueWork(() -> {
             if (FMLEnvironment.dist.isClient()) com.dominiontrademarketing.kingdomcore.client.CombatFxClient.receive(payload);
+        }));
+        registrar.playToClient(Mates.TYPE, Mates.STREAM_CODEC, (payload, context) -> context.enqueueWork(() -> {
+            if (FMLEnvironment.dist.isClient()) com.dominiontrademarketing.kingdomcore.client.MatesClient.receive(payload.json());
         }));
         registrar.playToClient(OpenScreen.TYPE, OpenScreen.STREAM_CODEC, (payload, context) -> context.enqueueWork(() -> {
             if (FMLEnvironment.dist.isClient()) com.dominiontrademarketing.kingdomcore.client.ClientState.open(payload.screen(), payload.json());
