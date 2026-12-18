@@ -84,7 +84,7 @@ public class BestiaryScreen extends Screen implements LayoutCheck {
         for (int i = TABS.length - 1; i >= 0; i--) {
             String id = TABS[i][0];
             tabX -= widths[i];
-            Button tabButton = Button.builder(Component.literal(TABS[i][1]), b -> {
+            Button tabButton = UiButton.builder(Component.literal(TABS[i][1]), b -> {
                 showTab(id);
                 rebuildWidgets();
             }).bounds(tabX, top + 8, widths[i], 16).build();
@@ -92,7 +92,7 @@ public class BestiaryScreen extends Screen implements LayoutCheck {
             addRenderableWidget(tabButton);
             tabX -= 4;
         }
-        addRenderableWidget(Button.builder(Component.literal("Close"), b -> onClose())
+        addRenderableWidget(UiButton.builder(Component.literal("Close"), b -> onClose())
                 .bounds(left + panelW - 60, top + panelH - 22, 52, 16).build());
     }
 
@@ -154,7 +154,7 @@ public class BestiaryScreen extends Screen implements LayoutCheck {
         int listY = top + 34;
         g.fill(listX + LIST_W + 4, listY, listX + LIST_W + 5, top + panelH - 8, 0x60E0B040);
         if (bosses.isEmpty()) {
-            g.drawString(font, "Nothing here yet.", listX + 4, listY + 4, 0xFFB0B0B0, true);
+            g.drawString(font, "Nothing here yet.", listX + 4, listY + 4, HudStyle.MUTED, true);
             return;
         }
         for (int i = listScroll; i < bosses.size() && i < listScroll + visibleRows; i++) {
@@ -164,8 +164,8 @@ public class BestiaryScreen extends Screen implements LayoutCheck {
             if (i == selected) g.fill(listX, y, listX + LIST_W, y + ROW - 2, 0x60E0B040);
             else if (hover) g.fill(listX, y, listX + LIST_W, y + ROW - 2, 0x30FFFFFF);
             g.renderItem(ClientState.icon(ClientState.str(b, "icon")), listX + 2, y + 2);
-            g.drawString(font, font.plainSubstrByWidth(ClientState.str(b, "name"), LIST_W - 24), listX + 22, y + 2, 0xFFFFFFFF, true);
-            g.drawString(font, ClientState.str(b, "status"), listX + 22, y + 11, b.has("color") ? b.get("color").getAsInt() : 0xFFB0B0B0, false);
+            g.drawString(font, font.plainSubstrByWidth(ClientState.str(b, "name"), LIST_W - 24), listX + 22, y + 2, HudStyle.TEXT, true);
+            g.drawString(font, ClientState.str(b, "status"), listX + 22, y + 11, b.has("color") ? HudStyle.readableColor(b.get("color").getAsInt()) : HudStyle.MUTED, false);
         }
 
         JsonObject b = bosses.get(selected);
@@ -179,11 +179,11 @@ public class BestiaryScreen extends Screen implements LayoutCheck {
         g.drawString(font, ClientState.str(b, "name"), dx + 30, dy + 8, 0xFFFFD84A, true);
         int y = dy + 28;
         for (int i = textScroll; i < detail.size() && i < textScroll + visibleLines; i++) {
-            g.drawString(font, detail.get(i), dx, y, 0xFFE8E8E8, true);
+            g.drawString(font, detail.get(i), dx, y, HudStyle.TEXT, true);
             y += 10;
         }
         if (detail.size() > visibleLines) {
-            g.drawString(font, "scroll ↕", left + panelW - 110, top + panelH - 18, 0xFF909090, true);
+            g.drawString(font, "scroll ↕", left + panelW - 110, top + panelH - 18, HudStyle.MUTED, true);
         }
     }
 
