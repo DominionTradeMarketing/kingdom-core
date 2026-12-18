@@ -333,6 +333,9 @@ public final class MatesClient {
             }
             lastMarkers++;
         }
+        // draw now: left in the batch, the fills got drawn later under the crosshair's inverting blend, which
+        // darkened a pip at the screen centre (play test 2026-12-18)
+        g.flush();
     }
 
     /**
