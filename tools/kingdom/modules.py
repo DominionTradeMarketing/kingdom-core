@@ -662,11 +662,18 @@ def battlement(g, x0, z0, x1, z1, y, role="WALL"):
                 g.put(x, y + 1, z, role)
 
 
+KEEP_LEVELS = 6  # one Keep level per kingdom tier: Camp, Outpost, Keep, Castle, Citadel, Crown
+
+
 def keep_shape():
-    """The Keep, after the person's Gemini concept (kingdoms/concept/06-keep-levels.png):
-    I Frontier Outpost (palisade, timber hall, wooden watchtower), II Fortified Keep (stone curtain wall,
-    four corner towers, square keep), III Grand Citadel (taller walls, roofed corner towers, tall keep)."""
+    """The Keep, after the person's Gemini concept (kingdoms/concept/06-keep-levels.png). One level per kingdom tier,
+    so every tier-up visibly grows it (play test 2026-12-18: Outpost changed nothing):
+    1 Camp (palisade, timber hall, wooden watchtower), 2 Outpost (second watchtower, timber gate with banners, lamps),
+    3 Keep (stone curtain wall, crenellated corner towers, square keep), 4 Castle (higher walls, gate towers,
+    three-storey keep), 5 Citadel (tall walls, roofed corner towers, tall roofed keep), 6 Crown (crystal pylons at
+    the corners, a royal band on the keep, a carpet from the gate to the door)."""
     def make(style, lvl):
+        stage = {1: 1, 2: 1, 3: 2, 4: 2, 5: 3, 6: 3}[lvl]
         g = Grid(16, 64, 16)
         ground(g, 0, 0, 15, 15, "GRASS")
         for x in range(2, 14):
@@ -678,7 +685,7 @@ def keep_shape():
             g.put(8, 0, z, "PATH")
         clear_above(g, 0, 0, 15, 15, 1, 8)
         hx, hz = 7, 6
-        if lvl == 1:
+        if stage == 1:
             # palisade ring with a gate to the south
             for x in range(1, 15):
                 for z in range(1, 15):
@@ -713,11 +720,42 @@ def keep_shape():
             g.put(13, 9, 13, "FENCE")
             g.put(13, 10, 13, "ACCENT")
             g.put(12, 8, 12, "LIGHT")
-            g.put(4, 1, 11, "minecraft:campfire[lit=true,signal_fire=false]")
             g.put(10, 1, 11, "minecraft:barrel[facing=up]")
             g.put(9, 1, 11, "minecraft:barrel[facing=up]")
+            if lvl == 1:
+                g.put(4, 1, 11, "minecraft:campfire[lit=true,signal_fire=false]")
+            else:
+                # Outpost: a second watchtower to the south-west
+                for (x, z) in ((2, 11), (4, 11), (2, 13), (4, 13)):
+                    for y in range(1, 7):
+                        g.put(x, y, z, "PALISADE")
+                for y in range(1, 7):
+                    g.put(3, y, 11, "PALISADE")
+                    g.put(3, y, 12, "LADDER[facing=south]")
+                floor(g, 2, 11, 4, 13, 7, "FLOOR")
+                g.put(3, 7, 12, "LADDER[facing=south]")
+                for x in range(2, 5):
+                    for z in range(11, 14):
+                        if (x in (2, 4) or z in (11, 13)) and not (x == 3 and z == 11):
+                            g.put(x, 8, z, "FENCE")
+                g.put(2, 9, 13, "FENCE")
+                g.put(2, 10, 13, "ACCENT")
+                g.put(3, 8, 11, "LIGHT")
+                # a timber gate: tall posts, a lintel and the clan's banners
+                for x in (5, 9):
+                    for y in range(1, 6):
+                        g.put(x, y, 14, "PALISADE")
+                    g.put(x, 6, 14, "SPIKE")
+                    g.put(x, 4, 15, "BANNER_WALL[facing=south]")
+                    g.put(x, 1, 15, "LIGHT")
+                for x in range(6, 9):
+                    g.put(x, 5, 14, "BEAM")
+                # lamp posts by the hall door
+                for x in (5, 9):
+                    g.put(x, 1, 12, "FENCE")
+                    g.put(x, 2, 12, "LIGHT")
         else:
-            wall_h = 4 if lvl == 2 else 6
+            wall_h = {3: 4, 4: 5, 5: 6, 6: 6}[lvl]
             # stone curtain wall with crenels and a portcullis gate
             for x in range(1, 15):
                 for z in range(1, 15):
@@ -732,9 +770,9 @@ def keep_shape():
             g.put(5, 3, 15, "LIGHT_WALL")
             g.put(9, 3, 15, "LIGHT_WALL")
             # corner towers: crenellated at II, roofed at III
-            tower_h = wall_h + 3 if lvl == 2 else wall_h + 5
+            tower_h = wall_h + 3 if stage == 2 else wall_h + 5
             for (cx, cz) in ((2, 2), (13, 2), (2, 13), (13, 13)):
-                if lvl == 2:
+                if stage == 2:
                     walls(g, cx - 1, cz - 1, cx + 1, cz + 1, 1, tower_h, beam="TRIM", windows=False)
                     battlement(g, cx - 1, cz - 1, cx + 1, cz + 1, tower_h + 1, "WALL")
                     g.put(cx, tower_h + 1, cz, "FLOOR")
@@ -745,7 +783,7 @@ def keep_shape():
             x0, z0, x1, z1 = 4, 3, 10, 9
             floor(g, x0 - 1, z0 - 1, x1 + 1, z1 + 1, 0, "FOUNDATION")
             floor(g, x0 + 1, z0 + 1, x1 - 1, z1 - 1, 0, "FLOOR")
-            storeys = 2 if lvl == 2 else 4
+            storeys = {3: 2, 4: 3, 5: 4, 6: 4}[lvl]
             y = 1
             for st in range(storeys):
                 h = 5 if st == 0 else 4
@@ -757,26 +795,54 @@ def keep_shape():
                         g.put(x1 - 1, yy, z0 + 1, "LADDER[facing=south]")
                 lights_inside(g, x0, z0, x1, z1, y + h - 2)
                 y += h
-            if lvl == 2:
+            if stage == 2:
                 floor(g, x0, z0, x1, z1, y, "TRIM")
                 battlement(g, x0, z0, x1, z1, y, "WALL")
                 g.put(7, y + 1, 6, "FENCE")
                 g.put(7, y + 2, 6, "ACCENT")
             else:
-                band(g, x0, z0, x1, z1, y, "TRIM")
+                # the Crown's keep wears a royal band under its roof
+                band(g, x0, z0, x1, z1, y, "ACCENT" if lvl == 6 else "TRIM")
                 roof(g, style, x0, z0, x1, z1, y + 1)
                 g.put(x0 + 1, y - 2, z1 + 1, "BANNER_WALL[facing=south]")
                 g.put(x1 - 1, y - 2, z1 + 1, "BANNER_WALL[facing=south]")
                 for (mx, mz) in ((0, 0), (15, 0), (0, 15), (15, 15)):
-                    g.put(mx, 1, mz, "FENCE")
-                    g.put(mx, 2, mz, "MAGIC")
+                    if lvl == 6:
+                        # Crown: crystal pylons at the four corners
+                        for yy in range(1, 5):
+                            g.put(mx, yy, mz, "TRIM")
+                        g.put(mx, 5, mz, "CRYSTAL_BLOCK")
+                        g.put(mx, 6, mz, "CRYSTAL_BLOCK")
+                        g.put(mx, 7, mz, "MAGIC")
+                    else:
+                        g.put(mx, 1, mz, "FENCE")
+                        g.put(mx, 2, mz, "MAGIC")
+            if lvl >= 4:
+                # gate towers either side of the portcullis
+                gh = wall_h + 2
+                for gx in (5, 9):
+                    for gz in (13, 14):
+                        for yy in range(1, gh + 1):
+                            g.put(gx, yy, gz, "WALL" if yy < gh else "TRIM")
+                    g.put(gx, gh + 1, 14, "WALL")
+                    g.put(gx, gh - 1, 15, "BANNER_WALL[facing=south]")
+            if lvl == 6:
+                # a royal carpet from the gate to the keep door
+                for z in range(10, 14):
+                    g.put(7, 1, z, "CARPET")
+                # glowing crystal spires on the keep and every corner tower roof
+                for (cx, cz) in ((7, 6), (2, 2), (13, 2), (2, 13), (13, 13)):
+                    top = max([yy for yy in range(g.h) if g.get(cx, yy, cz) not in (None, "AIR")], default=0)
+                    g.put(cx, top + 1, cz, "TRIM")
+                    g.put(cx, top + 2, cz, "CRYSTAL_BLOCK")
+                    g.put(cx, top + 3, cz, "MAGIC")
             # courtyard: a well and lanterns
             g.put(11, 1, 6, "FENCE")
             g.put(11, 2, 6, "LIGHT")
             g.put(3, 1, 6, "FENCE")
             g.put(3, 2, 6, "LIGHT")
             g.put(11, 1, 10, "minecraft:barrel[facing=up]")
-            g.put(3, 1, 10, "minecraft:smithing_table" if lvl >= 3 else "minecraft:crafting_table")
+            g.put(3, 1, 10, "minecraft:smithing_table" if stage >= 3 else "minecraft:crafting_table")
         # the Heart and the Steward
         g.put(hx, 1, hz, "HEART")
         # the Heart on a themed plinth (kingdoms/concept/30-hearts-stewards.png): trim steps on each side,
@@ -787,10 +853,10 @@ def keep_shape():
         g.put(hx, 4, hz, "MAGIC")
         g.put(hx, 5, hz, "CRYSTAL")
         g.marks["heart"] = [hx, 1, hz]
-        g.npcs["steward"] = [8, 1, 7] if lvl > 1 else [9, 1, 7]
+        g.npcs["steward"] = [8, 1, 7] if stage > 1 else [9, 1, 7]
         g.npcs["worker"] = [6, 1, 7]
         return g
-    return same_for_styles(make)
+    return {s: [make(s, lvl) for lvl in range(1, KEEP_LEVELS + 1)] for s in ROOF_STYLES}
 
 
 def forge_shape():
@@ -3639,7 +3705,7 @@ def costs(mid, m):
     elif m["snap"] in ("edge", "corner"):
         base = 10 if mid in ("wall", "road") else 30 + tier * 10
     elif mid == "keep":
-        return [{"coins": 0, "materials": {}} for _ in range(3)]
+        return [{"coins": 0, "materials": {}} for _ in range(KEEP_LEVELS)]
     elif mid == "wonder":
         base = 2500
     elif mid in ("crystal_pylon",):
@@ -3673,7 +3739,7 @@ def main():
         }
         if "theme_only" in m:
             data["theme_only"] = m["theme_only"]
-        for lvl in range(3):
+        for lvl in range(len(first_levels := shape["gable"])):
             level = {}
             for st in ROOF_STYLES:
                 tidy_windows(shape[st][lvl])

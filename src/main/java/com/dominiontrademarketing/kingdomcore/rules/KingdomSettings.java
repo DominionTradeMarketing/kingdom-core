@@ -111,9 +111,12 @@ public record KingdomSettings(int themeCost, int themeUnlockTier, List<String> t
         return lvl;
     }
 
-    /** The Keep's level grows with the tier by itself. */
+    /**
+     * The Keep's level grows with the tier by itself: it has one level per tier (Camp = 1 ... Crown = 6), so every
+     * tier-up visibly changes it. Play test 2026-12-18: with three levels, rising to Outpost changed nothing.
+     */
     public int keepLevel(int tier) {
-        return maxLevelAt(tier);
+        return Math.max(1, tier + 1);
     }
 
     /** Share of the price refunded when demolishing something placed {@code minutesAgo} minutes ago. */

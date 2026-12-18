@@ -392,6 +392,12 @@ public final class KingdomSelfTest {
             Kingdoms.tierUp(king);
             ModuleBuilder.finishAll();
             if (clan.tier != 1) bad.add("tier up failed: " + Kingdoms.tierUpProblem(server, clan));
+            else {
+                // every tier-up raises the Keep a level, built right away
+                Clan.PlacedModule grown = clan.firstOf("keep");
+                if (grown == null || grown.level < 2) bad.add("tier up: Keep didn't grow to level II (" + (grown == null ? "no keep" : grown.level) + ")");
+                else check(level, grown, bad);
+            }
 
             // crafting stations, wards, runes and production
             craftCheck(server, king, clan, bad, notes, baseX, baseZ);

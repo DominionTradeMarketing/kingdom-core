@@ -484,6 +484,9 @@ public class KingdomScreen extends Screen implements LayoutCheck {
             case 1 -> "I";
             case 2 -> "II";
             case 3 -> "III";
+            case 4 -> "IV";
+            case 5 -> "V";
+            case 6 -> "VI";
             default -> String.valueOf(level);
         };
     }

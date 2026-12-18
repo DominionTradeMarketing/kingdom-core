@@ -77,6 +77,9 @@ public final class Kingdoms {
             case 1 -> "I";
             case 2 -> "II";
             case 3 -> "III";
+            case 4 -> "IV";
+            case 5 -> "V";
+            case 6 -> "VI";
             default -> String.valueOf(level);
         };
     }
@@ -296,7 +299,7 @@ public final class Kingdoms {
         clan.tier = next;
         KingdomData.get(player.server).setDirty();
         tell(player.server, clan, Component.literal("The kingdom of " + clan.name + " is now a " + KingdomTiers.name(next) + "! ").withStyle(ChatFormatting.GOLD)
-                .append(Chat.info("Its land grows to " + clan.territory().describe() + ".")));
+                .append(Chat.info("Its land grows to " + clan.territory().describe() + ", and builders are raising your Keep to match.")));
         KingdomCore.LOGGER.info("Clan {} rose to tier {}", clan.name, next);
         growKeep(player.server, clan);
         return Component.empty();
@@ -373,6 +376,12 @@ public final class Kingdoms {
         for (Clan clan : KingdomData.get(server).clans().values()) {
             if (clan.heart == null || !Area.OVERWORLD.equals(clan.heartDim)) continue;
             for (Clan.PlacedModule m : clan.modules) {
+                if (m.module.equals("keep")) {
+                    // Keeps saved when it had three levels: move them to their tier's level (it only ever grows)
+                    ModuleDefinition keepDef = Definitions.modules().get("keep");
+                    int lv = keepDef == null ? m.level : Math.min(keepDef.maxLevel(), Definitions.kingdom().keepLevel(clan.tier));
+                    if (lv > m.level) m.level = lv;
+                }
                 int want = stampOf(m);
                 if (want == 0 || m.blueprint == want) continue;
                 ModuleDefinition def = Definitions.modules().get(m.module);

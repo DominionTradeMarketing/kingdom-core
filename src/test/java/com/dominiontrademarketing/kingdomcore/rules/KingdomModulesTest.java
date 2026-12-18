@@ -119,9 +119,10 @@ class KingdomModulesTest {
                 String id = p.getFileName().toString().replace(".json", "");
                 ModuleDefinition m = ModuleDefinition.fromJson(id, read(p));
                 modules++;
-                assertEquals(3, m.maxLevel(), id + " has 3 levels");
-                assertEquals(3, m.costs().size(), id + " has 3 costs");
-                for (int l = 1; l <= 3; l++) {
+                int levels = m.isCore() ? KingdomTiers.NAMES.size() : 3;
+                assertEquals(levels, m.maxLevel(), id + " has " + levels + " levels");
+                assertEquals(levels, m.costs().size(), id + " has " + levels + " costs");
+                for (int l = 1; l <= levels; l++) {
                     for (ThemeDefinition t : themes.values()) {
                         ModuleDefinition.Shape s = m.level(l).shape(t.roof());
                         assertTrue(s.count() > 0, id + " level " + l + " is not empty");
@@ -148,7 +149,9 @@ class KingdomModulesTest {
     void keepHoldsTheHeart() throws Exception {
         ModuleDefinition keep = ModuleDefinition.fromJson("keep", read(DATA.resolve("kingdom_modules/keep.json")));
         assertTrue(keep.isCore());
-        for (int l = 1; l <= 3; l++) {
+        assertEquals(KingdomTiers.NAMES.size(), keep.maxLevel(), "one Keep level per tier");
+        for (int t = 0; t < KingdomTiers.NAMES.size(); t++) assertEquals(t + 1, KingdomSettings.DEFAULTS.keepLevel(t));
+        for (int l = 1; l <= keep.maxLevel(); l++) {
             int[] h = keep.level(l).marks().get("heart");
             assertNotNull(h);
             assertEquals("HEART", keep.level(l).shape("gable").at(h[0], h[1], h[2]));
