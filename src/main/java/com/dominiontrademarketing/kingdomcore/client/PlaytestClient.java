@@ -1641,7 +1641,7 @@ public final class PlaytestClient {
         close(s);
         // every mount with its own model: switch to it while riding, look at it from behind and from the side
         // (Roost flyers too: an operator's give keeps them without a clan Roost.) The Cinder Drake stays last for the flight test.
-        for (String m : List.of("moss_wolf", "thorn_boar", "ridge_ram", "dune_strider", "ghost_stag", "pale_dire_wolf",
+        for (String m : List.of("trail_horse", "swift_courser", "war_charger", "moss_wolf", "thorn_boar", "ridge_ram", "dune_strider", "ghost_stag", "pale_dire_wolf",
                 "roost_stone", "roost_sylvan", "roost_dwarven", "roost_dread", "roost_arcane", "cinder_drake")) {
             cmd(s, "kingdom mount give @s " + m);
             cmd(s, "kingdom mount choose " + m);

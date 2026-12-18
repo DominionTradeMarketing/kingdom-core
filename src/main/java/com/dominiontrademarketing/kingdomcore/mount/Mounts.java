@@ -61,7 +61,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 public final class Mounts {
     private static final DeferredRegister<EntityType<?>> ENTITY_TYPES = DeferredRegister.create(Registries.ENTITY_TYPE, KingdomCore.MODID);
 
-    /** Horse-bodied mounts (Trail Horse, Courser, Charger). Size of a vanilla horse. */
+    /** The old vanilla-horse body (data files with model "horse"; the Stable's horses have their own models now). */
     public static final DeferredHolder<EntityType<?>, EntityType<MountEntity>> HORSE = ENTITY_TYPES.register("mount_horse",
             () -> EntityType.Builder.<MountEntity>of(MountEntity::new, MobCategory.MISC)
                     .sized(1.3964844f, 1.6f)
@@ -101,6 +101,10 @@ public final class Mounts {
         geo("roost_dwarven", 1.6f, 2.0f, 24, 1.35f);
         geo("roost_dread", 1.8f, 2.1f, 20, 1.6f);
         geo("roost_arcane", 1.8f, 2.1f, 20, 1.6f);
+        // horses: one model each, a texture per coat (mount_<model>_<coat>.png)
+        geo("trail_horse", 1.4f, 1.8f, 25, 1.0f);
+        geo("swift_courser", 1.3f, 1.8f, 25, 1.0f);
+        geo("war_charger", 1.5f, 2.0f, 25, 1.1f);
     }
 
     private static void geo(String model, float width, float height, int seatPixels, float scale) {

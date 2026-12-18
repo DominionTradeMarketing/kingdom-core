@@ -16,10 +16,12 @@ import sculpt as S  # noqa: E402
 from sculpt import Mat, Ramp, keys, osc, overlay, put, rect  # noqa: E402
 
 SEAT = {"moss_wolf": 23, "pale_dire_wolf": 23, "thorn_boar": 23, "ridge_ram": 25, "dune_strider": 25, "ghost_stag": 32,
-        "cinder_drake": 20, "roost_stone": 24, "roost_sylvan": 24, "roost_dwarven": 24, "roost_dread": 20, "roost_arcane": 20}
+        "cinder_drake": 20, "roost_stone": 24, "roost_sylvan": 24, "roost_dwarven": 24, "roost_dread": 20, "roost_arcane": 20,
+        "trail_horse": 25, "swift_courser": 25, "war_charger": 25}
 # drawn this much bigger in game (Mounts.renderScale); keep in step with Mounts.java
 SCALE = {"moss_wolf": 1.2, "pale_dire_wolf": 1.45, "thorn_boar": 1.2, "ridge_ram": 1.15, "dune_strider": 1.15, "ghost_stag": 1.15,
-         "cinder_drake": 1.6, "roost_stone": 1.35, "roost_sylvan": 1.35, "roost_dwarven": 1.35, "roost_dread": 1.6, "roost_arcane": 1.6}
+         "cinder_drake": 1.6, "roost_stone": 1.35, "roost_sylvan": 1.35, "roost_dwarven": 1.35, "roost_dread": 1.6, "roost_arcane": 1.6,
+         "trail_horse": 1.0, "swift_courser": 1.0, "war_charger": 1.1}
 
 LEATHER = Ramp("2a160a", "422412", "5e361a", "7a4a26", "966236", "b07c48")
 BRASS = Ramp("5a4012", "7c5a1a", "a07a26", "c49c38", "e0c050")
@@ -883,13 +885,180 @@ def make_roost_flyer(theme):
     return g.img
 
 
+
+# ---- Horses: Trail Horse, Swift Courser, War Charger (one model each, a texture per coat) -----------------------
+
+COATS = {  # coat id -> (hide ramp, mane/tail ramp, dapple)
+    "chestnut": (Ramp("3a1608", "5a240e", "7a3414", "9a461c", "b45a26", "cc7034"), Ramp("2a1006", "42190a", "5e2410", "7a3218", "944222"), False),
+    "grey": (Ramp("4a4c50", "6a6c70", "8a8c90", "a8aaae", "c6c8ca", "e2e2e4"), Ramp("2a2a2e", "3e3e44", "56565c", "707078", "8c8c94"), True),
+    "black": (Ramp("0c0c10", "16161c", "222228", "303038", "42424c", "565664"), Ramp("08080a", "101014", "1a1a20", "26262e", "34343e"), False),
+    "palomino": (Ramp("6a4a1a", "8e6624", "b28636", "cca44a", "e0bc66", "f0d48a"), Ramp("b0a080", "c8b896", "dccfae", "ece2c6", "f8f2e0"), False),
+    "white": (Ramp("8a8e96", "a8acb4", "c4c8ce", "dcdee2", "eeeff2", "fcfcfd"), Ramp("9ea2aa", "b8bcc4", "d0d4da", "e4e6ea", "f6f6f8"), False),
+    "bay": (Ramp("1e0e08", "30180c", "462412", "5c3018", "743e20", "8c4e2a"), Ramp("08080a", "121214", "1c1c20", "28282c", "34343a"), False),
+    "brown": (Ramp("2a1a10", "3e2818", "543822", "6c4a2e", "865e3c", "a0744c"), Ramp("140c08", "22160e", "322216", "44301e", "583e28"), False),
+}
+
+HORSES = {
+    "trail_horse": dict(seed=470, coats=["chestnut", "grey", "black", "palomino"], tack="trail", feather=False, size=1.0),
+    "swift_courser": dict(seed=480, coats=["white", "bay", "chestnut"], tack="elven", feather=False, size=0.95),
+    "war_charger": dict(seed=490, coats=["black", "brown", "grey"], tack="plate", feather=True, size=1.0),
+}
+SILVER = Ramp("3a4450", "5a6674", "8a96a4", "bcc6d0", "e8eef4")
+ELVEN_CLOTH = Ramp("0e2030", "16344a", "22506a", "347090", "d8e8f0")
+STEEL = Ramp("1a1c22", "2c3038", "464c56", "666e7a", "8c96a2", "b8c0ca")
+CRIMSON = Ramp("2a0606", "4a0c0c", "6e1414", "922020", "d4a838")
+GOLD = Ramp("5a4012", "7c5a1a", "a07a26", "c49c38", "e8c860")
+
+
+def make_horse(kind, coat, name):
+    """A riding horse built like the Fresh Animations / Mythic Mounts horses: deep chest, long arched neck with a
+    flowing mane, a long head with ears and a bridle, slim legs with knees, hocks and hooves, a flowing tail.
+    Trail Horse: plain leather tack, saddlebags and a bedroll. Swift Courser: lighter build, silver-and-blue elven
+    tack with a leaf-trimmed cloth and a silver chanfron. War Charger: feathered hooves, full steel barding
+    (spiked chanfron, crinet, peytral) and a long crimson caparison with gold trim."""
+    h = HORSES[kind]
+    seed = h["seed"]
+    hide_r, mane_r, dapple = COATS[coat]
+    g = S.Model(name, 256, 128, seed)
+    hide = Mat(hide_r, mid=3, seed=seed, scale=1.6, lo=0.34, hi=0.68)
+    hide_d = Mat(hide_r, mid=2, seed=seed + 1, scale=1.6)
+    if dapple:
+        base = hide
+
+        def hide(geo, f):                                                           # noqa: F811 - dapple grey spots
+            base(geo, f)
+            for face, (fx, fy, w, hh) in f.items():
+                for y in range(hh):
+                    for x in range(w):
+                        if S.vnoise(fx + x, fy + y, 1.6, seed + 9) > 0.72:
+                            geo.img.putpixel((fx + x, fy + y), hide_r[4])
+    mane = S.ragged_plane(Mat(mane_r, mid=2, seed=seed + 2, scale=1.1, streak=True, ao=False), var=3, seed=seed)
+    hoof = Mat(Ramp("141010", "221c18", "322a24", "463a32"), mid=2, seed=seed + 3)
+    strap = Mat(LEATHER, mid=1, seed=seed + 4, scale=1.2)
+    fringe = S.ragged_plane(Mat(mane_r, mid=3, seed=seed + 5, scale=1.1, streak=True, ao=False), var=2, seed=seed + 1)
+    tack = h["tack"]
+    metal = {"trail": LEATHER, "elven": SILVER, "plate": STEEL}[tack]
+    plate = Mat(metal, mid=3, seed=seed + 6, scale=1.4)
+    trim = GOLD if tack == "plate" else (SILVER if tack == "elven" else BRASS)
+
+    def head_paint(geo, f):
+        hide(geo, f)
+        eyes(geo, f, ("east", "west"), "1a120c", "3a2a20", y=1, w2=1)
+        if coat in ("chestnut", "bay", "brown", "black"):
+            fx, fy, w, hh = f["north"]
+            rect(geo, f, "north", w // 2 - 1, 0, 2, hh, "f0ece4")                     # white blaze
+            rect(geo, f, "top", f["top"][2] // 2 - 1, 0, 2, f["top"][3], "f0ece4")
+
+    def muzzle_paint(geo, f):
+        Mat(Ramp("1a1412", "2a2220", "3c3230", "504440"), mid=2, seed=seed + 7, scale=1.3)(geo, f)
+        fx, fy, w, hh = f["north"]
+        put(geo, f, "north", 0, 1, "0a0808"); put(geo, f, "north", w - 1, 1, "0a0808")   # nostrils
+
+    root = g.bone("root", (0, 0, 0))
+    body = g.bone("body", (0, 17, 0), root)
+    g.cube(body, (-5, 13, -11), (10, 10, 22), hide)
+    g.cube(body, (-5.5, 12, -12), (11, 10, 6), hide)                                      # deep chest
+    g.cube(body, (-4.5, 14, 7), (9, 8, 5), hide, rot=(-10, 0, 0), pivot=(0, 22, 7))        # rump
+    top = saddle(g, body, 23, -6, 10, 10, trim=trim,
+                 leather=LEATHER if tack != "elven" else Ramp("1a1410", "2a2018", "3e3024", "524232", "6a5642", "84705a"),
+                 blanket={"trail": S.ragged_plane(Mat(Ramp("3a2a14", "5a4020", "7a5a2e", "9a7640", "c4a04a"), mid=2, seed=seed, ao=False), var=1, seed=2),
+                          "elven": S.ragged_plane(Mat(ELVEN_CLOTH, mid=2, seed=seed, ao=False), var=2, seed=3),
+                          "plate": None}[tack])
+    assert top == SEAT[kind], top
+    if tack == "trail":
+        for sx in (-1, 1):
+            g.cube(body, (xo(sx, 5, 2), 15, 3), (2, 5, 5), Mat(LEATHER, mid=2, seed=seed + 8))     # saddlebags
+            g.cube(body, (xo(sx, 6.5, 1), 17, 5), (1, 1, 1), Mat(BRASS, mid=3, seed=1))
+        g.cube(body, (-4.5, 24, 4.5), (9, 3, 3), Mat(Ramp("2e3a22", "40502e", "56683c", "6e8250", "8a9c66"), mid=2, seed=seed + 9))  # bedroll
+    elif tack == "elven":
+        for sx in (-1, 1):
+            g.cube(body, (5.1 * sx, 11, -8), (0, 9, 14), S.ragged_plane(Mat(ELVEN_CLOTH, mid=2, seed=seed + 10, ao=False), var=3, seed=5))
+        g.cube(body, (-5.6, 14, -12.6), (11.2, 6, 1), Mat(SILVER, mid=3, seed=seed + 11))          # silver breastplate
+    else:  # full barding: peytral, crupper, flank plates, crimson caparison
+        g.cube(body, (-6, 12, -12.8), (12, 9, 2), plate)                                         # peytral
+        g.cube(body, (-5.5, 18.5, 4), (11, 5, 8), plate, rot=(-8, 0, 0), pivot=(0, 23, 4))       # crupper
+        for sx in (-1, 1):
+            g.cube(body, (xo(sx, 5, 1), 14, -11), (1, 8, 9), plate)                              # flank plate
+            g.cube(body, (5.6 * sx, 7, -11), (0, 16, 23), S.ragged_plane(Mat(CRIMSON, mid=2, seed=seed + 12, ao=False), var=1, seed=6))   # caparison
+        g.cube(body, (-6, 23.1, -1), (12, 0, 7), Mat(CRIMSON, mid=2, seed=seed + 13))
+        for x in (-4, 0, 4):
+            g.cube(body, (x - 0.5, 21, -13.5), (1, 1, 2), Mat(STEEL, mid=4, seed=2))           # peytral spikes
+
+    neck = g.bone("neck", (0, 22, -10), body, rotation=(-28, 0, 0))
+    g.cube(neck, (-2.5, 19, -15), (5, 13, 7), hide)
+    g.cube(neck, (-0.1, 24, -9.5), (0, 9, 4), mane, rot=(0, 0, 0))                                # mane crest
+    for sx in (-1, 1):
+        g.cube(neck, (0.6 * sx, 21, -9.2), (0, 11, 4), mane, rot=(0, 0, 14 * sx), pivot=(0, 32, -9))   # mane falling to the side
+    if tack == "plate":
+        g.cube(neck, (-3, 22, -10.5), (6, 10, 3), plate)                                          # crinet
+    head = g.bone("head", (0, 31, -12), neck, rotation=(58, 0, 0))
+    g.cube(head, (-3, 28, -19), (6, 5, 7), head_paint)
+    g.cube(head, (-2.5, 28, -26), (5, 4, 7), hide_d)                                              # long face
+    g.cube(head, (-2.5, 27.5, -28), (5, 4, 2.5), muzzle_paint)
+    g.cube(head, (-0.1, 31, -14.5), (0, 4, 5), mane)                                              # forelock
+    for sx in (-1, 1):
+        g.cube(head, (xo(sx, 1, 1.5), 33, -15), (1.5, 3, 1.5), hide_d, rot=(-10, 0, -12 * sx), pivot=(1.5 * sx, 33, -14))   # ears
+        g.cube(head, (xo(sx, 2.6, 0), 27.5, -24), (0, 3, 1), strap)                               # bridle cheek strap
+        g.cube(head, (xo(sx, 2.6, 1), 28.5, -26.5), (1, 1, 1), Mat(trim, mid=3, seed=4))          # bit ring
+    g.cube(head, (-2.6, 30.5, -24), (5.2, 1, 1), strap)                                           # noseband
+    if tack != "trail":
+        g.cube(head, (-2.7, 30.5, -26.5), (5.4, 1.5, 10), plate)                                  # chanfron
+        if tack == "plate":
+            g.cube(head, (-0.5, 32, -25), (1, 5, 1), Mat(STEEL, mid=4, seed=3), rot=(-30, 0, 0), pivot=(0, 32, -24.5))   # spike
+            for sx in (-1, 1):
+                g.cube(head, (xo(sx, 1, 1), 33, -17), (1, 1, 3), plate, rot=(0, 0, -20 * sx), pivot=(1.5 * sx, 33, -17))
+        else:
+            g.cube(head, (-0.5, 32, -21), (1, 3, 1), Mat(SILVER, mid=4, seed=3), rot=(-40, 0, 0), pivot=(0, 32, -20.5))   # elven crest
+    jaw = g.bone("jaw", (0, 28, -22), head)
+
+    for name_, sx, z, back in (("front_right", -1, -8, False), ("front_left", 1, -8, False),
+                               ("back_right", -1, 8, True), ("back_left", 1, 8, True)):
+        leg = g.bone(name_, (3.2 * sx, 15, z), root)
+        if back:
+            g.cube(leg, (xo(sx, 1.2, 3.8), 8, z - 3), (3.8, 8, 6), hide, rot=(10, 0, 0), pivot=(3.2 * sx, 15, z))   # gaskin
+        else:
+            g.cube(leg, (xo(sx, 1.5, 3.4), 8, z - 2), (3.4, 8, 4), hide)
+        low = g.bone(name_ + "_low", (3.2 * sx, 8.5, z), leg)
+        g.cube(low, (xo(sx, 2, 2.4), 2, z - 1.2), (2.4, 7, 2.4), hide_d)
+        g.cube(low, (xo(sx, 1.8, 2.8), 0, z - 1.6), (2.8, 2, 3), hoof)
+        if h["feather"]:
+            for face_x in (-1, 1):
+                g.cube(low, (3.2 * sx + face_x * 1.4, 0.5, z - 1.8), (0, 4, 3.4), fringe)           # feathered fetlocks
+    tail = g.bone("tail", (0, 21, 12), body, rotation=(30, 0, 0))
+    g.cube(tail, (-1.5, 18, 11), (3, 4, 3), hide_d)
+    tail2 = g.bone("tail2", (0, 18, 12.5), tail, rotation=(-10, 0, 0))
+    g.cube(tail2, (-2, 6, 12.5), (4, 13, 0), mane)
+    g.cube(tail2, (0, 6, 10.5), (0, 13, 4), mane)
+
+    anims = quad_anims(W=0.9, R=0.48, I=3.2, walk_amp=24, run_amp=44, knee=34,
+                       extra={"idle": {"neck": {"rotation": osc(3.2, (3, 5, 0))}, "head": {"rotation": osc(3.2, (4, 6, 0), phase=1.0)}},
+                              "run": {"neck": {"rotation": osc(0.48, (6, 0, 0), (8, 0, 0), phase=-0.3)}}})
+    g.write(anims, bounds=(4, 4))
+    return g.img
+
+
+def make_horses(kind):
+    """One model per horse; its first coat is the default texture mount_<kind>.png, every coat mount_<kind>_<coat>.png."""
+    import shutil
+    coats = HORSES[kind]["coats"]
+    for i, coat in enumerate(coats):
+        name = f"mount_{kind}" if i == 0 else f"mount_{kind}_{coat}"
+        make_horse(kind, coat, name)
+        if i:
+            for sub, ext in (("geo", ".geo.json"), ("animations", ".animation.json")):
+                os.remove(S.me.out(sub, "entity", name + ext))                     # same model as the default
+    shutil.copy(S.me.out("textures", "entity", f"mount_{kind}.png"), S.me.out("textures", "entity", f"mount_{kind}_{coats[0]}.png"))
+
+
 MAKERS = {"dune_strider": make_dune_strider, "cinder_drake": make_cinder_drake,
           "moss_wolf": make_moss_wolf, "pale_dire_wolf": make_pale_dire_wolf,
           "thorn_boar": make_thorn_boar, "ridge_ram": make_ridge_ram,
           "ghost_stag": make_ghost_stag,
           "roost_stone": lambda: make_roost_flyer("stone"), "roost_sylvan": lambda: make_roost_flyer("sylvan"),
           "roost_dwarven": lambda: make_roost_flyer("dwarven"),
-          "roost_dread": lambda: make_dragon("roost_dread"), "roost_arcane": lambda: make_dragon("roost_arcane")}
+          "roost_dread": lambda: make_dragon("roost_dread"), "roost_arcane": lambda: make_dragon("roost_arcane"),
+          "trail_horse": lambda: make_horses("trail_horse"), "swift_courser": lambda: make_horses("swift_courser"),
+          "war_charger": lambda: make_horses("war_charger")}
 
 if __name__ == "__main__":
     for n in sys.argv[1:] or MAKERS:

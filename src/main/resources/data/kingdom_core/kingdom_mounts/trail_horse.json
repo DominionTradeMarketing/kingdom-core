@@ -2,7 +2,7 @@
   "_comment": "Draft. The free starter mount from the Stablemaster. speed is the horse speed attribute (vanilla horses 0.11-0.34), jump is jump strength.",
   "name": "Trail Horse",
   "order": 1,
-  "model": "horse",
+  "model": "trail_horse",
   "source": "starter",
   "how": "Free from the Stablemaster in town",
   "about": "A steady all-rounder. Never tires, never spooks.",
@@ -11,9 +11,9 @@
   "speed": 0.30,
   "jump": 0.75,
   "coats": {
-    "chestnut": {"name": "Chestnut", "texture": "minecraft:textures/entity/horse/horse_chestnut.png"},
-    "grey": {"name": "Dapple Grey", "texture": "minecraft:textures/entity/horse/horse_gray.png"},
-    "black": {"name": "Black", "texture": "minecraft:textures/entity/horse/horse_black.png"},
-    "palomino": {"name": "Palomino", "texture": "minecraft:textures/entity/horse/horse_creamy.png"}
+    "chestnut": {"name": "Chestnut", "texture": "kingdom_core:textures/entity/mount_trail_horse_chestnut.png"},
+    "grey": {"name": "Dapple Grey", "texture": "kingdom_core:textures/entity/mount_trail_horse_grey.png"},
+    "black": {"name": "Black", "texture": "kingdom_core:textures/entity/mount_trail_horse_black.png"},
+    "palomino": {"name": "Palomino", "texture": "kingdom_core:textures/entity/mount_trail_horse_palomino.png"}
   }
 }
