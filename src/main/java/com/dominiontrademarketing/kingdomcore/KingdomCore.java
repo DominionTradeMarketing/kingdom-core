@@ -103,6 +103,7 @@ public class KingdomCore {
         bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownLabels::onEntityJoin);
         bus.addListener(Skills::onLogin);
         bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownMobs::onEntityJoin);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownChatter::onEntityJoin);
         bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownMobs::onLivingDeath);
         bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownMobs::onFinalizeSpawn);
         bus.addListener(com.dominiontrademarketing.kingdomcore.enemy.VanillaSpawns::onFinalizeSpawn);
@@ -203,6 +204,7 @@ public class KingdomCore {
         CompanionManager.tick(event.getServer());
         TownBuilder.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.town.TownMobs.tick(event.getServer());
+        com.dominiontrademarketing.kingdomcore.town.TownChatter.tick(event.getServer());
         ModuleBuilder.tick(event.getServer());
         Blueprints.tick(event.getServer());
         KingdomEvents.tick(event.getServer());
