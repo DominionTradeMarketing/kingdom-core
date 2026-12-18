@@ -67,31 +67,6 @@
               }
             }
           ]
-        },
-        {
-          "type": "minecraft:item",
-          "name": "minecraft:bow",
-          "weight": 1
-        },
-        {
-          "type": "minecraft:item",
-          "name": "minecraft:lead",
-          "weight": 2
-        },
-        {
-          "type": "minecraft:item",
-          "name": "minecraft:rabbit_hide",
-          "weight": 2,
-          "functions": [
-            {
-              "function": "minecraft:set_count",
-              "count": {
-                "type": "minecraft:uniform",
-                "min": 2,
-                "max": 4
-              }
-            }
-          ]
         }
       ]
     }

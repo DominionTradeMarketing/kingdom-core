@@ -162,7 +162,7 @@ public final class Kingdoms {
     }
 
     /** Every item a kingdom cost can ask for, in the clan's themes. */
-    static Set<String> materialIds(Clan clan) {
+    public static Set<String> materialIds(Clan clan) {
         Set<String> out = new LinkedHashSet<>();
         Set<String> themes = clan.themes.isEmpty() ? Definitions.themes().keySet() : clan.themes;
         for (ModuleDefinition def : Definitions.modules().values()) {
@@ -178,45 +178,14 @@ public final class Kingdoms {
         return out;
     }
 
-    /** Moves every building material in the player's inventory into the clan stock. */
+    /** Moves every kingdom material in the player's inventory and pouch into the clan stock (storage/ClanStorage). */
     public static Component depositMaterials(ServerPlayer player) {
-        Clan clan = clanOf(player);
-        if (clan == null) return Chat.error("You're not in a clan.");
-        Set<String> wanted = materialIds(clan);
-        Map<String, Integer> moved = new LinkedHashMap<>();
-        for (ItemStack s : player.getInventory().items) {
-            if (s.isEmpty() || s.isDamaged()) continue;
-            String id = BuiltInRegistries.ITEM.getKey(s.getItem()).toString();
-            if (!wanted.contains(id)) continue;
-            moved.merge(id, s.getCount(), Integer::sum);
-            s.setCount(0);
-        }
-        if (moved.isEmpty()) return Chat.info("You aren't carrying any building materials.");
-        moved.forEach((k, v) -> clan.stock.merge(k, v, Integer::sum));
-        player.getInventory().setChanged();
-        KingdomData.get(player.server).setDirty();
-        return Component.literal("Put in the clan stock: " + describe(moved) + ".").withStyle(ChatFormatting.GREEN);
+        return com.dominiontrademarketing.kingdomcore.storage.ClanStorage.depositMaterials(player, false);
     }
 
-    /** Takes items back out of the clan stock. */
+    /** Takes up to a stack back out of the clan stock (storage/ClanStorage, logged). */
     public static Component takeMaterials(ServerPlayer player, String itemId, int count) {
-        Clan clan = clanOf(player);
-        if (clan == null) return Chat.error("You're not in a clan.");
-        int have = clan.stock.getOrDefault(itemId, 0);
-        int n = Math.min(have, Math.max(1, count));
-        Item item = ModuleBlocks.itemOf(itemId);
-        if (n <= 0 || item == null) return Chat.error("The clan stock has no " + ModuleBlocks.itemName(itemId) + ".");
-        if (have - n == 0) clan.stock.remove(itemId);
-        else clan.stock.put(itemId, have - n);
-        int left = n;
-        while (left > 0) {
-            int stack = Math.min(left, item.getDefaultMaxStackSize());
-            ItemStack s = new ItemStack(item, stack);
-            if (!player.getInventory().add(s)) player.drop(s, false);
-            left -= stack;
-        }
-        KingdomData.get(player.server).setDirty();
-        return Chat.info("Took " + n + " " + ModuleBlocks.itemName(itemId) + " from the clan stock.");
+        return com.dominiontrademarketing.kingdomcore.storage.ClanStorage.take(player, itemId, "stack", false);
     }
 
     // ------------------------------------------------------------ themes and tiers
@@ -327,7 +296,7 @@ public final class Kingdoms {
     }
 
     /** The Keep's level follows the kingdom's tier. */
-    static void growKeep(MinecraftServer server, Clan clan) {
+    public static void growKeep(MinecraftServer server, Clan clan) {
         Clan.PlacedModule keep = clan.firstOf("keep");
         if (keep == null) return;
         int want = Definitions.kingdom().keepLevel(clan.tier);

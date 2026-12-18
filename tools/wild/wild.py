@@ -888,8 +888,10 @@ BIOMES = {
     "bog_hovel": ["#c:is_swamp"],
     "hunters_lodge": ["#c:is_taiga", "#c:is_snowy_plains", "minecraft:grove", "#c:is_forest"],
 }
-# Draft: one site per 16x16 chunk cell (about 256 blocks), at least 5 chunks apart, kept away from villages.
-SPACING, SEPARATION, SALT = 16, 5, 1217121
+# Draft: one site per 11x11 chunk cell (about 176 blocks), at least 4 chunks apart, kept away from villages.
+# Was 16/5 until 2026-12-18 ("the world feels empty": ~1 thing to find per 300 blocks). Old land gets sites from
+# wild/OldLandSites as it loads.
+SPACING, SEPARATION, SALT = 11, 4, 1217121
 
 
 def write_worldgen(built):

@@ -57,7 +57,7 @@ public final class KingdomItems {
     private static final Map<String, String> MATERIAL_LORE = new LinkedHashMap<>();
     static {
         String[] tiers = {"Camp", "Outpost", "Keep", "Castle", "Citadel", "Crown"};
-        for (int i = 0; i < ALLOYS.size(); i++) MATERIAL_LORE.put(ALLOYS.get(i), tiers[i] + " alloy, made at a kingdom Forge");
+        for (int i = 0; i < ALLOYS.size(); i++) MATERIAL_LORE.put(ALLOYS.get(i), tiers[i] + " alloy: a clan Forge makes it, or the Blacksmith for a fee");
         String[] themes = {"Stone Castle", "Dread", "Sylvan", "Dwarven Forge", "Arcane"};
         for (int i = 0; i < COMPONENTS.size(); i++) MATERIAL_LORE.put(COMPONENTS.get(i), themes[i] + " component, made at the theme workshop");
         MATERIAL_LORE.put("ley_crystal", "Raw magic. Enchanter's Altars turn it into runes");

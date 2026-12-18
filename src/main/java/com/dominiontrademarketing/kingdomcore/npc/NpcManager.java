@@ -228,6 +228,7 @@ public final class NpcManager {
             String hello = TownNpcs.greeting(role, player);
             if (!hello.isEmpty()) player.sendSystemMessage(com.dominiontrademarketing.kingdomcore.util.Chat.npc(role.title(), hello));
         }
+        QuestManager.visited(player, role);
         switch (role) {
             case TAVERN, QUEST_BOARD -> QuestManager.talk(player, role);
             case CLASS_MASTER -> ClientSync.openSkills(player, true);

@@ -1,0 +1,38 @@
+{
+  "_comment": "Kingdom Core override (Draft numbers). Rolled once per fighter by dungeon/BossLoot. Only things our systems use: the boss's alloy part for the gear ladder, a little healing food, and the trophy (first clear only, see dungeon/TwilightTrim). Twilight Forest gear, scepters, bows, enchanted gold armor and filler are cut. Deepsteel ingots = Deepsteel gear (tier 7, the Knight Phantoms' tier); mining stays the main source.",
+  "type": "minecraft:entity",
+  "pools": [
+    {
+      "rolls": 1.0,
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "kingdom_core:deepsteel_ingot",
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 2.0,
+                "max": 3.0
+              },
+              "add": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1.0,
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "twilightforest:knight_phantom_trophy"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "twilightforest:entities/knight_phantom_defeated"
+}

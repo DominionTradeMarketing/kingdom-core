@@ -88,3 +88,10 @@ rebuilt; until then their problems are reported as notes.
   still open at scale 3 or more; vanilla screens use the player's scale. Code: `Nav.wantedScale`.
 - **Titles** ("Hall cleared", "Wave 2", "Raid!") are a small banner near the top (2x text, subtitle 1x, thin strip),
   gone within about two seconds, never giant letters across the middle of a fight. Code: `TitleBanner`.
+
+## Clan crests (added 2026-12-18)
+
+A clan's crest (picked in the Kingdom Book) is shown small wherever the clan or its members appear: before the name on
+name tags and in the player list (a 9 px glyph in the `kingdom_core:icons` font), on the corner of the face in party
+frames (10 px), in the header of a player's profile (22 px), in the Kingdom Book header, and as the kingdom's icon on
+the minimap and world map. Code: `client/Crest`; the HUD sync sends `crests` and `clanCrests`.

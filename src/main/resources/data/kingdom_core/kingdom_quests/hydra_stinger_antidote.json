@@ -1,0 +1,19 @@
+{
+  "name": "Stinger Antidote",
+  "giver": "tavern",
+  "requires_quest": "hydra_sun_scorched",
+  "description": "The fire comes from something with many heads in the far fire swamp. Its bite burns. Scorpion stingers make an antidote; bring enough for your party.",
+  "objectives": [
+    {
+      "type": "deliver",
+      "target": "kingdom_core:scorpion_stinger",
+      "from": "kingdom_core:dune_scorpion",
+      "text": "Scorpion stingers",
+      "hint": "Day or night, 1,000+ blocks from town. Every one drops it while you need it.",
+      "count": 4
+    }
+  ],
+  "rewards": {
+    "coins": 130
+  }
+}

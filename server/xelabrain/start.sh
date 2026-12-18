@@ -22,7 +22,7 @@ MIN_FREE_GB=7                     # warn if less RAM than this is free at start
 XELA_MODEL="openai/gpt-oss-20b"   # used only if the loaded model can't be read
 XELA_CONTEXT=16384                # Xela's context length (matches what it ran with)
 XELA_RELOAD=1                     # set to 0 to leave Xela off after the server stops
-XELA_HELPER_MODEL="qwen3.5-4b"    # the Discord helper's small model (tools/xela); never mistaken for Xela
+XELA_HELPER_MODEL="qwen3.5-9b,qwen3.5-4b"  # the Discord helper's own models (tools/xela); never mistaken for Xela
 JAVA=""                           # path to Java 21; found automatically if empty
 # -----------------------------------------------------------------------------
 [ -f "$SERVER_DIR/start.conf" ] && . "$SERVER_DIR/start.conf"
@@ -67,12 +67,12 @@ except Exception:
     sys.exit(0)
 if isinstance(data, dict):
     data = data.get("models") or data.get("data") or []
-helper = sys.argv[1] if len(sys.argv) > 1 else ""
+helper = sys.argv[1] if len(sys.argv) > 1 else ""  # comma-separated
 for m in data if isinstance(data, list) else []:
     key = m.get("modelKey") or m.get("path") or m.get("identifier")
     kind = str(m.get("type", "")).lower()
     # Not the embedding model, and not the small model the Discord helper loads for itself (tools/xela).
-    if not key or "embed" in kind or "embed" in key.lower() or helper in (key, m.get("identifier")):
+    if not key or "embed" in kind or "embed" in key.lower() or any(h and h in (key, m.get("identifier")) for h in helper.split(",")):
         continue
     print(key)
     break

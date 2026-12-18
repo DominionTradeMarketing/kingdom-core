@@ -168,7 +168,11 @@
       "src/main/resources/data/kingdom_core/kingdom_settings/salvage.json",
       "src/main/resources/data/kingdom_core/kingdom_settings/titles.json",
       "src/main/resources/data/kingdom_core/kingdom_settings/world_events.json",
-      "src/main/resources/data/kingdom_core/loot_table/**"
+      "src/main/resources/data/kingdom_core/loot_table/**",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/storage/**",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/client/VaultScreen.java",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/client/ClanStorageScreen.java",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/client/StorageUi.java"
     ],
     "weapons": [
       "src/main/java/com/dominiontrademarketing/kingdomcore/gear/**",
@@ -280,6 +284,15 @@
       "src/main/resources/data/kingdom_core/kingdom_settings/levels.json",
       "src/main/java/com/dominiontrademarketing/kingdomcore/command/KingdomCommand.java",
       "src/main/java/com/dominiontrademarketing/kingdomcore/client/TargetPlate.java"
+    ],
+    "caves": [
+      "src/main/java/com/dominiontrademarketing/kingdomcore/world/CaveEntrances.java",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/world/RavineFill.java",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/world/WorldGen.java",
+      "src/main/resources/data/kingdom_core/worldgen/configured_feature/cave_entrance.json",
+      "src/main/resources/data/kingdom_core/worldgen/placed_feature/cave_entrance.json",
+      "src/main/resources/data/kingdom_core/neoforge/biome_modifier/cave_entrances.json",
+      "src/main/resources/data/minecraft/worldgen/configured_carver/**"
     ]
   },
   "section_names": {
@@ -301,7 +314,8 @@
     "Clan: Heart, Keep, Steward and raid": "clan",
     "Player levels: XP, level up, HUD bar, Level screen": "levels",
     "Combat: Better Combat swings, dodge, damage numbers, heavy attack": "combat",
-    "Wild sites: natural ruins and camps, guards, your own share, the journal": "wild"
+    "Wild sites: natural ruins and camps, guards, your own share, the journal": "wild",
+    "Caves: marked cave entrances you can walk down": "caves"
   },
   "_shards": "Full runs (main, batches, nightly, PRs that need every section) split the play test into these groups, run side by side. Each group is an unbroken run of sections in the full play test's order, so every section but a group's first starts from the same state as in one long run (a section can count on what the one before it left: class picked, place, level). Keep groups about the same length (about 6 minutes of sections plus 4 of joining). A section missing here goes to the last group.",
   "shards": [
@@ -328,6 +342,7 @@
       "enemies",
       "bosses",
       "clan",
+      "caves",
       "wild"
     ]
   ]

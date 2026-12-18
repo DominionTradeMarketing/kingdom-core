@@ -111,6 +111,13 @@ public final class TownClient {
         if (companion) g.renderItem(ClientState.icon(ClientState.str(m, "icon")), x + 3, y + 3);
         else if (info != null) net.minecraft.client.gui.components.PlayerFaceRenderer.draw(g, info.getSkin(), x + 3, y + 3, 16);
         else g.renderItem(ClientState.icon("minecraft:player_head"), x + 3, y + 3);
+        // their clan's crest, small, on the corner of the face
+        if (!companion) {
+            g.pose().pushPose();
+            g.pose().translate(0, 0, 150);
+            Crest.draw(g, Crest.of(name), x + 13, y + 13, 10);
+            g.pose().popPose();
+        }
         if (offline || dead) {
             g.pose().pushPose();
             g.pose().translate(0, 0, 200);

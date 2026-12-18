@@ -131,6 +131,10 @@ public final class Skills {
             }
             case OK -> { }
         }
+        int needLevel = eco.tierLevel(def.skill(skillId).tier());
+        if (r.level < needLevel) {
+            return Chat.error("Tier " + def.skill(skillId).tier() + " skills open at Lv " + needLevel + " (you're Lv " + r.level + ").");
+        }
         int cost = SkillTree.cost(def, owned, skillId, eco.tierCosts());
         if (!Coins.spend(player, cost)) return Chat.error("That costs " + cost + " coins. You have " + r.coins + ".");
         ClassDefinition.Skill skill = def.skill(skillId);
@@ -172,8 +176,12 @@ public final class Skills {
         MutableComponent msg = Component.literal(def.name() + " skill tree").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
                 .append(Component.literal("  " + r.coins + " coins\n").withStyle(ChatFormatting.YELLOW));
         for (int tier = 1; tier <= ClassDefinition.MAX_TIER; tier++) {
-            boolean open = SkillTree.tierOpen(def, owned, tier, eco.skillsPerTier());
-            msg.append(Component.literal("Tier " + tier + (open ? "" : " (locked: learn " + (tier - 1) * eco.skillsPerTier() + " lower skills)") + "\n")
+            boolean bySkills = SkillTree.tierOpen(def, owned, tier, eco.skillsPerTier());
+            boolean byLevel = r.level >= eco.tierLevel(tier);
+            boolean open = bySkills && byLevel;
+            String lock = !byLevel ? " (opens at Lv " + eco.tierLevel(tier) + ")"
+                    : !bySkills ? " (locked: learn " + (tier - 1) * eco.skillsPerTier() + " lower skills)" : "";
+            msg.append(Component.literal("Tier " + tier + lock + "\n")
                     .withStyle(open ? ChatFormatting.YELLOW : ChatFormatting.DARK_GRAY));
             for (ClassDefinition.Skill s : def.skills()) {
                 if (s.tier() != tier) continue;

@@ -1,0 +1,19 @@
+{
+  "name": "Veil of Whispers",
+  "giver": "tavern",
+  "requires_quest": "lich_restless_dead",
+  "description": "The ghouls were drawn to a tower in the dark woods. Banshees guard it, and their veils hold the whispers of whoever sent them. Bring me a few and the Alchemist will listen.",
+  "objectives": [
+    {
+      "type": "deliver",
+      "target": "kingdom_core:banshee_veil",
+      "from": "kingdom_core:wailing_banshee",
+      "text": "Banshee veils",
+      "hint": "At night, 1,000+ blocks from town. Every one drops it while you need it.",
+      "count": 3
+    }
+  ],
+  "rewards": {
+    "coins": 90
+  }
+}

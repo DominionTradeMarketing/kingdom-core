@@ -1,0 +1,18 @@
+{
+  "name": "White Silence",
+  "giver": "tavern",
+  "requires_quest": "slay_the_ur_ghast",
+  "description": "The north has gone quiet. Blizzard wraiths swallow anyone who climbs the snow. Clear the road so the King's riders can pass.",
+  "objectives": [
+    {
+      "type": "kill",
+      "target": "kingdom_core:blizzard_wraith",
+      "text": "Blizzard wraiths cleared",
+      "hint": "Day or night, 1,000+ blocks from town. They come to you; follow the arrow.",
+      "count": 8
+    }
+  ],
+  "rewards": {
+    "coins": 180
+  }
+}

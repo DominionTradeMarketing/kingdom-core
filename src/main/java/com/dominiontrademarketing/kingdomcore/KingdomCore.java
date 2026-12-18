@@ -73,6 +73,7 @@ public class KingdomCore {
         ModEffects.register(modEventBus);
         ModItems.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.gear.Gear.register(modEventBus);
+        com.dominiontrademarketing.kingdomcore.qol.VanillaCuts.registerMod(modEventBus);
         KingdomItems.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.kingdom.HeartPedestal.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.mount.Mounts.register(modEventBus);
@@ -80,6 +81,7 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.qol.QolItems.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.mining.MiningContent.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.wild.WildBlocks.register(modEventBus);
+        com.dominiontrademarketing.kingdomcore.world.WorldGen.register(modEventBus);
         SkillRegistry.init();
         modEventBus.addListener(KingdomPayloads::register);
         com.dominiontrademarketing.kingdomcore.anim.SkillAnims.register(modEventBus);
@@ -101,8 +103,10 @@ public class KingdomCore {
         bus.addListener(NpcManager::onEntityJoin);
         // (town waypoints are no longer pasted in chat on login: the buildings are on Xaero's maps by name already)
         bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownLabels::onEntityJoin);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownAmbience::onEntityJoin);
         bus.addListener(Skills::onLogin);
         bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownMobs::onEntityJoin);
+        bus.addListener(net.neoforged.bus.api.EventPriority.LOWEST, com.dominiontrademarketing.kingdomcore.town.TrainingDummy::onDamaged);
         bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownChatter::onEntityJoin);
         bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownMobs::onLivingDeath);
         bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownMobs::onFinalizeSpawn);
@@ -178,14 +182,17 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.discord.PlayerCommandList.register(bus);
         com.dominiontrademarketing.kingdomcore.update.ClientVersion.register(bus);
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) com.dominiontrademarketing.kingdomcore.client.ClientVersionClient.init();
+        if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) com.dominiontrademarketing.kingdomcore.client.TwilightTooltips.init();
         com.dominiontrademarketing.kingdomcore.travel.FastTravel.register(bus);
         com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.register(bus);
         com.dominiontrademarketing.kingdomcore.qol.Qol.register(bus);
+        com.dominiontrademarketing.kingdomcore.qol.VanillaCuts.register(bus);
         com.dominiontrademarketing.kingdomcore.wild.Wild.register(bus);
         com.dominiontrademarketing.kingdomcore.combat.Combat.register(bus);
         com.dominiontrademarketing.kingdomcore.level.Levels.register(bus);
         com.dominiontrademarketing.kingdomcore.mining.Mining.register(bus);
         com.dominiontrademarketing.kingdomcore.economy.Bank.register(bus);
+        com.dominiontrademarketing.kingdomcore.storage.Storage.register(bus);
 
         if (SmokeTest.isEnabled()) {
             bus.register(SmokeTest.class);
@@ -193,6 +200,7 @@ public class KingdomCore {
         PlaytestServer.register(bus);
         com.dominiontrademarketing.kingdomcore.world.BiomeMap.register(bus);
         com.dominiontrademarketing.kingdomcore.world.BiomeRegions.register(bus);
+        com.dominiontrademarketing.kingdomcore.world.RavineFill.register(bus);
     }
 
     private static void onServerTick(ServerTickEvent.Post event) {
@@ -205,6 +213,7 @@ public class KingdomCore {
         CompanionManager.tick(event.getServer());
         TownBuilder.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.town.TownMobs.tick(event.getServer());
+        com.dominiontrademarketing.kingdomcore.town.TownAmbience.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.town.TownChatter.tick(event.getServer());
         ModuleBuilder.tick(event.getServer());
         Blueprints.tick(event.getServer());
@@ -252,6 +261,7 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.reset();
         com.dominiontrademarketing.kingdomcore.dungeon.BossGates.reset();
         TownBuilder.reset();
+        com.dominiontrademarketing.kingdomcore.town.TownAmbience.reset();
         ModuleBuilder.reset();
         Land.reset();
         Clans.reset();

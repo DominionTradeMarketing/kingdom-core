@@ -1,0 +1,19 @@
+{
+  "name": "Bounty: Frost Giants",
+  "giver": "quest_board",
+  "repeatable": true,
+  "cooldown_minutes": 60,
+  "description": "Frost trolls have come down from the peaks. Drive them back.",
+  "objectives": [
+    {
+      "type": "kill",
+      "target": "kingdom_core:frost_troll",
+      "count": 3,
+      "text": "Frost trolls slain",
+      "hint": "Day or night, 1,700+ blocks from town."
+    }
+  ],
+  "rewards": {
+    "coins": 150
+  }
+}

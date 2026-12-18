@@ -163,6 +163,15 @@ public final class HudLayer {
                 draw.add(() -> g.drawString(font, line, x + 18, ry, 0xFFE0C070, true));
                 cy[0] += 10;
             }
+            // A second track that is waiting its turn (the next boss while levelling, kingdom steps during the story):
+            // one grey line, so no guide hides another (fix #8).
+            String also = ClientState.str(goal, "also");
+            if (!also.isEmpty()) {
+                String line = font.plainSubstrByWidth(also, inner - 14);
+                int ay = cy[0];
+                draw.add(() -> g.drawString(font, line, x + 18, ay, 0xFF9A9AA8, true));
+                cy[0] += 10;
+            }
         }
 
         // One quest only.
