@@ -1418,12 +1418,12 @@ DRAKE_WING = Ramp("6a1a0a", "9a3410", "c85a18", "e88a2a", "f6b450")
 HORN = Ramp("1e1612", "342a24", "524438", "746250", "9a8670")
 
 
-def make_cinderwing():
+def make_cinderwing(name="cinderwing", mount=None):
     """Cinderwing (20-boss-cinderwing.png): a red badlands dragon. Scaled body with a cream-gold belly, row of dark
     back spikes, long neck, horned head with glowing eyes and an opening jaw, a long spiked tail, clawed legs
     tucked in flight, and huge orange membrane wings on real arm and finger bones. Refs: Ice and Fire / Alex's
     Mobs dragon proportions (wing span ~3x body length, neck and tail as bone chains)."""
-    g = S.Model("cinderwing", 256, 128, 20)
+    g = S.Model(name, 256, 128, 20)
     scale = Mat(DRAKE, mid=3, seed=20, scale=1.2, lo=0.38, hi=0.64)
     scale_d = Mat(DRAKE, mid=2, seed=21, scale=1.2)
     belly = Mat(DRAKE_BELLY, mid=3, seed=22, scale=1.0)
@@ -1473,6 +1473,8 @@ def make_cinderwing():
     g.cube(body, (-5, 9, -8), (10, 9, 16), plated(scale))
     g.cube(body, (-5.5, 9.5, -12), (11, 8, 5), plated(scale))                                # chest
     for i, z in enumerate(range(-11, 8, 3)):
+        if mount and -8 <= z <= 4:
+            continue                                                                               # saddle sits here
         g.cube(body, (-0.5, 17.5, z), (1, 3 + (i % 2), 2), horn, rot=(-30, 0, 0), pivot=(0, 17.5, z + 1))   # back spikes
     neck = g.bone("neck", (0, 15, -12), body, rotation=(-22, 0, 0))
     g.cube(neck, (-3, 12, -19), (6, 6, 8), plated(scale))
@@ -1497,14 +1499,18 @@ def make_cinderwing():
         prev, z, w = tb, z + 7, max(2, w - 1)
     for side, sx in (("right", -1), ("left", 1)):
         xo = lambda a, wd: (a if sx > 0 else -a - wd)  # noqa: E731
-        fl = g.bone(f"{side}_arm", (4.5 * sx, 11, -9), body, rotation=(40, 0, 0))
+        stand = mount is not None                                                            # mounts stand on their legs
+        fl = g.bone(f"{side}_arm", (4.5 * sx, 11, -9), body, rotation=(0 if stand else 40, 0, 0))
         g.cube(fl, (xo(3, 3), 5, -10.5), (3, 6, 3), scale_d)
-        g.cube(fl, (xo(3.5, 2), 1, -10), (2, 4, 2), scale, rot=(-50, 0, 0), pivot=(4.5 * sx, 5, -9))
-        rl = g.bone(f"{side}_leg", (4.5 * sx, 11, 5), body, rotation=(50, 0, 0))
+        g.cube(fl, (xo(3.5, 2), 1, -10), (2, 4, 2), scale, rot=(-10 if stand else -50, 0, 0), pivot=(4.5 * sx, 5, -9))
+        if stand:
+            for dx in (0, 1):
+                g.cube(fl, (xo(3.5 + dx, 1), 0, -11.5), (1, 1, 2), horn)                       # front claws
+        rl = g.bone(f"{side}_leg", (4.5 * sx, 11, 5), body, rotation=(0 if stand else 50, 0, 0))
         g.cube(rl, (xo(2.5, 4), 4, 3), (4, 7, 5), scale)
-        g.cube(rl, (xo(3, 3), 0, 4), (3, 4, 3), scale_d, rot=(-40, 0, 0), pivot=(4.5 * sx, 4, 5))
+        g.cube(rl, (xo(3, 3), 0, 4), (3, 4, 3), scale_d, rot=(0 if stand else -40, 0, 0), pivot=(4.5 * sx, 4, 5))
         for dx in (0, 1, 2):
-            g.cube(rl, (xo(3 + dx, 1), -1, 2), (1, 1, 2), horn)                                 # talons
+            g.cube(rl, (xo(3 + dx, 1), 0 if stand else -1, 2), (1, 1, 2), horn)                 # talons
 
         wing = g.bone(f"{side}_wing", (5 * sx, 17, -6), body)
         g.cube(wing, (xo(5, 14), 16, -7), (14, 2, 2), scale_d)                                   # arm
@@ -1535,9 +1541,12 @@ def make_cinderwing():
         "right_wing": {"rotation": keys((0, [0, 0, 0]), (0.25, [0, 0, -30]), (0.5, [0, 0, 35]), (0.9, [0, 0, 0]))},
         "left_wing": {"rotation": keys((0, [0, 0, 0]), (0.25, [0, 0, 30]), (0.5, [0, 0, -35]), (0.9, [0, 0, 0]))},
     }
-    g.write({"idle": {"loop": True, "animation_length": F, "bones": flap},
+    anims = {"idle": {"loop": True, "animation_length": F, "bones": flap},
              "walk": {"loop": True, "animation_length": G, "bones": glide},
-             "attack": {"loop": False, "animation_length": 0.9, "bones": attack}}, bounds=(6, 4))
+             "attack": {"loop": False, "animation_length": 0.9, "bones": attack}}
+    if mount:
+        anims = mount(g, body, flap)          # the mount adds its saddle and its own idle/walk/run/fly
+    g.write(anims, bounds=(6, 4))
     return g.img
 
 
