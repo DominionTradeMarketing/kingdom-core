@@ -43,8 +43,11 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
- * Blueprints: a scroll item (in its theme's colours) that carries one module and theme. Holding it shows a ghost box where the module
- * would go (green = OK, red = blocked), R turns it, right-click builds it.
+ * Blueprints: a scroll item (in its theme's colours) that carries one module and theme. Holding it shows a ghost of the building
+ * where you look (green = OK, red = blocked). Placing works like Sims/Valheim-style ghost building with a confirm step
+ * (play test 2026-12-18: "make it so I'm able to move the blueprint... so the building isn't janky"):
+ * right-click sets the ghost down, then arrow keys or the scroll wheel slide it a cell at a time, Shift+scroll or
+ * PageUp/PageDown raise and sink it, R turns it, right-click again builds, and sneak+right-click picks the ghost back up.
  */
 public final class Blueprints {
     static final String TAG = "kingdom_blueprint";
@@ -56,6 +59,14 @@ public final class Blueprints {
     private static final Map<UUID, String> LAST_SENT = new HashMap<>();
     private static final Map<UUID, Planner.Plan> LAST_PLAN = new HashMap<>();
     private static final Map<UUID, Long> LAST_USE = new HashMap<>();
+    /** Ghosts set down (pinned) by each player: the spot, and which blueprint it was for. */
+    private static final Map<UUID, BlockPos> PINNED = new HashMap<>();
+    private static final Map<UUID, Info> PINNED_FOR = new HashMap<>();
+    /** Each player's raise (or sink) of the ghost, in blocks. */
+    private static final Map<UUID, Integer> LIFT = new HashMap<>();
+
+    /** Nudge directions sent by the client (camera relative), and the other ghost controls. */
+    public static final int FORWARD = 1, BACK = 2, LEFT = 3, RIGHT = 4, UP = 5, DOWN = 6, PICK_UP = 7;
 
     private Blueprints() {}
 
@@ -76,8 +87,9 @@ public final class Blueprints {
         s.set(DataComponents.MAX_STACK_SIZE, 1);
         List<Component> lore = new ArrayList<>();
         lore.add(Component.literal(theme.name() + " theme").withStyle(st -> st.withItalic(false).withColor(ChatFormatting.AQUA)));
-        lore.add(Component.literal("Look where it should go.").withStyle(st -> st.withItalic(false).withColor(ChatFormatting.GRAY)));
-        lore.add(Component.literal("R: turn it   Right-click: build").withStyle(st -> st.withItalic(false).withColor(ChatFormatting.GRAY)));
+        lore.add(Component.literal("Look where it should go and right-click to set it down.").withStyle(st -> st.withItalic(false).withColor(ChatFormatting.GRAY)));
+        lore.add(Component.literal("Arrows or scroll: move   Shift+scroll: up/down").withStyle(st -> st.withItalic(false).withColor(ChatFormatting.GRAY)));
+        lore.add(Component.literal("R: turn   Right-click again: build").withStyle(st -> st.withItalic(false).withColor(ChatFormatting.GRAY)));
         s.set(DataComponents.LORE, new ItemLore(lore));
         return s;
     }
@@ -104,7 +116,8 @@ public final class Blueprints {
         String locked = Kingdoms.lockedReason(clan, def, themeId, 1);
         if (locked != null) return Chat.error(locked);
         hand(player, make(def, theme, 0));
-        return Chat.info("Blueprint ready: look where the " + def.nameIn(themeId) + " should go. R turns it, right-click builds it. Cost: ")
+        return Chat.info("Blueprint ready: look where the " + def.nameIn(themeId) + " should go and right-click to set it down. "
+                + "Then slide it with the arrow keys or scroll wheel, and right-click again to build. Cost: ")
                 .append(Kingdoms.costText(def.cost(1).coins(), ModuleBlocks.materials(def.cost(1).materials(), theme)));
     }
 
@@ -120,7 +133,7 @@ public final class Blueprints {
         if (def == null || theme == null) return Chat.error("That building's files are missing.");
         if (def.isCore()) return Chat.error("The Keep stays on the Heart.");
         hand(player, make(def, theme, uid));
-        return Chat.info("Look where the " + def.nameIn(m.theme) + " should go and right-click. Moving is free.");
+        return Chat.info("Look where the " + def.nameIn(m.theme) + " should go and right-click to set it down, then again to move it there. Moving is free.");
     }
 
     private static void hand(ServerPlayer player, ItemStack stack) {
@@ -139,8 +152,84 @@ public final class Blueprints {
         LAST_KEY.remove(player.getUUID());
     }
 
+    /** Slides, raises or picks up the player's ghost. A ghost that wasn't set down yet is set down where it is first. */
+    public static void control(ServerPlayer player, int what) {
+        Info info = read(player.getMainHandItem());
+        if (info == null) return;
+        UUID id = player.getUUID();
+        if (what == PICK_UP) {
+            unpin(player, true);
+            return;
+        }
+        if (what == UP || what == DOWN) {
+            int lift = LIFT.getOrDefault(id, 0) + (what == UP ? 1 : -1);
+            LIFT.put(id, Math.max(Planner.MIN_LIFT, Math.min(Planner.MAX_LIFT, lift)));
+            LAST_KEY.remove(id);
+            return;
+        }
+        BlockPos at = PINNED.get(id);
+        if (at == null || !info.equals(PINNED_FOR.get(id))) {
+            at = aim(player);
+            if (at == null) return;
+            pin(player, info, at);
+        }
+        ModuleDefinition def = Definitions.modules().get(info.module());
+        int step = def == null || def.snap() == ModuleDefinition.Snap.FREE ? 1 : com.dominiontrademarketing.kingdomcore.rules.KingdomTiers.CELL;
+        // camera relative: forward is the axis the player faces most
+        double yaw = Math.toRadians(player.getYRot());
+        double fx = -Math.sin(yaw);
+        double fz = Math.cos(yaw);
+        int ax = Math.abs(fx) >= Math.abs(fz) ? (int) Math.signum(fx) : 0;
+        int az = ax == 0 ? (int) Math.signum(fz) : 0;
+        int dx = switch (what) {
+            case FORWARD -> ax;
+            case BACK -> -ax;
+            case LEFT -> az;
+            case RIGHT -> -az;
+            default -> 0;
+        };
+        int dz = switch (what) {
+            case FORWARD -> az;
+            case BACK -> -az;
+            case LEFT -> -ax;
+            case RIGHT -> ax;
+            default -> 0;
+        };
+        BlockPos moved = at.offset(dx * step, 0, dz * step);
+        PINNED.put(id, moved);
+        LAST_KEY.remove(id);
+    }
+
+    private static void pin(ServerPlayer player, Info info, BlockPos at) {
+        PINNED.put(player.getUUID(), at);
+        PINNED_FOR.put(player.getUUID(), info);
+        LAST_KEY.remove(player.getUUID());
+        player.playNotifySound(net.minecraft.sounds.SoundEvents.WOOD_PLACE, net.minecraft.sounds.SoundSource.PLAYERS, 0.6f, 1.4f);
+    }
+
+    private static void unpin(ServerPlayer player, boolean sound) {
+        if (PINNED.remove(player.getUUID()) != null && sound) {
+            player.playNotifySound(net.minecraft.sounds.SoundEvents.BOOK_PAGE_TURN, net.minecraft.sounds.SoundSource.PLAYERS, 0.8f, 1f);
+        }
+        PINNED_FOR.remove(player.getUUID());
+        LAST_KEY.remove(player.getUUID());
+    }
+
+    /** True while the player's ghost is set down. */
+    public static boolean pinned(ServerPlayer player) {
+        Info info = read(player.getMainHandItem());
+        return info != null && PINNED.containsKey(player.getUUID()) && info.equals(PINNED_FOR.get(player.getUUID()));
+    }
+
+    /** Where the ghost is: the set-down spot, or where the player looks. */
     @Nullable
     private static BlockPos target(ServerPlayer player) {
+        if (pinned(player)) return PINNED.get(player.getUUID());
+        return aim(player);
+    }
+
+    @Nullable
+    private static BlockPos aim(ServerPlayer player) {
         Vec3 eye = player.getEyePosition();
         Vec3 end = eye.add(player.getViewVector(1f).scale(REACH));
         BlockHitResult hit = player.level().clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
@@ -150,7 +239,6 @@ public final class Blueprints {
     // ------------------------------------------------------------ ghost preview
 
     public static void tick(MinecraftServer server) {
-        if (server.getTickCount() % 2 != 0) return;
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             Info info = read(player.getMainHandItem());
             UUID id = player.getUUID();
@@ -158,8 +246,12 @@ public final class Blueprints {
                 if (LAST_SENT.remove(id) != null) send(player, "{}");
                 LAST_KEY.remove(id);
                 LAST_PLAN.remove(id);
+                PINNED.remove(id);
+                PINNED_FOR.remove(id);
+                LIFT.remove(id);
                 continue;
             }
+            if (PINNED.containsKey(id) && !info.equals(PINNED_FOR.get(id))) unpin(player, false);
             Clan clan = Kingdoms.clanOf(player);
             ModuleDefinition def = Definitions.modules().get(info.module());
             BlockPos target = target(player);
@@ -175,17 +267,24 @@ public final class Blueprints {
                 continue;
             }
             int rot = ROTATION.getOrDefault(id, 0);
-            String key = info + "|" + target + "|" + rot + "|" + clan.modules.size() + "|" + clan.tier;
+            int lift = LIFT.getOrDefault(id, 0);
+            boolean pinned = pinned(player);
+            String key = info + "|" + target + "|" + rot + "|" + lift + "|" + pinned + "|" + clan.modules.size() + "|" + clan.tier;
             Planner.Plan plan = LAST_PLAN.get(id);
             boolean changed = !key.equals(LAST_KEY.get(id));
             if (changed || server.getTickCount() % 40 == 0 || plan == null) {
                 Clan.PlacedModule moving = info.move() > 0 ? clan.module(info.move()) : null;
                 int level = moving != null ? moving.level : (def.isCore() ? Definitions.kingdom().keepLevel(clan.tier) : 1);
-                plan = Planner.plan(player.serverLevel(), clan, def, level, target, rot, moving);
+                plan = Planner.plan(player.serverLevel(), clan, def, level, target, rot, moving, lift);
                 LAST_PLAN.put(id, plan);
                 LAST_KEY.put(id, key);
             }
-            String json = previewJson(plan).toString();
+            JsonObject pj = previewJson(plan);
+            pj.addProperty("pinned", pinned);
+            pj.addProperty("lift", lift);
+            pj.addProperty("name", def.nameIn(info.theme()));
+            if (!plan.ok()) pj.addProperty("problem", plan.problem());
+            String json = pj.toString();
             if (!json.equals(LAST_SENT.get(id))) {
                 send(player, json);
                 LAST_SENT.put(id, json);
@@ -194,9 +293,14 @@ public final class Blueprints {
             if (changed || server.getTickCount() % 20 == 0) {
                 ThemeDefinition theme = Definitions.themes().get(info.theme());
                 String name = def.nameIn(info.theme());
-                Component bar = plan.ok()
-                        ? Component.literal(name + (theme == null ? "" : " (" + theme.name() + ")") + ": right-click to build, R to turn").withStyle(ChatFormatting.GREEN)
-                        : Component.literal(name + ": " + plan.problem()).withStyle(ChatFormatting.RED);
+                String what = name + (theme == null ? "" : " (" + theme.name() + ")");
+                boolean movesHeart = def.isCore() && clan.hasHeart() && !plan.area(clan.heartDim).contains(clan.heartDim, clan.heart.getX(), clan.heart.getZ());
+                String extra = (lift != 0 ? " (raised " + lift + ")" : "") + (movesHeart ? ", your Heart moves into it" : "");
+                Component bar = !plan.ok()
+                        ? Component.literal(what + ": " + plan.problem()).withStyle(ChatFormatting.RED)
+                        : pinned
+                        ? Component.literal(what + extra + ": right-click again to build here").withStyle(ChatFormatting.GREEN)
+                        : Component.literal(what + extra + ": right-click to set it down").withStyle(ChatFormatting.GREEN);
                 player.displayClientMessage(bar, true);
             }
         }
@@ -253,18 +357,32 @@ public final class Blueprints {
         if (info == null) return false;
         long now = player.serverLevel().getGameTime();
         Long last = LAST_USE.get(player.getUUID());
-        if (last != null && now - last < 10) return true;
+        if (last != null && now - last < 6) return true;
         LAST_USE.put(player.getUUID(), now);
-        BlockPos target = target(player);
-        if (target == null) {
-            player.displayClientMessage(Component.literal("Look at the ground where it should go.").withStyle(ChatFormatting.RED), true);
+        if (player.isShiftKeyDown()) {
+            // sneak + right-click picks the ghost back up so it follows your aim again
+            unpin(player, true);
             return true;
         }
-        Kingdoms.Placed result = Kingdoms.placeResult(player, info.module(), info.theme(), target, ROTATION.getOrDefault(player.getUUID(), 0), info.move());
+        if (!pinned(player)) {
+            BlockPos at = aim(player);
+            if (at == null) {
+                player.displayClientMessage(Component.literal("Look at the ground where it should go.").withStyle(ChatFormatting.RED), true);
+                return true;
+            }
+            pin(player, info, at);
+            player.displayClientMessage(Component.literal("Set down. Slide it with the arrow keys or scroll, then right-click again to build.")
+                    .withStyle(ChatFormatting.YELLOW), true);
+            return true;
+        }
+        BlockPos target = PINNED.get(player.getUUID());
+        Kingdoms.Placed result = Kingdoms.placeResult(player, info.module(), info.theme(), target, ROTATION.getOrDefault(player.getUUID(), 0),
+                info.move(), LIFT.getOrDefault(player.getUUID(), 0));
         player.sendSystemMessage(result.message());
         if (result.ok()) {
             stack.shrink(1);
-            LAST_KEY.remove(player.getUUID());
+            unpin(player, false);
+            LIFT.remove(player.getUUID());
         }
         return true;
     }
@@ -300,5 +418,8 @@ public final class Blueprints {
         LAST_SENT.remove(player);
         LAST_PLAN.remove(player);
         LAST_USE.remove(player);
+        PINNED.remove(player);
+        PINNED_FOR.remove(player);
+        LIFT.remove(player);
     }
 }

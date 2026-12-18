@@ -75,6 +75,7 @@ public final class KingdomEvents {
     public static void tick(net.minecraft.server.MinecraftServer server) {
         if (server.getTickCount() % 100 != 37) return;
         clearLand(server.overworld());
+        Kingdoms.refreshOutdated(server);
     }
 
     /** Removes wild monsters standing on any kingdom's land. Returns how many went. */
