@@ -1149,7 +1149,8 @@ public final class PlaytestClient {
             if (h == null || h.getParts() == null) return true;
             Entity low = null;
             for (Entity part : h.getParts()) {
-                if (part.getBbWidth() > 0.1f && (low == null || part.getY() < low.getY())) low = part;
+                // Heads that haven't grown yet park far away (at the world origin): only parts on the body count.
+                if (part.getBbWidth() > 0.1f && part.distanceTo(h) < 12 && (low == null || part.getY() < low.getY())) low = part;
             }
             if (low == null) return true;
             if (t == 0) {
