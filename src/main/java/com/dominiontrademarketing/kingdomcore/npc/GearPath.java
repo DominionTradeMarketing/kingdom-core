@@ -71,7 +71,7 @@ public final class GearPath {
         }
 
         public String name() {
-            return new ItemStack(item).getHoverName().getString();
+            return GearPath.name(item);
         }
     }
 
@@ -194,7 +194,7 @@ public final class GearPath {
         if (!BuiltInRegistries.ITEM.getKey(item).getNamespace().equals("kingdom_core")) return "";
         if (KingdomItems.ALLOYS.contains(path)) return "clan Forge";
         if (Gear.of(new ItemStack(item)) != null) return "";
-        String name = new ItemStack(item).getHoverName().getString();
+        String name = name(item);
         List<String> from = new ArrayList<>();
         for (BestiaryEntry e : Definitions.bestiary().values()) {
             for (String drop : e.drops()) {
@@ -212,7 +212,7 @@ public final class GearPath {
     public static String needText(List<Need> needs) {
         List<String> parts = new ArrayList<>();
         for (Need n : needs) {
-            String name = new ItemStack(n.item()).getHoverName().getString();
+            String name = name(n.item());
             String s = (n.met() ? "§a" : "§c") + name + " " + Math.min(n.have(), n.need()) + "/" + n.need() + "§r";
             if (!n.met() && !n.where().isEmpty()) s += " §7(" + n.where() + ")§r";
             parts.add(s);
@@ -258,7 +258,7 @@ public final class GearPath {
             for (Need n : step.needs()) take(player, n.item(), n.need());
             made = new ItemStack(step.item());
         }
-        String name = made.getHoverName().getString();
+        String name = made.has(net.minecraft.core.component.DataComponents.CUSTOM_NAME) ? made.getHoverName().getString() : name(made.getItem());
         if (!player.getInventory().add(made)) player.drop(made, false);
         player.level().playSound(null, player.blockPosition(), SoundEvents.ANVIL_USE, SoundSource.NEUTRAL, 0.7f, 1.0f);
         player.level().playSound(null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.NEUTRAL, 0.5f, 1.4f);
@@ -284,6 +284,27 @@ public final class GearPath {
         }
         inv.setChanged();
         return first.isEmpty() ? new ItemStack(item) : first;
+    }
+
+    private static com.google.gson.JsonObject lang;
+
+    /**
+     * An item's English name. A dedicated server only knows vanilla's names, so kingdom_core items are read from
+     * the mod's own en_us.json (the same text players see).
+     */
+    public static String name(Item item) {
+        String key = item.getDescriptionId();
+        String vanilla = net.minecraft.locale.Language.getInstance().getOrDefault(key);
+        if (!vanilla.equals(key)) return vanilla;
+        if (lang == null) {
+            try (var in = GearPath.class.getResourceAsStream("/assets/kingdom_core/lang/en_us.json")) {
+                lang = in == null ? new com.google.gson.JsonObject()
+                        : com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+            } catch (java.io.IOException | RuntimeException e) {
+                lang = new com.google.gson.JsonObject();
+            }
+        }
+        return lang.has(key) ? lang.get(key).getAsString() : key;
     }
 
     public static String strip(String s) {
