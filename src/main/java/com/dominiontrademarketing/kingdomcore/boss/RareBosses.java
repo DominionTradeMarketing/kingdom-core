@@ -225,6 +225,12 @@ public final class RareBosses {
                 if (p != null && p.level() == boss.level() && p.distanceTo(boss) < 64) helpers.add(m);
             }
         }
+        // Everyone helping also gets their own roll of the boss's drops (the killer gets the ones on the ground).
+        if (boss.getLastHurtByMob() instanceof ServerPlayer killer) com.dominiontrademarketing.kingdomcore.qol.SharedLoot.claim(boss, killer.getUUID());
+        for (UUID u : helpers) {
+            ServerPlayer p = server.getPlayerList().getPlayer(u);
+            if (p != null) com.dominiontrademarketing.kingdomcore.qol.SharedLoot.share(boss, boss.damageSources().generic(), p);
+        }
         Item item = ModItems.drop(b.item());
         List<String> names = new ArrayList<>();
         for (UUID u : helpers) {

@@ -119,6 +119,7 @@ public class KingdomCore {
         bus.addListener(EventPriority.LOWEST, DungeonManager::onLivingDeath);
         bus.addListener(DungeonManager::onExperienceDrop);
         bus.addListener(com.dominiontrademarketing.kingdomcore.dungeon.BossLoot::onDrops);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.qol.SharedLoot::onLivingDeath);
         bus.addListener(DungeonManager::onClone);
         bus.addListener(net.neoforged.bus.api.EventPriority.LOWEST, com.dominiontrademarketing.kingdomcore.rules.KeepGear::onDeath);
         // Death graves: after KeepGear (same priority, registered later), so only what isn't kept goes in the grave.

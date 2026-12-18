@@ -427,6 +427,17 @@ public final class DungeonManager {
         return out;
     }
 
+    /**
+     * The fighters of the raid a room enemy belongs to (for shared loot), or nobody. The boss isn't included: its loot
+     * is rolled for every fighter by {@link BossLoot}.
+     */
+    public static List<ServerPlayer> raidMates(Entity dead) {
+        if (!dead.getTags().contains(RUN_TAG) || !(dead.level() instanceof ServerLevel level)) return List.of();
+        ActiveRun ar = runByToken(dead);
+        if (ar == null || EntityType.getKey(dead.getType()).toString().equals(ar.def.boss())) return List.of();
+        return fightersIn(level.getServer(), ar);
+    }
+
     /** Everyone in a run who is in the dungeon right now (fighters and spirits). */
     private static List<ServerPlayer> watchersIn(MinecraftServer server, ActiveRun ar) {
         List<ServerPlayer> out = new ArrayList<>();
@@ -608,7 +619,7 @@ public final class DungeonManager {
         switch (ar.run.result()) {
             case WIPE -> tellFought(server, ar, byLeaving
                     ? Chat.info("Nobody is left fighting, so the " + ar.def.name() + " run is over and the arena resets.")
-                    : Chat.error("Everyone fell. The " + ar.def.name() + " run is over and the arena resets. No items were lost."));
+                    : Chat.error("Everyone is down, so the " + ar.def.name() + " run is over. You keep all your items and everything you picked up."));
             case CANCELLED -> server.getPlayerList().broadcastSystemMessage(Chat.info("The " + ar.def.name() + " challenge was called off."), false);
             case ABORTED -> tellFought(server, ar, Chat.error("The " + ar.def.name() + " run was stopped."));
             default -> { }
@@ -1085,10 +1096,7 @@ public final class DungeonManager {
             if (ambush && halls.entranceSealed(level, i)) bad.add(room.name() + " way back stayed shut after clearing");
             if (halls.current != i + 1) bad.add(room.name() + " didn't count as cleared");
             if (room.supplies()) {
-                BlockPos chest = halls.supplyChest(i);
-                if (chest == null || !(level.getBlockEntity(chest) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity c) || c.isEmpty()) {
-                    bad.add(room.name() + " left no supplies");
-                }
+                if (!halls.supplied(i)) bad.add(room.name() + " handed out no supplies");
             }
         }
         halls.wake(level);

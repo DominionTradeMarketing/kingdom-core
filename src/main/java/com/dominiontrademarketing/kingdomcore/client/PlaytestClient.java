@@ -543,9 +543,7 @@ public final class PlaytestClient {
             return bosses == 0 ? "no Naga in the arena (chat: " + chatSince() + ")" : null;
         });
         shot(s, "naga-arena-fight");
-        fallAndRejoin(s);
-        cmd(s, "kingdom dungeon leave");
-        waitFor(s, "back in the overworld", () -> Minecraft.getInstance().level.dimension().location().toString().equals("minecraft:overworld"), 400);
+        fallEndsSoloRun(s);
         waitTicks(s, 40);
     }
 
@@ -687,33 +685,35 @@ public final class PlaytestClient {
         cmd(s, "clear @s");
     }
 
-    private static void fallAndRejoin(List<Step> s) {
+    /**
+     * Solo, so falling means everyone is down: the run ends (person 2026-12-18: "if all participants die in a
+     * dungeon, it ends. They keep their loot"). After the respawn we're back in the overworld with our bag intact.
+     * Waiting as a spirit and rejoining while a friend still fights needs two clients; DungeonRunTest covers it.
+     */
+    private static void fallEndsSoloRun(List<Step> s) {
+        cmd(s, "give @s minecraft:emerald 3");
+        run(s, () -> chatMark = CHAT.size());
         cmd(s, "kill @s");
         waitFor(s, "the death screen", () -> Minecraft.getInstance().screen instanceof net.minecraft.client.gui.screens.DeathScreen, 100);
         run(s, () -> {
             Minecraft.getInstance().player.respawn();
             Minecraft.getInstance().setScreen(null);
         });
-        waitFor(s, "a spirit in the arena", () -> {
+        waitFor(s, "back in the overworld", () -> {
             var mc = Minecraft.getInstance();
-            return mc.player != null && mc.player.isSpectator() && mc.level.dimension().location().toString().equals("kingdom_core:dungeons");
-        }, 200);
+            return mc.player != null && !mc.player.isSpectator() && mc.level.dimension().location().toString().equals("minecraft:overworld");
+        }, 300);
         waitTicks(s, 20);
-        shot(s, "dungeon-spirit");
-        waitFor(s, "the rejoin choice", () -> Minecraft.getInstance().screen instanceof DialogScreen, 400);
-        run(s, () -> note("rejoin screen: " + widgetsText(Minecraft.getInstance().screen)));
-        check(s, () -> widgetsText(Minecraft.getInstance().screen).contains("Rejoin the fight") ? null
-                : "no Rejoin button on the fall screen (" + widgetsText(Minecraft.getInstance().screen) + ")");
-        layout(s, "fall dialog");
-        shot(s, "dungeon-rejoin-choice");
-        click(s, "Rejoin the fight", l -> l.contains("Rejoin the fight"));
-        waitFor(s, "back in the fight", () -> {
-            var mc = Minecraft.getInstance();
-            return mc.player != null && !mc.player.isSpectator() && mc.level.dimension().location().toString().equals("kingdom_core:dungeons");
-        }, 100);
-        cmd(s, "effect give @s minecraft:resistance infinite 4 true");
-        waitTicks(s, 20);
-        shot(s, "dungeon-rejoined");
+        check(s, () -> CHAT.subList(Math.min(chatMark, CHAT.size()), CHAT.size()).stream().anyMatch(l -> l.contains("Everyone is down")) ? null : "no run-over message after everyone fell (chat: " + chatSince() + ")");
+        check(s, () -> {
+            var inv = Minecraft.getInstance().player.getInventory();
+            int emeralds = 0;
+            for (int i = 0; i < inv.getContainerSize(); i++) if (inv.getItem(i).is(net.minecraft.world.item.Items.EMERALD)) emeralds += inv.getItem(i).getCount();
+            note("emeralds kept after the wipe: " + emeralds);
+            return emeralds >= 3 ? null : "items were lost when the run ended (" + emeralds + " emeralds)";
+        });
+        shot(s, "dungeon-wipe-home");
+        cmd(s, "clear @s minecraft:emerald");
     }
 
     /**

@@ -82,10 +82,11 @@ class DungeonRunTest {
 
     @Test
     void fallenFighterWaitsThenRejoins() {
-        DungeonRun run = new DungeonRun(1, "naga", alex, false, 6, 0, 0);
+        DungeonRun run = publicRun(6);
+        run.join(bob);
         run.start();
         assertTrue(run.fall(alex, 100, 300));
-        // Solo and down: the run waits for them instead of wiping.
+        // Bob is still up: the run waits for Alex.
         assertEquals(DungeonRun.Phase.FIGHT, run.phase());
         assertTrue(run.isDowned(alex));
         assertFalse(run.rejoin(alex, 399));
@@ -96,14 +97,33 @@ class DungeonRunTest {
     }
 
     @Test
-    void outOfRejoinsIsAWipe() {
-        DungeonRun run = new DungeonRun(1, "naga", alex, false, 6, 0, 0);
+    void everyoneDownIsAWipe() {
+        DungeonRun solo = new DungeonRun(1, "naga", alex, false, 6, 0, 0);
+        solo.start();
+        assertFalse(solo.fall(alex, 100, 300));
+        assertEquals(DungeonRun.Result.WIPE, solo.result());
+
+        DungeonRun party = publicRun(6);
+        party.join(bob);
+        party.start();
+        assertTrue(party.fall(alex, 100, 300));
+        assertFalse(party.fall(bob, 200, 300));
+        assertEquals(DungeonRun.Result.WIPE, party.result());
+    }
+
+    @Test
+    void outOfRejoinsIsOut() {
+        DungeonRun run = publicRun(6);
+        run.join(bob);
         run.start();
         for (int i = 0; i < DungeonRun.REJOINS; i++) {
             assertTrue(run.fall(alex, i * 1000L, 300));
             assertTrue(run.rejoin(alex, i * 1000L + 300));
         }
         assertFalse(run.fall(alex, 9000, 300));
+        assertFalse(run.isFighting(alex));
+        assertEquals(DungeonRun.Phase.FIGHT, run.phase());
+        run.leave(bob);
         assertEquals(DungeonRun.Result.WIPE, run.result());
     }
 
@@ -113,9 +133,9 @@ class DungeonRunTest {
         run.join(bob);
         run.start();
         run.fall(alex, 0, 300);
-        run.leave(bob);
         assertEquals(DungeonRun.Phase.FIGHT, run.phase());
-        run.leave(alex);
+        // The last one standing leaves: only a spirit is left, so the run ends.
+        run.leave(bob);
         assertEquals(DungeonRun.Result.WIPE, run.result());
     }
 
