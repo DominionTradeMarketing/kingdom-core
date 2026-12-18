@@ -173,10 +173,6 @@ public final class Watchtowers {
                 int x = cx - radius + j * GRID, z = cz - radius + i * GRID;
                 double d = Math.hypot(x - cx, z - cz);
                 if (d < TOWN_GAP || d > radius || h[i][j] < sea + 6) continue;
-                // the tower, its bell and signal fire must fit under the build limit (boot check 2026-12-18: a tower on
-                // a peak at y 300 lost its bell and fire above y 320)
-                // (16 spare: the real ground on a peak can stand well above the generator's base height)
-                if (h[i][j] + ROOM_ABOVE + 16 > level.getMaxBuildHeight()) continue;
                 int max = Integer.MIN_VALUE, min = Integer.MAX_VALUE;
                 for (int a = Math.max(0, i - w); a <= Math.min(n - 1, i + w); a++) {
                     for (int b = Math.max(0, j - w); b <= Math.min(n - 1, j + w); b++) {
@@ -216,7 +212,6 @@ public final class Watchtowers {
     static void onTick(ServerTickEvent.Post event) {
         MinecraftServer server = event.getServer();
         tickReveals(server);
-        tickAdminBuilds(server);
         if (++tick % 20 != 0) return;
         ServerLevel level = server.overworld();
         Saved s = Saved.get(server);
@@ -352,7 +347,9 @@ public final class Watchtowers {
             }
         }
         if (!level.getFluidState(new BlockPos(t.x(), base - 1, t.z())).isEmpty()) return Result.SKIPPED;
-        if (base + ROOM_ABOVE > level.getMaxBuildHeight()) return Result.SKIPPED; // planned before the height check: too high to fit
+        // no room under the build limit: the bell and signal fire would be cut off (boot check 2026-12-18: a tower on a
+        // peak at y 300 came out with no bell and no fire)
+        if (base + ROOM_ABOVE > level.getMaxBuildHeight()) return Result.SKIPPED;
         BoundingBox box = new BoundingBox(t.x() - 5, low, t.z() - 5, t.x() + 5, base + HEIGHT + 8, t.z() + 5);
         if (OldLandSites.playerMade(level, box, low, base + 4)) return Result.SKIPPED;
         Direction face = facing(server, t);
@@ -634,88 +631,31 @@ public final class Watchtowers {
 
     /** Builds the planned tower nearest to an operator (planning first if needed) and shows it from down the hill. */
     public static Component adminBuild(ServerPlayer p) {
-        // the plan and the land are made in the background and the tower built when both are there: doing it inside
-        // the command froze the server for half a minute and timed the player out (play test 2026-12-18)
-        towers(p.server);
-        ADMIN_BUILDS.put(p.getUUID(), -1);
-        return Chat.info("Finding the nearest hilltop and loading its land...");
-    }
-
-    /** Operators waiting for /kingdom admin wild towers build: player -> tower id. */
-    private static final Map<UUID, Integer> ADMIN_BUILDS = new HashMap<>();
-
-    private static void tickAdminBuilds(MinecraftServer server) {
-        if (ADMIN_BUILDS.isEmpty()) return;
+        MinecraftServer server = p.server;
         ServerLevel level = server.overworld();
         Saved s = Saved.get(server);
-        List<Map.Entry<ServerPlayer, Tower>> ready = new ArrayList<>();
-        for (var it = ADMIN_BUILDS.entrySet().iterator(); it.hasNext();) {
-            var e = it.next();
-            ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
-            if (p == null) {
-                it.remove();
-                continue;
-            }
-            boolean say = server.getTickCount() % 100 == 0;
-            if (!s.planned) {
-                towers(server);
-                if (say) p.sendSystemMessage(Chat.info("Still working out the hilltops" + (planning ? "..." : " (not started)")));
-                continue;
-            }
-            if (e.getValue() < 0) {
-                Tower near = null;
-                double bd = Double.MAX_VALUE;
-                for (Tower o : s.towers) {
-                    if (s.built.containsKey(o.id()) && s.built.get(o.id()) == null) continue; // a skipped spot
-                    double d = Math.hypot(o.x() - p.getX(), o.z() - p.getZ());
-                    if (d < bd) {
-                        bd = d;
-                        near = o;
-                    }
-                }
-                if (near == null) {
-                    it.remove();
-                    p.sendSystemMessage(Chat.error("No hilltops for watchtowers around town."));
-                    continue;
-                }
-                e.setValue(near.id());
-            }
-            int id = e.getValue();
-            Tower t = s.towers.stream().filter(o -> o.id() == id).findFirst().orElse(null);
-            if (t == null) {
-                it.remove();
-                continue;
-            }
-            ChunkPos c = new ChunkPos(new BlockPos(t.x(), 0, t.z()));
-            level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.POST_TELEPORT, c, 4, p.getId());
-            int have = 0;
-            for (int dx = -3; dx <= 3; dx++) {
-                for (int dz = -3; dz <= 3; dz++) {
-                    if (level.getChunkSource().getChunkNow(c.x + dx, c.z + dz) != null) have++;
-                }
-            }
-            if (have < 49) {
-                if (say) p.sendSystemMessage(Chat.info("Loading the land at " + t.name() + " (" + t.x() + " " + t.z() + "): " + have + " of 49 chunks"));
-                continue;
-            }
-            it.remove();
-            ready.add(Map.entry(p, t));
+        if (!s.planned) {
+            BlockPos c = EnemySpawns.center(server);
+            s.towers.clear();
+            s.towers.addAll(plan(level, c.getX(), c.getZ(), RADIUS, gates(server)));
+            s.planned = true;
+            s.setDirty();
         }
-        // after the loop: a spot that can't take a tower puts the player back in the list for the next one
-        for (var r : ready) r.getKey().sendSystemMessage(finishAdminBuild(r.getKey(), level, s, r.getValue()));
-    }
-
-    private static Component finishAdminBuild(ServerPlayer p, ServerLevel level, Saved s, Tower t) {
-        MinecraftServer server = p.server;
-        if (s.built.get(t.id()) == null) {
-            Result r = tryBuild(level, t, true);
-            if (r != Result.BUILT) {
-                // too high, in water or on someone's build: remember it and take the next nearest
-                s.built.put(t.id(), null);
-                s.setDirty();
-                ADMIN_BUILDS.put(p.getUUID(), -1);
-                return Chat.info(t.name() + " can't stand on its hilltop (" + r + "), trying the next one...");
+        Tower t = null;
+        double bd = Double.MAX_VALUE;
+        for (Tower o : s.towers) {
+            double d = Math.hypot(o.x() - p.getX(), o.z() - p.getZ());
+            if (d < bd) {
+                bd = d;
+                t = o;
             }
+        }
+        if (t == null) return Chat.error("No hilltops for watchtowers around town.");
+        if (s.built.get(t.id()) == null) {
+            ChunkPos c = new ChunkPos(new BlockPos(t.x(), 0, t.z()));
+            for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) level.getChunk(c.x + dx, c.z + dz);
+            Result r = tryBuild(level, t, true);
+            if (r != Result.BUILT) return Chat.error(t.name() + " can't be built here (" + r + ").");
             s.built.put(t.id(), s.lastDoor);
             s.setDirty();
         }
@@ -766,7 +706,7 @@ public final class Watchtowers {
         Tower pick = null;
         Result r = Result.SKIPPED;
         String skipped = "";
-        for (int i = 0; i < Math.min(4, plan.size()) && r != Result.BUILT; i++) {
+        for (int i = 0; i < Math.min(5, plan.size()) && r != Result.BUILT; i++) {
             pick = plan.get(i);
             ChunkPos c = new ChunkPos(new BlockPos(pick.x(), 0, pick.z()));
             for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) level.getChunk(c.x + dx, c.z + dz);

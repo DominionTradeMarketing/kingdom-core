@@ -1960,7 +1960,7 @@ public final class PlaytestClient {
         cmd(s, "weather clear");
         cmd(s, "gamemode survival");
         cmd(s, "kingdom admin wild towers build");
-        waitFor(s, "a watchtower", () -> chatAll().contains("TOWER ") || chatAll().contains("No hilltops"), 20 * 180);
+        waitFor(s, "a watchtower", () -> chatAll().contains("TOWER ") || chatAll().contains("watchtower") && chatAll().contains("can't"), 20 * 90);
         waitTicks(s, 160);
         shot(s, "tower-from-the-hill");
         later(s, x -> {
