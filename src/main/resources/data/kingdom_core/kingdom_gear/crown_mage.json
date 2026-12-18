@@ -1,0 +1,32 @@
+{
+  "_comment": "Draft numbers, written by tools/gear/make_tiers.py (edit the curve there). Item stats are read when the game starts; set_bonus.amount also reloads with /reload. damage and speed are what the tooltip shows.",
+  "name": "Crown",
+  "class": "mage",
+  "tier": 10,
+  "armor": {
+    "helmet": 3,
+    "chestplate": 5,
+    "leggings": 4,
+    "boots": 2,
+    "toughness": 2.5,
+    "health": 8,
+    "durability": 52,
+    "enchantability": 27,
+    "sound": "leather",
+    "repair": "kingdom_core:crownmetal"
+  },
+  "weapon": {
+    "id": "crown_staff",
+    "type": "staff",
+    "damage": 4.5,
+    "speed": 1.6,
+    "durability": 3000,
+    "bolt_damage": 9.5,
+    "skill_bonus": 0.5
+  },
+  "set_bonus": {
+    "type": "magic_resist",
+    "amount": 0.28,
+    "text": "28% less damage from fire and magic"
+  }
+}

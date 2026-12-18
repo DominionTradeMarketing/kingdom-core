@@ -4,7 +4,7 @@
     "item": "kingdom_core:nobles_signet"
   },
   "base": {
-    "item": "kingdom_core:shaleguard_chestplate"
+    "item": "kingdom_core:silverthorn_bastion_chestplate"
   },
   "addition": {
     "item": "kingdom_core:hydrafire_bronze"

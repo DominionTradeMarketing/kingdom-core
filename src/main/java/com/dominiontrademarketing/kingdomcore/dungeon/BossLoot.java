@@ -1,0 +1,125 @@
+package com.dominiontrademarketing.kingdomcore.dungeon;
+
+import java.util.Collection;
+import java.util.List;
+import java.util.UUID;
+
+import com.dominiontrademarketing.kingdomcore.KingdomCore;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.Container;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
+
+/**
+ * Boss loot for every fighter (person 2026-12-18: "only one of us got loot"). Twilight Forest bosses put their drops
+ * in one shared chest, so whoever opened it first took everything. Now every fighter rolls the boss's loot table
+ * on their own and gets it straight into their bag; the boss's own drops and chest are removed.
+ */
+public final class BossLoot {
+    private BossLoot() {}
+
+    /**
+     * Rolls the boss's loot for each fighter still in the dungeon and gives it to them. A boss that comes as a group
+     * (the six Knight Phantoms) rolls its table once per boss, like Twilight Forest does, plus its "_defeated" table.
+     */
+    static void give(MinecraftServer server, Collection<UUID> fighters, LivingEntity boss, DamageSource source, int bosses) {
+        if (!(boss.level() instanceof ServerLevel level)) return;
+        ResourceKey<LootTable> key = boss.getLootTable();
+        if (server.reloadableRegistries().getLootTable(key) == LootTable.EMPTY) {
+            KingdomCore.LOGGER.warn("Boss {} has no loot table {}", boss.getType(), key.location());
+            return;
+        }
+        for (UUID id : fighters) {
+            ServerPlayer p = server.getPlayerList().getPlayer(id);
+            if (p == null || p.level() != level) continue;
+            List<ItemStack> items = roll(level, boss, source, p, bosses);
+            int count = 0;
+            for (ItemStack stack : items) {
+                if (stack.isEmpty()) continue;
+                count += stack.getCount();
+                ItemStack copy = stack.copy();
+                if (!p.getInventory().add(copy) && !copy.isEmpty()) p.drop(copy, false);
+            }
+            p.sendSystemMessage(Component.literal("Boss loot: " + count + (count == 1 ? " item" : " items") + " added to your bag.")
+                    .withStyle(ChatFormatting.GOLD));
+            p.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.8f, 1.4f);
+        }
+    }
+
+    /** One fighter's loot: the boss table once per boss, plus the boss's "_defeated" table if it has one. */
+    static List<ItemStack> roll(ServerLevel level, LivingEntity boss, DamageSource source, ServerPlayer player, int bosses) {
+        ResourceKey<LootTable> key = boss.getLootTable();
+        var tables = level.getServer().reloadableRegistries();
+        List<ItemStack> out = new java.util.ArrayList<>();
+        LootTable table = tables.getLootTable(key);
+        for (int i = 0; i < Math.max(1, bosses); i++) out.addAll(roll(level, table, boss, source, player));
+        ResourceKey<LootTable> defeated = ResourceKey.create(key.registryKey(), key.location().withSuffix("_defeated"));
+        LootTable extra = tables.getLootTable(defeated);
+        if (extra != LootTable.EMPTY) out.addAll(roll(level, extra, boss, source, player));
+        return out;
+    }
+
+    static List<ItemStack> roll(ServerLevel level, LootTable table, LivingEntity boss, DamageSource source, ServerPlayer player) {
+        LootParams params = new LootParams.Builder(level)
+                .withParameter(LootContextParams.THIS_ENTITY, boss)
+                .withParameter(LootContextParams.ORIGIN, boss.position())
+                .withParameter(LootContextParams.DAMAGE_SOURCE, source)
+                .withOptionalParameter(LootContextParams.ATTACKING_ENTITY, player)
+                .withOptionalParameter(LootContextParams.DIRECT_ATTACKING_ENTITY, player)
+                .withParameter(LootContextParams.LAST_DAMAGE_PLAYER, player)
+                .withLuck(player.getLuck())
+                .create(LootContextParamSets.ENTITY);
+        return table.getRandomItems(params);
+    }
+
+    /** The boss's own drops are replaced by the rolls above. */
+    public static void onDrops(LivingDropsEvent event) {
+        LivingEntity dead = event.getEntity();
+        if (dead instanceof Mob && dead.getTags().contains(DungeonManager.RUN_TAG)
+                && dead.level().dimension().equals(DungeonManager.DUNGEON_DIMENSION) && isBoss(dead)) {
+            event.setCanceled(true);
+        }
+    }
+
+    private static boolean isBoss(LivingEntity e) {
+        String type = net.minecraft.world.entity.EntityType.getKey(e.getType()).toString();
+        for (var def : com.dominiontrademarketing.kingdomcore.data.Definitions.dungeons().values()) {
+            if (def.boss().equals(type)) return true;
+        }
+        return false;
+    }
+
+    /** Removes the boss's loot chest (Twilight Forest puts it near the arena center when the boss is gone). */
+    static void removeChests(ServerLevel level, BlockPos center) {
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (int dx = -5; dx <= 5; dx++) {
+            for (int dz = -5; dz <= 5; dz++) {
+                for (int dy = -4; dy <= 3; dy++) {
+                    p.set(center.getX() + dx, ArenaBuilder.FLOOR_Y + dy, center.getZ() + dz);
+                    if (level.getBlockEntity(p) instanceof Container c) {
+                        c.clearContent();
+                        level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                    }
+                }
+            }
+        }
+    }
+}

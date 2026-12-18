@@ -1,0 +1,16 @@
+{
+  "type": "kingdom_core:gear_upgrade",
+  "template": {
+    "item": "kingdom_core:necrotic_bone"
+  },
+  "base": {
+    "item": "kingdom_core:emberveil_staff"
+  },
+  "addition": {
+    "item": "kingdom_core:deepsteel_ingot"
+  },
+  "result": {
+    "id": "kingdom_core:deepsteel_staff",
+    "count": 1
+  }
+}

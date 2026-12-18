@@ -80,6 +80,8 @@ public final class PlaytestClient {
     private static int shotCount;
     private static long coinsBefore;
     private static int castMark;
+    /** Skill animations played before an animated class's casts. */
+    private static int animMark;
 
     /**
      * Section keys for targeted play tests (CI runs only the sections a change touches; see
@@ -99,6 +101,7 @@ public final class PlaytestClient {
         SECTION_KEYS.put("Held weapons", "weapons");
         SECTION_KEYS.put("Naga gate and arena", "naga");
         SECTION_KEYS.put("Fast travel (Xaero's map button, town and Naga gate)", "travel");
+        SECTION_KEYS.put("Party and clan mates: outline, head markers, map faces; enemies on the minimap", "mates");
         SECTION_KEYS.put("World enemies", "enemies");
         SECTION_KEYS.put("Rare bosses", "bosses");
         SECTION_KEYS.put("Clan: Heart, Keep, Steward and raid", "clan");
@@ -247,7 +250,7 @@ public final class PlaytestClient {
         waitFor(s, "the Kingdom menu from its key", () -> KingdomMenu.tabOf(Minecraft.getInstance().screen) != null, 60);
         layout(s, "menu");
         shot(s, "menu");
-        for (String tab : new String[] {"Quests", "Skills", "Level", "Pouch", "Bestiary", "Town", "Travel", "Mounts", "Party", "Kingdom", "Journal", "Guide"}) {
+        for (String tab : new String[] {"Quests", "Bosses", "Skills", "Level", "Pouch", "Bestiary", "Town", "Travel", "Mounts", "Party", "Kingdom", "Journal", "Guide"}) {
             click(s, tab + " tab", l -> l.equals(tab));
             waitFor(s, "the " + tab + " tab", () -> {
                 KingdomMenu.Tab t = KingdomMenu.tabOf(Minecraft.getInstance().screen);
@@ -271,6 +274,8 @@ public final class PlaytestClient {
         waitTicks(s, 10);
         cmd(s, "kingdom admin xp 900");
         waitFor(s, "the level to reach the HUD", () -> ClientState.level() >= 4, 60);
+        // one small banner at the top, not a screen-filling title (play test 2026-12-18)
+        check(s, () -> RewardToasts.seen("Level up: Level") ? null : "no level up banner at the top");
         waitTicks(s, 5);
         shot(s, "level-up");
         cmd(s, "kingdom level");
@@ -305,6 +310,9 @@ public final class PlaytestClient {
 
         section(s, "Fast travel (Xaero's map button, town and Naga gate)");
         later(s, PlaytestClient::fastTravel);
+
+        section(s, "Party and clan mates: outline, head markers, map faces; enemies on the minimap");
+        later(s, PlaytestClient::mates);
 
         section(s, "World enemies");
         later(s, PlaytestClient::enemies);
@@ -412,12 +420,69 @@ public final class PlaytestClient {
                     waitTicks(more, 30);
                     check(more, () -> ClientState.coins() < coinsBefore ? null
                             : role.title() + " shop: clicking the first item didn't buy it (chat: " + chatSince() + ")");
+                    sellTabs(more, role);
                     insert(more);
                 }
                 return true;
             });
             close(s);
         }
+    }
+
+    /**
+     * Shops that buy things back (Market Trader): open the Sell tab, sell a stack of cobblestone like a player
+     * (pick its row, press Sell all), then undo it from the Buyback tab. Screenshots of both tabs.
+     */
+    private static void sellTabs(List<Step> s, NpcManager.Role role) {
+        s.add((mc, t) -> {
+            if (!(mc.screen instanceof ShopScreen sc) || sc.modeTabCenter("sell") == null) return true;
+            List<Step> more = new ArrayList<>();
+            String shopId = sc.shopId();
+            cmd(more, "give @s minecraft:cobblestone 64");
+            cmd(more, "give @s minecraft:rotten_flesh 40");
+            waitTicks(more, 10);
+            // reopen so the Sell tab lists what was just given, straight on the Sell tab
+            cmd(more, "kingdom shop open " + shopId + " sell");
+            waitTicks(more, 20);
+            check(more, () -> Minecraft.getInstance().screen instanceof ShopScreen sh && sh.mode().equals("sell") ? null
+                    : role.title() + ": the Sell tab didn't open");
+            layout(more, role.title() + " sell tab");
+            shot(more, "shop-" + role.id() + "-sell");
+            run(more, () -> {
+                coinsBefore = ClientState.coins();
+                chatMark = CHAT.size();
+                ShopScreen sh = (ShopScreen) Minecraft.getInstance().screen;
+                double[] row = sh.sellRowCenter("minecraft:cobblestone");
+                if (row == null) return;
+                sh.mouseClicked(row[0], row[1], 0);
+                double[] all = sh.sellAllButtonCenter();
+                if (all != null) sh.mouseClicked(all[0], all[1], 0);
+            });
+            waitTicks(more, 30);
+            check(more, () -> chatSince().contains("Sold") ? null
+                    : role.title() + ": Sell all on the cobblestone didn't sell it (chat: " + chatSince() + ")");
+            check(more, () -> ClientState.coins() > coinsBefore ? null
+                    : role.title() + ": a stack of cobblestone paid no coin");
+            run(more, () -> {
+                if (!(Minecraft.getInstance().screen instanceof ShopScreen sh)) return;
+                double[] tab = sh.modeTabCenter("buyback");
+                if (tab != null) sh.mouseClicked(tab[0], tab[1], 0);
+            });
+            waitTicks(more, 5);
+            layout(more, role.title() + " buyback tab");
+            shot(more, "shop-" + role.id() + "-buyback");
+            run(more, () -> {
+                chatMark = CHAT.size();
+                if (!(Minecraft.getInstance().screen instanceof ShopScreen sh)) return;
+                double[] b = sh.buyBackButtonCenter();
+                if (b != null) sh.mouseClicked(b[0], b[1], 0);
+            });
+            waitTicks(more, 30);
+            check(more, () -> chatSince().contains("Bought back") ? null
+                    : role.title() + ": Buy back didn't return the cobblestone (chat: " + chatSince() + ")");
+            insert(more);
+            return true;
+        });
     }
 
     private static void classes(List<Step> s) {
@@ -470,10 +535,34 @@ public final class PlaytestClient {
         cmd(s, "summon minecraft:husk ^ ^ ^3 {NoAI:1b,PersistenceRequired:1b,Tags:[\"pt_dummy\"],Health:1000f,attributes:[{id:\"minecraft:generic.max_health\",base:1000}]}");
         waitTicks(s, 20);
         run(s, () -> castMark = CHAT.size());
+        // classes with skill animations cast facing the camera, with a screenshot a few ticks into each animation
+        boolean animated = com.dominiontrademarketing.kingdomcore.anim.SkillAnims.ANIMATED_CLASSES.contains(classId);
+        if (animated) run(s, () -> {
+            animMark = com.dominiontrademarketing.kingdomcore.anim.SkillAnimClient.played();
+            Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
+        });
         for (int i = 1; i <= 4; i++) {
             press(s, "key.kingdom_core.ability_" + i);
-            waitTicks(s, i == 2 ? 4 : 25);
+            waitTicks(s, i == 2 || animated ? 4 : 25);
             if (i == 2) shot(s, "cast-" + classId);
+            else if (animated) {
+                shot(s, "skill-anim-" + classId + "-" + i);
+                waitTicks(s, 21);
+            }
+        }
+        if (animated) {
+            run(s, () -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+            check(s, () -> {
+                // every skill that went on cooldown was cast, and each cast should have played its animation here
+                int cast = 0;
+                for (JsonElement sl : ClientState.classDef(classId).getAsJsonArray("slots")) {
+                    if (!sl.getAsString().isEmpty() && ClientState.cooldown(sl.getAsString()) != null) cast++;
+                }
+                int played = com.dominiontrademarketing.kingdomcore.anim.SkillAnimClient.played() - animMark;
+                note(classId + ": skill animations played " + played + " for " + cast + " casts");
+                return cast > 0 && played >= cast ? null
+                        : classId + ": skill animations played " + played + " times for " + cast + " casts (see the log for \"Skill animation\")";
+            });
         }
         check(s, () -> {
             // a key worked if its skill went on cooldown or announced itself ("Fireball!"); "No target" style
@@ -515,7 +604,7 @@ public final class PlaytestClient {
         shot(s, "naga-halls-entry");
         check(s, () -> nagas() == 0 ? null : "the Naga is awake before the halls are cleared");
         cmd(s, "effect give @s minecraft:resistance infinite 4 true");
-        cmd(s, "kingdom admin dungeon skip"); // wakes hall 1 and puts us at its entrance
+        cmd(s, "kingdom admin dungeon skip"); // wakes room 1 and puts us at its entrance
         waitTicks(s, 60);
         check(s, () -> {
             int enemies = 0;
@@ -526,6 +615,10 @@ public final class PlaytestClient {
             return enemies < 3 ? "hall 1 woke with only " + enemies + " enemies in view (chat: " + chatSince() + ")" : null;
         });
         shot(s, "naga-halls-hall1");
+        cmd(s, "kingdom admin dungeon skip"); // downs wave 1: wave 2 comes in from another side
+        waitTicks(s, 40);
+        check(s, () -> chatSince().contains("Downed wave 1") ? null : "skip didn't down wave 1 (chat: " + chatSince() + ")");
+        shot(s, "naga-halls-wave2");
         cmd(s, "kingdom admin dungeon skip all"); // clears the halls and steps into the arena, which wakes the Naga
         waitFor(s, "the Naga waking", () -> nagas() > 0, 200);
         shot(s, "naga-arena-lobby");
@@ -568,6 +661,14 @@ public final class PlaytestClient {
         check(s, PlaytestClient::keyClashes);
         cmd(s, "clear @s");
         cmd(s, "kill @e[type=minecraft:item,distance=..24]");
+        // bones already in the pouch from earlier sections (enemy loot) count as the baseline
+        long[] bonesBefore = {0};
+        cmd(s, "kingdom pouch");
+        waitFor(s, "the pouch screen (before)", () -> Minecraft.getInstance().screen instanceof PouchScreen, 100);
+        run(s, () -> {
+            if (Minecraft.getInstance().screen instanceof PouchScreen p) bonesBefore[0] = p.count("minecraft:bone");
+            Minecraft.getInstance().setScreen(null);
+        });
         cmd(s, "summon minecraft:item ~4 ~0.5 ~ {Item:{id:\"minecraft:bone\",count:6}}");
         waitTicks(s, 80);
         check(s, () -> Minecraft.getInstance().player.getInventory().countItem(net.minecraft.world.item.Items.BONE) == 0 ? null
@@ -576,17 +677,62 @@ public final class PlaytestClient {
                 Minecraft.getInstance().player.getBoundingBox().inflate(8)).isEmpty() ? null : "the magnet didn't bring the bones over");
         cmd(s, "kingdom pouch");
         waitFor(s, "the pouch screen", () -> Minecraft.getInstance().screen instanceof PouchScreen, 100);
-        check(s, () -> Minecraft.getInstance().screen instanceof PouchScreen p && p.count("minecraft:bone") == 6 ? null
-                : "the pouch screen doesn't show 6 bones");
+        check(s, () -> Minecraft.getInstance().screen instanceof PouchScreen p && p.count("minecraft:bone") == bonesBefore[0] + 6 ? null
+                : "the pouch screen doesn't show 6 more bones (had " + bonesBefore[0] + ", shows "
+                        + (Minecraft.getInstance().screen instanceof PouchScreen q ? q.count("minecraft:bone") : -1) + ")");
         layout(s, "pouch");
         shot(s, "loot-pouch");
         close(s);
-        // the inventory's Pouch button
+        // quick transfers: click a stack in the pouch screen's inventory to put it in, click the pouch to take it out;
+        // a pickaxe stays; Stash takes loot and junk but leaves planks.
+        // Start with no cobblestone in the pouch: in a full run the shop section's Buyback puts its stack back here.
+        cmd(s, "kingdom pouch take minecraft:cobblestone -1");
+        waitTicks(s, 6);
+        cmd(s, "clear @s minecraft:cobblestone");
+        close(s);
+        cmd(s, "give @s minecraft:cobblestone 40");
+        cmd(s, "give @s minecraft:iron_pickaxe");
+        cmd(s, "give @s minecraft:oak_planks 12");
+        cmd(s, "kingdom pouch");
+        waitFor(s, "the pouch screen", () -> Minecraft.getInstance().screen instanceof PouchScreen, 100);
+        shot(s, "pouch-with-inventory");
+        run(s, () -> clickInvSlot(net.minecraft.world.item.Items.IRON_PICKAXE));
+        run(s, () -> clickInvSlot(net.minecraft.world.item.Items.COBBLESTONE));
+        waitTicks(s, 20);
+        check(s, () -> Minecraft.getInstance().screen instanceof PouchScreen p && p.count("minecraft:cobblestone") == 40 ? null
+                : "clicking cobblestone in the pouch screen didn't put 40 in the pouch");
+        check(s, () -> Minecraft.getInstance().player.getInventory().countItem(net.minecraft.world.item.Items.COBBLESTONE) == 0 ? null
+                : "cobblestone still in the inventory after clicking it in");
+        check(s, () -> Minecraft.getInstance().player.getInventory().countItem(net.minecraft.world.item.Items.IRON_PICKAXE) == 1 ? null
+                : "the pickaxe went in the pouch");
+        cmd(s, "kingdom pouch take minecraft:cobblestone 0");
+        waitTicks(s, 10);
+        check(s, () -> Minecraft.getInstance().player.getInventory().countItem(net.minecraft.world.item.Items.COBBLESTONE) == 40 ? null
+                : "taking the cobblestone back out didn't work");
+        run(s, () -> {
+            // into the main inventory (the hotbar keeps junk), then Stash
+            var inv = Minecraft.getInstance().player.getInventory();
+            int from = inv.findSlotMatchingItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE));
+            if (from >= 0 && from < 9) Minecraft.getInstance().gameMode.handleInventoryMouseClick(
+                    Minecraft.getInstance().player.inventoryMenu.containerId, 36 + from, 0,
+                    net.minecraft.world.inventory.ClickType.QUICK_MOVE, Minecraft.getInstance().player);
+        });
+        waitTicks(s, 6);
+        click(s, "Stash", l -> l.startsWith("Stash"));
+        waitTicks(s, 20);
+        check(s, () -> Minecraft.getInstance().screen instanceof PouchScreen p && p.count("minecraft:cobblestone") == 40 ? null
+                : "Stash didn't put the cobblestone back in");
+        check(s, () -> Minecraft.getInstance().player.getInventory().countItem(net.minecraft.world.item.Items.OAK_PLANKS) == 12 ? null
+                : "Stash took the planks");
+        close(s);
+        // the inventory's Pouch and Stash buttons
         run(s, () -> Minecraft.getInstance().setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(Minecraft.getInstance().player)));
         waitTicks(s, 10);
         check(s, () -> widgetsText(Minecraft.getInstance().screen).contains("Pouch") ? null : "no Pouch button on the inventory");
+        check(s, () -> widgetsText(Minecraft.getInstance().screen).contains("Stash") ? null : "no Stash button on the inventory");
         shot(s, "inventory-pouch-button");
         close(s);
+        cmd(s, "clear @s");
 
         // a loot beam over good loot (it can't be picked up, so the magnet leaves it)
         cmd(s, "summon minecraft:item ^ ^ ^6 {PickupDelay:32767,Item:{id:\"minecraft:diamond_sword\",count:1,"
@@ -679,6 +825,13 @@ public final class PlaytestClient {
                 : "titles screen didn't open (screen: " + Minecraft.getInstance().screen + ")");
         layout(s, "titles and collections");
         shot(s, "titles-and-collections");
+        close(s);
+
+        // the Profile tab: your face, rank, title, clan and life-time numbers
+        cmd(s, "kingdom profile");
+        waitFor(s, "the Profile tab", () -> KingdomMenu.tabOf(Minecraft.getInstance().screen) == KingdomMenu.Tab.PROFILE, 60);
+        layout(s, "profile");
+        shot(s, "profile");
         close(s);
         cmd(s, "clear @s");
     }
@@ -814,6 +967,14 @@ public final class PlaytestClient {
                 problem("our world map positions don't match Xaero's (names would be in the wrong place)");
             }
             if (com.dominiontrademarketing.kingdomcore.client.map.WorldMapLabels.lastDrawn() < 1) problem("no landmark names on the world map");
+            var biomes = com.dominiontrademarketing.kingdomcore.client.map.BiomeLabels.all();
+            String under = com.dominiontrademarketing.kingdomcore.client.map.BiomeLabels.biomeAt(ours[0], ours[1]);
+            String here = mc.level.getBiome(mc.player.blockPosition()).unwrapKey().map(k -> k.location().toString()).orElse("?");
+            note("biome names: " + biomes.size() + " areas from the server, " + com.dominiontrademarketing.kingdomcore.client.map.BiomeLabels.lastDrawn()
+                    + " drawn; under the mouse: " + under + "; standing in " + here + " (map grid says "
+                    + com.dominiontrademarketing.kingdomcore.client.map.BiomeLabels.biomeAt(mc.player.getX(), mc.player.getZ()) + ")");
+            if (biomes.isEmpty()) problem("no biome names reached the client");
+            if (under == null) problem("no biome under the mouse on the world map");
         });
         shot(s, "map-world-names");
         close(s);
@@ -984,6 +1145,93 @@ public final class PlaytestClient {
         mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
     }
 
+    /**
+     * Party and clan mates (person 2026-12-18: "see your party and clan mates easier on the map and from first
+     * person"). The play test has one real player, so made-up mates stand in (op command kingdom admin mates demo):
+     * Ash (party) is an armor stand behind a wall, Freya (clan) an armor stand in the open 32 blocks off, Rowan
+     * (party) is 400 blocks away with no entity. Also enemies on the minimap: a bandit at your height shows, one
+     * 12 blocks up doesn't. And the level rank in the player list name.
+     */
+    private static void mates(List<Step> s) {
+        int[] w = wild();
+        int x = w[0], y = w[1], z = w[2];
+        tp(s, x + 0.5, y, z + 0.5, x + 0.5, y + 1.5, z - 20);
+        int x1 = x - 14, x2 = x + 20, z1 = z - 32, z2 = z + 2;
+        cmd(s, "forceload add " + x1 + " " + z1 + " " + x2 + " " + z2);
+        waitTicks(s, 60);
+        fillYard(s, x1, x2, y - 1, z1, z2, 1);
+        cmd(s, "fill " + (x - 2) + " " + y + " " + (z - 6) + " " + (x + 2) + " " + (y + 3) + " " + (z - 6) + " minecraft:stone_bricks");
+        // armor stands with known ids stand in for the mates' bodies
+        cmd(s, "summon minecraft:armor_stand " + x + " " + y + " " + (z - 10) + " {UUID:[I;1,2,3,4],NoGravity:1b,Tags:[\"pt_mate\"]}");
+        cmd(s, "summon minecraft:armor_stand " + (x + 16) + " " + y + " " + (z - 28) + " {UUID:[I;1,2,3,5],NoGravity:1b,Tags:[\"pt_mate\"]}");
+        cmd(s, "kingdom admin mates demo party Ash " + x + " " + y + " " + (z - 10) + " 00000001-0000-0002-0000-000300000004");
+        cmd(s, "kingdom admin mates demo clan Freya " + (x + 16) + " " + y + " " + (z - 28) + " 00000001-0000-0002-0000-000300000005");
+        cmd(s, "kingdom admin mates demo party Rowan " + (x + 300) + " " + y + " " + (z + 300));
+        cmd(s, "summon kingdom_core:road_bandit " + (x + 6) + " " + y + " " + (z - 12) + " {NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,Tags:[\"pt_mate\",\"pt_bandit\"]}");
+        cmd(s, "summon kingdom_core:road_bandit " + (x - 6) + " " + (y + 12) + " " + (z - 12) + " {NoAI:1b,NoGravity:1b,Invulnerable:1b,PersistenceRequired:1b,Tags:[\"pt_mate\"]}");
+        waitTicks(s, 60);
+        check(s, () -> {
+            int[] c = MatesClient.counts();
+            int[] m = com.dominiontrademarketing.kingdomcore.client.map.MapMates.counts();
+            note("mates: " + c[0] + ", outlined " + c[1] + ", head markers " + c[2] + " (" + c[3] + " at the screen edge); minimap mates "
+                    + m[1] + ", minimap enemies " + m[2] + " (" + m[3] + " left off for height)");
+            List<String> bad = new ArrayList<>();
+            if (c[0] != 3) bad.add("expected 3 mates from the server, got " + c[0]);
+            if (c[1] < 2) bad.add("Ash (behind the wall) and Freya (32 blocks) should both be outlined, " + c[1] + " are");
+            if (c[2] < 2) bad.add("expected head markers for Freya and Rowan at least, got " + c[2]);
+            if (c[3] < 1) bad.add("Rowan (off screen) should have an edge marker");
+            if (MatesClient.icon(java.util.UUID.fromString("00000001-0000-0002-0000-000300000004")) == null) bad.add("no party icon for Ash");
+            if (m[1] == 0) bad.add("no mates on the minimap");
+            if (m[2] < 1) bad.add("the bandit at your height isn't on the minimap");
+            if (m[3] < 1) bad.add("the bandit 12 blocks up wasn't left off the minimap");
+            var info = Minecraft.getInstance().getConnection().getPlayerInfo(Minecraft.getInstance().player.getUUID());
+            String tab = info == null || info.getTabListDisplayName() == null ? "" : info.getTabListDisplayName().getString();
+            note("player list name: " + tab);
+            if (!tab.matches("Lv \\d+ \\[[A-Za-z ]+\\] .*")) bad.add("player list name isn't 'Lv N [Rank] Name': '" + tab + "'");
+            return bad.isEmpty() ? null : String.join("; ", bad);
+        });
+        shot(s, "mates-first-person");
+        // look at the bandit: its name and health show over its head (Neat-style target plate)
+        // turn the client's own view onto the bandit's chest, from the eyes (the tp command's "facing" aims from
+        // the feet for players, which looked over its head)
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            mc.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, new net.minecraft.world.phys.Vec3(x + 6.5, y + 1.0, z - 11.5));
+        });
+        waitFor(s, "the bandit's name plate", () -> !TargetPlate.lastName().isEmpty(), 60);
+        check(s, () -> {
+            String name = TargetPlate.lastName();
+            var picked = TargetPlate.pick(Minecraft.getInstance());
+            note("target plate: '" + name + "', under the crosshair: " + (picked == null ? "nothing" : picked.getName().getString())
+                    + ", target: " + TargetPlate.targetName() + ", look " + Minecraft.getInstance().player.getYRot() + "/" + Minecraft.getInstance().player.getXRot());
+            return name.isEmpty() ? "no name plate over the bandit you're looking at" : null;
+        });
+        shot(s, "enemy-name-plate");
+        cmd(s, "tp @s ~ ~ ~ facing " + (x + 300) + " " + y + " " + (z + 300));
+        waitTicks(s, 20);
+        check(s, () -> {
+            int[] c = MatesClient.counts();
+            note("facing Rowan: head markers " + c[2] + ", at the edge " + c[3]);
+            return c[2] - c[3] < 1 ? "Rowan's marker should be on screen when facing him" : null;
+        });
+        shot(s, "mates-far-marker");
+        openXaeroMap(s);
+        waitTicks(s, 40);
+        check(s, () -> {
+            int on = com.dominiontrademarketing.kingdomcore.client.map.MapMates.counts()[0];
+            note("mates on the world map: " + on);
+            return on < 2 ? "Ash and Freya should be on the world map, " + on + " are" : null;
+        });
+        shot(s, "mates-world-map");
+        close(s);
+        cmd(s, "kingdom admin mates clear");
+        cmd(s, "kill @e[tag=pt_mate]");
+        cmd(s, "fill " + (x - 2) + " " + y + " " + (z - 6) + " " + (x + 2) + " " + (y + 3) + " " + (z - 6) + " minecraft:air");
+        cmd(s, "forceload remove " + x1 + " " + z1 + " " + x2 + " " + z2);
+        waitTicks(s, 20);
+        check(s, () -> MatesClient.counts()[0] == 0 ? null : "made-up mates still listed after clearing");
+    }
+
     private static void enemies(List<Step> s) {
         int[] w = wild();
         tp(s, w[0] + 0.5, w[1] + 1, w[2] + 0.5, w[0], w[1] + 1, w[2] - 12);
@@ -1039,7 +1287,35 @@ public final class PlaytestClient {
         // slimes split when they die, and the small ones aren't tagged; clear everything but players around the yard
         cmd(s, "kill @e[type=!minecraft:player,distance=..64]");
         cmd(s, "time set noon");
+        lookbook(s, w, ids);
         cmd(s, "forceload remove " + x1 + " " + z1 + " " + x2 + " " + z2);
+    }
+
+    /** One close-up per enemy type (look-<id>.png), so art changes can be judged from real game pictures.
+     * HUD and chat hidden, camera 4 blocks away at the mob's middle, death puffs of the last one gone. */
+    private static void lookbook(List<Step> s, int[] w, List<String> ids) {
+        double mx = w[0] + 0.5, mz = w[2] - 8.5;
+        tp(s, mx, w[1], mz + 4.5, mx, w[1] + 0.9, mz);
+        cmd(s, "gamerule sendCommandFeedback false");
+        run(s, () -> {
+            Minecraft.getInstance().options.hideGui = true;
+            Minecraft.getInstance().gui.getChat().clearMessages(false);
+        });
+        for (String id : ids) {
+            // Size:1 makes slimes medium; other mobs ignore it. Rotation 20 shows a little of the side.
+            cmd(s, "summon " + id + " " + mx + " " + w[1] + " " + mz
+                    + " {NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,Size:1,Tags:[\"pt_look\"],Rotation:[20f,0f]}");
+            waitTicks(s, 20);
+            shot(s, "look-" + id.substring(id.indexOf(':') + 1));
+            cmd(s, "kill @e[tag=pt_look]");
+            cmd(s, "kill @e[type=!minecraft:player,distance=..16]");
+            // a dead slime splits a moment later; clear the little ones too so they don't show in the next picture
+            waitTicks(s, 30);
+            cmd(s, "kill @e[type=!minecraft:player,distance=..16]");
+            waitTicks(s, 20);
+        }
+        run(s, () -> Minecraft.getInstance().options.hideGui = false);
+        cmd(s, "gamerule sendCommandFeedback true");
     }
 
     /** Stone floor at y, air above it; retried while the server says the area isn't loaded yet. */
@@ -1145,7 +1421,7 @@ public final class PlaytestClient {
                 waitFor(x, "the " + site + "'s Wild Cache to show up", () -> Minecraft.getInstance().level.getBlockState(
                         new net.minecraft.core.BlockPos(c[0], c[1], c[2])).getBlock() == com.dominiontrademarketing.kingdomcore.wild.WildBlocks.WILD_CACHE.get(), 20 * 60);
                 waitTicks(x, 60);
-                check(x, () -> chatAll().contains("Discovered:") ? null : site + ": walking up didn't find it (chat: " + chatSince() + ")");
+                check(x, () -> RewardToasts.seen("Discovered: ") ? null : site + ": walking up didn't find it (chat: " + chatSince() + ")");
                 shot(x, "wild-" + site);
                 cmd(x, "kill @e[type=!minecraft:player,tag=kingdom_wild_guard]");
             });
@@ -1474,6 +1750,10 @@ public final class PlaytestClient {
         });
         shot(s, "mount-riding");
         run(s, () -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+        // the "stays put" setting keeps each mount standing for the pictures below (default: home 3s after stepping off)
+        cmd(s, "kingdom mount stay on");
+        waitTicks(s, 5);
+        close(s);
         cmd(s, "kingdom mount journal");
         waitFor(s, "the Mount Journal", () -> Minecraft.getInstance().screen instanceof DialogScreen, 60);
         layout(s, "Mount Journal");
@@ -1501,7 +1781,11 @@ public final class PlaytestClient {
             shot(s, "mount-" + m);
             run(s, () -> Minecraft.getInstance().options.hideGui = false);
         }
-        // flying: on the Cinder Drake (the last one above, standing nearby), hold jump to climb, let go to glide down
+        // flying: on the Cinder Drake (the last one above, standing nearby), hold jump to climb, let go to glide down.
+        // Up to open sky first: the Stable may be under a roof, where a flyer can't climb.
+        cmd(s, "execute at @s positioned over motion_blocking run tp @e[type=kingdom_core:mount_cinder_drake,limit=1,sort=nearest] ~ ~ ~");
+        cmd(s, "execute at @s positioned over motion_blocking run tp @s ~ ~ ~");
+        waitTicks(s, 10);
         cmd(s, "kingdom mount whistle");
         waitFor(s, "on the Cinder Drake", () -> Minecraft.getInstance().player.getVehicle() instanceof com.dominiontrademarketing.kingdomcore.mount.MountEntity me && me.flies(), 60);
         run(s, () -> {
@@ -1537,6 +1821,23 @@ public final class PlaytestClient {
         waitFor(s, "back on the mount", () -> Minecraft.getInstance().player.isPassenger(), 60);
         cmd(s, "kingdom mount whistle");
         waitFor(s, "the mount to go home", () -> !Minecraft.getInstance().player.isPassenger(), 60);
+        // default setting: step off and the mount goes home by itself 3 seconds later
+        cmd(s, "kingdom mount stay off");
+        waitTicks(s, 5);
+        close(s);
+        cmd(s, "kingdom mount whistle");
+        waitFor(s, "riding before stepping off", () -> Minecraft.getInstance().player.isPassenger(), 60);
+        run(s, () -> Minecraft.getInstance().options.keyShift.setDown(true));
+        waitTicks(s, 6);
+        run(s, () -> Minecraft.getInstance().options.keyShift.setDown(false));
+        waitFor(s, "off the mount", () -> !Minecraft.getInstance().player.isPassenger(), 40);
+        waitFor(s, "the mount to go home 3s after stepping off", () -> {
+            Minecraft mc = Minecraft.getInstance();
+            for (net.minecraft.world.entity.Entity e : mc.level.entitiesForRendering()) {
+                if (e instanceof com.dominiontrademarketing.kingdomcore.mount.MountEntity && e.distanceTo(mc.player) < 24) return false;
+            }
+            return true;
+        }, 140);
     }
 
     private static void section(List<Step> s, String name) {
@@ -1731,6 +2032,22 @@ public final class PlaytestClient {
         else w.mouseClicked(x, y, 0);
     }
 
+    /** Clicks the first inventory slot holding {@code item} on the open pouch screen. */
+    private static void clickInvSlot(net.minecraft.world.item.Item item) {
+        if (!(Minecraft.getInstance().screen instanceof PouchScreen p)) {
+            problem("the pouch screen isn't open");
+            return;
+        }
+        var inv = Minecraft.getInstance().player.getInventory();
+        for (int i = 0; i < 36; i++) {
+            if (inv.items.get(i).getItem() != item) continue;
+            int[] c = p.slotCentre(i);
+            p.mouseClicked(c[0], c[1], 0);
+            return;
+        }
+        problem("no " + item + " in the inventory to click");
+    }
+
     private static String widgetsText(@Nullable Screen screen) {
         if (screen == null) return "none";
         List<String> out = new ArrayList<>();
@@ -1781,6 +2098,9 @@ public final class PlaytestClient {
             String file = String.format(Locale.ROOT, "%02d-%s.png", ++shotCount, name);
             Screenshot.grab(mc.gameDirectory, file, mc.getMainRenderTarget(), msg -> {});
             SHOTS.add(section + "|" + file);
+            // HUD tracker text too long even for two lines (play test 2026-12-18: a cut "Done! Hand it in: quest log (")
+            if (!HudLayer.CLIPPED.isEmpty()) problem(name + ": HUD tracker text doesn't fit: " + HudLayer.CLIPPED);
+            HudLayer.CLIPPED.clear();
         });
     }
 

@@ -80,10 +80,16 @@ public final class Titles {
             changed = true;
             int t0 = c.tier(before), t1 = c.tier(after);
             for (int t = t0; t < t1; t++) {
-                p.sendSystemMessage(Component.literal("✦ Collection: " + c.name() + " tier " + (t + 1) + " of " + c.tiers().length + "!")
-                        .withStyle(ChatFormatting.AQUA));
-                Coins.give(p, c.coins()[t], c.name() + " collection");
-                com.dominiontrademarketing.kingdomcore.level.Levels.onCollectionTier(p, c.name());
+                // one banner with the rewards on it (play test 2026-12-18)
+                java.util.List<String> chips;
+                com.dominiontrademarketing.kingdomcore.network.Toasts.begin(p);
+                try {
+                    Coins.give(p, c.coins()[t], c.name() + " collection");
+                    com.dominiontrademarketing.kingdomcore.level.Levels.onCollectionTier(p, c.name());
+                } finally {
+                    chips = com.dominiontrademarketing.kingdomcore.network.Toasts.end(p);
+                }
+                com.dominiontrademarketing.kingdomcore.network.Toasts.show(p, "found", "Collection tier " + (t + 1) + " of " + c.tiers().length, c.name(), "", chips);
                 p.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.5f, 1.3f);
             }
         }
@@ -148,6 +154,7 @@ public final class Titles {
                 yield new long[] {pages.stream().filter(pg -> r.lore.contains(pg.id())).count(), Math.max(1, pages.size())};
             }
             case LEVEL -> new long[] {r.level, t.count()};
+            case ORES_MINED -> new long[] {r.oresMined, t.count()};
         };
     }
 
@@ -206,11 +213,11 @@ public final class Titles {
                 : Component.literal("You're now ").withStyle(ChatFormatting.GREEN).append(p.getDisplayName()).append(".");
     }
 
-    /** Wearing a title: "[Naga Slayer] Name" in chat. */
+    /** "Lv 12 [Adventurer] Name" in chat, or "Lv 12 [Naga Slayer] Name" when a title is worn. The name stays plain. */
     public static void onNameFormat(PlayerEvent.NameFormat event) {
         if (!(event.getEntity() instanceof ServerPlayer p)) return;
         MutableComponent prefix = prefix(p);
-        if (prefix != null) event.setDisplayname(prefix.append(event.getDisplayname()));
+        if (prefix != null) event.setDisplayname(Component.empty().append(prefix).append(event.getDisplayname()));
     }
 
     /** ... and in the player list. */
@@ -219,18 +226,22 @@ public final class Titles {
         MutableComponent prefix = prefix(p);
         if (prefix == null) return;
         Component base = event.getDisplayName() != null ? event.getDisplayName() : p.getName();
-        event.setDisplayName(prefix.append(base));
+        event.setDisplayName(Component.empty().append(prefix).append(base));
     }
 
-    /** "Lv 12 " always (player levels), then "[Title] " when one is worn. */
+    /**
+     * "Lv 12 " in the level's rank colour (levels.json ranks, picked by the person 2026-12-18), then "[Adventurer] "
+     * (the rank) or "[Naga Slayer] " when a title is worn.
+     */
     @Nullable
     private static MutableComponent prefix(ServerPlayer p) {
         PlayerRecord r = KingdomData.get(p.server).player(p.getUUID());
-        MutableComponent out = Component.literal("Lv " + r.level + " ").withStyle(ChatFormatting.GREEN);
-        if (r.title.isEmpty()) return out;
-        Title t = settings().title(r.title);
-        if (t == null) return out;
-        return out.append(Component.literal("[").withStyle(ChatFormatting.DARK_GRAY)).append(styled(t))
+        var rank = com.dominiontrademarketing.kingdomcore.data.Definitions.levels().rank(r.level);
+        net.minecraft.network.chat.TextColor rc = net.minecraft.network.chat.TextColor.fromRgb(rank.color());
+        MutableComponent out = Component.literal("Lv " + r.level + " ").withStyle(st -> st.withColor(rc));
+        Title t = r.title.isEmpty() ? null : settings().title(r.title);
+        MutableComponent tag = t != null ? styled(t) : Component.literal(rank.name()).withStyle(st -> st.withColor(rc));
+        return out.append(Component.literal("[").withStyle(ChatFormatting.DARK_GRAY)).append(tag)
                 .append(Component.literal("] ").withStyle(ChatFormatting.DARK_GRAY));
     }
 
@@ -361,7 +372,10 @@ public final class Titles {
             wear(hero, "naga_slayer");
             if (!hero.getDisplayName().getString().matches("Lv \\d+ \\[Naga Slayer\\] .*")) bad.add("chat name is '" + hero.getDisplayName().getString() + "'");
             wear(hero, "");
-            if (hero.getDisplayName().getString().contains("[")) bad.add("title still shown after taking it off");
+            // with no title worn, the level rank takes its place ("Lv 3 [Wanderer] Name")
+            String rank = com.dominiontrademarketing.kingdomcore.data.Definitions.levels().rank(r.level).name();
+            if (hero.getDisplayName().getString().contains("Naga Slayer")) bad.add("title still shown after taking it off");
+            if (!hero.getDisplayName().getString().contains("[" + rank + "]")) bad.add("rank not shown with no title: '" + hero.getDisplayName().getString() + "'");
             open(hero);
         } finally {
             r.collected.clear();

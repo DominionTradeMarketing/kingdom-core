@@ -4,7 +4,6 @@
   "order": 2,
   "model": "horse",
   "source": "stable",
-  "price": 250,
   "about": "Fastest horse in the Stable and a great jumper, but it can't take many hits.",
   "icon": "minecraft:feather",
   "health": 22,

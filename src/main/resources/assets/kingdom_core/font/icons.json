@@ -1,0 +1,6 @@
+{
+  "providers": [
+    {"type": "bitmap", "file": "kingdom_core:gui/hud/icon_party.png", "ascent": 7, "height": 8, "chars": ["\ue000"]},
+    {"type": "bitmap", "file": "kingdom_core:gui/hud/icon_banner.png", "ascent": 7, "height": 8, "chars": ["\ue001"]}
+  ]
+}

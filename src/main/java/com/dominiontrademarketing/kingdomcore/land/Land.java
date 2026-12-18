@@ -130,9 +130,12 @@ public final class Land {
         return zone.equals("town") || zone.equals("spawn") ? "the " + zone : zone;
     }
 
+    /** Boot check only: this player may break blocks anywhere (mining test at spawn). Null in play. */
+    public static volatile java.util.UUID testEditor = null;
+
     /** True if this player may change blocks at pos. */
     public static boolean mayEdit(ServerPlayer player, BlockPos pos) {
-        if (isBypassing(player)) return true;
+        if (isBypassing(player) || player.getUUID().equals(testEditor)) return true;
         if (isHeart(player.server, player.level().dimension(), pos)) return false;
         Owner o = ownerAt(player.server, player.level().dimension(), pos);
         return o == null || (o.clan() != null && o.clan().members.contains(player.getUUID()));

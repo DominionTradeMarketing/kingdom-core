@@ -45,6 +45,9 @@ public final class MiningContent {
     public static final DeferredItem<Item> DEEPSTEEL_INGOT = ITEMS.registerSimpleItem("deepsteel_ingot",
             new Item.Properties().rarity(Rarity.UNCOMMON));
 
+    /** A rock with a hollow full of crystals: the Jeweler cracks it for a surprise (mining/MiningPerks drops it). */
+    public static final DeferredItem<Item> GEODE = ITEMS.registerSimpleItem("geode", new Item.Properties().rarity(Rarity.UNCOMMON));
+
     private static final List<DeferredItem<? extends Item>> BLOCK_ITEMS = new ArrayList<>();
 
     static {
@@ -84,6 +87,7 @@ public final class MiningContent {
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
         modBus.addListener(MiningContent::onCreativeTabs);
+        Gemforged.registerContent(modBus);
     }
 
     private static void onCreativeTabs(BuildCreativeModeTabContentsEvent event) {
@@ -94,6 +98,7 @@ public final class MiningContent {
             event.accept(SILVER_INGOT.get());
             event.accept(RAW_DEEPSTEEL.get());
             event.accept(DEEPSTEEL_INGOT.get());
+            event.accept(GEODE.get());
         }
     }
 }

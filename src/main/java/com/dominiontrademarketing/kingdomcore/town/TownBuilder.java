@@ -67,7 +67,17 @@ public final class TownBuilder {
     /** Parsed town.json. */
     public record Meta(int sizeX, int height, int sizeZ, int groundY, List<Tile> tiles,
                        Map<String, BlockPos> npcs, BlockPos spawn, List<MobSpot> mobs, Map<String, BlockPos> places,
-                       List<Label> labels, List<Sign> signs) {}
+                       List<Label> labels, List<Sign> signs, List<Poster> posters, Map<String, int[]> regions) {}
+
+    /**
+     * A big notice the mod puts up as a text display (bounty board posters): {@code x y z} is the middle of its
+     * bottom edge, relative to the town corner, flat against a wall facing {@code facing}. {@code background} is
+     * ARGB (0 for none). Lines are drawn one under the other.
+     */
+    public record Poster(double x, double y, double z, String facing, float scale, int background, List<PosterLine> lines) {}
+
+    /** One line of a poster: its text, an RGB color and whether it's bold. */
+    public record PosterLine(String text, int color, boolean bold) {}
 
     /** A sign the mod puts up after the tiles, with its text (quest board notices, crossroads signposts). */
     /** A wall sign the mod writes; {@code color} is a dye name (white by default), {@code glow} glowing text. */
@@ -190,12 +200,41 @@ public final class TownBuilder {
                             g.has("color") ? g.get("color").getAsString() : "white", !g.has("glow") || g.get("glow").getAsBoolean()));
                 }
             }
+            List<Poster> posters = new ArrayList<>();
+            if (o.has("posters")) {
+                for (JsonElement e : o.getAsJsonArray("posters")) {
+                    JsonObject g = e.getAsJsonObject();
+                    JsonArray p = g.getAsJsonArray("pos");
+                    List<PosterLine> lines = new ArrayList<>();
+                    for (JsonElement l : g.getAsJsonArray("lines")) {
+                        JsonObject lo = l.getAsJsonObject();
+                        lines.add(new PosterLine(lo.get("text").getAsString(), argb(lo.has("color") ? lo.get("color").getAsString() : "#000000") & 0xFFFFFF,
+                                lo.has("bold") && lo.get("bold").getAsBoolean()));
+                    }
+                    posters.add(new Poster(p.get(0).getAsDouble(), p.get(1).getAsDouble(), p.get(2).getAsDouble(), g.get("facing").getAsString(),
+                            g.has("scale") ? g.get("scale").getAsFloat() : 1f, g.has("background") ? argb(g.get("background").getAsString()) : 0, lines));
+                }
+            }
+            Map<String, int[]> regions = new LinkedHashMap<>();
+            if (o.has("regions")) {
+                for (Map.Entry<String, JsonElement> e : o.getAsJsonObject("regions").entrySet()) {
+                    JsonArray b = e.getValue().getAsJsonArray();
+                    regions.put(e.getKey(), new int[] {b.get(0).getAsInt(), b.get(1).getAsInt(), b.get(2).getAsInt(), b.get(3).getAsInt()});
+                }
+            }
             return new Meta(size.get(0).getAsInt(), size.get(1).getAsInt(), size.get(2).getAsInt(),
-                    o.get("ground_y").getAsInt(), tiles, npcs, pos(o.getAsJsonArray("spawn")), mobs, places, labels, signs);
+                    o.get("ground_y").getAsInt(), tiles, npcs, pos(o.getAsJsonArray("spawn")), mobs, places, labels, signs, posters, regions);
         } catch (Exception e) {
             KingdomCore.LOGGER.error("Could not read town.json", e);
             return null;
         }
+    }
+
+    /** "#RRGGBB" (fully opaque) or "#AARRGGBB" as an ARGB int. */
+    static int argb(String hex) {
+        String h = hex.startsWith("#") ? hex.substring(1) : hex;
+        long v = Long.parseLong(h, 16);
+        return (int) (h.length() <= 6 ? 0xFF000000L | v : v);
     }
 
     private static BlockPos pos(JsonArray a) {
@@ -300,6 +339,77 @@ public final class TownBuilder {
         if (tpl.isEmpty()) return false;
         BlockPos at = origin.offset(t.x(), 0, t.z());
         return tpl.get().placeInWorld(level, at, at, settings(), RandomSource.create(1216), FLAGS);
+    }
+
+    /**
+     * Re-places one named part of an already placed town (town.json "regions", e.g. "market") from the current
+     * tiles, leaving the rest of the town and everything outside it alone. The part is cleared from the ground up
+     * first (containers emptied, nothing drops), then the tiles are placed clipped to it, then building names,
+     * signs and posters go back up. Townsfolk left standing inside a new wall or in the water are walked to a
+     * free spot nearby. Works from the console. Returns a message for whoever ran it.
+     */
+    public static Component redo(MinecraftServer server, String name) {
+        Meta meta = loadMeta(server);
+        if (meta == null) return Chat.error("Town files are missing from the mod.");
+        BlockPos origin = com.dominiontrademarketing.kingdomcore.data.KingdomData.get(server).townOrigin();
+        if (origin == null) return Chat.error("The town isn't placed yet.");
+        if (job != null) return Chat.error("The town is being built right now.");
+        return redo(server.overworld(), meta, origin, name);
+    }
+
+    /** {@link #redo(MinecraftServer, String)} for a town at {@code origin} in {@code level} (boot check). */
+    public static Component redo(ServerLevel level, Meta meta, BlockPos origin, String name) {
+        int[] r = meta.regions().get(name);
+        if (r == null) return Chat.error("No town part called " + name + ". Parts: " + String.join(", ", meta.regions().keySet()));
+        int x0 = origin.getX() + r[0], z0 = origin.getZ() + r[1], x1 = origin.getX() + r[2], z1 = origin.getZ() + r[3];
+        int ground = origin.getY() + meta.groundY();
+        int top = origin.getY() + meta.height() + CLEAR_ABOVE;
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (int x = x0; x <= x1; x++) {
+            for (int z = z0; z <= z1; z++) {
+                level.getChunk(x >> 4, z >> 4);
+                for (int y = origin.getY(); y < top; y++) {
+                    m.set(x, y, z);
+                    BlockState st = level.getBlockState(m);
+                    if (st.isAir()) continue;
+                    if (y > ground) remove(level, m);
+                    else if (st.hasBlockEntity()) {
+                        net.minecraft.world.level.block.entity.BlockEntity be = level.getBlockEntity(m);
+                        if (be != null) emptyQuietly(be);
+                    }
+                }
+            }
+        }
+        net.minecraft.world.level.levelgen.structure.BoundingBox clip =
+                new net.minecraft.world.level.levelgen.structure.BoundingBox(x0, origin.getY(), z0, x1, top, z1);
+        int placed = 0;
+        for (Tile t : meta.tiles()) {
+            int tx0 = origin.getX() + t.x(), tz0 = origin.getZ() + t.z();
+            if (tx0 > x1 || tz0 > z1 || tx0 + 50 <= x0 || tz0 + 50 <= z0) continue;
+            Optional<StructureTemplate> tpl = tile(level, t);
+            if (tpl.isEmpty()) return Chat.error("Town tile " + t.name() + " is missing.");
+            BlockPos at = origin.offset(t.x(), 0, t.z());
+            if (tpl.get().placeInWorld(level, at, at, settings().setBoundingBox(clip), RandomSource.create(1216), FLAGS)) placed++;
+        }
+        AABB box = new AABB(x0, origin.getY(), z0, x1 + 1, top, z1 + 1);
+        int items = 0, moved = 0;
+        for (Entity e : level.getEntities((Entity) null, box, e -> !(e instanceof Player))) {
+            if (e instanceof net.minecraft.world.entity.item.ItemEntity) {
+                e.discard();
+                items++;
+            } else if (e instanceof Mob mob && (!level.noCollision(mob) || mob.isInWater())) {
+                BlockPos to = TownMobs.dryLand(level, mob.blockPosition(), x0, z0, x1, z1);
+                if (to != null) {
+                    mob.getNavigation().stop();
+                    mob.teleportTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5);
+                    moved++;
+                }
+            }
+        }
+        TownLabels.place(level, meta, origin);
+        KingdomCore.LOGGER.info("Town part {} re-placed: {} tiles, {} mobs moved, {} items cleared", name, placed, moved, items);
+        return Chat.info("Rebuilt the town's " + name + " (" + (x1 - x0 + 1) + "x" + (z1 - z0 + 1) + " from " + x0 + " " + z0
+                + "). " + moved + " townsfolk moved out of the way.");
     }
 
     private static StructurePlaceSettings settings() {

@@ -8,13 +8,16 @@
       "type": "kill",
       "target": "kingdom_core:frost_troll",
       "count": 3,
-      "text": "Frost Trolls beaten"
+      "text": "Frost Trolls beaten",
+      "hint": "Day or night, 1700+ blocks from town. Follow the arrow."
     },
     {
       "type": "deliver",
       "target": "twilightforest:arctic_fur",
       "count": 4,
-      "text": "Arctic Fur"
+      "text": "Arctic Fur",
+      "from": "kingdom_core:frost_troll",
+      "hint": "Every frost troll drops arctic fur while you need it."
     }
   ],
   "rewards": {

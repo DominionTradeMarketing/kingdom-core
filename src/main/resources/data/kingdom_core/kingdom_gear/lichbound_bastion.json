@@ -1,0 +1,29 @@
+{
+  "_comment": "Draft numbers, written by tools/gear/make_tiers.py (edit the curve there). Item stats are read when the game starts; set_bonus.amount also reloads with /reload. damage and speed are what the tooltip shows.",
+  "name": "Lichbound",
+  "class": "bastion",
+  "tier": 4,
+  "armor": {
+    "helmet": 3,
+    "chestplate": 7,
+    "leggings": 5,
+    "boots": 3,
+    "toughness": 2,
+    "durability": 28,
+    "enchantability": 12,
+    "sound": "iron",
+    "repair": "kingdom_core:lichbound_silver"
+  },
+  "weapon": {
+    "id": "lichbound_hammer",
+    "type": "hammer",
+    "damage": 6.5,
+    "speed": 1.2,
+    "durability": 1200
+  },
+  "set_bonus": {
+    "type": "health",
+    "amount": 4.5,
+    "text": "2.25 extra hearts"
+  }
+}

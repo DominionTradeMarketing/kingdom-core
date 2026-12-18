@@ -285,7 +285,12 @@ public class DialogScreen extends Screen implements LayoutCheck {
         Font font = this.font;
         // Header: painted portrait (or item icon), name, role.
         ResourceLocation face = portrait();
-        if (face != null) {
+        net.minecraft.client.multiplayer.PlayerInfo player = playerFace();
+        if (player != null) {
+            // a player's profile: their own skin's face (with the hat layer), framed like an NPC portrait
+            g.fill(left + 6, top + 4, left + 30, top + 28, 0xFFC9A04A);
+            net.minecraft.client.gui.components.PlayerFaceRenderer.draw(g, player.getSkin(), left + 7, top + 5, 22);
+        } else if (face != null) {
             g.fill(left + 6, top + 4, left + 30, top + 28, 0xFFC9A04A);
             g.blit(face, left + 7, top + 5, 0, 0, 22, 22, 22, 22);
         } else {
@@ -346,9 +351,22 @@ public class DialogScreen extends Screen implements LayoutCheck {
         g.drawString(font, foot, left + (panelW - font.width(foot)) / 2, top + panelH - 13, 0xFF707078, false);
     }
 
+    /** For a portrait "player:<uuid>" (the Profile screen): that player's tab list entry, whose skin gives the face. */
+    @javax.annotation.Nullable
+    private net.minecraft.client.multiplayer.PlayerInfo playerFace() {
+        String path = ClientState.str(data, "portrait");
+        if (!path.startsWith("player:") || Minecraft.getInstance().getConnection() == null) return null;
+        try {
+            return Minecraft.getInstance().getConnection().getPlayerInfo(java.util.UUID.fromString(path.substring(7)));
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
     /** The speaker's painted portrait, if the server named one and the client has it. */
     private ResourceLocation portrait() {
         String path = ClientState.str(data, "portrait");
+        if (path.startsWith("player:")) return null;
         ResourceLocation id = path.isEmpty() ? null : ResourceLocation.tryParse(path);
         return id != null && Minecraft.getInstance().getResourceManager().getResource(id).isPresent() ? id : null;
     }
