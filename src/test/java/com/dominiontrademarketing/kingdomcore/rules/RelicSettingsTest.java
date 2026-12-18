@@ -62,8 +62,9 @@ class RelicSettingsTest {
     @Test
     void lockSaysWhatIsMissing() throws Exception {
         Relic excalibur = real().relic("excalibur");
-        assertEquals("Beat the Lich and reach level 15 first", excalibur.lock(1, Set.of()));
-        assertEquals("Beat the Lich first", excalibur.lock(20, Set.of("naga")));
+        String lich = excalibur.bossName();
+        assertEquals("Beat " + lich + " and reach level 15 first", excalibur.lock(1, Set.of()));
+        assertEquals("Beat " + lich + " first", excalibur.lock(20, Set.of("naga")));
         assertEquals("Reach level 15 first", excalibur.lock(14, Set.of("lich")));
         assertNull(excalibur.lock(15, Set.of("lich")));
         assertNull(real().relic("golden_fleece").lock(1, Set.of("naga")), "no level asked where none is set");
