@@ -66,15 +66,25 @@ public final class TitleBanner {
         g.fill(x, y, x + boxW, y + 1, a | (HudStyle.TRIM & 0xFFFFFF));
         g.fill(x, y + boxH - 1, x + boxW, y + boxH, a | (HudStyle.TRIM & 0xFFFFFF));
 
-        int color = title.getStyle().getColor() == null ? HudStyle.GOLD : HudStyle.readableColor(0xFF000000 | title.getStyle().getColor().getValue());
+        int color = title.getStyle().getColor() == null ? HudStyle.GOLD : light(0xFF000000 | title.getStyle().getColor().getValue());
         g.pose().pushPose();
         g.pose().translate((w - tw) / 2f, y + 5, 0);
         g.pose().scale(big, big, 1);
         g.drawString(font, t, 0, 0, a | (color & 0xFFFFFF), false);
         g.pose().popPose();
         if (!s.isEmpty()) {
-            int sc = sub.getStyle().getColor() == null ? HudStyle.TEXT : HudStyle.readableColor(0xFF000000 | sub.getStyle().getColor().getValue());
+            int sc = sub.getStyle().getColor() == null ? HudStyle.TEXT : light(0xFF000000 | sub.getStyle().getColor().getValue());
             g.drawString(font, s, (w - sw) / 2, y + 5 + (int) Math.ceil(9 * big) + 2, a | (sc & 0xFFFFFF), false);
         }
+    }
+
+    /** A server colour lightened toward white until it reads on the dark strip (dark grey and dark blue would not). */
+    private static int light(int color) {
+        int c = color & 0xFFFFFF;
+        for (int i = 0; i < 10 && Readability.luminance(c) < 0.2; i++) {
+            int r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
+            c = ((r + (255 - r) / 5) << 16) | ((g + (255 - g) / 5) << 8) | (b + (255 - b) / 5);
+        }
+        return 0xFF000000 | c;
     }
 }
