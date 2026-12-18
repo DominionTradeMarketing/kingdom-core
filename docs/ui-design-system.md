@@ -79,3 +79,10 @@ rebuilt; until then their problems are reported as notes.
   `breadcrumb`, `crispScale`.
 - `Nav`: Back stack, breadcrumb trail, Backspace / mouse back, `Nav.leaving(screen)` before a choice that opens
   another screen from the server, `Nav.backButton(x, y)` for the header, minimum GUI scale 3 for our screens.
+
+## Clan crests (added 2026-12-18)
+
+A clan's crest (picked in the Kingdom Book) is shown small wherever the clan or its members appear: before the name on
+name tags and in the player list (a 9 px glyph in the `kingdom_core:icons` font), on the corner of the face in party
+frames (10 px), in the header of a player's profile (22 px), in the Kingdom Book header, and as the kingdom's icon on
+the minimap and world map. Code: `client/Crest`; the HUD sync sends `crests` and `clanCrests`.

@@ -1,0 +1,503 @@
+{
+  "replace": false,
+  "values": [
+    "#minecraft:small_flowers",
+    "#minecraft:tall_flowers",
+    "minecraft:dead_bush",
+    "minecraft:vine",
+    "minecraft:glow_lichen",
+    "minecraft:pink_petals",
+    "minecraft:hanging_roots",
+    "minecraft:spore_blossom",
+    "minecraft:seagrass",
+    "minecraft:tall_seagrass",
+    {
+      "id": "regions_unexplored:acacia_branch",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:acacia_shrub",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:ashen_grass",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:ashen_shrub",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:baobab_branch",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:baobab_shrub",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:birch_branch",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:birch_shrub",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:blackwood_branch",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:blackwood_shrub",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:bladed_grass",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:bladed_tall_grass",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:blue_bioshroom",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:blue_magnolia_shrub",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:brimsprout",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:brimwood_shrub",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:cattail",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:cave_hyssop",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:cherry_branch",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:cherry_shrub",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:clover",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:cobalt_roots",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:cobalt_webbing",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:corpse_flower",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:cypress_branch",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:cypress_shrub",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:dark_oak_branch",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:dark_oak_shrub",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:day_lily",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:dead_branch",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:dead_pine_shrub",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:dead_shrub",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:dropleaf",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:dropleaf_plant",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:duckweed",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:dusktrap",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:elephant_ear",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:eucalyptus_branch",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:eucalyptus_shrub",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:flowering_lily_pad",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:flowering_shrub",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:frozen_grass",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:glistering_fern",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:glistering_ivy",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:glistering_ivy_plant",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:glistering_sprout",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:glistering_wart",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:golden_larch_shrub",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:grass_sprouts",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:green_bioshroom",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:hanging_prismarite",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:icicle",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:joshua_shrub",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:jungle_branch",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:jungle_shrub",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:kapok_branch",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:kapok_shrub",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:kapok_vines",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:kapok_vines_plant",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:larch_branch",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:larch_shrub",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:large_prismarite_cluster",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:lavender_wisteria_shrub",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:lavender_wisteria_vines",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:magnolia_branch",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:magnolia_shrub",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:mangrove_branch",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:mangrove_shrub",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:maple_branch",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:maple_leaf_litter",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:maple_shrub",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:meadow_sage",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:mycotoxic_grass",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:mycotoxic_mushrooms",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:oak_branch",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:oak_shrub",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:orange_maple_leaf_litter",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:orange_maple_shrub",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:palm_shrub",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:pine_branch",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:pine_shrub",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:pink_bioshroom",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:pink_magnolia_shrub",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:prismarite_cluster",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:prismoss_sprout",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:red_maple_leaf_litter",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:red_maple_shrub",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:redwood_branch",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:redwood_shrub",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:saguaro_cactus_flower",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:salmon_wisteria_shrub",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:salmon_wisteria_vines",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:short_dead_grass",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:short_red_sandy_grass",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:short_sandy_grass",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:silver_birch_branch",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:silver_birch_leaf_litter",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:silver_birch_shrub",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:sky_wisteria_shrub",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:sky_wisteria_vines",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:socotra_branch",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:socotra_shrub",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:spanish_moss",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:spanish_moss_plant",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:spruce_branch",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:spruce_shrub",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:tall_dead_grass",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:tall_red_sandy_grass",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:tall_sandy_grass",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:tassel",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:white_magnolia_shrub",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:willow_branch",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:willow_shrub",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:windswept_grass",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:wisteria_branch",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:yellow_bioshroom",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:hyacinth_flowers",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:orange_coneflower",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:purple_coneflower",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:blue_magnolia_flowers",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:pink_magnolia_flowers",
+      "required": false
+    },
+    {
+      "id": "regions_unexplored:white_magnolia_flowers",
+      "required": false
+    }
+  ]
+}

@@ -250,6 +250,9 @@ public final class SmokeTest {
                         && !com.dominiontrademarketing.kingdomcore.boss.RareBossCore.showsBar(50 * 50, false)
                         && com.dominiontrademarketing.kingdomcore.boss.RareBossCore.showsBar(50 * 50, true));
 
+        String vanillaCuts = com.dominiontrademarketing.kingdomcore.qol.VanillaCuts.selfTest(server);
+        KingdomCore.LOGGER.info("{}vanilla cuts: {}", RESULT_PREFIX, vanillaCuts);
+        check(failures, "vanilla shortcuts cut (diamond/netherite gear, mace, totems; Nether and End closed)", vanillaCuts.startsWith("OK"));
         String twilight = com.dominiontrademarketing.kingdomcore.dungeon.TwilightTrim.selfTest(server);
         KingdomCore.LOGGER.info("{}twilight forest trim: {}", RESULT_PREFIX, twilight);
         check(failures, "Twilight Forest bosses drop only useful loot and no Twilight gear can be made", twilight.startsWith("OK"));
@@ -276,7 +279,6 @@ public final class SmokeTest {
      * Farm animals: every pen animal stands inside its pen, one that got out is put back, and wild animals don't
      * spawn in town (play test 2026-12-17: animals stood outside the pens).
      */
-
     /**
      * The town: tiles load, townsfolk, and (when {@code slow}) every town block placed and the real build on real
      * terrain (about 5 minutes). CI runs the slow part in its own job, beside the rest of the boot check.
@@ -301,6 +303,8 @@ public final class SmokeTest {
         boolean spawning = server.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING);
         server.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING).set(false, server);
         clearHostiles(server);
+        // CI skips the two slow town checks (about 5 minutes) for pull requests that touch neither the town nor
+        // world generation; main, batches and the nightly run always do them.
         if (!slow) {
             KingdomCore.LOGGER.info("{}town check: skipped here (CI runs it in its own job, or the change doesn't touch the town or world generation)", RESULT_PREFIX);
             KingdomCore.LOGGER.info("{}town on real terrain: skipped", RESULT_PREFIX);
@@ -357,7 +361,8 @@ public final class SmokeTest {
             var area = new net.minecraft.world.phys.AABB(o).inflate(m.sizeX() + 40, 400, m.sizeZ() + 40);
             var labelEntities = lvl.getEntities((net.minecraft.world.entity.Entity) null, area,
                     e -> e.getTags().contains(com.dominiontrademarketing.kingdomcore.town.TownLabels.TAG)
-                            && !e.getTags().contains(com.dominiontrademarketing.kingdomcore.town.TownLabels.POSTER_TAG));
+                            && !e.getTags().contains(com.dominiontrademarketing.kingdomcore.town.TownLabels.POSTER_TAG)
+                            && !e.getTags().contains(com.dominiontrademarketing.kingdomcore.town.OutskirtsBuilder.TAG));
             int labels = labelEntities.size();
             java.util.Set<String> shown = new java.util.TreeSet<>();
             for (var e : labelEntities) shown.add(com.dominiontrademarketing.kingdomcore.town.TownLabels.savedText(e));
@@ -403,8 +408,14 @@ public final class SmokeTest {
             String market = marketSelfTest(lvl, m, o, area);
             signsOk = signsOk && market.startsWith("OK");
             boolean labelsOk = labels == m.labels().size() && labels > 0 && textsOk;
+            // roads out of the gates, the farmstead, lumber camp and quarry yard, signposts (town life plan item 5)
+            String outskirts = com.dominiontrademarketing.kingdomcore.town.OutskirtsBuilder.selfTest(lvl, m, o,
+                    com.dominiontrademarketing.kingdomcore.town.OutskirtsBuilder.load(server));
+            // the market bell, the smith's anvil, the bard's stage and the gate guard for the town's sounds
+            String ambience = com.dominiontrademarketing.kingdomcore.town.TownAmbience.selfTest(lvl, o);
             real = (placed.startsWith("OK") && edges.startsWith("OK") && items == 0 && dropped == 0 && once && labelsOk && logged.isEmpty()
-                    && mobsOk && signsOk ? "OK" : "FAIL")
+                    && mobsOk && signsOk && outskirts.startsWith("OK") && ambience.startsWith("OK") ? "OK" : "FAIL")
+                    + " outskirts=[" + outskirts + "] ambience=[" + ambience + "]"
                     + " townMobs=" + mobsNow + "/" + m.mobs().size() + " staleMobs=" + mobsStale + " refilledRightAway=" + mobsRefilled
                     + " pens=[" + pens + "]"
                     + " signs=" + m.signs().size() + (blankSigns.isEmpty() ? "" : " blankSigns=" + blankSigns) + " market=[" + market + "]"

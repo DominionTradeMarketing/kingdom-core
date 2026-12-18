@@ -1,5 +1,6 @@
 {
   "name": "Stable: Orphaned Pup",
+  "requires_boss": "naga",
   "giver": "quest_board",
   "description": "Thin the moss wolf pack and the Stable raises their pup.",
   "objectives": [

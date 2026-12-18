@@ -1,0 +1,17 @@
+{
+  "name": "Slay the Ur-Ghast",
+  "giver": "tavern",
+  "requires_quest": "ghast_noble_blood",
+  "description": "You're ready. Follow the arrow to the gate. The Ur-Ghast floats in its tower's heart. Shut its traps with the levers, then shoot it down. Bring friends.",
+  "objectives": [
+    {
+      "type": "boss",
+      "target": "ur_ghast",
+      "text": "Defeat the Ur-Ghast",
+      "hint": "Follow the arrow to its gate. Bring friends."
+    }
+  ],
+  "rewards": {
+    "coins": 300
+  }
+}
