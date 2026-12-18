@@ -45,7 +45,17 @@ final class GearClient {
         if (def == null) return;
         String cls = def.classId().substring(0, 1).toUpperCase(Locale.ROOT) + def.classId().substring(1);
         List<Component> lines = new java.util.ArrayList<>();
-        lines.add(Component.literal(cls + " gear, tier " + def.tier()).withStyle(ChatFormatting.GOLD));
+        var ladder = GearTiers.ladder();
+        lines.add(Component.literal(cls + " gear · Tier " + def.tier() + " of " + ladder.top()).withStyle(ChatFormatting.GOLD));
+        var tier = ladder.tier(def.tier());
+        if (tier != null && def.tier() > 1) {
+            String need = "Needs Lv " + tier.level() + (tier.bossName().isEmpty() ? "" : " and " + tier.bossName() + " beaten");
+            int mine = com.dominiontrademarketing.kingdomcore.client.ClientState.gearTier();
+            boolean ok = mine >= def.tier();
+            lines.add(Component.literal((ok ? "\u2714 " : "\u2716 ") + need + (ok ? "" : event.getItemStack().getItem() instanceof ArmorItem
+                    ? " (can't be worn yet)" : " (hits like your tier " + Math.max(1, mine) + " until then)"))
+                    .withStyle(ok ? ChatFormatting.DARK_GREEN : ChatFormatting.RED));
+        }
         if (event.getItemStack().getItem() instanceof ArmorItem) {
             int worn = event.getEntity() == null ? 0 : Gear.worn(event.getEntity(), def);
             lines.add(Component.literal("Full set (" + worn + "/4), " + cls + " only:").withStyle(ChatFormatting.GRAY));
@@ -66,7 +76,7 @@ final class GearClient {
         if (level == null) return;
         for (var holder : level.getRecipeManager().getAllRecipesFor(RecipeType.SMITHING)) {
             if (!(holder.value() instanceof GearUpgradeRecipe r) || !r.base().test(stack)) continue;
-            lines.add(Component.literal("Upgrade at a smithing table:").withStyle(ChatFormatting.GRAY));
+            lines.add(Component.literal("Next tier, forged by the Blacksmith:").withStyle(ChatFormatting.GRAY));
             lines.add(Component.literal(" ").append(name(r.template())).append(" + ").append(name(r.addition()))
                     .append(" = ").append(r.result().getHoverName()).withStyle(ChatFormatting.DARK_GRAY));
             return;

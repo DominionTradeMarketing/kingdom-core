@@ -3,5 +3,12 @@
   "coins": {"common": 8, "uncommon": 15, "rare": 35, "epic": 80, "legendary": 200},
   "unrolled": 4,
   "confirm_from": "epic",
-  "bulk_up_to": "common"
+  "bulk_up_to": "common",
+  "armor": {
+    "_comment": "Armor salvage (Draft, owner ask 2026-12-18). tier_coins[t-1] per gear-ladder piece of tier t; other = any other armor. From part_from_tier up a piece also gives back one of its tier's part (the alloy or ingot of its last upgrade, so never a profit). One-by-one salvage asks first from confirm_from_tier, or when it's your best piece for that slot. 'Salvage outgrown armor' only takes pieces below what you wear in the same slot.",
+    "tier_coins": [8, 12, 18, 26, 36, 48, 62, 78, 96, 120],
+    "other": 3,
+    "part_from_tier": 3,
+    "confirm_from_tier": 4
+  }
 }

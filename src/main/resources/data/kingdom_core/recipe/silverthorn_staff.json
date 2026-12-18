@@ -1,0 +1,16 @@
+{
+  "type": "kingdom_core:gear_upgrade",
+  "template": {
+    "item": "kingdom_core:grave_iron"
+  },
+  "base": {
+    "item": "kingdom_core:lichbound_staff"
+  },
+  "addition": {
+    "item": "kingdom_core:silver_ingot"
+  },
+  "result": {
+    "id": "kingdom_core:silverthorn_staff",
+    "count": 1
+  }
+}

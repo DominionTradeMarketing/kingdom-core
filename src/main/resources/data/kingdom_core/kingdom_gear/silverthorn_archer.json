@@ -1,0 +1,28 @@
+{
+  "_comment": "Draft numbers, written by tools/gear/make_tiers.py (edit the curve there). Item stats are read when the game starts; set_bonus.amount also reloads with /reload. damage and speed are what the tooltip shows.",
+  "name": "Silverthorn",
+  "class": "archer",
+  "tier": 5,
+  "armor": {
+    "helmet": 3,
+    "chestplate": 5,
+    "leggings": 5,
+    "boots": 2,
+    "toughness": 1,
+    "durability": 32,
+    "enchantability": 16,
+    "sound": "leather",
+    "repair": "kingdom_core:silver_ingot"
+  },
+  "weapon": {
+    "id": "silverthorn_bow",
+    "type": "bow",
+    "durability": 1400,
+    "arrow_bonus": 0.45
+  },
+  "set_bonus": {
+    "type": "arrow_slow",
+    "amount": 0.18,
+    "text": "18% chance for arrows to slow the target for 2s"
+  }
+}

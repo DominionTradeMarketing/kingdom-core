@@ -1,21 +1,14 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "category": "equipment",
-  "key": {
-    "M": {
-      "item": "kingdom_core:troll_hide"
-    },
-    "F": {
-      "item": "minecraft:iron_ingot"
-    },
-    "N": {
-      "item": "kingdom_core:naga_steel"
-    }
+  "type": "kingdom_core:gear_upgrade",
+  "template": {
+    "item": "kingdom_core:troll_hide"
   },
-  "pattern": [
-    "M M",
-    "FNF"
-  ],
+  "base": {
+    "item": "kingdom_core:steel_warrior_boots"
+  },
+  "addition": {
+    "item": "kingdom_core:naga_steel"
+  },
   "result": {
     "id": "kingdom_core:trollhewn_boots",
     "count": 1
