@@ -28,6 +28,23 @@ class TravelSettingsTest {
         assertEquals(0, t.warmupSeconds());
         assertEquals(TravelSettings.DEFAULTS.cooldownSeconds(), t.cooldownSeconds());
         assertEquals(10, t.cost(100, true));
+        assertEquals(TravelSettings.DEFAULTS.tpaCooldownSeconds(), t.tpaCooldownSeconds());
+        t = TravelSettings.fromJson("travel", JsonParser.parseString(
+                "{\"tpa_warmup_seconds\": 5, \"tpa_cooldown_seconds\": -1, \"tpa_expire_seconds\": 2}").getAsJsonObject());
+        assertEquals(5, t.tpaWarmupSeconds());
+        assertEquals(0, t.tpaCooldownSeconds());
+        assertEquals(10, t.tpaExpireSeconds());
+    }
+
+    @Test
+    void readsPlainTeleportToAPlayer() {
+        assertEquals("H0rizin", TravelSettings.parsePlayerTeleport("/tp H0rizin"));
+        assertEquals("Some_Friend", TravelSettings.parsePlayerTeleport("minecraft:teleport Some_Friend "));
+        assertNull(TravelSettings.parsePlayerTeleport("/tp @s 1 2 3"));
+        assertNull(TravelSettings.parsePlayerTeleport("/tp @p"));
+        assertNull(TravelSettings.parsePlayerTeleport("/tp Alice Bob"));
+        assertNull(TravelSettings.parsePlayerTeleport("/tp 100"));
+        assertNull(TravelSettings.parsePlayerTeleport("/tpa Alice"));
     }
 
     @Test

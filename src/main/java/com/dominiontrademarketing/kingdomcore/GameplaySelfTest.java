@@ -122,6 +122,7 @@ public final class GameplaySelfTest {
         out.add(part("every item, mob and effect has a name, model and icon", GameplaySelfTest::assets));
         out.add(part("kingdom book and station screens", () -> kingdomScreens(level, hero)));
         out.add(part("fast travel: map screen, unlocking gates, costs, cooldown, Xaero map clicks", () -> fastTravel(level, hero, center)));
+        out.add(part("teleport requests: /tpa, /tpahere, accept, deny, cancel, cooldown", () -> teleportRequests(hero, friend, center)));
         com.dominiontrademarketing.kingdomcore.network.KingdomPayloads.recorder = null;
         com.dominiontrademarketing.kingdomcore.level.Levels.holdForTest = false;
         out.add(part("screens saved for the client layout check", () -> saveScreens()));
@@ -1381,6 +1382,73 @@ public final class GameplaySelfTest {
             home(hero, center);
         }
         return verdict(bad, "class=" + travel.getSimpleName());
+    }
+
+    // ------------------------------------------------------------ teleport requests
+
+    /** /tpa and /tpahere between the two fake players: ask, deny, replace, cancel, accept, warm-up, land, cooldown. */
+    private static String teleportRequests(FakePlayer hero, FakePlayer friend, BlockPos center) {
+        List<String> bad = new ArrayList<>();
+        var tp = com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.class;
+        try {
+            home(hero, center);
+            friend.moveTo(center.getX() + 6.5, center.getY(), center.getZ() + 0.5, 0, 0);
+            for (FakePlayer p : List.of(hero, friend)) {
+                com.dominiontrademarketing.kingdomcore.dungeon.DungeonManager.forgetCombat(p.getUUID());
+                com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.resetCooldown(p);
+            }
+            String msg = com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.request(hero, hero, false).getString();
+            if (!msg.contains("yourself")) bad.add("request to yourself: " + msg);
+
+            msg = com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.request(hero, friend, false).getString();
+            var open = com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.requestsTo(friend);
+            if (open.size() != 1 || open.get(0).here()) bad.add("tpa not waiting for the friend: " + msg);
+            msg = com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.deny(friend, null).getString();
+            if (!msg.contains("denied") || !com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.requestsTo(friend).isEmpty()) bad.add("deny: " + msg);
+
+            com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.request(hero, friend, false);
+            com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.request(hero, friend, true);
+            open = com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.requestsTo(friend);
+            if (open.size() != 1 || !open.get(0).here()) bad.add("a new request didn't replace the old one: " + open.size());
+            com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.cancel(hero);
+            if (!com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.requestsTo(friend).isEmpty()) bad.add("/tpcancel left the request open");
+            msg = com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.accept(friend, null).getString();
+            if (!msg.contains("no teleport requests")) bad.add("accept with nothing open: " + msg);
+
+            // /tpa: hero goes to friend
+            com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.request(hero, friend, false);
+            msg = com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.acceptFrom(friend, hero).getString();
+            if (com.dominiontrademarketing.kingdomcore.data.Definitions.travel().tpaWarmupSeconds() > 0) {
+                if (!com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.isWarmingUp(hero)) bad.add("no warm-up after accept: " + msg);
+                msg = com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.finishNow(hero, friend).getString();
+            }
+            var landed = com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.lastLanding(hero);
+            if (landed == null || landed.pos().distManhattan(friend.blockPosition()) > 1) bad.add("tpa didn't land next to the friend: " + msg + " at " + landed);
+            msg = com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.request(hero, friend, false).getString();
+            if (com.dominiontrademarketing.kingdomcore.data.Definitions.travel().tpaCooldownSeconds() > 0 && !msg.contains("again in")) bad.add("no cooldown: " + msg);
+
+            // /tpahere: friend comes to hero
+            home(hero, center);
+            com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.resetCooldown(hero);
+            com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.request(hero, friend, true);
+            msg = com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.acceptFrom(friend, hero).getString();
+            if (com.dominiontrademarketing.kingdomcore.data.Definitions.travel().tpaWarmupSeconds() > 0) {
+                if (!com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.isWarmingUp(friend)) bad.add("tpahere: the friend isn't warming up: " + msg);
+                msg = com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.finishNow(friend, hero).getString();
+            }
+            landed = com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.lastLanding(friend);
+            if (landed == null || landed.pos().distManhattan(hero.blockPosition()) > 1) bad.add("tpahere didn't bring the friend: " + msg + " at " + landed);
+
+            if (com.dominiontrademarketing.kingdomcore.rules.TravelSettings.parsePlayerTeleport("/tp " + friend.getGameProfile().getName()) == null) bad.add("/tp Name not understood");
+        } finally {
+            com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.cancel(hero);
+            com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.cancel(friend);
+            com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.resetCooldown(hero);
+            com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.resetCooldown(friend);
+            home(hero, center);
+            friend.moveTo(center.getX() + 2.5, center.getY(), center.getZ() + 0.5, 0, 0);
+        }
+        return verdict(bad, "class=" + tp.getSimpleName());
     }
 
     // ------------------------------------------------------------ helpers
