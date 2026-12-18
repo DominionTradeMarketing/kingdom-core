@@ -1,0 +1,32 @@
+{
+  "_comment": "Draft numbers, written by tools/gear/make_tiers.py (edit the curve there). Item stats are read when the game starts; set_bonus.amount also reloads with /reload. damage and speed are what the tooltip shows.",
+  "name": "Ghastglass",
+  "class": "mage",
+  "tier": 8,
+  "armor": {
+    "helmet": 3,
+    "chestplate": 5,
+    "leggings": 4,
+    "boots": 2,
+    "toughness": 1.5,
+    "health": 4,
+    "durability": 44,
+    "enchantability": 25,
+    "sound": "leather",
+    "repair": "kingdom_core:ghastglass_steel"
+  },
+  "weapon": {
+    "id": "ghastglass_staff",
+    "type": "staff",
+    "damage": 4,
+    "speed": 1.6,
+    "durability": 2200,
+    "bolt_damage": 8,
+    "skill_bonus": 0.4
+  },
+  "set_bonus": {
+    "type": "magic_resist",
+    "amount": 0.24,
+    "text": "24% less damage from fire and magic"
+  }
+}

@@ -56,6 +56,39 @@ LOOKS = {
     "emberveil": dict(head="circlet", base="#5a1620", trim="#ff9a3c", blade="#2d1a18", grip="#2d1a18", gem="#ff6a2a", pattern="embers", grand=True),
 }
 
+# The 10-tier ladder (tools/gear/make_tiers.py) adds 7 tiers per class. Each tier has one palette that every class
+# shares, mixed with a little of the class's own tier 1 colour; the class keeps its head shape and grip.
+TIER_PALETTES = {
+    "steel": dict(base="#b4bcc6", trim="#4f5a6a", blade="#e3e9f0", gem="#6f8fb0"),
+    "lichbound": dict(base="#5f7a78", trim="#7affd0", blade="#cfe8e0", gem="#b8fff0", pattern="weave"),
+    "silverthorn": dict(base="#e4e9ee", trim="#3f8f2a", blade="#f4f8fb", gem="#7fe04a", pattern="leaf"),
+    "deepsteel": dict(base="#3a4150", trim="#5ab0ff", blade="#9fb4cc", gem="#6fd0ff", pattern="plates", grand=True),
+    "ghastglass": dict(base="#4a1a22", trim="#ff4f5a", blade="#f0c8c8", gem="#ff8a8a", pattern="embers", grand=True),
+    "frostforged": dict(base="#9fcfe8", trim="#f4fbff", blade="#e8f8ff", gem="#6ff0ff", pattern="stars", grand=True),
+    "crown": dict(base="#e2bd52", trim="#8a1c2c", blade="#fff3c8", gem="#ffffff", pattern="sun", grand=True),
+}
+TIER_CLASSES = {  # class: (tier 1 set, head for tiers 2-5, head for the grand tiers 7-10)
+    "warrior": ("levy", "helm", "crown"), "assassin": ("alley", "hood", "circlet"), "archer": ("fletcher", "hood", "circlet"),
+    "mage": ("hedge", "hood", "circlet"), "bastion": ("gatekeeper", "great", "winged"),
+}
+
+
+def _mix(a, b, t):
+    a, b = a.lstrip("#"), b.lstrip("#")
+    return "#" + "".join("%02x" % round(int(a[i:i + 2], 16) * (1 - t) + int(b[i:i + 2], 16) * t) for i in (0, 2, 4))
+
+
+for _tier, _pal in TIER_PALETTES.items():
+    for _cls, (_t1, _head, _grand_head) in TIER_CLASSES.items():
+        _own = LOOKS[_t1]
+        _look = dict(_pal)
+        _look["head"] = _grand_head if _pal.get("grand") else _head
+        _look["base"] = _mix(_pal["base"], _own["base"], 0.25)
+        _look["grip"] = _own["grip"]
+        if _cls == "archer":  # bows are wood: tint the tier colour into the class's wood
+            _look["blade"] = _mix(_own["blade"], _pal["trim"], 0.35)
+        LOOKS[_tier + "_" + _cls] = _look
+
 # Left half of each 16x16 icon; the right half is its mirror.
 # o outline, b base, h highlight, d dark, t trim, x deep shadow, g gem
 HALF = {
@@ -458,7 +491,7 @@ def main():
             model(item, "minecraft:item/bow", item, overrides)
             icons += frames
         else:
-            img = weapons.paint(set_id, kind, look) if set_id in weapons.NEW_ART else weapon_icon(look, kind, random.Random(item))
+            img = weapons.paint(set_id, kind, look) if set_id in weapons.NEW_ART or "_" in set_id else weapon_icon(look, kind, random.Random(item))
             save(img, "item", item + ".png")
             held3d.write(ASSETS, item, set_id, kind, look)
             icons.append(img)

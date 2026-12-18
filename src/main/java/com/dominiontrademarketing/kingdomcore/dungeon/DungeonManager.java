@@ -575,6 +575,7 @@ public final class DungeonManager {
             com.dominiontrademarketing.kingdomcore.level.Levels.onBossClear(p, def.name(), first);
             grantAdvancement(p, def.advancement());
             if (first) p.sendSystemMessage(Component.literal("New clear: " + def.name() + "! Something new may be waiting at the tavern.").withStyle(ChatFormatting.GOLD));
+            com.dominiontrademarketing.kingdomcore.kingdom.KingdomGuide.onBossClear(p, def.id(), first);
         }
         return first;
     }

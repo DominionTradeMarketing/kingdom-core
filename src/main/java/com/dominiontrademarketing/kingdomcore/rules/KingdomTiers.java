@@ -10,8 +10,11 @@ import java.util.Map;
  */
 public final class KingdomTiers {
     public static final List<String> NAMES = List.of("Camp", "Outpost", "Keep", "Castle", "Citadel", "Crown");
-    /** Cells across at each tier: 3 x 3 at Camp up to 13 x 13 at Crown. */
-    public static final List<Integer> CELLS = List.of(3, 5, 7, 9, 11, 13);
+    /**
+     * Cells across at each tier: 5 x 5 at Camp (80 blocks, room for the Keep and a few buildings) up to 15 x 15 at Crown.
+     * Play test 2026-12-18: the old 3 x 3 Camp was too small to place anything next to the Keep.
+     */
+    public static final List<Integer> CELLS = List.of(5, 7, 9, 11, 13, 15);
     public static final int MAX_TIER = CELLS.size() - 1;
     public static final int CELL = 16;
     /** Kingdom land must stay this far from protected places (town, spawn, boss gates), counted at its biggest size. */

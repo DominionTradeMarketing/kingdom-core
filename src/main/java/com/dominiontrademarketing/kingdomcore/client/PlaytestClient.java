@@ -420,12 +420,69 @@ public final class PlaytestClient {
                     waitTicks(more, 30);
                     check(more, () -> ClientState.coins() < coinsBefore ? null
                             : role.title() + " shop: clicking the first item didn't buy it (chat: " + chatSince() + ")");
+                    sellTabs(more, role);
                     insert(more);
                 }
                 return true;
             });
             close(s);
         }
+    }
+
+    /**
+     * Shops that buy things back (Market Trader): open the Sell tab, sell a stack of cobblestone like a player
+     * (pick its row, press Sell all), then undo it from the Buyback tab. Screenshots of both tabs.
+     */
+    private static void sellTabs(List<Step> s, NpcManager.Role role) {
+        s.add((mc, t) -> {
+            if (!(mc.screen instanceof ShopScreen sc) || sc.modeTabCenter("sell") == null) return true;
+            List<Step> more = new ArrayList<>();
+            String shopId = sc.shopId();
+            cmd(more, "give @s minecraft:cobblestone 64");
+            cmd(more, "give @s minecraft:rotten_flesh 40");
+            waitTicks(more, 10);
+            // reopen so the Sell tab lists what was just given, straight on the Sell tab
+            cmd(more, "kingdom shop open " + shopId + " sell");
+            waitTicks(more, 20);
+            check(more, () -> Minecraft.getInstance().screen instanceof ShopScreen sh && sh.mode().equals("sell") ? null
+                    : role.title() + ": the Sell tab didn't open");
+            layout(more, role.title() + " sell tab");
+            shot(more, "shop-" + role.id() + "-sell");
+            run(more, () -> {
+                coinsBefore = ClientState.coins();
+                chatMark = CHAT.size();
+                ShopScreen sh = (ShopScreen) Minecraft.getInstance().screen;
+                double[] row = sh.sellRowCenter("minecraft:cobblestone");
+                if (row == null) return;
+                sh.mouseClicked(row[0], row[1], 0);
+                double[] all = sh.sellAllButtonCenter();
+                if (all != null) sh.mouseClicked(all[0], all[1], 0);
+            });
+            waitTicks(more, 30);
+            check(more, () -> chatSince().contains("Sold") ? null
+                    : role.title() + ": Sell all on the cobblestone didn't sell it (chat: " + chatSince() + ")");
+            check(more, () -> ClientState.coins() > coinsBefore ? null
+                    : role.title() + ": a stack of cobblestone paid no coin");
+            run(more, () -> {
+                if (!(Minecraft.getInstance().screen instanceof ShopScreen sh)) return;
+                double[] tab = sh.modeTabCenter("buyback");
+                if (tab != null) sh.mouseClicked(tab[0], tab[1], 0);
+            });
+            waitTicks(more, 5);
+            layout(more, role.title() + " buyback tab");
+            shot(more, "shop-" + role.id() + "-buyback");
+            run(more, () -> {
+                chatMark = CHAT.size();
+                if (!(Minecraft.getInstance().screen instanceof ShopScreen sh)) return;
+                double[] b = sh.buyBackButtonCenter();
+                if (b != null) sh.mouseClicked(b[0], b[1], 0);
+            });
+            waitTicks(more, 30);
+            check(more, () -> chatSince().contains("Bought back") ? null
+                    : role.title() + ": Buy back didn't return the cobblestone (chat: " + chatSince() + ")");
+            insert(more);
+            return true;
+        });
     }
 
     private static void classes(List<Step> s) {
@@ -627,7 +684,12 @@ public final class PlaytestClient {
         shot(s, "loot-pouch");
         close(s);
         // quick transfers: click a stack in the pouch screen's inventory to put it in, click the pouch to take it out;
-        // a pickaxe stays; Stash takes loot and junk but leaves planks
+        // a pickaxe stays; Stash takes loot and junk but leaves planks.
+        // Start with no cobblestone in the pouch: in a full run the shop section's Buyback puts its stack back here.
+        cmd(s, "kingdom pouch take minecraft:cobblestone -1");
+        waitTicks(s, 6);
+        cmd(s, "clear @s minecraft:cobblestone");
+        close(s);
         cmd(s, "give @s minecraft:cobblestone 40");
         cmd(s, "give @s minecraft:iron_pickaxe");
         cmd(s, "give @s minecraft:oak_planks 12");
@@ -1455,7 +1517,7 @@ public final class PlaytestClient {
         cmd(s, "kingdom admin grantclear naga");
         cmd(s, "kingdom clan create Playtesters");
         cmd(s, "kingdom admin clan bank playtesters 500000");
-        cmd(s, "kingdom admin clan settier playtesters 2");
+        // a new kingdom is a Camp: build its first Keep (level I) the way players do, then grow for the Steward and raid
         tp(s, w[0] + 0.5, w[1], w[2] + 0.5, w[0], w[1], w[2] - 10);
         cmd(s, "kingdom clan heart");
         waitFor(s, "the Heart to be planted", () -> chatSince().contains("is planted"), 100);
@@ -1521,14 +1583,52 @@ public final class PlaytestClient {
         });
         waitFor(s, "the Keep to start building", () -> chatSince().contains("Building the Keep"), 100);
         waitTicks(s, 400);
-        // the player stood inside the Keep's footprint while it went up: they must not end up walled in
-        check(s, () -> Minecraft.getInstance().player.isInWall() ? "the Keep walled the player in" : null);
+        // the player stood inside the Keep's footprint while it went up: the builders send them out of the front gate,
+        // never into a wall, an attic or the watchtower (play test 2026-12-18)
+        check(s, () -> {
+            var p = Minecraft.getInstance().player;
+            if (p.isInWall()) return "the Keep walled the player in";
+            if (Math.floorDiv(p.getBlockX(), 16) == Math.floorDiv(w[0], 16) && Math.floorDiv(p.getBlockZ(), 16) == Math.floorDiv(w[2], 16))
+                return "the player was left inside the Keep while it was built (at " + p.blockPosition().toShortString() + ")";
+            return null;
+        });
+        shot(s, "keep-builders-moved-you");
         later(s, x -> {
             Minecraft mc = Minecraft.getInstance();
             int gy = mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, w[0], w[2] + 30);
             tp(x, w[0] + 0.5, gy + 8, w[2] + 30.5, w[0] + 0.5, w[1] + 4, w[2] + 0.5);
         });
         shot(s, "keep-built");
+        // inside the hall: room to walk round the Heart, standing up
+        later(s, x -> {
+            Minecraft mc = Minecraft.getInstance();
+            net.minecraft.core.BlockPos heart = null;
+            var at = new net.minecraft.core.BlockPos(w[0], w[1], w[2]);
+            for (var p : net.minecraft.core.BlockPos.betweenClosed(at.offset(-16, -12, -16), at.offset(16, 12, 16))) {
+                if (com.dominiontrademarketing.kingdomcore.kingdom.HeartPedestal.isHeart(mc.level.getBlockState(p))) {
+                    heart = p.immutable();
+                    break;
+                }
+            }
+            if (heart == null) {
+                problem("no Kingdom Heart in the Keep");
+                return;
+            }
+            net.minecraft.core.BlockPos h = heart;
+            tp(x, h.getX() + 2.5, h.getY(), h.getZ() + 2.5, h.getX() + 0.5, h.getY() + 0.5, h.getZ() + 0.5);
+            check(x, () -> {
+                var lvl = Minecraft.getInstance().level;
+                var feet = Minecraft.getInstance().player.blockPosition();
+                if (Minecraft.getInstance().player.isInWall()) return "inside the Keep's hall: standing in a wall at " + feet.toShortString();
+                for (int up = 0; up < 3; up++) {
+                    if (!lvl.getBlockState(feet.above(up)).getCollisionShape(lvl, feet.above(up)).isEmpty())
+                        return "the Keep's hall is cramped: no headroom " + up + " above " + feet.toShortString();
+                }
+                return null;
+            });
+        });
+        shot(s, "keep-inside");
+        cmd(s, "kingdom admin clan settier playtesters 2");
         check(s, () -> chatSince().isEmpty() ? null : (chatSince().toLowerCase(Locale.ROOT).contains("can't") ? "Keep: " + chatSince() : null));
         cmd(s, "kingdom clan npc hire steward");
         waitTicks(s, 100);

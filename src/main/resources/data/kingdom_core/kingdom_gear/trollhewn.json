@@ -1,18 +1,18 @@
 {
-  "_comment": "Draft numbers. Item stats are read when the game starts; set_bonus.amount also reloads with /reload. damage and speed are what the tooltip shows.",
+  "_comment": "Draft numbers, written by tools/gear/make_tiers.py (edit the curve there). Item stats are read when the game starts; set_bonus.amount also reloads with /reload. damage and speed are what the tooltip shows.",
   "name": "Trollhewn",
   "class": "warrior",
-  "tier": 2,
+  "tier": 3,
   "armor": {
-    "helmet": 2,
+    "helmet": 3,
     "chestplate": 7,
-    "leggings": 6,
-    "boots": 3,
+    "leggings": 5,
+    "boots": 2,
     "toughness": 1,
     "durability": 24,
     "enchantability": 11,
     "sound": "iron",
-    "repair": "kingdom_core:troll_hide"
+    "repair": "kingdom_core:naga_steel"
   },
   "weapon": {
     "id": "trollhewn_cleaver",

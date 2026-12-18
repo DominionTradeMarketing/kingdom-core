@@ -98,8 +98,8 @@ public final class GameplaySelfTest {
         out.add(part("quests and bounties", () -> quests(level, hero, center)));
         out.add(part("Getting started path: steps, HUD arrow, rewards, skip", () -> starterPath(level, hero, center)));
         out.add(part("town services: repair, cleanse, royal bounty", () -> townServices(level, hero, center)));
-        out.add(part("Gear path: Blacksmith buys tier 1, forges tier 2 and 3, Get stronger page", () -> gearPath(level, hero, center)));
         out.add(part("mining: Jeweler sells, cuts, cracks geodes; vein mining, rich ore, ranks, Ore Sense, Frenzy", () -> jeweler(level, hero, center)));
+        out.add(part("Gear path: Blacksmith buys tier 1, forges tiers 2-10 behind level and boss gates, Get stronger page", () -> gearPath(level, hero, center)));
         out.add(part("werewolf and vampire curses, Alchemist cure", () -> curses(level, hero, center)));
         out.add(part("party", () -> party(hero, friend)));
         out.add(part("bank: deposit, withdraw, death loss, interest, /pay, clan bank", () -> bank(level, hero, friend, center)));
@@ -1673,6 +1673,14 @@ public final class GameplaySelfTest {
             hero.setHealth(hero.getMaxHealth());
             hero.getInventory().clearContent();
         }
+        // selling back to shops that buy (Market Trader): prices, junk, change, buyback, safety
+        for (ShopDefinition shop : Definitions.shops().values()) {
+            if (shop.buying() == null) continue;
+            NpcManager.Role role = NpcManager.Role.byId(shop.npc());
+            if (role == null) continue;
+            bad.addAll(com.dominiontrademarketing.kingdomcore.shop.Merchant.selfTest(hero, shop, () -> npc(level, center, role)));
+            hero.getInventory().clearContent();
+        }
         return verdict(bad, "");
     }
 
@@ -1688,15 +1696,17 @@ public final class GameplaySelfTest {
     }
 
     /**
-     * Each class's gear ladder at the Blacksmith: tier 1 pieces are for sale, tier 2 is forged from what the recipe
-     * takes (Naga Steel shows as from the clan Forge), tier 3 turns the tier 2 piece into the next one, and the
-     * dialogs (Blacksmith, Get stronger) open with and without a class.
+     * Each class's 10-tier gear ladder at the Blacksmith: tier 1 pieces are for sale, every later tier turns the piece
+     * below into the next one (Naga Steel shows as from the clan Forge), a tier stays locked until the player has its
+     * level and boss, and the dialogs (Blacksmith, Get stronger) open with and without a class.
      */
     private static String gearPath(ServerLevel level, FakePlayer hero, BlockPos center) {
         List<String> bad = new ArrayList<>();
         PlayerRecord r = KingdomData.get(level.getServer()).player(hero.getUUID());
         String savedClass = r.classId;
         long savedCoins = r.coins;
+        int savedLevel = r.level;
+        java.util.Set<String> savedClears = new java.util.LinkedHashSet<>(r.bossClears);
         NpcEntity smith = npc(level, center, NpcManager.Role.BLACKSMITH);
         int forged = 0;
         try {
@@ -1708,7 +1718,9 @@ public final class GameplaySelfTest {
                 r.classId = cls.id();
                 hero.getInventory().clearContent();
                 var sets = com.dominiontrademarketing.kingdomcore.npc.GearPath.sets(cls.id());
-                if (sets.size() != 3) { bad.add(cls.id() + " has " + sets.size() + " gear sets"); continue; }
+                if (sets.size() != 10) { bad.add(cls.id() + " has " + sets.size() + " gear sets"); continue; }
+                r.level = 1;
+                r.bossClears.clear();
                 var steps = com.dominiontrademarketing.kingdomcore.npc.GearPath.next(hero, cls);
                 if (steps.size() != 5 || !steps.stream().allMatch(com.dominiontrademarketing.kingdomcore.npc.GearPath.Step::bought)) {
                     bad.add(cls.id() + ": a new player should see 5 tier 1 pieces to buy, got " + steps.size());
@@ -1717,13 +1729,23 @@ public final class GameplaySelfTest {
                 r.coins = 1_000_000;
                 for (var s : steps) TownNpcs.buyGear(hero, s.shopIndex());
                 if (com.dominiontrademarketing.kingdomcore.npc.GearPath.owned(hero, sets.get(0)) != 5) bad.add(cls.id() + ": buying from the path didn't give the tier 1 set");
-                for (int tier = 2; tier <= 3; tier++) {
+                for (int tier = 2; tier <= sets.size(); tier++) {
                     steps = com.dominiontrademarketing.kingdomcore.npc.GearPath.next(hero, cls);
                     if (steps.size() != 5 || steps.get(0).set().tier() != tier) { bad.add(cls.id() + ": expected 5 tier " + tier + " steps, got " + steps.size()); break; }
+                    // locked below the tier's level (and boss), then opened
+                    var rung = com.dominiontrademarketing.kingdomcore.gear.GearTiers.ladder().tier(tier);
+                    r.level = rung.level() - 1;
+                    if (steps.get(0).lock() == null) bad.add(cls.id() + ": tier " + tier + " open at level " + r.level);
+                    if (!com.dominiontrademarketing.kingdomcore.npc.GearPath.forge(hero, net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(steps.get(0).item()).toString())
+                            .getString().contains("needs")) bad.add(cls.id() + ": forged tier " + tier + " while locked");
+                    r.level = rung.level();
+                    if (!rung.boss().isEmpty()) r.bossClears.add(rung.boss());
+                    steps = com.dominiontrademarketing.kingdomcore.npc.GearPath.next(hero, cls);
+                    if (steps.get(0).lock() != null) bad.add(cls.id() + ": tier " + tier + " still locked: " + steps.get(0).lock());
                     for (var s : steps) {
                         if (s.bought() || s.needs().isEmpty()) { bad.add(cls.id() + ": " + s.name() + " has no recipe"); continue; }
                         if (s.ready()) bad.add(cls.id() + ": " + s.name() + " ready before having the parts");
-                        if (tier == 2 && s.needs().stream().noneMatch(n -> n.where().equals("clan Forge"))) bad.add(cls.id() + ": " + s.name() + " doesn't say Naga Steel is from the clan Forge");
+                        if (tier == 3 && s.needs().stream().noneMatch(n -> n.where().equals("clan Forge"))) bad.add(cls.id() + ": " + s.name() + " doesn't say Naga Steel is from the clan Forge");
                         if (s.needs().stream().anyMatch(n -> n.where().isEmpty() && net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(n.item()).getNamespace().equals("kingdom_core")
                                 && com.dominiontrademarketing.kingdomcore.gear.Gear.of(new ItemStack(n.item())) == null)) {
                             bad.add(cls.id() + ": " + s.name() + " needs a part with no known source: " + s.needs().stream()
@@ -1758,6 +1780,9 @@ public final class GameplaySelfTest {
             hero.getInventory().clearContent();
             r.classId = savedClass;
             r.coins = savedCoins;
+            r.level = savedLevel;
+            r.bossClears.clear();
+            r.bossClears.addAll(savedClears);
         }
         return verdict(bad, "forged=" + forged);
     }

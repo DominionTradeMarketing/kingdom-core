@@ -1,0 +1,29 @@
+{
+  "_comment": "Draft numbers, written by tools/gear/make_tiers.py (edit the curve there). Item stats are read when the game starts; set_bonus.amount also reloads with /reload. damage and speed are what the tooltip shows.",
+  "name": "Lichbound",
+  "class": "warrior",
+  "tier": 4,
+  "armor": {
+    "helmet": 3,
+    "chestplate": 7,
+    "leggings": 5,
+    "boots": 3,
+    "toughness": 1,
+    "durability": 28,
+    "enchantability": 12,
+    "sound": "iron",
+    "repair": "kingdom_core:lichbound_silver"
+  },
+  "weapon": {
+    "id": "lichbound_longsword",
+    "type": "longsword",
+    "damage": 8,
+    "speed": 1.6,
+    "durability": 1200
+  },
+  "set_bonus": {
+    "type": "kill_heal",
+    "amount": 3.5,
+    "text": "Kills heal 1.75 hearts"
+  }
+}
