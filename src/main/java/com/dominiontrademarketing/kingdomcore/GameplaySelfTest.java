@@ -996,7 +996,17 @@ public final class GameplaySelfTest {
     private static String discord() {
         if (DiscordBridge.isEnabled()) return "FAIL enabled with no webhook set";
         DiscordBridge.announce("smoke test");
-        return "OK";
+        // outdated-client check: same jar = fine, other or no report = warn, dev builds never warn
+        var cv = com.dominiontrademarketing.kingdomcore.update.ClientVersion.class;
+        String own = com.dominiontrademarketing.kingdomcore.update.ClientVersion.jarHash();
+        if (!own.matches("[0-9a-f]{64}") && !own.equals("dev")) return "FAIL jar hash " + own;
+        if (com.dominiontrademarketing.kingdomcore.update.ClientVersion.outdated("aa", "aa")
+                || !com.dominiontrademarketing.kingdomcore.update.ClientVersion.outdated("aa", "bb")
+                || !com.dominiontrademarketing.kingdomcore.update.ClientVersion.outdated("aa", null)
+                || com.dominiontrademarketing.kingdomcore.update.ClientVersion.outdated("dev", "bb")
+                || com.dominiontrademarketing.kingdomcore.update.ClientVersion.outdated("aa", "dev"))
+            return "FAIL client version check (" + cv.getSimpleName() + ")";
+        return "OK jarHash=" + own.substring(0, Math.min(12, own.length()));
     }
 
     // ------------------------------------------------------------ land guards

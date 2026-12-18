@@ -171,6 +171,8 @@ public class KingdomCore {
         bus.addListener(KingdomCore::onServerTick);
         bus.addListener(KingdomCore::onServerStopped);
         DiscordBridge.register(bus);
+        com.dominiontrademarketing.kingdomcore.update.ClientVersion.register(bus);
+        if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) com.dominiontrademarketing.kingdomcore.client.ClientVersionClient.init();
         com.dominiontrademarketing.kingdomcore.travel.FastTravel.register(bus);
         com.dominiontrademarketing.kingdomcore.qol.Qol.register(bus);
         com.dominiontrademarketing.kingdomcore.wild.Wild.register(bus);

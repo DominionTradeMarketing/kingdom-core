@@ -74,6 +74,8 @@ public final class DiscordBridge {
     static final class State {
         String statusMessageId = "";
         String lastDiscordMessageId = "";
+        /** The Kingdom Core jar last announced, so each update is posted once. */
+        String lastJarHash = "";
     }
 
     private static Config config = new Config();
@@ -129,6 +131,7 @@ public final class DiscordBridge {
         KingdomCore.LOGGER.info("Discord link on.");
 
         post(config.webhookUrl, config.serverName, null, ":green_circle: **" + config.serverName + " is online.**");
+        announceUpdate();
         poller.scheduleWithFixedDelay(DiscordBridge::safeUpdateStatus, 2, 60, TimeUnit.SECONDS);
         if (!config.botToken.isBlank() && !config.channelId.isBlank()) {
             pollTask = poller.scheduleWithFixedDelay(DiscordBridge::safePoll, 5, 3, TimeUnit.SECONDS);
@@ -201,6 +204,21 @@ public final class DiscordBridge {
     public static void announce(String text) {
         if (enabled) post(config.webhookUrl, config.serverName, null, text);
     }
+
+    /** After an update, tell Discord once that players need to update too. */
+    private static void announceUpdate() {
+        String hash = com.dominiontrademarketing.kingdomcore.update.ClientVersion.jarHash();
+        if (com.dominiontrademarketing.kingdomcore.update.ClientVersion.DEV.equals(hash) || hash.equals(state.lastJarHash)) return;
+        boolean first = state.lastJarHash.isBlank();
+        state.lastJarHash = hash;
+        save(statePath, state);
+        if (first) return; // nothing to compare with yet
+        post(config.webhookUrl, config.serverName, null, UPDATE_TEXT);
+    }
+
+    public static final String UPDATE_TEXT = ":arrows_counterclockwise: **" + "The server just updated.** To get the update, close Minecraft and "
+            + "start it again from the **Kingdom Core desktop shortcut** (opening the launcher directly skips updates). "
+            + "New here? Type `/join`.";
 
     // ---------------------------------------------------------------- status message
 
