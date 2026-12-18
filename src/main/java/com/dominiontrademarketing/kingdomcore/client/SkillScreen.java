@@ -386,7 +386,7 @@ public class SkillScreen extends Screen implements LayoutCheck {
 
     private void renderFamily(GuiGraphics g, int mouseX, int mouseY) {
         if (familyChips.isEmpty()) return;
-        g.drawString(font, "↳", left + 10, familyY + 3, 0xFF8A7A50, false);
+        g.drawString(font, "↳", left + 10, familyY + 3, 0xFFC8B070, false);
         for (int i = 0; i < familyChips.size(); i++) {
             JsonObject c = ClientState.classDef(familyIds.get(i));
             if (c == null) continue;

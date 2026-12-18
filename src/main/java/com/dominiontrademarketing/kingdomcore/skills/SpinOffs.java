@@ -105,6 +105,21 @@ public final class SpinOffs {
                 + def.name() + " class!").withStyle(ChatFormatting.GOLD), false);
     }
 
+    /** Admin: unlock (with the fanfare) or lock a spin-off class for {@code p}. */
+    public static Component adminSet(ServerPlayer p, String classId, boolean open) {
+        ClassDefinition def = Definitions.classes().get(classId);
+        if (def == null || !def.spinOff()) return com.dominiontrademarketing.kingdomcore.util.Chat.error(classId + " isn't a spin-off class.");
+        PlayerRecord r = record(p);
+        if (open) {
+            if (r.classUnlocks.contains(classId)) return com.dominiontrademarketing.kingdomcore.util.Chat.info(def.name() + " is already unlocked.");
+            unlock(p, r, def);
+            return com.dominiontrademarketing.kingdomcore.util.Chat.info(def.name() + " unlocked.");
+        }
+        r.classUnlocks.remove(classId);
+        KingdomData.get(p.server).setDirty();
+        return com.dominiontrademarketing.kingdomcore.util.Chat.info(def.name() + " locked again.");
+    }
+
     /** Every 5 seconds: unlock checks (level, curse and kill statistics change in many places). */
     public static void tick(MinecraftServer server) {
         if (server.getTickCount() % 100 != 37) return;

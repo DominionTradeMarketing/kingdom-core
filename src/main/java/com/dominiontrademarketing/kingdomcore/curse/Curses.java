@@ -92,6 +92,11 @@ public final class Curses {
         return WOLF_CLASS.equals(record(player).classId);
     }
 
+    /** After a class change: someone who is a wolf only through the Werewolf class turns back right away. */
+    public static void onClassChanged(ServerPlayer player) {
+        if (inWolfForm(player) && !masters(player) && !WEREWOLF.equals(record(player).curse)) turnBack(player, true);
+    }
+
     /** Turns a player into the wolf (Werewolf class skills like Blood Moon). */
     public static void becomeWolf(ServerPlayer player) {
         if (!inWolfForm(player)) turn(player);

@@ -506,6 +506,8 @@ public final class PlaytestClient {
                 // skills like Shadow Step move you, so walk back to the Class Master first
                 talkTo(x, NpcManager.Role.CLASS_MASTER.title(), p);
                 close(x);
+                // spin-off classes are earned in play (the boot check tests that); here they only have to work
+                if (!ClientState.str(e.getAsJsonObject(), "parent").isEmpty()) cmd(x, "kingdom admin class unlock " + id);
                 cmd(x, "kingdom class choose " + id);
                 waitFor(x, "class " + id + " to be chosen", () -> id.equals(ClientState.classId()), 100);
                 later(x, y -> learnAndCast(y, id));
