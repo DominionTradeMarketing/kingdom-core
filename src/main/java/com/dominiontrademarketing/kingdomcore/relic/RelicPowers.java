@@ -73,7 +73,7 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 public final class RelicPowers {
     private RelicPowers() {}
 
-    private static final ResourceLocation BLADE = ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "relic_blade");
+    static final ResourceLocation BLADE = ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "relic_blade");
     /** Excalibur's extra damage: #minecraft:undead plus our own undead. */
     public static final TagKey<EntityType<?>> UNDEAD = TagKey.create(Registries.ENTITY_TYPE,
             ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "relic_undead"));

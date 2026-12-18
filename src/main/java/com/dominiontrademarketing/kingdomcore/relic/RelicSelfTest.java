@@ -215,10 +215,12 @@ public final class RelicSelfTest {
             if (low < blade.baseDamage || high < low) bad.add("blade damage " + low + " then " + high + " (base " + blade.baseDamage + ")");
             RelicPowers.passive(hero);
             var attack = hero.getAttribute(Attributes.ATTACK_DAMAGE);
-            double before = attack.getValue();
+            // read the bonus itself: the hero's other stat bonuses multiply attack damage, as they do for any weapon
+            var mod = attack.getModifier(RelicPowers.BLADE);
+            double extra = mod == null ? 0 : mod.amount();
             hero.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
             RelicPowers.passive(hero);
-            double extra = before - attack.getValue();
+            if (attack.hasModifier(RelicPowers.BLADE)) bad.add("the blade bonus stayed after the blade left the hand");
             if (Math.abs(extra - (high - blade.baseDamage)) > 0.01) bad.add("blade bonus " + extra + ", expected " + (high - blade.baseDamage));
             Relics.enforce(hero);
 
