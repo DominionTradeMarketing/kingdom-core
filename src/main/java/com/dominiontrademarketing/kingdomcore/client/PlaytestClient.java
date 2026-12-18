@@ -2204,7 +2204,7 @@ public final class PlaytestClient {
                 if (step > 1) return "the road has a step of " + step + " blocks (chat: " + chatSince() + ")";
                 if (chatSince().contains("NO route")) return "the road is a straight line, no route was found (chat: " + chatSince() + ")";
                 // a full-block step every other cell is a staircase to jump up, not a road
-                return jumps * 2 > paved ? "the road is a staircase: " + jumps + " jumps in " + paved + " paved cells (chat: " + chatSince() + ")" : null;
+                return jumps * 4 > paved ? "the road is a staircase: " + jumps + " jumps in " + paved + " paved cells (chat: " + chatSince() + ")" : null;
             });
             waitTicks(x, 100);
             shot(x, "road-start");

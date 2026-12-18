@@ -464,6 +464,22 @@ public final class WildRoads {
             boolean flatPrev = i == 0 || h[i - 1] == h[i], flatNext = i + 1 >= m || h[i + 1] == h[i];
             half[i] = (upNext && flatPrev && i > 0) || (upPrev && flatNext && i + 1 < m);
         }
+        // steeper than that (a step every cell): the upper cell of each step is a stone stair facing up the slope
+        Direction[] stair = new Direction[m];
+        for (int i = 0; i + 1 < m; i++) {
+            if (Math.abs(h[i + 1] - h[i]) != 1 || wet[i] || wet[i + 1]) continue;
+            int lo = h[i] < h[i + 1] ? i : i + 1, hi = lo == i ? i + 1 : i;
+            if (half[lo]) continue;
+            int dx = cells.get(c0 + hi)[0] - cells.get(c0 + lo)[0], dz = cells.get(c0 + hi)[1] - cells.get(c0 + lo)[1];
+            if (dx != 0 && dz != 0) {
+                // a diagonal step: face the way the road as a whole is heading
+                int[] dir = cells.get(c0 + hi);
+                int sx = hi > lo ? dir[2] : -dir[2], sz = hi > lo ? dir[3] : -dir[3];
+                if (Math.abs(sx) >= Math.abs(sz)) dz = 0;
+                else dx = 0;
+            }
+            stair[hi] = dx > 0 ? Direction.EAST : dx < 0 ? Direction.WEST : dz > 0 ? Direction.SOUTH : Direction.NORTH;
+        }
         saved.heights.put(r.id() + ":" + from, h[from - c0]);
         saved.heights.put(r.id() + ":" + (to - 1), h[to - 1 - c0]);
 
@@ -489,7 +505,7 @@ public final class WildRoads {
                 int a = Math.abs(k);
                 if (a >= 2 && core.contains(BlockPos.asLong(x, 0, z))) continue;
                 if (!free(level, server, p.set(x, y, z))) continue;
-                if (a <= 1) lay(level, x, z, y, water, ford, half[i - c0]);
+                if (a <= 1) lay(level, x, z, y, water, ford, half[i - c0], stair[i - c0]);
                 else if (a == 2) edge(level, x, z, y, water && !ford);
                 else if (!water) shoulder(level, x, z, y, a - 2);
             }
@@ -511,13 +527,20 @@ public final class WildRoads {
         return Result.BUILT;
     }
 
-    /** Not claimed by a clan, the town or a protected zone, and not inside a generated structure (a village, a wild site). */
+    /** Not claimed by a clan, the town or a protected zone, and not inside a piece of a generated structure (a village house, a wild site). */
     private static boolean free(ServerLevel level, MinecraftServer server, BlockPos pos) {
-        return Land.ownerAt(server, level.dimension(), pos) == null && !level.structureManager().hasAnyStructureAt(pos);
+        if (Land.ownerAt(server, level.dimension(), pos) != null) return false;
+        // inside a piece of a structure, not merely in a chunk some structure touches: hasAnyStructureAt is true for
+        // every chunk over a mineshaft, which left 56 cells of the first test road unbuilt
+        var sm = level.structureManager();
+        for (var s : sm.getAllStructuresAt(pos).keySet()) {
+            if (sm.getStructureWithPieceAt(pos, s).isValid()) return false;
+        }
+        return true;
     }
 
     /** One road column at height y: the land cut or filled to it and paved; planks over water, gravel in a ford. */
-    private static void lay(ServerLevel level, int x, int z, int y, boolean bridge, boolean ford, boolean half) {
+    private static void lay(ServerLevel level, int x, int z, int y, boolean bridge, boolean ford, boolean half, @Nullable Direction stair) {
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(x, y, z);
         int nat = RoadKit.naturalTop(level, x, z);
         boolean water = !level.getFluidState(m.setY(nat)).isEmpty();
@@ -532,6 +555,13 @@ public final class WildRoads {
         }
         for (int yy = nat + 1; yy < y; yy++) RoadKit.set(level, m.setY(yy), Blocks.DIRT.defaultBlockState());
         if (nat < y) RoadKit.set(level, m.setY(y - 1), Blocks.DIRT.defaultBlockState());
+        if (stair != null) {
+            RoadKit.set(level, m.setY(y), ((hash(x, z) & 3) == 0 ? Blocks.MOSSY_COBBLESTONE_STAIRS : Blocks.COBBLESTONE_STAIRS).defaultBlockState()
+                    .setValue(BlockStateProperties.HORIZONTAL_FACING, stair));
+            RoadKit.clearAbove(level, x, y, z, Math.max(4, nat - y + 4));
+            lastPath++;
+            return;
+        }
         if (half) {
             // a worn stone half step up to the next cell (a path block under a slab would turn to dirt anyway)
             RoadKit.set(level, m.setY(y), Blocks.COARSE_DIRT.defaultBlockState());
@@ -750,8 +780,12 @@ public final class WildRoads {
             if (prev != Integer.MIN_VALUE) {
                 int d = Math.abs(ys[i] - prev);
                 step = Math.max(step, d);
-                if (d >= 2) jumps++;
-                else if (d == 1) halves++;
+                // a stair block as the upper cell is a ramp, not a jump
+                int[] up = cells.get(ys[i] > prev ? i : i - 1);
+                BlockState top = level.getBlockState(new BlockPos(up[0], Math.max(ys[i], prev) / 2 - 1, up[1]));
+                boolean ramp = top.is(Blocks.COBBLESTONE_STAIRS) || top.is(Blocks.MOSSY_COBBLESTONE_STAIRS);
+                if (d >= 2 && !ramp) jumps++;
+                else if (d >= 1) halves++;
             }
             prev = ys[i];
         }
@@ -761,7 +795,7 @@ public final class WildRoads {
         float yaw = (float) Math.toDegrees(Math.atan2(-(ahead[0] - c[0]), ahead[1] - c[1]));
         p.teleportTo(level, c[0] + 0.5, y, c[1] + 0.5, yaw, 12f);
         return Chat.info("ROAD " + best.from() + " to " + best.to() + ", " + best.length() + " blocks, start " + c[0] + " " + y + " " + c[1]
-                + ", paved " + paved + " of " + (n - blocked) + " cells, blocked " + blocked + (blocked > 0 ? " by " + blocker : "") + ", biggest step " + (step / 2.0) + ", jumps " + jumps + ", half steps " + halves
+                + ", paved " + paved + " of " + (n - blocked) + " cells, blocked " + blocked + (blocked > 0 ? " by " + blocker : "") + ", biggest step " + (step / 2.0) + ", jumps " + jumps + ", half steps and stairs " + halves
                 + " (" + ROUTES.getOrDefault(best.id(), "route planned before this start") + "; " + what + ")");
     }
 
@@ -775,7 +809,8 @@ public final class WildRoads {
         for (int y = top; y > top - 24; y--) {
             BlockState b = level.getBlockState(m.set(x, y, z));
             if (b.is(Blocks.COBBLESTONE_SLAB) || b.is(Blocks.MOSSY_COBBLESTONE_SLAB)) return 2 * y + 1;
-            if (b.is(Blocks.DIRT_PATH) || b.is(Blocks.SPRUCE_PLANKS) || b.is(Blocks.GRAVEL)) return 2 * y + 2;
+            if (b.is(Blocks.DIRT_PATH) || b.is(Blocks.SPRUCE_PLANKS) || b.is(Blocks.GRAVEL) || b.is(Blocks.COBBLESTONE_STAIRS)
+                    || b.is(Blocks.MOSSY_COBBLESTONE_STAIRS)) return 2 * y + 2;
         }
         return Integer.MIN_VALUE;
     }
