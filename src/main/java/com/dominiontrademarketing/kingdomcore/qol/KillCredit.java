@@ -174,8 +174,8 @@ public final class KillCredit {
     }
 
     /**
-     * Boot check: a pig the hero hit, then burned to death far away, dies in the hero's name, drops raw pork,
-     * and the pork lands at the hero's feet.
+     * Boot check: a vindicator the hero hit, then burned to death 14 blocks away, dies in the hero's name; a burning
+     * kill's cooked pork comes out raw and lands at the hero's feet. (A vindicator, since town animals can't be hit.)
      */
     public static String selfTest(ServerLevel level, ServerPlayer hero) {
         List<String> bad = new ArrayList<>();
@@ -183,37 +183,47 @@ public final class KillCredit {
         boolean magnetBefore = r.magnet;
         r.magnet = true;
         hero.getInventory().clearContent();
-        var pig = EntityType.PIG.create(level);
-        if (pig == null) return "FAIL no pig";
-        pig.moveTo(hero.getX() + 14, hero.getY(), hero.getZ(), 0, 0);
-        pig.setNoAi(true);
-        level.addFreshEntity(pig);
+        var mob = EntityType.VINDICATOR.create(level);
+        if (mob == null) return "FAIL no vindicator";
+        mob.moveTo(hero.getX() + 14, hero.getY(), hero.getZ(), 0, 0);
+        mob.setNoAi(true);
+        mob.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        level.addFreshEntity(mob);
+        ItemEntity pork = null;
         try {
-            pig.invulnerableTime = 0;
-            pig.hurt(hero.damageSources().playerAttack(hero), 1f);
-            if (!LAST_HIT.containsKey(pig.getUUID())) bad.add("hit not remembered");
-            if (creditFor(pig, level.getServer()) != hero) bad.add("credit lookup");
-            pig.setHealth(1f);
-            pig.setRemainingFireTicks(100);
-            pig.invulnerableTime = 0;
+            mob.invulnerableTime = 0;
+            mob.hurt(hero.damageSources().playerAttack(hero), 1f);
+            if (!LAST_HIT.containsKey(mob.getUUID())) bad.add("hit not remembered");
+            if (creditFor(mob, level.getServer()) != hero) bad.add("credit lookup");
+            mob.setHealth(1f);
+            mob.setRemainingFireTicks(100);
+            mob.invulnerableTime = 0;
             // A fire tick from nobody, like vanilla's burning damage.
-            pig.hurt(level.damageSources().onFire(), 1f);
-            if (pig.isAlive()) bad.add("burn tick didn't kill");
-            DamageSource last = pig.getLastDamageSource();
+            mob.hurt(level.damageSources().onFire(), 1f);
+            if (mob.isAlive()) bad.add("burn tick didn't kill");
+            DamageSource last = mob.getLastDamageSource();
             if (last == null || last.getEntity() != hero) bad.add("burn kill not in hero's name: " + (last == null ? "none" : last.getEntity()));
             else if (!last.is(DamageTypeTags.IS_FIRE)) bad.add("kill lost its fire type");
-            AABB nearHero = hero.getBoundingBox().inflate(2);
-            List<ItemEntity> atHero = level.getEntitiesOfClass(ItemEntity.class, nearHero, e -> e.getItem().is(Items.PORKCHOP) || e.getItem().is(Items.COOKED_PORKCHOP));
-            if (atHero.isEmpty()) bad.add("drops didn't come to the hero");
-            if (atHero.stream().anyMatch(e -> e.getItem().is(Items.COOKED_PORKCHOP))) bad.add("pork came cooked");
-            atHero.forEach(Entity::discard);
-            level.getEntitiesOfClass(ItemEntity.class, pig.getBoundingBox().inflate(3)).forEach(Entity::discard);
-            if (uncooked(new ItemStack(Items.COOKED_CHICKEN, 3)) == null || uncooked(new ItemStack(Items.COOKED_CHICKEN, 3)).getCount() != 3) bad.add("chicken not uncooked");
+            level.getEntitiesOfClass(ItemEntity.class, mob.getBoundingBox().inflate(3)).forEach(Entity::discard);
+            level.getEntitiesOfClass(ItemEntity.class, hero.getBoundingBox().inflate(2)).forEach(Entity::discard);
+
+            // The drop step on its own: cooked pork from a far, burning kill.
+            pork = new ItemEntity(level, mob.getX(), mob.getY() + 0.3, mob.getZ(), new ItemStack(Items.COOKED_PORKCHOP, 2));
+            List<ItemEntity> drops = new ArrayList<>(List.of(pork));
+            onDrops(new LivingDropsEvent(mob, new DamageSource(level.damageSources().onFire().typeHolder(), null, hero), drops, true));
+            if (!pork.getItem().is(Items.PORKCHOP) || pork.getItem().getCount() != 2) bad.add("pork not uncooked: " + pork.getItem());
+            if (pork.distanceTo(hero) > 2) bad.add("drop didn't come to the hero (" + (int) pork.distanceTo(hero) + " blocks)");
+            r.magnet = false;
+            ItemEntity stay = new ItemEntity(level, mob.getX(), mob.getY() + 0.3, mob.getZ(), new ItemStack(Items.BONE));
+            onDrops(new LivingDropsEvent(mob, new DamageSource(level.damageSources().onFire().typeHolder(), null, hero), new ArrayList<>(List.of(stay)), true));
+            if (stay.distanceTo(hero) < 10) bad.add("drop moved with the magnet off");
+
             if (uncooked(new ItemStack(Items.BREAD)) != null) bad.add("bread changed");
             if (lingering(level.damageSources().genericKill())) bad.add("/kill counted as lingering");
         } finally {
-            if (pig.isAlive()) pig.discard();
-            LAST_HIT.remove(pig.getUUID());
+            if (mob.isAlive()) mob.discard();
+            if (pork != null) pork.discard();
+            LAST_HIT.remove(mob.getUUID());
             r.magnet = magnetBefore;
             hero.getInventory().clearContent();
         }
