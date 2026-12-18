@@ -1,25 +1,14 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "category": "equipment",
-  "key": {
-    "T": {
-      "item": "kingdom_core:troll_tooth"
-    },
-    "J": {
-      "item": "kingdom_core:bog_jelly"
-    },
-    "S": {
-      "item": "minecraft:stick"
-    },
-    "N": {
-      "item": "kingdom_core:naga_steel"
-    }
+  "type": "kingdom_core:gear_upgrade",
+  "template": {
+    "item": "kingdom_core:bog_jelly"
   },
-  "pattern": [
-    "TN",
-    "JN",
-    "S "
-  ],
+  "base": {
+    "item": "kingdom_core:steel_dagger"
+  },
+  "addition": {
+    "item": "kingdom_core:naga_steel"
+  },
   "result": {
     "id": "kingdom_core:mirefang_dagger",
     "count": 1

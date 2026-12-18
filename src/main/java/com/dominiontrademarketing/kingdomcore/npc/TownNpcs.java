@@ -51,7 +51,7 @@ public final class TownNpcs {
      * What each NPC might say when you walk up, one picked at random. The first line of each comes from the
      * Gemini character sheet (Draft); add more freely.
      */
-    private static final Map<NpcManager.Role, List<String>> GREETINGS = Map.of(
+    private static final Map<NpcManager.Role, List<String>> GREETINGS = withMore(Map.of(
             NpcManager.Role.KING, List.of(
                     "Keep our walls secure, champions. The Naga stirs beyond the hedges.",
                     "The crown rewards those who slay the beasts that plague my realm."),
@@ -81,7 +81,16 @@ public final class TownNpcs {
                     "Rough gems, raw silver, deep metal. I buy it all."),
             NpcManager.Role.GATE_GUARD, List.of(
                     "Welcome, traveller. Lost? Tell me who you're looking for.",
-                    "Keep your blade sheathed inside the walls."));
+                    "Keep your blade sheathed inside the walls.")));
+
+    /** Map.of takes at most 10 pairs, so the newer NPCs' lines go here. */
+    private static Map<NpcManager.Role, List<String>> withMore(Map<NpcManager.Role, List<String>> first) {
+        Map<NpcManager.Role, List<String>> all = new java.util.EnumMap<>(first);
+        all.put(NpcManager.Role.BANKER, List.of(
+                "Coins in your pocket are coins at risk. Coins in my vault grow.",
+                "Deposits, withdrawals, sending coin to friends or your clan. All counted twice."));
+        return java.util.Collections.unmodifiableMap(all);
+    }
 
     /** A random greeting for this NPC, in quotes, or an empty string if it has none. */
     public static String greeting(NpcManager.Role role, ServerPlayer player) {
@@ -103,6 +112,7 @@ public final class TownNpcs {
             case GATE_GUARD -> guard(player);
             case STABLEMASTER -> com.dominiontrademarketing.kingdomcore.mount.MountMenus.open(player);
             case JEWELER -> com.dominiontrademarketing.kingdomcore.mining.Jeweler.open(player);
+            case BANKER -> com.dominiontrademarketing.kingdomcore.economy.Bank.menu(player);
             default -> { }
         }
     }
@@ -174,14 +184,72 @@ public final class TownNpcs {
 
     private static void blacksmith(ServerPlayer player) {
         ClientSync.Dialog d = new ClientSync.Dialog(NpcManager.Role.BLACKSMITH.title(), "minecraft:anvil");
-        d.subtitle("Class weapons, armor and salvage");
+        d.subtitle("Stronger gear for your class");
         d.greet(greeting(NpcManager.Role.BLACKSMITH, player));
-        if (Definitions.shops().containsKey("blacksmith")) {
-            d.action("minecraft:iron_sword", "Buy gear", "Class weapons and armor sets", "kingdom shop open blacksmith");
+        var cls = com.dominiontrademarketing.kingdomcore.skills.Skills.classOf(player);
+        if (cls == null) {
+            d.chip("No class yet", "warn");
+            d.action("minecraft:iron_sword", "Pick a class first", "The Class Master is next door. Then I'll show you your gear", "kingdom town track npc class_master");
+        } else {
+            gearPath(player, cls, d);
         }
-        d.action("minecraft:grindstone", "Salvage weapons", "Trade weapons you don't want for coins", "kingdom town salvage");
+        if (Definitions.shops().containsKey("blacksmith")) {
+            d.section("More");
+            d.action("minecraft:iron_sword", "Browse every class's gear", "All tier 1 weapons and armor for coins", "kingdom shop open blacksmith");
+        }
+        d.action("minecraft:grindstone", "Salvage weapons and armor", "Coins for what you don't want · armor from tier 3 gives a part back", "kingdom town salvage");
         d.close("Goodbye");
         ClientSync.openDialog(player, d);
+    }
+
+    /**
+     * The class gear ladder (ten tiers, where you are, what each needs and gives) and the next pieces as rows you can
+     * click: tier 1 is bought on the spot, later tiers are forged here once you have the level, the boss and the parts.
+     */
+    private static void gearPath(ServerPlayer player, com.dominiontrademarketing.kingdomcore.rules.ClassDefinition cls, ClientSync.Dialog d) {
+        List<com.dominiontrademarketing.kingdomcore.gear.GearDefinition> sets = GearPath.sets(cls.id());
+        int goal = GearPath.goalTier(player, sets);
+        d.chip(cls.name(), "info");
+        d.chip(goal == 0 ? "Best gear: done" : "Working on: tier " + goal, goal == 0 ? "good" : "warn");
+        d.section("Your " + cls.name() + " gear: " + sets.size() + " tiers");
+        for (var set : sets) {
+            int have = GearPath.owned(player, set);
+            d.info(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(GearPath.item(set, 2)).toString(),
+                    "Tier " + set.tier() + " · " + set.name() + "  " + have + "/" + GearPath.PIECES.length,
+                    GearPath.howTo(set) + " · full set: " + set.bonus().text());
+            d.tag(GearPath.tag(player, set, goal));
+        }
+        List<GearPath.Step> next = GearPath.next(player, cls);
+        if (next.isEmpty()) return;
+        d.section(next.get(0).bought() ? "Buy your next pieces" : "Your next pieces");
+        long coins = Coins.balance(player.server, player.getUUID());
+        for (GearPath.Step s : next) {
+            String id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.item()).toString();
+            if (s.bought()) {
+                if (coins >= s.price()) {
+                    d.action(id, "Buy " + s.name(), s.price() + " coins", "kingdom town gear buy " + s.shopIndex());
+                } else {
+                    d.locked(id, s.name(), s.price() + " coins · you have " + coins + ". Bounties and mining pay well");
+                }
+            } else if (s.lock() != null) {
+                d.locked(id, s.name(), "Tier " + s.set().tier() + " " + s.lock());
+            } else if (s.ready()) {
+                d.action(id, "Forge " + s.name(), "Uses " + GearPath.strip(GearPath.needText(s.needs())), "kingdom town gear forge " + id);
+                d.tag("Ready");
+            } else {
+                d.info(id, s.name(), "Need: " + GearPath.needText(s.needs()));
+            }
+        }
+    }
+
+    public static Component buyGear(ServerPlayer player, int index) {
+        Component out = ShopManager.buy(player, GearPath.SHOP, index, 1);
+        if (out.getStyle().getColor() != null && out.getStyle().getColor().getValue() == ChatFormatting.GREEN.getColor()) {
+            player.sendSystemMessage(out);
+            talk(player, NpcManager.Role.BLACKSMITH);
+            return Component.empty();
+        }
+        return out;
     }
 
     public static Component repair(ServerPlayer player, boolean armor) {

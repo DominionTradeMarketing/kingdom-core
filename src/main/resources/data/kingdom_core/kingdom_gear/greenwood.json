@@ -1,28 +1,28 @@
 {
-  "_comment": "Draft numbers. Item stats are read when the game starts; set_bonus.amount also reloads with /reload. damage and speed are what the tooltip shows.",
+  "_comment": "Draft numbers, written by tools/gear/make_tiers.py (edit the curve there). Item stats are read when the game starts; set_bonus.amount also reloads with /reload. damage and speed are what the tooltip shows.",
   "name": "Greenwood",
   "class": "archer",
-  "tier": 2,
+  "tier": 3,
   "armor": {
-    "helmet": 2,
-    "chestplate": 6,
-    "leggings": 5,
+    "helmet": 3,
+    "chestplate": 5,
+    "leggings": 4,
     "boots": 2,
-    "toughness": 0,
+    "toughness": 0.5,
     "durability": 24,
     "enchantability": 14,
     "sound": "leather",
-    "repair": "kingdom_core:elven_fletching"
+    "repair": "kingdom_core:naga_steel"
   },
   "weapon": {
     "id": "greenwood_longbow",
     "type": "bow",
     "durability": 900,
-    "arrow_bonus": 0.15
+    "arrow_bonus": 0.2
   },
   "set_bonus": {
     "type": "arrow_slow",
-    "amount": 0.15,
-    "text": "15% chance for arrows to slow the target for 2s"
+    "amount": 0.14,
+    "text": "14% chance for arrows to slow the target for 2s"
   }
 }

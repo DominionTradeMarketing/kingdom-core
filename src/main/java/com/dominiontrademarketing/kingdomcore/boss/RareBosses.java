@@ -143,7 +143,7 @@ public final class RareBosses {
 
     /** A random spot 120 to 320 blocks out, in the boss's biome, outside protected land and outside the safe zone. */
     @Nullable
-    static BlockPos findSpot(ServerLevel level, BlockPos from, Boss boss) {
+    public static BlockPos findSpot(ServerLevel level, BlockPos from, Boss boss) {
         RandomSource r = level.getRandom();
         for (int i = 0; i < 48; i++) {
             double angle = r.nextDouble() * Math.PI * 2;
@@ -162,7 +162,33 @@ public final class RareBosses {
                 if (cave == null) continue;
                 return cave;
             }
-            return new BlockPos(x, y, z);
+            // Dry ground only (play test 2026-12-18: Grimtooth stood stuck in a river). River bosses take the bank.
+            BlockPos dry = dryGround(level, x, z, 16, boss.type().get());
+            if (dry != null) return dry;
+        }
+        return null;
+    }
+
+    /**
+     * The nearest dry spot within {@code radius} of a column: solid, non-liquid ground, no water at the feet, and room
+     * for the mob's body. Null if there is none.
+     */
+    @Nullable
+    public static BlockPos dryGround(ServerLevel level, int x0, int z0, int radius, net.minecraft.world.entity.EntityType<?> type) {
+        for (int r = 0; r <= radius; r += 2) {
+            for (int dx = -r; dx <= r; dx += 2) {
+                for (int dz = -r; dz <= r; dz += 2) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
+                    int x = x0 + dx, z = z0 + dz;
+                    if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                    BlockPos p = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
+                    var below = level.getBlockState(p.below());
+                    if (!below.isSolid() || !below.getFluidState().isEmpty() || !level.getFluidState(p).isEmpty()) continue;
+                    if (!level.noCollision(type.getSpawnAABB(x + 0.5, p.getY(), z + 0.5))) continue;
+                    if (level.containsAnyLiquid(type.getSpawnAABB(x + 0.5, p.getY(), z + 0.5))) continue;
+                    return p;
+                }
+            }
         }
         return null;
     }
@@ -183,6 +209,10 @@ public final class RareBosses {
     /** Spawns the boss and (if {@code announce}) tells everyone, with a direction from town. */
     @Nullable
     public static Mob spawn(ServerLevel level, Boss boss, BlockPos at, boolean announce) {
+        if (announce && boss.id().equals("grimtooth")) { // he guards a toll bridge (person 2026-12-18)
+            BlockPos bridge = Grimtooth.buildBridge(level, at);
+            if (bridge != null) at = bridge;
+        }
         Mob mob = boss.type().get().spawn(level, at, MobSpawnType.EVENT);
         if (mob == null) return null;
         KingdomData data = KingdomData.get(level.getServer());

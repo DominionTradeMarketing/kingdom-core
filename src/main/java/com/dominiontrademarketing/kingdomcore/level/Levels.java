@@ -22,16 +22,12 @@ import com.dominiontrademarketing.kingdomcore.rules.ClassDefinition;
 import com.dominiontrademarketing.kingdomcore.rules.EnemyRings;
 import com.dominiontrademarketing.kingdomcore.rules.LevelSettings;
 import com.dominiontrademarketing.kingdomcore.rules.LevelSettings.Milestone;
-import com.dominiontrademarketing.kingdomcore.util.Chat;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
-import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
-import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -134,8 +130,8 @@ public final class Levels {
     public static boolean holdForTest = false;
 
     /**
-     * Gives XP and levels the player up as far as it reaches. {@code reason} shows on the action bar ("+40 XP: Swamp
-     * found"), or nothing when null. Returns the levels gained.
+     * Gives XP and levels the player up as far as it reaches. {@code reason} shows on a small top banner ("Swamp
+     * found +40 XP", or a chip on the quest banner being built), or nothing when null. Returns the levels gained.
      */
     public static int addXp(ServerPlayer p, long amount, @Nullable String reason) {
         if (amount <= 0 || p.isSpectator() || holdForTest) return 0;
@@ -152,8 +148,7 @@ public final class Levels {
         }
         data.setDirty();
         if (reason != null) {
-            p.displayClientMessage(Component.literal("+" + amount + " XP").withStyle(ChatFormatting.GREEN)
-                    .append(Component.literal(" · " + reason).withStyle(ChatFormatting.GRAY)), true);
+            com.dominiontrademarketing.kingdomcore.network.Toasts.reward(p, "+" + amount + " XP", reason);
         }
         if (gained > 0) {
             refreshStats(p);
@@ -269,10 +264,6 @@ public final class Levels {
     private static void levelUp(ServerPlayer p, int level) {
         LevelSettings s = settings();
         Milestone m = s.milestone(level);
-        p.connection.send(new ClientboundSetTitlesAnimationPacket(5, 50, 20));
-        p.connection.send(new ClientboundSetTitleTextPacket(Component.literal("LEVEL " + level).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)));
-        p.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(m != null ? "Unlocked: " + m.name() : perLevelLine(level))
-                .withStyle(m != null ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.YELLOW)));
         p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 0.8f, 1.0f);
         p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1.0f, 0.8f);
         if (p.level() instanceof ServerLevel level0) {
@@ -282,20 +273,25 @@ public final class Levels {
         Component name = Component.literal(p.getGameProfile().getName()).withStyle(ChatFormatting.WHITE);
         Component line = Component.literal("★ ").withStyle(ChatFormatting.GOLD).append(name)
                 .append(Component.literal(" reached level " + level + (m != null ? " and unlocked " + m.name() : "") + "!").withStyle(ChatFormatting.GOLD));
-        for (ServerPlayer other : p.server.getPlayerList().getPlayers()) other.sendSystemMessage(line);
-        p.sendSystemMessage(Component.literal("  " + perLevelLine(level)).withStyle(ChatFormatting.GRAY));
-        if (m != null) {
-            p.sendSystemMessage(Component.literal("  " + m.name() + ": " + m.desc()).withStyle(ChatFormatting.LIGHT_PURPLE));
-            if (!m.weapon().isEmpty()) giveWeapon(p, m.weapon());
-            if (m.coins() > 0) Coins.give(p, m.coins(), "level " + level);
-        } else if (level > s.statCap() && (level - s.statCap()) % s.postCapEvery() == 0 && s.postCapCoins() > 0) {
-            Coins.give(p, s.postCapCoins(), "level " + level);
+        // everyone else hears about it in chat; the player already has the banner
+        for (ServerPlayer other : p.server.getPlayerList().getPlayers()) if (other != p) other.sendSystemMessage(line);
+        // one banner with the level, what it gave and any coins as chips, not a screen-filling title and four chat
+        // lines (play test 2026-12-18: "so much shit on my screen"). A milestone keeps one chat line saying what it does.
+        java.util.List<String> chips;
+        com.dominiontrademarketing.kingdomcore.network.Toasts.begin(p);
+        try {
+            if (m != null) {
+                p.sendSystemMessage(Component.literal("Unlocked " + m.name() + ": " + m.desc()).withStyle(ChatFormatting.LIGHT_PURPLE));
+                if (!m.weapon().isEmpty()) giveWeapon(p, m.weapon());
+                if (m.coins() > 0) Coins.give(p, m.coins(), "level " + level);
+            } else if (level > s.statCap() && (level - s.statCap()) % s.postCapEvery() == 0 && s.postCapCoins() > 0) {
+                Coins.give(p, s.postCapCoins(), "level " + level);
+            }
+        } finally {
+            chips = com.dominiontrademarketing.kingdomcore.network.Toasts.end(p);
         }
-        Milestone next = s.nextMilestone(level);
-        if (next != null) {
-            p.sendSystemMessage(Component.literal("  Next at level " + next.level() + ": " + next.name() + ". ").withStyle(ChatFormatting.DARK_GRAY)
-                    .append(Chat.button("Levels", "/kingdom level", "See every level reward", ChatFormatting.GREEN)));
-        }
+        com.dominiontrademarketing.kingdomcore.network.Toasts.show(p, "level", "Level up", "Level " + level,
+                m != null ? "Unlocked: " + m.name() : perLevelLine(level), chips);
     }
 
     static String perLevelLine(int level) {
@@ -307,9 +303,15 @@ public final class Levels {
                 + s.bonusHearts(level) + " hearts)";
     }
 
-    /** A rolled weapon of the player's class (from its starter kit), at least {@code rarity}. */
+    /**
+     * A rolled weapon of the player's class at least {@code rarity}: the class weapon of the highest gear tier the
+     * player may use (gear/GearTiers), so a milestone keeps up with the ladder without skipping it. Without a class
+     * set, the starter kit's weapon.
+     */
     static ItemStack giveWeapon(ServerPlayer p, String rarity) {
-        ItemStack w = new ItemStack(classWeapon(record(p).classId));
+        Item tiered = com.dominiontrademarketing.kingdomcore.gear.GearTiers.classWeapon(record(p).classId,
+                com.dominiontrademarketing.kingdomcore.gear.GearTiers.allowed(p));
+        ItemStack w = new ItemStack(tiered != Items.AIR ? tiered : classWeapon(record(p).classId));
         WeaponRolls.rollIfNew(w, RANDOM, rarity);
         Component name = w.getHoverName();
         if (!p.getInventory().add(w)) p.drop(w, false);

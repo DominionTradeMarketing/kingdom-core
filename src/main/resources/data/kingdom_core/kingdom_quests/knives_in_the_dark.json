@@ -9,7 +9,8 @@
       "type": "kill",
       "target": "kingdom_core:duskblade",
       "count": 2,
-      "text": "Duskblades slain"
+      "text": "Duskblades slain",
+      "hint": "In caves below Y 40, 1700+ blocks from town."
     }
   ],
   "rewards": {

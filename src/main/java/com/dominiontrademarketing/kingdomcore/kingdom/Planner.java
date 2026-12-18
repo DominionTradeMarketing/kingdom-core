@@ -64,21 +64,9 @@ public final class Planner {
      */
     public static Plan plan(ServerLevel level, Clan clan, ModuleDefinition def, int buildLevel, BlockPos target, int rot,
                             @Nullable Clan.PlacedModule moving) {
-        return plan(level, clan, def, buildLevel, target, rot, moving, 0);
-    }
-
-    /** The lowest and highest a player may raise or sink a building from where it sits on the ground by itself. */
-    public static final int MIN_LIFT = -4;
-    public static final int MAX_LIFT = 8;
-
-    /** @param lift blocks to raise (or, below 0, sink) the building from its automatic ground height */
-    public static Plan plan(ServerLevel level, Clan clan, ModuleDefinition def, int buildLevel, BlockPos target, int rot,
-                            @Nullable Clan.PlacedModule moving, int lift) {
-        lift = Math.max(MIN_LIFT, Math.min(MAX_LIFT, lift));
-        // Once other buildings stand around it, the Keep stays on the Heart's cell, so it snaps there wherever the
-        // player looks. The first Keep can go on any cell of the land: the Heart moves into it (play test 2026-12-18:
-        // "make it so I'm able to move the blueprint").
-        if (def.isCore() && !firstKeep(clan) && clan.hasHeart() && clan.heartDim.equals(level.dimension().location().toString())) target = clan.heart;
+        // The Keep can only stand on the Heart's cell, so it snaps there wherever in the kingdom the player looks:
+        // aiming at a cell edge (or sliding off the Heart) no longer puts it one cell over.
+        if (def.isCore() && clan.hasHeart() && clan.heartDim.equals(level.dimension().location().toString())) target = clan.heart;
         int[] s = ModuleShape.snap(def.snap(), def.sizeX(), def.sizeZ(), target.getX(), target.getZ(), rot, KingdomTiers.CELL);
         int r = s[2];
         int w = ModuleShape.width(def.sizeX(), def.sizeZ(), r);
@@ -97,25 +85,12 @@ public final class Planner {
             Arrays.sort(ys);
             y0 = ys[2];
         }
-        BlockPos origin = new BlockPos(s[0], y0 + lift, s[1]);
+        BlockPos origin = new BlockPos(s[0], y0, s[1]);
         int[] doorLocal = def.level(buildLevel).marks().getOrDefault("door", new int[] {def.sizeX() / 2, 1, def.sizeZ() - 1});
         BlockPos door = ModuleBlocks.toWorld(def, origin, r, doorLocal[0], doorLocal[1], doorLocal[2]);
         Plan plan = new Plan(def, origin, r, w, d, height, null, door);
         String problem = problem(level, clan, def, plan, moving);
         return problem == null ? plan : new Plan(def, origin, r, w, d, height, problem, door);
-    }
-
-    /** True while the clan has no buildings yet: its first Keep may go anywhere on the land, taking the Heart with it. */
-    public static boolean firstKeep(Clan clan) {
-        return clan.modules.isEmpty();
-    }
-
-    /** Where the Kingdom Heart sits in a planned Keep. */
-    public static BlockPos heartIn(ModuleDefinition def, Plan plan) {
-        int buildLevel = 1;
-        for (int l = 1; l <= def.maxLevel(); l++) if (def.level(l).marks().containsKey("heart")) { buildLevel = l; break; }
-        int[] h = def.level(buildLevel).marks().getOrDefault("heart", new int[] {def.sizeX() / 2, 1, def.sizeZ() / 2});
-        return ModuleBlocks.toWorld(def, plan.origin(), plan.rot(), h[0], h[1], h[2]);
     }
 
     @Nullable
@@ -128,13 +103,7 @@ public final class Planner {
             return "Outside your kingdom's land.";
         }
         boolean coversHeart = here.contains(clan.heartDim, clan.heart.getX(), clan.heart.getZ());
-        if (def.isCore() && !coversHeart) {
-            if (!firstKeep(clan)) return "The " + def.name() + " goes on the Kingdom Heart's cell.";
-            // the Heart moves into the Keep, and the land moves with it: it must still be a good spot for a Heart
-            BlockPos newHeart = heartIn(def, plan);
-            String bad = com.dominiontrademarketing.kingdomcore.land.Clans.heartProblem(level.getServer(), clan, dim, newHeart.getX(), newHeart.getZ());
-            if (bad != null) return bad;
-        }
+        if (def.isCore() && !coversHeart) return "The " + def.name() + " goes on the Kingdom Heart's cell.";
         if (!def.isCore() && coversHeart) return "That's where the Kingdom Heart stands.";
         // Buildings own whole cells. Walls, towers and roads may share cells with each other (the newer one wins
         // where they meet) but not with a building. Decor goes anywhere its blocks fit.

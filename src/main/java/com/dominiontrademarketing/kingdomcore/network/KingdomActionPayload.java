@@ -32,8 +32,6 @@ public record KingdomActionPayload(int action, int input) implements CustomPacke
     public static final int CURSE = 6;
     /** The dodge key (tap Left Alt), any class. */
     public static final int DODGE = 7;
-    /** Moves, raises or picks up the held blueprint's ghost; input is one of Blueprints.FORWARD ... PICK_UP. */
-    public static final int BLUEPRINT = 8;
 
     public static final Type<KingdomActionPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "action"));
     public static final StreamCodec<ByteBuf, KingdomActionPayload> STREAM_CODEC = StreamCodec.composite(
@@ -60,8 +58,6 @@ public record KingdomActionPayload(int action, int input) implements CustomPacke
                 player.sendSystemMessage(CompanionManager.toggle(player));
             } else if (payload.action() == ROTATE) {
                 com.dominiontrademarketing.kingdomcore.kingdom.Blueprints.rotate(player);
-            } else if (payload.action() == BLUEPRINT) {
-                com.dominiontrademarketing.kingdomcore.kingdom.Blueprints.control(player, payload.input());
             } else if (payload.action() == DODGE) {
                 com.dominiontrademarketing.kingdomcore.combat.Dodge.use(player, payload.input());
             } else if (payload.action() == CURSE) {

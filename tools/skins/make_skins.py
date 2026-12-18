@@ -258,6 +258,9 @@ NPCS = {
     # Jeweler: neat grey beard, ruby-lens goggles, wine-red velvet robe with gold trim.
     "jeweler": dict(name="jeweler", skin="e8b890", hair="9a9aa0", beard="b0b0b8", beard_rows=2, goggles="40c8e0",
                     top="6a1a30", trim="d8b040", legs="3a2a2a", boots="3a2a1e", robe=True, eyes="3a2a1a"),
+    # Banker: neat dark hair and moustache, bottle-green coat with gold buttons and trim, gold-rimmed eyes.
+    "banker": dict(name="banker", skin="e0b090", hair="2a1e16", beard="2a1e16", beard_rows=1, goggles="d8b040",
+                   top="1e3a2a", trim="d8b040", legs="2a2a30", boots="1e1612", robe=True, eyes="2a3a5a"),
     # Stablemaster: straw-coloured beard, green shirt with rolled sleeves, leather apron, riding boots.
     "stablemaster": dict(name="stable", skin="e0a880", hair="c8a050", beard="c8a050", beard_rows=2, top="4a6a32", apron="7a5030",
                          bare_arms=True, gloves="5a3a22", legs="5a4a32", boots="3a2a1e", eyes="3a5a2a"),

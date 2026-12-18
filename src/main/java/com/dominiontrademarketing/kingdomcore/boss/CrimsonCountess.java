@@ -104,10 +104,31 @@ public class CrimsonCountess extends HumanoidEnemy {
         mirrors.removeIf(m -> !m.isAlive());
         if (mirrorCooldown > 0) mirrorCooldown--;
         LivingEntity target = getTarget();
-        if (mirrorCooldown == 0 && target != null && target.isAlive() && distanceTo(target) < 16) {
+        // The mirror dance also pulls her in on anyone keeping their distance (play test 2026-12-18: no kiting).
+        if (mirrorCooldown == 0 && target != null && target.isAlive() && distanceTo(target) < 28) {
             mirrorCooldown = MIRROR_COOLDOWN;
             mirrorDance(level, target);
         }
+        if (lanceCooldown > 0) lanceCooldown--;
+        if (lanceCooldown == 0 && target != null && target.isAlive() && distanceTo(target) > 6 && distanceTo(target) < 24 && hasLineOfSight(target)) {
+            lanceCooldown = 80;
+            bloodLance(level, target);
+        }
+    }
+
+    private int lanceCooldown = 60;
+
+    /** A line of blood from her to the target: hurts them and heals her. */
+    private void bloodLance(ServerLevel level, LivingEntity target) {
+        Vec3 from = getEyePosition(), to = target.getEyePosition();
+        Vec3 step = to.subtract(from).scale(1.0 / 20);
+        var dust = new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(0.7f, 0.05f, 0.1f), 1.4f);
+        for (int i = 0; i <= 20; i++) {
+            Vec3 p = from.add(step.scale(i));
+            level.sendParticles(dust, p.x, p.y, p.z, 2, 0.05, 0.05, 0.05, 0);
+        }
+        playSound(SoundEvents.EVOKER_CAST_SPELL, 1.5f, 0.6f);
+        if (target.hurt(damageSources().indirectMagic(this, this), 5.0f)) heal(4.0f);
     }
 
     /** Three copies in a ring around the target; she swaps places with one of them. */

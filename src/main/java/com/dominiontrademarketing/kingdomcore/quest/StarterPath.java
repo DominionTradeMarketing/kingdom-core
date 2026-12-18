@@ -17,9 +17,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
-import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
-import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -103,31 +100,30 @@ public final class StarterPath {
 
     private static void reward(ServerPlayer player, Step step, PlayerRecord r) {
         boolean last = finished(r);
-        player.sendSystemMessage(Component.literal("✔ " + step.done() + "!").withStyle(ChatFormatting.GREEN)
-                .append(Component.literal("  (" + StarterSteps.title(r.starterStep - 1) + ")").withStyle(ChatFormatting.GRAY)));
-        Coins.give(player, step.coins(), "Getting started");
-        com.dominiontrademarketing.kingdomcore.level.Levels.onStarterStep(player);
+        // one banner: the step, its rewards as chips and what's next (play test 2026-12-18: titles + chat lines piled up)
+        java.util.List<String> chips;
+        com.dominiontrademarketing.kingdomcore.network.Toasts.begin(player);
+        try {
+            Coins.give(player, step.coins(), "Getting started");
+            com.dominiontrademarketing.kingdomcore.level.Levels.onStarterStep(player);
+        } finally {
+            chips = new java.util.ArrayList<>(com.dominiontrademarketing.kingdomcore.network.Toasts.end(player));
+        }
         Item item = item(step.item());
         if (item != Items.AIR && step.itemCount() > 0) {
             ItemStack stack = new ItemStack(item, step.itemCount());
             if (!player.getInventory().add(stack)) player.drop(stack, false);
+            chips.add("+" + step.itemCount() + " " + stack.getHoverName().getString());
         }
         player.playNotifySound(last ? SoundEvents.UI_TOAST_CHALLENGE_COMPLETE : SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.6f, last ? 1.0f : 1.3f);
+        String head = "Getting started " + r.starterStep + "/" + StarterSteps.STEPS.size();
         if (last) {
-            title(player, "You're ready for adventure", "Finish the Tavern Keeper's story, then face the Naga");
-            player.sendSystemMessage(Component.literal("Getting started complete! The Tavern Keeper's story gets you ready for the Naga. "
-                    + "Bounties, the bestiary and your skills are all in the Kingdom menu.").withStyle(ChatFormatting.GOLD));
+            com.dominiontrademarketing.kingdomcore.network.Toasts.show(player, "starter", head, "You're ready for adventure",
+                    "Finish the Tavern Keeper's story, then face the Naga", chips);
         } else {
             Step next = StarterSteps.STEPS.get(r.starterStep);
-            title(player, "", "Next: " + next.text());
+            com.dominiontrademarketing.kingdomcore.network.Toasts.show(player, "starter", head, step.done(), "Next: " + next.text(), chips);
         }
-    }
-
-    private static void title(ServerPlayer player, String title, String subtitle) {
-        if (player.connection == null) return;
-        player.connection.send(new ClientboundSetTitlesAnimationPacket(8, 50, 12));
-        player.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(subtitle).withStyle(ChatFormatting.AQUA)));
-        player.connection.send(new ClientboundSetTitleTextPacket(Component.literal(title).withStyle(ChatFormatting.GOLD)));
     }
 
     /** Counts monsters the player (or their companion) kills while on the hunt step. */
@@ -195,7 +191,7 @@ public final class StarterPath {
         };
         if (step.kind() == StarterSteps.Kind.HUNT) {
             text = text + " " + r.starterKills + "/" + StarterSteps.HUNT_KILLS;
-            if (where == null) text = text + ". Spiders and slimes roam the fields";
+            if (where == null) text = text + ". Spiders and slimes roam the wilds"; // keep it to two HUD lines
         }
         JsonObject g = ClientSync.goalJson(text, where, player);
         g.addProperty("path", StarterSteps.title(r.starterStep));

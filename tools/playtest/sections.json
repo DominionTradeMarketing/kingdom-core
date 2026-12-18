@@ -97,7 +97,10 @@
       "src/main/java/com/dominiontrademarketing/kingdomcore/rules/EconomySettings.java",
       "src/main/resources/data/kingdom_core/kingdom_settings/economy.json",
       "src/main/java/com/dominiontrademarketing/kingdomcore/economy/**",
+      "src/main/resources/data/kingdom_core/kingdom_settings/bank.json",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/rules/BankSettings.java",
       "src/main/java/com/dominiontrademarketing/kingdomcore/mining/**",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/client/OreSenseClient.java",
       "src/main/java/com/dominiontrademarketing/kingdomcore/rules/MiningSettings.java",
       "src/main/resources/data/kingdom_core/kingdom_settings/mining.json",
       "src/main/resources/data/kingdom_core/worldgen/**",
@@ -243,6 +246,19 @@
       "src/main/resources/data/kingdom_core/kingdom_settings/production.json",
       "src/main/resources/data/kingdom_core/kingdom_settings/raids.json",
       "src/main/resources/data/kingdom_core/structure/**"
+    ],
+    "mates": [
+      "src/main/java/com/dominiontrademarketing/kingdomcore/party/MatesSync.java",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/client/MatesClient.java",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/client/map/**",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/mixin/**",
+      "src/main/resources/kingdom_core.mixins.json",
+      "src/main/resources/assets/kingdom_core/font/**",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/qol/Titles.java",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/rules/LevelSettings.java",
+      "src/main/resources/data/kingdom_core/kingdom_settings/levels.json",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/command/KingdomCommand.java",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/client/TargetPlate.java"
     ]
   },
   "section_names": {
@@ -258,6 +274,7 @@
     "Held weapons": "weapons",
     "Naga gate and arena": "naga",
     "Fast travel (Xaero's map button, town and Naga gate)": "travel",
+    "Party and clan mates: outline, head markers, map faces; enemies on the minimap": "mates",
     "World enemies": "enemies",
     "Rare bosses": "bosses",
     "Clan: Heart, Keep, Steward and raid": "clan"

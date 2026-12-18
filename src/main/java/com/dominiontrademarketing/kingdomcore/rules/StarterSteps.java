@@ -35,7 +35,7 @@ public final class StarterSteps {
                     "You picked a class", 15, "", 0),
             new Step("skill", Kind.SKILL, "Learn your first skill (free) at the Class Master",
                     "First skill learned. Use it with Z", 15, "", 0),
-            new Step("hunt", Kind.HUNT, "Hunt " + HUNT_KILLS + " monsters outside the town walls",
+            new Step("hunt", Kind.HUNT, "Hunt " + HUNT_KILLS + " monsters outside town",
                     "Monsters hunted", 25, "minecraft:cooked_beef", 8),
             new Step("bounty", Kind.BOUNTY, "Take a bounty from the Bounty Master in the market",
                     "Bounty taken. Bounties pay coins again and again", 15, "", 0),
