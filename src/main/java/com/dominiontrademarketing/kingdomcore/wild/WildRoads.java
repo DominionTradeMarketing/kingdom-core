@@ -79,6 +79,9 @@ public final class WildRoads {
     /** What became of each stretch since the server started ("road:stretch" -> result), for the admin build's report. */
     private static final Map<String, String> RESULTS = new HashMap<>();
     private static String lastSkip = "";
+    /** How each road's route was found (road id -> words), for the admin build's report. Planning thread writes it. */
+    private static final Map<Integer, String> ROUTES = new java.util.concurrent.ConcurrentHashMap<>();
+    private static volatile String lastRoute = "";
     static final long BUDGET_NANOS = 4_000_000L;
 
     /** A place the network joins. kind: "end" (a town road's end), "tower", "gate". */
@@ -198,6 +201,7 @@ public final class WildRoads {
                 xs[i] = line.get(i)[0];
                 zs[i] = line.get(i)[1];
             }
+            ROUTES.put(out.size(), lastRoute);
             out.add(new Road(out.size(), bestA.name(), bestB.name(), bestB.kind(), xs, zs));
         }
         return out;
@@ -255,13 +259,13 @@ public final class WildRoads {
             }
             double cg = g.get(ck);
             if (c.f() > cg + Math.hypot(gx1 - c.x(), gz1 - c.z()) * ROUTE * HEURISTIC + 1e-6) continue; // an older, worse entry
-            int cy = h.walk(c.x() * ROUTE, c.z() * ROUTE);
+            int cy = h.walk(c.x() * ROUTE + ROUTE / 2, c.z() * ROUTE + ROUTE / 2);
             for (int dx = -1; dx <= 1; dx++) {
                 for (int dz = -1; dz <= 1; dz++) {
                     if (dx == 0 && dz == 0) continue;
                     int nx = c.x() + dx, nz = c.z() + dz;
                     if (nx < minX || nx > maxX || nz < minZ || nz > maxZ) continue;
-                    int wx = nx * ROUTE, wz = nz * ROUTE;
+                    int wx = nx * ROUTE + ROUTE / 2, wz = nz * ROUTE + ROUTE / 2;
                     long nk = BlockPos.asLong(nx, 0, nz);
                     if (town != null && nk != goal && Math.hypot(wx - town.getX(), wz - town.getZ()) < TOWN_KEEP_OUT) continue;
                     double len = ROUTE * (dx != 0 && dz != 0 ? 1.414 : 1.0);
@@ -279,6 +283,7 @@ public final class WildRoads {
                 }
             }
         }
+        lastRoute = found ? "route found in " + expanded + " steps" : "NO route in " + expanded + " steps: straight line";
         List<int[]> pts = new ArrayList<>();
         if (found) {
             long k = goal;
@@ -426,33 +431,37 @@ public final class WildRoads {
                 return Result.SKIPPED;
             }
         }
-        // the height along the road: the land smoothed, then never steeper than one block in GRADE (a step every
-        // block is a staircase you have to jump up: play test picture 2026-12-18)
+        // the height along the road follows the land like a village path: lightly smoothed, never more than two
+        // blocks off the ground, one block at most from cell to cell. A gentle grade forced onto a steep hill dug a
+        // trench ten blocks deep, and a step every block is a staircase (play test pictures 2026-12-18): steep land
+        // is the route's job to avoid, and single steps get a stone slab so nobody has to jump.
         int[] h = new int[m];
         for (int i = 0; i < m; i++) {
             int sum = 0, cnt = 0;
-            for (int k = Math.max(0, i - 4); k <= Math.min(m - 1, i + 4); k++) {
+            for (int k = Math.max(0, i - 2); k <= Math.min(m - 1, i + 2); k++) {
                 sum += nat[k];
                 cnt++;
             }
-            h[i] = wet[i] ? nat[i] : Math.max(Math.round(sum / (float) cnt), level.getSeaLevel() - 1);
+            int smooth = Math.max(nat[i] - 2, Math.min(nat[i] + 2, Math.round(sum / (float) cnt)));
+            h[i] = wet[i] ? nat[i] : Math.max(smooth, level.getSeaLevel() - 1);
         }
         // meet the stretches already built before and after at the height they ended on
         Integer before = saved.heights.get(r.id() + ":" + (from - 1)), after = saved.heights.get(r.id() + ":" + to);
         if (before != null && from - 1 >= c0) h[from - 1 - c0] = before;
         if (after != null && to < c1) h[to - c0] = after;
         int pinA = before != null ? from - 1 - c0 : -1, pinB = after != null ? to - c0 : -1;
-        double[] g = new double[m];
-        for (int i = 0; i < m; i++) g[i] = h[i];
-        double climb = 1.0 / GRADE;
         for (int pass = 0; pass < 2; pass++) {
-            for (int i = 1; i < m; i++) if (i != pinA && i != pinB) g[i] = Math.max(g[i - 1] - climb, Math.min(g[i - 1] + climb, g[i]));
-            for (int i = m - 2; i >= 0; i--) if (i != pinA && i != pinB) g[i] = Math.max(g[i + 1] - climb, Math.min(g[i + 1] + climb, g[i]));
+            for (int i = 1; i < m; i++) if (i != pinA && i != pinB) h[i] = Math.max(h[i - 1] - 1, Math.min(h[i - 1] + 1, h[i]));
+            for (int i = m - 2; i >= 0; i--) if (i != pinA && i != pinB) h[i] = Math.max(h[i + 1] - 1, Math.min(h[i + 1] + 1, h[i]));
         }
-        for (int i = 0; i < m; i++) if (i != pinA && i != pinB) h[i] = (int) Math.round(g[i]);
-        // rounding and the pinned ends can still leave a bigger step: never more than one block from cell to cell
-        for (int i = 1; i < m; i++) if (i != pinA && i != pinB) h[i] = Math.max(h[i - 1] - 1, Math.min(h[i - 1] + 1, h[i]));
-        for (int i = m - 2; i >= 0; i--) if (i != pinA && i != pinB) h[i] = Math.max(h[i + 1] - 1, Math.min(h[i + 1] + 1, h[i]));
+        // a half step: the cell below a one-block step gets a slab when the cell before it is level with it
+        boolean[] half = new boolean[m];
+        for (int i = 0; i < m; i++) {
+            if (wet[i]) continue;
+            boolean upNext = i + 1 < m && h[i + 1] == h[i] + 1 && !wet[i + 1], upPrev = i > 0 && h[i - 1] == h[i] + 1 && !wet[i - 1];
+            boolean flatPrev = i == 0 || h[i - 1] == h[i], flatNext = i + 1 >= m || h[i + 1] == h[i];
+            half[i] = (upNext && flatPrev && i > 0) || (upPrev && flatNext && i + 1 < m);
+        }
         saved.heights.put(r.id() + ":" + from, h[from - c0]);
         saved.heights.put(r.id() + ":" + (to - 1), h[to - 1 - c0]);
 
@@ -478,7 +487,7 @@ public final class WildRoads {
                 int a = Math.abs(k);
                 if (a >= 2 && core.contains(BlockPos.asLong(x, 0, z))) continue;
                 if (!free(level, server, p.set(x, y, z))) continue;
-                if (a <= 1) lay(level, x, z, y, water, ford);
+                if (a <= 1) lay(level, x, z, y, water, ford, half[i - c0]);
                 else if (a == 2) edge(level, x, z, y, water && !ford);
                 else if (!water) shoulder(level, x, z, y, a - 2);
             }
@@ -506,7 +515,7 @@ public final class WildRoads {
     }
 
     /** One road column at height y: the land cut or filled to it and paved; planks over water, gravel in a ford. */
-    private static void lay(ServerLevel level, int x, int z, int y, boolean bridge, boolean ford) {
+    private static void lay(ServerLevel level, int x, int z, int y, boolean bridge, boolean ford, boolean half) {
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(x, y, z);
         int nat = RoadKit.naturalTop(level, x, z);
         boolean water = !level.getFluidState(m.setY(nat)).isEmpty();
@@ -521,6 +530,14 @@ public final class WildRoads {
         }
         for (int yy = nat + 1; yy < y; yy++) RoadKit.set(level, m.setY(yy), Blocks.DIRT.defaultBlockState());
         if (nat < y) RoadKit.set(level, m.setY(y - 1), Blocks.DIRT.defaultBlockState());
+        if (half) {
+            // a worn stone half step up to the next cell (a path block under a slab would turn to dirt anyway)
+            RoadKit.set(level, m.setY(y), Blocks.COARSE_DIRT.defaultBlockState());
+            RoadKit.clearAbove(level, x, y, z, Math.max(4, nat - y + 4));
+            RoadKit.set(level, m.setY(y + 1), ((hash(x, z) & 3) == 0 ? Blocks.MOSSY_COBBLESTONE_SLAB : Blocks.COBBLESTONE_SLAB).defaultBlockState());
+            lastPath++;
+            return;
+        }
         RoadKit.set(level, m.setY(y), Blocks.DIRT_PATH.defaultBlockState());
         RoadKit.clearAbove(level, x, y, z, Math.max(4, nat - y + 4));
         lastPath++;
@@ -706,38 +723,46 @@ public final class WildRoads {
         }
         s.setDirty();
         // what is really there: the paved cells of these stretches and the biggest step between two of them
-        int n = Math.min(cells.size(), segs * SEG), paved = 0, step = 0, steps = 0, prev = Integer.MIN_VALUE, first = -1;
+        // heights are counted in half blocks (a slab is a half step)
+        int n = Math.min(cells.size(), segs * SEG), paved = 0, step = 0, jumps = 0, halves = 0, prev = Integer.MIN_VALUE, first = -1;
         int[] ys = new int[n];
         for (int i = 0; i < n; i++) {
-            ys[i] = pavedY(level, cells.get(i)[0], cells.get(i)[1]);
+            ys[i] = pavedTop(level, cells.get(i)[0], cells.get(i)[1]);
             if (ys[i] == Integer.MIN_VALUE) {
                 prev = Integer.MIN_VALUE;
                 continue;
             }
             paved++;
-            if (first < 0 && i >= 2) first = i;
+            if (first < 0 && i >= 2 && ys[i] % 2 == 0) first = i;
             if (prev != Integer.MIN_VALUE) {
-                step = Math.max(step, Math.abs(ys[i] - prev));
-                if (ys[i] != prev) steps++;
+                int d = Math.abs(ys[i] - prev);
+                step = Math.max(step, d);
+                if (d >= 2) jumps++;
+                else if (d == 1) halves++;
             }
             prev = ys[i];
         }
         int at = first < 0 ? Math.min(n - 1, 2) : first;
         int[] c = cells.get(at), ahead = cells.get(Math.min(cells.size() - 1, at + 28));
-        int y = (first < 0 ? RoadKit.naturalTop(level, c[0], c[1]) : ys[at]) + 1;
+        int y = first < 0 ? RoadKit.naturalTop(level, c[0], c[1]) + 1 : ys[at] / 2;
         float yaw = (float) Math.toDegrees(Math.atan2(-(ahead[0] - c[0]), ahead[1] - c[1]));
         p.teleportTo(level, c[0] + 0.5, y, c[1] + 0.5, yaw, 12f);
         return Chat.info("ROAD " + best.from() + " to " + best.to() + ", " + best.length() + " blocks, start " + c[0] + " " + y + " " + c[1]
-                + ", paved " + paved + " of " + n + " cells, biggest step " + step + ", steps " + steps + " (" + what + ")");
+                + ", paved " + paved + " of " + n + " cells, biggest step " + (step / 2.0) + ", jumps " + jumps + ", half steps " + halves
+                + " (" + ROUTES.getOrDefault(best.id(), "route planned before this start") + "; " + what + ")");
     }
 
-    /** The height of the road surface in this column (path, bridge planks or ford gravel), or Integer.MIN_VALUE. */
-    private static int pavedY(ServerLevel level, int x, int z) {
+    /**
+     * Twice the height of the top of the road surface in this column (path, bridge planks, ford gravel, or a slab half
+     * step), or Integer.MIN_VALUE where there is no road.
+     */
+    private static int pavedTop(ServerLevel level, int x, int z) {
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         int top = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
         for (int y = top; y > top - 24; y--) {
             BlockState b = level.getBlockState(m.set(x, y, z));
-            if (b.is(Blocks.DIRT_PATH) || b.is(Blocks.SPRUCE_PLANKS) || b.is(Blocks.GRAVEL)) return y;
+            if (b.is(Blocks.COBBLESTONE_SLAB) || b.is(Blocks.MOSSY_COBBLESTONE_SLAB)) return 2 * y + 1;
+            if (b.is(Blocks.DIRT_PATH) || b.is(Blocks.SPRUCE_PLANKS) || b.is(Blocks.GRAVEL)) return 2 * y + 2;
         }
         return Integer.MIN_VALUE;
     }
