@@ -1140,13 +1140,19 @@ public final class GameplaySelfTest {
                 // healing; heals only cover real trouble
                 hero.removeAllEffects();
                 hero.setHealth(hero.getMaxHealth() * 0.8f);
-                float topped = hero.getHealth();
+                // Judged by what the companion says it is doing, not by the hero's health: other systems heal too
+                // (out-of-combat regen, gear), and in a batch with them the hero's health rose without the companion.
+                String healedAs = "";
                 for (int t = 0; t < 200 && c.isAlive(); t++) {
                     zombie.invulnerableTime = 0;
+                    hero.setHealth(hero.getMaxHealth() * 0.8f);
                     c.tickCount++;
                     c.tick();
+                    String st = c.status();
+                    // the first 2 seconds can still show the status of the heal from the fight above
+                    if (t > 45 && (st.startsWith("Healing") || st.startsWith("Saving") || st.startsWith("Mending"))) healedAs = st;
                 }
-                if (hero.getHealth() > topped + 0.01f) bad.add(id + " still heals someone at 80% health (" + topped + " -> " + hero.getHealth() + ")");
+                if (!healedAs.isEmpty()) bad.add(id + " still heals someone at 80% health (" + healedAs + ")");
             }
             if ("taunt".equals(def.ability()) && !taunted) bad.add(id + " did not taunt the zombie");
             if ("strength".equals(def.ability()) && !weakened) bad.add(id + " flasks did not weaken the zombie");
