@@ -557,7 +557,17 @@ public final class RavineFill {
             }
         }
         if (best == null) return Component.literal("No cave entrance near " + near.getX() + " " + near.getZ() + " (no cave close below).");
-        return Component.literal("CAVE_ENTRANCE " + best);
+        // every entrance built this session whose land is loaded is checked too, so a bad one anywhere shows up in
+        // the play test, not just the nearest (968 179 9 on a snowy peak failed runs depending on which was nearest)
+        StringBuilder broken = new StringBuilder();
+        int checked = 0;
+        for (CaveEntrances.Entrance e : CaveEntrances.placed()) {
+            if (!level.hasChunkAt(e.outside()) || !level.hasChunkAt(e.outside().relative(e.dir(), e.steps() + 4))) continue;
+            checked++;
+            String walk = walkable(level, e);
+            if (walk != null) broken.append(" CAVE_ENTRANCE_BROKEN [").append(e).append("]: ").append(walk).append(';');
+        }
+        return Component.literal("CAVE_ENTRANCE " + best + " / " + checked + " entrances checked" + broken);
     }
 
     /** Checks one loaded chunk right now (self test): snapshot, plan and fill on this thread. Returns holes filled. */

@@ -1535,6 +1535,8 @@ public final class PlaytestClient {
                 problem("no cave entrance found or built (chat: " + chatAll() + ")");
                 return;
             }
+            int brokenAt = chatAll().indexOf("CAVE_ENTRANCE_BROKEN");
+            if (brokenAt >= 0) problem("a built cave entrance can't be walked: " + chatAll().substring(brokenAt, Math.min(chatAll().length(), brokenAt + 300)));
             int depth = e[5] + e[8];
             note("entrance at " + e[0] + " " + e[1] + " " + e[2] + ", " + depth + " blocks down" + (e[8] > 0 ? " (switchback)" : ""));
             double ox = e[0] + 0.5, oz = e[2] + 0.5;
