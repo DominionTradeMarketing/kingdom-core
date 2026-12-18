@@ -197,6 +197,7 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.town.TownMobs.tick(event.getServer());
         ModuleBuilder.tick(event.getServer());
         Blueprints.tick(event.getServer());
+        KingdomEvents.tick(event.getServer());
         Production.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.kingdom.ClanNpcs.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.kingdom.Raids.tick(event.getServer());

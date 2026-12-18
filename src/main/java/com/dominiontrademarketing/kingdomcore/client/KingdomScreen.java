@@ -269,6 +269,12 @@ public class KingdomScreen extends Screen implements LayoutCheck {
                                 + "You can also right-click its anvil, brewing stand or enchanting table."))).build());
             }
             boolean core = ClientState.bool(m, "core");
+            if (core) {
+                bx -= 50;
+                addRenderableWidget(Button.builder(Component.literal("Repair"), b -> run("kingdom clan module " + uid + " repair", true))
+                        .bounds(bx, ry + 2, 48, 16).tooltip(Tooltip.create(Component.literal("Free. Puts back missing or broken walls, floors "
+                                + "and roofs and clears dirt or plants in the way. Your chests and furniture stay."))).build());
+            }
             if (!core && king) {
                 bx -= 56;
                 boolean confirming = confirmDemolish == uid;

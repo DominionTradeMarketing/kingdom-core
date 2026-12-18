@@ -184,6 +184,62 @@ public final class KingdomSelfTest {
                 }
             }
 
+            // Repair: a knocked-out wall comes back, dirt in the hall goes, a player's own block stays
+            Clan.PlacedModule keepM = clan.firstOf("keep");
+            if (keepM != null) {
+                BlockPos wallAt = null;
+                BlockPos airAt = null;
+                BlockPos airAt2 = null;
+                for (var e : ModuleBlocks.blocks(keepM).entrySet()) {
+                    if (e.getKey().getY() != keepM.origin.getY() + 2) continue;
+                    BlockState t = e.getValue();
+                    if (wallAt == null && !t.isAir() && !t.hasBlockEntity() && t.isCollisionShapeFullBlock(level, e.getKey())) wallAt = e.getKey();
+                    else if (t.isAir() && airAt == null) airAt = e.getKey();
+                    else if (t.isAir() && airAt2 == null) airAt2 = e.getKey();
+                }
+                if (wallAt == null || airAt2 == null) bad.add("repair: no wall or open space found in the Keep");
+                else {
+                    BlockState wallWas = level.getBlockState(wallAt);
+                    level.setBlock(wallAt, Blocks.AIR.defaultBlockState(), 2);
+                    level.setBlock(airAt, Blocks.DIRT.defaultBlockState(), 2);
+                    level.setBlock(airAt2, Blocks.DIAMOND_BLOCK.defaultBlockState(), 2);
+                    net.minecraft.network.chat.Component msg = Kingdoms.repair(king, keepM.uid);
+                    ModuleBuilder.finishAll();
+                    if (!level.getBlockState(wallAt).equals(wallWas)) bad.add("repair: wall not restored (" + msg.getString() + ")");
+                    if (!level.getBlockState(airAt).isAir()) bad.add("repair: dirt in the hall not cleared");
+                    if (!level.getBlockState(airAt2).is(Blocks.DIAMOND_BLOCK)) bad.add("repair: removed a player's block");
+                    level.setBlock(airAt2, Blocks.AIR.defaultBlockState(), 2);
+                    if (!Kingdoms.repairOps(level, keepM, Definitions.modules().get("keep"), Definitions.themes().get(keepM.theme)).isEmpty())
+                        bad.add("repair: still blocks to fix after repairing");
+                }
+                // anyone standing inside is sent out of the front door before builders start
+                net.minecraft.world.entity.monster.Zombie inside = net.minecraft.world.entity.EntityType.ZOMBIE.create(level);
+                if (inside != null) {
+                    inside.setPersistenceRequired();
+                    inside.moveTo(clan.heart.getX() + 1.5, clan.heart.getY() + 1, clan.heart.getZ() + 1.5);
+                    level.addFreshEntity(inside);
+                    BlockPos exit = Kingdoms.clearOut(level, keepM, Definitions.modules().get("keep"));
+                    var fp = Planner.footprint(keepM, Definitions.modules().get("keep"), clan.heartDim);
+                    if (fp.contains(clan.heartDim, inside.getBlockX(), inside.getBlockZ())) bad.add("evacuate: still inside at " + inside.blockPosition());
+                    if (fp.contains(clan.heartDim, exit.getX(), exit.getZ())) bad.add("evacuate: exit inside the Keep " + exit);
+                    // and kingdom land is monster free: no wild spawns on it, wanderers sent away
+                    if (!KingdomEvents.blocksSpawn(level, inside, net.minecraft.world.entity.MobSpawnType.NATURAL, clan.heart.getX(), clan.heart.getZ()))
+                        bad.add("monsters may spawn on kingdom land");
+                    if (KingdomEvents.blocksSpawn(level, inside, net.minecraft.world.entity.MobSpawnType.NATURAL, clan.heart.getX() + 3000, clan.heart.getZ()))
+                        bad.add("monster spawns blocked far from the kingdom");
+                    if (KingdomEvents.blocksSpawn(level, inside, net.minecraft.world.entity.MobSpawnType.SPAWNER, clan.heart.getX(), clan.heart.getZ()))
+                        bad.add("spawner mobs blocked on kingdom land");
+                    inside.discard();
+                }
+                net.minecraft.world.entity.monster.Zombie wanderer = net.minecraft.world.entity.EntityType.ZOMBIE.create(level);
+                if (wanderer != null) {
+                    wanderer.moveTo(baseX - 20.5, Y + 1, baseZ - 20.5);
+                    level.addFreshEntity(wanderer);
+                    KingdomEvents.clearLand(level);
+                    if (wanderer.isAlive()) bad.add("a wild monster on kingdom land wasn't sent away");
+                }
+            }
+
             // one building per theme in the cells around, turned every way
             String[] themes = Definitions.themes().keySet().toArray(new String[0]);
             int[][] cells = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}};
