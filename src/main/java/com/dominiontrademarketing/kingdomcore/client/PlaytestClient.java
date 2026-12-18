@@ -1713,6 +1713,11 @@ public final class PlaytestClient {
             cmd(x, "kingdom admin wild towers top");
             waitTicks(x, 80);
             shot(x, "tower-view-from-the-top");
+            waitFor(x, "the HUD's Explore line pointing at " + name, () -> {
+                var e = ClientState.explore();
+                return e != null && ClientState.str(e, "text").contains(name);
+            }, 20 * 10);
+            shot(x, "tower-hud-explore-line");
             useOn(x, bell);
             waitFor(x, "the survey", () -> chatAll().contains("Surveyed " + name) && chatAll().contains(name + ": "), 20 * 30);
             check(x, () -> chatAll().contains("Fast travel here is unlocked") ? null : "ringing the bell didn't finish a survey (chat: " + chatSince() + ")");

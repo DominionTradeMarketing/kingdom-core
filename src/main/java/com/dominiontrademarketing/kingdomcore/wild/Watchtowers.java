@@ -246,6 +246,63 @@ public final class Watchtowers {
         return Saved.get(server).built.get(t.id());
     }
 
+    /** How far the HUD's "Explore" line looks for a tower the player hasn't surveyed, and for a marked site. */
+    static final int POINTER_TOWER = 1500, POINTER_SITE = 700;
+
+    /**
+     * The HUD's "Explore" line (person 2026-12-18: "I feel directionless... exploring is bad"): the nearest place out
+     * in the wild worth walking to, like the next undiscovered map marker in BotW or Elden Ring. A site a tower survey
+     * marked and the player hasn't been to yet comes first when it is the nearer one, else the nearest tower they
+     * haven't rung the bell on. {@code {text, x, y, z}}, or null when nothing is near or outside the overworld.
+     */
+    @Nullable
+    public static com.google.gson.JsonObject explorePointer(ServerPlayer player, PlayerRecord r) {
+        if (!player.level().dimension().equals(Level.OVERWORLD)) return null;
+        BlockPos me = player.blockPosition();
+        String text = null;
+        int bx = 0, by = 0, bz = 0;
+        double best = Double.MAX_VALUE;
+        // marked but not visited sites (survey reveals); visited ones are in sitesMapped at the same x/z
+        java.util.Set<String> visited = new java.util.HashSet<>();
+        for (String s : r.sitesMapped) {
+            String[] f = s.split("\\|");
+            if (f.length == 4) visited.add(f[1] + "_" + f[3]);
+        }
+        for (String key : r.sitesRevealed) {
+            String[] f = key.split("\\|");
+            if (f.length != 4) continue;
+            try {
+                int x = Integer.parseInt(f[1]), y = Integer.parseInt(f[2]), z = Integer.parseInt(f[3]);
+                if (visited.contains(x + "_" + z)) continue;
+                double d = Math.hypot(x - me.getX(), z - me.getZ());
+                if (d > POINTER_SITE || d >= best) continue;
+                best = d;
+                text = "Explore: " + WildSites.siteName(f[0]) + " (marked from a tower)";
+                bx = x; by = y; bz = z;
+            } catch (NumberFormatException ignored) {
+                // a bad entry: skip it
+            }
+        }
+        Saved saved = Saved.get(player.server);
+        for (Tower t : towers(player.server)) {
+            if (r.travelSpots.contains(t.travelId())) continue;
+            if (saved.built.containsKey(t.id()) && saved.built.get(t.id()) == null) continue; // skipped spot
+            double d = Math.hypot(t.x() - me.getX(), t.z() - me.getZ());
+            if (d > POINTER_TOWER || d >= best) continue;
+            best = d;
+            BlockPos door = saved.built.get(t.id());
+            text = "Explore: climb " + t.name() + " and ring its bell";
+            bx = t.x(); by = door != null ? door.getY() : me.getY(); bz = t.z();
+        }
+        if (text == null) return null;
+        com.google.gson.JsonObject o = new com.google.gson.JsonObject();
+        o.addProperty("text", text);
+        o.addProperty("x", bx + 0.5);
+        o.addProperty("y", by);
+        o.addProperty("z", bz + 0.5);
+        return o;
+    }
+
     @Nullable
     static Tower nearestBuilt(MinecraftServer server, BlockPos pos, int within) {
         Saved s = Saved.get(server);
@@ -674,8 +731,17 @@ public final class Watchtowers {
         var savedRevealed = new java.util.LinkedHashSet<>(rec.sitesRevealed);
         try {
             if (nearestBuilt(level.getServer(), new BlockPos(t.x(), door.getY() + HEIGHT + 1, t.z()), 3) != t) return "the bell doesn't find its tower";
+            boolean inReach = Math.hypot(t.x() - hero.getX(), t.z() - hero.getZ()) <= POINTER_TOWER;
+            var before = explorePointer(hero, rec);
+            if (inReach && rec.sitesRevealed.isEmpty() && (before == null || !before.get("text").getAsString().contains(t.name()))) {
+                return "the HUD's Explore line doesn't point at the unsurveyed " + t.name() + " (" + before + ")";
+            }
             survey(hero, t);
             List<String> found = revealNow(hero, t);
+            var after = explorePointer(hero, rec);
+            if (after != null && after.get("text").getAsString().contains("climb " + t.name())) {
+                return "the HUD's Explore line still points at " + t.name() + " after its survey";
+            }
             if (!rec.travelSpots.contains(t.travelId())) return "survey didn't unlock fast travel";
             if (FastTravel.points(hero).stream().noneMatch(pt -> pt.id().equals(t.travelId()) && pt.unlocked())) return "the tower isn't a fast-travel point";
             var marks = com.dominiontrademarketing.kingdomcore.travel.Landmarks.forPlayer(hero, null);
