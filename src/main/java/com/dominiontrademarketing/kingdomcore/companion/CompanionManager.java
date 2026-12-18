@@ -39,7 +39,7 @@ public final class CompanionManager {
         }
         if (record.activeCompanion.isEmpty()) record.activeCompanion = companionId;
         data.setDirty();
-        return Component.literal("The " + name + " joins you! ").withStyle(ChatFormatting.AQUA)
+        return Component.literal("The " + name + " joins you! Press G to call or send it home. ").withStyle(ChatFormatting.AQUA)
                 .append(Chat.button("Call " + name, "/kingdom companion summon " + companionId, "Call your companion", ChatFormatting.GREEN));
     }
 

@@ -138,7 +138,7 @@ public final class ClientSync {
         d.after("");
         d.after("Go to someone: /quest /bounty /classmaster /blacksmith /market /alchemist /king /registrar /scout /stable");
         d.after("");
-        d.after("Home: /hub /home");
+        d.after("Home: /sethome saves a spot, /home takes you back, /hub goes to town");
         if (onPath) {
             d.after("");
             d.after("§8Played before? /kingdom starter skip hides the steps.");
