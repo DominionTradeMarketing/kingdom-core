@@ -132,8 +132,53 @@ public final class CompanionManager {
         removeEntity(player.server, player.getUUID());
     }
 
+    /**
+     * Boot check: one companion per player. Calling twice leaves one; a stray copy (like the two Clerics in the
+     * 2026-12-18 play test) removes itself on its next tick, and the real one stays. Returns problems, empty if none.
+     */
+    public static List<String> selfTestOnlyOne(ServerPlayer player, String companionId) {
+        List<String> bad = new ArrayList<>();
+        PlayerRecord r = KingdomData.get(player.server).player(player.getUUID());
+        r.companionReadyAt = 0;
+        summon(player, companionId);
+        summon(player, companionId);
+        if (allOf(player).size() != 1) bad.add("calling twice left " + allOf(player).size() + " companions");
+        CompanionDefinition def = Definitions.companions().get(companionId);
+        CompanionEntity stray = ModEntities.COMPANION.get().create(player.serverLevel());
+        if (def != null && stray != null) {
+            stray.moveTo(player.getX() - 1, player.getY(), player.getZ() - 1, 0, 0);
+            stray.setup(def, player);
+            player.serverLevel().addFreshEntity(stray);
+            stray.tick();
+            if (!stray.isRemoved()) bad.add("a stray copy stayed");
+            List<CompanionEntity> left = allOf(player);
+            if (left.size() != 1) bad.add("after the stray copy: " + left.size() + " companions");
+            CompanionEntity real = out(player);
+            if (real == null) bad.add("the real companion went missing");
+            else real.tick();
+            if (out(player) == null) bad.add("the real companion removed itself");
+        }
+        dismiss(player);
+        if (!allOf(player).isEmpty()) bad.add("still out after dismiss");
+        return bad;
+    }
+
+    /** Whether this is the owner's one current companion. Any other copy removes itself on its next tick. */
+    static boolean isCurrent(CompanionEntity c) {
+        UUID owner = c.ownerId();
+        return owner != null && c.getUUID().equals(OUT.get(owner));
+    }
+
+    /** Every companion entity of this owner in the player's world (should be at most one). */
+    public static List<CompanionEntity> allOf(ServerPlayer player) {
+        return new ArrayList<>(player.serverLevel().getEntities(ModEntities.COMPANION.get(),
+                e -> player.getUUID().equals(e.ownerId()) && !e.isRemoved()));
+    }
+
     private static CompanionEntity spawnNear(ServerPlayer player, CompanionDefinition def) {
         ServerLevel level = player.serverLevel();
+        // one companion per player: clear out any copy left behind before making the new one
+        for (CompanionEntity old : allOf(player)) old.discard();
         CompanionEntity companion = ModEntities.COMPANION.get().create(level);
         if (companion == null) return null;
         companion.moveTo(player.getX() + 1, player.getY(), player.getZ() + 1, player.getYRot(), 0);

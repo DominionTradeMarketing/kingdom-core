@@ -1092,6 +1092,7 @@ public final class GameplaySelfTest {
             if ("strength".equals(def.ability()) && !weakened) bad.add(id + " flasks did not weaken the zombie");
             if ("strength".equals(def.ability()) && !strength) bad.add(id + " gave no Strength");
             if (CompanionManager.hud(hero) == null) bad.add(id + " has no party frame row");
+            if (CompanionManager.allOf(hero).size() != 1) bad.add(id + ": " + CompanionManager.allOf(hero).size() + " companions out");
             notes.append(id).append(": ").append(Math.round(dealt)).append(" dmg")
                     .append(healer ? ", healed " + Math.round(healed) : "").append(" [").append(seen).append("] ");
             zombie.discard();
@@ -1099,6 +1100,11 @@ public final class GameplaySelfTest {
             CompanionManager.dismiss(hero);
             hero.removeAllEffects();
             hero.setHealth(hero.getMaxHealth());
+        }
+        String first = Definitions.companions().keySet().stream().findFirst().orElse("");
+        if (!first.isEmpty()) {
+            home(hero, center);
+            for (String b : CompanionManager.selfTestOnlyOne(hero, first)) bad.add("one per player: " + b);
         }
         return verdict(bad, notes.toString().trim());
     }

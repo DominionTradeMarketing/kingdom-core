@@ -210,8 +210,9 @@ public class CompanionEntity extends PathfinderMob implements com.dominiontradem
         super.tick();
         if (level().isClientSide) return;
         ServerPlayer owner = owner();
-        if (owner == null || owner.level() != level() || owner.isSpectator()) {
-            // CompanionManager re-creates it next to the owner if it should still be out.
+        if (owner == null || owner.level() != level() || owner.isSpectator() || !CompanionManager.isCurrent(this)) {
+            // CompanionManager re-creates it next to the owner if it should still be out. A copy that isn't the
+            // owner's current companion (play test 2026-12-18: two Clerics side by side) removes itself.
             discard();
             return;
         }
