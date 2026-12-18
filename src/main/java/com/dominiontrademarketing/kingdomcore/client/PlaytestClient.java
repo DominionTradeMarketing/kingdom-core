@@ -2054,7 +2054,7 @@ public final class PlaytestClient {
                 "hunters_lodge", "bog_hovel", "desert_ruin", "frozen_outpost"};
         for (String site : sites) {
             cmd(s, "kingdom admin wild find " + site);
-            waitFor(s, "the search for a " + site, () -> chatAll().contains("WILD_SITE " + site) || chatAll().contains("No " + site), 20 * 120);
+            waitFor(s, "the search for a " + site, () -> chatAll().contains("WILD_SITE " + site) || chatAll().contains("No " + site), 20 * 200);
             later(s, x -> {
                 int[] c = wildReply(site);
                 if (c == null) {

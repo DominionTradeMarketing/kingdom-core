@@ -65,7 +65,15 @@ public final class WildRoads {
     /** No routing closer than this to the town's middle: that land and its roads belong to the town. */
     static final int TOWN_KEEP_OUT = 285;
     static final int PLAYER_GAP = 40;
-    static final int MAX_EXPANSIONS = 20000;
+    /**
+     * Routes are searched on a coarse grid with a greedy lean: every generator height costs milliseconds, and the
+     * first version (8-block grid, 20000 steps a road) was still planning after 20 minutes on the test server.
+     */
+    static final int ROUTE = 32;
+    static final double HEURISTIC = 1.8;
+    static final int MAX_EXPANSIONS = 2500;
+    /** For the admin build's progress line. */
+    private static volatile String planProgress = "";
     static final long BUDGET_NANOS = 4_000_000L;
 
     /** A place the network joins. kind: "end" (a town road's end), "tower", "gate". */
@@ -140,6 +148,7 @@ public final class WildRoads {
             });
         }, "kingdom-core-wild-roads");
         t.setDaemon(true);
+        t.setPriority(Thread.MIN_PRIORITY);
         t.start();
     }
 
@@ -170,6 +179,7 @@ public final class WildRoads {
             off.remove(bestB);
             on.add(bestB);
             if (bd < 40) continue; // already there (a tower beside a gate)
+            planProgress = out.size() + " roads so far, " + off.size() + " places to go, " + heights.cache.size() + " heights read";
             List<int[]> line = route(heights, bestA.x(), bestA.z(), bestB.x(), bestB.z(), town);
             // stop short of the place itself: a tower's walls, a gate's arena
             int keep = bestB.kind().equals("gate") ? 19 : 9;
@@ -214,13 +224,13 @@ public final class WildRoads {
     }
 
     /**
-     * A* over the STEP grid from a to b: flat land is cheap, slopes cost more the steeper they are, water costs a lot
+     * A* over the ROUTE grid from a to b: flat land is cheap, slopes cost more the steeper they are, water costs a lot
      * (so crossings are short and at the narrow spot), the town's own land is closed. A straight line if no way is
      * found within the search limit. Corners are rounded once.
      */
     static List<int[]> route(Heights h, int ax, int az, int bx, int bz, @Nullable BlockPos town) {
-        int gx0 = Math.floorDiv(ax, STEP), gz0 = Math.floorDiv(az, STEP), gx1 = Math.floorDiv(bx, STEP), gz1 = Math.floorDiv(bz, STEP);
-        int margin = 400 / STEP;
+        int gx0 = Math.floorDiv(ax, ROUTE), gz0 = Math.floorDiv(az, ROUTE), gx1 = Math.floorDiv(bx, ROUTE), gz1 = Math.floorDiv(bz, ROUTE);
+        int margin = 400 / ROUTE;
         int minX = Math.min(gx0, gx1) - margin, maxX = Math.max(gx0, gx1) + margin, minZ = Math.min(gz0, gz1) - margin, maxZ = Math.max(gz0, gz1) + margin;
         record Open(int x, int z, double f) {}
         PriorityQueue<Open> open = new PriorityQueue<>((p, q) -> Double.compare(p.f(), q.f()));
@@ -239,17 +249,17 @@ public final class WildRoads {
                 break;
             }
             double cg = g.get(ck);
-            if (c.f() > cg + Math.hypot(gx1 - c.x(), gz1 - c.z()) * STEP * 1.2 + 1e-6) continue; // an older, worse entry
-            int cy = h.walk(c.x() * STEP, c.z() * STEP);
+            if (c.f() > cg + Math.hypot(gx1 - c.x(), gz1 - c.z()) * ROUTE * HEURISTIC + 1e-6) continue; // an older, worse entry
+            int cy = h.walk(c.x() * ROUTE, c.z() * ROUTE);
             for (int dx = -1; dx <= 1; dx++) {
                 for (int dz = -1; dz <= 1; dz++) {
                     if (dx == 0 && dz == 0) continue;
                     int nx = c.x() + dx, nz = c.z() + dz;
                     if (nx < minX || nx > maxX || nz < minZ || nz > maxZ) continue;
-                    int wx = nx * STEP, wz = nz * STEP;
+                    int wx = nx * ROUTE, wz = nz * ROUTE;
                     long nk = BlockPos.asLong(nx, 0, nz);
                     if (town != null && nk != goal && Math.hypot(wx - town.getX(), wz - town.getZ()) < TOWN_KEEP_OUT) continue;
-                    double len = STEP * (dx != 0 && dz != 0 ? 1.414 : 1.0);
+                    double len = ROUTE * (dx != 0 && dz != 0 ? 1.414 : 1.0);
                     int dh = Math.abs(h.walk(wx, wz) - cy);
                     double cost = len * (1 + (dh <= 2 ? 0 : (dh - 2) * 0.6)) + (dh > 8 ? 80 : 0);
                     if (h.wet(wx, wz)) cost += len * 2.5;
@@ -258,7 +268,7 @@ public final class WildRoads {
                     if (old != null && old <= ng) continue;
                     g.put(nk, ng);
                     from.put(nk, ck);
-                    open.add(new Open(nx, nz, ng + Math.hypot(gx1 - nx, gz1 - nz) * STEP * 1.2));
+                    open.add(new Open(nx, nz, ng + Math.hypot(gx1 - nx, gz1 - nz) * ROUTE * HEURISTIC));
                 }
             }
         }
@@ -267,20 +277,33 @@ public final class WildRoads {
             long k = goal;
             while (true) {
                 BlockPos p = BlockPos.of(k);
-                pts.add(0, new int[] {p.getX() * STEP + STEP / 2, p.getZ() * STEP + STEP / 2});
+                pts.add(0, new int[] {p.getX() * ROUTE + ROUTE / 2, p.getZ() * ROUTE + ROUTE / 2});
                 if (k == start) break;
                 k = from.get(k);
             }
         } else {
             double len = Math.hypot(bx - ax, bz - az);
-            int n = Math.max(2, (int) (len / STEP));
+            int n = Math.max(2, (int) (len / ROUTE));
             for (int i = 0; i <= n; i++) pts.add(new int[] {ax + (bx - ax) * i / n, az + (bz - az) * i / n});
         }
         pts.set(0, new int[] {ax, az});
         pts.set(pts.size() - 1, new int[] {bx, bz});
-        // round the grid's corners: each inner point moves to the middle of its neighbours and itself
+        // round the coarse grid's corners, then put a point every STEP blocks and round once more
+        List<int[]> coarse = rounded(pts, 2);
+        List<int[]> fine = new ArrayList<>();
+        for (int i = 0; i + 1 < coarse.size(); i++) {
+            int[] p = coarse.get(i), q = coarse.get(i + 1);
+            int n = Math.max(1, (int) Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / STEP));
+            for (int j = 0; j < n; j++) fine.add(new int[] {p[0] + (q[0] - p[0]) * j / n, p[1] + (q[1] - p[1]) * j / n});
+        }
+        fine.add(coarse.get(coarse.size() - 1));
+        return rounded(fine, 2);
+    }
+
+    /** Each inner point moves to the middle of its neighbours and itself, {@code passes} times. */
+    private static List<int[]> rounded(List<int[]> pts, int passes) {
         List<int[]> smooth = new ArrayList<>(pts);
-        for (int pass = 0; pass < 2; pass++) {
+        for (int pass = 0; pass < passes; pass++) {
             List<int[]> next = new ArrayList<>(smooth);
             for (int i = 1; i + 1 < smooth.size(); i++) {
                 next.set(i, new int[] {(smooth.get(i - 1)[0] + 2 * smooth.get(i)[0] + smooth.get(i + 1)[0]) / 4,
@@ -602,7 +625,7 @@ public final class WildRoads {
             }
             if (!s.planned) {
                 if (planning) {
-                    if (say) p.sendSystemMessage(Chat.info("Still planning the roads..."));
+                    if (say) p.sendSystemMessage(Chat.info("Still planning the roads (" + planProgress + ")..."));
                 } else if (!Watchtowers.planned(server)) {
                     Watchtowers.towers(server);
                     if (say) p.sendSystemMessage(Chat.info("Waiting for the watchtower plan (roads lead to the towers)..."));
