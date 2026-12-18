@@ -126,15 +126,29 @@ public final class Accessories {
         return charm(p, charmId) ? settings().charm(key, none) : none;
     }
 
-    /** The class ring worn that works for this player's class, or null. */
+    /**
+     * The class ring worn that works for this player's class, or null: the ring of their own class, or (for a spin-off
+     * class with no ring of its own yet) a parent-class ring whose skills the spin-off kept with the same ids.
+     */
     @Nullable
     public static AccessorySettings.ClassRing classRing(ServerPlayer p) {
         var cls = Skills.classOf(p);
         if (cls == null) return null;
-        AccessorySettings.ClassRing r = settings().classRings().get(cls.id());
-        if (r == null) return null;
-        for (ItemStack s : worn(p)) if (id(s).equals(r.item())) return r;
+        AccessorySettings.ClassRing own = settings().classRings().get(cls.id());
+        for (ItemStack s : worn(p)) {
+            AccessorySettings.ClassRing r = settings().classRingByItem(id(s));
+            if (r == null) continue;
+            if (r == own) return r;
+            if (own == null && fits(cls, r)) return r;
+        }
         return null;
+    }
+
+    /** True if this class has every skill the ring uses (spin-offs keep their parent's skill ids). */
+    static boolean fits(com.dominiontrademarketing.kingdomcore.rules.ClassDefinition cls, AccessorySettings.ClassRing r) {
+        if (cls.skill(r.trigger()) == null) return false;
+        for (String b : r.boosted()) if (cls.skill(b) == null) return false;
+        return r.cutSkill().isEmpty() || "*".equals(r.cutSkill()) || cls.skill(r.cutSkill()) != null;
     }
 
     public static int quality(ItemStack s) {
@@ -276,7 +290,7 @@ public final class Accessories {
     /** Called by Skills.use right after a skill fired and its cooldown started. */
     public static void afterUse(ServerPlayer p, String classId, String skillId) {
         AccessorySettings.ClassRing r = classRing(p);
-        if (r == null || !r.classId().equals(classId) || !r.trigger().equals(skillId)) return;
+        if (r == null || !r.trigger().equals(skillId)) return;
         Cooldowns cd = Skills.cooldowns(p.getUUID());
         if (r.cutSeconds() != 0 && cd != null) {
             if ("*".equals(r.cutSkill())) {
