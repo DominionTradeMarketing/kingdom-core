@@ -69,7 +69,7 @@ public final class CaveEntrances {
             if (!level.getLevel().dimension().equals(Level.OVERWORLD)) return false;
             ChunkPos cp = new ChunkPos(ctx.origin());
             // decoration may write one chunk out from the chunk being decorated
-            Entrance e = place(level, cp, ctx.random(), Heightmap.Types.OCEAN_FLOOR_WG,
+            Entrance e = CaveEntrances.place(level, cp, ctx.random(), Heightmap.Types.OCEAN_FLOOR_WG,
                     p -> Math.abs((p.getX() >> 4) - cp.x) <= 1 && Math.abs((p.getZ() >> 4) - cp.z) <= 1);
             if (e != null) PLACED.add(e);
             return e != null;
