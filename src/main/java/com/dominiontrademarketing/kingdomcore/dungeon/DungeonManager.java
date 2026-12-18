@@ -597,7 +597,13 @@ public final class DungeonManager {
             com.dominiontrademarketing.kingdomcore.economy.Coins.give(p, def.coinReward(), def.name() + " defeated");
             com.dominiontrademarketing.kingdomcore.level.Levels.onBossClear(p, def.name(), first);
             grantAdvancement(p, def.advancement());
-            if (first) p.sendSystemMessage(Component.literal("New clear: " + def.name() + "! Something new may be waiting at the tavern.").withStyle(ChatFormatting.GOLD));
+            if (first) {
+                // Say exactly what opened up, like the "new feature unlocked" notes of FFXIV and Diablo (benchmark 2026-12-18)
+                p.sendSystemMessage(Component.literal("New clear: " + def.name() + "! Unlocked:").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+                for (String line : com.dominiontrademarketing.kingdomcore.quest.BossPath.unlockLines(def.id()))
+                    p.sendSystemMessage(Component.literal(" \u2022 " + line).withStyle(ChatFormatting.YELLOW));
+                p.sendSystemMessage(Chat.button("[Open Journey]", "/kingdom bosses", "Your next boss and how to get ready", ChatFormatting.AQUA));
+            }
             com.dominiontrademarketing.kingdomcore.kingdom.KingdomGuide.onBossClear(p, def.id(), first);
         }
         return first;

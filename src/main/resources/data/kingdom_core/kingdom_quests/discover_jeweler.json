@@ -1,0 +1,16 @@
+{
+  "name": "Discover: Ores and Gems",
+  "giver": "jeweler",
+  "description": "Ores and gems sell for the most coins. The Jeweler buys them, cuts gems and has a guide to every ore.",
+  "objectives": [
+    {
+      "type": "visit",
+      "target": "jeweler",
+      "text": "Talk to the Jeweler",
+      "hint": "Follow the arrow to the Jeweler in town."
+    }
+  ],
+  "rewards": {
+    "coins": 25
+  }
+}

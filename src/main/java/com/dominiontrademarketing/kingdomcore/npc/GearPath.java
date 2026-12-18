@@ -349,9 +349,19 @@ public final class GearPath {
         for (var e : recipe.inputs().entrySet()) {
             Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(e.getKey()));
             if (item == Items.AIR) continue;
-            out.add(new Need(item, e.getValue(), count(player, item), where(item)));
+            out.add(new Need(item, e.getValue(), count(player, item) + clanStock(player, item), where(item)));
         }
         return out;
+    }
+
+    /**
+     * How many of {@code item} the player's clan stock holds. The Blacksmith draws alloy parts from it too, so what
+     * Guards bring home from expeditions feeds every member's gear, kingdom Forge or not (fix #15).
+     */
+    public static int clanStock(ServerPlayer player, Item item) {
+        var clan = com.dominiontrademarketing.kingdomcore.data.KingdomData.get(player.server).clanOf(player.getUUID());
+        if (clan == null || item == Items.AIR) return 0;
+        return clan.stock.getOrDefault(BuiltInRegistries.ITEM.getKey(item).toString(), 0);
     }
 
     /**
@@ -378,7 +388,21 @@ public final class GearPath {
         if (!needs.stream().allMatch(Need::met)) return Chat.error("Still missing: " + strip(needText(needs)));
         if (Coins.balance(player.server, player.getUUID()) < fee) return Chat.error("The Blacksmith charges " + fee + " coins for " + name(alloy) + ".");
         if (!Coins.spend(player, fee)) return Chat.error("The Blacksmith charges " + fee + " coins for " + name(alloy) + ".");
-        for (Need n : needs) take(player, n.item(), n.need());
+        int fromStock = 0;
+        for (Need n : needs) {
+            int bag = Math.min(n.need(), count(player, n.item()));
+            if (bag > 0) take(player, n.item(), bag);
+            int rest = n.need() - bag;
+            if (rest > 0) {
+                var clan = com.dominiontrademarketing.kingdomcore.data.KingdomData.get(player.server).clanOf(player.getUUID());
+                String id = BuiltInRegistries.ITEM.getKey(n.item()).toString();
+                clan.stock.put(id, clan.stock.getOrDefault(id, 0) - rest);
+                if (clan.stock.get(id) <= 0) clan.stock.remove(id);
+                fromStock += rest;
+                com.dominiontrademarketing.kingdomcore.data.KingdomData.get(player.server).setDirty();
+            }
+        }
+        if (fromStock > 0) player.sendSystemMessage(Component.literal(fromStock + " of the parts came from your clan stock.").withStyle(ChatFormatting.GRAY));
         ItemStack made = new ItemStack(alloy);
         if (!player.getInventory().add(made)) player.drop(made, false);
         player.level().playSound(null, player.blockPosition(), SoundEvents.ANVIL_USE, SoundSource.NEUTRAL, 0.6f, 0.8f);

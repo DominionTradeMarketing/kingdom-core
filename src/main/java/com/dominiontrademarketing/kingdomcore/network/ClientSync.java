@@ -138,7 +138,7 @@ public final class ClientSync {
         d.after("");
         d.after("Go to someone: /quest /bounty /classmaster /blacksmith /market /alchemist /king /registrar /scout /stable");
         d.after("");
-        d.after("Home: /hub /home");
+        d.after("Home: /sethome saves a spot, /home takes you back, /hub goes to town");
         if (onPath) {
             d.after("");
             d.after("§8Played before? /kingdom starter skip hides the steps.");
@@ -458,6 +458,9 @@ public final class ClientSync {
         for (QuestDefinition q : Definitions.quests().values()) if (!ordered.contains(q)) ordered.add(q);
         for (QuestDefinition quest : ordered) {
             QuestDefinition.Status status = QuestManager.status(player, r, quest);
+            // Discover quests show only once a tip started them
+            if (com.dominiontrademarketing.kingdomcore.quest.QuestGuide.discover(quest)
+                    && (status == QuestDefinition.Status.AVAILABLE || status == QuestDefinition.Status.LOCKED)) continue;
             int[] counts = r.activeQuests.get(quest.id());
             JsonObject q = new JsonObject();
             q.addProperty("id", quest.id());
@@ -545,17 +548,34 @@ public final class ClientSync {
         return role != null ? role.title() : "quest giver";
     }
 
-    /** The one thing the player should do next, and where, for the HUD. */
+    /**
+     * The one thing the player should do next, and where, for the HUD. While the story (or any quest or boss goal)
+     * holds the HUD after the Naga, the next kingdom step rides along as the grey second line, so the kingdom guide
+     * is never hidden (fix #8). Fights, graves, events and the Getting started path keep the HUD to themselves.
+     */
     private static JsonObject goal(ServerPlayer player, PlayerRecord r, KingdomData data) {
-        if (DungeonManager.isInRun(player.getUUID())) return goalJson("Defeat the boss!", null, player);
+        JsonObject g = mainGoal(player, r, data);
+        if (g == null || g.has("path") || g.has("also") || g.has("quiet")) return g;
+        String also = com.dominiontrademarketing.kingdomcore.kingdom.KingdomGuide.alsoLine(player);
+        if (also != null) g.addProperty("also", also);
+        return g;
+    }
+
+    private static JsonObject quiet(JsonObject g) {
+        g.addProperty("quiet", true);
+        return g;
+    }
+
+    private static JsonObject mainGoal(ServerPlayer player, PlayerRecord r, KingdomData data) {
+        if (DungeonManager.isInRun(player.getUUID())) return quiet(goalJson("Defeat the boss!", null, player));
         // Just died: point the way back to the grave for a while (the Grave Compass keeps pointing after that).
         var grave = com.dominiontrademarketing.kingdomcore.qol.Graves.nearest(player);
         if (grave != null && System.currentTimeMillis() - grave.createdAt < 30 * 60_000L) {
-            return goalJson("Get your things back from your grave", grave.pos, player);
+            return quiet(goalJson("Get your things back from your grave", grave.pos, player));
         }
         // A world event nearby, for players who turned them on
         var event = com.dominiontrademarketing.kingdomcore.qol.WorldEvents.goal(player);
-        if (event != null) return goalJson(event.text(), event.pos(), player);
+        if (event != null) return quiet(goalJson(event.text(), event.pos(), player));
         Waypoints.Waypoint waypoint = Waypoints.get(player);
         if (waypoint != null) return goalJson(waypoint.label(), waypoint.pos(), player);
         // New players: the "Getting started" path, one step at a time with a reward each (quest/StarterPath).
@@ -609,6 +629,7 @@ public final class ClientSync {
         if (kingdom != null) return kingdom;
         for (QuestDefinition quest : Definitions.quests().values()) {
             if (quest.repeatable() || QuestManager.status(player, r, quest) != QuestDefinition.Status.AVAILABLE) continue;
+            if (com.dominiontrademarketing.kingdomcore.quest.QuestGuide.discover(quest)) continue;
             // The Tavern Keeper is the main quest giver; the Bounty Master's jobs are optional farming (person 2026-12-18).
             if (quest.giver().equals(NpcManager.Role.QUEST_BOARD.id())) continue;
             NpcManager.Role role = NpcManager.Role.byId(quest.giver());
@@ -672,6 +693,13 @@ public final class ClientSync {
                         hint = "Hunt: " + type.map(t -> t.getDescription().getString()).orElse(ob.text());
                     }
                     return huntStep(player, ob, hint);
+                }
+                case VISIT -> {
+                    NpcManager.Role role = NpcManager.Role.byId(ob.target());
+                    String who = role != null ? role.title() : ob.target();
+                    JsonObject g = goalJson(hint.isEmpty() ? "Talk to the " + who : hint, role != null ? npc(data, role) : null, player);
+                    g.addProperty("where", "In town: the " + who);
+                    return g;
                 }
                 case DELIVER -> {
                     if (hint.isEmpty()) {

@@ -191,8 +191,13 @@ public class BountyBoardScreen extends Screen implements LayoutCheck {
         return textTop() + textHeight(c) + FOOTER;
     }
 
-    private static String rewardText(JsonObject c) {
-        return ClientState.integer(c, "coins") + " coins" + (c.has("companion") ? " + " + ClientState.str(c, "companion") : "");
+    private String rewardText(JsonObject c) {
+        String base = ClientState.integer(c, "coins") + " coins" + (c.has("companion") ? " + " + ClientState.str(c, "companion") : "");
+        int level = ClientState.integer(c, "level");
+        if (level <= 1) return base;
+        // the level it's meant for, when it fits beside the reward
+        String withLevel = base + " \u00b7 Lv " + level + "+";
+        return font.width(withLevel) <= textWidth() - 12 ? withLevel : base;
     }
 
     private String actionLabel(JsonObject c) {

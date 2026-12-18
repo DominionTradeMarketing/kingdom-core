@@ -194,6 +194,7 @@ public final class KingdomCommand {
                                 .executes(c -> reply(c, p -> Chronicles.complete(p, StringArgumentType.getString(c, "theme"))))))
                 .then(Commands.literal("expedition").then(Commands.argument("boss", StringArgumentType.word()).suggests(DUNGEONS)
                         .executes(c -> reply(c, p -> ClanNpcs.expedition(p, StringArgumentType.getString(c, "boss"))))))
+                .then(Commands.literal("drill").executes(c -> reply(c, ClanNpcs::drill)))
                 .then(Commands.literal("train")
                         .executes(c -> reply(c, p -> { ClanNpcs.openTraining(p); return Component.empty(); }))
                         .then(Commands.argument("companion", StringArgumentType.word()).suggests(COMPANIONS)

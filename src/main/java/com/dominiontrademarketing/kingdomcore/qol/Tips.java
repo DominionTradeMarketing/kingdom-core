@@ -83,7 +83,22 @@ public final class Tips {
                     "Open Party", "kingdom party", "Invite friends to your party", false),
             new Tip("travel", p -> record(p).travelSpots.size() >= 2,
                     "You've found travel points. Fast travel between them from World > Travel in the ` menu.",
-                    "Open Travel", "kingdom travel", "Fast travel to places you've found", false));
+                    "Open Travel", "kingdom travel", "Fast travel to places you've found", false),
+            // fresh-player audit 2026-12-18: /sethome, world events and the Barracks drill were only findable by command
+            new Tip("home", p -> outOfTown(p) && com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns.tierAt(p.server, p.blockPosition()) >= 2,
+                    "Far from town? Set a home anywhere with /sethome and come back with /home. /hub takes you to town.",
+                    "Set home here", "sethome", "Save this spot as your home", false),
+            new Tip("events", p -> !record(p).worldEvents && record(p).level >= 8 && outOfTown(p),
+                    "Want more action? World events send waves of enemies and a named elite at you in the wilds, for big loot. They're off until you turn them on.",
+                    "Turn world events on", "kingdom events on", "You can turn them off again in the quest log (J)", false),
+            new Tip("drill", p -> hasYard(p) && record(p).drillDay != com.dominiontrademarketing.kingdomcore.data.Definitions.contracts().day(System.currentTimeMillis()),
+                    "Your kingdom has a Barracks: drill there once a day for free XP. The Guard sends expeditions for gear alloy parts.",
+                    "Open the Barracks", "kingdom clan train", "Walk to your Barracks to drill", false));
+
+    static boolean hasYard(ServerPlayer p) {
+        var clan = KingdomData.get(p.server).clanOf(p.getUUID());
+        return clan != null && (clan.has("barracks") || clan.has("training_grounds"));
+    }
 
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer p) || p.tickCount % 40 != 17 || p.isSpectator()) return;
@@ -109,6 +124,26 @@ public final class Tips {
         return null;
     }
 
+    /**
+     * Tips that lead to a town NPC also start a short "Discover" quest (benchmark 2026-12-18, like FFXIV's feature
+     * quests): it sits in the quest log (J), the HUD arrow points at the NPC, and talking to them pays a small reward.
+     */
+    public static final java.util.Map<String, String> DISCOVER = java.util.Map.of(
+            "bank", "discover_banker", "mount", "discover_stable", "ores", "discover_jeweler",
+            "bag", "discover_market", "skills", "discover_skills", "gear", "discover_gear");
+
+    /** Starts the tip's Discover quest if it has one the player hasn't done. Returns true if it started. */
+    static boolean startDiscover(ServerPlayer p, Tip t) {
+        String id = DISCOVER.get(t.id());
+        var quest = id == null ? null : com.dominiontrademarketing.kingdomcore.data.Definitions.quests().get(id);
+        if (quest == null) return false;
+        PlayerRecord r = record(p);
+        if (r.activeQuests.containsKey(id) || r.completedQuests.contains(id)) return false;
+        r.activeQuests.put(id, new int[quest.objectives().size()]);
+        KingdomData.get(p.server).setDirty();
+        return true;
+    }
+
     /** Shows a tip once: a gold line with a button, a soft chime, and remembers it. */
     public static void show(ServerPlayer p, Tip t) {
         CompoundTag data = data(p);
@@ -117,10 +152,12 @@ public final class Tips {
         data.putString(SHOWN_KEY, String.join(",", ids));
         data.putLong(LAST_KEY, p.server.getTickCount());
         p.getPersistentData().put(Player.PERSISTED_NBT_TAG, data);
-        p.sendSystemMessage(Component.literal("Tip: ").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
-                .append(Component.literal(t.text() + " ").withStyle(ChatFormatting.YELLOW))
+        boolean quest = startDiscover(p, t);
+        p.sendSystemMessage(Component.literal(quest ? "New Discover quest: " : "Tip: ").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
+                .append(Component.literal(t.text() + (quest ? " (Quest log: J) " : " ")).withStyle(ChatFormatting.YELLOW))
                 .append(Chat.button("[" + t.button() + "]", "/" + t.command(), t.hover(), ChatFormatting.AQUA)));
         p.level().playSound(null, p.blockPosition(), SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.PLAYERS, 0.5f, 1.4f);
+        if (quest) com.dominiontrademarketing.kingdomcore.network.ClientSync.sync(p, true);
     }
 
     /** Shows a tip by id right away if this player hasn't seen it (for events like a first death). */
