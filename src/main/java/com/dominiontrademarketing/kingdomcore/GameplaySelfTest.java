@@ -118,6 +118,7 @@ public final class GameplaySelfTest {
         out.add(part("screens and HUD data", () -> screens(level, hero, center)));
         out.add(part("discord bridge off without a config", GameplaySelfTest::discord));
         out.add(part("pistons and monsters can't grief protected land", () -> landGuards(level, center)));
+        out.add(part("cave spiders find cave mouths", () -> caveMouths(level)));
         out.add(part("town building names", () -> townLabels(level)));
         out.add(part("every item, mob and effect has a name, model and icon", GameplaySelfTest::assets));
         out.add(part("kingdom book and station screens", () -> kingdomScreens(level, hero)));
@@ -1017,6 +1018,32 @@ public final class GameplaySelfTest {
     }
 
     // ------------------------------------------------------------ land guards
+
+    /** A pit with a tunnel going in counts as a cave mouth (enemy/CaveSpiders); flat ground and a shallow dip don't. */
+    private static String caveMouths(ServerLevel level) {
+        List<String> bad = new ArrayList<>();
+        int x0 = 430_000, z0 = 430_000;
+        // a block of stone up to y 70, nothing above
+        for (int dx = -7; dx <= 7; dx++) {
+            for (int dz = -7; dz <= 7; dz++) {
+                for (int y = 55; y <= 120; y++) {
+                    level.setBlock(new BlockPos(x0 + dx, y, z0 + dz), y <= 70 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+                }
+            }
+        }
+        if (com.dominiontrademarketing.kingdomcore.enemy.CaveSpiders.caveMouth(level, x0 + 2, z0 + 2) != null) bad.add("flat ground counted as a cave");
+        // a shaft 6 deep with a tunnel going in at the bottom
+        for (int y = 65; y <= 70; y++) level.setBlock(new BlockPos(x0, y, z0), Blocks.AIR.defaultBlockState(), 2);
+        level.setBlock(new BlockPos(x0 + 1, 65, z0), Blocks.AIR.defaultBlockState(), 2);
+        level.setBlock(new BlockPos(x0 + 2, 65, z0), Blocks.AIR.defaultBlockState(), 2);
+        BlockPos mouth = com.dominiontrademarketing.kingdomcore.enemy.CaveSpiders.caveMouth(level, x0, z0);
+        if (mouth == null || mouth.getY() != 65) bad.add("cave mouth not found in a shaft with a tunnel (got " + mouth + ")");
+        // a 2-deep dip is just a dip
+        level.setBlock(new BlockPos(x0 - 2, 70, z0 - 2), Blocks.AIR.defaultBlockState(), 2);
+        level.setBlock(new BlockPos(x0 - 2, 69, z0 - 2), Blocks.AIR.defaultBlockState(), 2);
+        if (com.dominiontrademarketing.kingdomcore.enemy.CaveSpiders.caveMouth(level, x0 - 2, z0 - 2) != null) bad.add("a 2-block dip counted as a cave");
+        return bad.isEmpty() ? "OK" : "FAIL " + bad;
+    }
 
     private static String landGuards(ServerLevel level, BlockPos center) {
         List<String> bad = new ArrayList<>();
