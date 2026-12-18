@@ -193,6 +193,13 @@ public final class SmokeTest {
         boolean spawning = server.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING);
         server.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING).set(false, server);
         clearHostiles(server);
+        // CI skips the two slow town checks (about 5 minutes) for pull requests that touch neither the town nor
+        // world generation; main, batches and the nightly run always do them.
+        boolean townChecks = !"false".equals(System.getProperty("kingdom_core.smokeTest.town"));
+        if (!townChecks) {
+            KingdomCore.LOGGER.info("{}town check: skipped (this change doesn't touch the town or world generation)", RESULT_PREFIX);
+            KingdomCore.LOGGER.info("{}town on real terrain: skipped", RESULT_PREFIX);
+        } else {
         String full;
         try {
             full = com.dominiontrademarketing.kingdomcore.town.TownCheck.run(server, new net.minecraft.core.BlockPos(-300_000, 230, -300_000));
@@ -310,9 +317,10 @@ public final class SmokeTest {
             KingdomCore.LOGGER.error("Real-terrain town build threw", e);
             real = "FAIL " + e;
         }
-        server.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING).set(spawning, server);
         KingdomCore.LOGGER.info("{}town on real terrain: {}", RESULT_PREFIX, real);
         check(failures, "town built on real terrain fits in", real.startsWith("OK"));
+        }
+        server.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING).set(spawning, server);
 
         String land;
         try {
@@ -380,6 +388,9 @@ public final class SmokeTest {
                         && !com.dominiontrademarketing.kingdomcore.boss.RareBossCore.showsBar(50 * 50, false)
                         && com.dominiontrademarketing.kingdomcore.boss.RareBossCore.showsBar(50 * 50, true));
 
+        String twilight = com.dominiontrademarketing.kingdomcore.dungeon.TwilightTrim.selfTest(server);
+        KingdomCore.LOGGER.info("{}twilight forest trim: {}", RESULT_PREFIX, twilight);
+        check(failures, "Twilight Forest bosses drop only useful loot and no Twilight gear can be made", twilight.startsWith("OK"));
         String gear = com.dominiontrademarketing.kingdomcore.gear.GearSelfTest.run(server);
         KingdomCore.LOGGER.info("{}gear: {}", RESULT_PREFIX, gear);
         check(failures, "class weapons and armor", gear.startsWith("OK"));
