@@ -223,27 +223,18 @@ public final class TownLabels {
     }
 
     /**
-     * Sends the town's buildings as Xaero's Minimap waypoints. Xaero's shows each line with an "Add" button,
-     * which puts that building on the minimap and world map. Returns an error message when there's no town yet.
+     * /kingdom town map: the town's buildings are already on every player's map (travel/Landmarks, drawn by
+     * client/map), so this only says where to look. It used to send one Xaero's "xaero-waypoint" chat line per
+     * building; players who clicked Add got a stack of pins over the town and floating letters in the world
+     * (play test 2026-12-18), so those lines are gone.
      */
     public static Component shareWaypoints(ServerPlayer player) {
         MinecraftServer server = player.server;
-        BlockPos origin = KingdomData.get(server).townOrigin();
-        TownBuilder.Meta meta = TownBuilder.loadMeta(server);
-        if (origin == null || meta == null) {
+        if (KingdomData.get(server).townOrigin() == null || TownBuilder.loadMeta(server) == null) {
             return Component.literal("The town isn't placed yet.").withStyle(ChatFormatting.RED);
         }
-        player.sendSystemMessage(Component.literal("Town buildings for your map (click Add on each, Xaero's Minimap):")
-                .withStyle(ChatFormatting.GOLD));
-        int color = 0;
-        for (TownBuilder.Label label : meta.labels()) {
-            BlockPos p = origin.offset(label.ground());
-            String initials = label.name().substring(0, 1).toUpperCase(java.util.Locale.ROOT);
-            // name:initials:x:y:z:color:rotate on teleport:yaw:waypoint set
-            player.sendSystemMessage(Component.literal("xaero-waypoint:" + label.name() + ":" + initials + ":"
-                    + p.getX() + ":" + p.getY() + ":" + p.getZ() + ":" + (6 + color++ % 8) + ":false:0:Internal-overworld-waypoints"));
-        }
-        return Component.literal("Type /kingdom town map to see these again.").withStyle(ChatFormatting.GRAY);
+        return Component.literal("Every town building is on your map (M): zoom in on the town to see their names, "
+                + "or hover an icon. The Map key button there turns marker types on and off.").withStyle(ChatFormatting.GOLD);
     }
 
     /** Removes floating names from an earlier put-up when their chunk loads (they weren't loaded to remove then). */

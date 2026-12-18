@@ -1,0 +1,81 @@
+# Kingdom Core UI design system (approved 2026-12-18)
+
+One look and one way of moving around for every screen and HUD piece. Applies to every thread that draws UI.
+References: Xbox Accessibility Guidelines 101 (text size) and 102 (contrast); WoW gossip + vendor windows;
+FFXIV select menus; Skyrim dialogue (Tab = back one level); Wynncraft / Hypixel SkyBlock (labelled menus).
+
+## What is wrong now (from the 2026-12-18 play test screenshots)
+- Text drawn at 0.75x / 0.8x (shop, dialog small print, HUD, mate markers). A pixel font scaled by a fraction smears.
+- At GUI scale 2 the 8 px font is 16 screen px tall at 1080p, under the 18 px minimum (XAG 101).
+- 14 unlabelled icon tabs across the top of the menu. Nobody can tell what they are.
+- Three different looks: dark panel, parchment book, vanilla stone buttons, plus a wooden board.
+- Text cut or covered: skill names cut ("Whirlwin"), tooltips over buttons, book text running under buttons.
+- Low-contrast colours: vanilla blue (3.6:1), dark grey (2.5:1), "locked" grey (3.4:1).
+- No way back. NPC > shop > Esc closes everything; every Esc label is different ("Bow and leave", "Let's go").
+- Info rows look like buttons; repeated info (quest name shown 3 times, coins shown twice on the HUD).
+
+## Type
+- One font size. Bigger titles only through `HudStyle.crispScale(...)`.
+- Every font pixel must land on a whole number of screen pixels, 2 or more (text scale x GUI scale). 0.75x at
+  GUI scale 2 is 1.5 px and smears; 0.8x always smears. Never `pose().scale` text by a plain fraction.
+- Minimum for screens: 3 screen px per font px (24 px letters at 1080p). While a Kingdom screen is open, GUI
+  scale 1-2 is raised to 3 if the window fits (client/Nav), otherwise the biggest scale that fits.
+- Paragraph line height 12 GUI px (font is 9). Rows hold 1 line, 2 at most.
+- Max 48 characters a line in paragraphs (panel text column at most ~240 GUI px).
+- Sentence case. Capitals only for 1-2 word labels. Left-aligned (footer key hints may centre).
+- Max 3 lines of story text before the objectives. Long lore goes in the Journal.
+
+## Colour (each colour means one thing; contrast on the panel fill 0x16141A)
+| Use | Colour | Contrast |
+|---|---|---|
+| Body text | F0ECE4 | 15.5 |
+| Secondary text | BDB5A8 | 9.0 |
+| Disabled / hint (never for needed info) | 8A8378 | 4.9 |
+| Selected, titles, coins | FFD84A | 13.2 |
+| Can do / owned / better | 8FE08F | 11.5 |
+| Can't afford / danger / worse | FF7A6A | 7.2 |
+| Where to go (places, distances) | 8CC8FF | 10.3 |
+| Item rarity | rarity colours, names only | |
+Banned on dark panels: vanilla blue 5555FF, dark grey 555555, dark green, dark red. Text needs 4.5:1, disabled 3:1.
+
+## Panels and spacing
+- One panel: dark iron fill (96% opaque), bronze trim, gold studs (HudStyle.plate). No parchment, no vanilla buttons.
+- Header bar (22 px): icon, title (gold), subtitle (secondary). Footer bar (16 px): key hints as keycaps.
+- 4 px grid. Padding 8, row gap 2-3, section gap 10. Rows 16-20 px with a 16 px icon.
+- Selected row: dark gold fill + 2 px gold bar on the left. Hover = same, lighter.
+- Buttons: our own (gold primary, dark secondary). One primary button per screen.
+- Info that is not clickable is plain text or a tag, never a row that looks like a button.
+- Details go in a side pane, not in hover tooltips. Tooltips never cover what they describe.
+- Panel max 436x246 GUI px (fits 480x270, GUI scale 4 at 1080p); dialogs 280 wide.
+
+## Navigation
+- Every screen: header with breadcrumb ("Blacksmith > Buy gear") and a "< Back" button when it was opened
+  from another screen. Backspace or mouse back = back one level. Esc = close everything. Same words everywhere.
+- NPC = hub (WoW gossip / FFXIV): greeting (max 2 lines), then options with a type: shop, quest (!), service, talk.
+  Number keys 1-9 pick. Shops, quests and services open as children and Back returns to the NPC.
+- Shops: Buy / Sell / Buyback tabs in one window (WoW, Skyrim). Filters on one line.
+- Kingdom menu: 6 labelled groups (Journey, Quests, Character, World, Journal, Kingdom), icon + word.
+  Sub-pages as text tabs under the group. Tab / Shift+Tab move between groups.
+- The screen remembers the selected row and scroll when you come back.
+
+## HUD
+- Quest tracker: one goal, one Where line (blue), progress. No coins, no class, no daily line (those live elsewhere).
+- Coins only in the coin chip. Reward pop-ups use the banner (RewardToasts), not chat.
+- World-space labels are drawn as HUD art (shader safe), 1x font, never scaled by a fraction.
+- Minimal markers: small pip, text only when aimed near (mates PR 148 style).
+
+## CI readability check (client/Readability)
+The boot check's layout client and every play test screen draw each screen for real at GUI scale 2, 3 and 4
+(1920x1080), record every string drawn and check the pixels. It fails on:
+- text whose font pixels aren't whole screen pixels, or under 2 screen px;
+- text contrast under 4.5:1 against what is really behind it (3:1 for `HudStyle.DISABLED` hints);
+- two strings drawn over each other; text running under (not inside) a button.
+Text leaving its panel is reported. Pictures: `layout-shots/` (boot check artifact) and `screenshots/ui-*@Nx.png`
+(play test, pushed to the playtest-results branch). Screens join the strict list (`Readability.strict`) as they are
+rebuilt; until then their problems are reported as notes.
+
+## Code
+- `HudStyle`: colours, `screenPanel`, `headerBar`, `footerBar`, `keyHints`, `keycap`, `button`, `row`, `tag`,
+  `breadcrumb`, `crispScale`.
+- `Nav`: Back stack, breadcrumb trail, Backspace / mouse back, `Nav.leaving(screen)` before a choice that opens
+  another screen from the server, `Nav.backButton(x, y)` for the header, minimum GUI scale 3 for our screens.

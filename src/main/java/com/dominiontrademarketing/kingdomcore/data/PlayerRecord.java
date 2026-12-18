@@ -81,6 +81,8 @@ public final class PlayerRecord {
     public int eventsWon = 0;
     /** Wild sites found and looted, and the journal pages found (ids in kingdom_settings/wild.json). */
     public int sitesFound = 0;
+    /** Wild sites this player found, for their map: "siteId|x|y|z" (overworld). */
+    public final Set<String> sitesMapped = new LinkedHashSet<>();
     public int sitesLooted = 0;
     /** Mining (mining/MiningPerks): ores mined with a pickaxe (not silk touch), the best mining rank paid out, geodes cracked. */
     public long oresMined = 0;
@@ -192,6 +194,7 @@ public final class PlayerRecord {
         t.putString("title", title);
         t.putInt("eventsWon", eventsWon);
         t.putInt("sitesFound", sitesFound);
+        t.put("sitesMapped", strings(sitesMapped));
         t.putInt("sitesLooted", sitesLooted);
         t.putLong("oresMined", oresMined);
         t.putInt("miningRank", miningRank);
@@ -262,6 +265,7 @@ public final class PlayerRecord {
         r.title = t.getString("title");
         r.eventsWon = t.getInt("eventsWon");
         r.sitesFound = t.getInt("sitesFound");
+        readStrings(t.getList("sitesMapped", Tag.TAG_STRING), r.sitesMapped);
         r.sitesLooted = t.getInt("sitesLooted");
         r.oresMined = t.getLong("oresMined");
         r.miningRank = t.getInt("miningRank");
