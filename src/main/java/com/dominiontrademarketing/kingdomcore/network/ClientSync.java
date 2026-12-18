@@ -539,17 +539,34 @@ public final class ClientSync {
         return role != null ? role.title() : "quest giver";
     }
 
-    /** The one thing the player should do next, and where, for the HUD. */
+    /**
+     * The one thing the player should do next, and where, for the HUD. While the story (or any quest or boss goal)
+     * holds the HUD after the Naga, the next kingdom step rides along as the grey second line, so the kingdom guide
+     * is never hidden (fix #8). Fights, graves, events and the Getting started path keep the HUD to themselves.
+     */
     private static JsonObject goal(ServerPlayer player, PlayerRecord r, KingdomData data) {
-        if (DungeonManager.isInRun(player.getUUID())) return goalJson("Defeat the boss!", null, player);
+        JsonObject g = mainGoal(player, r, data);
+        if (g == null || g.has("path") || g.has("also") || g.has("quiet")) return g;
+        String also = com.dominiontrademarketing.kingdomcore.kingdom.KingdomGuide.alsoLine(player);
+        if (also != null) g.addProperty("also", also);
+        return g;
+    }
+
+    private static JsonObject quiet(JsonObject g) {
+        g.addProperty("quiet", true);
+        return g;
+    }
+
+    private static JsonObject mainGoal(ServerPlayer player, PlayerRecord r, KingdomData data) {
+        if (DungeonManager.isInRun(player.getUUID())) return quiet(goalJson("Defeat the boss!", null, player));
         // Just died: point the way back to the grave for a while (the Grave Compass keeps pointing after that).
         var grave = com.dominiontrademarketing.kingdomcore.qol.Graves.nearest(player);
         if (grave != null && System.currentTimeMillis() - grave.createdAt < 30 * 60_000L) {
-            return goalJson("Get your things back from your grave", grave.pos, player);
+            return quiet(goalJson("Get your things back from your grave", grave.pos, player));
         }
         // A world event nearby, for players who turned them on
         var event = com.dominiontrademarketing.kingdomcore.qol.WorldEvents.goal(player);
-        if (event != null) return goalJson(event.text(), event.pos(), player);
+        if (event != null) return quiet(goalJson(event.text(), event.pos(), player));
         Waypoints.Waypoint waypoint = Waypoints.get(player);
         if (waypoint != null) return goalJson(waypoint.label(), waypoint.pos(), player);
         // New players: the "Getting started" path, one step at a time with a reward each (quest/StarterPath).

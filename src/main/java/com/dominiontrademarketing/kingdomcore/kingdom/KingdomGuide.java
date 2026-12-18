@@ -124,6 +124,14 @@ public final class KingdomGuide {
         return o;
     }
 
+    /** The HUD's grey second line while another guide holds the HUD, like "Kingdom 3/6: Plant your Kingdom Heart", or null. */
+    @Nullable
+    public static String alsoLine(ServerPlayer player) {
+        Step s = step(player);
+        if (s == null || s.id().equals("naga")) return null;
+        return "Kingdom " + s.number() + "/" + STEPS + ": " + s.text();
+    }
+
     /** For the Kingdom Book: {"step", "number", "of", "text", "detail", "button", "command"}, or null when done. */
     @Nullable
     public static JsonObject json(ServerPlayer player) {

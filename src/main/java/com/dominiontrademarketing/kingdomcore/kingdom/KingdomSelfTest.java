@@ -134,6 +134,9 @@ public final class KingdomSelfTest {
             if (!KingdomGuide.pending(loner.getUUID())) bad.add("guide not queued after the first Naga clear");
             KingdomGuide.open(loner);
             if (KingdomGuide.goal(loner) == null) bad.add("guide: no HUD step for a player with no clan");
+            // fix #8: while the story holds the HUD, the kingdom step is the grey second line
+            String also = KingdomGuide.alsoLine(loner);
+            if (also == null || !also.startsWith("Kingdom 2/")) bad.add("guide: HUD second line for a player with no clan: " + also);
             // the King with a Heart and no theme: choose the free theme, in the Kingdom Book
             guideStep(king, "theme", bad);
             if (!KingdomBook.json(king, clan, "build").has("guide")) bad.add("guide: Kingdom Book has no next step");
