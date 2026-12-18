@@ -1642,7 +1642,7 @@ public final class GameplaySelfTest {
                     for (var s : steps) {
                         if (s.bought() || s.needs().isEmpty()) { bad.add(cls.id() + ": " + s.name() + " has no recipe"); continue; }
                         if (s.ready()) bad.add(cls.id() + ": " + s.name() + " ready before having the parts");
-                        if (tier == 3 && s.needs().stream().noneMatch(n -> n.where().equals("clan Forge"))) bad.add(cls.id() + ": " + s.name() + " doesn't say Naga Steel is from the clan Forge");
+                        if (tier == 3 && s.needs().stream().noneMatch(n -> n.where().equals("Blacksmith or clan Forge"))) bad.add(cls.id() + ": " + s.name() + " doesn't say Naga Steel comes from the Blacksmith or a clan Forge");
                         if (s.needs().stream().anyMatch(n -> n.where().isEmpty() && net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(n.item()).getNamespace().equals("kingdom_core")
                                 && com.dominiontrademarketing.kingdomcore.gear.Gear.of(new ItemStack(n.item())) == null)) {
                             bad.add(cls.id() + ": " + s.name() + " needs a part with no known source: " + s.needs().stream()
@@ -1665,6 +1665,35 @@ public final class GameplaySelfTest {
                 }
                 if (tier3Left(hero, cls)) bad.add(cls.id() + ": still has steps after the best set");
                 if (cls.id().equals(savedClass) || savedClass.isEmpty()) com.dominiontrademarketing.kingdomcore.npc.GetStronger.open(hero);
+            }
+            // the Blacksmith smelts every gear alloy from the clan Forge recipe's parts plus a fee, once its gear tier is open
+            r.classId = Definitions.classes().keySet().iterator().next();
+            for (String alloyId : com.dominiontrademarketing.kingdomcore.kingdom.KingdomItems.ALLOYS) {
+                var alloy = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("kingdom_core", alloyId));
+                var parts = com.dominiontrademarketing.kingdomcore.npc.GearPath.alloyNeeds(hero, alloy);
+                if (parts.isEmpty()) { bad.add("no Forge recipe for alloy " + alloyId); continue; }
+                hero.getInventory().clearContent();
+                r.level = 1;
+                r.bossClears.clear();
+                r.coins = 1_000_000;
+                for (var n : parts) hero.getInventory().add(new ItemStack(n.item(), n.need()));
+                String id = "kingdom_core:" + alloyId;
+                if (!alloyId.equals("naga_steel") && count(hero, alloy) == 0) {
+                    com.dominiontrademarketing.kingdomcore.npc.GearPath.makeAlloy(hero, id);
+                    if (count(hero, alloy) != 0) bad.add("Blacksmith made " + alloyId + " before its gear tier opened");
+                }
+                r.level = 50;
+                for (var d : Definitions.dungeons().keySet()) r.bossClears.add(d);
+                int fee = com.dominiontrademarketing.kingdomcore.npc.GearPath.alloyFee(alloy);
+                int before = count(hero, alloy);
+                com.dominiontrademarketing.kingdomcore.npc.GearPath.makeAlloy(hero, id);
+                if (count(hero, alloy) != before + 1) bad.add("Blacksmith didn't make " + alloyId + " with all parts: " + parts);
+                else if (r.coins != 1_000_000 - fee) bad.add("Blacksmith fee for " + alloyId + " was " + (1_000_000 - r.coins) + ", expected " + fee);
+                else forged++;
+                r.coins = 0;
+                for (var n : parts) hero.getInventory().add(new ItemStack(n.item(), n.need()));
+                com.dominiontrademarketing.kingdomcore.npc.GearPath.makeAlloy(hero, id);
+                if (count(hero, alloy) != before + 1) bad.add("Blacksmith made " + alloyId + " without the coin fee");
             }
             // away from the Blacksmith: refused
             smith.discard();

@@ -154,6 +154,9 @@ public final class MiningPerks {
             level.playSound(null, pos, SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.BLOCKS, 1.0f, 0.9f);
             p.displayClientMessage(Component.literal("A geode! The Jeweler can crack it open.").withStyle(ChatFormatting.LIGHT_PURPLE), true);
         }
+        // Mining also levels you a little (no banner: it would spam), so miners grow too (person 2026-12-18, fix #5).
+        com.dominiontrademarketing.kingdomcore.level.Levels.addXp(p,
+                Math.round(Definitions.levels().xp("ore", 4) * (rich ? 2 : 1)), null);
         countOre(p, 1);
     }
 

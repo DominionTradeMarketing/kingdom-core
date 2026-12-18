@@ -66,7 +66,7 @@ public final class GetStronger {
                 + r.companions.size() + " so far)", "kingdom town track npc tavern");
         d.action("minecraft:experience_bottle", "Level " + r.level, "Levels come from XP and give rewards at milestones", "kingdom level");
         d.action("minecraft:saddle", "Mounts · Stablemaster", "Faster travel. Whistle with Alt+R", "kingdom town track npc stablemaster");
-        d.action("minecraft:white_banner", "Clan kingdom · Clan Registrar", "Its Forge makes the alloys for gear tiers 3, 4, 6, 8, 9 and 10",
+        d.action("minecraft:white_banner", "Clan kingdom · Clan Registrar", "Its Forge makes gear alloys free, two at a time (the Blacksmith charges a fee)",
                 "kingdom town track npc clan_registrar");
         d.after("§8Click a row: the arrow on the right leads you there.");
         d.close("Got it");
