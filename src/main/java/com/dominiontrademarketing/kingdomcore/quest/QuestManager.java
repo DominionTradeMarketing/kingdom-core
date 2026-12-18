@@ -379,6 +379,8 @@ public final class QuestManager {
         if (!canTurnIn(player, quest, progress)) {
             return Chat.error("Not done yet. ").append(questSummary(quest, progress, player));
         }
+        // market goods handed in to a repeatable bounty are paid back at cost, not for profit (shop/MarketLedger)
+        com.dominiontrademarketing.kingdomcore.shop.MarketLedger.Pay pay = com.dominiontrademarketing.kingdomcore.shop.MarketLedger.settle(player, quest);
         for (QuestDefinition.Objective o : quest.objectives()) {
             if (o.type() == QuestDefinition.ObjectiveType.DELIVER) removeItem(player, o.target(), o.count());
         }
@@ -395,10 +397,14 @@ public final class QuestManager {
         java.util.List<String> chips;
         com.dominiontrademarketing.kingdomcore.network.Toasts.begin(player);
         try {
-            com.dominiontrademarketing.kingdomcore.economy.Coins.give(player, quest.rewardCoins(), quest.name());
-            com.dominiontrademarketing.kingdomcore.level.Levels.onQuest(player, quest.name(), quest.rewardCoins());
+            com.dominiontrademarketing.kingdomcore.economy.Coins.give(player, pay.coins(), quest.name());
+            com.dominiontrademarketing.kingdomcore.level.Levels.onQuest(player, quest.name(), pay.coins());
         } finally {
             chips = com.dominiontrademarketing.kingdomcore.network.Toasts.end(player);
+        }
+        if (pay.reduced()) {
+            msg.append(Component.literal("Market goods are paid back at cost: " + pay.coins() + " of " + pay.full()
+                    + " coins. Gather them yourself for the full pay.").withStyle(net.minecraft.ChatFormatting.GRAY));
         }
         if (!quest.rewardCompanion().isEmpty()) {
             // a new companion is worth a chat line: it says how to call them

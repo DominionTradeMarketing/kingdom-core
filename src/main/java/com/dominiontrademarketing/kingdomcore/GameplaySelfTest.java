@@ -349,6 +349,22 @@ public final class GameplaySelfTest {
                         if (r.coins != e.price() - 1 || count(hero, item) != 0) bad.add(shop.id() + "#" + i + " sold without enough coins");
                     }
                 }
+                // bag full: the goods land at your feet marked as yours, so they never count toward collections
+                for (int i = 0; i < shop.entries().size(); i++) {
+                    if (!shop.entries().get(i).item().equals("minecraft:oak_log")) continue;
+                    hero.getInventory().clearContent();
+                    for (int slot = 0; slot < 36; slot++) hero.getInventory().setItem(slot, new ItemStack(net.minecraft.world.item.Items.BEDROCK, 64));
+                    r.coins = 1_000_000;
+                    ShopManager.buy(hero, shop.id(), i, 1);
+                    var drops = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, hero.getBoundingBox().inflate(4),
+                            e -> e.getItem().is(net.minecraft.world.item.Items.OAK_LOG));
+                    if (drops.isEmpty()) bad.add("full bag: bought logs weren't dropped");
+                    for (var d : drops) {
+                        if (!d.saveWithoutId(new net.minecraft.nbt.CompoundTag()).hasUUID("Thrower")) bad.add("bought logs dropped with no owner (would count for collections)");
+                        d.discard();
+                    }
+                    hero.getInventory().clearContent();
+                }
                 r.coins = 1_000_000;
                 ShopManager.buy(hero, shop.id(), shop.entries().size() + 5, 1);
                 ShopManager.buy(hero, shop.id(), -1, 1);
@@ -359,6 +375,10 @@ public final class GameplaySelfTest {
             }
         }
         r.coins = 0;
+        // bounties pay back market goods at cost, never for profit; and the test's own purchases mustn't cut later bounty pay
+        if (com.dominiontrademarketing.kingdomcore.shop.MarketLedger.open(hero) == 0) bad.add("shop purchases weren't written to the market ledger");
+        bad.addAll(com.dominiontrademarketing.kingdomcore.shop.MarketLedger.selfTest(hero));
+        com.dominiontrademarketing.kingdomcore.shop.MarketLedger.clear(hero);
         return verdict(bad, "bought=" + bought);
     }
 

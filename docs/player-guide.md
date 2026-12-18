@@ -47,6 +47,7 @@ Each `## ` heading becomes one page in Xela's notes.
 
 - Coins are the server's money. You earn them from monster kills, bounties (Bounty Master, repeatable), quests and the story (Tavern Keeper), the King's royal bounties for beaten bosses, boss dungeons, and by selling to the Market Trader or ores and gems to the Jeweler.
 - You spend them on class switches, skills (Class Master), gear (Blacksmith, Market Trader), potions (Alchemist), fast travel, mounts (Stablemaster) and your clan's kingdom.
+- Don't feel like chopping trees or fishing? The Market Trader sells the basics: Food (fish, bread, meat, all marked with how much they heal), Wood (every log, 16 for 5 coins), Stone (cobblestone, sand, glass...), Farming (seeds, crops, bone meal) and Crafting (leather, string, feathers, wool). Ores, ingots, gems, alloys and monster drops are never for sale. Repeatable bounties pay market goods back at what they cost you, so buying skips the grind but never makes coins; gather them yourself for the full pay.
 - Coins you carry can be lost when you die (see the Bank rules). Coins in the bank (Banker, in the market house) are always safe and earn a little interest each day.
 
 ## Health, food and dying
