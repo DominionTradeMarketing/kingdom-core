@@ -158,6 +158,13 @@ Typing `!online` or `/online` in the channel lists who is playing. `/join` or `!
 Keep this file private: anyone with the webhook URL or bot token can post as it.
 
 
+**Update notes in #updates:** after every auto-deploy, `autodeploy.sh` runs `post-update-notes.py`, which posts what changed
+(the titles of the pull requests in that update, without the build and test ones) to the `#updates` channel as the bot.
+The bot's role needs **Send Messages** in that channel. Another channel: `UPDATES_CHANNEL_ID=<id>` in
+`~/kingdom-core-server/autodeploy.conf`. Off: `UPDATE_NOTES=off` there. A hand-written update:
+`python3 ~/kingdom-core/server/xelabrain/post-update-notes.py --text notes.txt` (add `--dry-run` to preview).
+Players read pull request titles there, so write titles the way you would tell a player.
+
 **Xela answers players' questions (optional):** with the bot token set, `setup.sh` also installs Xela, the Discord
 helper (`tools/xela/README.md`). Players use `/ask`, `!ask ...` or @mention the bot. She answers from the game's own
 data with the local model in LM Studio. Logs: `journalctl --user -u xela-helper -f`. Off:
