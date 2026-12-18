@@ -547,7 +547,7 @@ public final class PlaytestClient {
         shot(s, "naga-halls-entry");
         check(s, () -> nagas() == 0 ? null : "the Naga is awake before the halls are cleared");
         cmd(s, "effect give @s minecraft:resistance infinite 4 true");
-        cmd(s, "kingdom admin dungeon skip"); // wakes hall 1 and puts us at its entrance
+        cmd(s, "kingdom admin dungeon skip"); // wakes room 1 and puts us at its entrance
         waitTicks(s, 60);
         check(s, () -> {
             int enemies = 0;
@@ -558,6 +558,10 @@ public final class PlaytestClient {
             return enemies < 3 ? "hall 1 woke with only " + enemies + " enemies in view (chat: " + chatSince() + ")" : null;
         });
         shot(s, "naga-halls-hall1");
+        cmd(s, "kingdom admin dungeon skip"); // downs wave 1: wave 2 comes in from another side
+        waitTicks(s, 40);
+        check(s, () -> chatSince().contains("Downed wave 1") ? null : "skip didn't down wave 1 (chat: " + chatSince() + ")");
+        shot(s, "naga-halls-wave2");
         cmd(s, "kingdom admin dungeon skip all"); // clears the halls and steps into the arena, which wakes the Naga
         waitFor(s, "the Naga waking", () -> nagas() > 0, 200);
         shot(s, "naga-arena-lobby");
