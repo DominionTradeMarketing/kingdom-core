@@ -515,6 +515,7 @@ public final class PlaytestClient {
         shot(s, "naga-halls-entry");
         check(s, () -> nagas() == 0 ? null : "the Naga is awake before the halls are cleared");
         cmd(s, "effect give @s minecraft:resistance infinite 4 true");
+        cleanFloor(s);
         cmd(s, "kingdom admin dungeon skip"); // wakes room 1 and puts us at its entrance
         waitTicks(s, 60);
         check(s, () -> {
@@ -545,6 +546,43 @@ public final class PlaytestClient {
         shot(s, "naga-arena-fight");
         fallEndsSoloRun(s);
         waitTicks(s, 40);
+    }
+
+    /**
+     * Dungeon floors stay clean (person 2026-12-18): an enemy's drops go straight into the bag (here a guaranteed bow
+     * from a skeleton nobody landed the kill on, so it goes to the nearest fighter), and an arrow stuck in the floor
+     * vanishes after two seconds. Done in the quiet entry room so no hall archers are shooting.
+     */
+    private static void cleanFloor(List<Step> s) {
+        int[] bowsBefore = new int[1];
+        check(s, () -> {
+            bowsBefore[0] = Minecraft.getInstance().player.getInventory().countItem(net.minecraft.world.item.Items.BOW);
+            return null;
+        });
+        cmd(s, "summon minecraft:skeleton ~2 ~ ~2 {NoAI:1b,HandItems:[{id:\"minecraft:bow\",count:1},{}],HandDropChances:[2.0f,0.0f]}");
+        cmd(s, "summon minecraft:arrow ~-2 ~2 ~-2 {pickup:0b,Motion:[0.0,-1.5,0.0]}");
+        waitTicks(s, 10);
+        cmd(s, "kill @e[type=minecraft:skeleton,distance=..8]");
+        waitTicks(s, 20);
+        check(s, () -> {
+            int items = 0;
+            for (Entity e : Minecraft.getInstance().level.entitiesForRendering()) {
+                if (e instanceof net.minecraft.world.entity.item.ItemEntity && e.distanceTo(Minecraft.getInstance().player) < 12) items++;
+            }
+            int bows = Minecraft.getInstance().player.getInventory().countItem(net.minecraft.world.item.Items.BOW);
+            note("dungeon floor: items on the floor " + items + ", bows in bag " + bowsBefore[0] + " -> " + bows);
+            if (items > 0) return items + " dropped item(s) lying on the dungeon floor";
+            return bows > bowsBefore[0] ? null : "the skeleton's bow didn't go into the bag";
+        });
+        waitTicks(s, 80);
+        check(s, () -> {
+            int arrows = 0;
+            for (Entity e : Minecraft.getInstance().level.entitiesForRendering()) {
+                if (e instanceof net.minecraft.world.entity.projectile.AbstractArrow && e.distanceTo(Minecraft.getInstance().player) < 12) arrows++;
+            }
+            note("dungeon floor: arrows left " + arrows);
+            return arrows == 0 ? null : arrows + " arrow(s) still stuck in the dungeon floor";
+        });
     }
 
     private static int nagas() {
