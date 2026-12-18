@@ -80,6 +80,7 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.qol.QolItems.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.mining.MiningContent.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.wild.WildBlocks.register(modEventBus);
+        com.dominiontrademarketing.kingdomcore.qol.VanillaCuts.registerMod(modEventBus);
         SkillRegistry.init();
         modEventBus.addListener(KingdomPayloads::register);
         com.dominiontrademarketing.kingdomcore.anim.SkillAnims.register(modEventBus);
@@ -178,6 +179,7 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.travel.FastTravel.register(bus);
         com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.register(bus);
         com.dominiontrademarketing.kingdomcore.qol.Qol.register(bus);
+        com.dominiontrademarketing.kingdomcore.qol.VanillaCuts.register(bus);
         com.dominiontrademarketing.kingdomcore.wild.Wild.register(bus);
         com.dominiontrademarketing.kingdomcore.combat.Combat.register(bus);
         com.dominiontrademarketing.kingdomcore.level.Levels.register(bus);

@@ -369,6 +369,9 @@ public final class SmokeTest {
                         && !com.dominiontrademarketing.kingdomcore.boss.RareBossCore.showsBar(50 * 50, false)
                         && com.dominiontrademarketing.kingdomcore.boss.RareBossCore.showsBar(50 * 50, true));
 
+        String vanillaCuts = com.dominiontrademarketing.kingdomcore.qol.VanillaCuts.selfTest(server);
+        KingdomCore.LOGGER.info("{}vanilla cuts: {}", RESULT_PREFIX, vanillaCuts);
+        check(failures, "vanilla shortcuts cut (diamond/netherite gear, mace, totems; Nether and End closed)", vanillaCuts.startsWith("OK"));
         String gear = com.dominiontrademarketing.kingdomcore.gear.GearSelfTest.run(server);
         KingdomCore.LOGGER.info("{}gear: {}", RESULT_PREFIX, gear);
         check(failures, "class weapons and armor", gear.startsWith("OK"));

@@ -1,0 +1,13 @@
+{
+  "_comment": "Vanilla items that skip our gear ladder, economy or boss fights. Stripped from all loot (loot_modifiers/strip_cut_vanilla) and villager trades (qol/VanillaCuts). Their recipes are off in data/minecraft/recipe.",
+  "replace": false,
+  "values": [
+    "minecraft:diamond_sword", "minecraft:diamond_axe",
+    "minecraft:diamond_helmet", "minecraft:diamond_chestplate", "minecraft:diamond_leggings", "minecraft:diamond_boots",
+    "minecraft:netherite_sword", "minecraft:netherite_axe", "minecraft:netherite_pickaxe", "minecraft:netherite_shovel", "minecraft:netherite_hoe",
+    "minecraft:netherite_helmet", "minecraft:netherite_chestplate", "minecraft:netherite_leggings", "minecraft:netherite_boots",
+    "minecraft:netherite_upgrade_smithing_template",
+    "minecraft:mace", "minecraft:heavy_core", "minecraft:trident",
+    "minecraft:totem_of_undying", "minecraft:enchanted_golden_apple"
+  ]
+}
