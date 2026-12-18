@@ -539,7 +539,8 @@ public final class ClientSync {
 
     /** The one thing the player should do next, and where, for the HUD. */
     private static JsonObject goal(ServerPlayer player, PlayerRecord r, KingdomData data) {
-        if (DungeonManager.isInRun(player.getUUID())) return goalJson("Defeat the boss!", null, player);
+        String dungeonGoal = DungeonManager.goalFor(player.getUUID());
+        if (dungeonGoal != null) return goalJson(dungeonGoal, null, player);
         // Just died: point the way back to the grave for a while (the Grave Compass keeps pointing after that).
         var grave = com.dominiontrademarketing.kingdomcore.qol.Graves.nearest(player);
         if (grave != null && System.currentTimeMillis() - grave.createdAt < 30 * 60_000L) {

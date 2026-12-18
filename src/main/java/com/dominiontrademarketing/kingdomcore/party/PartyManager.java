@@ -350,9 +350,10 @@ public final class PartyManager {
             if (p == null) {
                 m.addProperty("offline", true);
             } else {
-                m.addProperty("hp", Math.round(p.getHealth() * 2) / 2.0);
+                m.addProperty("hp", Math.min(p.getMaxHealth(), Math.round(p.getHealth() * 2) / 2.0));
                 m.addProperty("max", p.getMaxHealth());
-                m.addProperty("dead", p.isDeadOrDying());
+                // a fallen fighter watching their raid as a spirit is down too, not at full health
+                m.addProperty("dead", p.isDeadOrDying() || com.dominiontrademarketing.kingdomcore.dungeon.DungeonManager.isSpirit(p));
                 m.addProperty("away", p.level() != player.level());
                 m.addProperty("leader", id.equals(party.leader()));
                 m.addProperty("lv", com.dominiontrademarketing.kingdomcore.level.Levels.level(p));

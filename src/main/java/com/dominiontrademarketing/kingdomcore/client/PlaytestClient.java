@@ -644,6 +644,77 @@ public final class PlaytestClient {
         shot(s, "naga-arena-fight");
         fallEndsSoloRun(s);
         waitTicks(s, 40);
+        raidWin(s, gates, g);
+        waitTicks(s, 40);
+    }
+
+    private static int hydras() {
+        int n = 0;
+        for (Entity e : Minecraft.getInstance().level.entitiesForRendering()) {
+            if (BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString().equals("twilightforest:hydra")) n++;
+        }
+        return n;
+    }
+
+    private static String goalText() {
+        JsonObject goal = ClientState.goal();
+        return goal == null ? "" : ClientState.str(goal, "text");
+    }
+
+    /**
+     * Winning a raid (person's play test 2026-12-18, the Hydra): the tracker follows the run (rooms, boss, won), the
+     * dead boss's empty bar is gone while it is still dying, and the dungeon lets go of you: /hub works in the loot
+     * window and nothing of the run follows you out. The clear is taken away again so later sections start clean.
+     */
+    private static void raidWin(List<Step> s, JsonObject gates, int[] nagaGate) {
+        if (!gates.has("hydra")) {
+            problem("the Hydra gate wasn't built");
+            return;
+        }
+        int[] g = arr(gates.getAsJsonArray("hydra"));
+        waitTicks(s, (int) com.dominiontrademarketing.kingdomcore.rules.CombatTimer.COMBAT_TICKS + 30);
+        // the gate point is the block players stand in, on the gate stone
+        tp(s, g[0] + 0.5, g[1], g[2] + 0.5, g[0], g[1] + 2, g[2] - 3);
+        waitTicks(s, 20);
+        cmd(s, "kingdom dungeon enter hydra private");
+        waitFor(s, "the Hydra raid", () -> Minecraft.getInstance().level.dimension().location().toString().equals("kingdom_core:dungeons"), 400);
+        waitFor(s, "the tracker to show the rooms", () -> goalText().equals("Clear the rooms to reach the Hydra"), 100);
+        cmd(s, "kingdom admin dungeon skip all");
+        waitFor(s, "the Hydra waking", () -> hydras() > 0, 300);
+        waitFor(s, "the tracker to show the boss", () -> goalText().equals("Defeat the Hydra!"), 100);
+        waitTicks(s, 40);
+        boolean[] barUp = {false};
+        run(s, () -> {
+            barUp[0] = RewardToasts.bossBarShowing();
+            note("Hydra boss bar up during the fight: " + barUp[0]);
+        });
+        shot(s, "hydra-arena-fight");
+        cmd(s, "kill @e[type=twilightforest:hydra]");
+        waitFor(s, "the win", () -> CHAT.subList(Math.min(chatMark, CHAT.size()), CHAT.size()).stream().anyMatch(l -> l.contains("has been defeated")), 100);
+        waitFor(s, "the tracker to show the win", () -> goalText().equals("Hydra defeated! Heading back soon"), 100);
+        // two seconds into the Hydra's ten second death: it is still there, its empty bar must not be
+        waitTicks(s, 40);
+        check(s, () -> {
+            note("Hydra still dying: " + (hydras() > 0) + ", boss bar up: " + RewardToasts.bossBarShowing());
+            if (!barUp[0]) return null; // no bar was drawn during the fight either, so this run can't tell
+            return RewardToasts.bossBarShowing() ? "the dead Hydra's empty boss bar is still on screen" : null;
+        });
+        shot(s, "hydra-win-loot-window");
+        // the fight is won: going to town mid loot window must just work
+        cmd(s, "hub");
+        waitFor(s, "town after /hub in the loot window", () -> {
+            var mc = Minecraft.getInstance();
+            return mc.player != null && !mc.player.isSpectator() && mc.level.dimension().location().toString().equals("minecraft:overworld");
+        }, 200);
+        check(s, () -> CHAT.subList(Math.min(chatMark, CHAT.size()), CHAT.size()).stream().anyMatch(l -> l.contains("Win or fall"))
+                ? "/hub was refused after the win (chat: " + chatSince() + ")" : null);
+        waitTicks(s, 40);
+        check(s, () -> goalText().contains("Hydra") || goalText().contains("Defeat the") ? "the tracker still shows the raid after leaving: " + goalText() : null);
+        check(s, () -> ClientState.bool(ClientState.get(), "inDungeon") ? "still counted as in a dungeon after leaving" : null);
+        close(s);
+        cmd(s, "kingdom admin revokeclear hydra");
+        // end where the Naga part used to: at the Naga gate
+        tp(s, nagaGate[0] + 0.5, nagaGate[1], nagaGate[2] + 3.5, nagaGate[0], nagaGate[1] + 2, nagaGate[2]);
     }
 
     private static int nagas() {

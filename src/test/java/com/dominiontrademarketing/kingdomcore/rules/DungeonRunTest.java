@@ -149,4 +149,71 @@ class DungeonRunTest {
         assertTrue(run.fought().contains(alex));
         assertTrue(run.rejoin(alex, 300));
     }
+
+    /** Play test 2026-12-18: a friend fell, went home, and stayed "still fighting the boss" until the run ended. */
+    @Test
+    void someoneWhoLeftIsFreeButStillSharesTheWin() {
+        DungeonRun run = publicRun(6);
+        run.join(bob);
+        assertTrue(run.isActive(bob));
+        run.start();
+        run.fall(bob, 0, 300);
+        assertTrue(run.isActive(bob), "down and able to rejoin is still taking part");
+        run.leave(bob);
+        assertFalse(run.isActive(bob));
+        assertNull(run.goal(bob, "Hydra", false));
+        assertTrue(run.isMember(bob));
+        run.bossKilled(10, 600);
+        assertFalse(run.isActive(bob));
+        assertTrue(run.fought().contains(bob));
+        assertTrue(run.isActive(alex));
+    }
+
+    @Test
+    void theFallenStandUpWhenTheBossDies() {
+        DungeonRun run = publicRun(6);
+        run.join(bob);
+        run.start();
+        run.fall(bob, 0, 300);
+        assertFalse(run.revive(bob), "only once the boss is down");
+        run.bossKilled(10, 600);
+        assertTrue(run.revive(bob), "no wait after a win");
+        assertFalse(run.isDowned(bob));
+        assertTrue(run.isFighting(bob));
+        assertEquals(DungeonRun.REJOINS - 1, run.rejoinsLeft(bob));
+        assertFalse(run.revive(bob));
+    }
+
+    @Test
+    void trackerLineFollowsTheRun() {
+        DungeonRun run = publicRun(6);
+        run.join(bob);
+        assertEquals("The Hydra fight starts soon", run.goal(alex, "Hydra", false));
+        assertNull(run.goal(cat, "Hydra", false));
+        run.start();
+        assertEquals("Clear the rooms to reach the Hydra", run.goal(alex, "Hydra", true));
+        assertEquals("Defeat the Hydra!", run.goal(alex, "Hydra", false));
+        run.fall(bob, 0, 300);
+        assertEquals("You fell. Rejoin the fight or leave", run.goal(bob, "Hydra", false));
+        run.bossKilled(10, 600);
+        assertEquals("Hydra defeated! Heading back soon", run.goal(alex, "Hydra", false));
+        run.end(DungeonRun.Result.WIN);
+        assertNull(run.goal(alex, "Hydra", false));
+        assertFalse(run.isActive(alex));
+    }
+
+    @Test
+    void lootWindowEndsOnceEveryoneHasLeft() {
+        DungeonRun run = publicRun(6);
+        run.join(bob);
+        run.start();
+        run.bossKilled(10, 600);
+        assertFalse(run.lootAbandoned());
+        run.leave(alex);
+        assertFalse(run.lootAbandoned());
+        assertEquals(DungeonRun.Phase.LOOT, run.phase());
+        run.leave(bob);
+        assertTrue(run.lootAbandoned());
+        assertEquals(DungeonRun.Result.WIN, run.result());
+    }
 }

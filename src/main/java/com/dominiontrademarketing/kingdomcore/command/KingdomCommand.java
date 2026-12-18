@@ -390,6 +390,8 @@ public final class KingdomCommand {
                 // Test helpers for play testing the quest without fighting the boss again.
                 .then(Commands.literal("grantclear").then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)
                         .executes(c -> reply(c, p -> editRecord(p, r -> r.bossClears.add(StringArgumentType.getString(c, "id")), "Clear granted.")))))
+                .then(Commands.literal("revokeclear").then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)
+                        .executes(c -> reply(c, p -> editRecord(p, r -> r.bossClears.remove(StringArgumentType.getString(c, "id")), "Clear taken away.")))))
                 .then(Commands.literal("resetplayer").executes(c -> reply(c, p -> editRecord(p, r -> {
                     r.bossClears.clear();
                     r.companions.clear();

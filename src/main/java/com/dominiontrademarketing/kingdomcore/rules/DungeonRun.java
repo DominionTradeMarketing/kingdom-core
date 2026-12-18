@@ -136,6 +136,49 @@ public final class DungeonRun {
 
     public boolean isDowned(UUID player) { return downed.containsKey(player); }
 
+    /**
+     * The boss is down: a fallen fighter stands up again for the loot window, with no wait and no rejoin used
+     * (play test 2026-12-18: a friend who fell stayed "still fighting the boss" after the win).
+     * @return true if they were waiting as a spirit
+     */
+    public boolean revive(UUID player) {
+        if (phase != Phase.LOOT || downed.remove(player) == null) return false;
+        inFight.add(player);
+        return true;
+    }
+
+    /**
+     * True while the player is really taking part: waiting in the lobby, fighting, or down and able to come back.
+     * Someone who left, was sent home or ran out of rejoins stays a member (they share the win) but is free to do
+     * anything else: travel, join another fight, follow their own quests.
+     */
+    public boolean isActive(UUID player) {
+        if (phase == Phase.ENDED) return false;
+        if (phase == Phase.LOBBY) return members.contains(player);
+        return inFight.contains(player) || downed.containsKey(player);
+    }
+
+    /** True in the loot window once nobody is left in the dungeon to use it. */
+    public boolean lootAbandoned() {
+        return phase == Phase.LOOT && inFight.isEmpty() && downed.isEmpty();
+    }
+
+    /**
+     * The tracker's one line for someone taking part, or null for anyone else.
+     * @param bossName the boss as players know it ("Hydra")
+     * @param inHalls the party is still in the rooms before the boss
+     */
+    public String goal(UUID player, String bossName, boolean inHalls) {
+        if (!isActive(player)) return null;
+        return switch (phase) {
+            case LOBBY -> "The " + bossName + " fight starts soon";
+            case FIGHT -> downed.containsKey(player) ? "You fell. Rejoin the fight or leave"
+                    : inHalls ? "Clear the rooms to reach the " + bossName : "Defeat the " + bossName + "!";
+            case LOOT -> bossName + " defeated! Heading back soon";
+            case ENDED -> null;
+        };
+    }
+
     /** Ticks until a fallen player may rejoin (0 when they can now, -1 if they aren't waiting). */
     public long rejoinTicksLeft(UUID player, long now) {
         Long at = downed.get(player);
