@@ -71,6 +71,7 @@ public class KingdomCore {
         ModEnemies.register(modEventBus);
         ModBosses.register(modEventBus);
         ModEffects.register(modEventBus);
+        com.dominiontrademarketing.kingdomcore.registry.ModParticles.register(modEventBus);
         ModItems.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.gear.Gear.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.qol.VanillaCuts.registerMod(modEventBus);

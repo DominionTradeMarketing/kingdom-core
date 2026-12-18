@@ -109,6 +109,8 @@ public final class PlaytestClient {
         SECTION_KEYS.put("Combat: Better Combat swings, dodge, damage numbers, heavy attack", "combat");
         SECTION_KEYS.put("Wild sites: natural ruins and camps, guards, your own share, the journal", "wild");
         SECTION_KEYS.put("Caves: marked cave entrances you can walk down", "caves");
+        SECTION_KEYS.put("World ambience: fireflies, falling leaves, pollen, birds", "ambience");
+        SECTION_KEYS.put("Watchtowers: a tower on a hilltop, the view from the top, ringing the bell", "towers");
     }
     /** Sections that need another one first in a targeted run (fast travel needs the Naga gate visited). */
     private static final Map<String, List<String>> SECTION_NEEDS = Map.of("travel", List.of("naga"));
@@ -348,6 +350,12 @@ public final class PlaytestClient {
 
         section(s, "Wild sites: natural ruins and camps, guards, your own share, the journal");
         later(s, PlaytestClient::wildSites);
+
+        section(s, "World ambience: fireflies, falling leaves, pollen, birds");
+        later(s, PlaytestClient::ambience);
+
+        section(s, "Watchtowers: a tower on a hilltop, the view from the top, ringing the bell");
+        later(s, PlaytestClient::towers);
 
         section(s, "Finish");
         waitTicks(s, 60);
@@ -1728,6 +1736,97 @@ public final class PlaytestClient {
         } catch (RuntimeException ex) {
             return null;
         }
+    }
+
+    /**
+     * Ambient life (client/Ambience): out past the town in a patch of forest with a few trees, fireflies come out at
+     * night and leaves fall and pollen drifts by day. Screenshots of both.
+     */
+    private static void ambience(List<Step> s) {
+        later(s, x -> {
+            int[] c = pos("center");
+            cmd(x, "gamemode spectator");
+            cmd(x, "spreadplayers " + (c[0] + 420) + " " + (c[2] + 60) + " 0 8 false @s");
+            waitTicks(x, 60);
+            cmd(x, "gamemode survival");
+            cmd(x, "execute at @s run fillbiome ~-28 ~-16 ~-28 ~28 ~24 ~28 minecraft:forest");
+            for (int[] o : new int[][] {{4, 3}, {-5, 2}, {2, -6}, {-3, -4}, {7, -1}, {-7, 6}}) {
+                cmd(x, "execute at @s run setblock ~" + o[0] + " ~-1 ~" + o[1] + " minecraft:grass_block");
+                cmd(x, "execute at @s run place feature minecraft:fancy_oak ~" + o[0] + " ~ ~" + o[1]);
+            }
+            cmd(x, "kill @e[type=!minecraft:player,tag=kingdom_wild_guard]");
+            cmd(x, "weather clear");
+            cmd(x, "time set 18000");
+            int[] before = new int[1];
+            run(x, () -> before[0] = Ambience.fireflies);
+            waitTicks(x, 200);
+            shot(x, "ambience-night-fireflies");
+            check(x, () -> Ambience.fireflies > before[0] ? null : "no fireflies at night in a forest: " + Ambience.debug());
+            int[] day = new int[2];
+            run(x, () -> {
+                day[0] = Ambience.leaves;
+                day[1] = Ambience.motes;
+            });
+            cmd(x, "time set 6000");
+            waitTicks(x, 200);
+            shot(x, "ambience-day-leaves");
+            check(x, () -> Ambience.leaves > day[0] ? null : "no falling leaves under trees by day: " + Ambience.debug());
+            check(x, () -> Ambience.motes > day[1] ? null : "no pollen in a forest by day: " + Ambience.debug());
+            run(x, () -> note("ambience: " + Ambience.fireflies + " fireflies, " + Ambience.leaves + " leaves, " + Ambience.motes
+                    + " motes, " + Ambience.mists + " mist, " + Ambience.birds + " birds"));
+            cmd(x, "time set noon");
+        });
+    }
+
+    /** Builds the watchtower nearest town, looks at it from down the hill, climbs to the top and rings the real bell. */
+    private static void towers(List<Step> s) {
+        cmd(s, "time set noon");
+        cmd(s, "weather clear");
+        cmd(s, "gamemode survival");
+        cmd(s, "kingdom admin wild towers build");
+        waitFor(s, "a watchtower", () -> chatAll().contains("TOWER ") || chatAll().contains("watchtower") && chatAll().contains("can't"), 20 * 90);
+        waitTicks(s, 160);
+        shot(s, "tower-from-the-hill");
+        later(s, x -> {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("TOWER (.+?) bell (-?\\d+) (-?\\d+) (-?\\d+)").matcher(chatAll());
+            if (!m.find()) {
+                check(x, () -> "no watchtower was built (chat: " + chatSince() + ")");
+                return;
+            }
+            String name = m.group(1);
+            net.minecraft.core.BlockPos bell = new net.minecraft.core.BlockPos(Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3)), Integer.parseInt(m.group(4)));
+            cmd(x, "time set 13000");
+            waitTicks(x, 80);
+            shot(x, "tower-dusk-signal-fire");
+            cmd(x, "time set noon");
+            cmd(x, "kingdom admin wild towers top");
+            waitTicks(x, 80);
+            shot(x, "tower-view-from-the-top");
+            waitFor(x, "the HUD's Explore line pointing at " + name, () -> {
+                var e = ClientState.explore();
+                return e != null && ClientState.str(e, "text").contains(name);
+            }, 20 * 10);
+            shot(x, "tower-hud-explore-line");
+            // strike the bell on the side that faces the player, the way a player rings it
+            run(x, () -> {
+                Minecraft mc = Minecraft.getInstance();
+                var state = mc.level.getBlockState(bell);
+                var me = mc.player.position();
+                double dx = me.x - (bell.getX() + 0.5), dz = me.z - (bell.getZ() + 0.5);
+                net.minecraft.core.Direction side = net.minecraft.core.Direction.getNearest(dx, 0, dz);
+                note("bell at " + bell.toShortString() + " is " + state + ", player " + String.format("%.1f", Math.sqrt(dx * dx + dz * dz))
+                        + " blocks away at y " + String.format("%.1f", me.y) + ", striking its " + side + " side");
+                mc.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, net.minecraft.world.phys.Vec3.atCenterOf(bell));
+                var hit = net.minecraft.world.phys.Vec3.atCenterOf(bell).add(side.getStepX() * 0.3, -0.1, side.getStepZ() * 0.3);
+                mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, new net.minecraft.world.phys.BlockHitResult(hit, side, bell, false));
+            });
+            waitFor(x, "the survey to start", () -> chatAll().contains("Surveyed " + name), 20 * 15);
+            // the sites around are worked out a few milliseconds a tick: wait for the closing line, not the first one
+            waitFor(x, "the survey to finish", () -> chatAll().contains("Fast travel here is unlocked"), 20 * 120);
+            shot(x, "tower-survey-done");
+            check(x, () -> chatAll().contains("Fast travel here is unlocked") ? null : "ringing the bell didn't finish a survey (chat: " + chatSince() + ")");
+            run(x, () -> note("watchtower: " + name + " at " + bell.toShortString()));
+        });
     }
 
     private static void wildSites(List<Step> s) {

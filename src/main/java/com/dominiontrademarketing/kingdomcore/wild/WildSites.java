@@ -86,7 +86,7 @@ public final class WildSites {
 
     private WildSites() {}
 
-    static WildSettings settings() {
+    public static WildSettings settings() {
         return Definitions.wild();
     }
 
