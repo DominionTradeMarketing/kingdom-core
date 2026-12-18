@@ -127,6 +127,7 @@ public class KingdomCore {
         bus.addListener(DungeonManager::onRespawn);
         bus.addListener(DungeonManager::onLogin);
         bus.addListener(DungeonManager::onIncomingDamage);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.dungeon.ChapterScaling::onIncomingDamage);
         bus.addListener(DungeonManager::onEntityJoin);
         // Land protection: town, spawn, boss gates, dungeons and clan kingdoms.
         bus.addListener(Land::onBreak);

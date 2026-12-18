@@ -507,6 +507,7 @@ public final class DungeonManager {
         }
         boss.addTag(RUN_TAG);
         boss.addTag(TOKEN_PREFIX + token);
+        ChapterScaling.apply(boss, def.id());
         if (!level.addFreshEntity(boss)) return null;
         return boss;
     }
