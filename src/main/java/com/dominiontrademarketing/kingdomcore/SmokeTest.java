@@ -695,6 +695,38 @@ public final class SmokeTest {
         if (!day.contains("spider")) problems.add("no spiders by day just outside town");
         if (!night.contains("spider")) problems.add("no spiders at night just outside town");
         if (day.size() < 2) problems.add("only " + day + " by day just outside town");
+        // Calm wilds (play test 2026-12-18: "15 mobs if I stand still for 10 seconds"): standing still never piles
+        // up more than the ring's cap, and a quest hunter mostly gets their prey.
+        hostiles(level, ring, true);
+        for (int i = 0; i < 60; i++) com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.trySpawn(level, ring, random);
+        int crowd = com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.nearby(level, ring);
+        seen.append(" ring1crowd=").append(crowd);
+        if (crowd > com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.LOCAL_CAP_RING1) problems.add(crowd + " enemies piled up just outside town");
+        hostiles(level, ring, true);
+        int preyGroups = 0, otherGroups = 0, otherCount = 0;
+        for (int i = 0; i < 80 && preyGroups + otherGroups < 20; i++) {
+            int n = com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.trySpawn(level, ring, random,
+                    java.util.Set.of(net.minecraft.world.entity.EntityType.SPIDER));
+            if (n == 0) continue;
+            List<String> got = hostiles(level, ring, true);
+            if (got.contains("spider")) preyGroups++;
+            else {
+                otherGroups++;
+                otherCount += n;
+            }
+        }
+        seen.append(" huntPrey=").append(preyGroups).append(" huntOther=").append(otherGroups);
+        if (preyGroups < 10) problems.add("quest prey only " + preyGroups + " of " + (preyGroups + otherGroups) + " spawns");
+        if (otherCount > otherGroups) problems.add("non-prey enemies came in groups during a hunt");
+        // The vanilla spawner no longer adds wild monsters on top (only this spawner does).
+        var bandit = com.dominiontrademarketing.kingdomcore.registry.ModEnemies.ROAD_BANDIT.get().create(level);
+        var spider = net.minecraft.world.entity.EntityType.SPIDER.create(level);
+        if (!com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.blocksNatural(level, bandit, net.minecraft.world.entity.MobSpawnType.NATURAL)) problems.add("vanilla spawner still places our enemies");
+        if (!com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.blocksNatural(level, spider, net.minecraft.world.entity.MobSpawnType.NATURAL)) problems.add("vanilla spawner still places spiders");
+        if (com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.blocksNatural(level, bandit, net.minecraft.world.entity.MobSpawnType.COMMAND)) problems.add("commands can't summon enemies");
+        if (com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.blocksNatural(level, spider, net.minecraft.world.entity.MobSpawnType.SPAWNER)) problems.add("spider spawners blocked");
+        bandit.discard();
+        spider.discard();
         // Wildlife top-up, by day on grass.
         level.setDayTime(24_000L * 11 + 6_000);
         level.getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class, new net.minecraft.world.phys.AABB(ring).inflate(80))
