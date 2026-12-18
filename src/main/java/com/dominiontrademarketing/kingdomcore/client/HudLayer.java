@@ -156,14 +156,15 @@ public final class HudLayer {
         if (goal != null) {
             boolean hasTarget = goal.has("x");
             List<FormattedCharSequence> lines = font.split(Component.literal(ClientState.str(goal, "text")), inner - 14);
-            if (lines.size() > 2) CLIPPED.add(ClientState.str(goal, "text"));
+            // up to three lines for the step (hints carry where and when); anything longer is a text bug
+            if (lines.size() > 3) CLIPPED.add(ClientState.str(goal, "text"));
             int textY = cy[0];
-            for (int i = 0; i < lines.size() && i < 2; i++) {
+            for (int i = 0; i < lines.size() && i < 3; i++) {
                 FormattedCharSequence line = lines.get(i);
                 int ly = textY + i * 10;
                 draw.add(() -> g.drawString(font, line, x + 18, ly, 0xFF7FD4FF, true));
             }
-            cy[0] += Math.min(2, lines.size()) * 10;
+            cy[0] += Math.min(3, lines.size()) * 10;
             if (hasTarget) {
                 Vec3 me = mc.player.position();
                 double dx = goal.get("x").getAsDouble() - me.x;

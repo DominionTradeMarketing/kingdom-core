@@ -565,7 +565,7 @@ public final class ClientSync {
             }
             if (st == QuestDefinition.Status.AVAILABLE) {
                 NpcManager.Role role = NpcManager.Role.byId(story.giver());
-                JsonObject g = goalJson(label + "accept " + story.name() + " (quest log J or the " + (role != null ? role.title() : "quest giver") + ")",
+                JsonObject g = goalJson(label + "start " + story.name() + " at the " + (role != null ? role.title() : "quest giver"),
                         role != null ? npc(data, role) : null, player);
                 g.addProperty("story", true);
                 return g;
