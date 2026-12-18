@@ -931,6 +931,29 @@ public final class GameplaySelfTest {
             }
         }
 
+        // shared loot: a friend gets their own roll of a kill straight into their bag, once per kill
+        {
+            var cow = net.minecraft.world.entity.EntityType.COW.create(a.serverLevel());
+            if (cow == null) {
+                bad.add("no cow for the shared loot check");
+            } else {
+                cow.moveTo(a.getX() + 2, a.getY(), a.getZ(), 0, 0);
+                int before = b.getInventory().countItem(net.minecraft.world.item.Items.BEEF);
+                var source = a.damageSources().playerAttack(a);
+                com.dominiontrademarketing.kingdomcore.qol.SharedLoot.claim(cow, a.getUUID());
+                com.dominiontrademarketing.kingdomcore.qol.SharedLoot.share(cow, source, a);
+                com.dominiontrademarketing.kingdomcore.qol.SharedLoot.share(cow, source, b);
+                int got = b.getInventory().countItem(net.minecraft.world.item.Items.BEEF) - before;
+                com.dominiontrademarketing.kingdomcore.qol.SharedLoot.share(cow, source, b);
+                int again = b.getInventory().countItem(net.minecraft.world.item.Items.BEEF) - before - got;
+                cow.discard();
+                if (got < 1) bad.add("party mate got no shared loot from a kill");
+                if (again != 0) bad.add("party mate rolled the same kill twice");
+                if (a.getInventory().countItem(net.minecraft.world.item.Items.BEEF) > 0) bad.add("killer got a shared roll on top of the drops");
+                b.getInventory().clearOrCountMatchingItems(st -> st.is(net.minecraft.world.item.Items.BEEF), -1, b.inventoryMenu.getCraftSlots());
+            }
+        }
+
         // no friendly fire, from a hit or a skill projectile
         var hit = new LivingIncomingDamageEvent(b, new DamageContainer(a.damageSources().playerAttack(a), 4f));
         NeoForge.EVENT_BUS.post(hit);
