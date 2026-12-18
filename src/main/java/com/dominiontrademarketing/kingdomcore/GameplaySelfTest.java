@@ -101,6 +101,7 @@ public final class GameplaySelfTest {
         out.add(part("mining: Jeweler sells, cuts, cracks geodes; vein mining, rich ore, ranks, Ore Sense, Frenzy", () -> jeweler(level, hero, center)));
         out.add(part("Gear path: Blacksmith buys tier 1, forges tiers 2-10 behind level and boss gates, Get stronger page", () -> gearPath(level, hero, center)));
         out.add(part("boss ready levels: boss path, level step", () -> bossReadyLevels(hero)));
+        out.add(part("tips: once each, gap, buttons work", () -> tips(hero)));
         out.add(part("werewolf and vampire curses, Alchemist cure", () -> curses(level, hero, center)));
         out.add(part("party", () -> party(hero, friend)));
         out.add(part("bank: deposit, withdraw, death loss, interest, /pay, clan bank", () -> bank(level, hero, friend, center)));
@@ -1719,6 +1720,37 @@ public final class GameplaySelfTest {
      * Every boss says the level it's meant for (the level of the gear tier it opens, rising with the boss order), the
      * boss path shows it with a "Get to Lv N" step while the player is under it, and the step is done once they reach it.
      */
+    /**
+     * The one-time tips (qol/Tips): ids are unique, every button runs a real command, a tip shows once (relog or
+     * death don't repeat it), and a second tip waits for the two-minute gap.
+     */
+    private static String tips(FakePlayer hero) {
+        List<String> bad = new ArrayList<>();
+        var tips = com.dominiontrademarketing.kingdomcore.qol.Tips.TIPS;
+        java.util.Set<String> ids = new java.util.HashSet<>();
+        var dispatcher = hero.server.getCommands().getDispatcher();
+        var source = hero.createCommandSourceStack();
+        for (var t : tips) {
+            if (!ids.add(t.id())) bad.add("tip id twice: " + t.id());
+            var parsed = dispatcher.parse(t.command(), source);
+            if (parsed.getReader().canRead() || !parsed.getExceptions().isEmpty() || parsed.getContext().getCommand() == null)
+                bad.add("tip " + t.id() + " button runs no command: /" + t.command());
+        }
+        com.dominiontrademarketing.kingdomcore.qol.Tips.reset(hero);
+        try {
+            com.dominiontrademarketing.kingdomcore.qol.Tips.trigger(hero, "death");
+            if (!com.dominiontrademarketing.kingdomcore.qol.Tips.shown(hero, "death")) bad.add("death tip not remembered");
+            if (com.dominiontrademarketing.kingdomcore.qol.Tips.due(hero) != null) bad.add("a second tip came without the gap");
+            com.dominiontrademarketing.kingdomcore.qol.Tips.trigger(hero, "death");
+            if (com.dominiontrademarketing.kingdomcore.qol.Tips.shown(hero, "death")
+                    && hero.getPersistentData().getCompound(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG)
+                            .getString("kingdom_core_tips").split(",").length != 1) bad.add("death tip saved twice");
+        } finally {
+            com.dominiontrademarketing.kingdomcore.qol.Tips.reset(hero);
+        }
+        return verdict(bad, tips.size() + " tips");
+    }
+
     private static String bossReadyLevels(FakePlayer hero) {
         List<String> bad = new ArrayList<>();
         PlayerRecord r = KingdomData.get(hero.server).player(hero.getUUID());

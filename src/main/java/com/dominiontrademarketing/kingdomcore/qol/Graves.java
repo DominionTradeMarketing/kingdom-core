@@ -167,6 +167,7 @@ public final class Graves {
         if (event.isEndConquered() || !(event.getEntity() instanceof ServerPlayer player)) return;
         Integer id = LAST_GRAVE.remove(player.getUUID());
         if (id == null) return;
+        Tips.trigger(player, "death");
         Grave grave = KingdomData.get(player.server).graves().get(id);
         if (grave == null) return;
         giveCompass(player, grave);
