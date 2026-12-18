@@ -391,10 +391,13 @@ def screen_chunks(repo: Path) -> list[dict]:
                 elif kind == "chip" and t and t[0]:
                     lines.append(f"(shows: {t[0]})")
                 elif kind in ("action", "locked", "info") and len(t) >= 2 and (t[1] or (len(t) > 2 and t[2])):
-                    label, detail = t[1] or "(one row per entry)", (t[2] if len(t) > 2 else "")
+                    label, detail = t[1], (t[2] if len(t) > 2 else "")
                     cmd = t[3] if kind == "action" and len(t) > 3 and t[3] else ""
                     what = {"action": "Button", "locked": "Locked row (not available yet)", "info": "Row"}[kind]
-                    row = f"- {what} \"{label}\"" + (f": {detail}" if detail else "")
+                    if label:
+                        row = f"- {what} \"{label}\"" + (f": {detail}" if detail else "")
+                    else:  # the label is each entry's own name (a title, a mount, a gem...)
+                        row = f"- One {what.lower()} for each entry, named after it: {detail}"
                     if cmd and not cmd.startswith("…"):
                         row += f" (same as typing /{cmd})"
                     lines.append(row)

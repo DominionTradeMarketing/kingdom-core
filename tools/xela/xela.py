@@ -272,13 +272,15 @@ How to answer:
 @dataclass
 class Settings:
     lm_url: str = "http://127.0.0.1:1234"
-    model: str = "qwen3.5-4b"              # small model for when big Xela is off (server running)
+    model: str = "qwen3.5-9b"              # helper model for when big Xela is off (server running): accurate,
+                                           # about 14 s an answer, partly on the GPU
+    fallback_model: str = "qwen3.5-4b"     # used if the helper model can't load: about 4 s, slips on keys more
     context: int = 12288
     ttl_seconds: int = 900                 # LM Studio unloads the small model after this long unused
     prefer_loaded: bool = True             # if big Xela is loaded already, use her
     lms: str = ""                          # path to the lms CLI; found automatically
     gpu_lock: str = "~/imagegen/gpu.lock"  # shared with kc-img so art and answers don't fight over the GPU
-    timeout: int = 120
+    timeout: int = 180
     max_tokens: int = 700
     verify: bool = True                    # second quick pass that checks keys and commands in the draft
 
@@ -318,31 +320,44 @@ class LMStudio:
         return [m for m in data if m.get("state") == "loaded" and m.get("type") in ("llm", "vlm")]
 
     def pick(self) -> str:
-        """The model to answer with: big Xela if she's on, else the small helper model (loaded on demand)."""
+        """The model to answer with: big Xela if she's on, else the helper model (loaded on demand),
+        else the smaller fallback."""
         live = self.loaded()
         ids = [m["id"] for m in live]
-        if self.s.model in ids:
-            return self.s.model
+        for own in (self.s.model, self.s.fallback_model):
+            if own in ids:
+                return own
         if self.s.prefer_loaded and ids:
             return ids[0]
-        self._load_small()
-        return self.s.model
+        try:
+            self._load(self.s.model, full_gpu=False)
+            return self.s.model
+        except ModelError as e:
+            if not self.s.fallback_model or self.s.fallback_model == self.s.model:
+                raise
+            print(f"xela: {e}; using {self.s.fallback_model}", file=sys.stderr)
+        self._load(self.s.fallback_model, full_gpu=True)
+        return self.s.fallback_model
 
-    def _load_small(self):
+    def _load(self, model: str, full_gpu: bool):
         if not Path(self.lms).exists():
             return  # LM Studio loads it on first use (just-in-time) with its own defaults
-        cmd = [self.lms, "load", self.s.model, "--identifier", self.s.model, "--context-length", str(self.s.context),
-               "--gpu", "max", "--ttl", str(self.s.ttl_seconds), "-y"]
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=240)
+        # The 9b is bigger than the card: LM Studio decides how much goes on the GPU. The 4b fits whole.
+        cmd = [self.lms, "load", model, "--identifier", model, "--context-length", str(self.s.context),
+               "--ttl", str(self.s.ttl_seconds), "-y"] + (["--gpu", "max"] if full_gpu else [])
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=240)
+        except subprocess.TimeoutExpired as e:
+            raise ModelError(f"loading {model} took too long") from e
         if r.returncode != 0:
-            raise ModelError(f"couldn't load {self.s.model}: {(r.stderr or r.stdout)[-300:]}")
+            raise ModelError(f"couldn't load {model}: {(r.stderr or r.stdout)[-300:]}")
 
     def chat(self, model: str, messages: list[dict]) -> str:
         body = {"model": model, "messages": messages, "temperature": 0.2, "max_tokens": self.s.max_tokens,
                 "ttl": self.s.ttl_seconds, "stream": False,
                 # Qwen 3.5 is a thinking model: left on, it spends the whole budget thinking and says nothing.
                 # gpt-oss (big Xela) can't turn it off, so she thinks briefly instead.
-                "reasoning_effort": "none" if model == self.s.model else "low"}
+                "reasoning_effort": "none" if model in (self.s.model, self.s.fallback_model) else "low"}
         r = self._http("POST", "/v1/chat/completions", body, timeout=self.s.timeout)
         try:
             text = r["choices"][0]["message"].get("content") or ""
@@ -435,7 +450,7 @@ class Xela:
             except ModelError as e:
                 print(f"xela: model error: {e}", file=sys.stderr)
                 return fallback(chunks, "the AI is busy or off")
-            if raw and self.s.verify and model == self.s.model and KEYISH.search(raw):
+            if raw and self.s.verify and model == self.s.fallback_model and KEYISH.search(raw):
                 try:
                     raw = self.lm.chat(model, self._check(raw, chunks)) or raw
                 except ModelError as e:
