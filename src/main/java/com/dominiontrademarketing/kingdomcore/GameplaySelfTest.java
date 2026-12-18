@@ -614,6 +614,20 @@ public final class GameplaySelfTest {
             var chains = com.dominiontrademarketing.kingdomcore.quest.StoryChains.chains();
             if (chains.isEmpty() || !chains.get(0).quests().equals(List.of("venom_tracks", "swamp_scout_recon", "the_poison_coil", "slay_the_naga")))
                 bad.add("Naga story chain is " + chains);
+            // every boss has its own story after the Naga's, each starting right after the boss quest before it
+            for (var d : com.dominiontrademarketing.kingdomcore.quest.BossPath.order()) {
+                if (chains.stream().noneMatch(c -> c.boss().equals(d.id()))) bad.add("no story chain leads to the " + d.id());
+            }
+            for (int ci = 1; ci < chains.size(); ci++) {
+                var prev = chains.get(ci - 1);
+                QuestDefinition first = Definitions.quests().get(chains.get(ci).quests().get(0));
+                String prevEnd = prev.quests().get(prev.quests().size() - 1);
+                if (first == null || !prevEnd.equals(first.requiresQuest()))
+                    bad.add(chains.get(ci).title() + " doesn't start after " + prevEnd);
+                var started = com.dominiontrademarketing.kingdomcore.quest.StoryChains.after(prevEnd);
+                if (started == null || first == null || !started.id().equals(first.id()))
+                    bad.add("after " + prevEnd + " the story goes to " + (started == null ? "nothing" : started.id()));
+            }
             // Quest log groups (quest/QuestGuide): every quest sorts into a kind, and a new player is pointed at the story.
             java.util.Map<String, String> kinds = java.util.Map.of("venom_tracks", "story", "zombie_cull", "bounty",
                     "bread_for_the_watch", "request", "stable_moss_pup", "mount", "alchemist", "companion");
