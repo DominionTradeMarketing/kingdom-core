@@ -69,6 +69,7 @@ public final class Skills {
         r.classId = def.id();
         SpinOffs.syncFamily(r, def.id());
         SpinOffs.fillEmptyKeys(r, def);
+        SpinOffSkills.clear(player.getUUID());
         com.dominiontrademarketing.kingdomcore.curse.Curses.onClassChanged(player);
         ClassDefinition kitDef = SpinOffs.familyDef(def);
         boolean kit = giveStarterKit(player, r, kitDef != null ? kitDef : def);

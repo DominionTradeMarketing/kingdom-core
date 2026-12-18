@@ -42,6 +42,7 @@ public final class SpinOffSkills {
     static final float FRENZY_FULL_AT = 0.10f;
 
     private static final Map<UUID, Float> UNDYING_DEALT = new HashMap<>();
+    private static final String[] TIMERS = {"blood_moon", "bloodrush", "undying", "reckless"};
 
     private SpinOffSkills() {}
 
@@ -218,8 +219,13 @@ public final class SpinOffSkills {
         return 1f + FRENZY_MAX * Math.min(1f, missing / (1f - FRENZY_FULL_AT));
     }
 
-    /** The player {@code p} hits {@code victim} for {@code amount} (after other passives). Returns the new amount. */
-    static float onAttack(ServerPlayer p, LivingEntity victim, float amount) {
+    /**
+     * The player {@code p} hits {@code victim} for {@code amount} (after other passives). Returns the new amount.
+     * {@code own} is false for hits that are only credited to the player (a companion's spell, a burn): those get no
+     * frenzy and feed no life steal, or a Cleric's smite would heal its owner through Bloodrush.
+     */
+    static float onAttack(ServerPlayer p, LivingEntity victim, float amount, boolean own) {
+        if (!own) return amount;
         if (SpinOffs.is(p, BERSERKER)) amount *= frenzy(p.getHealth(), p.getMaxHealth());
         if (Abilities.hasPassive(p, WEREWOLF, "pack_hunter") && bleeding(victim)) amount *= 1.2f;
         long now = now(p);
@@ -268,6 +274,12 @@ public final class SpinOffSkills {
     }
 
     public static void forget(UUID player) {
+        clear(player);
+    }
+
+    /** Ends every running spin-off buff: on a class change (they belong to the class you left) and on logout. */
+    public static void clear(UUID player) {
+        for (String timer : TIMERS) Abilities.Timers.clear(timer, player);
         UNDYING_DEALT.remove(player);
     }
 

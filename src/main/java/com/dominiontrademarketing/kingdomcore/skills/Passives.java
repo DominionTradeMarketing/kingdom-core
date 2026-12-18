@@ -128,7 +128,7 @@ public final class Passives {
             if (has(p, "mage", "frostbite") && victim.getTicksFrozen() > 0) mult *= 1.2f;
             if (skillHit && has(p, "mage", "arcane_mastery")) mult *= 1.15f;
             amount *= mult;
-            amount = SpinOffSkills.onAttack(p, victim, amount);
+            amount = SpinOffSkills.onAttack(p, victim, amount, direct == p || skillHit);
             if (skillHit && has(p, "warrior", "bloodlust")) p.heal(amount * 0.15f);
         }
 
