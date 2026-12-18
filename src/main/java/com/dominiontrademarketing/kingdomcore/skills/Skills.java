@@ -240,6 +240,7 @@ public final class Skills {
             return;
         }
         if (!Abilities.asSkill(skill.id(), () -> active.use(player))) return;
+        com.dominiontrademarketing.kingdomcore.anim.SkillAnims.play(player, def.id(), skill.id());
         double scale = r.has("mage", "mana_flow") ? 0.85 : 1.0;
         cooldowns.tryUse(skill.id(), now, Math.round(skill.cooldownSeconds() * 20L * scale));
         player.displayClientMessage(Component.literal(skill.name() + "!").withStyle(ChatFormatting.GOLD), true);

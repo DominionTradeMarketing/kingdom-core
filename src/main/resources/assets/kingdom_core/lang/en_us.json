@@ -53,6 +53,7 @@
   "item.kingdom_core.dusk_silk": "Dusk Silk",
   "effect.kingdom_core.bleeding": "Bleeding",
   "effect.kingdom_core.staggered": "Staggered",
+  "effect.kingdom_core.searing": "Searing",
   "entity.kingdom_core.grimtooth": "Grimtooth, the Toll Troll",
   "entity.kingdom_core.mother_gloam": "Mother Gloam",
   "entity.kingdom_core.crimson_countess": "The Crimson Countess",
@@ -489,5 +490,6 @@
   "item.kingdom_core.raw_silver": "Raw Silver",
   "item.kingdom_core.silver_ingot": "Silver Ingot",
   "item.kingdom_core.raw_deepsteel": "Raw Deepsteel",
-  "item.kingdom_core.deepsteel_ingot": "Deepsteel Ingot"
+  "item.kingdom_core.deepsteel_ingot": "Deepsteel Ingot",
+  "item.kingdom_core.geode": "Geode"
 }

@@ -41,6 +41,7 @@ public final class KingdomMenu {
     /** A menu tab: its name, icon and the key that opened that screen before (shown on hover). */
     public enum Tab {
         QUESTS("Quests", "minecraft:writable_book", "key.kingdom_core.quests"),
+        BOSSES("Bosses", "minecraft:wither_skeleton_skull", ""),
         SKILLS("Skills", "minecraft:iron_sword", "key.kingdom_core.skills"),
         LEVEL("Level", "minecraft:experience_bottle", ""),
         STRONGER("Stronger", "minecraft:anvil", ""),
@@ -110,6 +111,7 @@ public final class KingdomMenu {
     public static Tab tabOf(@javax.annotation.Nullable Screen screen) {
         if (screen == null) return null;
         if (screen instanceof QuestLogScreen) return Tab.QUESTS;
+        if (screen instanceof BossPathScreen) return Tab.BOSSES;
         if (screen instanceof SkillScreen) return Tab.SKILLS;
         if (screen instanceof PouchScreen) return Tab.POUCH;
         if (screen instanceof BestiaryScreen) return Tab.BESTIARY;
@@ -154,6 +156,7 @@ public final class KingdomMenu {
         last = tab;
         switch (tab) {
             case QUESTS -> mc.setScreen(new QuestLogScreen());
+            case BOSSES -> mc.player.connection.sendCommand("kingdom bosses");
             case SKILLS -> mc.setScreen(new SkillScreen(false));
             case POUCH -> mc.player.connection.sendCommand("kingdom pouch");
             case LEVEL -> mc.player.connection.sendCommand("kingdom level");
