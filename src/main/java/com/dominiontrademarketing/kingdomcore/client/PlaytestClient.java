@@ -2820,6 +2820,10 @@ public final class PlaytestClient {
                 clashes.add(ours.getName() + " = " + other.getName() + " (" + ours.getDefaultKey().getDisplayName().getString() + ")");
             }
         }
+        // another mod's key on one of ours fires with it (Curios' G opened accessories on the companion key)
+        for (net.minecraft.client.KeyMapping other : OtherModKeys.clashing(all)) {
+            clashes.add(other.getName() + " (another mod) is on " + other.getTranslatedKeyMessage().getString());
+        }
         return clashes.isEmpty() ? null : "key bindings clash: " + clashes;
     }
 

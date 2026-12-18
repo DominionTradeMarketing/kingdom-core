@@ -140,6 +140,7 @@ public final class KingdomClient {
 
     private static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
+        OtherModKeys.freeOnce();
         if (mc.player == null || mc.getConnection() == null) return;
         VeilstepDash.tick(mc);
         for (int i = 0; i < ACTION_KEYS.size(); i++) {
