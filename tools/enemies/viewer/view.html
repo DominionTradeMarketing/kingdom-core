@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html><head><style>body{margin:0;background:#888}</style></head>
+<body>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+// Renders a Bedrock/GeckoLib geo the way Blockbench does (Java space: x mirrored, rot [-x,-y,z], order ZYX).
+window.renderModel = async function (opts) {
+  const {geo, tex, anims, anim, time, yaw, pitch, w, h, bg, ground, glow} = opts;
+  const g = geo['minecraft:geometry'][0];
+  const TW = g.description.texture_width, TH = g.description.texture_height;
+  const img = new Image(); img.src = tex; await img.decode();
+  const texture = new THREE.Texture(img); texture.magFilter = THREE.NearestFilter; texture.minFilter = THREE.NearestFilter;
+  texture.colorSpace = THREE.SRGBColorSpace; texture.needsUpdate = true; texture.flipY = false;
+  // glow: like the mod's GlowGeoRenderer (entityTranslucent, full-bright) for ghosts and wisps
+  const mat = glow ? new THREE.MeshBasicMaterial({map: texture, transparent: true, depthWrite: false, side: THREE.DoubleSide})
+                   : new THREE.MeshLambertMaterial({map: texture, alphaTest: 0.1, side: THREE.DoubleSide});
+  const renderer = new THREE.WebGLRenderer({antialias: true, preserveDrawingBuffer: true, alpha: true});
+  renderer.setPixelRatio(1); renderer.setSize(w, h); document.body.appendChild(renderer.domElement);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(bg || '#8a96a6');
+  scene.add(new THREE.AmbientLight(0xffffff, 1.35));
+  const l1 = new THREE.DirectionalLight(0xffffff, 1.5); l1.position.set(0.3, 1, -0.6); scene.add(l1);
+  const l2 = new THREE.DirectionalLight(0xffffff, 0.55); l2.position.set(-0.3, 1, 0.7); scene.add(l2);
+  const pose = {};
+  function sample(ch, t) {
+    const keys = Object.keys(ch).map(parseFloat).sort((a, b) => a - b);
+    const get = k => { const v = ch[Object.keys(ch).find(s => Math.abs(parseFloat(s) - k) < 1e-6)]; return Array.isArray(v) ? v : (v.post || v.vector || v); };
+    if (t <= keys[0]) return get(keys[0]);
+    for (let i = 0; i < keys.length - 1; i++) if (t <= keys[i + 1]) {
+      const a = get(keys[i]), b = get(keys[i + 1]), f = (t - keys[i]) / (keys[i + 1] - keys[i]);
+      return a.map((x, j) => x + (b[j] - x) * f);
+    }
+    return get(keys[keys.length - 1]);
+  }
+  if (anim && anims && anims.animations[anim]) {
+    const A = anims.animations[anim];
+    for (const [bn, chs] of Object.entries(A.bones || {})) {
+      pose[bn] = {};
+      for (const [k, ch] of Object.entries(chs)) pose[bn][k] = Array.isArray(ch) ? ch : sample(ch, time || 0);
+    }
+  }
+  const groups = {}; const root = new THREE.Group(); scene.add(root);
+  const d2r = Math.PI / 180;
+  for (const b of g.bones) {
+    const grp = new THREE.Group(); grp.rotation.order = 'ZYX';
+    const p = b.pivot || [0, 0, 0];
+    grp.userData.pivot = [-p[0], p[1], p[2]];
+    let r = (b.rotation || [0, 0, 0]).slice();
+    const pr = pose[b.name] || {};
+    if (pr.rotation) r = r.map((x, i) => x + pr.rotation[i]);
+    grp.rotation.set(-r[0] * d2r, -r[1] * d2r, r[2] * d2r);
+    grp.userData.offset = pr.position ? [-pr.position[0], pr.position[1], pr.position[2]] : [0, 0, 0];
+    if (pr.scale) { const s = pr.scale; grp.scale.set(Array.isArray(s) ? s[0] : s, Array.isArray(s) ? s[1] : s, Array.isArray(s) ? s[2] : s); }
+    groups[b.name] = grp; grp.userData.bone = b;
+  }
+  for (const b of g.bones) {
+    const grp = groups[b.name]; const par = b.parent ? groups[b.parent] : root;
+    const pp = b.parent ? par.userData.pivot : [0, 0, 0];
+    const pv = grp.userData.pivot, of = grp.userData.offset;
+    grp.position.set(pv[0] - pp[0] + of[0], pv[1] - pp[1] + of[1], pv[2] - pp[2] + of[2]);
+    par.add(grp);
+    for (const c of (b.cubes || [])) {
+      const [ox, oy, oz] = c.origin, [sw, sh, sd] = c.size, inf = c.inflate || 0;
+      const x0 = -(ox + sw) - inf, x1 = -ox + inf, y0 = oy - inf, y1 = oy + sh + inf, z0 = oz - inf, z1 = oz + sd + inf;
+      // face uv rects [u0,v0,u1,v1] (u1<u0 means flipped)
+      let faces = {};
+      if (Array.isArray(c.uv)) {
+        const [u, v] = c.uv, W = Math.floor(sw + 1e-6), H = Math.floor(sh + 1e-6), D = Math.floor(sd + 1e-6);  // box UV uses floored sizes
+        faces = {
+          north: [u + D, v + D, u + D + W, v + D + H], east: [u, v + D, u + D, v + D + H],
+          south: [u + 2 * D + W, v + D, u + 2 * D + 2 * W, v + D + H], west: [u + D + W, v + D, u + 2 * D + W, v + D + H],
+          up: [u + D + W, v + D, u + D, v], down: [u + D + 2 * W, v, u + D + W, v + D],
+        };
+        if (c.mirror) for (const k in faces) { const f = faces[k]; faces[k] = [f[2], f[1], f[0], f[3]]; }
+        if (c.mirror) { const e = faces.east; faces.east = faces.west; faces.west = e; }
+      } else {
+        for (const [k, f] of Object.entries(c.uv)) { const [u, v] = f.uv, [a, bb] = f.uv_size; faces[k] = [u, v, u + a, v + bb]; }
+      }
+      // corners: tl, tr, br, bl as seen from outside
+      const C = {
+        north: [[x1, y1, z0], [x0, y1, z0], [x0, y0, z0], [x1, y0, z0]],
+        south: [[x0, y1, z1], [x1, y1, z1], [x1, y0, z1], [x0, y0, z1]],
+        east: [[x1, y1, z1], [x1, y1, z0], [x1, y0, z0], [x1, y0, z1]],
+        west: [[x0, y1, z0], [x0, y1, z1], [x0, y0, z1], [x0, y0, z0]],
+        up: [[x1, y1, z1], [x0, y1, z1], [x0, y1, z0], [x1, y1, z0]],
+        down: [[x1, y0, z0], [x0, y0, z0], [x0, y0, z1], [x1, y0, z1]],
+      };
+      const pos = [], uvs = [], idx = []; let n = 0;
+      for (const [k, f] of Object.entries(faces)) {
+        if (!C[k]) continue;
+        const [u0, v0, u1, v1] = f; if (u0 === u1 || v0 === v1) continue;
+        const q = C[k];
+        const tuv = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+        for (let i = 0; i < 4; i++) { pos.push(...q[i]); uvs.push(tuv[i][0] / TW, tuv[i][1] / TH); }
+        idx.push(n, n + 2, n + 1, n, n + 3, n + 2); n += 4;
+      }
+      const geom = new THREE.BufferGeometry();
+      geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geom.setIndex(idx); geom.computeVertexNormals();
+      const mesh = new THREE.Mesh(geom, mat);
+      let holder = grp;
+      if (c.rotation) {
+        const cp = c.pivot || [0, 0, 0];
+        const h2 = new THREE.Group(); h2.rotation.order = 'ZYX';
+        h2.position.set(-cp[0] - pv[0], cp[1] - pv[1], cp[2] - pv[2]);
+        h2.rotation.set(-c.rotation[0] * d2r, -c.rotation[1] * d2r, c.rotation[2] * d2r);
+        grp.add(h2); mesh.position.set(-(-cp[0]), -cp[1], -cp[2]); holder = h2;
+      } else mesh.position.set(-pv[0], -pv[1], -pv[2]);
+      holder.add(mesh);
+    }
+  }
+  if (ground !== false) {
+    const gm = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshLambertMaterial({color: ground || '#6d8a4a'}));
+    gm.rotation.x = -Math.PI / 2; gm.position.y = -0.01; scene.add(gm);
+  }
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(root); const size = box.getSize(new THREE.Vector3()); const ctr = box.getCenter(new THREE.Vector3());
+  const R = Math.max(size.x, size.y, size.z) * 1.25 + 8;
+  const cam = new THREE.PerspectiveCamera(30, w / h, 1, 2000);
+  const yy = (yaw ?? 30) * d2r, pp = (pitch ?? 12) * d2r;
+  cam.position.set(ctr.x + Math.sin(yy) * Math.cos(pp) * R * 1.9, ctr.y + Math.sin(pp) * R * 1.9, ctr.z - Math.cos(yy) * Math.cos(pp) * R * 1.9);
+  cam.lookAt(ctr);
+  renderer.render(scene, cam);
+  return renderer.domElement.toDataURL('image/png');
+};
+window.ready = true;
+</script></body></html>

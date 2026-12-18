@@ -1,11 +1,24 @@
 {
-  "_comment": "Resistance (amount = level) on the owner and everyone near.",
+  "_comment": "Tank. Resistance (amount = level) on everyone near every interval, and pulls monsters near off you onto itself (taunt). Sword and shield. Draft numbers.",
   "name": "Vanguard",
-  "ability": "resistance",
+  "role": "Tank",
+  "summary": "Pulls monsters off you and your party onto itself, and gives everyone near Resistance. Hits with sword and shield and takes the beating so you don't.",
+  "ability": "taunt",
   "amount": 1,
-  "interval_seconds": 8,
-  "radius": 8,
+  "interval_seconds": 6,
+  "radius": 10,
   "recall_seconds": 60,
-  "max_health": 44,
-  "skin": "minecraft:textures/entity/player/wide/kai.png"
+  "max_health": 60,
+  "attack": "melee",
+  "attack_damage": 4,
+  "attack_seconds": 1.4,
+  "hand": "minecraft:iron_sword",
+  "offhand": "minecraft:shield",
+  "skin": "minecraft:textures/entity/player/wide/kai.png",
+  "barks": {
+    "call": ["Shield up. Point me at them.", "I'll hold the line."],
+    "fight": ["Behind me!", "Over here, you brutes!"],
+    "taunt": ["Face ME!", "Your fight is with me!", "Come on then!"],
+    "down": ["Line... broken. I'll be back."]
+  }
 }
