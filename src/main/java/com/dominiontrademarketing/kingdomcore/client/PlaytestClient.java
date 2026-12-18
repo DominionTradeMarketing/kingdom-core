@@ -1837,6 +1837,9 @@ public final class PlaytestClient {
             // nothing to push us off the steps: a 2026-12-18 run drifted sideways onto the ground beside the cut with
             // 8 creatures (clan helpers, animals) around
             cmd(x, "kill @e[type=!minecraft:player,type=!minecraft:item_frame,distance=..32]");
+            // back on the middle of the path: siege raiders around us had pushed us two blocks sideways before they
+            // were killed, and W then walked along the ground beside the cut (batch 2026-12-18 at 807 111 -23)
+            tp(x, ox, e[1], oz, ox + e[3] * 10, e[1] - 3, oz + e[4] * 10);
             // in: down the first flight, along the landing, down the second flight
             walk(x, e[3], e[4], (e[5] + 6) * 5 + 20);
             if (e[8] > 0) {
