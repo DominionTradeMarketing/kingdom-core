@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "kingdom_core:misers_charm",
+    "kingdom_core:prospectors_charm",
+    "kingdom_core:herbalists_charm",
+    "kingdom_core:riders_charm",
+    "kingdom_core:hunters_charm"
+  ]
+}

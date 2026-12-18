@@ -48,6 +48,12 @@ public final class Cooldowns {
         readyAt.remove(key);
     }
 
+    /** Brings {@code key} forward by {@code ticks} (never below ready). Does nothing if it isn't cooling down. */
+    public void shorten(String key, long ticks) {
+        Long ready = readyAt.get(key);
+        if (ready != null) readyAt.put(key, ready - Math.max(0, ticks));
+    }
+
     public void clear() {
         readyAt.clear();
         length.clear();
