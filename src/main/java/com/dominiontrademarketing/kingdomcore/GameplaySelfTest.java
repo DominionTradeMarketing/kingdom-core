@@ -656,13 +656,7 @@ public final class GameplaySelfTest {
                 if (!path.has("current") || !path.get("current").getAsString().equals("naga")) bad.add("boss path current is " + path.get("current"));
                 var first = list.get(0).getAsJsonObject();
                 if (!first.get("state").getAsString().equals("current")) bad.add("boss path: the Naga isn't current");
-                // the four story parts, after a "Get to Lv N" step when the Naga has a ready level (gear ladder)
-                int nagaReady = com.dominiontrademarketing.kingdomcore.quest.BossPath.readyLevel("naga");
-                int roadSteps = 4 + (nagaReady > 0 ? 1 : 0);
-                var road = first.getAsJsonArray("steps");
-                if (road.size() != roadSteps) bad.add("boss path: Naga road has " + road.size() + " steps, expected " + roadSteps);
-                else if (nagaReady > 0 && !road.get(0).getAsJsonObject().get("text").getAsString().contains("Lv " + nagaReady))
-                    bad.add("boss path: Naga road doesn't start with the ready level (" + road.get(0) + ")");
+                if (first.getAsJsonArray("steps").size() != 4) bad.add("boss path: Naga road has " + first.getAsJsonArray("steps").size() + " steps");
                 if (!first.has("action")) bad.add("boss path: no next-step button for the Naga");
                 if (first.getAsJsonArray("unlocks").isEmpty()) bad.add("boss path: the Naga unlocks nothing");
                 if (!list.get(1).getAsJsonObject().get("state").getAsString().equals("locked")) bad.add("boss path: boss 2 isn't locked");
