@@ -187,11 +187,65 @@ def extra_skin_details(role, img):
     return img
 
 
+SKIN_PARTS = {  # (u, v, w, h, d) of every box on a 64x64 player skin, base and outer layers
+    "head": (0, 0, 8, 8, 8), "hat": (32, 0, 8, 8, 8), "body": (16, 16, 8, 12, 4), "jacket": (16, 32, 8, 12, 4),
+    "rarm": (40, 16, 4, 12, 4), "rsleeve": (40, 32, 4, 12, 4), "larm": (32, 48, 4, 12, 4), "lsleeve": (48, 48, 4, 12, 4),
+    "rleg": (0, 16, 4, 12, 4), "rpant": (0, 32, 4, 12, 4), "lleg": (16, 48, 4, 12, 4), "lpant": (0, 48, 4, 12, 4),
+}
+
+
+def restyle_skin(img):
+    """Takes the per-pixel noise out of a painted skin and shades it like the style guide asks:
+    each face's colours are snapped to a few clean tones, then side faces get light at the top and shadow
+    at the bottom (legs and arms darker toward the feet and hands), tops lighter, bottoms darker.
+    Small deliberate details (eyes, belts, trims) are far from the main tones and survive untouched."""
+    import paint as P
+    out_img = img.copy()
+    for part, (u, v, w, h, d) in SKIN_PARTS.items():
+        for fname, (x, y, fw, fh) in faces(u, v, w, h, d).items():
+            px = [(xx, yy, img.getpixel((xx, yy))) for yy in range(y, y + fh) for xx in range(x, x + fw)]
+            px = [p for p in px if p[2][3] > 0]
+            if not px:
+                continue
+            # greedy clusters: a colour joins the first cluster within 34 (sum of channel differences)
+            clusters = []
+            for _, _, c in sorted(px, key=lambda p: -sum(p[2][:3])):
+                for cl in clusters:
+                    if sum(abs(a - b) for a, b in zip(cl[0], c[:3])) < 34:
+                        cl[1].append(c)
+                        break
+                else:
+                    clusters.append([c[:3], [c]])
+            reps = []
+            for cl in clusters:
+                n = len(cl[1])
+                reps.append((tuple(sum(c[i] for c in cl[1]) // n for i in range(3)), cl[0]))
+            for xx, yy, c in px:
+                rep = c[:3]
+                for avg, seed in reps:
+                    if sum(abs(a - b) for a, b in zip(seed, c[:3])) < 34:
+                        rep = avg
+                        break
+                if fname == "top":
+                    k = 1
+                elif fname == "bottom":
+                    k = -2
+                else:
+                    t = (yy - y) / max(1, fh - 1)
+                    k = 1 if (fh >= 8 and t < 0.1 and part in ("head", "hat")) else (-1 if t > 0.8 else 0)
+                    if part in ("rleg", "lleg", "rpant", "lpant") and t > 0.6:
+                        k = -1
+                rr = P.ramp(rep)
+                out_img.putpixel((xx, yy), rr[P._clamp(k)][:3] + (c[3],))
+    return out_img
+
+
 def paint_skins():
     done = {}
     for role, spec in SKINS.items():
         img = make_skins.paint(spec)
         img = extra_skin_details(role, img)
+        img = restyle_skin(img)
         img.save(out("textures", "entity", "enemy", role + ".png"))
         done[role] = img
     return done
@@ -843,6 +897,7 @@ def paint_boss_skins():
     x, y, w, h = hf["front"]
     s2.px(x + 3, y + 2, hexc("b080f0"), 0)
     s2.px(x + 4, y + 2, hexc("b080f0"), 0)
+    img = restyle_skin(img)
     img.save(out("textures", "entity", "enemy", "ilvrae.png"))
     done["ilvrae"] = img
     # The Crimson Countess: black hair, tiara, red and black ballgown (her mirror copies use the same skin).
@@ -865,6 +920,7 @@ def paint_boss_skins():
     for leg in (make_skins.RLEG, make_skins.LLEG):  # gown layers
         s.band(*leg, 4, 5, hexc("1a1a1a"))
         s.band(*leg, 9, 10, hexc("1a1a1a"))
+    img = restyle_skin(img)
     img.save(out("textures", "entity", "enemy", "crimson_countess.png"))
     done["crimson_countess"] = img
     # Mother Gloam: towering see-through green slime with bones and little slimes floating inside.
