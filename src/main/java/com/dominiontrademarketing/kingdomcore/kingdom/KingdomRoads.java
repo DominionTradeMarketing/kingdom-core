@@ -20,6 +20,7 @@ import com.dominiontrademarketing.kingdomcore.rules.ModuleDefinition;
 import com.dominiontrademarketing.kingdomcore.rules.ThemeDefinition;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
@@ -336,7 +337,7 @@ public final class KingdomRoads {
          */
         static boolean inTheWay(ServerLevel level, BlockPos p, BlockState s) {
             var shape = s.getCollisionShape(level, p);
-            return !shape.isEmpty() && shape.max(net.minecraft.core.Direction.Axis.Y) > 0.2;
+            return !shape.isEmpty() && shape.max(Direction.Axis.Y) > 0.2;
         }
 
         int index(int wx, int wz) {
