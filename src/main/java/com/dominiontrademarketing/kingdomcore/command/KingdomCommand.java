@@ -292,6 +292,7 @@ public final class KingdomCommand {
     private static LiteralArgumentBuilder<CommandSourceStack> admin() {
         return Commands.literal("admin").requires(s -> s.hasPermission(2))
                 .then(protect())
+                .then(matesDemo())
                 .then(Commands.literal("clan").then(Commands.literal("bank").then(Commands.argument("clan", StringArgumentType.word()).suggests(CLANS)
                         .then(Commands.argument("amount", IntegerArgumentType.integer(0))
                                 .executes(c -> server(c, s -> {
@@ -412,6 +413,42 @@ public final class KingdomCommand {
     }
 
     /** Runs {@code action} for any sender, the server console included, and shows its message. */
+    /** Play test only: made-up party/clan mates on your own map and HUD (the play test has one real player). */
+    private static LiteralArgumentBuilder<CommandSourceStack> matesDemo() {
+        return Commands.literal("mates")
+                .then(Commands.literal("clear").executes(c -> reply(c, p -> {
+                    com.dominiontrademarketing.kingdomcore.party.MatesSync.clearDemo(p);
+                    return Chat.info("Made-up mates cleared.");
+                })))
+                .then(Commands.literal("demo").then(Commands.argument("kind", StringArgumentType.word())
+                        .suggests((c, b) -> SharedSuggestionProvider.suggest(java.util.List.of("party", "clan"), b))
+                        .then(Commands.argument("name", StringArgumentType.word())
+                                .then(Commands.argument("x", IntegerArgumentType.integer()).then(Commands.argument("y", IntegerArgumentType.integer())
+                                        .then(Commands.argument("z", IntegerArgumentType.integer())
+                                                .executes(c -> matesDemo(c, null))
+                                                // the id of an entity that stands in for the mate's body (no lookup: it may not be loaded yet)
+                                                .then(Commands.argument("entity", StringArgumentType.word())
+                                                        .executes(c -> {
+                                                            java.util.UUID id;
+                                                            try {
+                                                                id = java.util.UUID.fromString(StringArgumentType.getString(c, "entity"));
+                                                            } catch (IllegalArgumentException e) {
+                                                                c.getSource().sendFailure(Chat.error("Not an entity id (UUID)."));
+                                                                return 0;
+                                                            }
+                                                            return matesDemo(c, id);
+                                                        }))))))));
+    }
+
+    private static int matesDemo(CommandContext<CommandSourceStack> c, java.util.UUID entity) throws CommandSyntaxException {
+        return reply(c, p -> {
+            String name = StringArgumentType.getString(c, "name");
+            com.dominiontrademarketing.kingdomcore.party.MatesSync.addDemo(p, StringArgumentType.getString(c, "kind"), name,
+                    IntegerArgumentType.getInteger(c, "x") + 0.5, IntegerArgumentType.getInteger(c, "y"), IntegerArgumentType.getInteger(c, "z") + 0.5, entity);
+            return Chat.info("Made-up mate " + name + " added.");
+        });
+    }
+
     private static int server(CommandContext<CommandSourceStack> c, Function<MinecraftServer, Component> action) {
         Component msg = action.apply(c.getSource().getServer());
         if (msg != null && !msg.getString().isEmpty()) c.getSource().sendSuccess(() -> msg, false);

@@ -1,5 +1,14 @@
 {
   "_comment": "Player levels (Draft, person 2026-12-17: levels yes, skill points no). XP comes from kills, bosses, quests, contracts, events and finding new places; nothing to spend. Each level: +damage_per_level damage, +speed_per_level walking speed (a share of base speed; about +30% at level 50) and a heart every heart_every levels (up to cap_level). Milestones hand out coins, a rolled weapon (weapon = lowest rarity) and powers automatically. Pace target: about level 10 the first evening, 30 in a week of play, 50 as the long goal. XP to go from level L to L+1 = min(max, base + step*(L-1)). No hard cap: past cap_level, stats stop growing and every past_cap.every levels pays past_cap.coins.",
+  "_ranks": "Level ranks in front of names in the tab list, chat and name tags: 'Lv 12 [Adventurer] Name' (a worn title takes the rank's place). Picked by the person 2026-12-18. A rank lasts from its level until the next one.",
+  "ranks": [
+    {"from": 1, "name": "Wanderer", "color": "#AAAAAA"},
+    {"from": 10, "name": "Adventurer", "color": "#55FF55"},
+    {"from": 20, "name": "Veteran", "color": "#55FFFF"},
+    {"from": 30, "name": "Champion", "color": "#D27CFF"},
+    {"from": 40, "name": "Hero", "color": "#FFA030"},
+    {"from": 50, "name": "Legend", "color": "#FFD84A"}
+  ],
   "xp_curve": {"base": 150, "step": 50, "max": 2600},
   "stats": {"cap_level": 50, "damage_per_level": 0.02, "heart_every": 5, "speed_per_level": 0.006},
   "xp": {

@@ -209,6 +209,7 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.kingdom.WarCamps.tick(event.getServer());
         Land.tick(event.getServer());
         ClientSync.tick(event.getServer());
+        com.dominiontrademarketing.kingdomcore.party.MatesSync.tick(event.getServer());
         EnemySpawns.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.quest.QuestHunt.tick(event.getServer());
@@ -223,6 +224,7 @@ public class KingdomCore {
             CompanionManager.onLogout(player);
             Skills.forget(player.getUUID());
             ClientSync.forget(player.getUUID());
+            com.dominiontrademarketing.kingdomcore.party.MatesSync.forget(player.getUUID());
             com.dominiontrademarketing.kingdomcore.level.Levels.forget(player.getUUID());
             Land.forget(player.getUUID());
             Waypoints.forget(player.getUUID());
@@ -247,6 +249,7 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.kingdom.ClanNpcs.reset();
         com.dominiontrademarketing.kingdomcore.kingdom.Raids.reset();
         PartyManager.reset();
+        com.dominiontrademarketing.kingdomcore.party.MatesSync.reset();
         Abilities.reset();
         com.dominiontrademarketing.kingdomcore.curse.Curses.reset();
         Abilities.Timers.reset();
