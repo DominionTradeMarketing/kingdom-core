@@ -5,6 +5,7 @@ import java.util.function.Function;
 import com.dominiontrademarketing.kingdomcore.data.Definitions;
 import com.dominiontrademarketing.kingdomcore.rules.MiningSettings;
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -37,6 +38,8 @@ public final class Mining {
         bus.addListener(MiningPerks::onRightClickItem);
         bus.addListener(Mining::onLogout);
         bus.addListener(Mining::onStopped);
+        // part 3: gem sockets
+        Sockets.register(bus);
     }
 
     private static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
@@ -54,6 +57,10 @@ public final class Mining {
                         .executes(c -> reply(c, Jeweler::open))
                         .then(Commands.literal("guide").executes(c -> reply(c, Jeweler::guide)))
                         .then(Commands.literal("crack").executes(c -> reply(c, Jeweler::crack)))
+                        .then(Commands.literal("socket").then(Commands.argument("gem", ResourceLocationArgument.id())
+                                .executes(c -> reply(c, p -> Jeweler.socket(p, ResourceLocationArgument.getId(c, "gem").toString())))))
+                        .then(Commands.literal("unsocket").then(Commands.argument("index", IntegerArgumentType.integer(0, 8))
+                                .executes(c -> reply(c, p -> Jeweler.unsocket(p, IntegerArgumentType.getInteger(c, "index"))))))
                         .then(Commands.literal("sell")
                                 .then(Commands.literal("all").executes(c -> reply(c, Jeweler::sellAll)))
                                 .then(Commands.argument("item", ResourceLocationArgument.id())
