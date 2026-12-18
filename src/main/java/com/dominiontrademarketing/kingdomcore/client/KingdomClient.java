@@ -78,6 +78,7 @@ public final class KingdomClient {
         LootBeams.init();
         CombatFxClient.init();
         OreSenseClient.init();
+        Ambience.init(modBus);
         NeoForge.EVENT_BUS.addListener(KingdomClient::onKey);
         NeoForge.EVENT_BUS.addListener(KingdomClient::onScreenInit);
         NeoForge.EVENT_BUS.addListener(KingdomClient::onScreenClick);

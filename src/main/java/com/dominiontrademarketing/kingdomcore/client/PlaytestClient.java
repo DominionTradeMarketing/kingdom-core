@@ -109,6 +109,7 @@ public final class PlaytestClient {
         SECTION_KEYS.put("Combat: Better Combat swings, dodge, damage numbers, heavy attack", "combat");
         SECTION_KEYS.put("Wild sites: natural ruins and camps, guards, your own share, the journal", "wild");
         SECTION_KEYS.put("Caves: marked cave entrances you can walk down", "caves");
+        SECTION_KEYS.put("World ambience: fireflies, falling leaves, pollen, birds", "ambience");
     }
     /** Sections that need another one first in a targeted run (fast travel needs the Naga gate visited). */
     private static final Map<String, List<String>> SECTION_NEEDS = Map.of("travel", List.of("naga"));
@@ -332,6 +333,9 @@ public final class PlaytestClient {
 
         section(s, "Wild sites: natural ruins and camps, guards, your own share, the journal");
         later(s, PlaytestClient::wildSites);
+
+        section(s, "World ambience: fireflies, falling leaves, pollen, birds");
+        later(s, PlaytestClient::ambience);
 
         section(s, "Finish");
         waitTicks(s, 60);
@@ -1640,6 +1644,45 @@ public final class PlaytestClient {
         } catch (RuntimeException ex) {
             return null;
         }
+    }
+
+    /**
+     * Ambient life (client/Ambience): out past the town in a patch of forest with a few trees, fireflies come out at
+     * night and leaves fall and pollen drifts by day. Screenshots of both.
+     */
+    private static void ambience(List<Step> s) {
+        later(s, x -> {
+            int[] c = pos("center");
+            cmd(x, "gamemode spectator");
+            cmd(x, "spreadplayers " + (c[0] + 420) + " " + (c[2] + 60) + " 0 8 false @s");
+            waitTicks(x, 60);
+            cmd(x, "gamemode survival");
+            cmd(x, "execute at @s run fillbiome ~-28 ~-16 ~-28 ~28 ~24 ~28 minecraft:forest");
+            for (int[] o : new int[][] {{4, 3}, {-5, 2}, {2, -6}, {-3, -4}, {7, -1}, {-7, 6}}) {
+                cmd(x, "execute at @s run setblock ~" + o[0] + " ~-1 ~" + o[1] + " minecraft:grass_block");
+                cmd(x, "execute at @s run place feature minecraft:fancy_oak ~" + o[0] + " ~ ~" + o[1]);
+            }
+            cmd(x, "weather clear");
+            cmd(x, "time set 18000");
+            int[] before = new int[1];
+            run(x, () -> before[0] = Ambience.fireflies);
+            waitTicks(x, 200);
+            shot(x, "ambience-night-fireflies");
+            check(x, () -> Ambience.fireflies > before[0] ? null : "no fireflies at night in a forest");
+            int[] day = new int[2];
+            run(x, () -> {
+                day[0] = Ambience.leaves;
+                day[1] = Ambience.motes;
+            });
+            cmd(x, "time set 6000");
+            waitTicks(x, 200);
+            shot(x, "ambience-day-leaves");
+            check(x, () -> Ambience.leaves > day[0] ? null : "no falling leaves under trees by day");
+            check(x, () -> Ambience.motes > day[1] ? null : "no pollen in a forest by day");
+            run(x, () -> note("ambience: " + Ambience.fireflies + " fireflies, " + Ambience.leaves + " leaves, " + Ambience.motes
+                    + " motes, " + Ambience.mists + " mist, " + Ambience.birds + " birds"));
+            cmd(x, "time set noon");
+        });
     }
 
     private static void wildSites(List<Step> s) {
