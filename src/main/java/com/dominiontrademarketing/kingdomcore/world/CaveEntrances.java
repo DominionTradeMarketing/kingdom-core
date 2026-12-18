@@ -451,6 +451,24 @@ public final class CaveEntrances {
                 }
             }
         }
+        // no powder snow in or around the way in: on snowy peaks the ground in front of the mouth was powder snow, you
+        // sank two blocks into it and froze to half speed (play test 2026-12-18 at 968 179 9: "speed 0.050")
+        for (Slice s : slices) {
+            for (int w = s.wFrom() - 2; w <= s.wTo() + 2; w++) {
+                for (int y = s.fy() - 3; y <= s.fy() + 5; y++) {
+                    at(m, sx, sz, d, side, s.i(), w, y);
+                    if (canTouch.test(m) && level.getBlockState(m).is(Blocks.POWDER_SNOW)) set(level, m, Blocks.SNOW_BLOCK.defaultBlockState());
+                }
+            }
+        }
+        for (int i = -5; i <= -4; i++) {
+            for (int w = -3; w <= 3; w++) {
+                for (int y = gy - 3; y <= gy + 2; y++) {
+                    at(m, sx, sz, d, side, i, w, y);
+                    if (canTouch.test(m) && level.getBlockState(m).is(Blocks.POWDER_SNOW)) set(level, m, Blocks.SNOW_BLOCK.defaultBlockState());
+                }
+            }
+        }
         // a lined tunnel, not raw dirt (person 2026-12-18 09:47 UTC on a dirt-walled landing: "What the hell is this?")
         lineWalls(level, sx, gy, sz, r, rnd, hm, canTouch);
         // the far wall of the landing, and a lantern over its middle
