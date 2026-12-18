@@ -164,7 +164,10 @@ public final class Abilities {
     public static boolean hit(ServerPlayer player, LivingEntity target, float amount) {
         skillHitDepth++;
         try {
-            return target.hurt(player.damageSources().playerAttack(player), amount);
+            var source = player.damageSources().playerAttack(player);
+            // Bosses that only take damage through their parts (the Hydra) get the hit on the right part.
+            Boolean routed = com.dominiontrademarketing.kingdomcore.boss.BossParts.route(player, target, source, amount);
+            return routed != null ? routed : target.hurt(source, amount);
         } finally {
             skillHitDepth--;
         }

@@ -1090,6 +1090,88 @@ public final class PlaytestClient {
             cmd(s, "time set noon");
             waitTicks(s, 20);
         }
+        hydraFight(s, w);
+    }
+
+    private static double hydraStartDist;
+    private static double hydraFastest;
+    private static net.minecraft.world.phys.Vec3 hydraLast;
+
+    @Nullable
+    private static Entity hydra() {
+        for (Entity e : Minecraft.getInstance().level.entitiesForRendering()) {
+            if (BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString().equals("twilightforest:hydra")) return e;
+        }
+        return null;
+    }
+
+    /**
+     * The Hydra (play test 2026-12-18: "doesn't move, couldn't hit him"): it crawls after a player who keeps away,
+     * charges down a telegraphed lane, and a real sword swing on one of its parts takes health off it.
+     */
+    private static void hydraFight(List<Step> s, int[] w) {
+        cmd(s, "effect give @s minecraft:fire_resistance infinite 0 true");
+        cmd(s, "item replace entity @s weapon.mainhand with minecraft:diamond_sword");
+        cmd(s, String.format(Locale.ROOT, "summon twilightforest:hydra %d %d %d", w[0], w[1] + 1, w[2] - 24));
+        waitFor(s, "the Hydra", () -> hydra() != null, 200);
+        waitTicks(s, 20);
+        run(s, () -> {
+            Entity h = hydra();
+            hydraStartDist = h == null ? 0 : h.distanceTo(Minecraft.getInstance().player);
+            hydraFastest = 0;
+            hydraLast = h == null ? null : h.position();
+        });
+        shot(s, "hydra-start");
+        // Watch it for 15 s: it should crawl closer, then charge (a burst of speed) once its charge is ready.
+        s.add((mc, t) -> {
+            Entity h = hydra();
+            if (h != null && hydraLast != null) {
+                hydraFastest = Math.max(hydraFastest, h.position().subtract(hydraLast).horizontalDistance());
+                hydraLast = h.position();
+            }
+            return t >= 300;
+        });
+        check(s, () -> {
+            Entity h = hydra();
+            if (h == null) return "the Hydra vanished";
+            double now = h.distanceTo(Minecraft.getInstance().player);
+            note(String.format(Locale.ROOT, "Hydra distance %.1f -> %.1f, fastest step %.2f blocks/tick", hydraStartDist, now, hydraFastest));
+            if (hydraStartDist - now < 2) return String.format(Locale.ROOT, "the Hydra didn't come after us (%.1f -> %.1f blocks)", hydraStartDist, now);
+            return hydraFastest < 0.5 ? String.format(Locale.ROOT, "the Hydra never charged (fastest step %.2f)", hydraFastest) : null;
+        });
+        shot(s, "hydra-after-charge");
+        // A real swing on its lowest part (a leg or the body) from 2 blocks away.
+        s.add((mc, t) -> {
+            Entity h = hydra();
+            if (h == null || h.getParts() == null) return true;
+            Entity low = null;
+            for (Entity part : h.getParts()) {
+                if (part.getBbWidth() > 0.1f && (low == null || part.getY() < low.getY())) low = part;
+            }
+            if (low == null) return true;
+            if (t == 0) {
+                mc.player.connection.sendCommand(String.format(Locale.ROOT, "tp @s %.1f %.1f %.1f facing %.1f %.1f %.1f",
+                        low.getX() + 2, h.getY(), low.getZ(), low.getX(), low.getY() + low.getBbHeight() / 2, low.getZ()));
+                return false;
+            }
+            if (t < 30) return false; // full swing charge
+            hydraStartDist = ((net.minecraft.world.entity.LivingEntity) h).getHealth();
+            mc.gameMode.attack(mc.player, low);
+            mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+            return true;
+        });
+        waitTicks(s, 10);
+        check(s, () -> {
+            Entity h = hydra();
+            if (!(h instanceof net.minecraft.world.entity.LivingEntity le)) return "the Hydra vanished before the swing";
+            float lost = (float) hydraStartDist - le.getHealth();
+            note("Hydra lost " + lost + " health to one sword swing on its body");
+            return lost > 0 ? null : "a sword swing on the Hydra's body did nothing (chat: " + chatSince() + ")";
+        });
+        shot(s, "hydra-swing");
+        cmd(s, "kill @e[type=twilightforest:hydra]");
+        cmd(s, "item replace entity @s weapon.mainhand with minecraft:air");
+        waitTicks(s, 20);
     }
 
     /** Chat lines since {@link #chatMark}, all of them. */
