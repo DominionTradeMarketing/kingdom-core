@@ -232,6 +232,7 @@ public final class DungeonManager {
         if (!nearGate(player, dungeonId)) return Chat.error("Walk up to the " + def.name() + "'s gate to enter.");
         Component blocked = cantJoinReason(player);
         if (blocked != null) return blocked;
+        warnUnderLevel(player, def);
 
         long now = now(player.server);
         int id = nextRunId++;
@@ -251,6 +252,16 @@ public final class DungeonManager {
         return Component.empty();
     }
 
+    /** A heads-up (never a lock) when the player is under the boss's ready level (quest/BossPath, fix #10). */
+    static void warnUnderLevel(ServerPlayer player, DungeonDefinition def) {
+        int ready = com.dominiontrademarketing.kingdomcore.quest.BossPath.readyLevel(def.id());
+        int lv = KingdomData.get(player.server).player(player.getUUID()).level;
+        if (ready > 0 && lv < ready) {
+            player.sendSystemMessage(Component.literal("Heads up: the " + def.name() + " is meant for Lv " + ready + " (you're Lv " + lv
+                    + "). Bring friends, or level up first.").withStyle(ChatFormatting.YELLOW));
+        }
+    }
+
     public static Component join(ServerPlayer player, int runId) {
         ActiveRun ar = RUNS.get(runId);
         if (ar == null || ar.run.phase() == DungeonRun.Phase.ENDED) return Chat.error("That fight is over.");
@@ -260,6 +271,7 @@ public final class DungeonManager {
         return switch (ar.run.join(player.getUUID())) {
             case OK -> {
                 broadcastLobby(player.server, ar, player.getGameProfile().getName() + " joined the fight against the " + ar.def.name());
+                warnUnderLevel(player, ar.def);
                 yield Chat.info("You're in. The fight starts in " + Cooldowns.ticksToSeconds(ar.run.lobbyTicksLeft(now(player.server))) + "s. ")
                         .append(Chat.button("Leave", "/kingdom dungeon leave", "Leave the lobby", ChatFormatting.GRAY));
             }

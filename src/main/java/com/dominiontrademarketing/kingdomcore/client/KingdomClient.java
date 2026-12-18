@@ -225,6 +225,24 @@ public final class KingdomClient {
                         + "in your pouch in one click. Junk in your hotbar stays. Tip: Alt-click any stack to send just that one ("
                         + pouchKeyName() + " opens the pouch).")));
         event.addListener(b);
+        // The menu row above the panel now shows the six groups, so the pouch would be two clicks away
+        // (Character, then Pouch). A Pouch button next to Stash keeps it one click, like SkyBlock's sack button.
+        int pw = 44;
+        net.minecraft.client.gui.components.Button pouch = new net.minecraft.client.gui.components.Button(0, 0, pw, 14,
+                net.minecraft.network.chat.Component.literal("Pouch"), btn -> KingdomMenu.open(KingdomMenu.Tab.POUCH),
+                java.util.function.Supplier::get) {
+            @Override
+            protected void renderWidget(net.minecraft.client.gui.GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+                setX(inv.getGuiLeft() + inv.getXSize() - w - 2 - pw);
+                setY(inv.getGuiTop() + inv.getYSize() + 2);
+                super.renderWidget(g, mouseX, mouseY, partialTick);
+            }
+        };
+        pouch.setX(inv.getGuiLeft() + inv.getXSize() - w - 2 - pw);
+        pouch.setY(inv.getGuiTop() + inv.getYSize() + 2);
+        pouch.setTooltip(net.minecraft.client.gui.components.Tooltip.create(net.minecraft.network.chat.Component.literal(
+                "Open your loot pouch (" + pouchKeyName() + ").")));
+        event.addListener(pouch);
     }
 
     /**

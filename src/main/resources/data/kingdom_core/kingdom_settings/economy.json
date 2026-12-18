@@ -4,9 +4,16 @@
   "first_class_free": true,
   "skill_tier_costs": [
     25,
-    75,
-    150,
-    300
+    100,
+    400,
+    1000
+  ],
+  "_skill_tier_levels": "Player level each skill tier needs (Draft 2026-12-18): skills follow levels like gear does.",
+  "skill_tier_levels": [
+    1,
+    10,
+    20,
+    30
   ],
   "skills_to_open_next_tier": 2
 }

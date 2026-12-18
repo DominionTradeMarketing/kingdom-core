@@ -396,8 +396,16 @@ public final class ClientSync {
             c.addProperty("switchCost", def.id().equals(r.classId) ? 0 : eco.classCost(r.classId, def.id()));
             Set<String> owned = r.skillsFor(def.id());
             JsonArray tiers = new JsonArray();
-            for (int t = 1; t <= ClassDefinition.MAX_TIER; t++) tiers.add(SkillTree.tierOpen(def, owned, t, eco.skillsPerTier()));
+            JsonArray tierWhy = new JsonArray();
+            for (int t = 1; t <= ClassDefinition.MAX_TIER; t++) {
+                boolean bySkills = SkillTree.tierOpen(def, owned, t, eco.skillsPerTier());
+                boolean byLevel = r.level >= eco.tierLevel(t);
+                tiers.add(bySkills && byLevel);
+                tierWhy.add(!byLevel ? "Opens at Lv " + eco.tierLevel(t) + " (you're Lv " + r.level + ")."
+                        : !bySkills ? "Learn " + eco.skillsPerTier() + " skills from each tier below first." : "");
+            }
             c.add("tierOpen", tiers);
+            c.add("tierWhy", tierWhy);
             JsonArray skills = new JsonArray();
             for (ClassDefinition.Skill s : def.skills()) {
                 JsonObject k = new JsonObject();
@@ -614,6 +622,14 @@ public final class ClientSync {
             if (storyLeadsTo(r, dungeon.id())) continue;
             GlobalPos gate = data.gates().get(dungeon.id());
             if (gate == null) continue;
+            // Under the boss's ready level: level up first (bounties), with the boss as the second line (fix #10)
+            int ready = com.dominiontrademarketing.kingdomcore.quest.BossPath.readyLevel(dungeon.id());
+            GlobalPos board = npc(data, NpcManager.Role.QUEST_BOARD);
+            if (ready > r.level && board != null) {
+                JsonObject g = goalJson("Get to Lv " + ready + " for the " + dungeon.name() + " (you're Lv " + r.level + "): take bounties", board, player);
+                g.addProperty("also", "Then: the " + dungeon.name() + " at its gate");
+                return g;
+            }
             return goalJson("Defeat the " + dungeon.name() + " at its gate", gate, player);
         }
         if (r.activeQuests.isEmpty() && npc(data, NpcManager.Role.QUEST_BOARD) != null) {

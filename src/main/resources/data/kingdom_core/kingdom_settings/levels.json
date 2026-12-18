@@ -1,5 +1,5 @@
 {
-  "_comment": "Player levels (Draft, person 2026-12-17: levels yes, skill points no). XP comes from kills, bosses, quests, contracts, events and finding new places; nothing to spend. Each level: +damage_per_level damage, +speed_per_level walking speed (a share of base speed; about +30% at level 50) and a heart every heart_every levels (up to cap_level). Milestones hand out coins, a rolled weapon (weapon = lowest rarity) and powers automatically. Pace target: about level 10 the first evening, 30 in a week of play, 50 as the long goal. XP to go from level L to L+1 = min(max, base + step*(L-1)). No hard cap: past cap_level, stats stop growing and every past_cap.every levels pays past_cap.coins.",
+  "_comment": "Player levels (Draft, person 2026-12-17: levels yes, skill points no). XP comes from kills, bosses, quests, contracts, events, finding new places and mining ores (xp.ore each, twice for rich ore); nothing to spend. Each level: +damage_per_level damage, +speed_per_level walking speed (a share of base speed; about +30% at level 50) and a heart every heart_every levels (up to cap_level). Milestones hand out coins, a rolled weapon (weapon = lowest rarity) and powers automatically. Pace target: about level 10 the first evening, 30 in a week of play, 50 as the long goal. XP to go from level L to L+1 = min(max, base + step*(L-1)). No hard cap: past cap_level, stats stop growing and every past_cap.every levels pays past_cap.coins.",
   "_ranks": "Level ranks in front of names in the tab list, chat and name tags: 'Lv 12 [Adventurer] Name' (a worn title takes the rank's place). Picked by the person 2026-12-18. A rank lasts from its level until the next one.",
   "ranks": [
     {"from": 1, "name": "Wanderer", "color": "#AAAAAA"},
@@ -30,7 +30,8 @@
     "biome_found": 40,
     "collection_tier": 60,
     "starter_step": 60,
-    "mining_rank": 150
+    "mining_rank": 150,
+    "ore": 4
   },
   "ring_levels": [1, 10, 20, 30, 40],
   "past_cap": {"every": 5, "coins": 250},

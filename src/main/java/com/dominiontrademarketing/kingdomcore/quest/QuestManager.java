@@ -278,9 +278,12 @@ public final class QuestManager {
             }
             c.addProperty("state", state);
             c.addProperty("order", order);
+            // nearest ring first, so the board reads easy to hard (fix #16)
+            c.addProperty("ring", QuestGuide.tier(quest));
             cards.add(c);
         }
-        cards.sort(java.util.Comparator.comparingInt(c -> c.get("order").getAsInt()));
+        cards.sort(java.util.Comparator.<com.google.gson.JsonObject>comparingInt(c -> c.get("order").getAsInt())
+                .thenComparingInt(c -> c.get("ring").getAsInt()));
         com.google.gson.JsonArray arr = new com.google.gson.JsonArray();
         cards.forEach(arr::add);
         o.add("bounties", arr);

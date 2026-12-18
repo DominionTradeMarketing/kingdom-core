@@ -254,12 +254,25 @@ public final class PlaytestClient {
         waitFor(s, "the Kingdom menu from its key", () -> KingdomMenu.tabOf(Minecraft.getInstance().screen) != null, 60);
         layout(s, "menu");
         shot(s, "menu");
-        for (String tab : new String[] {"Quests", "Bosses", "Skills", "Level", "Pouch", "Bestiary", "Town", "Travel", "Mounts", "Party", "Kingdom", "Journal", "Guide"}) {
-            click(s, tab + " tab", l -> l.equals(tab));
-            waitFor(s, "the " + tab + " tab", () -> {
+        // Six groups on top; a group with several screens shows them on a second row. Every screen is reached by
+        // clicking its group, then its tab.
+        String[][] menu = {{"Journey", "Bosses"}, {"Journey", "Gear"}, {"Journey", "Level"}, {"Journey", "Guide"},
+                {"Quests", "Quests"}, {"Character", "Skills"}, {"Character", "Pouch"}, {"Character", "Mounts"}, {"Character", "Party"},
+                {"World", "Town"}, {"World", "Travel"}, {"Journal", "Lore"}, {"Journal", "Bestiary"}, {"Kingdom", "Kingdom"}};
+        for (String[] gt : menu) {
+            String group = gt[0], tab = gt[1];
+            click(s, group + " group", l -> l.equals(group));
+            waitFor(s, "the " + group + " group", () -> {
                 KingdomMenu.Tab t = KingdomMenu.tabOf(Minecraft.getInstance().screen);
-                return t != null && t.label.equals(tab);
+                return t != null && t.group().label.equals(group);
             }, 60);
+            if (!tab.equals(group)) {
+                click(s, tab + " tab", l -> l.equals(tab));
+                waitFor(s, "the " + tab + " tab", () -> {
+                    KingdomMenu.Tab t = KingdomMenu.tabOf(Minecraft.getInstance().screen);
+                    return t != null && t.label().equals(tab);
+                }, 60);
+            }
             layout(s, "menu-" + tab.toLowerCase(Locale.ROOT));
             shot(s, "menu-" + tab.toLowerCase(Locale.ROOT));
         }
@@ -269,8 +282,11 @@ public final class PlaytestClient {
         check(s, () -> widget(Minecraft.getInstance().screen, l -> l.equals("Quests")) != null ? null
                 : "no Kingdom menu buttons beside the inventory (buttons: " + widgetsText(Minecraft.getInstance().screen) + ")");
         shot(s, "inventory-menu-buttons");
-        click(s, "inventory Skills button", l -> l.equals("Skills"));
-        waitFor(s, "skills from the inventory button", () -> Minecraft.getInstance().screen instanceof SkillScreen, 40);
+        click(s, "inventory Character button", l -> l.equals("Character"));
+        waitFor(s, "a Character screen from the inventory button", () -> {
+            KingdomMenu.Tab t = KingdomMenu.tabOf(Minecraft.getInstance().screen);
+            return t != null && t.group() == KingdomMenu.Group.CHARACTER;
+        }, 40);
         close(s);
 
         section(s, "Player levels: XP, level up, HUD bar, Level screen");
@@ -522,10 +538,14 @@ public final class PlaytestClient {
         List<JsonObject> skills = new ArrayList<>();
         for (JsonElement e : cls.getAsJsonArray("skills")) skills.add(e.getAsJsonObject());
         skills.sort(Comparator.comparingInt(o -> ClientState.integer(o, "tier")));
+        // skill tiers open with player level (economy.json skill_tier_levels): high enough for every tier, then back
+        cmd(s, "kingdom admin level 30");
+        waitTicks(s, 5);
         for (JsonObject k : skills) {
             if (!ClientState.bool(k, "owned")) cmd(s, "kingdom skills buy " + ClientState.str(k, "id"));
         }
         waitTicks(s, 20);
+        cmd(s, "kingdom admin level 1");
         List<String> actives = new ArrayList<>();
         for (JsonObject k : skills) if (ClientState.bool(k, "active")) actives.add(ClientState.str(k, "id"));
         for (int i = 0; i < Math.min(4, actives.size()); i++) cmd(s, "kingdom skills equip " + actives.get(i) + " " + (i + 1));
@@ -677,12 +697,14 @@ public final class PlaytestClient {
             if (Minecraft.getInstance().screen instanceof PouchScreen p) bonesBefore[0] = p.count("minecraft:bone");
             Minecraft.getInstance().setScreen(null);
         });
-        cmd(s, "summon minecraft:item ~4 ~0.5 ~ {Item:{id:\"minecraft:bone\",count:6}}");
+        // 2.5 blocks away: past vanilla's pick-up reach, so only the magnet brings it in. Further out it could drop off a
+        // ledge (where the skills section left the player) and land out of the magnet's 6-block range.
+        cmd(s, "summon minecraft:item ~2.5 ~0.5 ~ {Item:{id:\"minecraft:bone\",count:6}}");
         waitTicks(s, 80);
         check(s, () -> Minecraft.getInstance().player.getInventory().countItem(net.minecraft.world.item.Items.BONE) == 0 ? null
                 : "bones went into the inventory instead of the pouch");
         check(s, () -> Minecraft.getInstance().level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
-                Minecraft.getInstance().player.getBoundingBox().inflate(8)).isEmpty() ? null : "the magnet didn't bring the bones over");
+                Minecraft.getInstance().player.getBoundingBox().inflate(24)).isEmpty() ? null : "the magnet didn't bring the bones over");
         cmd(s, "kingdom pouch");
         waitFor(s, "the pouch screen", () -> Minecraft.getInstance().screen instanceof PouchScreen, 100);
         check(s, () -> Minecraft.getInstance().screen instanceof PouchScreen p && p.count("minecraft:bone") == bonesBefore[0] + 6 ? null
@@ -1945,7 +1967,8 @@ public final class PlaytestClient {
         // spine, run off a page or sit under the footer (play test 2026-12-18: "Ui is bad")
         for (String tab : new String[] {"kingdom", "build", "buildings", "treasury"}) bookTab(s, tab, "kingdom-book-" + tab, new int[] {4, 3, 2});
         cmd(s, "kingdom admin raid playtesters");
-        waitFor(s, "the raid to start", () -> chatSince().toLowerCase(Locale.ROOT).contains("raid"), 100);
+        // kingdom raids are called sieges in game now (the admin command keeps the old name)
+        waitFor(s, "the siege to start", () -> chatSince().toLowerCase(Locale.ROOT).contains("siege"), 100);
         // the admin raid keeps the players' warning (120 seconds by default) before the first wave
         waitFor(s, "raiders to arrive", () -> {
             for (Entity e : Minecraft.getInstance().level.entitiesForRendering()) {
