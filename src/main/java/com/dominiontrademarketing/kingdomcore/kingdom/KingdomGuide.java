@@ -88,6 +88,12 @@ public final class KingdomGuide {
                     "Press the button for a Keep blueprint and hold it: a green ghost shows where it goes. Right-click to set it down, slide it with the arrow keys if you like (the Heart moves with it), then right-click again to build.",
                     "Get the Keep blueprint", "kingdom clan blueprint keep " + theme, heart, "press I, Build tab, Keep");
         }
+        if (ClanNpcs.slotsUsed(clan) == 0 && !clan.has("farm") && !clan.has("lumber_yard") && !clan.has("watchtower")) {
+            // workers live in their building: without one, the Steward has nobody to offer (play test 2026-12-18)
+            return new Step(6, "steward", "Build a Farm, then hire its Farmer",
+                    "Workers need a building to work in. Press I, Build tab, and put a Farm (or a Lumber Yard or Watchtower) next to your Keep. Then the Steward can hire its worker.",
+                    "Open the Build tab", "kingdom clan book build", heart, "press I, Build tab");
+        }
         if (ClanNpcs.slotsUsed(clan) == 0) {
             return new Step(6, "steward", "Hire a worker from the Steward",
                     "Talk to the Steward in your Keep. Guards fight raids, a Farmer and a Miner fill the clan stock while you're away.",

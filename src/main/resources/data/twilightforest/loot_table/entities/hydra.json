@@ -1,0 +1,59 @@
+{
+  "_comment": "Kingdom Core override (Draft numbers). Rolled once per fighter by dungeon/BossLoot. Only things our systems use: the boss's alloy part for the gear ladder, a little healing food, and the trophy (first clear only, see dungeon/TwilightTrim). Twilight Forest gear, scepters, bows, enchanted gold armor and filler are cut. Fiery blood = Hydrafire Bronze alloy (gear tier 6) and Fiery Ingots.",
+  "type": "minecraft:entity",
+  "pools": [
+    {
+      "rolls": 1.0,
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "twilightforest:fiery_blood",
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 2.0,
+                "max": 3.0
+              },
+              "add": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1.0,
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "twilightforest:hydra_chop",
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 2.0,
+                "max": 3.0
+              },
+              "add": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1.0,
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "twilightforest:hydra_trophy"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "twilightforest:entities/hydra"
+}

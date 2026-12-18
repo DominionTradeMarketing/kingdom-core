@@ -26,9 +26,19 @@ Merge by hand only if the pull request changes `.github/workflows/` (those can't
 3. Runs the **full** Build on `batch` (every play test section).
 4. Green and main unchanged: merges them in the same order and starts Build on main, which reuses the
    batch's tested jar (identical code), so the server updates a few minutes later.
-5. Red: every pull request in it gets `batch-failed` and a comment with the run. Fix, then remove the label.
+5. Red: it works out which pull requests touch what failed (the failed play test sections, through
+   `sections.json`; a failed build, boot check or Windows test makes every one a suspect).
+   - **One suspect:** only it gets `batch-failed` and a comment. Fix, then remove the label.
+   - **Several:** the others stay ready, half the suspects wait with `batch-later`, and the next batch
+     starts right away with the rest, until one is left. `batch-later` clears itself; never add it by hand.
+   - A cancelled batch labels nothing.
 
 ## Main, deploy, nightly
+- **Boot check town checks** (every town block, the town on real terrain: about 5 minutes) run on a pull
+  request only when its play test sections include `town` or `wild`; main, batches and nightly always run them.
+- **Saved test world:** the play test reuses a world with the town and every boss gate already built
+  (`actions/cache`, key = hash of the town, gate, NPC, world-gen and data files). A change to any of those
+  builds a fresh one and saves it. Batches share one cache (the `batch` branch), so most batches start ~3 minutes sooner.
 - Build on main reuses a fully tested jar when main's code is exactly what a pull request or batch
   tested (same git tree); otherwise it runs everything.
 - A green main Build publishes the client pack (its `deploy` job starts `publish-pack.yml`); xelabrain's `autodeploy.sh`

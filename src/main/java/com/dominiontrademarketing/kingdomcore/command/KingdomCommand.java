@@ -351,6 +351,11 @@ public final class KingdomCommand {
                                 .then(Commands.argument("step", IntegerArgumentType.integer(4, 64))
                                         .executes(c -> server(c, s -> com.dominiontrademarketing.kingdomcore.world.BiomeMap.command(s,
                                                 IntegerArgumentType.getInteger(c, "radius"), IntegerArgumentType.getInteger(c, "step")))))))
+                // Old land's ravines: how many chunks were checked and holes filled (world/RavineFill).
+                .then(Commands.literal("ravines").executes(c -> server(c, s -> com.dominiontrademarketing.kingdomcore.world.RavineFill.status())))
+                // Marked cave entrances: the nearest one ("CAVE_ENTRANCE x y z dx dz steps"), built near you if there is none.
+                .then(Commands.literal("caves").then(Commands.literal("find").executes(c -> server(c, s -> com.dominiontrademarketing.kingdomcore.world.RavineFill.findEntrance(
+                        c.getSource().getLevel(), net.minecraft.core.BlockPos.containing(c.getSource().getPosition()))))))
                 // Boss gate sites: build all missing ones (works from the console), move one, or build one where you stand.
                 .then(Commands.literal("gates")
                         .executes(c -> server(c, BossGates::list))

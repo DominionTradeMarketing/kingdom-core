@@ -108,6 +108,7 @@ public final class PlaytestClient {
         SECTION_KEYS.put("Player levels: XP, level up, HUD bar, Level screen", "levels");
         SECTION_KEYS.put("Combat: Better Combat swings, dodge, damage numbers, heavy attack", "combat");
         SECTION_KEYS.put("Wild sites: natural ruins and camps, guards, your own share, the journal", "wild");
+        SECTION_KEYS.put("Caves: marked cave entrances you can walk down", "caves");
     }
     /** Sections that need another one first in a targeted run (fast travel needs the Naga gate visited). */
     private static final Map<String, List<String>> SECTION_NEEDS = Map.of("travel", List.of("naga"));
@@ -325,6 +326,9 @@ public final class PlaytestClient {
 
         section(s, "Clan: Heart, Keep, Steward and raid");
         later(s, PlaytestClient::clan);
+
+        section(s, "Caves: marked cave entrances you can walk down");
+        later(s, PlaytestClient::caves);
 
         section(s, "Wild sites: natural ruins and camps, guards, your own share, the journal");
         later(s, PlaytestClient::wildSites);
@@ -1292,9 +1296,38 @@ public final class PlaytestClient {
             var picked = TargetPlate.pick(Minecraft.getInstance());
             note("target plate: '" + name + "', under the crosshair: " + (picked == null ? "nothing" : picked.getName().getString())
                     + ", target: " + TargetPlate.targetName() + ", look " + Minecraft.getInstance().player.getYRot() + "/" + Minecraft.getInstance().player.getXRot());
-            return name.isEmpty() ? "no name plate over the bandit you're looking at" : null;
+            if (name.isEmpty()) return "no name plate over the bandit you're looking at";
+            // the plate is HUD art: the whole name fits inside it, and it's on screen
+            Minecraft mc = Minecraft.getInstance();
+            int[] p = TargetPlate.lastPlate();
+            note("plate at " + p[0] + "," + p[1] + " size " + p[2] + "x" + p[3] + " on " + p[4] + "x" + p[5] + ", shaders: " + shadersInUse());
+            if (p[2] < mc.font.width(name) + 10) return "the plate (" + p[2] + " px) is narrower than the name '" + name + "'";
+            if (p[0] < 0 || p[1] < 0 || p[0] + p[2] > p[4] || p[1] + p[3] > p[5]) return "the plate is off screen";
+            // the red outline: every enemy near you, through walls, red (not the white of a teamless Glowing effect)
+            List<String> bad = new ArrayList<>();
+            var bandits = mc.level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, mc.player.getBoundingBox().inflate(32),
+                    e -> e instanceof net.minecraft.world.entity.monster.Enemy);
+            note("enemies outlined: " + EnemyOutline.count() + " of " + bandits.size() + " near");
+            if (bandits.isEmpty()) bad.add("no enemies near to outline");
+            for (var b : bandits) {
+                if (!mc.shouldEntityAppearGlowing(b)) bad.add(b.getName().getString() + " has no outline");
+                if (b.getTeamColor() != EnemyOutline.RED) bad.add(b.getName().getString() + " outline colour is " + Integer.toHexString(b.getTeamColor()) + ", not red");
+            }
+            return bad.isEmpty() ? null : String.join("; ", bad);
         });
         shot(s, "enemy-name-plate");
+        // the outline really is drawn in red on screen (also under a shader pack): red pixels around the bandit with
+        // the outline on, minus the same with it off (its own red scarf counts in both)
+        int[] redPixels = new int[2];
+        run(s, () -> redPixels[0] = redAroundTarget());
+        run(s, () -> EnemyOutline.setEnabled(false));
+        waitTicks(s, 6);
+        run(s, () -> redPixels[1] = redAroundTarget());
+        run(s, () -> EnemyOutline.setEnabled(true));
+        check(s, () -> {
+            note("red pixels around the bandit: outline on " + redPixels[0] + ", off " + redPixels[1] + " (shaders: " + shadersInUse() + ")");
+            return redPixels[0] - redPixels[1] < 40 ? "no red outline on screen around the bandit (on " + redPixels[0] + ", off " + redPixels[1] + ")" : null;
+        });
         cmd(s, "tp @s ~ ~ ~ facing " + (x + 300) + " " + y + " " + (z + 300));
         waitTicks(s, 20);
         check(s, () -> {
@@ -1478,6 +1511,135 @@ public final class PlaytestClient {
         if (at < 0) return -1;
         String[] w = chat.substring(at + 13).split("[^0-9]", 2);
         return w[0].isEmpty() ? -1 : Integer.parseInt(w[0]);
+    }
+
+    /**
+     * Finds a marked cave entrance, looks at it, then walks straight in with W only (turning at the landing of a
+     * switchback, as a player would) and checks you end up down in the cave, then walks back out the same way.
+     */
+    private static void caves(List<Step> s) {
+        cmd(s, "ride @s dismount");
+        cmd(s, "time set noon");
+        // the clan section's raid can still be on, and the nearest entrance may be on the clan's land: raiders
+        // following us down the stairs pushed us off the steps
+        cmd(s, "kill @e[tag=kingdom_core_raider]");
+        cmd(s, "kingdom admin caves find");
+        waitFor(s, "a cave entrance", () -> chatAll().contains("CAVE_ENTRANCE ") || chatAll().contains("No cave entrance"), 20 * 120);
+        later(s, x -> {
+            int[] e = caveReply();
+            if (e == null) {
+                problem("no cave entrance found or built (chat: " + chatAll() + ")");
+                return;
+            }
+            int depth = e[5] + e[8];
+            note("entrance at " + e[0] + " " + e[1] + " " + e[2] + ", " + depth + " blocks down" + (e[8] > 0 ? " (switchback)" : ""));
+            double ox = e[0] + 0.5, oz = e[2] + 0.5;
+            // a few steps back and a bit up: how it looks walking up to it
+            tp(x, ox - e[3] * 4, e[1] + 2, oz - e[4] * 4, ox + e[3] * 5, e[1] - 2, oz + e[4] * 5);
+            shot(x, "cave-entrance");
+            tp(x, ox, e[1], oz, ox + e[3] * 10, e[1] - 3, oz + e[4] * 10);
+            // nothing to push us off the steps: a 2026-12-18 run drifted sideways onto the ground beside the cut with
+            // 8 creatures (clan helpers, animals) around
+            cmd(x, "kill @e[type=!minecraft:player,type=!minecraft:item_frame,distance=..32]");
+            // in: down the first flight, along the landing, down the second flight
+            walk(x, e[3], e[4], (e[5] + 6) * 5 + 20);
+            if (e[8] > 0) {
+                walk(x, e[6], e[7], 40);
+                walk(x, -e[3], -e[4], (e[8] + 6) * 5 + 20);
+            }
+            run(x, () -> {
+                var p = Minecraft.getInstance().player;
+                int down = e[1] - p.getBlockY();
+                note("walked in " + down + " blocks down, now at " + p.blockPosition().toShortString());
+                if (down < depth - 2) problem("walking in only got " + down + " blocks down of " + depth + " (stuck at " + p.blockPosition().toShortString() + ")");
+                if (Minecraft.getInstance().level.canSeeSky(p.blockPosition().above())) problem("still under the open sky after walking in");
+            });
+            shot(x, "cave-inside");
+            // nothing in the way of the walk back: no screen left open, no mob on the steps (a run on 2026-12-18 got
+            // stuck at the bottom step), and stand in the middle of the bottom step facing up
+            run(x, () -> Minecraft.getInstance().setScreen(null));
+            cmd(x, "kill @e[type=!minecraft:player,type=!minecraft:item_frame,distance=..32]");
+            int sx = e[0] + 2 * e[3], sz = e[2] + 2 * e[4], gy = e[1] - 1;
+            int bi = e[8] > 0 ? e[5] + 1 - e[8] : e[5], bw = e[8] > 0 ? 4 : 0;
+            double bx = sx + e[3] * bi + e[6] * bw + 0.5, bz = sz + e[4] * bi + e[7] * bw + 0.5;
+            int up = e[8] > 0 ? 1 : -1; // the second flight goes up the way the first went down
+            tp(x, bx, gy - depth + 1.6, bz, bx + e[3] * up * 5, gy - depth + 4, bz + e[4] * up * 5);
+            // and back out the same way, still W only (stairs, no jumping)
+            if (e[8] > 0) {
+                walk(x, e[3], e[4], (e[8] + 6) * 5 + 20);
+                walk(x, -e[6], -e[7], 40);
+            }
+            walk(x, -e[3], -e[4], (e[5] + 6) * 5 + 20);
+            run(x, () -> {
+                var p = Minecraft.getInstance().player;
+                // out = under the open sky and up the top step or past the mouth (the ground past it can be lower:
+                // a 2026-12-18 run walked out and on downhill to 3 below the top step)
+                double past = (p.getX() - (e[0] + 0.5)) * -e[3] + (p.getZ() - (e[2] + 0.5)) * -e[4];
+                boolean sky = Minecraft.getInstance().level.canSeeSky(p.blockPosition().above());
+                if (sky && past > 1) note("walked back out to " + p.blockPosition().toShortString() + ", " + Math.round(past) + " blocks past the mouth");
+                if (!sky || p.getBlockY() < e[1] - 1 && past <= 1) {
+                    // say what's in the way, so a failure can be fixed without the screenshots
+                    var lv = Minecraft.getInstance().level;
+                    StringBuilder around = new StringBuilder();
+                    for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                        net.minecraft.core.BlockPos f = p.blockPosition().relative(d);
+                        around.append(' ').append(d.getName()).append('=')
+                                .append(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(lv.getBlockState(f).getBlock()).getPath()).append('/')
+                                .append(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(lv.getBlockState(f.above()).getBlock()).getPath());
+                    }
+                    problem("walking back out stopped " + (e[1] - p.getBlockY()) + " blocks down at " + p.blockPosition().toShortString()
+                            + " (feet " + net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(lv.getBlockState(p.blockPosition().below()).getBlock()).getPath()
+                            + "; around" + around + "; screen " + Minecraft.getInstance().screen + ")");
+                }
+            });
+            shot(x, "cave-back-out");
+        });
+    }
+
+    /**
+     * Faces (dx, dz) and holds W for {@code ticks}. The facing and the key are set again every 5 ticks: anything that
+     * releases all keys (a banner, a screen) or turns the player mid-walk would otherwise stop the walk (two cave runs
+     * on 2026-12-18 stood still with W "held"). Notes where each walk ends.
+     */
+    private static void walk(List<Step> s, int dx, int dz, int ticks) {
+        float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+        for (int t = 0; t < ticks; t += 5) {
+            run(s, () -> {
+                Minecraft mc = Minecraft.getInstance();
+                if (mc.screen != null) mc.setScreen(null);
+                mc.player.setYRot(yaw);
+                mc.player.setYHeadRot(yaw);
+                mc.player.setXRot(10f);
+                mc.options.keyUp.setDown(true);
+            });
+            waitTicks(s, Math.min(5, ticks - t));
+        }
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            mc.options.keyUp.setDown(false);
+            StringBuilder fx = new StringBuilder();
+            for (var ef : mc.player.getActiveEffects()) fx.append(' ').append(ef.getEffect().getRegisteredName());
+            note("walk " + dx + " " + dz + " ended at " + mc.player.blockPosition().toShortString() + " (yaw " + Math.round(mc.player.getYRot())
+                    + ", speed " + String.format(Locale.ROOT, "%.3f", mc.player.getSpeed()) + ", effects" + fx + ", passenger " + mc.player.isPassenger()
+                    + ", input " + mc.player.input.forwardImpulse + ")");
+        });
+        waitTicks(s, 5);
+    }
+
+    /** "CAVE_ENTRANCE x y z dx dz steps tx tz steps2" from the find command's reply, or null. */
+    @Nullable
+    private static int[] caveReply() {
+        String chat = chatAll();
+        int at = chat.indexOf("CAVE_ENTRANCE ");
+        if (at < 0) return null;
+        String[] w = chat.substring(at).split("[ /]+");
+        try {
+            int[] out = new int[9];
+            for (int i = 0; i < 9; i++) out[i] = Integer.parseInt(w[i + 1]);
+            return out;
+        } catch (RuntimeException ex) {
+            return null;
+        }
     }
 
     private static void wildSites(List<Step> s) {
@@ -2348,6 +2510,43 @@ public final class PlaytestClient {
     private static void problem(String p) {
         PROBLEMS.computeIfAbsent(section, k -> new ArrayList<>()).add(p);
         KingdomCore.LOGGER.error("{}FAIL in '{}': {}", PREFIX, section, p);
+    }
+
+    /** Strong red pixels on screen in a box around the enemy the name plate is on (below the plate), or -1. */
+    private static int redAroundTarget() {
+        Minecraft mc = Minecraft.getInstance();
+        var e = TargetPlate.pick(mc);
+        if (e == null) return -1;
+        var rt = mc.getMainRenderTarget();
+        int w = rt.width, h = rt.height;
+        float[] head = WorldToScreen.project(e.position().add(0, e.getBbHeight(), 0), w, h);
+        float[] feet = WorldToScreen.project(e.position(), w, h);
+        if (head == null || feet == null) return -1;
+        float tall = Math.max(8, feet[1] - head[1]);
+        int x0 = Math.max(0, Math.round(head[0] - tall * 0.6f)), x1 = Math.min(w - 1, Math.round(head[0] + tall * 0.6f));
+        int y0 = Math.max(0, Math.round(head[1] - tall * 0.05f)), y1 = Math.min(h - 1, Math.round(feet[1] + tall * 0.1f));
+        int n = 0;
+        try (com.mojang.blaze3d.platform.NativeImage img = Screenshot.takeScreenshot(rt)) {
+            for (int y = y0; y <= y1; y++) {
+                for (int x = x0; x <= x1; x++) {
+                    int c = img.getPixelRGBA(x, y); // ABGR
+                    int r = c & 0xFF, g = (c >> 8) & 0xFF, b = (c >> 16) & 0xFF;
+                    if (r > 90 && r > 3 * g && r > 3 * b) n++; // the outline pass dims it to about (123, 20, 17)
+                }
+            }
+        }
+        return n;
+    }
+
+    /** Whether a shader pack (Iris) is on, for play test notes; "no Iris" when Iris isn't installed. */
+    private static String shadersInUse() {
+        try {
+            Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+            Object inst = api.getMethod("getInstance").invoke(null);
+            return String.valueOf(api.getMethod("isShaderPackInUse").invoke(inst));
+        } catch (ReflectiveOperationException | LinkageError e) {
+            return "no Iris";
+        }
     }
 
     private static void note(String n) {
