@@ -55,6 +55,13 @@ public final class OutskirtsBuilder {
     private static final ResourceLocation META = ResourceLocation.fromNamespaceAndPath(TownBuilder.NAMESPACE, "structure/town/town.json");
     /** Land ring around a place pad that slopes from the pad to the natural ground. */
     private static final int PAD_RING = 4;
+    /** Furthest a road's cut or fill slopes back out to the land on each side (one block up or down per block). */
+    private static final int SHOULDER = 24;
+    /**
+     * Columns (BlockPos.asLong(x, 0, z)) holding a lamp post or signpost: built posts, not land, so the town's
+     * edge check doesn't take them for a pillar left in the slope.
+     */
+    static final Set<Long> POSTS = java.util.concurrent.ConcurrentHashMap.newKeySet();
     /** Pad search: offsets tried (in blocks) when the spot from town.json is wet or rough. */
     private static final int[][] NUDGE = {{0, 0}, {8, 0}, {-8, 0}, {0, 8}, {0, -8}, {16, 0}, {-16, 0}, {0, 16}, {0, -16},
             {8, 8}, {-8, 8}, {8, -8}, {-8, -8}};
@@ -163,6 +170,7 @@ public final class OutskirtsBuilder {
             this.origin = origin;
             this.plan = plan;
             this.town = TownBuilder.footprint(meta, origin);
+            POSTS.clear();
         }
 
         boolean inTown(int x, int z) {
@@ -214,6 +222,8 @@ public final class OutskirtsBuilder {
             for (int i = 1; i < n; i++) h[i] = Math.max(h[i - 1] - 1, Math.min(h[i - 1] + 1, h[i]));
             for (int i = n - 2; i >= 0; i--) h[i] = Math.max(h[i + 1] - 1, Math.min(h[i + 1] + 1, h[i]));
             int half = plan.roadWidth() / 2;
+            List<int[]> lampsHere = new ArrayList<>();
+            int minX = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
             for (int i = 0; i < n; i++) {
                 int[] c = cells.get(i);
                 int px = -Integer.signum(c[3]), pz = Integer.signum(c[2]);   // sideways from the road's heading
@@ -238,9 +248,56 @@ public final class OutskirtsBuilder {
                 }
                 if (i > 0 && i % plan.lampEvery() == 0 && !wet[i]) {
                     int side = (i / plan.lampEvery()) % 2 == 0 ? 1 : -1;
-                    lamp(c[0] + px * side * (half + 2), c[1] + pz * side * (half + 2), -px * side, -pz * side);
+                    lampsHere.add(new int[] {c[0] + px * side * (half + 2), c[1] + pz * side * (half + 2), -px * side, -pz * side});
+                }
+                minX = Math.min(minX, c[0]);
+                maxX = Math.max(maxX, c[0]);
+                minZ = Math.min(minZ, c[1]);
+                maxZ = Math.max(maxZ, c[1]);
+            }
+            // cuts and fills slope back out to the land, so a road never runs in a walled trench or on a wall
+            // (boot check 2026-12-18: notches and pits along the west road where it climbs the hill)
+            for (int i = 0; i < n; i++) {
+                if (wet[i]) continue;
+                int[] c = cells.get(i);
+                int px = -Integer.signum(c[3]), pz = Integer.signum(c[2]);
+                if (px == 0 && pz == 0) px = 1;
+                for (int side : new int[] {-1, 1}) {
+                    for (int k = half + 1; k <= half + SHOULDER; k++) {
+                        if (!shoulder(c[0] + px * side * k, c[1] + pz * side * k, h[i], k - half)) break;
+                    }
                 }
             }
+            for (int[] l : lampsHere) lamp(l[0], l[1], l[2], l[3]);
+            // tree tops whose trunks the road cut away
+            TownLand.floatingTrees(level, minX - SHOULDER - 8, minZ - SHOULDER - 8, maxX + SHOULDER + 8, maxZ + SHOULDER + 8,
+                    town, true, new ArrayList<>());
+        }
+
+        /**
+         * One shoulder column {@code d} blocks out from the road's core at road height {@code y}: cut down to at most
+         * {@code y + d} or filled up to at least {@code y - d}. False once the land already fits (nothing further out
+         * needs touching).
+         */
+        boolean shoulder(int x, int z, int y, int d) {
+            if (inTown(x, z) || core.contains(BlockPos.asLong(x, 0, z))) return true;
+            int nat = TownBuilder.naturalTop(level, x, z);
+            BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(x, nat, z);
+            if (!level.getBlockState(m).getFluidState().isEmpty()) return false;
+            if (nat > y + d) {
+                int target = y + d;
+                clearAbove(x, target, z, nat - target + 12);
+                TownBuilder.setQuiet(level, m.setY(target), Blocks.GRASS_BLOCK.defaultBlockState());
+                return true;
+            }
+            if (nat < y - d) {
+                int target = y - d;
+                for (int yy = nat; yy < target; yy++) TownBuilder.setQuiet(level, m.setY(yy), Blocks.DIRT.defaultBlockState());
+                TownBuilder.setQuiet(level, m.setY(target), Blocks.GRASS_BLOCK.defaultBlockState());
+                clearAbove(x, target, z, 6);
+                return true;
+            }
+            return d <= 1;   // the edge column itself may fit while the next one out doesn't yet
         }
 
         /** One road column at height {@code y}: fill or cut the land to it, pave it, and clear the air above. */
@@ -294,6 +351,8 @@ public final class OutskirtsBuilder {
             clearAbove(x + ax, y, z + az, 5);
             for (int i = 1; i <= 4; i++) TownBuilder.setQuiet(level, base.above(i), Blocks.DARK_OAK_FENCE.defaultBlockState());
             BlockPos arm = base.above(4).offset(ax, 0, az);
+            POSTS.add(BlockPos.asLong(x, 0, z));
+            POSTS.add(BlockPos.asLong(x + ax, 0, z + az));
             TownBuilder.setQuiet(level, arm, Blocks.DARK_OAK_FENCE.defaultBlockState());
             TownBuilder.setQuiet(level, arm.below(), Blocks.LANTERN.defaultBlockState().setValue(BlockStateProperties.HANGING, true));
             // fence connections (placed without shape updates)
@@ -418,6 +477,7 @@ public final class OutskirtsBuilder {
                 for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) clearAbove(x + dx, y, z + dz, 5);
                 for (int i = 1; i <= 3; i++) TownBuilder.setQuiet(level, base.above(i), Blocks.STRIPPED_SPRUCE_LOG.defaultBlockState());
                 TownBuilder.setQuiet(level, base.above(4), Blocks.LANTERN.defaultBlockState());
+                POSTS.add(BlockPos.asLong(x, 0, z));
                 // the sign you read while facing a direction lists what lies that way
                 for (Direction face : Direction.Plane.HORIZONTAL) {
                     Direction toward = face.getOpposite();
