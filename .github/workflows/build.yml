@@ -20,6 +20,10 @@ on:
         description: "Run play test sections each on their own: 'all', or keys like 'travel,bosses' (checks they don't depend on each other)"
         type: string
         default: 
+      playtest_shaders:
+        description: "Play test with the pack's shaders on (Iris + Complementary and the pack's shader settings), as most players see the game. Results go to the playtest-results-shaders branch."
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -621,19 +625,30 @@ jobs:
           key: ${{ steps.world.outputs.cache-primary-key }}
 
       - name: Client mods and settings
+        env:
+          SHADERS: ${{ inputs.playtest_shaders }}
         run: |
           mkdir -p run-playtest/mods
           python3 - <<'PY'
-          import json, urllib.request
+          import json, os, urllib.request
           pack = json.load(open("tools/clientpack/pack.json"))
+          want = ["sodium", "xaeros-minimap", "xaeros-world-map"]
+          shaders = os.environ.get("SHADERS") == "true"
+          if shaders:
+              want += ["iris", "complementary-reimagined"]
           for m in pack["modrinth"]:
-              if m["slug"] not in ("sodium", "xaeros-minimap", "xaeros-world-map"):
+              if m["slug"] not in want:
                   continue
               req = urllib.request.Request("https://api.modrinth.com/v2/project/%s/version" % m["slug"], headers={"User-Agent": "kingdom-core-ci"})
               versions = json.load(urllib.request.urlopen(req))
               f = next(f for v in versions for f in v["files"] if f["filename"] == m["file"])
               print("downloading", m["file"])
-              urllib.request.urlretrieve(f["url"], "run-playtest/mods/" + m["file"])
+              os.makedirs("run-playtest/" + m["path"], exist_ok=True)
+              urllib.request.urlretrieve(f["url"], "run-playtest/" + m["path"] + "/" + m["file"])
+              if shaders and m["path"] == "shaderpacks":
+                  # the same shader choice the pack gives a new player (build_packwiz.py)
+                  os.makedirs("run-playtest/config", exist_ok=True)
+                  open("run-playtest/config/iris.properties", "w").write("enableShaders=true\nshaderPack=" + m["file"] + "\n")
           PY
           printf '%s\n' pauseOnLostFocus:false onboardAccessibility:false skipMultiplayerWarning:true joinedFirstServer:true \
             tutorialStep:none renderDistance:8 simulationDistance:6 guiScale:0 narrator:0 soundCategory_master:0.0 \
@@ -708,6 +723,7 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
+          SUFFIX: ${{ inputs.playtest_shaders && '-shaders' || '' }}
         run: |
           cd playtest-out
           git init -q -b playtest-results
@@ -715,7 +731,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           git commit -qm "Play test of ${GITHUB_SHA} (run ${GITHUB_RUN_ID})"
-          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" playtest-results
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:playtest-results$SUFFIX"
 
       - name: Verdict
         run: |
