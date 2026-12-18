@@ -400,11 +400,6 @@ public class QuestLogScreen extends Screen implements LayoutCheck {
                 g.drawString(font, line, x + 4, y, done ? 0xFF7CFC7C : 0xFFE8E8E8, false);
                 y += 10;
             }
-            String where = ClientState.str(c, "where");
-            if (!done && !where.isEmpty()) {
-                g.drawString(font, Panels.fit(font, "Where: " + where, w - 12), x + 12, y, 0xFF9AB8D0, false);
-                y += 10;
-            }
         }
         y += 4;
         StringBuilder reward = new StringBuilder("Reward: ");
@@ -464,6 +459,11 @@ public class QuestLogScreen extends Screen implements LayoutCheck {
                     + "  §e+" + ClientState.integer(c, "coins");
             for (FormattedCharSequence line : font.split(Component.literal(text), w - 6)) {
                 g.drawString(font, line, x + 4, y, done ? 0xFF7CFC7C : 0xFFE8E8E8, false);
+                y += 10;
+            }
+            String where = ClientState.str(c, "where");
+            if (!done && !where.isEmpty()) {
+                g.drawString(font, Panels.fit(font, "Where: " + where, w - 12), x + 12, y, 0xFF9AB8D0, false);
                 y += 10;
             }
         }
