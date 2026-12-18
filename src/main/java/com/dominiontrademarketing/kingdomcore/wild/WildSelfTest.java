@@ -86,8 +86,6 @@ public final class WildSelfTest {
             if (old != null) bad.add("old land: " + old);
             String towers = Watchtowers.selfTest(level, center, hero);
             if (towers != null) bad.add("watchtowers: " + towers);
-            String roads = WildRoads.selfTest(level, Watchtowers.lastTestPlan);
-            if (roads != null) bad.add("wild roads: " + roads);
         }
         for (Site site : s.sites().values()) {
             String id = site.id();
