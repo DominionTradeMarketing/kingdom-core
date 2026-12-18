@@ -130,8 +130,10 @@ public final class WildSelfTest {
                 bad.add(site.id() + " didn't generate");
                 continue;
             }
+            // Only caches inside the placed site: with sites every 11 chunks a natural one of the same kind can sit next door.
+            var box = bb.inflatedBy(1);
             List<WildCacheBlockEntity> caches = WildSites.cachesNear(level, bb.getCenter(), 40).stream()
-                    .filter(be -> be.site().equals(site.id())).toList();
+                    .filter(be -> be.site().equals(site.id()) && box.isInside(be.getBlockPos())).toList();
             if (caches.size() != 1) bad.add(site.id() + " generated with " + caches.size() + " caches");
             else placed.put(site.id(), caches.get(0));
         }
