@@ -80,6 +80,8 @@ public final class PlaytestClient {
     private static int shotCount;
     private static long coinsBefore;
     private static int castMark;
+    /** Skill animations played before an animated class's casts. */
+    private static int animMark;
 
     /**
      * Section keys for targeted play tests (CI runs only the sections a change touches; see
@@ -247,7 +249,7 @@ public final class PlaytestClient {
         waitFor(s, "the Kingdom menu from its key", () -> KingdomMenu.tabOf(Minecraft.getInstance().screen) != null, 60);
         layout(s, "menu");
         shot(s, "menu");
-        for (String tab : new String[] {"Quests", "Skills", "Level", "Pouch", "Bestiary", "Town", "Travel", "Mounts", "Party", "Kingdom", "Journal", "Guide"}) {
+        for (String tab : new String[] {"Quests", "Bosses", "Skills", "Level", "Pouch", "Bestiary", "Town", "Travel", "Mounts", "Party", "Kingdom", "Journal", "Guide"}) {
             click(s, tab + " tab", l -> l.equals(tab));
             waitFor(s, "the " + tab + " tab", () -> {
                 KingdomMenu.Tab t = KingdomMenu.tabOf(Minecraft.getInstance().screen);
@@ -472,10 +474,34 @@ public final class PlaytestClient {
         cmd(s, "summon minecraft:husk ^ ^ ^3 {NoAI:1b,PersistenceRequired:1b,Tags:[\"pt_dummy\"],Health:1000f,attributes:[{id:\"minecraft:generic.max_health\",base:1000}]}");
         waitTicks(s, 20);
         run(s, () -> castMark = CHAT.size());
+        // classes with skill animations cast facing the camera, with a screenshot a few ticks into each animation
+        boolean animated = com.dominiontrademarketing.kingdomcore.anim.SkillAnims.ANIMATED_CLASSES.contains(classId);
+        if (animated) run(s, () -> {
+            animMark = com.dominiontrademarketing.kingdomcore.anim.SkillAnimClient.played();
+            Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
+        });
         for (int i = 1; i <= 4; i++) {
             press(s, "key.kingdom_core.ability_" + i);
-            waitTicks(s, i == 2 ? 4 : 25);
+            waitTicks(s, i == 2 || animated ? 4 : 25);
             if (i == 2) shot(s, "cast-" + classId);
+            else if (animated) {
+                shot(s, "skill-anim-" + classId + "-" + i);
+                waitTicks(s, 21);
+            }
+        }
+        if (animated) {
+            run(s, () -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+            check(s, () -> {
+                // every skill that went on cooldown was cast, and each cast should have played its animation here
+                int cast = 0;
+                for (JsonElement sl : ClientState.classDef(classId).getAsJsonArray("slots")) {
+                    if (!sl.getAsString().isEmpty() && ClientState.cooldown(sl.getAsString()) != null) cast++;
+                }
+                int played = com.dominiontrademarketing.kingdomcore.anim.SkillAnimClient.played() - animMark;
+                note(classId + ": skill animations played " + played + " for " + cast + " casts");
+                return cast > 0 && played >= cast ? null
+                        : classId + ": skill animations played " + played + " times for " + cast + " casts (see the log for \"Skill animation\")";
+            });
         }
         check(s, () -> {
             // a key worked if its skill went on cooldown or announced itself ("Fireball!"); "No target" style

@@ -97,9 +97,10 @@ public final class GameplaySelfTest {
         out.add(part("quests and bounties", () -> quests(level, hero, center)));
         out.add(part("Getting started path: steps, HUD arrow, rewards, skip", () -> starterPath(level, hero, center)));
         out.add(part("town services: repair, cleanse, royal bounty", () -> townServices(level, hero, center)));
-        out.add(part("Jeweler: sells ore and gems, cuts gems, wanted list", () -> jeweler(level, hero, center)));
+        out.add(part("mining: Jeweler sells, cuts, cracks geodes; vein mining, rich ore, ranks, Ore Sense, Frenzy", () -> jeweler(level, hero, center)));
         out.add(part("werewolf and vampire curses, Alchemist cure", () -> curses(level, hero, center)));
         out.add(part("party", () -> party(hero, friend)));
+        out.add(part("bank: deposit, withdraw, death loss, interest, /pay, clan bank", () -> bank(level, hero, friend, center)));
         out.add(part("combat: dodge, counter, stagger, heavy attacks, combos, damage numbers",
                 () -> com.dominiontrademarketing.kingdomcore.combat.CombatSelfTest.run(level, hero, center)));
         out.add(part("death keeps weapons and equipment only", () -> com.dominiontrademarketing.kingdomcore.rules.KeepGear.selfTest(friend)));
@@ -107,6 +108,7 @@ public final class GameplaySelfTest {
         out.add(part("loot pouch: pick-up, put in, take out, quests count it", () -> com.dominiontrademarketing.kingdomcore.qol.Pouch.selfTest(hero)));
         out.add(part("no hunger: food heals, no eating at full health, out-of-combat regen", () -> com.dominiontrademarketing.kingdomcore.qol.NoHunger.selfTest(hero)));
         out.add(part("item magnet pulls nearby loot", () -> com.dominiontrademarketing.kingdomcore.qol.Magnet.selfTest(hero)));
+        out.add(part("burn and freeze kills count for the player: credit, raw meat, far drops come to you, burns last in rain", () -> com.dominiontrademarketing.kingdomcore.qol.KillCredit.selfTest(level, hero)));
         out.add(part("daily contracts: progress, coins once, Daily Chest, reset next day", () -> com.dominiontrademarketing.kingdomcore.qol.Contracts.selfTest(hero)));
         out.add(part("optional world events: opt-in only, waves, elite, rewards, fade", () -> com.dominiontrademarketing.kingdomcore.qol.WorldEvents.selfTest(level, hero, friend, center)));
         out.add(part("titles and collections: tiers pay once, titles earned and worn", () -> com.dominiontrademarketing.kingdomcore.qol.Titles.selfTest(hero)));
@@ -123,6 +125,7 @@ public final class GameplaySelfTest {
         out.add(part("every item, mob and effect has a name, model and icon", GameplaySelfTest::assets));
         out.add(part("kingdom book and station screens", () -> kingdomScreens(level, hero)));
         out.add(part("fast travel: map screen, unlocking gates, costs, cooldown, Xaero map clicks", () -> fastTravel(level, hero, center)));
+        out.add(part("teleport requests: /tpa, /tpahere, accept, deny, cancel, cooldown", () -> teleportRequests(hero, friend, center)));
         com.dominiontrademarketing.kingdomcore.network.KingdomPayloads.recorder = null;
         com.dominiontrademarketing.kingdomcore.level.Levels.holdForTest = false;
         out.add(part("screens saved for the client layout check", () -> saveScreens()));
@@ -590,6 +593,39 @@ public final class GameplaySelfTest {
             var chains = com.dominiontrademarketing.kingdomcore.quest.StoryChains.chains();
             if (chains.isEmpty() || !chains.get(0).quests().equals(List.of("venom_tracks", "swamp_scout_recon", "the_poison_coil", "slay_the_naga")))
                 bad.add("Naga story chain is " + chains);
+            // Quest log groups (quest/QuestGuide): every quest sorts into a kind, and a new player is pointed at the story.
+            java.util.Map<String, String> kinds = java.util.Map.of("venom_tracks", "story", "zombie_cull", "bounty",
+                    "bread_for_the_watch", "request", "stable_moss_pup", "mount", "alchemist", "companion");
+            kinds.forEach((id, kind) -> {
+                QuestDefinition q = Definitions.quests().get(id);
+                if (q != null && !com.dominiontrademarketing.kingdomcore.quest.QuestGuide.category(q).equals(kind))
+                    bad.add(id + " sorted as " + com.dominiontrademarketing.kingdomcore.quest.QuestGuide.category(q) + ", expected " + kind);
+            });
+            QuestDefinition nagaQ = Definitions.quests().get("slay_the_naga");
+            if (nagaQ != null && !com.dominiontrademarketing.kingdomcore.quest.QuestGuide.area(nagaQ).startsWith("Boss dungeon"))
+                bad.add("slay_the_naga area is '" + com.dominiontrademarketing.kingdomcore.quest.QuestGuide.area(nagaQ) + "'");
+            QuestDefinition cull = Definitions.quests().get("zombie_cull");
+            if (cull != null && !com.dominiontrademarketing.kingdomcore.quest.QuestGuide.area(cull).contains("blocks from town"))
+                bad.add("zombie_cull area is '" + com.dominiontrademarketing.kingdomcore.quest.QuestGuide.area(cull) + "'");
+            var next = com.dominiontrademarketing.kingdomcore.quest.QuestGuide.next(hero, r);
+            QuestDefinition storyNow = com.dominiontrademarketing.kingdomcore.quest.StoryChains.current(r);
+            if (r.activeQuests.isEmpty() && storyNow != null && QuestManager.status(hero, r, storyNow) == QuestDefinition.Status.AVAILABLE
+                    && (next == null || !next.id().equals(storyNow.id())))
+                bad.add("quest log's 'Next' for a new player is " + (next == null ? "nothing" : next.id()) + ", not the main story");
+            // Boss path (quest/BossPath): every boss in order, the Naga first and current for a new player, with its
+            // four story parts as the road to the fight and one button for the next step.
+            if (r.bossClears.isEmpty()) {
+                com.google.gson.JsonObject path = com.dominiontrademarketing.kingdomcore.quest.BossPath.json(hero);
+                var list = path.getAsJsonArray("bosses");
+                if (list.size() != Definitions.dungeons().size()) bad.add("boss path shows " + list.size() + " of " + Definitions.dungeons().size() + " bosses");
+                if (!path.has("current") || !path.get("current").getAsString().equals("naga")) bad.add("boss path current is " + path.get("current"));
+                var first = list.get(0).getAsJsonObject();
+                if (!first.get("state").getAsString().equals("current")) bad.add("boss path: the Naga isn't current");
+                if (first.getAsJsonArray("steps").size() != 4) bad.add("boss path: Naga road has " + first.getAsJsonArray("steps").size() + " steps");
+                if (!first.has("action")) bad.add("boss path: no next-step button for the Naga");
+                if (first.getAsJsonArray("unlocks").isEmpty()) bad.add("boss path: the Naga unlocks nothing");
+                if (!list.get(1).getAsJsonObject().get("state").getAsString().equals("locked")) bad.add("boss path: boss 2 isn't locked");
+            }
             QuestDefinition naga = Definitions.quests().get("slay_the_naga");
             if (naga != null) {
                 r.activeQuests.put(naga.id(), new int[naga.objectives().size()]);
@@ -1004,17 +1040,36 @@ public final class GameplaySelfTest {
         return (ok ? "OK" : "FAIL") + " npcsTalkedTo=" + talked + " syncBytes=" + json.length();
     }
 
+    private static String bank(ServerLevel level, FakePlayer hero, FakePlayer friend, BlockPos center) {
+        NpcEntity banker = npc(level, center, NpcManager.Role.BANKER);
+        try {
+            return verdict(com.dominiontrademarketing.kingdomcore.economy.Bank.selfTest(hero, friend), "");
+        } finally {
+            banker.discard();
+        }
+    }
+
     // ------------------------------------------------------------ discord
 
     private static String discord() {
         if (DiscordBridge.isEnabled()) return "FAIL enabled with no webhook set";
         DiscordBridge.announce("smoke test");
+        // outdated-client check: same jar = fine, other or no report = warn, dev builds never warn
+        var cv = com.dominiontrademarketing.kingdomcore.update.ClientVersion.class;
+        String own = com.dominiontrademarketing.kingdomcore.update.ClientVersion.jarHash();
+        if (!own.matches("[0-9a-f]{64}") && !own.equals("dev")) return "FAIL jar hash " + own;
+        if (com.dominiontrademarketing.kingdomcore.update.ClientVersion.outdated("aa", "aa")
+                || !com.dominiontrademarketing.kingdomcore.update.ClientVersion.outdated("aa", "bb")
+                || !com.dominiontrademarketing.kingdomcore.update.ClientVersion.outdated("aa", null)
+                || com.dominiontrademarketing.kingdomcore.update.ClientVersion.outdated("dev", "bb")
+                || com.dominiontrademarketing.kingdomcore.update.ClientVersion.outdated("aa", "dev"))
+            return "FAIL client version check (" + cv.getSimpleName() + ")";
         // /join and !join answer with this; Discord refuses messages over 2000 characters
         String join = DiscordBridge.joinText();
         if (join.length() > 2000) return "FAIL join guide too long for Discord (" + join.length() + ")";
         if (!join.contains("Install%20Kingdom%20Core.bat") || !join.contains("cried-welch.tun.ply.gg") || !join.contains("shortcut"))
             return "FAIL join guide is missing the installer, address or shortcut step";
-        return "OK joinGuide=" + join.length();
+        return "OK joinGuide=" + join.length() + " jarHash=" + own.substring(0, Math.min(12, own.length()));
     }
 
     // ------------------------------------------------------------ land guards
@@ -1400,6 +1455,73 @@ public final class GameplaySelfTest {
         return verdict(bad, "class=" + travel.getSimpleName());
     }
 
+    // ------------------------------------------------------------ teleport requests
+
+    /** /tpa and /tpahere between the two fake players: ask, deny, replace, cancel, accept, warm-up, land, cooldown. */
+    private static String teleportRequests(FakePlayer hero, FakePlayer friend, BlockPos center) {
+        List<String> bad = new ArrayList<>();
+        var tp = com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.class;
+        try {
+            home(hero, center);
+            friend.moveTo(center.getX() + 6.5, center.getY(), center.getZ() + 0.5, 0, 0);
+            for (FakePlayer p : List.of(hero, friend)) {
+                com.dominiontrademarketing.kingdomcore.dungeon.DungeonManager.forgetCombat(p.getUUID());
+                com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.resetCooldown(p);
+            }
+            String msg = com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.request(hero, hero, false).getString();
+            if (!msg.contains("yourself")) bad.add("request to yourself: " + msg);
+
+            msg = com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.request(hero, friend, false).getString();
+            var open = com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.requestsTo(friend);
+            if (open.size() != 1 || open.get(0).here()) bad.add("tpa not waiting for the friend: " + msg);
+            msg = com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.deny(friend, null).getString();
+            if (!msg.contains("denied") || !com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.requestsTo(friend).isEmpty()) bad.add("deny: " + msg);
+
+            com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.request(hero, friend, false);
+            com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.request(hero, friend, true);
+            open = com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.requestsTo(friend);
+            if (open.size() != 1 || !open.get(0).here()) bad.add("a new request didn't replace the old one: " + open.size());
+            com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.cancel(hero);
+            if (!com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.requestsTo(friend).isEmpty()) bad.add("/tpcancel left the request open");
+            msg = com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.accept(friend, null).getString();
+            if (!msg.contains("no teleport requests")) bad.add("accept with nothing open: " + msg);
+
+            // /tpa: hero goes to friend
+            com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.request(hero, friend, false);
+            msg = com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.acceptFrom(friend, hero).getString();
+            if (com.dominiontrademarketing.kingdomcore.data.Definitions.travel().tpaWarmupSeconds() > 0) {
+                if (!com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.isWarmingUp(hero)) bad.add("no warm-up after accept: " + msg);
+                msg = com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.finishNow(hero, friend).getString();
+            }
+            var landed = com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.lastLanding(hero);
+            if (landed == null || landed.pos().distManhattan(friend.blockPosition()) > 1) bad.add("tpa didn't land next to the friend: " + msg + " at " + landed);
+            msg = com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.request(hero, friend, false).getString();
+            if (com.dominiontrademarketing.kingdomcore.data.Definitions.travel().tpaCooldownSeconds() > 0 && !msg.contains("again in")) bad.add("no cooldown: " + msg);
+
+            // /tpahere: friend comes to hero
+            home(hero, center);
+            com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.resetCooldown(hero);
+            com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.request(hero, friend, true);
+            msg = com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.acceptFrom(friend, hero).getString();
+            if (com.dominiontrademarketing.kingdomcore.data.Definitions.travel().tpaWarmupSeconds() > 0) {
+                if (!com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.isWarmingUp(friend)) bad.add("tpahere: the friend isn't warming up: " + msg);
+                msg = com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.finishNow(friend, hero).getString();
+            }
+            landed = com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.lastLanding(friend);
+            if (landed == null || landed.pos().distManhattan(hero.blockPosition()) > 1) bad.add("tpahere didn't bring the friend: " + msg + " at " + landed);
+
+            if (com.dominiontrademarketing.kingdomcore.rules.TravelSettings.parsePlayerTeleport("/tp " + friend.getGameProfile().getName()) == null) bad.add("/tp Name not understood");
+        } finally {
+            com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.cancel(hero);
+            com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.cancel(friend);
+            com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.resetCooldown(hero);
+            com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.resetCooldown(friend);
+            home(hero, center);
+            friend.moveTo(center.getX() + 2.5, center.getY(), center.getZ() + 0.5, 0, 0);
+        }
+        return verdict(bad, "class=" + tp.getSimpleName());
+    }
+
     // ------------------------------------------------------------ helpers
 
     private static void platform(ServerLevel level, BlockPos center) {
@@ -1487,7 +1609,8 @@ public final class GameplaySelfTest {
     private static String jeweler(ServerLevel level, FakePlayer hero, BlockPos center) {
         NpcEntity jeweler = npc(level, center, NpcManager.Role.JEWELER);
         try {
-            List<String> bad = com.dominiontrademarketing.kingdomcore.mining.Jeweler.selfTest(hero);
+            List<String> bad = new ArrayList<>(com.dominiontrademarketing.kingdomcore.mining.Jeweler.selfTest(hero));
+            bad.addAll(com.dominiontrademarketing.kingdomcore.mining.MiningPerks.selfTest(level, hero, center));
             return verdict(bad, "");
         } finally {
             jeweler.discard();

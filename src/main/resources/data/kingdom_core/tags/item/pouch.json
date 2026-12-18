@@ -150,6 +150,7 @@
     "kingdom_core:raw_silver",
     "kingdom_core:silver_ingot",
     "kingdom_core:raw_deepsteel",
-    "kingdom_core:deepsteel_ingot"
+    "kingdom_core:deepsteel_ingot",
+    "kingdom_core:geode"
   ]
 }

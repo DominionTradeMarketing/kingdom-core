@@ -19,10 +19,14 @@ import com.google.gson.JsonObject;
  * @param discoverRadius    walk this close to a boss gate to unlock it as a travel point
  * @param mapClickRadius    "Teleport here" on Xaero's map goes to the nearest unlocked point within this many blocks
  * @param minDistance       closer than this, the trip is refused ("you're already here")
+ * @param tpaWarmupSeconds  teleport requests (/tpa, /tpahere): the player who moves stands still this long after the accept
+ * @param tpaCooldownSeconds teleport requests: wait between two player teleports (separate from the fast travel cooldown)
+ * @param tpaExpireSeconds  teleport requests: an unanswered request is dropped after this long
  */
 public record TravelSettings(int baseCost, int costPer500, boolean townFree, int cooldownSeconds, int warmupSeconds,
-                             int discoverRadius, int mapClickRadius, int minDistance) {
-    public static final TravelSettings DEFAULTS = new TravelSettings(5, 2, true, 60, 3, 48, 160, 48);
+                             int discoverRadius, int mapClickRadius, int minDistance,
+                             int tpaWarmupSeconds, int tpaCooldownSeconds, int tpaExpireSeconds) {
+    public static final TravelSettings DEFAULTS = new TravelSettings(5, 2, true, 60, 3, 48, 160, 48, 3, 30, 60);
 
     public static TravelSettings fromJson(String id, JsonObject json) {
         return new TravelSettings(
@@ -33,7 +37,10 @@ public record TravelSettings(int baseCost, int costPer500, boolean townFree, int
                 json.has("warmup_seconds") ? Math.max(0, json.get("warmup_seconds").getAsInt()) : DEFAULTS.warmupSeconds,
                 json.has("discover_radius") ? Math.max(4, json.get("discover_radius").getAsInt()) : DEFAULTS.discoverRadius,
                 json.has("map_click_radius") ? Math.max(0, json.get("map_click_radius").getAsInt()) : DEFAULTS.mapClickRadius,
-                json.has("min_distance") ? Math.max(0, json.get("min_distance").getAsInt()) : DEFAULTS.minDistance);
+                json.has("min_distance") ? Math.max(0, json.get("min_distance").getAsInt()) : DEFAULTS.minDistance,
+                json.has("tpa_warmup_seconds") ? Math.max(0, json.get("tpa_warmup_seconds").getAsInt()) : DEFAULTS.tpaWarmupSeconds,
+                json.has("tpa_cooldown_seconds") ? Math.max(0, json.get("tpa_cooldown_seconds").getAsInt()) : DEFAULTS.tpaCooldownSeconds,
+                json.has("tpa_expire_seconds") ? Math.max(10, json.get("tpa_expire_seconds").getAsInt()) : DEFAULTS.tpaExpireSeconds);
     }
 
     /** Coins for a trip of {@code distance} blocks. {@code toTown} trips are free when {@code townFree}. */
@@ -61,6 +68,17 @@ public record TravelSettings(int baseCost, int costPer500, boolean townFree, int
         Double x = coord(m.group(1), fromX);
         Double z = coord(m.group(3), fromZ);
         return x == null || z == null ? null : new MapClick(x, z);
+    }
+
+    // "/tp Name" (a player name, nothing else): non-operators get a teleport request to that player instead.
+    private static final Pattern TELEPORT_TO_PLAYER = Pattern.compile("^/?(?:minecraft:)?(?:tp|teleport)\\s+([A-Za-z0-9_]{3,16})\\s*$");
+
+    /** The player name in a plain "/tp Name" command, or null for anything else (coordinates, selectors, two names...). */
+    @Nullable
+    public static String parsePlayerTeleport(String command) {
+        Matcher m = TELEPORT_TO_PLAYER.matcher(command.trim());
+        if (!m.matches() || m.group(1).chars().allMatch(Character::isDigit)) return null;
+        return m.group(1);
     }
 
     @Nullable
