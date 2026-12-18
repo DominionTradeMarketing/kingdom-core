@@ -100,7 +100,7 @@ public class TownMapScreen extends Screen implements LayoutCheck {
             g.fill(x - 2, y - 2, x + 3, y + 3, 0xFF000000);
             g.fill(x - 1, y - 1, x + 2, y + 2, hot ? 0xFFFFFFFF : 0xFFE0B040);
             g.fill(bx, by, bx + w + 4, by + 11, hot ? 0xF0503818 : 0xC0000000);
-            g.drawString(font, p.name(), bx + 2, by + 2, hot ? 0xFFFFFFFF : 0xFFFFE080, false);
+            g.drawString(font, p.name(), bx + 2, by + 2, hot ? HudStyle.TEXT : 0xFFFFE080, false);
         }
         // you are here
         Minecraft mc = Minecraft.getInstance();
@@ -113,7 +113,7 @@ public class TownMapScreen extends Screen implements LayoutCheck {
                 double yaw = Math.toRadians(mc.player.getYRot());
                 int hx = x + (int) Math.round(-Math.sin(yaw) * 7), hy = y + (int) Math.round(Math.cos(yaw) * 7);
                 g.fill(hx - 1, hy - 1, hx + 2, hy + 2, 0xFF40C0FF);
-                g.drawString(font, "You", x + 5, y - 4, 0xFF40C0FF, true);
+                HudStyle.outlined(g, font, "You", x + 5, y - 4, HudStyle.WHERE);
             } else {
                 g.drawCenteredString(font, "You are outside the town walls", width / 2, top + side + 6, 0xFFB0B0B0);
             }

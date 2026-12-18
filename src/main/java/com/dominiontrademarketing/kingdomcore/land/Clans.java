@@ -223,6 +223,9 @@ public final class Clans {
         if (clan == null) return Chat.error("No clan called " + clanId + ".");
         clan.tier = Math.max(0, Math.min(KingdomTiers.MAX_TIER, tier));
         data.setDirty();
+        // the Keep grows to match right away, as on a real tier-up (not seconds later, mid-way through what comes next)
+        if (!com.dominiontrademarketing.kingdomcore.kingdom.ModuleBuilder.busy())
+            com.dominiontrademarketing.kingdomcore.kingdom.Kingdoms.growKeep(server, clan);
         Area land = clan.territory();
         return Chat.info(clan.name + " is now " + KingdomTiers.name(clan.tier) + (land == null ? "." : ". Land: " + land.describe()));
     }
