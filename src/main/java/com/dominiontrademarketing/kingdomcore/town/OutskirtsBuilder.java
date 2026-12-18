@@ -57,6 +57,8 @@ public final class OutskirtsBuilder {
     private static final int PAD_RING = 4;
     /** Furthest a road's cut or fill slopes back out to the land on each side (one block up or down per block). */
     private static final int SHOULDER = 24;
+    /** The last blocks of a road, where it thins from full width to a single trail. */
+    private static final int END_TAPER = 3;
     /**
      * Columns (BlockPos.asLong(x, 0, z)) holding a lamp post, signpost or one of the places' buildings: built, not
      * land, so the town's edge check doesn't take them for a pillar left in the slope.
@@ -130,6 +132,15 @@ public final class OutskirtsBuilder {
                 origin.getX() + meta.sizeX() + TownBuilder.BLEND + 8, origin.getZ() + meta.sizeZ() + TownBuilder.BLEND + 8,
                 TownBuilder.footprint(meta, origin), true, new ArrayList<>()));
         out.add(() -> {
+            // the land the town itself sloped is no ravine either
+            com.dominiontrademarketing.kingdomcore.world.RavineFill.leaveAlone(level, origin.getX() - TownBuilder.BLEND - 2,
+                    origin.getZ() - TownBuilder.BLEND - 2, origin.getX() + meta.sizeX() + TownBuilder.BLEND + 2,
+                    origin.getZ() + meta.sizeZ() + TownBuilder.BLEND + 2);
+            List<String> blocked = walk(level, origin, w.town, plan);
+            if (blocked.isEmpty()) KingdomCore.LOGGER.info("OUTSKIRTS roads walk clear from gate to end");
+            else KingdomCore.LOGGER.warn("OUTSKIRTS roads NOT walkable: {}", blocked);
+        });
+        out.add(() -> {
             done.add(new Built(w.roadCells, w.bridges, w.lamps, w.signs, w.placed));
             KingdomCore.LOGGER.info("OUTSKIRTS built: road cells {} bridges {} lamps {} signs {} places {}",
                     w.roadCells, w.bridges, w.lamps, w.signs, w.placed);
@@ -192,18 +203,7 @@ public final class OutskirtsBuilder {
 
         /** Lays one road: a smooth 3-wide dirt path over the real land, edged by the land's own look, lamps along it. */
         void road(List<int[]> points) {
-            List<int[]> cells = new ArrayList<>();      // x, z, dirX*10, dirZ*10
-            for (int i = 0; i + 1 < points.size(); i++) {
-                double ax = origin.getX() + points.get(i)[0], az = origin.getZ() + points.get(i)[1];
-                double bx = origin.getX() + points.get(i + 1)[0], bz = origin.getZ() + points.get(i + 1)[1];
-                double len = Math.max(1, Math.hypot(bx - ax, bz - az));
-                for (double t = 0; t < len; t += 0.5) {
-                    int x = (int) Math.floor(ax + (bx - ax) * t / len), z = (int) Math.floor(az + (bz - az) * t / len);
-                    if (!cells.isEmpty() && cells.get(cells.size() - 1)[0] == x && cells.get(cells.size() - 1)[1] == z) continue;
-                    if (inTown(x, z)) continue;
-                    cells.add(new int[] {x, z, (int) Math.round((bx - ax) / len * 10), (int) Math.round((bz - az) / len * 10)});
-                }
-            }
+            List<int[]> cells = cells(origin, town, points);      // x, z, sideways x, sideways z
             if (cells.isEmpty()) return;
             int n = cells.size();
             int[] natural = new int[n];
@@ -223,7 +223,11 @@ public final class OutskirtsBuilder {
                 h[i] = Math.max(Math.round(sum / (float) c), level.getSeaLevel() - 1);
                 if (wet[i]) h[i] = natural[i];
             }
+            // both ends sit on the land as it is: the gate's apron at one, open country at the other. Play test
+            // 2026-12-18: the averaged height left the far end of the south road in a pit with a wall across it.
+            h[0] = natural[0];
             for (int i = 1; i < n; i++) h[i] = Math.max(h[i - 1] - 1, Math.min(h[i - 1] + 1, h[i]));
+            h[n - 1] = natural[n - 1];
             for (int i = n - 2; i >= 0; i--) h[i] = Math.max(h[i + 1] - 1, Math.min(h[i + 1] + 1, h[i]));
             int half = plan.roadWidth() / 2;
             List<int[]> lampsHere = new ArrayList<>();
@@ -231,13 +235,14 @@ public final class OutskirtsBuilder {
             int minX = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
             for (int i = 0; i < n; i++) {
                 int[] c = cells.get(i);
-                int px = -Integer.signum(c[3]), pz = Integer.signum(c[2]);   // sideways from the road's heading
-                if (px == 0 && pz == 0) px = 1;
-                for (int k = -half - 1; k <= half + 1; k++) {
+                int px = c[2], pz = c[3];   // sideways from the road's heading
+                int wide = halfAt(i, n, half);
+                for (int k = -wide - 1; k <= wide + 1; k++) {
                     int x = c[0] + px * k, z = c[1] + pz * k;
                     if (inTown(x, z)) continue;
-                    boolean edge = Math.abs(k) > half;
-                    if (edge && (core.contains(BlockPos.asLong(x, 0, z)) || (hash(x, z) & 1) == 0)) continue;
+                    boolean edge = Math.abs(k) > wide;
+                    // (where the road thins out at its end, both sides are edged: the trail fades into the land)
+                    if (edge && (core.contains(BlockPos.asLong(x, 0, z)) || (wide == half && (hash(x, z) & 1) == 0))) continue;
                     lay(x, z, h[i], edge, wet[i]);
                     if (!edge) core.add(BlockPos.asLong(x, 0, z));
                     if (!edge && !wet[i]) roadH.put(BlockPos.asLong(x, 0, z), h[i]);
@@ -297,21 +302,26 @@ public final class OutskirtsBuilder {
             // tree tops whose trunks the road cut away
             TownLand.floatingTrees(level, minX - SHOULDER - 8, minZ - SHOULDER - 8, maxX + SHOULDER + 8, maxZ + SHOULDER + 8,
                     town, true, new ArrayList<>());
+            // a cut through a hill is not a ravine: the old-land ravine filler must not put the hill back
+            com.dominiontrademarketing.kingdomcore.world.RavineFill.leaveAlone(level, minX - SHOULDER - 2, minZ - SHOULDER - 2,
+                    maxX + SHOULDER + 2, maxZ + SHOULDER + 2);
         }
 
         /**
          * One slope column {@code d} blocks out from a road's core at road height {@code y}: cut down to at most
-         * {@code y + d} or filled up to at least {@code y - d}. True if the land had to change (keep going outward).
+         * {@code y + d - 1} or filled up to at least {@code y - d + 1}. True if the land had to change (keep going outward).
          */
         boolean shoulder(int x, int z, int y, int d) {
             int nat = TownBuilder.naturalTop(level, x, z);
             if (!level.getBlockState(new BlockPos(x, nat, z)).getFluidState().isEmpty()) return false;
-            if (nat > y + d) {
-                reshape(x, z, nat, y + d);
+            // the verge right beside the road is level with it (no trench walls, no causeway), then 1 per block
+            int slack = d - 1;
+            if (nat > y + slack) {
+                reshape(x, z, nat, y + slack);
                 return true;
             }
-            if (nat < y - d) {
-                reshape(x, z, nat, y - d);
+            if (nat < y - slack) {
+                reshape(x, z, nat, y - slack);
                 return true;
             }
             return false;
@@ -484,6 +494,8 @@ public final class OutskirtsBuilder {
                     clearAbove(x, target, z, out <= 0 ? 32 : Math.max(6, nat - target + 6));
                 }
             }
+            com.dominiontrademarketing.kingdomcore.world.RavineFill.leaveAlone(level, x0 - PAD_RING - 2, z0 - PAD_RING - 2,
+                    x0 + w + PAD_RING + 2, z0 + d + PAD_RING + 2);
             // no lone pillar or pit left where the ring meets steep land
             for (int pass = 0; pass < 2; pass++) {
                 for (int x = x0 - PAD_RING - 2; x < x0 + w + PAD_RING + 2; x++) {
@@ -538,6 +550,103 @@ public final class OutskirtsBuilder {
                 }
             }
         }
+    }
+
+    /**
+     * A road's centre line, block by block, outside the town: x, z, and the sideways step across it (straight
+     * along one axis; a slanted cross-section left core columns unpaved where the heading's slant changed sign).
+     */
+    static List<int[]> cells(BlockPos origin, BoundingBox town, List<int[]> points) {
+        List<int[]> cells = new ArrayList<>();
+        for (int i = 0; i + 1 < points.size(); i++) {
+            double ax = origin.getX() + points.get(i)[0], az = origin.getZ() + points.get(i)[1];
+            double bx = origin.getX() + points.get(i + 1)[0], bz = origin.getZ() + points.get(i + 1)[1];
+            double len = Math.max(1, Math.hypot(bx - ax, bz - az));
+            boolean alongZ = Math.abs(bz - az) >= Math.abs(bx - ax);
+            for (double t = 0; t < len; t += 0.5) {
+                int x = (int) Math.floor(ax + (bx - ax) * t / len), z = (int) Math.floor(az + (bz - az) * t / len);
+                if (!cells.isEmpty() && cells.get(cells.size() - 1)[0] == x && cells.get(cells.size() - 1)[1] == z) continue;
+                if (x >= town.minX() && x <= town.maxX() && z >= town.minZ() && z <= town.maxZ()) continue;
+                cells.add(new int[] {x, z, alongZ ? 1 : 0, alongZ ? 0 : 1});
+            }
+        }
+        return cells;
+    }
+
+    /** Half the paved width at cell {@code i} of {@code n}: the last blocks thin to a single trail that fades out. */
+    static int halfAt(int i, int n, int half) {
+        return i >= n - END_TAPER ? 0 : half;
+    }
+
+    /** The road surface (path or bridge planks with room to walk) in a column near height {@code hint}, or MIN_VALUE. */
+    private static int surface(ServerLevel level, int x, int z, int hint) {
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        int from = hint == Integer.MIN_VALUE ? level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1 : hint + 2;
+        int to = hint == Integer.MIN_VALUE ? from - 8 : hint - 2;
+        for (int y = from; y >= to; y--) {
+            BlockState s = level.getBlockState(m.set(x, y, z));
+            if (!s.is(Blocks.DIRT_PATH) && !s.is(Blocks.SPRUCE_PLANKS)) continue;
+            if (level.getBlockState(m.set(x, y + 1, z)).getCollisionShape(level, m).isEmpty()
+                    && level.getBlockState(m.set(x, y + 2, z)).getCollisionShape(level, m).isEmpty()) return y;
+        }
+        return Integer.MIN_VALUE;
+    }
+
+    /**
+     * Walks every road from its gate to its end, the way a player does: each block of the centre line is road with
+     * room to stand, never more than one block up or down from the last, the full width is paved beside it, and
+     * past the last block the land carries on at the same level (no pit, no wall). Returns what blocks the way,
+     * as "what at x,z" with x z counted from the town's corner; empty when every road is clear.
+     */
+    public static List<String> walk(ServerLevel level, BlockPos origin, BoundingBox town, Plan plan) {
+        List<String> bad = new ArrayList<>();
+        int half = plan.roadWidth() / 2;
+        for (List<int[]> road : plan.roads()) {
+            List<int[]> cells = cells(origin, town, road);
+            int n = cells.size(), last = Integer.MIN_VALUE;
+            for (int i = 0; i < n; i++) {
+                int[] c = cells.get(i);
+                String at = " at " + (c[0] - origin.getX()) + "," + (c[1] - origin.getZ());
+                int y = surface(level, c[0], c[1], last);
+                if (y == Integer.MIN_VALUE) {
+                    int top = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, c[0], c[1]) - 1;
+                    bad.add((last == Integer.MIN_VALUE ? "no road" : "road blocked (was y" + last + ")") + at + " top y" + top + " "
+                            + BuiltInRegistries.BLOCK.getKey(level.getBlockState(new BlockPos(c[0], top, c[1])).getBlock()).getPath());
+                    last = Integer.MIN_VALUE;
+                    if (bad.size() >= 8) return bad;
+                    continue;
+                }
+                if (last != Integer.MIN_VALUE && Math.abs(y - last) > 1) bad.add("step of " + (y - last) + at);
+                int wide = halfAt(i, n, half);
+                for (int k = -wide; k <= wide; k++) {
+                    if (k == 0) continue;
+                    int x = c[0] + c[2] * k, z = c[1] + c[3] * k;
+                    if (x >= town.minX() && x <= town.maxX() && z >= town.minZ() && z <= town.maxZ()) continue;
+                    if (surface(level, x, z, y) == Integer.MIN_VALUE) bad.add("road not full width at " + (x - origin.getX()) + "," + (z - origin.getZ()));
+                }
+                last = y;
+                if (bad.size() >= 8) return bad;
+            }
+            // past the end: open land at the road's level for a few blocks, not a pit or a wall
+            if (n >= 2 && last != Integer.MIN_VALUE) {
+                int[] e = cells.get(n - 1);
+                int dx = e[3], dz = e[2];   // along the road (sideways turned a quarter)
+                if (e[0] - cells.get(0)[0] < 0) dx = -dx;
+                if (e[1] - cells.get(0)[1] < 0) dz = -dz;
+                int prev = last;
+                for (int s = 1; s <= 3; s++) {
+                    int x = e[0] + dx * s, z = e[1] + dz * s;
+                    int top = TownBuilder.naturalTop(level, x, z);
+                    if (!level.getBlockState(new BlockPos(x, top, z)).getFluidState().isEmpty()) break;
+                    if (Math.abs(top - prev) > 1) {
+                        bad.add("road end doesn't meet the land at " + (x - origin.getX()) + "," + (z - origin.getZ()) + " (" + (top - prev) + ")");
+                        break;
+                    }
+                    prev = top;
+                }
+            }
+        }
+        return bad;
     }
 
     /** Which way a spot lies, by its larger offset. */
@@ -614,6 +723,21 @@ public final class OutskirtsBuilder {
         }
         // a sample can land on a lamp post or rail; nearly all must be clear road
         boolean roadsOk = checked > 0 && paved >= checked * 9 / 10;
+        // every road walked block by block from its gate to its end
+        List<String> blocked = walk(level, origin, town, plan);
+        // and the old-land ravine filler would leave every road as built, even on land it never checked
+        int refill = 0;
+        Set<Long> chunksSeen = new HashSet<>();
+        for (List<int[]> road : plan.roads()) {
+            for (int[] c : cells(origin, town, road)) {
+                if (!chunksSeen.add(net.minecraft.world.level.ChunkPos.asLong(c[0] >> 4, c[1] >> 4))) continue;
+                for (int[] col : com.dominiontrademarketing.kingdomcore.world.RavineFill.wouldFill(level, level.getChunk(c[0] >> 4, c[1] >> 4))) {
+                    BlockState s = level.getBlockState(new BlockPos(col[0], col[2], col[1]));
+                    if (s.is(Blocks.DIRT_PATH)) refill++;
+                }
+            }
+        }
+        roadsOk = roadsOk && blocked.isEmpty() && refill == 0;
         int labels = level.getEntities((Entity) null, new AABB(origin).inflate(meta.sizeX() + 400, 400, meta.sizeZ() + 400),
                 e -> e.getTags().contains(TAG)).size();
         int zones = 0;
@@ -634,7 +758,8 @@ public final class OutskirtsBuilder {
         int items = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
                 new AABB(origin).inflate(meta.sizeX() + 200, 200, meta.sizeZ() + 200)).size();
         boolean ok = roadsOk && labels == plan.places().size() && zones == plan.places().size() && signed >= plan.signposts().size() - 1 && items == 0;
-        return (ok ? "OK" : "FAIL") + " roadSamples=" + paved + "/" + checked + " placeNames=" + labels + "/" + plan.places().size()
+        return (ok ? "OK" : "FAIL") + " roadSamples=" + paved + "/" + checked + " walk=" + (blocked.isEmpty() ? "clear" : blocked.toString())
+                + " ravineRefill=" + refill + " placeNames=" + labels + "/" + plan.places().size()
                 + " droppedItems=" + items + " protected=" + zones + "/" + plan.places().size() + " signposts=" + signed + "/" + plan.signposts().size()
                 + (problems.isEmpty() ? "" : " " + problems);
     }
