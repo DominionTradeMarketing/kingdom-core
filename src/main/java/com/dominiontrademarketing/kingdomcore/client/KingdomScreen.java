@@ -106,7 +106,7 @@ public class KingdomScreen extends Screen implements LayoutCheck {
         pics.clear();
         cards.clear();
         glow.clear();
-        JsonObject next = data.has("next") ? data.getAsJsonObject("next") : null;
+        JsonObject next = data.has("guide") ? data.getAsJsonObject("guide") : null;
         nextStep = next == null ? "" : ClientState.str(next, "step");
         stripY = -1;
         // the tab the next step happens in glows until the player opens it

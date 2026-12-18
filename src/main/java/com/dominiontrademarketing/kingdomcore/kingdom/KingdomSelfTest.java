@@ -136,7 +136,7 @@ public final class KingdomSelfTest {
             if (KingdomGuide.goal(loner) == null) bad.add("guide: no HUD step for a player with no clan");
             // the King with a Heart and no theme: choose the free theme, in the Kingdom Book
             guideStep(king, "theme", bad);
-            if (!KingdomBook.json(king, clan, "build").has("next")) bad.add("guide: Kingdom Book has no next step");
+            if (!KingdomBook.json(king, clan, "build").has("guide")) bad.add("guide: Kingdom Book has no next step");
 
             // themes: the first is free, the rest cost coins
             long before = clan.bank;

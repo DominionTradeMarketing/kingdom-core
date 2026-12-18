@@ -67,8 +67,8 @@ public final class KingdomBook {
         o.addProperty("coins", KingdomData.get(player.server).player(player.getUUID()).coins);
         o.addProperty("heart", clan.hasHeart());
         // the kingdom's next first step (Heart, theme, Keep, Steward), shown at the top of the book with its button glowing
-        JsonObject next = KingdomGuide.json(player);
-        if (next != null) o.add("next", next);
+        JsonObject guideStep = KingdomGuide.json(player);
+        if (guideStep != null) o.add("guide", guideStep);
         o.addProperty("maxLevel", k.maxLevelAt(clan.tier));
         if (clan.territory() != null) o.addProperty("land", clan.territory().describe());
 
