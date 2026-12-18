@@ -215,28 +215,46 @@ def make_marsh_wisp():
 
 
 def make_mire_grabber():
+    """Mire Grabber: a hunched mud man rising out of a wet puddle, dripping brow over yellow eyes,
+    long arms reaching forward with black claws."""
     g = me.Geo("mire_grabber", 128, 64, 76)
-    mud = solid("6a5236", "5a4430", speck="3a2c1e")
-    claw = solid("2a2018")
+    mud = P.mat("6a5236", "fur", seed=76)
+    wet = P.mat("4a3a28", "flat")
+    puddle = P.detail(P.mat("3a3020", "flat"), ("top", 3, 3, "6a8a9a"), ("top", 4, 3, "8aa8b8"), ("top", 12, 9, "6a8a9a"),
+                      ("top", 6, 11, "5a7a2a"), ("top", 13, 2, "5a7a2a"))
+    claw = P.mat("2a2018")
+    head_p = P.detail(mud, ("north", 1, 2, "3a2a1a"), ("north", 2, 2, "3a2a1a"), ("north", 5, 2, "3a2a1a"), ("north", 6, 2, "3a2a1a"),
+                      ("north", 1, 3, "f0e040"), ("north", 2, 3, "c0a020"), ("north", 5, 3, "c0a020"), ("north", 6, 3, "f0e040"),
+                      ("north", 2, 5, "1e1410"), ("north", 3, 5, "1e1410"), ("north", 4, 5, "1e1410"), ("north", 5, 5, "1e1410"),
+                      ("north", 3, 6, "1e1410"), ("north", 4, 6, "1e1410"))
     root = g.bone("root", (0, 0, 0))
     body = g.bone("body", (0, 0, 0), root)
-    g.cube(body, (-7, 0, -6), (14, 7, 12), mud)
-    g.cube(body, (-5, 7, -4), (10, 5, 8), eyes_on(mud, "f0e040", 1, 2))
-    for name, x in (("right_arm", -7), ("left_arm", 4)):
-        b = g.bone(name, (x + 1.5, 9, -3), body, rotation=(-70, 0, 0))
-        g.cube(b, (x, 9, -4), (3, 16, 3), mud)
-        g.cube(b, (x - 0.5, 25, -4.5), (4, 3, 4), claw)
+    g.cube(body, (-9, 0, -8), (18, 1, 16), puddle)                     # wet puddle it rises from
+    g.cube(body, (-6, 1, -4), (12, 4, 9), wet)                          # mud mound
+    g.cube(body, (-5, 5, -3), (10, 8, 7), mud)                          # hunched torso
+    head = g.bone("head", (0, 12, -2), body, rotation=(15, 0, 0))
+    g.cube(head, (-4, 11, -6), (8, 7, 6), head_p)
+    g.cube(head, (-4.5, 16, -6.5), (9, 2, 3), wet)                      # heavy dripping brow
+    for name, sign in (("right_arm", -1), ("left_arm", 1)):
+        x = 5 if sign > 0 else -8
+        b = g.bone(name, (x + 1.5, 12, -1), body, rotation=(-60, 0, 0))
+        g.cube(b, (x, -2, -2.5), (3, 14, 3), mud)
+        g.cube(b, (x - 0.5, -4, -3), (4, 2, 4), claw)
+        g.cube(b, (x - 0.5, -6, -3), (1, 2, 1), claw)                  # claw fingers
+        g.cube(b, (x + 1, -6, -3), (1, 2, 1), claw)
+        g.cube(b, (x + 2.5, -6, -3), (1, 2, 1), claw)
     anims = {
         "idle": {"loop": True, "animation_length": 3.0, "bones": {
-            "right_arm": {"rotation": me.swing(3.0, 8, 0, 0, (-70, 0, 0))},
-            "left_arm": {"rotation": me.swing(3.0, 8, 1.5, 0, (-70, 0, 0))}}},
+            "body": {"position": me.swing(3.0, 0.5, 0, 1)},
+            "right_arm": {"rotation": me.swing(3.0, 8, 0, 0, (-60, 0, 0))},
+            "left_arm": {"rotation": me.swing(3.0, 8, 1.5, 0, (-60, 0, 0))}}},
         "walk": {"loop": True, "animation_length": 1.2, "bones": {
             "body": {"rotation": me.swing(1.2, 5, 0, 2)},
-            "right_arm": {"rotation": me.swing(1.2, 25, 0, 0, (-70, 0, 0))},
-            "left_arm": {"rotation": me.swing(1.2, -25, 0, 0, (-70, 0, 0))}}},
+            "right_arm": {"rotation": me.swing(1.2, 25, 0, 0, (-60, 0, 0))},
+            "left_arm": {"rotation": me.swing(1.2, -25, 0, 0, (-60, 0, 0))}}},
         "attack": {"loop": False, "animation_length": 0.6, "bones": {
-            "right_arm": {"rotation": {"0.0": [-70, 0, 0], "0.2": [-130, 0, 15], "0.45": [-40, 0, -10], "0.6": [-70, 0, 0]}},
-            "left_arm": {"rotation": {"0.0": [-70, 0, 0], "0.2": [-130, 0, -15], "0.45": [-40, 0, 10], "0.6": [-70, 0, 0]}}}},
+            "right_arm": {"rotation": {"0.0": [-60, 0, 0], "0.2": [-150, 0, 15], "0.45": [-30, 0, -10], "0.6": [-60, 0, 0]}},
+            "left_arm": {"rotation": {"0.0": [-60, 0, 0], "0.2": [-150, 0, -15], "0.45": [-30, 0, 10], "0.6": [-60, 0, 0]}}}},
     }
     g.write(anims)
     return g.img

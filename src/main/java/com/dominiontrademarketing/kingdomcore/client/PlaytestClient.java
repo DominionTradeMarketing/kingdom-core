@@ -1109,7 +1109,10 @@ public final class PlaytestClient {
             shot(s, "look-" + id.substring(id.indexOf(':') + 1));
             cmd(s, "kill @e[tag=pt_look]");
             cmd(s, "kill @e[type=!minecraft:player,distance=..16]");
+            // a dead slime splits a moment later; clear the little ones too so they don't show in the next picture
             waitTicks(s, 30);
+            cmd(s, "kill @e[type=!minecraft:player,distance=..16]");
+            waitTicks(s, 20);
         }
         run(s, () -> Minecraft.getInstance().options.hideGui = false);
         cmd(s, "gamerule sendCommandFeedback true");
