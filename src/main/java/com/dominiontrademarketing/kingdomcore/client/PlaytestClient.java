@@ -531,10 +531,14 @@ public final class PlaytestClient {
         List<JsonObject> skills = new ArrayList<>();
         for (JsonElement e : cls.getAsJsonArray("skills")) skills.add(e.getAsJsonObject());
         skills.sort(Comparator.comparingInt(o -> ClientState.integer(o, "tier")));
+        // skill tiers open with player level (economy.json skill_tier_levels): high enough for every tier, then back
+        cmd(s, "kingdom admin level 30");
+        waitTicks(s, 5);
         for (JsonObject k : skills) {
             if (!ClientState.bool(k, "owned")) cmd(s, "kingdom skills buy " + ClientState.str(k, "id"));
         }
         waitTicks(s, 20);
+        cmd(s, "kingdom admin level 1");
         List<String> actives = new ArrayList<>();
         for (JsonObject k : skills) if (ClientState.bool(k, "active")) actives.add(ClientState.str(k, "id"));
         for (int i = 0; i < Math.min(4, actives.size()); i++) cmd(s, "kingdom skills equip " + actives.get(i) + " " + (i + 1));
