@@ -117,6 +117,8 @@ public final class PlayerRecord {
     public final Set<String> powersOff = new LinkedHashSet<>();
     /** Spin-off classes this player has unlocked (skills/SpinOffs). Kept forever. */
     public final Set<String> classUnlocks = new LinkedHashSet<>();
+    /** True once the player was told (one chat line, at level 10) that their class has spin-off classes. */
+    public boolean spinOffHint;
     /** Spin-off trial progress: enemies finished with the parent class's skills, per spin-off id. */
     public final Map<String, Integer> trialKills = new LinkedHashMap<>();
     /** Rare world bosses this player slew or helped slay, as entity ids (for spin-off unlocks). */
@@ -247,6 +249,7 @@ public final class PlayerRecord {
         t.put("biomes", strings(biomes));
         t.put("powersOff", strings(powersOff));
         t.put("classUnlocks", strings(classUnlocks));
+        t.putBoolean("spinOffHint", spinOffHint);
         t.put("rareKills", strings(rareKills));
         CompoundTag trials = new CompoundTag();
         trialKills.forEach(trials::putInt);
@@ -333,6 +336,7 @@ public final class PlayerRecord {
         readStrings(t.getList("biomes", Tag.TAG_STRING), r.biomes);
         readStrings(t.getList("powersOff", Tag.TAG_STRING), r.powersOff);
         readStrings(t.getList("classUnlocks", Tag.TAG_STRING), r.classUnlocks);
+        r.spinOffHint = t.getBoolean("spinOffHint");
         readStrings(t.getList("rareKills", Tag.TAG_STRING), r.rareKills);
         CompoundTag trials = t.getCompound("trialKills");
         for (String k : trials.getAllKeys()) r.trialKills.put(k, trials.getInt(k));
