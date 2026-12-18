@@ -71,6 +71,10 @@ public final class BossSoloSelfTest {
             HydraFight.forceExposed(hydra);
             float full = dealt(boss, () -> Abilities.hit(tester, boss, 6f));
             if (full < 5.5f) bad.add("winded skill hit only " + full);
+            // One weak-spot hit per player per half second, so ticking skills can't melt it.
+            float again = dealt(boss, () -> Abilities.hit(tester, boss, 6f));
+            if (again > 0) bad.add("a second weak-spot hit in the same tick landed " + again);
+            HydraFight.forgetWeakHits();
             PartEntity<?> neck = firstNonHead(boss);
             if (neck != null) {
                 var swing = new AttackEntityEvent(tester, neck);

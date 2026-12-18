@@ -63,7 +63,14 @@ import net.neoforged.neoforge.event.tick.EntityTickEvent;
  * <li>Below half health it's <b>enraged</b>: faster, and its sweep and charge come back sooner.</li>
  * </ul>
  * Hits from over 20 blocks still do nothing (Twilight Forest's own anti-sniping rule), and players are told so.
- * Draft numbers.
+ *
+ * <p>Balance (Draft, solo at the Hydra's ready level, Lv 25 in tier 5 gear, about 13 damage a swing, see
+ * rules/BossBalance): 360 health. A charge comes every 18 s (12 s enraged) and leaves 3 s of full hits (about 4
+ * swings, ~50 damage); each lost head gives 5 s more (~80). Between windows, open mouths take full hits and shut
+ * ones 1/8, as in Twilight Forest. That's roughly 2 to 3 minutes alone, shorter with a party (party scaling adds
+ * health, the windows are shared). The tells hurt: sweep 9 and charge 14 before chapter scaling (x1.3) and armor,
+ * so about a fifth and a third of a ready player's health. Weak-spot hits skip the hurt cooldown but each player
+ * lands one at most every half second, so ticking skills can't melt it.
  */
 public final class HydraFight {
     private HydraFight() {}
@@ -112,6 +119,9 @@ public final class HydraFight {
 
     private static final Map<UUID, State> STATES = new HashMap<>();
     private static final Map<UUID, Long> FAR_NOTICE = new HashMap<>();
+    private static final Map<UUID, Long> LAST_WEAK_HIT = new HashMap<>();
+    /** Ticks between one player's weak-spot hits (vanilla's hurt cooldown is 10). */
+    static final int WEAK_HIT_GAP = 10;
 
     // ------------------------------------------------------------ queries
 
@@ -394,6 +404,14 @@ public final class HydraFight {
     static boolean hitExposed(LivingEntity hydra, DamageSource source, float amount) {
         Entity by = source.getEntity();
         if (by instanceof ServerPlayer p && tooFar(p, hydra)) return false;
+        // Weak-spot hits skip the usual half-second between hits (so a whole party can pile in), but each player
+        // still lands at most one every half second: ticking skills (Blizzard, bleeds) can't melt it in a window.
+        if (by != null) {
+            long now = hydra.level().getGameTime();
+            Long last = LAST_WEAK_HIT.get(by.getUUID());
+            if (last != null && now - last < WEAK_HIT_GAP && now >= last) return false;
+            LAST_WEAK_HIT.put(by.getUUID(), now);
+        }
         DamageSource weak = new DamageSource(hydra.level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(WEAK_SPOT),
                 source.getDirectEntity(), by);
         boolean hurt = hydra.hurt(weak, amount);
@@ -461,6 +479,7 @@ public final class HydraFight {
     public static void reset() {
         STATES.clear();
         FAR_NOTICE.clear();
+        LAST_WEAK_HIT.clear();
     }
 
     // ------------------------------------------------------------ self test
@@ -473,7 +492,12 @@ public final class HydraFight {
         s.ticks = WINDED_TICKS;
     }
 
+    static void forgetWeakHits() {
+        LAST_WEAK_HIT.clear();
+    }
+
     static void clearState(Entity hydra) {
         STATES.remove(hydra.getUUID());
+        LAST_WEAK_HIT.clear();
     }
 }
