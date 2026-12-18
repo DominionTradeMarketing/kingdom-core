@@ -184,21 +184,6 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "minecraft:torch",
-          "weight": 3,
-          "functions": [
-            {
-              "function": "minecraft:set_count",
-              "count": {
-                "type": "minecraft:uniform",
-                "min": 12,
-                "max": 24
-              }
-            }
-          ]
-        },
-        {
-          "type": "minecraft:item",
           "name": "minecraft:cooked_porkchop",
           "weight": 3,
           "functions": [
@@ -208,21 +193,6 @@
                 "type": "minecraft:uniform",
                 "min": 2,
                 "max": 5
-              }
-            }
-          ]
-        },
-        {
-          "type": "minecraft:item",
-          "name": "minecraft:experience_bottle",
-          "weight": 3,
-          "functions": [
-            {
-              "function": "minecraft:set_count",
-              "count": {
-                "type": "minecraft:uniform",
-                "min": 3,
-                "max": 6
               }
             }
           ]
