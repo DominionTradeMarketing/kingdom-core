@@ -344,7 +344,7 @@ public final class FastTravel {
             }
         }
         if (best == null || bestD > settings().mapClickRadius()) {
-            return Chat.error("There's no fast travel point there. Pick a spot near the town, a gate you've found, or your kingdom (press R for the list).");
+            return Chat.error("There's no fast travel point there. Pick a spot near the town, a gate you've found, or your kingdom (press Alt+M for the list).");
         }
         return travel(player, best.id());
     }
