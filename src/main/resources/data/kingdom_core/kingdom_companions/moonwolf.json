@@ -1,0 +1,37 @@
+{
+  "_comment": "Animal, support. In a fight, howls every interval: everyone near gets Speed I and Strength (amount = level) for buff_seconds. Draft numbers.",
+  "name": "Moonwolf",
+  "role": "Pack Leader",
+  "kind": "animal",
+  "model": "companion_moonwolf",
+  "scale": 0.9,
+  "icon": "minecraft:amethyst_shard",
+  "summary": "A ghostly silver wolf. In a fight it howls, giving you and your party a burst of speed and strength, and bites between howls.",
+  "ability": "howl",
+  "amount": 1,
+  "interval_seconds": 16,
+  "radius": 12,
+  "recall_seconds": 60,
+  "max_health": 32,
+  "attack": "melee",
+  "attack_damage": 3.5,
+  "attack_seconds": 1.2,
+  "tuning": {
+    "buff_seconds": 6
+  },
+  "barks": {
+    "call": [
+      "*a soft, echoing howl*"
+    ],
+    "fight": [
+      "*eyes flare silver*"
+    ],
+    "howl": [
+      "*AROOOO!* (the pack surges)",
+      "*a howl that makes your blood race*"
+    ],
+    "down": [
+      "*fades into mist*"
+    ]
+  }
+}

@@ -197,6 +197,25 @@ public final class HudLayer {
             }
         }
 
+        // Explore: the nearest watchtower to climb or marked site to visit, with its own arrow (wild/Watchtowers)
+        JsonObject explore = ClientState.explore();
+        if (explore != null && explore.has("x")) {
+            cy[0] += 3;
+            Vec3 me = mc.player.position();
+            double ex = explore.get("x").getAsDouble() - me.x, ez = explore.get("z").getAsDouble() - me.z;
+            int dist = (int) Math.sqrt(ex * ex + ez * ez);
+            float rel = Mth.wrapDegrees((float) Math.toDegrees(Math.atan2(-ex, ez)) - mc.player.getYRot());
+            List<FormattedCharSequence> lines = font.split(Component.literal(ClientState.str(explore, "text") + " · " + dist + " m"), inner - 14);
+            int ey = cy[0];
+            draw.add(() -> drawArrow(g, x + 9, ey + 5, rel, 0xFF9FE6F0));
+            for (int i = 0; i < lines.size() && i < 2; i++) {
+                FormattedCharSequence line = lines.get(i);
+                int ly = ey + i * 10;
+                draw.add(() -> g.drawString(font, line, x + 18, ly, 0xFF9FE6F0, true));
+            }
+            cy[0] += Math.min(2, lines.size()) * 10;
+        }
+
         // One quest only.
         List<JsonObject> active = ClientState.activeQuests();
         JsonObject q = ClientState.shownQuest();

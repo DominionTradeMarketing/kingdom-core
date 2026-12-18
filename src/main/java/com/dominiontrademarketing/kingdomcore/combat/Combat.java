@@ -69,6 +69,7 @@ public final class Combat {
         bus.addListener(Combat::onTick);
         bus.addListener(Combat::onLogout);
         bus.addListener(CombatFx::onCommands);
+        RangedFeel.register(bus);
     }
 
     // ------------------------------------------------------------ weapon kinds
@@ -162,6 +163,12 @@ public final class Combat {
                 fx = CombatFx.COMBO;
             }
         }
+        if (!skillHit && direct instanceof AbstractArrow arrow && RangedFeel.headshot(arrow, victim)) {
+            bonus += RangedFeel.HEADSHOT_BONUS;
+            if (label == null) label = "HEADSHOT!";
+            if (fx == CombatFx.NORMAL) fx = CombatFx.CRIT;
+            RangedFeel.headshotFx(p);
+        }
         event.setAmount((float) (event.getAmount() * (1 + bonus)));
         PENDING.put(victim.getUUID(), new HitInfo(p.getUUID(), kind, heavy, crit, label, fx));
     }
@@ -209,5 +216,6 @@ public final class Combat {
         Stagger.reset();
         Dodge.reset();
         HeavyAttacks.reset();
+        RangedFeel.reset();
     }
 }

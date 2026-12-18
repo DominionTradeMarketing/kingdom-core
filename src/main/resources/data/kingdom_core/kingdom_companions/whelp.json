@@ -1,0 +1,38 @@
+{
+  "_comment": "Animal (dragon), flies at your shoulder. Fire bolts that set monsters alight; every interval breathes fire in a cone (amount = damage, burn_seconds of fire). Draft numbers.",
+  "name": "Ember Whelp",
+  "role": "Fire Breather",
+  "kind": "animal",
+  "model": "companion_whelp",
+  "scale": 0.4,
+  "flies": true,
+  "icon": "minecraft:fire_charge",
+  "summary": "A baby cinder drake that hovers by your shoulder, spits fire at monsters and breathes a cone of flame over groups every few seconds.",
+  "ability": "breath",
+  "amount": 5,
+  "interval_seconds": 9,
+  "radius": 10,
+  "recall_seconds": 60,
+  "max_health": 24,
+  "attack": "ranged",
+  "attack_damage": 2.5,
+  "attack_seconds": 1.5,
+  "tuning": {
+    "burn_seconds": 3
+  },
+  "barks": {
+    "call": [
+      "*chirps and puffs smoke*"
+    ],
+    "fight": [
+      "*hisses, sparks in its throat*"
+    ],
+    "breath": [
+      "*FWOOSH!*",
+      "*breathes a gout of fire!*"
+    ],
+    "down": [
+      "*sputters out and flies home*"
+    ]
+  }
+}

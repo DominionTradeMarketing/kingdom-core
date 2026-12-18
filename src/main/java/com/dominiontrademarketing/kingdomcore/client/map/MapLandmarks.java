@@ -136,7 +136,8 @@ public final class MapLandmarks {
             case "building" -> 0xFFFFFF;
             case "gate" -> l.known() ? 0xFF7A6B : 0xB8B8B8;
             case "kingdom" -> 0xE29BFF;
-            case "site" -> 0x8FE0B0;
+            case "site" -> l.known() ? 0x8FE0B0 : 0xB8B8B8;
+            case "tower" -> 0x9FE6F0;
             case "goal" -> 0xFFE680;
             default -> 0x8FC8FF; // other clans' kingdoms
         };
@@ -163,8 +164,9 @@ public final class MapLandmarks {
             case "kingdom" -> 1;
             case "gate" -> 2;
             case "clan" -> 3;
-            case "site" -> 4;
-            default -> 5;
+            case "tower" -> 4;
+            case "site" -> 5;
+            default -> 6;
         };
     }
 
