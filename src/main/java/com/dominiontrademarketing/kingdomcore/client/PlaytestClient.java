@@ -1802,6 +1802,20 @@ public final class PlaytestClient {
         cmd(s, "kill @e[tag=kingdom_core_raider]");
         cmd(s, "kingdom admin caves find");
         waitFor(s, "a cave entrance", () -> chatAll().contains("CAVE_ENTRANCE ") || chatAll().contains("No cave entrance"), 20 * 120);
+        // run on its own this section starts at the town gate, and no entrance is ever built within 320 blocks of
+        // town: go out to the hills east of town (where the full run already is after the clan section) and look again
+        later(s, x -> {
+            if (caveReply() != null) return;
+            note("no cave entrance near the start (" + chatAll() + "): looking again in the hills east of town");
+            cmd(x, "spreadplayers 968 9 0 4 false @s");
+            // new land: wait until the client has the ground around us (a run that looked for the entrance 15 seconds
+            // after the move walked through a world it couldn't see yet)
+            waitTicks(x, 100);
+            waitFor(x, "the hills to load", PlaytestClient::landLoaded, 20 * 90);
+            waitTicks(x, 200);
+            cmd(x, "kingdom admin caves find");
+            waitFor(x, "a cave entrance in the hills", () -> chatAll().contains("CAVE_ENTRANCE ") || chatAll().contains("No cave entrance"), 20 * 120);
+        });
         later(s, x -> {
             int[] e = caveReply();
             if (e == null) {
@@ -1815,9 +1829,22 @@ public final class PlaytestClient {
             tp(x, ox - e[3] * 4, e[1] + 2, oz - e[4] * 4, ox + e[3] * 5, e[1] - 2, oz + e[4] * 5);
             shot(x, "cave-entrance");
             tp(x, ox, e[1], oz, ox + e[3] * 10, e[1] - 3, oz + e[4] * 10);
+            // the spot in front of the mouth is level with the path (2026-12-18, entrance 968 179 9: it was a block
+            // lower, and W alone can't climb a full block)
+            waitFor(x, "the land around the entrance to load", PlaytestClient::landLoaded, 20 * 60);
+            run(x, () -> {
+                // a worn path block is a little lower than a full block
+                double at = Minecraft.getInstance().player.getY();
+                if (at < e[1] - 0.2 || at > e[1] + 0.2) {
+                    problem("the spot in front of the cave mouth is at " + String.format(Locale.ROOT, "%.2f", at) + ", the path is at " + e[1] + " (not a level way in)");
+                }
+            });
             // nothing to push us off the steps: a 2026-12-18 run drifted sideways onto the ground beside the cut with
             // 8 creatures (clan helpers, animals) around
             cmd(x, "kill @e[type=!minecraft:player,type=!minecraft:item_frame,distance=..32]");
+            // back on the middle of the path: siege raiders around us had pushed us two blocks sideways before they
+            // were killed, and W then walked along the ground beside the cut (batch 2026-12-18 at 807 111 -23)
+            tp(x, ox, e[1], oz, ox + e[3] * 10, e[1] - 3, oz + e[4] * 10);
             // in: down the first flight, along the landing, down the second flight
             walk(x, e[3], e[4], (e[5] + 6) * 5 + 20);
             if (e[8] > 0) {
@@ -1901,6 +1928,14 @@ public final class PlaytestClient {
                     + ", input " + mc.player.input.forwardImpulse + ")");
         });
         waitTicks(s, 5);
+    }
+
+    /** The client has every chunk within two chunks of the player. */
+    private static boolean landLoaded() {
+        Minecraft mc = Minecraft.getInstance();
+        int cx = mc.player.getBlockX() >> 4, cz = mc.player.getBlockZ() >> 4;
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) if (!mc.level.hasChunk(cx + dx, cz + dz)) return false;
+        return true;
     }
 
     /** "CAVE_ENTRANCE x y z dx dz steps tx tz steps2" from the find command's reply, or null. */
