@@ -131,11 +131,16 @@ public final class HudLayer {
             cy[0] += 11;
         }
 
-        // Next step: arrow, text, distance.
+        // Like WoW's objective tracker and FFXIV's duty list: the quest's name, then ONE guidance row (a proper arrow,
+        // what you're heading for, distance and compass direction, like GW2's content guide or Wynncraft's compass),
+        // then the objectives with their counts first. Any other next step (getting started, bosses) is the same row.
         JsonObject goal = ClientState.goal();
-        // On a quest: show the next step of the quest the player tracks (J), not whichever the server picked.
         JsonObject tracked = ClientState.shownQuest();
         if (goal != null && goal.has("quest") && tracked != null && tracked.has("step")) goal = tracked.getAsJsonObject("step");
+        List<JsonObject> active = ClientState.activeQuests();
+        JsonObject q = tracked;
+        boolean stepOfQuest = goal != null && goal.has("quest") && q != null;
+
         if (goal != null && goal.has("path")) {
             // "Getting started 3/6" with a small progress bar, above the step
             cy[0] += 2;
@@ -144,7 +149,7 @@ public final class HudLayer {
             int steps = Math.max(1, ClientState.integer(goal, "pathSteps"));
             int py = cy[0];
             draw.add(() -> {
-                g.drawString(font, path, x + 4, py, 0xFFFFD84A, true);
+                g.drawString(font, path, x + 4, py, HudStyle.GOLD, true);
                 int bx = x + 8 + font.width(path), bw = x + TRACKER_WIDTH - 5 - bx;
                 if (bw > 12) {
                     g.fill(bx, py + 3, bx + bw, py + 6, 0xFF302814);
@@ -153,55 +158,9 @@ public final class HudLayer {
             });
             cy[0] += 11;
         }
-        if (goal != null) {
-            boolean hasTarget = goal.has("x");
-            List<FormattedCharSequence> lines = font.split(Component.literal(ClientState.str(goal, "text")), inner - 14);
-            // up to three lines for the step (hints carry where and when); anything longer is a text bug
-            if (lines.size() > 3) CLIPPED.add(ClientState.str(goal, "text"));
-            int textY = cy[0];
-            for (int i = 0; i < lines.size() && i < 3; i++) {
-                FormattedCharSequence line = lines.get(i);
-                int ly = textY + i * 10;
-                draw.add(() -> g.drawString(font, line, x + 18, ly, 0xFF7FD4FF, true));
-            }
-            cy[0] += Math.min(3, lines.size()) * 10;
-            if (hasTarget) {
-                Vec3 me = mc.player.position();
-                double dx = goal.get("x").getAsDouble() - me.x;
-                double dz = goal.get("z").getAsDouble() - me.z;
-                int dist = (int) Math.sqrt(dx * dx + dz * dz);
-                float rel = Mth.wrapDegrees((float) Math.toDegrees(Math.atan2(-dx, dz)) - mc.player.getYRot());
-                String distText = dist < 4 ? "You're here" : dist + " m";
-                int dy = cy[0];
-                draw.add(() -> drawArrow(g, x + 9, textY + 5, rel, dist < 4 ? 0xFF7CFC7C : 0xFFFFD84A));
-                draw.add(() -> g.drawString(font, distText, x + 18, dy, 0xFF909090, true));
-                cy[0] += 10;
-            } else {
-                draw.add(() -> g.drawString(font, "»", x + 6, textY, 0xFF7FD4FF, true));
-                // No arrow yet (prey not in sight, no ore nearby): say where to go instead, like a quest map area.
-                String where = ClientState.str(goal, "where");
-                if (!where.isEmpty()) {
-                    List<FormattedCharSequence> wl = font.split(Component.literal("Where: " + where), inner - 14);
-                    for (int i = 0; i < wl.size() && i < 2; i++) {
-                        FormattedCharSequence line = wl.get(i);
-                        int wy = cy[0];
-                        draw.add(() -> g.drawString(font, line, x + 18, wy, 0xFF9AB8D0, true));
-                        cy[0] += 10;
-                    }
-                }
-            }
-            String reward = ClientState.str(goal, "reward");
-            if (!reward.isEmpty()) {
-                String line = font.plainSubstrByWidth("Reward: " + reward, inner - 14);
-                int ry = cy[0];
-                draw.add(() -> g.drawString(font, line, x + 18, ry, 0xFFC8A860, true));
-                cy[0] += 10;
-            }
-        }
+        if (goal != null && !stepOfQuest) guidance(g, font, mc, goal, x, inner, cy, draw);
 
         // One quest only.
-        List<JsonObject> active = ClientState.activeQuests();
-        JsonObject q = ClientState.shownQuest();
         if (q != null) {
             cy[0] += 3;
             int sepY = cy[0] - 2;
@@ -214,18 +173,37 @@ public final class HudLayer {
                 draw.add(() -> g.drawString(font, story, x + 4, sy, 0xFFD88CFF, true));
                 cy[0] += 10;
             }
-            // Lines wrap (two at most) instead of being cut mid-word (play test 2026-12-18: "Done! Hand it in: quest log (").
-            wrapped(font, ClientState.str(q, "name"), inner, draw, g, x + 4, cy, ready ? 0xFF7CFC7C : 0xFFFFE080);
+            String name = HudStyle.fit(font, ClientState.str(q, "name"), inner);
+            int ny = cy[0];
+            draw.add(() -> g.drawString(font, name, x + 4, ny, ready ? HudStyle.GOOD : HudStyle.HEADER, true));
+            cy[0] += 11;
+            if (stepOfQuest && !ready) guidance(g, font, mc, goal, x, inner, cy, draw);
             if (ready) {
-                wrapped(font, "Done! Press " + KingdomClient.questKeyName() + " to hand in", inner - 6, draw, g, x + 8, cy, 0xFF7CFC7C);
+                String back = HudStyle.fit(font, "Done! Hand it in: quest log (J)", inner - 6);
+                int ly = cy[0];
+                draw.add(() -> g.drawString(font, back, x + 8, ly, HudStyle.GOOD, true));
+                cy[0] += 10;
             } else {
+                // WoW style: the count first ("0/8 Road bandits"), so the numbers line up and the name never wraps.
+                int countW = 0;
+                for (JsonElement oe : q.getAsJsonArray("objectives")) {
+                    JsonObject o = oe.getAsJsonObject();
+                    countW = Math.max(countW, font.width(ClientState.integer(o, "count") + "/" + ClientState.integer(o, "count")));
+                }
+                int cw = countW;
                 for (JsonElement oe : q.getAsJsonArray("objectives")) {
                     JsonObject o = oe.getAsJsonObject();
                     int have = ClientState.integer(o, "have");
                     int count = ClientState.integer(o, "count");
                     boolean done = have >= count;
-                    wrapped(font, (done ? "✔ " : "• ") + ClientState.str(o, "text") + (count > 1 ? " " + have + "/" + count : ""),
-                            inner - 6, draw, g, x + 8, cy, done ? 0xFF7CFC7C : 0xFFE0E0E0);
+                    String num = done ? "✔" : have + "/" + count;
+                    String text = HudStyle.fit(font, ClientState.str(o, "text"), inner - 10 - cw);
+                    int ly = cy[0];
+                    draw.add(() -> {
+                        g.drawString(font, num, x + 8 + cw - font.width(num), ly, done ? HudStyle.GOOD : HudStyle.MUTED, true);
+                        g.drawString(font, text, x + 12 + cw, ly, done ? HudStyle.GOOD : HudStyle.TEXT, true);
+                    });
+                    cy[0] += 10;
                 }
             }
         }
@@ -274,14 +252,100 @@ public final class HudLayer {
         }
     }
 
+    /**
+     * The guidance row: a clean arrow, the target ("Road Bandit", "The Naga's gate", "Market Trader"), the distance and
+     * compass direction on the right, and a short muted note under it ("Head out of town", "12 blocks down"). Steps
+     * without a target (older goals) show their text instead.
+     */
+    private static void guidance(GuiGraphics g, Font font, Minecraft mc, JsonObject goal, int x, int inner, int[] cy, List<Runnable> draw) {
+        boolean hasTarget = goal.has("x");
+        String target = ClientState.str(goal, "target");
+        String note = ClientState.str(goal, "note");
+        int rowY = cy[0];
+        String right = "";
+        int color = 0xFF7FD4FF;
+        float rel = 0;
+        if (hasTarget) {
+            Vec3 me = mc.player.position();
+            double dx = goal.get("x").getAsDouble() - me.x;
+            double dz = goal.get("z").getAsDouble() - me.z;
+            int dist = (int) Math.sqrt(dx * dx + dz * dz);
+            rel = Mth.wrapDegrees((float) Math.toDegrees(Math.atan2(-dx, dz)) - mc.player.getYRot());
+            right = dist < 4 ? "Here" : dist + " m " + compass(dx, dz);
+            if (dist < 4) color = HudStyle.GOOD;
+        }
+        float arrowRel = rel;
+        int arrowColor = color;
+        if (target.isEmpty()) {
+            // free text (getting started, idle goals): up to three lines
+            List<FormattedCharSequence> lines = font.split(Component.literal(ClientState.str(goal, "text")), inner - 14);
+            if (lines.size() > 3) CLIPPED.add(ClientState.str(goal, "text"));
+            for (int i = 0; i < lines.size() && i < 3; i++) {
+                FormattedCharSequence line = lines.get(i);
+                int ly = rowY + i * 10;
+                draw.add(() -> g.drawString(font, line, x + 18, ly, 0xFF7FD4FF, true));
+            }
+            cy[0] += Math.max(1, Math.min(3, lines.size())) * 10;
+            if (hasTarget) {
+                String r = right;
+                int dy = cy[0];
+                draw.add(() -> drawArrow(g, x + 9, rowY + 4, arrowRel, arrowColor == HudStyle.GOOD ? HudStyle.GOOD : HudStyle.GOLD));
+                draw.add(() -> g.drawString(font, r, x + 18, dy, HudStyle.MUTED, true));
+                cy[0] += 10;
+            } else {
+                draw.add(() -> g.drawString(font, "»", x + 6, rowY, 0xFF7FD4FF, true));
+            }
+        } else {
+            String r = right;
+            int rw = r.isEmpty() ? 0 : font.width(r) + 6;
+            String t = HudStyle.fit(font, target, inner - 16 - rw);
+            draw.add(() -> {
+                if (hasTarget) drawArrow(g, x + 9, rowY + 4, arrowRel, arrowColor == HudStyle.GOOD ? HudStyle.GOOD : HudStyle.GOLD);
+                else g.drawString(font, "»", x + 6, rowY, 0xFF7FD4FF, true);
+                g.drawString(font, t, x + 18, rowY, arrowColor, true);
+                if (!r.isEmpty()) g.drawString(font, r, x + TRACKER_WIDTH - 4 - font.width(r), rowY, HudStyle.MUTED, true);
+            });
+            cy[0] += 11;
+        }
+        // The short note; with no arrow and no note, where to go instead (the quest's map area).
+        String sub = !note.isEmpty() ? note : hasTarget ? "" : ClientState.str(goal, "where");
+        if (!sub.isEmpty()) {
+            List<FormattedCharSequence> wl = font.split(Component.literal(sub), inner - 18);
+            for (int i = 0; i < wl.size() && i < 2; i++) {
+                FormattedCharSequence line = wl.get(i);
+                int wy = cy[0];
+                draw.add(() -> g.drawString(font, line, x + 18, wy, HudStyle.MUTED, true));
+                cy[0] += 10;
+            }
+        }
+        String reward = ClientState.str(goal, "reward");
+        if (!reward.isEmpty()) {
+            String line = HudStyle.fit(font, "Reward: " + reward, inner - 18);
+            int ry = cy[0];
+            draw.add(() -> g.drawString(font, line, x + 18, ry, 0xFFC8A860, true));
+            cy[0] += 10;
+        }
+        cy[0] += 1;
+    }
+
+    /** "N", "NE", ... for a direction in the world (north is -Z). */
+    static String compass(double dx, double dz) {
+        String[] dirs = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
+        double deg = (Math.toDegrees(Math.atan2(dx, -dz)) + 360 + 22.5) % 360;
+        return dirs[(int) (deg / 45) % 8];
+    }
+
     /** A small arrow pointing {@code degrees} clockwise from straight up (up = the way the player faces). */
     static void drawArrow(GuiGraphics g, int cx, int cy, float degrees, int color) {
         PoseStack pose = g.pose();
         pose.pushPose();
         pose.translate(cx, cy, 0);
         pose.mulPose(Axis.ZP.rotationDegrees(degrees));
-        g.fill(-1, -1, 1, 5, color);
+        // dark outline first, then a filled head (wide triangle) and a short shaft: reads as an arrow at any angle
+        for (int i = 0; i < 5; i++) g.fill(-i - 2, -6 + i, i + 2, -3 + i, 0xFF000000);
+        g.fill(-2, -2, 2, 6, 0xFF000000);
         for (int i = 0; i < 4; i++) g.fill(-i - 1, -5 + i, i + 1, -4 + i, color);
+        g.fill(-1, -1, 1, 5, color);
         pose.popPose();
     }
 }

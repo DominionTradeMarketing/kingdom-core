@@ -637,7 +637,8 @@ public final class ClientSync {
                 case BOSS -> {
                     DungeonDefinition dungeon = Definitions.dungeons().get(ob.target());
                     String name = dungeon != null ? dungeon.name() : ob.target();
-                    JsonObject g = goalJson(hint.isEmpty() ? "Defeat the " + name + " at its gate" : hint, data.gates().get(ob.target()), player);
+                    JsonObject g = guide(goalJson(hint.isEmpty() ? "Defeat the " + name + " at its gate" : hint, data.gates().get(ob.target()), player),
+                            "The " + name + "'s gate", "Boss fight: bring your best gear");
                     g.addProperty("where", "The " + name + "'s gate" + (data.gates().get(ob.target()) == null ? " (Travel menu)" : ""));
                     return g;
                 }
@@ -656,7 +657,8 @@ public final class ClientSync {
             }
         }
         if (QuestManager.fieldTurnIn(quest)) return goalJson((quest.repeatable() ? "Bounty" : "Quest") + " done! Hand it in from the quest log (J)", null, player);
-        return goalJson("Turn in " + quest.name() + " at the " + giverTitle(quest), giver == null ? null : npc(data, giver), player);
+        return guide(goalJson("Turn in " + quest.name() + " at the " + giverTitle(quest), giver == null ? null : npc(data, giver), player),
+                "The " + giverTitle(quest), "Hand in for your reward");
     }
 
     /**
@@ -672,18 +674,19 @@ public final class ClientSync {
         } else {
             switch (plan.kind()) {
                 case NPC -> {
-                    String text = hint.startsWith("Get ") ? "Buy" + hint.substring(3) + " from the " + plan.npc().title() : hint;
-                    g = goalJson(text, npc(data, plan.npc()), player);
+                    String buy = hint.startsWith("Get ") ? "Buy" + hint.substring(3) : "Buy " + ob.text();
+                    g = guide(goalJson(buy + " from the " + plan.npc().title(), npc(data, plan.npc()), player), plan.npc().title(), buy);
                 }
                 case BLOCK -> {
                     net.minecraft.core.BlockPos at = player.level().dimension() == net.minecraft.world.level.Level.OVERWORLD
                             ? com.dominiontrademarketing.kingdomcore.quest.QuestWhere.nearestBlock(player, key, plan.blocks()) : null;
                     if (at != null) {
                         int dy = at.getY() - player.getBlockY();
-                        g = goalJson(hint + (dy < -3 ? " (" + -dy + " blocks down)" : dy > 3 ? " (" + dy + " blocks up)" : ""),
-                                GlobalPos.of(player.level().dimension(), at), player);
+                        String vert = dy < -3 ? -dy + " blocks down" : dy > 3 ? dy + " blocks up" : "";
+                        g = guide(goalJson(hint + (vert.isEmpty() ? "" : " (" + vert + ")"), GlobalPos.of(player.level().dimension(), at), player),
+                                player.level().getBlockState(at).getBlock().getName().getString(), vert);
                     } else {
-                        g = goalJson(hint, null, player);
+                        g = guide(goalJson(hint, null, player), ob.text(), "");
                     }
                 }
                 default -> g = huntStep(player, ob, hint);
@@ -701,8 +704,9 @@ public final class ClientSync {
         var type = com.dominiontrademarketing.kingdomcore.quest.QuestHunt.type(ob.hunt());
         if (type == null) return goalJson(hint, null, player);
         net.minecraft.core.BlockPos seen = com.dominiontrademarketing.kingdomcore.quest.QuestHunt.lastSeen(player, type);
+        String name = type.getDescription().getString();
         if (seen != null) {
-            JsonObject g = goalJson(hint, GlobalPos.of(player.level().dimension(), seen), player);
+            JsonObject g = guide(goalJson(hint, GlobalPos.of(player.level().dimension(), seen), player), name, "");
             g.addProperty("prey", true);
             return g;
         }
@@ -712,21 +716,30 @@ public final class ClientSync {
                 && com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns.tierAt(player.server, player.blockPosition()) == 0) {
             // Animals: none in sight inside town, so point out past the walls where they graze (and the helper brings some).
             net.minecraft.core.BlockPos out = com.dominiontrademarketing.kingdomcore.quest.QuestHunt.outward(player.serverLevel(), player.blockPosition(), 1);
-            return goalJson("Leave town: " + type.getDescription().getString() + " graze outside the walls", GlobalPos.of(net.minecraft.world.level.Level.OVERWORLD, out), player);
+            return guide(goalJson("Leave town: " + name + " graze outside the walls", GlobalPos.of(net.minecraft.world.level.Level.OVERWORLD, out), player),
+                    name, "Head out of town");
         }
         if (info != null && player.level().dimension() == net.minecraft.world.level.Level.OVERWORLD) {
             int tier = com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns.tierAt(player.server, player.blockPosition());
             if (tier < info.tier()) {
-                String name = type.getDescription().getString();
                 String text = tier == 0 ? "Leave town: " + name + " live past the safe ring" : "Head out: " + name + " live in tier " + info.tier() + " lands";
                 net.minecraft.core.BlockPos out = com.dominiontrademarketing.kingdomcore.quest.QuestHunt.outward(player.serverLevel(), player.blockPosition(), info.tier());
-                return goalJson(text, GlobalPos.of(net.minecraft.world.level.Level.OVERWORLD, out), player);
+                return guide(goalJson(text, GlobalPos.of(net.minecraft.world.level.Level.OVERWORLD, out), player),
+                        name, tier == 0 ? "Head out of town" : "Head farther from town");
             }
             if (info.night() && player.level().isDay() && !hint.toLowerCase(java.util.Locale.ROOT).contains("night")) {
-                return goalJson(hint + " (they come out at night)", null, player);
+                return guide(goalJson(hint + " (they come out at night)", null, player), name, "They come out at night");
             }
+            return guide(goalJson(hint, null, player), name, "Around here: look for the glow");
         }
-        return goalJson(hint, null, player);
+        return guide(goalJson(hint, null, player), name, "");
+    }
+
+    /** Adds the tracker's short guidance: what you're heading for and a muted note under it (HudLayer.guidance). */
+    static JsonObject guide(JsonObject g, String target, String note) {
+        g.addProperty("target", target);
+        if (!note.isEmpty()) g.addProperty("note", note);
+        return g;
     }
 
     @Nullable
