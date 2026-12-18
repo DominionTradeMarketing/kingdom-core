@@ -15,7 +15,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.monster.Slime;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
-import software.bernie.geckolib.model.DefaultedEntityGeoModel;
 import software.bernie.geckolib.renderer.GeoEntityRenderer;
 
 /** Client only: how each world enemy is drawn. */
@@ -83,7 +82,7 @@ public final class EnemyRenderers {
     static class ScaledGeoRenderer<T extends net.minecraft.world.entity.Entity & software.bernie.geckolib.animatable.GeoAnimatable>
             extends GeoEntityRenderer<T> {
         ScaledGeoRenderer(EntityRendererProvider.Context context, String name, float scale, float shadow) {
-            super(context, new DefaultedEntityGeoModel<>(id(name), true));
+            super(context, new LookingGeoModel<>(id(name)));
             withScale(scale);
             this.shadowRadius = shadow;
         }
@@ -148,7 +147,7 @@ public final class EnemyRenderers {
     /** GeckoLib model: geo/entity/mossback_troll.geo.json + its animations and texture. */
     static class TrollRenderer extends GeoEntityRenderer<MossbackTroll> {
         TrollRenderer(EntityRendererProvider.Context context) {
-            super(context, new DefaultedEntityGeoModel<>(id("mossback_troll"), true));
+            super(context, new LookingGeoModel<>(id("mossback_troll")));
             this.shadowRadius = 1.0f;
         }
     }
@@ -161,7 +160,7 @@ public final class EnemyRenderers {
         WerewolfRenderer(EntityRendererProvider.Context context) {
             super(context);
             this.human = new SkinnedHumanoidRenderer<>(context);
-            this.beast = new GeoEntityRenderer<>(context, new DefaultedEntityGeoModel<>(id("werewolf_beast"), true));
+            this.beast = new GeoEntityRenderer<>(context, new LookingGeoModel<>(id("werewolf_beast")));
             this.shadowRadius = 0.6f;
         }
 
