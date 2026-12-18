@@ -9,7 +9,8 @@
       "type": "kill",
       "target": "minecraft:spider",
       "count": 6,
-      "text": "Spiders slain"
+      "text": "Spiders slain",
+      "hint": "Day or night, past the safe ring (300+ blocks from town). Follow the arrow."
     }
   ],
   "rewards": {
