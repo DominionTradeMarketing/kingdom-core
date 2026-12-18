@@ -138,7 +138,6 @@ public class KingdomCore {
         bus.addListener(com.dominiontrademarketing.kingdomcore.curse.Curses::onDamageDealt);
         bus.addListener(com.dominiontrademarketing.kingdomcore.curse.Curses::onIncomingDamage);
         bus.addListener(com.dominiontrademarketing.kingdomcore.curse.Curses::onPlayerTick);
-        bus.addListener(com.dominiontrademarketing.kingdomcore.curse.Curses::onFinishEating);
         bus.addListener(com.dominiontrademarketing.kingdomcore.curse.Curses::onRightClickItem);
         bus.addListener(RareBossCommands::register);
         bus.addListener(com.dominiontrademarketing.kingdomcore.curse.CurseCommands::register);
@@ -207,6 +206,7 @@ public class KingdomCore {
         EnemySpawns.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.quest.QuestHunt.tick(event.getServer());
+        com.dominiontrademarketing.kingdomcore.quest.StoryChains.tick(event.getServer());
         TempBlocks.tick(event.getServer());
         RareBosses.tick(event.getServer());
     }

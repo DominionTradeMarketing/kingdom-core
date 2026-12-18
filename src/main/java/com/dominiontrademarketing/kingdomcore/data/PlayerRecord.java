@@ -61,6 +61,8 @@ public final class PlayerRecord {
     public final Map<String, Long> pouch = new LinkedHashMap<>();
     /** Pouch-able items go straight into the pouch when picked up. */
     public boolean pouchAuto = true;
+    /** Junk blocks (tag kingdom_core:pouch_junk: cobblestone, dirt, gravel, seeds...) are auto-collected too. */
+    public boolean pouchJunk = true;
     /** Loose items nearby drift to the player (qol/Magnet). */
     public boolean magnet = true;
     /** Optional world events (qol/WorldEvents). Off until the player turns them on (person 2026-12-17: must be optional). */
@@ -168,6 +170,7 @@ public final class PlayerRecord {
         pouch.forEach(pouchTag::putLong);
         t.put("pouch", pouchTag);
         t.putBoolean("pouchOff", !pouchAuto);
+        t.putBoolean("pouchJunkOff", !pouchJunk);
         t.putBoolean("magnetOff", !magnet);
         t.putBoolean("worldEvents", worldEvents);
         CompoundTag collectedTag = new CompoundTag();
@@ -232,6 +235,7 @@ public final class PlayerRecord {
             if (n > 0) r.pouch.put(id, n);
         }
         r.pouchAuto = !t.getBoolean("pouchOff");
+        r.pouchJunk = !t.getBoolean("pouchJunkOff");
         r.magnet = !t.getBoolean("magnetOff");
         r.worldEvents = t.getBoolean("worldEvents");
         CompoundTag collectedTag = t.getCompound("collected");
