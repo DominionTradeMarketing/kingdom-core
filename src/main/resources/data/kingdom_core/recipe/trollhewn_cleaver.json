@@ -1,25 +1,14 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "category": "equipment",
-  "key": {
-    "T": {
-      "item": "kingdom_core:troll_tooth"
-    },
-    "H": {
-      "item": "kingdom_core:troll_hide"
-    },
-    "S": {
-      "item": "minecraft:stick"
-    },
-    "N": {
-      "item": "kingdom_core:naga_steel"
-    }
+  "type": "kingdom_core:gear_upgrade",
+  "template": {
+    "item": "kingdom_core:troll_hide"
   },
-  "pattern": [
-    " T ",
-    "NHN",
-    " S "
-  ],
+  "base": {
+    "item": "kingdom_core:steel_longsword"
+  },
+  "addition": {
+    "item": "kingdom_core:naga_steel"
+  },
   "result": {
     "id": "kingdom_core:trollhewn_cleaver",
     "count": 1

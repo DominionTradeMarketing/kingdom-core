@@ -19,10 +19,12 @@ import com.google.gson.JsonObject;
  * @param pylonBonusMax   the most the pylons can add together
  * @param maxHours        most hours of production caught up at once (after a long time with the server off)
  * @param modules         module id to, per level, item id to amount per hour
+ * @param sell            goods no kingdom recipe needs, item id to clan coins each: the Steward sells them from the stock
+ *                        into the clan bank as they come in, so Farms, Lumber Yards and the rest earn coins
  */
 public record ProductionSettings(int stockCap, int[] storehouseCap, double pylonBonus, double pylonBonusMax, double maxHours,
-                                 Map<String, List<Map<String, Double>>> modules) {
-    public static final ProductionSettings DEFAULTS = new ProductionSettings(512, new int[] {1024, 2048, 4096}, 0.1, 0.5, 48, Map.of());
+                                 Map<String, List<Map<String, Double>>> modules, Map<String, Double> sell) {
+    public static final ProductionSettings DEFAULTS = new ProductionSettings(512, new int[] {1024, 2048, 4096}, 0.1, 0.5, 48, Map.of(), Map.of());
 
     public static ProductionSettings fromJson(String id, JsonObject json) {
         Map<String, List<Map<String, Double>>> mods = new LinkedHashMap<>();
@@ -40,6 +42,13 @@ public record ProductionSettings(int stockCap, int[] storehouseCap, double pylon
                 mods.put(e.getKey(), Collections.unmodifiableList(levels));
             }
         }
+        Map<String, Double> sell = new LinkedHashMap<>();
+        if (json.has("sell")) {
+            for (Map.Entry<String, JsonElement> e : json.getAsJsonObject("sell").entrySet()) {
+                double v = e.getValue().getAsDouble();
+                if (v > 0) sell.put(e.getKey(), v);
+            }
+        }
         int[] caps = DEFAULTS.storehouseCap;
         if (json.has("storehouse_cap")) {
             var a = json.getAsJsonArray("storehouse_cap");
@@ -52,7 +61,34 @@ public record ProductionSettings(int stockCap, int[] storehouseCap, double pylon
                 json.has("pylon_bonus") ? Math.max(0, json.get("pylon_bonus").getAsDouble()) : DEFAULTS.pylonBonus,
                 json.has("pylon_bonus_max") ? Math.max(0, json.get("pylon_bonus_max").getAsDouble()) : DEFAULTS.pylonBonusMax,
                 json.has("max_hours") ? Math.max(0, json.get("max_hours").getAsDouble()) : DEFAULTS.maxHours,
-                Collections.unmodifiableMap(mods));
+                Collections.unmodifiableMap(mods), Collections.unmodifiableMap(sell));
+    }
+
+    /**
+     * Sells the goods in {@code stock} that have a price in {@code sell}, in whole coins only (leftover items wait for
+     * the next batch). Takes the items out of the stock and returns the coins.
+     */
+    public static long sell(Map<String, Double> sell, Map<String, Integer> stock) {
+        long coins = 0;
+        for (Map.Entry<String, Double> e : sell.entrySet()) {
+            int have = stock.getOrDefault(e.getKey(), 0);
+            double price = e.getValue();
+            if (have <= 0 || price <= 0) continue;
+            long whole = (long) Math.floor(have * price + 1e-9);
+            if (whole <= 0) continue;
+            int used = (int) Math.min(have, Math.ceil(whole / price - 1e-9));
+            coins += whole;
+            if (have - used <= 0) stock.remove(e.getKey());
+            else stock.put(e.getKey(), have - used);
+        }
+        return coins;
+    }
+
+    /** Coins an hour a module's sellable output brings in, given its per-hour rates. */
+    public double coinsPerHour(Map<String, Double> perHour) {
+        double c = 0;
+        for (Map.Entry<String, Double> e : perHour.entrySet()) c += e.getValue() * sell.getOrDefault(e.getKey(), 0.0);
+        return c;
     }
 
     /** Per hour output of a module at a level (1-based), or an empty map. */

@@ -1,11 +1,22 @@
 {
-  "_comment": "Leaps at the nearest monster in the fight (amount = damage, 40% splash).",
+  "_comment": "Melee damage. Fast axe hits, and every interval leaps at the nearest monster in the fight (amount = damage, 40% splash). Draft numbers.",
   "name": "Berserker",
+  "role": "Damage (melee)",
+  "summary": "Charges into the fight with fast axe hits and leaps at monsters for a big splash hit every few seconds. Kills things fast, but can't take much.",
   "ability": "burst",
   "amount": 12,
   "interval_seconds": 5,
-  "radius": 10,
+  "radius": 12,
   "recall_seconds": 60,
   "max_health": 36,
-  "skin": "minecraft:textures/entity/player/wide/makena.png"
+  "attack": "melee",
+  "attack_damage": 6,
+  "attack_seconds": 1.0,
+  "hand": "minecraft:iron_axe",
+  "skin": "minecraft:textures/entity/player/wide/makena.png",
+  "barks": {
+    "call": ["Finally! Who do we smash?", "Blood and snow! Let's go!"],
+    "fight": ["RAAAH!", "Mine!", "More!"],
+    "down": ["Ha... got me. Next time."]
+  }
 }

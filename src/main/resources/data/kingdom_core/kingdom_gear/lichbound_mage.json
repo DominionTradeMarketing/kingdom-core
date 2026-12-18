@@ -1,0 +1,31 @@
+{
+  "_comment": "Draft numbers, written by tools/gear/make_tiers.py (edit the curve there). Item stats are read when the game starts; set_bonus.amount also reloads with /reload. damage and speed are what the tooltip shows.",
+  "name": "Lichbound",
+  "class": "mage",
+  "tier": 4,
+  "armor": {
+    "helmet": 3,
+    "chestplate": 4,
+    "leggings": 3,
+    "boots": 2,
+    "toughness": 0.5,
+    "durability": 28,
+    "enchantability": 21,
+    "sound": "leather",
+    "repair": "kingdom_core:lichbound_silver"
+  },
+  "weapon": {
+    "id": "lichbound_staff",
+    "type": "staff",
+    "damage": 2.5,
+    "speed": 1.6,
+    "durability": 1200,
+    "bolt_damage": 5.5,
+    "skill_bonus": 0.2
+  },
+  "set_bonus": {
+    "type": "magic_resist",
+    "amount": 0.16,
+    "text": "16% less damage from fire and magic"
+  }
+}

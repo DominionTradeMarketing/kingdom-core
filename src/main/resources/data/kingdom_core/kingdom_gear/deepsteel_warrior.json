@@ -1,0 +1,30 @@
+{
+  "_comment": "Draft numbers, written by tools/gear/make_tiers.py (edit the curve there). Item stats are read when the game starts; set_bonus.amount also reloads with /reload. damage and speed are what the tooltip shows.",
+  "name": "Deepsteel",
+  "class": "warrior",
+  "tier": 7,
+  "armor": {
+    "helmet": 3,
+    "chestplate": 8,
+    "leggings": 6,
+    "boots": 3,
+    "toughness": 3,
+    "health": 2,
+    "durability": 40,
+    "enchantability": 15,
+    "sound": "iron",
+    "repair": "kingdom_core:deepsteel_ingot"
+  },
+  "weapon": {
+    "id": "deepsteel_longsword",
+    "type": "longsword",
+    "damage": 10.5,
+    "speed": 1.6,
+    "durability": 1900
+  },
+  "set_bonus": {
+    "type": "kill_heal",
+    "amount": 5,
+    "text": "Kills heal 2.5 hearts"
+  }
+}

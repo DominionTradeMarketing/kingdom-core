@@ -1,0 +1,31 @@
+{
+  "_comment": "Draft numbers, written by tools/gear/make_tiers.py (edit the curve there). Item stats are read when the game starts; set_bonus.amount also reloads with /reload. damage and speed are what the tooltip shows.",
+  "name": "Silverthorn",
+  "class": "mage",
+  "tier": 5,
+  "armor": {
+    "helmet": 3,
+    "chestplate": 4,
+    "leggings": 4,
+    "boots": 2,
+    "toughness": 0.5,
+    "durability": 32,
+    "enchantability": 22,
+    "sound": "leather",
+    "repair": "kingdom_core:silver_ingot"
+  },
+  "weapon": {
+    "id": "silverthorn_staff",
+    "type": "staff",
+    "damage": 3,
+    "speed": 1.6,
+    "durability": 1400,
+    "bolt_damage": 6,
+    "skill_bonus": 0.25
+  },
+  "set_bonus": {
+    "type": "magic_resist",
+    "amount": 0.18,
+    "text": "18% less damage from fire and magic"
+  }
+}

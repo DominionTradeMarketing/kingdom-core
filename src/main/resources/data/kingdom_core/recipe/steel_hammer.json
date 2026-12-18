@@ -1,0 +1,16 @@
+{
+  "type": "kingdom_core:gear_upgrade",
+  "template": {
+    "item": "minecraft:leather"
+  },
+  "base": {
+    "item": "kingdom_core:gatekeeper_hammer"
+  },
+  "addition": {
+    "item": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "kingdom_core:steel_hammer",
+    "count": 1
+  }
+}

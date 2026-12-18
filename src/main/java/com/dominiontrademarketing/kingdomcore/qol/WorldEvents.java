@@ -454,6 +454,18 @@ public final class WorldEvents {
 
     // ------------------------------------------------------------ keeping it optional
 
+    /** The players taking part in the event an enemy belongs to (for shared loot), or nobody. */
+    public static List<ServerPlayer> participantsOf(Entity e) {
+        Active a = active;
+        if (a == null || !isEventMob(e) || !a.mobs.contains(e.getUUID())) return List.of();
+        List<ServerPlayer> out = new ArrayList<>();
+        for (UUID id : a.participants) {
+            ServerPlayer p = player(a.level.getServer(), id);
+            if (p != null && p.level() == a.level) out.add(p);
+        }
+        return out;
+    }
+
     private static boolean isEventMob(Entity e) {
         return e != null && e.getTags().contains(TAG);
     }

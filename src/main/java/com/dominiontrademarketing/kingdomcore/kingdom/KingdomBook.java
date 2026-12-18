@@ -1,5 +1,6 @@
 package com.dominiontrademarketing.kingdomcore.kingdom;
 
+import java.util.List;
 import java.util.Map;
 
 import com.dominiontrademarketing.kingdomcore.data.Clan;
@@ -33,6 +34,7 @@ public final class KingdomBook {
             d.chip("No clan yet", "warn");
             d.greet("Start a clan, beat the Naga, then plant your kingdom's Heart out in the world.");
             d.section("Get started");
+            d.action("minecraft:white_banner", "How to start a kingdom", "The steps, one at a time", "kingdom clan start");
             d.action("minecraft:writable_book", "Found a clan", "Free · type the name in chat", "kingdom clan create ");
             d.action("minecraft:compass", "Find the Clan Registrar", "In town · clans, parties and invites", "kingdom town track npc clan_registrar");
             d.section("What a kingdom gives you");
@@ -65,6 +67,9 @@ public final class KingdomBook {
         o.addProperty("unpaid", clan.unpaid);
         o.addProperty("coins", KingdomData.get(player.server).player(player.getUUID()).coins);
         o.addProperty("heart", clan.hasHeart());
+        // the kingdom's next first step (Heart, theme, Keep, Steward), shown at the top of the book with its button glowing
+        JsonObject guideStep = KingdomGuide.json(player);
+        if (guideStep != null) o.add("guide", guideStep);
         o.addProperty("maxLevel", k.maxLevelAt(clan.tier));
         if (clan.territory() != null) o.addProperty("land", clan.territory().describe());
 
@@ -144,6 +149,7 @@ public final class KingdomBook {
                 int need = k.tierForLevel(next);
                 ModuleDefinition.Cost c = def.cost(next);
                 j.addProperty("upgradeCost", Kingdoms.costText(c.coins(), ModuleBlocks.materials(c.materials(), t)).getString());
+                j.addProperty("upgradeCoins", c.coins());
                 if (clan.tier < need) j.addProperty("upgradeLocked", "Level " + Kingdoms.roman(next) + " at " + KingdomTiers.name(need));
             }
             j.addProperty("rethemeCost", (long) Math.ceil(m.paidCoins * k.rethemeShare()));
@@ -170,7 +176,23 @@ public final class KingdomBook {
             String boss = k.bossFor(next);
             n.addProperty("boss", Kingdoms.bossName(boss));
             n.addProperty("bossBeaten", boss.isEmpty() || Kingdoms.bossBeaten(player.server, clan, boss));
+            if (Kingdoms.isAllGates(boss)) {
+                List<String> left = Kingdoms.gatesLeft(player.server, clan);
+                n.addProperty("bossTip", left.isEmpty() ? "Your clan has beaten every boss gate."
+                        : "Clan members must beat every boss gate. Still to go: " + String.join(", ", left) + ".");
+            }
             n.addProperty("cost", Kingdoms.costText(k.coinsFor(next), ModuleBlocks.materials(k.materialsFor(next), null)).getString());
+            // the same cost as icons for the Kingdom tab: coins, then each material with what the clan stock holds
+            n.addProperty("coins", k.coinsFor(next));
+            JsonArray items = new JsonArray();
+            for (Map.Entry<String, Integer> e : ModuleBlocks.materials(k.materialsFor(next), null).entrySet()) {
+                JsonObject j = new JsonObject();
+                j.addProperty("item", e.getKey());
+                j.addProperty("count", e.getValue());
+                j.addProperty("have", clan.stock.getOrDefault(e.getKey(), 0));
+                items.add(j);
+            }
+            n.add("items", items);
             n.addProperty("cells", KingdomTiers.cells(next));
             String problem = Kingdoms.tierUpProblem(player.server, clan);
             if (problem != null) n.addProperty("problem", problem);

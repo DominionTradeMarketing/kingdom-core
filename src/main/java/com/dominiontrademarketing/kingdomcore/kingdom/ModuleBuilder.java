@@ -48,17 +48,86 @@ public final class ModuleBuilder {
         final ServerLevel level;
         final List<Op> ops;
         final Runnable done;
+        /** Where anyone caught inside the building goes (outside its front door), or null to climb out on top. */
+        @Nullable final BlockPos exit;
         int next;
 
-        Job(ServerLevel level, List<Op> ops, Runnable done) {
+        Job(ServerLevel level, List<Op> ops, Runnable done, @Nullable BlockPos exit) {
             this.level = level;
             this.ops = ops;
             this.done = done;
+            this.exit = exit;
         }
     }
 
     public static void queue(ServerLevel level, List<Op> ops, @Nullable Runnable done) {
-        JOBS.add(new Job(level, ops, done == null ? () -> {} : done));
+        queue(level, ops, done, null);
+    }
+
+    public static void queue(ServerLevel level, List<Op> ops, @Nullable Runnable done, @Nullable BlockPos exit) {
+        JOBS.add(new Job(level, ops, done == null ? () -> {} : done, exit));
+    }
+
+    /**
+     * The spot outside a building's front door, past the edge of its footprint, on the ground: where people standing in
+     * the way are sent while it goes up, so nobody ends up shut in a wall, an attic or a tower.
+     */
+    public static BlockPos exitSpot(ServerLevel level, com.dominiontrademarketing.kingdomcore.rules.ModuleDefinition def, int buildLevel,
+                                    BlockPos origin, int rot) {
+        int[] d = def.level(buildLevel).marks().getOrDefault("door", new int[] {def.sizeX() / 2, 1, def.sizeZ() - 1});
+        BlockPos door = ModuleBlocks.toWorld(def, origin, rot, d[0], d[1], d[2]);
+        BlockPos ahead = ModuleBlocks.toWorld(def, origin, rot, d[0], d[1], d[2] + 1);
+        int dx = Integer.signum(ahead.getX() - door.getX());
+        int dz = Integer.signum(ahead.getZ() - door.getZ());
+        if (dx == 0 && dz == 0) dz = 1;
+        int w = com.dominiontrademarketing.kingdomcore.rules.ModuleShape.width(def.sizeX(), def.sizeZ(), rot);
+        int dep = com.dominiontrademarketing.kingdomcore.rules.ModuleShape.depth(def.sizeX(), def.sizeZ(), rot);
+        int x = door.getX();
+        int z = door.getZ();
+        for (int i = 0; i < 128 && x >= origin.getX() && x < origin.getX() + w && z >= origin.getZ() && z < origin.getZ() + dep; i++) {
+            x += dx;
+            z += dz;
+        }
+        x += 2 * dx;
+        z += 2 * dz;
+        level.getChunk(x >> 4, z >> 4);
+        int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+        if (y <= level.getMinBuildHeight()) y = origin.getY() + 1;
+        return new BlockPos(x, y, z);
+    }
+
+    /**
+     * Sends everyone standing in a building's box (players, NPCs, mobs) out to {@code exit} before it is built,
+     * players facing the building. Returns how many players were moved.
+     */
+    public static int evacuate(ServerLevel level, int minX, int minZ, int maxX, int maxZ, int minY, int maxY, BlockPos exit) {
+        AABB box = new AABB(minX, minY, minZ, maxX + 1, maxY + 1, maxZ + 1);
+        double cx = (minX + maxX + 1) / 2.0;
+        double cz = (minZ + maxZ + 1) / 2.0;
+        float yaw = (float) Math.toDegrees(Math.atan2(-(cx - (exit.getX() + 0.5)), cz - (exit.getZ() + 0.5)));
+        int players = 0;
+        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box)) {
+            if (e.isPassenger()) continue;
+            // the clan's own NPCs (the Steward in the Keep) stay at their posts: they can't be hurt, ClanNpcs.sync puts
+            // them back on their spot when the build ends, and sending them outside lost the Steward (batch play test
+            // 2026-12-18, right after a tier-up rebuild)
+            if (clanNpc(e)) continue;
+            if (e instanceof net.minecraft.server.level.ServerPlayer sp) {
+                if (sp.isSpectator()) continue;
+                sp.connection.teleport(exit.getX() + 0.5, exit.getY(), exit.getZ() + 0.5, yaw, 15f);
+                sp.displayClientMessage(net.minecraft.network.chat.Component.literal("Builders at work! You were moved out of the way.")
+                        .withStyle(net.minecraft.ChatFormatting.YELLOW), true);
+                players++;
+            } else {
+                e.teleportTo(exit.getX() + 0.5, exit.getY(), exit.getZ() + 0.5);
+            }
+        }
+        return players;
+    }
+
+    /** One of a clan's hired NPCs (see {@link ClanNpcs#TAG}). */
+    static boolean clanNpc(net.minecraft.world.entity.Entity e) {
+        return !e.getPersistentData().getString(ClanNpcs.TAG).isEmpty();
     }
 
     public static boolean busy() {
@@ -104,12 +173,17 @@ public final class ModuleBuilder {
         if (!op.state().getCollisionShape(job.level, op.pos()).isEmpty()) {
             // anyone standing where a wall or floor just went (the builder, the Steward, a passing mob) climbs out on
             // top instead of being walled in and suffocating
-            for (LivingEntity e : job.level.getEntitiesOfClass(LivingEntity.class, new AABB(op.pos()))) liftOut(job.level, e);
+            // (clan NPCs can't be hurt and are put back on their spot when the build ends)
+            for (LivingEntity e : job.level.getEntitiesOfClass(LivingEntity.class, new AABB(op.pos()))) if (!clanNpc(e)) liftOut(job.level, e, job.exit);
         }
     }
 
-    private static void liftOut(ServerLevel level, LivingEntity e) {
+    private static void liftOut(ServerLevel level, LivingEntity e, @Nullable BlockPos exit) {
         if (level.noCollision(e, e.getBoundingBox())) return;
+        if (exit != null) {
+            e.teleportTo(exit.getX() + 0.5, exit.getY(), exit.getZ() + 0.5);
+            return;
+        }
         for (int up = 1; up <= 64; up++) {
             double y = Math.floor(e.getY()) + up;
             if (level.noCollision(e, e.getBoundingBox().move(0, y - e.getY(), 0))) {
