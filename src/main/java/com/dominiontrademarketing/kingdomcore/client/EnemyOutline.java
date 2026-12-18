@@ -77,6 +77,11 @@ public final class EnemyOutline {
         return 1;
     }
 
+    /** Play test: switch the outline off and on. */
+    static void setEnabled(boolean on) {
+        enabled = on;
+    }
+
     static boolean isEnemy(Entity e) {
         return e instanceof Enemy && e instanceof LivingEntity l && l.isAlive() && !e.isInvisible() && !e.isSpectator();
     }
