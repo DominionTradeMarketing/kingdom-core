@@ -58,7 +58,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
  * class armor look comes free with its gear tier, so a look you liked can stay on over stronger armor. Anything not
  * owned can be tried on for a few seconds first.
  *
- * <p>Opened from the Kingdom menu (Character, Wardrobe) or /kingdom wardrobe. The choice is saved per player and
+ * <p>Opened from the Kingdom menu (Character, Looks) or /kingdom wardrobe. The choice is saved per player and
  * sent to every client with the HUD sync ("looks"), where {@link WardrobeClient} draws it.
  */
 public final class Wardrobe {
@@ -309,7 +309,7 @@ public final class Wardrobe {
             if (c.source() == Costumes.Source.SHOP || r.costumes.contains(c.id()) || !owns(p, c)) continue;
             r.costumes.add(c.id());
             KingdomData.get(p.server).setDirty();
-            Toasts.show(p, "found", "New costume", c.name(), earnedLine(c) + " · Wardrobe (Kingdom menu, Character)", List.of());
+            Toasts.show(p, "found", "New costume", c.name(), earnedLine(c) + " · Kingdom menu, Character, Looks", List.of());
             p.sendSystemMessage(Component.literal("New costume: " + c.name() + ". ").withStyle(ChatFormatting.GOLD)
                     .append(Chat.button("Open Wardrobe", "/kingdom wardrobe", "See it and put it on", ChatFormatting.GREEN)));
         }

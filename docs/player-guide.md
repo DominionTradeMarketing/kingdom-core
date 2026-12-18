@@ -83,7 +83,7 @@ Each `## ` heading becomes one page in Xela's notes.
 - I opens the Kingdom Book (blueprints) once your clan has a kingdom.
 
 ## Wardrobe: costumes and hiding armor
-- Open it from the ` menu (Character, **Wardrobe**) or type `/kingdom wardrobe`. Your character is shown beside the list.
+- Open it from the ` menu (Character, **Looks**) or type `/kingdom wardrobe`. Your character is shown beside the list.
 - A **costume** shows instead of your armor. It only changes how you look: your armor keeps protecting you and your stats stay the same. Everyone else sees it too.
 - Costumes are not items and never fill your bag. A few cost coins (buy them right in the Wardrobe). The rest you earn by playing: every gate boss and rare world boss gives one, and so do levels 20, 40 and 60, titles (bestiary, world events, Daily Chests, wild sites, lore), mining ranks, quests and bounties, companions, mounts, and your clan kingdom and its sieges. A banner tells you the moment you earn one, and it is yours for good.
 - The Wardrobe lists what is left to get, grouped by where it comes from, with your progress.
@@ -101,7 +101,7 @@ Each `## ` heading becomes one page in Xela's notes.
 
 ## Where to find things (menu)
 
-- Press ` (the key under Esc) for the Kingdom menu. Every screen is a tab there: Profile, Wardrobe, Quests, Bosses, Skills, Level, Stronger, Pouch, Bestiary, Town, World map, Travel, Mounts, Party, Kingdom, Journal, Guide.
+- Press ` (the key under Esc) for the Kingdom menu. Every screen is a tab there: Profile, Looks, Quests, Bosses, Skills, Level, Stronger, Pouch, Bestiary, Town, World map, Travel, Mounts, Party, Kingdom, Journal, Guide.
 - Not sure what to do next? The box on the right of your screen always shows your next step with an arrow. The **Stronger** tab lists every way to grow and who helps. The **Bosses** tab shows the boss path.
 - Most things in town are done by right-clicking the NPC who handles them (see the town NPC list).
 

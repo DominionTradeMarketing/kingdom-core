@@ -71,7 +71,8 @@ public final class KingdomMenu {
         QUESTS(Group.QUESTS, "Quests", "minecraft:writable_book", "key.kingdom_core.quests"),
         SKILLS(Group.CHARACTER, "Skills", "minecraft:iron_sword", "key.kingdom_core.skills"),
         PROFILE(Group.CHARACTER, "Profile", "minecraft:player_head", ""),
-        WARDROBE(Group.CHARACTER, "Wardrobe", "minecraft:leather_chestplate", ""),
+        // "Looks", not "Wardrobe": a longer name pushes the whole row to icons only at GUI scale 4 (play test 2026-12-18)
+        WARDROBE(Group.CHARACTER, "Looks", "minecraft:leather_chestplate", ""),
         POUCH(Group.CHARACTER, "Pouch", "minecraft:bundle", "key.kingdom_core.pouch"),
         VAULT(Group.CHARACTER, "Vault", "minecraft:ender_chest", "key.kingdom_core.vault"),
         MOUNTS(Group.CHARACTER, "Mounts", "minecraft:saddle", "key.kingdom_core.mount_journal"),
