@@ -1582,8 +1582,6 @@ public final class PlaytestClient {
     private static double[] mountStart = {0, 0};
 
     /** Claim the free horse at the Stablemaster, whistle (you're put on it), ride forward, open the journal, whistle it home. */
-    private static net.minecraft.world.phys.Vec3 MOUNT_START;
-
     private static void mounts(List<Step> s) {
         JsonObject npcs = world.getAsJsonObject("npcs");
         if (!npcs.has(NpcManager.Role.STABLEMASTER.id())) {
@@ -1592,9 +1590,6 @@ public final class PlaytestClient {
         }
         int[] p = arr(npcs.getAsJsonArray(NpcManager.Role.STABLEMASTER.id()));
         talkTo(s, "Stablemaster", p);
-        // where the first whistle works: open ground by the stable (the glide later can land anywhere in town);
-        // replaced by the drake's take-off spot once it has one
-        run(s, () -> MOUNT_START = Minecraft.getInstance().player.position());
         run(s, () -> {
             chatMark = CHAT.size();
             AbstractWidget b = widget(Minecraft.getInstance().screen, l -> l.startsWith("Claim"));
@@ -1670,8 +1665,6 @@ public final class PlaytestClient {
         // Up to open sky first: the Stable may be under a roof, where a flyer can't climb.
         cmd(s, "execute at @s positioned over motion_blocking run tp @e[type=kingdom_core:mount_cinder_drake,limit=1,sort=nearest] ~ ~ ~");
         cmd(s, "execute at @s positioned over motion_blocking run tp @s ~ ~ ~");
-        // open sky where the drake took off: the step-off whistle below comes back here
-        run(s, () -> MOUNT_START = Minecraft.getInstance().player.position());
         waitTicks(s, 10);
         cmd(s, "kingdom mount whistle");
         waitFor(s, "on the Cinder Drake", () -> Minecraft.getInstance().player.getVehicle() instanceof com.dominiontrademarketing.kingdomcore.mount.MountEntity me && me.flies(), 60);
@@ -1708,13 +1701,13 @@ public final class PlaytestClient {
         waitFor(s, "back on the mount", () -> Minecraft.getInstance().player.isPassenger(), 60);
         cmd(s, "kingdom mount whistle");
         waitFor(s, "the mount to go home", () -> !Minecraft.getInstance().player.isPassenger(), 60);
-        // default setting: step off and the mount goes home by itself 3 seconds later. Back to the take-off spot first:
-        // where the glide ended depends on the town's layout (a roof or a yard with no room for a drake)
+        // default setting: step off and the mount goes home by itself 3 seconds later. First to the main gate road
+        // (open sky, 9 wide): where the glide ends, and even its take-off spot, depend on the town's layout
         run(s, () -> {
-            net.minecraft.world.phys.Vec3 v = MOUNT_START;
-            KingdomCore.LOGGER.info("{}glide ended at {}, back to {}", PREFIX, Minecraft.getInstance().player.position(), v);
-            if (v != null) Minecraft.getInstance().player.connection.sendCommand(
-                    String.format(Locale.ROOT, "tp @s %.2f %.2f %.2f", v.x, v.y, v.z));
+            int[] sp = pos("spawn");
+            KingdomCore.LOGGER.info("{}glide ended at {}, going to the main gate road", PREFIX, Minecraft.getInstance().player.position());
+            Minecraft.getInstance().player.connection.sendCommand(
+                    String.format(Locale.ROOT, "tp @s %.1f %d %.1f", sp[0] + 0.5, sp[1], sp[2] + 0.5));
         });
         waitTicks(s, 10);
         cmd(s, "kingdom mount stay off");
