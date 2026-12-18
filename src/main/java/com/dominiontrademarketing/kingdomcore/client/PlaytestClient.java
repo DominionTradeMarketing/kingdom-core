@@ -451,6 +451,7 @@ public final class PlaytestClient {
                     waitTicks(more, 30);
                     check(more, () -> ClientState.coins() < coinsBefore ? null
                             : role.title() + " shop: clicking the first item didn't buy it (chat: " + chatSince() + ")");
+                    basicsTab(more, role);
                     sellTabs(more, role);
                     insert(more);
                 }
@@ -464,6 +465,59 @@ public final class PlaytestClient {
      * Shops that buy things back (Market Trader): open the Sell tab, sell a stack of cobblestone like a player
      * (pick its row, press Sell all), then undo it from the Buyback tab. Screenshots of both tabs.
      */
+    /**
+     * Shops with a Wood tab (the Market Trader sells basics: wood, stone, food, farming, crafting): open the tab, pick
+     * the first log like a player and buy it; the logs must land in the bag and the coins go down.
+     */
+    private static void basicsTab(List<Step> s, NpcManager.Role role) {
+        s.add((mc, t) -> {
+            if (!(mc.screen instanceof ShopScreen sc) || sc.categoryTabCenter("Wood") == null) return true;
+            List<Step> more = new ArrayList<>();
+            run(more, () -> {
+                ShopScreen sh = (ShopScreen) Minecraft.getInstance().screen;
+                double[] tab = sh.categoryTabCenter("Wood");
+                sh.mouseClicked(tab[0], tab[1], 0);
+            });
+            waitTicks(more, 5);
+            layout(more, role.title() + " wood tab");
+            shot(more, "shop-" + role.id() + "-wood");
+            run(more, () -> {
+                coinsBefore = ClientState.coins();
+                chatMark = CHAT.size();
+                ShopScreen sh = (ShopScreen) Minecraft.getInstance().screen;
+                double[] at = sh.firstItemCenter();
+                sh.mouseClicked(at[0], at[1], 0);
+                basicsBefore = Minecraft.getInstance().player.getInventory().countItem(sh.selectedStack().getItem());
+                basicsItem = sh.selectedStack().getItem();
+                double[] buy = sh.buyButtonCenter();
+                sh.mouseClicked(buy[0], buy[1], 0);
+            });
+            waitTicks(more, 30);
+            check(more, () -> {
+                var p = Minecraft.getInstance().player;
+                if (basicsItem == null || !net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(basicsItem).getPath().endsWith("_log"))
+                    return role.title() + ": the Wood tab's first row isn't a log (" + basicsItem + ")";
+                int got = p.getInventory().countItem(basicsItem) - basicsBefore;
+                if (got <= 0 || ClientState.coins() >= coinsBefore) return role.title() + ": buying logs gave " + got + " (chat: " + chatSince() + ")";
+                note(role.title() + ": bought " + got + " logs for " + (coinsBefore - ClientState.coins()) + " coins");
+                return null;
+            });
+            // Food tab: every row says how much it heals
+            run(more, () -> {
+                ShopScreen sh = (ShopScreen) Minecraft.getInstance().screen;
+                double[] tab = sh.categoryTabCenter("Food");
+                if (tab != null) sh.mouseClicked(tab[0], tab[1], 0);
+            });
+            waitTicks(more, 5);
+            shot(more, "shop-" + role.id() + "-food");
+            insert(more);
+            return true;
+        });
+    }
+
+    private static int basicsBefore;
+    private static net.minecraft.world.item.Item basicsItem;
+
     private static void sellTabs(List<Step> s, NpcManager.Role role) {
         s.add((mc, t) -> {
             if (!(mc.screen instanceof ShopScreen sc) || sc.modeTabCenter("sell") == null) return true;
