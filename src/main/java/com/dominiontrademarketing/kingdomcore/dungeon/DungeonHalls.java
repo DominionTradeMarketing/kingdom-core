@@ -85,6 +85,8 @@ final class DungeonHalls {
     /** Most rooms any run can have (see DungeonDefinition). */
     private static final int MAX_ROOMS = 6;
     private static final ResourceLocation GUARDIAN_HEALTH = ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "hall_guardian");
+    /** The level this room's enemies fight at (BossPower: the strongest fighter, never below the dungeon's ready level). */
+    private int power = 1;
     private static final ResourceLocation ELITE_HEALTH = ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "hall_elite");
     /** Enemies left in the last wave when they start to glow, so nobody hunts for the last one. */
     private static final int GLOW_AT = 3;
@@ -704,6 +706,7 @@ final class DungeonHalls {
     void startRoom(ServerLevel level, Collection<ServerPlayer> fighters, Collection<ServerPlayer> watchers) {
         HallRoom room = room(current);
         partySize = Math.max(1, fighters.size());
+        power = com.dominiontrademarketing.kingdomcore.rules.BossPower.powerLevel(def.tier(), PowerScaling.strongestOf(fighters));
         mobs.clear();
         active = true;
         wave = -1;
@@ -884,6 +887,7 @@ final class DungeonHalls {
         mob.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, random.nextFloat() * 360f, 0f);
         EventHooks.finalizeMobSpawn(mob, level, level.getCurrentDifficultyAt(at), MobSpawnType.EVENT, null);
         mob.setPersistenceRequired();
+        PowerScaling.hall(mob, power);
         mob.addTag(DungeonManager.RUN_TAG);
         mob.addTag(DungeonManager.TOKEN_PREFIX + token);
         mob.restrictTo(new BlockPos(c.getX() + r.cx(), FLOOR, c.getZ() + r.cz()), Math.max(r.x1() - r.x0(), r.z1() - r.z0()) / 2 + 4);
