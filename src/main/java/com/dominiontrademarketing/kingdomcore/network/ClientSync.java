@@ -241,6 +241,12 @@ public final class ClientSync {
             return this;
         }
 
+        /** Shows the player's own character beside the dialog (the Wardrobe), when the window has room. */
+        public Dialog preview() {
+            json.addProperty("preview", true);
+            return this;
+        }
+
         /** Marks the dialog as a tab of the Kingdom menu ("party", "guide", "kingdom"), so it gets the menu's tab bar. */
         public Dialog tab(String tab) {
             json.addProperty("tab", tab);
@@ -582,6 +588,8 @@ public final class ClientSync {
             clanCrests.addProperty(theirs.name, theirs.crest);
         }
         if (clan != null && !clan.crest.isEmpty()) clanCrests.addProperty(clan.name, clan.crest);
+        // what every online player shows instead of their armor (look/WardrobeClient)
+        o.add("looks", com.dominiontrademarketing.kingdomcore.look.Wardrobe.looksJson(player.server));
         o.add("crests", crests);
         o.add("clanCrests", clanCrests);
         return o;

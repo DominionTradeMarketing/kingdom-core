@@ -82,6 +82,14 @@ Each `## ` heading becomes one page in Xela's notes.
 - Clans and clan kingdoms start at the Clan Registrar in town. A clan needs to beat the Naga before it can found a kingdom.
 - I opens the Kingdom Book (blueprints) once your clan has a kingdom.
 
+## Wardrobe: costumes and hiding armor
+- Open it from the ` menu (Character, **Wardrobe**) or type `/kingdom wardrobe`. Your character is shown beside the list.
+- A **costume** shows instead of your armor. It only changes how you look: your armor keeps protecting you and your stats stay the same. Everyone else sees it too.
+- Costumes are not items and never fill your bag. Some cost coins (buy them right in the Wardrobe), some are won by beating a boss, some come at level 20, 40 and 60.
+- Click a costume you don't have to **try it on** for 30 seconds before you buy or earn it.
+- Every class's armor look unlocks with its gear tier, so you can keep a look you like over stronger armor.
+- **Armor pieces**: hide or show your helmet, chest, legs and boots one by one, or all four at once. A hidden piece still protects you. Hiding works on costume pieces too.
+
 ## Titles and collections
 
 - Open the Titles screen with the **Titles** button in the quest log (J), from your Profile tab in the ` menu, or by typing `/kingdom titles`.
@@ -92,7 +100,7 @@ Each `## ` heading becomes one page in Xela's notes.
 
 ## Where to find things (menu)
 
-- Press ` (the key under Esc) for the Kingdom menu. Every screen is a tab there: Profile, Quests, Bosses, Skills, Level, Stronger, Pouch, Bestiary, Town, World map, Travel, Mounts, Party, Kingdom, Journal, Guide.
+- Press ` (the key under Esc) for the Kingdom menu. Every screen is a tab there: Profile, Wardrobe, Quests, Bosses, Skills, Level, Stronger, Pouch, Bestiary, Town, World map, Travel, Mounts, Party, Kingdom, Journal, Guide.
 - Not sure what to do next? The box on the right of your screen always shows your next step with an arrow. The **Stronger** tab lists every way to grow and who helps. The **Bosses** tab shows the boss path.
 - Most things in town are done by right-clicking the NPC who handles them (see the town NPC list).
 

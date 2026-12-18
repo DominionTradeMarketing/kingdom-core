@@ -1,0 +1,34 @@
+{
+  "_comment": [
+    "Costumes (person 2026-12-18: 'let people equip better cosmetics that show instead of their armor, make some cool costumes').",
+    "Looks only: a costume never changes stats. Each one is Fantasy Armor pieces (borrowed by item id, never copied) with a dye.",
+    "set = the Fantasy Armor set for all four pieces; helmet / chestplate / leggings / boots override one piece with another set.",
+    "dye = RRGGBB for the set's dyeable cloth and trim. source: shop (coins, bought in the Wardrobe), boss (target = dungeon id,",
+    "free once that boss is beaten) or level (free from that level). Everything here is Draft: names, colours, prices, sources.",
+    "Read by look/Costumes on the server and every client straight from the mod jar. Order here is the order in the Wardrobe."
+  ],
+  "try_seconds": 30,
+  "costumes": [
+    {"id": "crimson_duelist", "name": "Crimson Duelist", "set": "ronin", "dye": "9E1B24", "source": "shop", "coins": 300},
+    {"id": "midnight_stalker", "name": "Midnight Stalker", "set": "thief", "dye": "3A2466", "source": "shop", "coins": 300},
+    {"id": "emerald_ranger", "name": "Emerald Ranger", "set": "eclipse_soldier", "dye": "2E6B3A", "source": "shop", "coins": 300},
+    {"id": "witch_hunter", "name": "Witch Hunter", "set": "lady_maria", "helmet": "flesh_of_the_feaster", "dye": "5A1020", "source": "shop", "coins": 500},
+    {"id": "frostwarden", "name": "Frostwarden", "set": "silver_knight", "dye": "8FD3F0", "source": "shop", "coins": 500},
+    {"id": "royal_guard", "name": "Royal Guard", "set": "chess_board_knight", "dye": "2440A8", "source": "shop", "coins": 500},
+    {"id": "sunpriest", "name": "Sunpriest", "set": "wind_worshipper", "helmet": "spark_of_dawn", "dye": "F2D86A", "source": "shop", "coins": 600},
+    {"id": "horned_reaper", "name": "Horned Reaper", "set": "dark_cover", "helmet": "golden_horns", "chestplate": "dark_lord", "dye": "1C1C22", "source": "shop", "coins": 800},
+
+    {"id": "serpent_knight", "name": "Serpent Knight", "set": "old_knight", "dye": "3FA34D", "source": "boss", "target": "naga"},
+    {"id": "gravelord", "name": "Gravelord", "set": "grave_sentinel", "dye": "6B4FA0", "source": "boss", "target": "lich"},
+    {"id": "labyrinth_brute", "name": "Labyrinth Brute", "set": "dead_gladiator", "helmet": "golden_horns", "dye": "8A3B1E", "source": "boss", "target": "minoshroom"},
+    {"id": "hydrascale", "name": "Hydrascale", "set": "dragonslayer", "dye": "1E8C7A", "source": "boss", "target": "hydra"},
+    {"id": "phantom_knight", "name": "Phantom Knight", "set": "crucible_knight", "helmet": "fog_guard", "dye": "C8D4E8", "source": "boss", "target": "knight_phantom"},
+    {"id": "cinder_seer", "name": "Cinder Seer", "set": "spark_of_dawn", "dye": "FF6A1A", "source": "boss", "target": "ur_ghast"},
+    {"id": "frostfang", "name": "Frostfang", "set": "gilded_hunt", "dye": "EAF6FF", "source": "boss", "target": "alpha_yeti"},
+    {"id": "winter_monarch", "name": "Winter Monarch", "set": "malenia", "dye": "9FD8FF", "source": "boss", "target": "snow_queen"},
+
+    {"id": "veteran", "name": "Valemark Veteran", "set": "hero", "dye": "20242C", "source": "level", "level": 20},
+    {"id": "champion", "name": "Champion of Valemark", "set": "redeemer", "dye": "C9A04A", "source": "level", "level": 40},
+    {"id": "hollow_crown", "name": "Hollow Crown", "set": "dark_lord", "helmet": "golden_execution", "dye": "7A0E14", "source": "level", "level": 60}
+  ]
+}

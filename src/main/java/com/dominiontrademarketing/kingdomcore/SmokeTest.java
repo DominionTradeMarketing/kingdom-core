@@ -319,6 +319,9 @@ public final class SmokeTest {
         String looks = com.dominiontrademarketing.kingdomcore.look.GearLooks.selfTest();
         KingdomCore.LOGGER.info("{}gear looks: {}", RESULT_PREFIX, looks);
         check(failures, "every class gear set wears a Fantasy Armor look and a Fantasy Weapons model that exist", looks.startsWith("OK"));
+        String costumes = com.dominiontrademarketing.kingdomcore.look.Costumes.selfTest();
+        KingdomCore.LOGGER.info("{}costumes: {}", RESULT_PREFIX, costumes);
+        check(failures, "every costume's pieces, boss and level exist and no two look the same", costumes.startsWith("OK"));
 
         // Play the main loops with fake players, then let the server tick so delayed skill effects run.
         for (GameplaySelfTest.Result r : GameplaySelfTest.run(server)) {

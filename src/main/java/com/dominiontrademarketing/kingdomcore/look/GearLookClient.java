@@ -129,6 +129,22 @@ public final class GearLookClient {
     }
 
     /**
+     * Draws one piece of a look straight away: {@code standIn} is the look's own (possibly dyed) item and {@code base}
+     * the armor layer's posed model for that slot. Used for costume pieces ({@link WardrobeClient}), which show with
+     * or without armor under them. False if the item has no 3D armor here.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    static boolean drawStandIn(PoseStack pose, LivingEntity entity, ItemStack standIn, EquipmentSlot slot, HumanoidModel<?> base, int light) {
+        HumanoidModel<?> model = GeoRenderProvider.of(standIn).getGeoArmorRenderer(entity, standIn, slot, (HumanoidModel) base);
+        if (!(model instanceof GeoArmorRenderer<?> geo)) return false;
+        if (lookModel == null) lookModel = new LookModel();
+        lookModel.next(geo, entity, standIn, slot, base);
+        lookModel.renderToBuffer(pose, null, light, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, -1);
+        armorDrawn--; // counted as a costume piece by the caller, not as a gear look
+        return true;
+    }
+
+    /**
      * What Minecraft's armor layer gets instead of its flat armor model. The layer calls it once per texture layer and
      * again for a trim or an enchant glint; the look is drawn on the first call only (the GeckoLib renderer draws its
      * whole model, textures and glint itself).
@@ -192,6 +208,8 @@ public final class GearLookClient {
     }
 
     private static boolean sleeved(Player player) {
+        Boolean wardrobe = WardrobeClient.sleeved(player);
+        if (wardrobe != null) return wardrobe;
         ItemStack chest = player.getItemBySlot(EquipmentSlot.CHEST);
         return chest.getItem() instanceof ArmorItem && standIn(chest, EquipmentSlot.CHEST) != null;
     }
