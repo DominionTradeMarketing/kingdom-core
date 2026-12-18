@@ -1476,16 +1476,33 @@ public final class PlaytestClient {
         });
     }
 
-    /** Faces (dx, dz) and holds W for {@code ticks}. */
+    /**
+     * Faces (dx, dz) and holds W for {@code ticks}. The facing and the key are set again every 5 ticks: anything that
+     * releases all keys (a banner, a screen) or turns the player mid-walk would otherwise stop the walk (two cave runs
+     * on 2026-12-18 stood still with W "held"). Notes where each walk ends.
+     */
     private static void walk(List<Step> s, int dx, int dz, int ticks) {
+        float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+        for (int t = 0; t < ticks; t += 5) {
+            run(s, () -> {
+                Minecraft mc = Minecraft.getInstance();
+                if (mc.screen != null) mc.setScreen(null);
+                mc.player.setYRot(yaw);
+                mc.player.setYHeadRot(yaw);
+                mc.player.setXRot(10f);
+                mc.options.keyUp.setDown(true);
+            });
+            waitTicks(s, Math.min(5, ticks - t));
+        }
         run(s, () -> {
             Minecraft mc = Minecraft.getInstance();
-            mc.player.setYRot((float) Math.toDegrees(Math.atan2(-dx, dz)));
-            mc.player.setXRot(10f);
-            mc.options.keyUp.setDown(true);
+            mc.options.keyUp.setDown(false);
+            StringBuilder fx = new StringBuilder();
+            for (var ef : mc.player.getActiveEffects()) fx.append(' ').append(ef.getEffect().getRegisteredName());
+            note("walk " + dx + " " + dz + " ended at " + mc.player.blockPosition().toShortString() + " (yaw " + Math.round(mc.player.getYRot())
+                    + ", speed " + String.format(Locale.ROOT, "%.3f", mc.player.getSpeed()) + ", effects" + fx + ", passenger " + mc.player.isPassenger()
+                    + ", input " + mc.player.input.forwardImpulse + ")");
         });
-        waitTicks(s, ticks);
-        run(s, () -> Minecraft.getInstance().options.keyUp.setDown(false));
         waitTicks(s, 5);
     }
 
