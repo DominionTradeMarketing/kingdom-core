@@ -1667,6 +1667,7 @@ public final class PlaytestClient {
             tp(more, sp.getX() + 2.5, sp.getY(), sp.getZ() + 0.5, sp.getX() + 0.5, sp.getY() + 1.5, sp.getZ() + 0.5);
             more.add((m, u) -> {
                 NpcEntity st = nearestNpc(m, "Steward", 8);
+                if (st == null && u < 60) return false; // the client can take a moment to show it again after the teleport
                 if (st != null) m.gameMode.interact(m.player, st, InteractionHand.MAIN_HAND);
                 else problem("lost the Steward");
                 return true;
