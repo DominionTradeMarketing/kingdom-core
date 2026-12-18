@@ -1582,6 +1582,8 @@ public final class PlaytestClient {
     private static double[] mountStart = {0, 0};
 
     /** Claim the free horse at the Stablemaster, whistle (you're put on it), ride forward, open the journal, whistle it home. */
+    private static net.minecraft.world.phys.Vec3 MOUNT_START;
+
     private static void mounts(List<Step> s) {
         JsonObject npcs = world.getAsJsonObject("npcs");
         if (!npcs.has(NpcManager.Role.STABLEMASTER.id())) {
@@ -1590,6 +1592,8 @@ public final class PlaytestClient {
         }
         int[] p = arr(npcs.getAsJsonArray(NpcManager.Role.STABLEMASTER.id()));
         talkTo(s, "Stablemaster", p);
+        // where the first whistle works: open ground by the stable (the glide later can land anywhere in town)
+        run(s, () -> MOUNT_START = Minecraft.getInstance().player.position());
         run(s, () -> {
             chatMark = CHAT.size();
             AbstractWidget b = widget(Minecraft.getInstance().screen, l -> l.startsWith("Claim"));
@@ -1701,7 +1705,15 @@ public final class PlaytestClient {
         waitFor(s, "back on the mount", () -> Minecraft.getInstance().player.isPassenger(), 60);
         cmd(s, "kingdom mount whistle");
         waitFor(s, "the mount to go home", () -> !Minecraft.getInstance().player.isPassenger(), 60);
-        // default setting: step off and the mount goes home by itself 3 seconds later
+        // default setting: step off and the mount goes home by itself 3 seconds later. Back to open ground first:
+        // where the glide ended depends on the town's layout (a roof or a yard with no room for a drake)
+        run(s, () -> {
+            net.minecraft.world.phys.Vec3 v = MOUNT_START;
+            KingdomCore.LOGGER.info("{}glide ended at {}, back to {}", PREFIX, Minecraft.getInstance().player.position(), v);
+            if (v != null) Minecraft.getInstance().player.connection.sendCommand(
+                    String.format(Locale.ROOT, "tp @s %.2f %.2f %.2f", v.x, v.y, v.z));
+        });
+        waitTicks(s, 10);
         cmd(s, "kingdom mount stay off");
         waitTicks(s, 5);
         close(s);
