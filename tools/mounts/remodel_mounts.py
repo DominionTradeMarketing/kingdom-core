@@ -226,7 +226,10 @@ def make_dragon(key):
                 g.cube(body, (x - 1, 17, z - 1), (2, h, 2), Mat(cr, mid=3, seed=30 + i, scale=1.0), rot=(rx, 0, rz), pivot=(x, 17, z))
         fold = {"right_wing": {"rotation": {"0.0": [0, 90, 70]}, "scale": {"0.0": [0.9, 1, 0.5]}},
                 "left_wing": {"rotation": {"0.0": [0, -90, -70]}, "scale": {"0.0": [0.9, 1, 0.5]}},
-                "right_wingtip": {"rotation": {"0.0": [0, -165, 0]}}, "left_wingtip": {"rotation": {"0.0": [0, 165, 0]}}}
+                # (the folded hand is lifted 1 px off the arm: folded flat, the two membranes lay in the very same plane
+                # and flickered through each other)
+                "right_wingtip": {"rotation": {"0.0": [0, -165, 0]}, "position": {"0.0": [0, 1, 0]}},
+                "left_wingtip": {"rotation": {"0.0": [0, 165, 0]}, "position": {"0.0": [0, 1, 0]}}}
 
         def ground(length, amp, bob):
             b = dict(fold)
