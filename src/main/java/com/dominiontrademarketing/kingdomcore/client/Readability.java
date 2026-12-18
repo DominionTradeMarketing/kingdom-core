@@ -56,7 +56,7 @@ public final class Readability {
      */
     public static boolean strict(Screen screen) {
         return screen instanceof DialogScreen || screen instanceof BestiaryScreen || screen instanceof TravelScreen || screen instanceof TownMapScreen
-                || screen instanceof PouchScreen || screen instanceof StationScreen;
+                || screen instanceof PouchScreen || screen instanceof StationScreen || screen instanceof ShopScreen;
     }
 
     public static boolean active() {

@@ -199,6 +199,18 @@ public final class HudStyle {
         g.drawString(font, t, x + (w - font.width(t)) / 2, y + (h - 8) / 2, color, false);
     }
 
+    /**
+     * A tab face (Buy / Sell / Buyback, item categories): the chosen tab is dark gold with gold text and a gold line
+     * under it, the others are dark with secondary text that lights up on hover.
+     */
+    public static void tab(GuiGraphics g, Font font, String label, int x, int y, int w, int h, boolean selected, boolean hover) {
+        g.fill(x, y, x + w, y + h, OUTLINE);
+        g.fill(x + 1, y + 1, x + w - 1, y + h - 1, selected ? ROW_SELECTED : hover ? ROW_HOVER : ROW);
+        if (selected) g.fill(x + 1, y + h - 3, x + w - 1, y + h - 1, GOLD);
+        String t = fit(font, label, w - 6);
+        g.drawString(font, t, x + (w - font.width(t)) / 2, y + (h - 8) / 2 - (selected ? 1 : 0), selected ? GOLD : hover ? TEXT : MUTED, false);
+    }
+
     /** A selectable list row: dark, lighter on hover, dark gold with a gold bar on the left when selected. */
     public static void row(GuiGraphics g, int x, int y, int w, int h, boolean selected, boolean hover) {
         g.fill(x, y, x + w, y + h, selected ? ROW_SELECTED : hover ? ROW_HOVER : ROW);

@@ -12,6 +12,7 @@ import net.minecraft.network.chat.Component;
  */
 public class UiButton extends Button {
     private boolean primary;
+    private Boolean tab;
 
     protected UiButton(Button.Builder builder) {
         super(builder);
@@ -27,8 +28,18 @@ public class UiButton extends Button {
         return this;
     }
 
+    /** Draws this button as a tab; {@code selected} marks the open one. */
+    public UiButton tab(boolean selected) {
+        tab = selected;
+        return this;
+    }
+
     @Override
     protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        if (tab != null) {
+            HudStyle.tab(g, Minecraft.getInstance().font, getMessage().getString(), getX(), getY(), getWidth(), getHeight(), tab, isHoveredOrFocused());
+            return;
+        }
         HudStyle.button(g, Minecraft.getInstance().font, getMessage().getString(), getX(), getY(), getWidth(), getHeight(), primary,
                 isHoveredOrFocused() && active, active);
     }
