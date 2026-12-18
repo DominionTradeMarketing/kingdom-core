@@ -222,6 +222,14 @@ def render(dirs, out, size=900):
             for name, st in maps.items():
                 f.write(f"| {label} | {name} | {st['patch_blocks']} | {st['family_patch']} | {st['families_2500']} | "
                         f"{st['biomes_2500']} | {st['water_2500'] * 100:.0f}% | {st['gates_ok']}/{len(st['gates'])} |\n")
+        holes = [(os.path.basename(os.path.normpath(d)), json.load(open(os.path.join(d, "holes.json"))))
+                 for d in dirs if os.path.exists(os.path.join(d, "holes.json"))]
+        if holes:
+            f.write("\n| setting | holes 4+ deep per 1,000 land columns | holes 10+ deep per 1,000 | cave air deep down |\n|---|---|---|---|\n")
+            for label, h in holes:
+                f.write(f"| {label} | {h['holes_per_1000']} | {h['deep_holes_per_1000']} | {h['cave_air_percent']}% |\n")
+                stats.setdefault(label, {})["holes"] = h
+            json.dump(stats, open(os.path.join(out, "stats.json"), "w"), indent=2)
     print(open(os.path.join(out, "stats.md")).read())
 
 

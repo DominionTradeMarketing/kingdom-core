@@ -8,7 +8,8 @@
       "type": "kill",
       "target": "kingdom_core:wailing_banshee",
       "count": 4,
-      "text": "Banshees silenced"
+      "text": "Banshees silenced",
+      "hint": "At night, 1000+ blocks from town."
     },
     {
       "type": "deliver",

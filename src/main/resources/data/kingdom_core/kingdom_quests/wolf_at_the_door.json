@@ -9,7 +9,8 @@
       "type": "kill",
       "target": "kingdom_core:werewolf",
       "count": 2,
-      "text": "Werewolves slain"
+      "text": "Werewolves slain",
+      "hint": "At night, 1000+ blocks from town."
     }
   ],
   "rewards": {

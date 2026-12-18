@@ -8,7 +8,8 @@
       "type": "kill",
       "target": "kingdom_core:bog_crone",
       "count": 4,
-      "text": "Bog Crones defeated"
+      "text": "Bog Crones defeated",
+      "hint": "Day or night, 600+ blocks from town. Follow the arrow."
     },
     {
       "type": "deliver",
