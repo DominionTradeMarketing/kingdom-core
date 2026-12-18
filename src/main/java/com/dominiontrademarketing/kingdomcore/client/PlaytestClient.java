@@ -305,7 +305,7 @@ public final class PlaytestClient {
 
         section(s, "Held weapons");
         heldWeapons(s);
-        lookbook(s);
+        gearLookbook(s);
 
         section(s, "Combat: Better Combat swings, dodge, damage numbers, heavy attack");
         combat(s);
@@ -1136,12 +1136,23 @@ public final class PlaytestClient {
      * The lookbook: every class in its tier 1, 6 and 10 set, seen from behind with the weapon put away (it must show
      * on the back) and from the front with it in the hand. These are the pictures gear looks are judged from.
      */
-    private static void lookbook(List<Step> s) {
+    private static void gearLookbook(List<Step> s) {
         int[] tiers = {1, 6, 10};
         cmd(s, "clear @s");
         cmd(s, "gamemode creative"); // creative may wear any tier; the level and boss gates aren't what this shows
         cmd(s, "time set noon");
-        run(s, () -> Minecraft.getInstance().player.setXRot(8));
+        // A stone floor up in the open sky: nothing behind the player for the third-person camera to bump into.
+        run(s, () -> lookHome = Minecraft.getInstance().player.position());
+        cmd(s, "execute at @s run fill ~-4 199 ~-4 ~4 199 ~4 minecraft:smooth_stone");
+        cmd(s, "execute at @s run tp @s ~ 200 ~");
+        waitFor(s, "standing on the lookbook floor", () -> Math.abs(Minecraft.getInstance().player.getY() - 200) < 0.5
+                && Minecraft.getInstance().player.onGround(), 20 * 10);
+        cmd(s, "gamerule sendCommandFeedback false");
+        run(s, () -> {
+            Minecraft.getInstance().player.setXRot(8);
+            Minecraft.getInstance().options.hideGui = true;
+            Minecraft.getInstance().gui.getChat().clearMessages(false);
+        });
         for (String cls : new String[] {"warrior", "archer", "mage", "assassin", "bastion"}) {
             for (int tier : tiers) {
                 com.dominiontrademarketing.kingdomcore.gear.GearDefinition def = null;
@@ -1187,12 +1198,20 @@ public final class PlaytestClient {
                 shot(s, name + "-front");
             }
         }
-        run(s, () -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+        run(s, () -> {
+            Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+            Minecraft.getInstance().options.hideGui = false;
+        });
+        cmd(s, "gamerule sendCommandFeedback true");
         cmd(s, "clear @s");
+        cmd(s, "execute at @s run fill ~-4 199 ~-4 ~4 199 ~4 minecraft:air");
+        run(s, () -> Minecraft.getInstance().player.connection.sendCommand(String.format(Locale.ROOT, "tp @s %.2f %.2f %.2f", lookHome.x, lookHome.y, lookHome.z)));
+        waitFor(s, "back from the lookbook floor", () -> Minecraft.getInstance().player.position().distanceTo(lookHome) < 2, 20 * 10);
         cmd(s, "gamemode survival");
     }
 
     private static int lookMark;
+    private static net.minecraft.world.phys.Vec3 lookHome = net.minecraft.world.phys.Vec3.ZERO;
 
     /**
      * Combat as a player meets it: Better Combat is loaded, tapping Left Alt dodges (the player moves), hitting a
