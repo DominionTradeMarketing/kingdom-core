@@ -126,6 +126,7 @@ public final class ClientSync {
                     + com.dominiontrademarketing.kingdomcore.rules.StarterSteps.reward(now, itemName(now.item())) + " · click for an arrow", stepCommand(now.kind()));
         }
         d.section("Good to know");
+        d.action("minecraft:anvil", "Get stronger", "Blacksmith: gear for your class · Class Master: skills · bosses: parts for the best gear", "kingdom stronger");
         d.action("minecraft:writable_book", "Bounties", "Bounty Master in the market pays coins, again and again", "kingdom town track npc quest_board");
         d.action("minecraft:gold_ingot", "Bank your coins", "Dying drops a few carried coins · the Banker keeps them safe and pays interest", "kingdom town track npc banker");
         d.action("minecraft:iron_sword", "Fight smart", "Alt to dodge · sneak + full swing for a heavy hit", "kingdom combat");
