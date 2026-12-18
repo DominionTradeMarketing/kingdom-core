@@ -1149,8 +1149,9 @@ public final class PlaytestClient {
         waitTicks(s, 20);
         check(s, () -> {
             int[] c = MatesClient.counts();
-            note("facing Rowan: head markers " + c[2] + ", at the edge " + c[3]);
-            return c[2] - c[3] < 1 ? "Rowan's marker should be on screen when facing him" : null;
+            note("facing Rowan: head markers " + c[2] + ", at the edge " + c[3] + ", with a name " + c[4]);
+            if (c[2] - c[3] < 1) return "Rowan's marker should be on screen when facing him";
+            return c[4] < 1 ? "aiming at Rowan's marker should show his name and distance" : null;
         });
         shot(s, "mates-far-marker");
         openXaeroMap(s);
