@@ -60,7 +60,9 @@ import software.bernie.geckolib.util.GeckoLibUtil;
 /**
  * Rare boss: Grimtooth, the Toll Troll. A huge river troll who stays near the spot he picked. Walk up and he
  * asks a coin toll: right-click him to pay and pass in peace, or refuse (or hit him) and fight.
- * In a fight he slams the ground every few seconds, knocking everyone around him back.
+ * In a fight he slams the ground every few seconds, knocking everyone around him back. Out of reach he hurls
+ * rocks and leaps at you, landing in a slam (play test 2026-12-18: archers could kite him to death).
+ * He guards a toll bridge he throws across the river (built where he appears).
  */
 public class Grimtooth extends Monster implements GeoEntity {
     public static final int TOLL = 50;
@@ -78,6 +80,9 @@ public class Grimtooth extends Monster implements GeoEntity {
     private final Set<UUID> enemies = new HashSet<>();
     private final Map<UUID, Long> askedAt = new HashMap<>();
     private int slamCooldown = SLAM_COOLDOWN;
+    private int rockCooldown = 40;
+    private int leapCooldown = 100;
+    private int airborne = -1;
 
     public Grimtooth(EntityType<? extends Monster> type, Level level) {
         super(type, level);
@@ -87,7 +92,7 @@ public class Grimtooth extends Monster implements GeoEntity {
     public static AttributeSupplier.Builder createAttributes() {
         return Monster.createMonsterAttributes()
                 .add(Attributes.MAX_HEALTH, 300.0)
-                .add(Attributes.MOVEMENT_SPEED, 0.24)
+                .add(Attributes.MOVEMENT_SPEED, 0.28)
                 .add(Attributes.ATTACK_DAMAGE, 14.0)
                 .add(Attributes.ATTACK_KNOCKBACK, 1.5)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 1.0)
@@ -113,7 +118,7 @@ public class Grimtooth extends Monster implements GeoEntity {
     @Nullable
     public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty, MobSpawnType reason, @Nullable SpawnGroupData data) {
         data = super.finalizeSpawn(level, difficulty, reason, data);
-        restrictTo(blockPosition(), 16);
+        restrictTo(blockPosition(), 24);
         return data;
     }
 
@@ -128,6 +133,22 @@ public class Grimtooth extends Monster implements GeoEntity {
         if (slamCooldown == 0 && target != null && target.isAlive() && distanceTo(target) < 5 && onGround()) {
             slamCooldown = SLAM_COOLDOWN;
             slam();
+        }
+        if (rockCooldown > 0) rockCooldown--;
+        if (leapCooldown > 0) leapCooldown--;
+        if (airborne >= 0 && ++airborne > 4 && onGround()) { // a leap lands in a slam
+            airborne = -1;
+            slam();
+        }
+        if (target == null || !target.isAlive()) return;
+        double dist = distanceTo(target);
+        if (leapCooldown == 0 && dist > 8 && dist < 20 && com.dominiontrademarketing.kingdomcore.enemy.AntiKite.leapAt(this, target, 1.6)) {
+            leapCooldown = 160;
+            airborne = 0;
+            playSound(SoundEvents.RAVAGER_ROAR, 2.0f, 0.6f);
+        } else if (rockCooldown == 0 && com.dominiontrademarketing.kingdomcore.enemy.AntiKite.throwRock(this, target, 24)) {
+            rockCooldown = 60;
+            triggerAnim("main", "attack");
         }
     }
 
@@ -173,6 +194,77 @@ public class Grimtooth extends Monster implements GeoEntity {
             sp.sendSystemMessage(Component.literal("Grimtooth: \"That's not " + TOLL + " coins. Come back richer, or fight.\"").withStyle(ChatFormatting.DARK_GREEN));
         }
         return InteractionResult.SUCCESS;
+    }
+
+    /**
+     * Throws a toll bridge across the river from this bank: a 3-wide spruce deck on stone posts, rails and lanterns
+     * at both ends. Looks in the four directions for 3 to 28 blocks of water with land beyond.
+     * @return where Grimtooth stands (the middle of the deck), or null if no crossing fits
+     */
+    @Nullable
+    public static BlockPos buildBridge(ServerLevel level, BlockPos bank) {
+        net.minecraft.core.Direction best = null;
+        int bestLen = Integer.MAX_VALUE, waterY = 0;
+        for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            int len = 0, wy = 0;
+            boolean crossed = false;
+            for (int i = 1; i <= 30; i++) {
+                int x = bank.getX() + d.getStepX() * i, z = bank.getZ() + d.getStepZ() * i;
+                level.getChunk(x >> 4, z >> 4);
+                int top = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                BlockPos surface = new BlockPos(x, top - 1, z);
+                if (level.getFluidState(surface).is(net.minecraft.tags.FluidTags.WATER)) {
+                    len++;
+                    wy = surface.getY();
+                } else if (len > 0) {
+                    crossed = true;
+                    break;
+                } else if (i > 3) {
+                    break; // no water right off this bank
+                }
+            }
+            if (crossed && len >= 3 && len <= 28 && len < bestLen) {
+                best = d;
+                bestLen = len;
+                waterY = wy;
+            }
+        }
+        if (best == null) return null;
+        int deckY = waterY + 1;
+        net.minecraft.core.Direction side = best.getClockWise();
+        var deck = Blocks.SPRUCE_PLANKS.defaultBlockState();
+        var post = Blocks.STONE_BRICKS.defaultBlockState();
+        var fence = Blocks.SPRUCE_FENCE.defaultBlockState();
+        int span = bestLen + 2; // one block onto each bank
+        for (int i = 0; i <= span; i++) {
+            BlockPos c = bank.relative(best, i).atY(deckY);
+            for (int w = -1; w <= 1; w++) {
+                BlockPos p = c.relative(side, w);
+                level.setBlock(p, deck, 2);
+                for (int up = 1; up <= 3; up++) {
+                    BlockPos air = p.above(up);
+                    if (!level.getBlockState(air).isAir() && !level.getBlockState(air).canBeReplaced()) level.setBlock(air, Blocks.AIR.defaultBlockState(), 2);
+                }
+            }
+            // Rails along both sides, stone posts (down to the river bed) every 4 blocks.
+            for (int w : new int[] {-2, 2}) {
+                BlockPos r = c.relative(side, w);
+                boolean postHere = i % 4 == 0;
+                if (postHere) {
+                    for (int y = deckY; y > deckY - 12; y--) {
+                        BlockPos pp = r.atY(y);
+                        if (y < deckY && level.getBlockState(pp).isSolid() && level.getFluidState(pp).isEmpty()) break;
+                        level.setBlock(pp, post, 2);
+                    }
+                    level.setBlock(r.above(), Blocks.STONE_BRICK_WALL.defaultBlockState(), 3);
+                    if (i == 0 || i >= span - 1) level.setBlock(r.above(2), Blocks.LANTERN.defaultBlockState(), 3);
+                } else {
+                    level.setBlock(r, deck, 2);
+                    level.setBlock(r.above(), fence, 3);
+                }
+            }
+        }
+        return bank.relative(best, 1 + bestLen / 2).atY(deckY + 1);
     }
 
     /** Slams the ground: hurts and throws back everything within 5 blocks. */

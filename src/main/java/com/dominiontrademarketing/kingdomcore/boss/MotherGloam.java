@@ -76,7 +76,17 @@ public class MotherGloam extends KingdomSlime {
             shedSlimes(level);
         }
         tickSwallow(level);
+        // A huge hop onto anyone keeping their distance (play test 2026-12-18: no kiting).
+        if (hopCooldown > 0) hopCooldown--;
+        LivingEntity target = getTarget();
+        if (hopCooldown == 0 && swallowed == null && target != null && target.isAlive() && distanceTo(target) > 6 && distanceTo(target) < 22
+                && com.dominiontrademarketing.kingdomcore.enemy.AntiKite.leapAt(this, target, 1.5)) {
+            hopCooldown = 80;
+            playSound(SoundEvents.SLIME_JUMP, 2.0f, 0.4f);
+        }
     }
+
+    private int hopCooldown = 60;
 
     private void shedSlimes(ServerLevel level) {
         playSound(SoundEvents.SLIME_SQUISH, 2.0f, 0.5f);

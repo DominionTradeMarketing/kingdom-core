@@ -209,6 +209,10 @@ public final class RareBosses {
     /** Spawns the boss and (if {@code announce}) tells everyone, with a direction from town. */
     @Nullable
     public static Mob spawn(ServerLevel level, Boss boss, BlockPos at, boolean announce) {
+        if (announce && boss.id().equals("grimtooth")) { // he guards a toll bridge (person 2026-12-18)
+            BlockPos bridge = Grimtooth.buildBridge(level, at);
+            if (bridge != null) at = bridge;
+        }
         Mob mob = boss.type().get().spawn(level, at, MobSpawnType.EVENT);
         if (mob == null) return null;
         KingdomData data = KingdomData.get(level.getServer());

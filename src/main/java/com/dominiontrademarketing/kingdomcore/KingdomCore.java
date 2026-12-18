@@ -105,6 +105,7 @@ public class KingdomCore {
         bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownMobs::onLivingDeath);
         bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownMobs::onFinalizeSpawn);
         bus.addListener(com.dominiontrademarketing.kingdomcore.enemy.VanillaSpawns::onFinalizeSpawn);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.enemy.AntiKite::onIncomingDamage);
         bus.addListener(com.dominiontrademarketing.kingdomcore.enemy.VanillaSpawns::onServerStarted);
         bus.addListener(QuestManager::onLivingDeath);
         bus.addListener(com.dominiontrademarketing.kingdomcore.quest.StarterPath::onLivingDeath);

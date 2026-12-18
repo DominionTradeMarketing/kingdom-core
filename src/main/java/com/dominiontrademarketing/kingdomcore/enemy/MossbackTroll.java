@@ -135,6 +135,8 @@ public class MossbackTroll extends Monster implements GeoEntity {
                 p -> !isAsleep() || distanceTo(p) < WAKE_DISTANCE));
     }
 
+    private int rockCooldown = 60;
+
     @Override
     public void tick() {
         super.tick();
@@ -147,6 +149,11 @@ public class MossbackTroll extends Monster implements GeoEntity {
             if (naps() && ++idleTicks > SLEEP_AFTER_IDLE_TICKS && onGround()) setAsleep(true);
         } else {
             idleTicks = 0;
+            // Out of reach: it throws rocks (play test 2026-12-18: slow enemies were free kills for archers).
+            if (!(this instanceof Trolls.HillTroll) && --rockCooldown <= 0 && AntiKite.throwRock(this, target, 16)) {
+                rockCooldown = 120;
+                triggerAnim("main", "attack");
+            }
         }
         // Regenerates 1 health every half second unless it's been burned lately.
         if (tickCount % 10 == 0 && getHealth() < getMaxHealth() && tickCount - lastBurned > FIRE_STOPS_REGEN_TICKS) {

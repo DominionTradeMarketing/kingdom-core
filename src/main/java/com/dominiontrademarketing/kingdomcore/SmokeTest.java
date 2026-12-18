@@ -836,6 +836,23 @@ public final class SmokeTest {
             }
         }
         if (dryChecked == 0) problems.add("no rare boss spawn spot found to check");
+        // Grimtooth's toll bridge over a test river (8 water wide, stone banks), high in the sky.
+        {
+            net.minecraft.core.BlockPos o = level.getSharedSpawnPos().offset(300, 0, 300).atY(200);
+            for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
+                level.setBlock(o.offset(x, -1, z), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 2);
+                level.setBlock(o.offset(x, 0, z), (x >= 4 && x <= 11 ? net.minecraft.world.level.block.Blocks.WATER : net.minecraft.world.level.block.Blocks.STONE).defaultBlockState(), 2);
+            }
+            var stand = com.dominiontrademarketing.kingdomcore.boss.Grimtooth.buildBridge(level, o.offset(3, 1, 8));
+            if (stand == null) problems.add("grimtooth: no bridge over the test river");
+            else {
+                if (!level.getBlockState(stand.below()).is(net.minecraft.world.level.block.Blocks.SPRUCE_PLANKS)) problems.add("grimtooth bridge deck missing under " + stand.toShortString());
+                if (!level.getFluidState(stand).isEmpty()) problems.add("grimtooth bridge spot is wet");
+            }
+            for (int x = -3; x < 19; x++) for (int z = -3; z < 19; z++) for (int y = -14; y < 5; y++) {
+                level.setBlock(o.offset(x, y, z), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+            }
+        }
         for (var boss : com.dominiontrademarketing.kingdomcore.boss.RareBosses.BOSSES) {
             var mob = com.dominiontrademarketing.kingdomcore.boss.RareBosses.spawn(level, boss, at, false);
             if (mob == null || !mob.isAlive()) {
