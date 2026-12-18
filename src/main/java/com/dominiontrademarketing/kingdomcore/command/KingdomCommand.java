@@ -421,7 +421,7 @@ public final class KingdomCommand {
                                                                 return 0;
                                                             }
                                                             return matesDemo(c, id);
-                                                        })))))));
+                                                        }))))))));
     }
 
     private static int matesDemo(CommandContext<CommandSourceStack> c, java.util.UUID entity) throws CommandSyntaxException {
