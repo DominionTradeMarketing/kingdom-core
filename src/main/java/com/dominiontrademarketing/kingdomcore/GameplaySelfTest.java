@@ -93,7 +93,7 @@ public final class GameplaySelfTest {
         com.dominiontrademarketing.kingdomcore.level.Levels.holdForTest = true;
         com.dominiontrademarketing.kingdomcore.network.KingdomPayloads.recorder = GameplaySelfTest::record;
         out.add(part("classes and skills", () -> classesAndSkills(level, hero, center)));
-        out.add(part("spin-off classes: locked until earned, trial, free family switch, shared skills, Blood Frenzy, Moonblood",
+        out.add(part("spin-off classes: locked until earned, trial, free family switch, shared skills, Blood Frenzy, Moonblood, Hex, Nightblood",
                 () -> spinOffs(level, hero, center)));
         out.add(part("coins", () -> coins(hero)));
         out.add(part("shops", () -> shops(level, hero, center)));
@@ -430,7 +430,72 @@ public final class GameplaySelfTest {
             com.dominiontrademarketing.kingdomcore.curse.Curses.usePower(hero);
             if (com.dominiontrademarketing.kingdomcore.curse.Curses.inWolfForm(hero)) bad.add("Y didn't turn the Werewolf back");
             if (!r.classUnlocks.contains("werewolf")) bad.add("lifting the curse took the class away");
+
+            // ---- the Assassin's pair
+            ClassDefinition hexblade = Definitions.classes().get("hexblade");
+            ClassDefinition vampire = Definitions.classes().get("vampire");
+            if (hexblade == null || vampire == null) {
+                bad.add("vampire or hexblade class missing");
+            } else {
+                Skills.choose(hero, "assassin");
+                if (!"assassin".equals(r.classId)) bad.add("couldn't pick Assassin");
+                if (com.dominiontrademarketing.kingdomcore.skills.SpinOffs.requirements(hero, hexblade).size() != 2) bad.add("Hexblade should need a level and a trial");
+                if (com.dominiontrademarketing.kingdomcore.skills.SpinOffs.requirements(hero, vampire).size() != 2) bad.add("Vampire should need the curse and the Countess");
+                Skills.choose(hero, "hexblade");
+                if ("hexblade".equals(r.classId)) bad.add("picked the Hexblade while locked");
+                r.trialKills.put("hexblade", hexblade.unlock().trialKills());
+                com.dominiontrademarketing.kingdomcore.skills.SpinOffs.checkUnlocks(hero);
+                if (!r.classUnlocks.contains("hexblade")) bad.add("Hexblade didn't unlock after the trial");
+                long before = r.coins;
+                Skills.choose(hero, "hexblade");
+                if (!"hexblade".equals(r.classId)) bad.add("couldn't pick the unlocked Hexblade");
+                if (r.coins != before) bad.add("Assassin to Hexblade cost " + (before - r.coins));
+                if (!"assassin".equals(Definitions.family("hexblade"))) bad.add("Hexblade isn't in the Assassin family");
+
+                // Hex: a skill hit hexes, and a hexed enemy takes more from the Hexblade
+                hero.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                hero.setHealth(hero.getMaxHealth());
+                dummy.setHealth(1000);
+                h0 = dummy.getHealth();
+                dummy.invulnerableTime = 0;
+                dummy.hurt(level.damageSources().playerAttack(hero), 10);
+                float plain = h0 - dummy.getHealth();
+                dummy.invulnerableTime = 0;
+                com.dominiontrademarketing.kingdomcore.skills.Abilities.hit(hero, dummy, 1f);
+                h0 = dummy.getHealth();
+                dummy.invulnerableTime = 0;
+                dummy.hurt(level.damageSources().playerAttack(hero), 10);
+                float hexed = h0 - dummy.getHealth();
+                if (!(hexed > plain * 1.08f)) bad.add("Hex: " + plain + " before, " + hexed + " on a hexed enemy");
+
+                // Vampire: the curse and the Crimson Countess unlock it; it keeps the gifts when cured
+                Skills.choose(hero, "vampire");
+                if ("vampire".equals(r.classId)) bad.add("picked the Vampire while locked");
+                com.dominiontrademarketing.kingdomcore.curse.Curses.set(hero, com.dominiontrademarketing.kingdomcore.curse.Curses.VAMPIRE);
+                com.dominiontrademarketing.kingdomcore.skills.SpinOffs.checkUnlocks(hero);
+                if (r.classUnlocks.contains("vampire")) bad.add("Vampire unlocked without the Crimson Countess");
+                if (!com.dominiontrademarketing.kingdomcore.curse.Curses.foodHalved(hero)) bad.add("a cursed vampire's food isn't halved any more");
+                com.dominiontrademarketing.kingdomcore.skills.SpinOffs.onRareBossKilled(hero, "kingdom_core:crimson_countess");
+                if (!r.classUnlocks.contains("vampire")) bad.add("Vampire didn't unlock with the curse and the Crimson Countess");
+                Skills.choose(hero, "vampire");
+                if (!"vampire".equals(r.classId)) bad.add("couldn't pick the unlocked Vampire");
+                if (com.dominiontrademarketing.kingdomcore.curse.Curses.foodHalved(hero)) bad.add("Nightblood: food is still halved");
+                com.dominiontrademarketing.kingdomcore.curse.Curses.set(hero, "");
+                hero.setHealth(6f);
+                dummy.invulnerableTime = 0;
+                dummy.hurt(level.damageSources().playerAttack(hero), 10);
+                if (!(hero.getHealth() > 6.5f)) bad.add("Nightblood: a hit healed nothing once the curse was lifted (" + hero.getHealth() + ")");
+                level.setDayTime(24_000L * 3 + 6_000); // noon
+                hero.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+                com.dominiontrademarketing.kingdomcore.curse.Curses.forget(hero.getUUID()); // no dash cooldown left from another part
+                com.dominiontrademarketing.kingdomcore.curse.Curses.usePower(hero);
+                if (hero.getDeltaMovement().lengthSqr() < 0.05) bad.add("Nightblood: no bat dash by day");
+                hero.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+                com.dominiontrademarketing.kingdomcore.curse.Curses.forget(hero.getUUID());
+                if (!com.dominiontrademarketing.kingdomcore.curse.Curses.status(hero).getString().contains("Nightblood")) bad.add("curse status doesn't know the Vampire class");
+            }
         } finally {
+            com.dominiontrademarketing.kingdomcore.skills.SpinOffSkills.clear(hero.getUUID());
             com.dominiontrademarketing.kingdomcore.curse.Curses.set(hero, "");
             master.discard();
             dummy.discard();

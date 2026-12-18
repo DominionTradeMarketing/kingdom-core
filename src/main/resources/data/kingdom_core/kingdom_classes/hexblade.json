@@ -1,0 +1,68 @@
+{
+  "_comment": "Spin-off of the Assassin (person 2026-12-17/18). Skills with \"from\" are the Assassin's own (same code, and what a player bought as an Assassin carries over). Numbers are Draft.",
+  "name": "Hexblade",
+  "role": "Curse-weaving duelist",
+  "icon": "minecraft:amethyst_shard",
+  "order": 14,
+  "parent": "assassin",
+  "trait": {
+    "name": "Hex",
+    "description": "Every skill that hits an enemy puts a Hex on it for 8s. Hexed enemies take 15% more damage from you and hit you 15% weaker."
+  },
+  "unlock": {
+    "level": 15,
+    "trial": {"kills": 30, "text": "Finish 30 enemies with Assassin skills"},
+    "hint": "Reach level 15 as an Assassin, then finish 30 enemies with Assassin skills. The Class Master counts them."
+  },
+  "skills": [
+    {"id": "backstab", "from": "assassin"},
+    {"id": "shadow_step", "from": "assassin"},
+    {"id": "poison_blade", "from": "assassin"},
+    {"id": "light_feet", "from": "assassin"},
+    {
+      "id": "curse_brand",
+      "name": "Curse Brand",
+      "tier": 2,
+      "type": "active",
+      "cooldown": 8,
+      "description": "Throw a curse at the enemy you're looking at, up to 16 blocks away: 4 damage, your Hex, and Weakness for 6s.",
+      "icon": "minecraft:amethyst_shard"
+    },
+    {"id": "fan_of_knives", "from": "assassin"},
+    {
+      "id": "soul_rend",
+      "name": "Soul Rend",
+      "tier": 3,
+      "type": "active",
+      "cooldown": 14,
+      "description": "Slash the enemy in front: 6 damage plus your weapon's. On a hexed enemy it hits twice as hard and the Hex jumps to every enemy within 5 blocks.",
+      "icon": "minecraft:echo_shard"
+    },
+    {
+      "id": "dark_pact",
+      "name": "Dark Pact",
+      "tier": 3,
+      "type": "passive",
+      "description": "When a hexed enemy dies by your hand you heal 2 hearts and get Speed II for 4s.",
+      "icon": "minecraft:soul_lantern"
+    },
+    {"id": "vanish", "from": "assassin"},
+    {
+      "id": "malediction",
+      "name": "Malediction",
+      "tier": 4,
+      "type": "active",
+      "cooldown": 60,
+      "description": "Every enemy within 8 blocks takes 4 damage and is hexed for 12s. For 12s, hexed enemies you kill burst, dealing 8 damage to enemies within 4 blocks.",
+      "icon": "minecraft:wither_rose"
+    },
+    {
+      "id": "cursed_edge",
+      "name": "Cursed Edge",
+      "tier": 4,
+      "type": "passive",
+      "description": "Your weapon hits on hexed enemies deal 3 more damage and renew the Hex.",
+      "icon": "minecraft:golden_sword"
+    }
+  ]
+}

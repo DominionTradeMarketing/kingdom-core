@@ -1,0 +1,70 @@
+{
+  "_comment": "Spin-off of the Assassin (person 2026-12-17/18). Skills with \"from\" are the Assassin's own (same code, and what a player bought as an Assassin carries over). Numbers are Draft.",
+  "name": "Vampire",
+  "role": "Life-stealing duelist",
+  "icon": "minecraft:redstone",
+  "order": 13,
+  "parent": "assassin",
+  "trait": {
+    "name": "Nightblood",
+    "description": "You master the curse. Your melee and skill hits heal you for a fifth of their damage, the sun never burns you, food heals you in full, and Y is a bat dash by day or night. Blood vials still heal you."
+  },
+  "unlock": {
+    "curse": "vampire",
+    "boss": "kingdom_core:crimson_countess",
+    "boss_name": "Crimson Countess",
+    "hint": "Catch the vampire curse from a vampire noble's bite, then slay the Crimson Countess, the rare boss who rules them. Helping slay her counts."
+  },
+  "skills": [
+    {"id": "backstab", "from": "assassin"},
+    {"id": "shadow_step", "from": "assassin"},
+    {
+      "id": "blood_bite",
+      "name": "Blood Bite",
+      "tier": 1,
+      "type": "active",
+      "cooldown": 8,
+      "description": "Bite the enemy in front: 5 damage plus your weapon's, and you heal for half of it.",
+      "icon": "minecraft:ghast_tear"
+    },
+    {"id": "light_feet", "from": "assassin"},
+    {
+      "id": "bat_swarm",
+      "name": "Bat Swarm",
+      "tier": 2,
+      "type": "active",
+      "cooldown": 20,
+      "description": "Bats circle you for 5s. Each second, enemies within 5 blocks take 2 damage and are slowed, and you heal 1 for each one bitten (up to 3).",
+      "icon": "minecraft:black_dye"
+    },
+    {"id": "evasion", "from": "assassin"},
+    {
+      "id": "mist_form",
+      "name": "Mist Form",
+      "tier": 3,
+      "type": "active",
+      "cooldown": 25,
+      "description": "Turn to mist for 3s: nothing can hurt you, fires go out, you move fast and enemies lose track of you. Hitting something ends it.",
+      "icon": "minecraft:phantom_membrane"
+    },
+    {
+      "id": "blood_thirst",
+      "name": "Blood Thirst",
+      "tier": 3,
+      "type": "passive",
+      "description": "+20% damage to enemies under half health. Kills heal you 2 hearts.",
+      "icon": "minecraft:sweet_berries"
+    },
+    {"id": "death_mark", "from": "assassin"},
+    {"id": "assassins_focus", "from": "assassin"},
+    {
+      "id": "crimson_feast",
+      "name": "Crimson Feast",
+      "tier": 4,
+      "type": "active",
+      "cooldown": 90,
+      "description": "For 10s: Strength I, a shield of 4 extra hearts, and your hits heal three times as much.",
+      "icon": "minecraft:red_candle"
+    }
+  ]
+}

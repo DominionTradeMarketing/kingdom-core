@@ -80,34 +80,43 @@ class SkillTreeTest {
 
     @Test
     void spinOffKeepsParentSkillsFromTheParentFile() throws java.io.IOException {
+        java.util.Map<String, String> parents = new java.util.LinkedHashMap<>();
+        parents.put("werewolf", "warrior");
+        parents.put("berserker", "warrior");
+        parents.put("vampire", "assassin");
+        parents.put("hexblade", "assassin");
         java.util.Map<String, ClassDefinition> all = new java.util.LinkedHashMap<>();
-        for (String cls : new String[] {"warrior", "werewolf", "berserker"}) {
+        for (String cls : new String[] {"warrior", "assassin", "werewolf", "berserker", "vampire", "hexblade"}) {
             String json = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/resources/data/kingdom_core/kingdom_classes/" + cls + ".json"));
             all.put(cls, ClassDefinition.fromJson(cls, JsonParser.parseString(json).getAsJsonObject()));
         }
         java.util.List<String> errors = new java.util.ArrayList<>();
         var resolved = ClassDefinition.resolve(all, errors::add);
         assertTrue(errors.isEmpty(), errors.toString());
-        ClassDefinition warrior = resolved.get("warrior");
-        for (String id : new String[] {"werewolf", "berserker"}) {
+        java.util.Set<Integer> orders = new java.util.HashSet<>();
+        for (var entry : parents.entrySet()) {
+            String id = entry.getKey();
+            String parentId = entry.getValue();
+            ClassDefinition parent = resolved.get(parentId);
             ClassDefinition c = resolved.get(id);
             assertTrue(c.spinOff());
-            assertEquals("warrior", c.family());
+            assertEquals(parentId, c.family());
+            assertTrue(orders.add(c.order()), id + " shares its order with another spin-off");
             assertEquals(11, c.skills().size(), id);
             assertFalse(c.traitName().isEmpty(), id + " trait");
             assertFalse(c.unlock().hint().isEmpty(), id + " hint");
             long kept = c.skills().stream().filter(s -> !s.from().isEmpty()).count();
-            assertEquals(6, kept, id + " keeps 6 Warrior skills");
+            assertEquals(6, kept, id + " keeps 6 " + parentId + " skills");
             for (ClassDefinition.Skill s : c.skills()) {
                 if (s.from().isEmpty()) {
                     assertEquals(id + ":" + s.id(), s.key(id));
-                    assertNull(warrior.skill(s.id()), id + ":" + s.id() + " clashes with a Warrior skill id");
+                    assertNull(parent.skill(s.id()), id + ":" + s.id() + " clashes with a " + parentId + " skill id");
                 } else {
-                    ClassDefinition.Skill w = warrior.skill(s.id());
+                    ClassDefinition.Skill w = parent.skill(s.id());
                     assertEquals(w.name(), s.name());
                     assertEquals(w.tier(), s.tier());
                     assertEquals(w.active(), s.active());
-                    assertEquals("warrior:" + s.id(), s.key(id));
+                    assertEquals(parentId + ":" + s.id(), s.key(id));
                 }
             }
             // every tier has a skill, and tier 1 can be opened
@@ -115,9 +124,13 @@ class SkillTreeTest {
                 int tier = t;
                 assertTrue(c.skills().stream().anyMatch(s -> s.tier() == tier), id + " tier " + t);
             }
+            // a key can't be left without an active to put on it
+            assertTrue(c.skills().stream().filter(ClassDefinition.Skill::active).count() >= 4, id + " has fewer than 4 actives");
         }
         assertEquals(15, resolved.get("berserker").unlock().level());
+        assertEquals(15, resolved.get("hexblade").unlock().level());
         assertEquals("werewolf", resolved.get("werewolf").unlock().curse());
+        assertEquals("vampire", resolved.get("vampire").unlock().curse());
     }
 
     @Test
