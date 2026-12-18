@@ -88,7 +88,7 @@ public final class Raids {
             this.clanId = clanId;
             this.raiders = raiders;
             this.waves = waves;
-            this.bar = new ServerBossEvent(Component.literal("Raid: " + raiders.name()), BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.NOTCHED_10);
+            this.bar = new ServerBossEvent(Component.literal("Siege: " + raiders.name()), BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.NOTCHED_10);
         }
     }
 
@@ -138,7 +138,7 @@ public final class Raids {
     /** Starts a raid now. {@code now} skips the warning (admin and self test). Returns why it can't, or null. */
     @Nullable
     public static String start(MinecraftServer server, Clan clan, boolean now) {
-        if (ACTIVE.containsKey(clan.id)) return "A raid is already on.";
+        if (ACTIVE.containsKey(clan.id)) return "A siege is already on.";
         if (!clan.hasHeart()) return "That clan has no Kingdom Heart.";
         Clan.PlacedModule keep = clan.firstOf("keep");
         RaidSettings.Raiders raiders = settings().raidersFor(keep == null ? "stone" : keep.theme);
@@ -158,7 +158,7 @@ public final class Raids {
             raid.distance = Math.sqrt(raid.camp.distSqr(new BlockPos(clan.heart.getX(), raid.camp.getY(), clan.heart.getZ())));
         }
         for (ServerPlayer p : members(server, clan)) {
-            p.connection.send(new ClientboundSetTitleTextPacket(Component.literal("Raid!").withStyle(ChatFormatting.RED)));
+            p.connection.send(new ClientboundSetTitleTextPacket(Component.literal("Siege!").withStyle(ChatFormatting.RED)));
             p.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(raiders.name() + (now ? " are here" : " are coming"))));
             p.playNotifySound(SoundEvents.RAID_HORN.value(), SoundSource.HOSTILE, 1f, 1f);
         }
@@ -167,7 +167,7 @@ public final class Raids {
                 + settings().timeLimitMinutes() + " minutes. Nothing will be destroyed.").withStyle(ChatFormatting.RED));
         if (raid.camp != null) {
             Kingdoms.tell(server, clan, Component.literal("Their war camp is pitched to the " + WarCamps.direction(clan.heart, raid.camp)
-                    + " (" + raid.camp.getX() + ", " + raid.camp.getZ() + "). It packs away when the raid ends.").withStyle(ChatFormatting.GOLD));
+                    + " (" + raid.camp.getX() + ", " + raid.camp.getZ() + "). It packs away when the siege ends.").withStyle(ChatFormatting.GOLD));
         }
         return null;
     }
@@ -226,7 +226,7 @@ public final class Raids {
             if (cap != null && cap.isAlive()) level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, cap.getX(), cap.getY(1.0), cap.getZ(), 4, 0.4, 0.5, 0.4, 0.01);
         }
         if (raid.nextWaveAt == 0) {
-            raid.bar.setName(Component.literal("Raid: " + raid.raiders.name() + ", wave " + raid.wave + "/" + raid.waves
+            raid.bar.setName(Component.literal("Siege: " + raid.raiders.name() + ", wave " + raid.wave + "/" + raid.waves
                     + " (" + Math.max(0, (raid.deadline - t) / 20) + "s)"));
             raid.bar.setProgress(raid.waveSize <= 0 ? 0f : Math.min(1f, raid.alive.size() / (float) raid.waveSize));
         }
@@ -473,7 +473,7 @@ public final class Raids {
                 p.playNotifySound(SoundEvents.PILLAGER_CELEBRATE, SoundSource.HOSTILE, 1f, 0.9f);
                 p.playNotifySound(SoundEvents.RAID_HORN.value(), SoundSource.HOSTILE, 0.6f, 0.8f);
             }
-            Kingdoms.tell(server, clan, Component.literal("The raid is lost. The " + raid.raiders.name() + " carried off "
+            Kingdoms.tell(server, clan, Component.literal("The siege is lost. The " + raid.raiders.name() + " carried off "
                     + (lost.isEmpty() ? "nothing (the stock was nearly empty)" : Math.round(s.lossShare() * 100) + "% of the clan stock")
                     + ". Nothing was destroyed. Hire Guards and build up to hold next time.").withStyle(ChatFormatting.RED));
         }
@@ -513,16 +513,16 @@ public final class Raids {
         if (clan == null) return Chat.error("You're not in a clan.");
         RaidSettings s = settings();
         Raid raid = ACTIVE.get(clan.id);
-        if (raid != null) return Chat.info("A raid is on: the " + raid.raiders.name() + ", wave " + raid.wave + " of " + raid.waves + ".");
+        if (raid != null) return Chat.info("A siege is on: the " + raid.raiders.name() + ", wave " + raid.wave + " of " + raid.waves + ".");
         Clan.PlacedModule keep = clan.firstOf("keep");
         RaidSettings.Raiders r = s.raidersFor(keep == null ? "stone" : keep.theme);
         String who = r == null ? "Monsters" : "The " + r.name();
-        StringBuilder sb = new StringBuilder(who + " raid kingdoms about " + (int) s.perWeek() + " times a week, from "
+        StringBuilder sb = new StringBuilder(who + " besiege kingdoms about " + (int) s.perWeek() + " times a week, from "
                 + com.dominiontrademarketing.kingdomcore.rules.KingdomTiers.name(s.minTier()) + " up, when " + s.minOnline()
                 + "+ clan members are online and someone is home. Won " + clan.raidsWon + ", lost " + clan.raidsLost + ".");
         if (clan.nextRaidAt > 0) {
             long hours = (clan.nextRaidAt - System.currentTimeMillis()) / 3_600_000L;
-            sb.append(hours > 0 ? " Scouts expect the next raid in about " + hours + " hours." : " Scouts say a raid is due: it comes once the clan is ready.");
+            sb.append(hours > 0 ? " Scouts expect the next siege in about " + hours + " hours." : " Scouts say a siege is due: it comes once the clan is ready.");
         }
         return Chat.info(sb.toString());
     }
@@ -532,7 +532,7 @@ public final class Raids {
         Clan clan = KingdomData.get(server).clans().get(clanId);
         if (clan == null) return Chat.error("No clan " + clanId + ".");
         String problem = start(server, clan, false);
-        return problem == null ? Chat.info("Raid started on " + clan.name + ".") : Chat.error(problem);
+        return problem == null ? Chat.info("Siege started on " + clan.name + ".") : Chat.error(problem);
     }
 
     // ------------------------------------------------------------ self test

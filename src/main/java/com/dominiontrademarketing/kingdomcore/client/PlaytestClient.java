@@ -254,12 +254,25 @@ public final class PlaytestClient {
         waitFor(s, "the Kingdom menu from its key", () -> KingdomMenu.tabOf(Minecraft.getInstance().screen) != null, 60);
         layout(s, "menu");
         shot(s, "menu");
-        for (String tab : new String[] {"Quests", "Bosses", "Skills", "Level", "Pouch", "Bestiary", "Town", "Travel", "Mounts", "Party", "Kingdom", "Journal", "Guide"}) {
-            click(s, tab + " tab", l -> l.equals(tab));
-            waitFor(s, "the " + tab + " tab", () -> {
+        // Six groups on top; a group with several screens shows them on a second row. Every screen is reached by
+        // clicking its group, then its tab.
+        String[][] menu = {{"Journey", "Bosses"}, {"Journey", "Gear"}, {"Journey", "Level"}, {"Journey", "Guide"},
+                {"Quests", "Quests"}, {"Character", "Skills"}, {"Character", "Pouch"}, {"Character", "Mounts"}, {"Character", "Party"},
+                {"World", "Town"}, {"World", "Travel"}, {"Journal", "Lore"}, {"Journal", "Bestiary"}, {"Kingdom", "Kingdom"}};
+        for (String[] gt : menu) {
+            String group = gt[0], tab = gt[1];
+            click(s, group + " group", l -> l.equals(group));
+            waitFor(s, "the " + group + " group", () -> {
                 KingdomMenu.Tab t = KingdomMenu.tabOf(Minecraft.getInstance().screen);
-                return t != null && t.label.equals(tab);
+                return t != null && t.group().label.equals(group);
             }, 60);
+            if (!tab.equals(group)) {
+                click(s, tab + " tab", l -> l.equals(tab));
+                waitFor(s, "the " + tab + " tab", () -> {
+                    KingdomMenu.Tab t = KingdomMenu.tabOf(Minecraft.getInstance().screen);
+                    return t != null && t.label().equals(tab);
+                }, 60);
+            }
             layout(s, "menu-" + tab.toLowerCase(Locale.ROOT));
             shot(s, "menu-" + tab.toLowerCase(Locale.ROOT));
         }
@@ -269,8 +282,11 @@ public final class PlaytestClient {
         check(s, () -> widget(Minecraft.getInstance().screen, l -> l.equals("Quests")) != null ? null
                 : "no Kingdom menu buttons beside the inventory (buttons: " + widgetsText(Minecraft.getInstance().screen) + ")");
         shot(s, "inventory-menu-buttons");
-        click(s, "inventory Skills button", l -> l.equals("Skills"));
-        waitFor(s, "skills from the inventory button", () -> Minecraft.getInstance().screen instanceof SkillScreen, 40);
+        click(s, "inventory Character button", l -> l.equals("Character"));
+        waitFor(s, "a Character screen from the inventory button", () -> {
+            KingdomMenu.Tab t = KingdomMenu.tabOf(Minecraft.getInstance().screen);
+            return t != null && t.group() == KingdomMenu.Group.CHARACTER;
+        }, 40);
         close(s);
 
         section(s, "Player levels: XP, level up, HUD bar, Level screen");
@@ -522,10 +538,14 @@ public final class PlaytestClient {
         List<JsonObject> skills = new ArrayList<>();
         for (JsonElement e : cls.getAsJsonArray("skills")) skills.add(e.getAsJsonObject());
         skills.sort(Comparator.comparingInt(o -> ClientState.integer(o, "tier")));
+        // skill tiers open with player level (economy.json skill_tier_levels): high enough for every tier, then back
+        cmd(s, "kingdom admin level 30");
+        waitTicks(s, 5);
         for (JsonObject k : skills) {
             if (!ClientState.bool(k, "owned")) cmd(s, "kingdom skills buy " + ClientState.str(k, "id"));
         }
         waitTicks(s, 20);
+        cmd(s, "kingdom admin level 1");
         List<String> actives = new ArrayList<>();
         for (JsonObject k : skills) if (ClientState.bool(k, "active")) actives.add(ClientState.str(k, "id"));
         for (int i = 0; i < Math.min(4, actives.size()); i++) cmd(s, "kingdom skills equip " + actives.get(i) + " " + (i + 1));
@@ -677,12 +697,14 @@ public final class PlaytestClient {
             if (Minecraft.getInstance().screen instanceof PouchScreen p) bonesBefore[0] = p.count("minecraft:bone");
             Minecraft.getInstance().setScreen(null);
         });
-        cmd(s, "summon minecraft:item ~4 ~0.5 ~ {Item:{id:\"minecraft:bone\",count:6}}");
+        // 2.5 blocks away: past vanilla's pick-up reach, so only the magnet brings it in. Further out it could drop off a
+        // ledge (where the skills section left the player) and land out of the magnet's 6-block range.
+        cmd(s, "summon minecraft:item ~2.5 ~0.5 ~ {Item:{id:\"minecraft:bone\",count:6}}");
         waitTicks(s, 80);
         check(s, () -> Minecraft.getInstance().player.getInventory().countItem(net.minecraft.world.item.Items.BONE) == 0 ? null
                 : "bones went into the inventory instead of the pouch");
         check(s, () -> Minecraft.getInstance().level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
-                Minecraft.getInstance().player.getBoundingBox().inflate(8)).isEmpty() ? null : "the magnet didn't bring the bones over");
+                Minecraft.getInstance().player.getBoundingBox().inflate(24)).isEmpty() ? null : "the magnet didn't bring the bones over");
         cmd(s, "kingdom pouch");
         waitFor(s, "the pouch screen", () -> Minecraft.getInstance().screen instanceof PouchScreen, 100);
         check(s, () -> Minecraft.getInstance().screen instanceof PouchScreen p && p.count("minecraft:bone") == bonesBefore[0] + 6 ? null
@@ -690,6 +712,36 @@ public final class PlaytestClient {
                         + (Minecraft.getInstance().screen instanceof PouchScreen q ? q.count("minecraft:bone") : -1) + ")");
         layout(s, "pouch");
         shot(s, "loot-pouch");
+        close(s);
+        // the Vault: store a sword from the hotbar, see it with the compare pane, take it back out
+        cmd(s, "clear @s minecraft:iron_sword");
+        cmd(s, "give @s minecraft:iron_sword");
+        cmd(s, "kingdom vault");
+        waitFor(s, "the Vault screen", () -> Minecraft.getInstance().screen instanceof VaultScreen, 100);
+        int[] vaultBefore = {0};
+        int[] swordSlot = {-1};
+        run(s, () -> {
+            if (Minecraft.getInstance().screen instanceof VaultScreen v) vaultBefore[0] = v.itemCount();
+            swordSlot[0] = Minecraft.getInstance().player.getInventory().findSlotMatchingItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_SWORD));
+            for (int i = 0; i < 36 && swordSlot[0] < 0; i++) {
+                if (Minecraft.getInstance().player.getInventory().getItem(i).is(net.minecraft.world.item.Items.IRON_SWORD)) swordSlot[0] = i;
+            }
+            if (swordSlot[0] >= 0) Minecraft.getInstance().player.connection.sendCommand("kingdom vault put " + swordSlot[0]);
+        });
+        waitFor(s, "the sword in the Vault", () -> Minecraft.getInstance().screen instanceof VaultScreen v && v.itemCount() == vaultBefore[0] + 1, 100);
+        check(s, () -> Minecraft.getInstance().player.getInventory().countItem(net.minecraft.world.item.Items.IRON_SWORD) == 0 ? null
+                : "the sword is still in the inventory after storing it");
+        run(s, () -> {
+            if (Minecraft.getInstance().screen instanceof VaultScreen v) v.selectFirst("minecraft:iron_sword");
+        });
+        waitTicks(s, 4);
+        layout(s, "vault");
+        shot(s, "vault");
+        run(s, () -> {
+            if (Minecraft.getInstance().screen instanceof VaultScreen v) v.takeSelected();
+        });
+        waitFor(s, "the sword back in the inventory", () -> Minecraft.getInstance().player.getInventory().countItem(net.minecraft.world.item.Items.IRON_SWORD) == 1, 100);
+        check(s, () -> Minecraft.getInstance().screen instanceof VaultScreen v && v.itemCount() == vaultBefore[0] ? null : "the Vault still lists the sword");
         close(s);
         // quick transfers: click a stack in the pouch screen's inventory to put it in, click the pouch to take it out;
         // a pickaxe stays; Stash takes loot and junk but leaves planks.
@@ -1262,6 +1314,10 @@ public final class PlaytestClient {
         cmd(s, "summon kingdom_core:road_bandit " + (x + 6) + " " + y + " " + (z - 12) + " {NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,Tags:[\"pt_mate\",\"pt_bandit\"]}");
         cmd(s, "summon kingdom_core:road_bandit " + (x - 6) + " " + (y + 12) + " " + (z - 12) + " {NoAI:1b,NoGravity:1b,Invulnerable:1b,PersistenceRequired:1b,Tags:[\"pt_mate\"]}");
         waitTicks(s, 60);
+        // the stand 32 blocks off can reach the client a moment later than the rest (main run 2026-12-18: 1 outlined
+        // at the 3 second mark, 2 in the runs before and after), so wait for both bodies instead of a fixed pause
+        waitFor(s, "both nearby mates' bodies to reach the client",
+                () -> MatesClient.counts()[1] >= 2, 200);
         check(s, () -> {
             int[] c = MatesClient.counts();
             int[] m = com.dominiontrademarketing.kingdomcore.client.map.MapMates.counts();
@@ -1791,6 +1847,13 @@ public final class PlaytestClient {
         bookTab(s, "kingdom", "kingdom-book-step-theme", new int[] {4});
         // build the Keep from a blueprint, looking at the ground next to the Heart
         cmd(s, "kingdom clan theme stone");
+        // the crest the King picks reaches the client for the party frames, name tags, profile and maps
+        cmd(s, "kingdom clan crest lion");
+        waitFor(s, "the clan's lion crest on the client", () -> {
+            Minecraft mc = Minecraft.getInstance();
+            return Crest.ofClan("Playtesters").equals("lion") && Crest.of(mc.player.getGameProfile().getName()).equals("lion")
+                    && Crest.glyph("lion") != null && mc.getResourceManager().getResource(Crest.texture("lion")).isPresent();
+        }, 100);
         bookTab(s, "build", "kingdom-book-step-keep", new int[] {4});
         // empty bag first: the starter weapons from trying every class fill the hotbar, and the blueprint must land in it
         cmd(s, "clear @s");
@@ -1941,7 +2004,8 @@ public final class PlaytestClient {
         // spine, run off a page or sit under the footer (play test 2026-12-18: "Ui is bad")
         for (String tab : new String[] {"kingdom", "build", "buildings", "treasury"}) bookTab(s, tab, "kingdom-book-" + tab, new int[] {4, 3, 2});
         cmd(s, "kingdom admin raid playtesters");
-        waitFor(s, "the raid to start", () -> chatSince().toLowerCase(Locale.ROOT).contains("raid"), 100);
+        // kingdom raids are called sieges in game now (the admin command keeps the old name)
+        waitFor(s, "the siege to start", () -> chatSince().toLowerCase(Locale.ROOT).contains("siege"), 100);
         // the admin raid keeps the players' warning (120 seconds by default) before the first wave
         waitFor(s, "raiders to arrive", () -> {
             for (Entity e : Minecraft.getInstance().level.entitiesForRendering()) {
@@ -2085,7 +2149,17 @@ public final class PlaytestClient {
         waitFor(s, "back on the mount", () -> Minecraft.getInstance().player.isPassenger(), 60);
         cmd(s, "kingdom mount whistle");
         waitFor(s, "the mount to go home", () -> !Minecraft.getInstance().player.isPassenger(), 60);
-        // default setting: step off and the mount goes home by itself 3 seconds later
+        // default setting: step off and the mount goes home by itself 3 seconds later. First to the main gate road
+        // (open sky, 9 wide): where the glide ends, and even its take-off spot, depend on the town's layout
+        run(s, () -> {
+            int[] sp = pos("spawn");
+            var at = Minecraft.getInstance().player.position();
+            glideEnd = new double[] {at.x, at.y, at.z};
+            KingdomCore.LOGGER.info("{}glide ended at {}, going to the main gate road", PREFIX, at);
+            Minecraft.getInstance().player.connection.sendCommand(
+                    String.format(Locale.ROOT, "tp @s %.1f %d %.1f", sp[0] + 0.5, sp[1], sp[2] + 0.5));
+        });
+        waitTicks(s, 10);
         cmd(s, "kingdom mount stay off");
         waitTicks(s, 5);
         close(s);
@@ -2102,6 +2176,11 @@ public final class PlaytestClient {
             }
             return true;
         }, 140);
+        // back where the glide ended: standing on the main gate puts "You" over the gate's name on the town map,
+        // which the menu's readability check (a later section) rightly calls overlapping text
+        run(s, () -> Minecraft.getInstance().player.connection.sendCommand(
+                String.format(Locale.ROOT, "tp @s %.1f %.1f %.1f", glideEnd[0], glideEnd[1], glideEnd[2])));
+        waitTicks(s, 10);
         waterCrossing(s);
     }
 
@@ -2168,6 +2247,8 @@ public final class PlaytestClient {
                 String.format(Locale.ROOT, "tp @s %.2f %.2f %.2f", waterHome[0], waterHome[1], waterHome[2])));
         waitTicks(s, 20);
     }
+
+    private static double[] glideEnd = {0, 0, 0};
 
     private static void section(List<Step> s, String name) {
         if (s == STEPS && index == 0 && !finished) SECTION_STARTS.add(Map.entry(name, s.size()));

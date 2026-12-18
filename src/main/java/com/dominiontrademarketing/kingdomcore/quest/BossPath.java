@@ -46,6 +46,34 @@ public final class BossPath {
         return null;
     }
 
+    /**
+     * The level a boss is meant for: the level of the gear tier that beating it opens (gear_tiers.json), so "ready"
+     * means the same thing to the boss path, the HUD and the Blacksmith (Naga 10, Lich 15 ... Snow Queen 45). 0 when no
+     * tier names the boss (Act 2 gates: 30 + 2 x tier until their gear exists). A warning, never a lock (person 2026-12-18, fix #10).
+     */
+    public static int readyLevel(String dungeonId) {
+        var ladder = com.dominiontrademarketing.kingdomcore.gear.GearTiers.ladder();
+        for (int t = 1; t <= ladder.top(); t++) {
+            var tier = ladder.tier(t);
+            if (tier != null && tier.boss().equals(dungeonId)) return tier.level();
+        }
+        // Act 2 gates (tier 9+) until their gear tiers exist: Lv 48, 50 ... 60 (endgame Draft doc; same rule as boss power).
+        DungeonDefinition d = Definitions.dungeon(dungeonId);
+        if (d != null && d.tier() > 8) return 30 + 2 * d.tier();
+        return 0;
+    }
+
+    /** The gear tier beating this boss opens, or null. */
+    @Nullable
+    static com.dominiontrademarketing.kingdomcore.rules.GearLadder.Tier gearTier(String dungeonId) {
+        var ladder = com.dominiontrademarketing.kingdomcore.gear.GearTiers.ladder();
+        for (int t = 1; t <= ladder.top(); t++) {
+            var tier = ladder.tier(t);
+            if (tier != null && tier.boss().equals(dungeonId)) return tier;
+        }
+        return null;
+    }
+
     public static void open(ServerPlayer player) {
         KingdomPayloads.send(player, new KingdomPayloads.OpenScreen("bosses", json(player).toString()));
     }
@@ -70,6 +98,8 @@ public final class BossPath {
             b.addProperty("state", state);
             b.addProperty("icon", icon(d));
             b.addProperty("coins", d.coinReward());
+            int ready = readyLevel(d.id());
+            if (ready > 0) b.addProperty("ready", ready);
             DungeonDefinition before = d.requires().isEmpty() ? null : Definitions.dungeon(d.requires());
             if (before != null && !done) b.addProperty("needs", "Beat the " + before.name() + " first");
             b.addProperty("where", where(player, data.gates().get(d.id()), d));
@@ -79,6 +109,7 @@ public final class BossPath {
             if (action != null) b.add("action", action);
             list.add(b);
         }
+        o.addProperty("level", r.level);
         o.add("bosses", list);
         o.addProperty("beaten", beaten);
         if (now != null) o.addProperty("current", now.id());
@@ -103,9 +134,27 @@ public final class BossPath {
         return dist < 60 ? "Right here" : "About " + dist + " blocks " + dir + " of you";
     }
 
+    /** Plain lines of what beating {@code dungeonId} opens up, for the "Unlocked" message on a first clear. */
+    public static List<String> unlockLines(String dungeonId) {
+        List<String> out = new java.util.ArrayList<>();
+        DungeonDefinition d = Definitions.dungeons().get(dungeonId);
+        if (d == null) return out;
+        for (var e : unlocks(d)) out.add(e.getAsString());
+        // also the smaller things (the Bosses tab has no room for them at small screen sizes)
+        for (QuestDefinition q : Definitions.quests().values()) {
+            if (d.id().equals(q.requiresBoss()) && q.rewardCompanion().isEmpty() && q.giver().equals("quest_board"))
+                out.add("New bounty at the Bounty Master: " + q.name().replaceFirst("^[A-Za-z]+: ", ""));
+        }
+        var trip = Definitions.clanNpcs().expedition(d.id());
+        if (trip != null) out.add("Clan Guards can go on the " + trip.name() + " expedition");
+        return out;
+    }
+
     /** What beating this boss opens up: companions, clan kingdom tiers, the next boss. */
     private static JsonArray unlocks(DungeonDefinition d) {
         JsonArray out = new JsonArray();
+        var gear = gearTier(d.id());
+        if (gear != null) out.add("Tier " + gear.tier() + " gear (" + gear.name() + ") at the Blacksmith, from Lv " + gear.level());
         for (QuestDefinition q : Definitions.quests().values()) {
             if (!d.id().equals(q.requiresBoss()) || q.rewardCompanion().isEmpty()) continue;
             var c = Definitions.companions().get(q.rewardCompanion());
@@ -126,6 +175,13 @@ public final class BossPath {
     /** The road to the fight: the story quests leading to it (with progress), then the fight itself. */
     private static JsonArray steps(ServerPlayer player, PlayerRecord r, DungeonDefinition d, String state) {
         JsonArray out = new JsonArray();
+        int ready = readyLevel(d.id());
+        boolean beaten0 = state.equals("beaten");
+        if (ready > 0 && !beaten0) {
+            boolean lvlDone = r.level >= ready;
+            out.add(step(lvlDone ? "Ready: Lv " + ready + " or higher" : "Get to Lv " + ready + " (you're Lv " + r.level + "): bounties, hunting, mining",
+                    lvlDone ? "done" : state.equals("current") ? "now" : "later"));
+        }
         StoryChains.Chain chain = null;
         for (StoryChains.Chain c : StoryChains.chains()) if (c.boss().equals(d.id())) chain = c;
         boolean beaten = state.equals("beaten");

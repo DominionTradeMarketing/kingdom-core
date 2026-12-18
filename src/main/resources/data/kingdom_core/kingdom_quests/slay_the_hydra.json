@@ -1,0 +1,17 @@
+{
+  "name": "Slay the Hydra",
+  "giver": "tavern",
+  "requires_quest": "hydra_stinger_antidote",
+  "description": "You're ready. Follow the arrow to the gate. Three heads, one heart. Hit the heads when they drop to the ground. Fire resistance helps. Bring friends.",
+  "objectives": [
+    {
+      "type": "boss",
+      "target": "hydra",
+      "text": "Defeat the Hydra",
+      "hint": "Follow the arrow to its gate. Bring friends."
+    }
+  ],
+  "rewards": {
+    "coins": 220
+  }
+}

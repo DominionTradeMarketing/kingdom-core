@@ -1,0 +1,19 @@
+{
+  "name": "Bounty: The Bone Song",
+  "giver": "quest_board",
+  "repeatable": true,
+  "cooldown_minutes": 60,
+  "description": "Bone callers raise the dead. Stop their song.",
+  "objectives": [
+    {
+      "type": "kill",
+      "target": "kingdom_core:bone_caller",
+      "count": 3,
+      "text": "Bone callers silenced",
+      "hint": "At night, 1,700+ blocks from town."
+    }
+  ],
+  "rewards": {
+    "coins": 150
+  }
+}

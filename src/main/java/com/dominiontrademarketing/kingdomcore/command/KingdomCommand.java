@@ -194,6 +194,7 @@ public final class KingdomCommand {
                                 .executes(c -> reply(c, p -> Chronicles.complete(p, StringArgumentType.getString(c, "theme"))))))
                 .then(Commands.literal("expedition").then(Commands.argument("boss", StringArgumentType.word()).suggests(DUNGEONS)
                         .executes(c -> reply(c, p -> ClanNpcs.expedition(p, StringArgumentType.getString(c, "boss"))))))
+                .then(Commands.literal("drill").executes(c -> reply(c, ClanNpcs::drill)))
                 .then(Commands.literal("train")
                         .executes(c -> reply(c, p -> { ClanNpcs.openTraining(p); return Component.empty(); }))
                         .then(Commands.argument("companion", StringArgumentType.word()).suggests(COMPANIONS)
@@ -326,6 +327,12 @@ public final class KingdomCommand {
                                     c.getSource().sendSuccess(() -> msg, true);
                                     return 1;
                                 }))))
+                        // Lays the roads, signposts and outskirts places around the placed town again; console too.
+                        .then(Commands.literal("outskirts").executes(c -> {
+                            Component msg = com.dominiontrademarketing.kingdomcore.town.OutskirtsBuilder.rebuild(c.getSource().getServer());
+                            c.getSource().sendSuccess(() -> msg, true);
+                            return 1;
+                        }))
                         // Re-places one part of the placed town (e.g. "market") from the current tiles; console too.
                         .then(Commands.literal("redo").then(Commands.argument("part", StringArgumentType.word())
                                 .suggests((c, b) -> {

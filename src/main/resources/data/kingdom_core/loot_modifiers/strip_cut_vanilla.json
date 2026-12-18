@@ -1,0 +1,6 @@
+{
+  "type": "kingdom_core:strip_tag",
+  "conditions": [],
+  "tag": "kingdom_core:cut_vanilla",
+  "disenchant": true
+}

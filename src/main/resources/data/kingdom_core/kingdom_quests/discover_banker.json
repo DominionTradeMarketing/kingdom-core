@@ -1,0 +1,16 @@
+{
+  "name": "Discover: The Bank",
+  "giver": "banker",
+  "description": "Coins you carry can drop when you die. The Banker keeps them safe and pays a little interest every day.",
+  "objectives": [
+    {
+      "type": "visit",
+      "target": "banker",
+      "text": "Talk to the Banker",
+      "hint": "Follow the arrow to the Banker in town."
+    }
+  ],
+  "rewards": {
+    "coins": 25
+  }
+}

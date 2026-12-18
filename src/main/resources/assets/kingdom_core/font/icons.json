@@ -1,6 +1,22 @@
 {
   "providers": [
     {"type": "bitmap", "file": "kingdom_core:gui/hud/icon_party.png", "ascent": 7, "height": 8, "chars": ["\ue000"]},
-    {"type": "bitmap", "file": "kingdom_core:gui/hud/icon_banner.png", "ascent": 7, "height": 8, "chars": ["\ue001"]}
+    {"type": "bitmap", "file": "kingdom_core:gui/hud/icon_banner.png", "ascent": 7, "height": 8, "chars": ["\ue001"]},
+    {"type": "bitmap", "file": "kingdom_core:gui/kingdom/crest/lion.png", "ascent": 8, "height": 9, "chars": ["\ue010"]},
+    {"type": "bitmap", "file": "kingdom_core:gui/kingdom/crest/wolf.png", "ascent": 8, "height": 9, "chars": ["\ue011"]},
+    {"type": "bitmap", "file": "kingdom_core:gui/kingdom/crest/dragon.png", "ascent": 8, "height": 9, "chars": ["\ue012"]},
+    {"type": "bitmap", "file": "kingdom_core:gui/kingdom/crest/griffin.png", "ascent": 8, "height": 9, "chars": ["\ue013"]},
+    {"type": "bitmap", "file": "kingdom_core:gui/kingdom/crest/eagle.png", "ascent": 8, "height": 9, "chars": ["\ue014"]},
+    {"type": "bitmap", "file": "kingdom_core:gui/kingdom/crest/stag.png", "ascent": 8, "height": 9, "chars": ["\ue015"]},
+    {"type": "bitmap", "file": "kingdom_core:gui/kingdom/crest/bear.png", "ascent": 8, "height": 9, "chars": ["\ue016"]},
+    {"type": "bitmap", "file": "kingdom_core:gui/kingdom/crest/serpent.png", "ascent": 8, "height": 9, "chars": ["\ue017"]},
+    {"type": "bitmap", "file": "kingdom_core:gui/kingdom/crest/raven.png", "ascent": 8, "height": 9, "chars": ["\ue018"]},
+    {"type": "bitmap", "file": "kingdom_core:gui/kingdom/crest/tower.png", "ascent": 8, "height": 9, "chars": ["\ue019"]},
+    {"type": "bitmap", "file": "kingdom_core:gui/kingdom/crest/swords.png", "ascent": 8, "height": 9, "chars": ["\ue01a"]},
+    {"type": "bitmap", "file": "kingdom_core:gui/kingdom/crest/anvil.png", "ascent": 8, "height": 9, "chars": ["\ue01b"]},
+    {"type": "bitmap", "file": "kingdom_core:gui/kingdom/crest/tree.png", "ascent": 8, "height": 9, "chars": ["\ue01c"]},
+    {"type": "bitmap", "file": "kingdom_core:gui/kingdom/crest/sun.png", "ascent": 8, "height": 9, "chars": ["\ue01d"]},
+    {"type": "bitmap", "file": "kingdom_core:gui/kingdom/crest/moon.png", "ascent": 8, "height": 9, "chars": ["\ue01e"]},
+    {"type": "bitmap", "file": "kingdom_core:gui/kingdom/crest/skull.png", "ascent": 8, "height": 9, "chars": ["\ue01f"]}
   ]
 }

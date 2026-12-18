@@ -58,6 +58,9 @@ class LevelSettingsTest {
         // pace targets (Draft): level 10 is an evening, level 50 a long goal
         assertTrue(s.total(10) < 4000, "level 10 needs " + s.total(10));
         assertTrue(s.total(50) > 50000, "level 50 needs " + s.total(50));
+        // ~25 hours to the Snow Queen at Lv 45 (person 2026-12-18): about 2.5x the old 10-hour curve
+        assertTrue(s.total(45) > 120000 && s.total(45) < 150000, "level 45 needs " + s.total(45));
+        assertTrue(s.need(11) > s.need(10) + s.xpStep(), "late levels climb faster");
     }
 
     @Test

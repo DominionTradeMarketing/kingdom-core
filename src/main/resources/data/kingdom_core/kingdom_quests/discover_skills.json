@@ -1,0 +1,16 @@
+{
+  "name": "Discover: New Skills",
+  "giver": "class_master",
+  "description": "Skills make you much stronger. The Class Master sells new ones and upgrades the ones you have.",
+  "objectives": [
+    {
+      "type": "visit",
+      "target": "class_master",
+      "text": "Talk to the Class Master",
+      "hint": "Follow the arrow to the Class Master in town."
+    }
+  ],
+  "rewards": {
+    "coins": 25
+  }
+}

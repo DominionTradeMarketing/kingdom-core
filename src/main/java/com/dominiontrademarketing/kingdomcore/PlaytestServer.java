@@ -61,6 +61,11 @@ public final class PlaytestServer {
         } catch (Exception ignored) {
             // written again when ready
         }
+        if (KingdomData.get(server).townOrigin() != null) {
+            // CI's saved test world: the town and gates are already built, so it's ready as soon as the gates check out
+            KingdomCore.LOGGER.info("{}saved world: the town is already built", PREFIX);
+            return;
+        }
         int[] spot = landNear(server.overworld(), server.overworld().getSharedSpawnPos(), 0);
         KingdomCore.LOGGER.info("{}placing the town at {} {}", PREFIX, spot[0], spot[1]);
         var msg = TownBuilder.startAt(server.createCommandSourceStack(), spot[0], spot[1]);

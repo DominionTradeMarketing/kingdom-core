@@ -71,6 +71,8 @@ public final class StoryChains {
             while (q != null && !q.repeatable() && !ids.contains(q.id())) {
                 ids.add(q.id());
                 q = q.requiresQuest().isEmpty() ? null : quests.get(q.requiresQuest());
+                // the boss quest before belongs to the chain before (Lich story starts after "Slay the Naga")
+                if (q != null && endsInBoss(q)) break;
             }
             Collections.reverse(ids);
             DungeonDefinition dungeon = Definitions.dungeon(boss);
@@ -82,6 +84,13 @@ public final class StoryChains {
             return d != null ? d.tier() : 99;
         }).thenComparing(Chain::boss));
         return List.copyOf(out);
+    }
+
+    static boolean endsInBoss(QuestDefinition q) {
+        for (QuestDefinition.Objective o : q.objectives()) {
+            if (o.type() == QuestDefinition.ObjectiveType.BOSS) return true;
+        }
+        return false;
     }
 
     @Nullable
@@ -121,8 +130,14 @@ public final class StoryChains {
     @Nullable
     public static QuestDefinition after(String questId) {
         Place p = place(questId);
-        if (p == null || p.part() >= p.chain().parts()) return null;
-        return Definitions.quests().get(p.chain().quests().get(p.part()));
+        if (p == null) return null;
+        if (p.part() < p.chain().parts()) return Definitions.quests().get(p.chain().quests().get(p.part()));
+        // the last part (the boss): the next boss's story starts right after it
+        for (Chain c : chains()) {
+            QuestDefinition first = Definitions.quests().get(c.quests().get(0));
+            if (first != null && questId.equals(first.requiresQuest())) return first;
+        }
+        return null;
     }
 
     /**
@@ -157,6 +172,8 @@ public final class StoryChains {
                 if (next == null || r.activeQuests.containsKey(next.id())) continue;
                 int i = c.quests().indexOf(next.id());
                 if (i > 0) continueStory(player, c.quests().get(i - 1));
+                else if (!next.requiresQuest().isEmpty() && r.completedQuests.contains(next.requiresQuest()))
+                    continueStory(player, next.requiresQuest());
             }
             QuestManager.autoComplete(player);
         }

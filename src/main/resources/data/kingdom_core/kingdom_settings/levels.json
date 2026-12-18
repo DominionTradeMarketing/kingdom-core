@@ -1,5 +1,5 @@
 {
-  "_comment": "Player levels (Draft, person 2026-12-17: levels yes, skill points no). XP comes from kills, bosses, quests, contracts, events and finding new places; nothing to spend. Each level: +damage_per_level damage, +speed_per_level walking speed (a share of base speed; about +35% at level 60) and a heart every heart_every levels (up to cap_level). Milestones hand out coins, a rolled weapon (weapon = lowest rarity) and powers automatically. Pace target: about level 10 the first evening, 30 in a week of play, 50 by the Snow Queen, 60 as the Act 2 goal (cap raised from 50, person 2026-12-18). XP to go from level L to L+1 = min(max, base + step*(L-1)). No hard cap: past cap_level, stats stop growing and every past_cap.every levels pays past_cap.coins.",
+  "_comment": "Player levels (Draft, person 2026-12-17: levels yes, skill points no). XP comes from kills, bosses, quests, contracts, events, finding new places and mining ores (xp.ore each, twice for rich ore); nothing to spend. Each level: +damage_per_level damage, +speed_per_level walking speed (a share of base speed; about +35% at level 60) and a heart every heart_every levels (up to cap_level). Milestones hand out coins, a rolled weapon (weapon = lowest rarity) and powers automatically. Pace target: about level 10 the first evening, 30 in a week of play, 45-50 by the Snow Queen, 60 as the Act 2 goal (cap raised from 50, person 2026-12-18). XP to go from level L to L+1 = min(max, base + step*(L-1) + late_step*max(0, L-late_from)); late levels climb faster so Lv 45 (Snow Queen) is about 25 hours (person 2026-12-18), and max flattens the curve from about Lv 42 so Lv 45 to 60 (Act 2) is about 10-12 hours. No hard cap: past cap_level, stats stop growing and every past_cap.every levels pays past_cap.coins.",
   "_ranks": "Level ranks in front of names in the tab list, chat and name tags: 'Lv 12 [Adventurer] Name' (a worn title takes the rank's place). Picked by the person 2026-12-18. A rank lasts from its level until the next one.",
   "ranks": [
     {"from": 1, "name": "Wanderer", "color": "#AAAAAA"},
@@ -10,7 +10,7 @@
     {"from": 50, "name": "Legend", "color": "#FFD84A"},
     {"from": 60, "name": "Mythic", "color": "#FF6E6E"}
   ],
-  "xp_curve": {"base": 150, "step": 50, "max": 2600},
+  "xp_curve": {"base": 150, "step": 50, "max": 6500, "late_from": 10, "late_step": 136},
   "stats": {"cap_level": 60, "damage_per_level": 0.02, "heart_every": 5, "speed_per_level": 0.006},
   "xp": {
     "kill_per_health": 0.5,
@@ -31,7 +31,8 @@
     "biome_found": 40,
     "collection_tier": 60,
     "starter_step": 60,
-    "mining_rank": 150
+    "mining_rank": 150,
+    "ore": 4
   },
   "ring_levels": [1, 10, 20, 30, 40],
   "past_cap": {"every": 5, "coins": 250},

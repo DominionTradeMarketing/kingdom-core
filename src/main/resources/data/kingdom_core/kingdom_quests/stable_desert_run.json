@@ -1,5 +1,6 @@
 {
   "name": "Stable: Desert Run",
+  "requires_boss": "hydra",
   "giver": "quest_board",
   "description": "Clear the scorpions from the strider trail.",
   "objectives": [

@@ -18,7 +18,7 @@ import com.google.gson.JsonObject;
  * Plain Java so it can be unit tested.
  */
 public record LevelSettings(
-        int xpBase, int xpStep, int xpMax,
+        int xpBase, int xpStep, int xpMax, int lateFrom, int lateStep,
         int statCap, double damagePerLevel, int heartsEvery, double speedPerLevel,
         Map<String, Double> xp,
         int[] ringLevels,
@@ -44,7 +44,7 @@ public record LevelSettings(
             new Rank(1, "Wanderer", 0xAAAAAA), new Rank(10, "Adventurer", 0x55FF55), new Rank(20, "Veteran", 0x55FFFF),
             new Rank(30, "Champion", 0xD27CFF), new Rank(40, "Hero", 0xFFA030), new Rank(50, "Legend", 0xFFD84A));
 
-    public static final LevelSettings DEFAULTS = new LevelSettings(150, 50, 2600, 50, 0.02, 5, 0.006, Map.of(),
+    public static final LevelSettings DEFAULTS = new LevelSettings(150, 50, 2600, 0, 0, 50, 0.02, 5, 0.006, Map.of(),
             new int[] {1, 10, 20, 30, 40}, 5, 250, List.of(), Map.of(), DEFAULT_RANKS);
 
     /** The rank for a level: the highest one whose {@code from} it has reached (the first rank below that). */
@@ -54,9 +54,14 @@ public record LevelSettings(
         return best;
     }
 
-    /** XP needed to go from {@code level} to the next. */
+    /**
+     * XP needed to go from {@code level} to the next. Past {@code lateFrom} each level adds {@code lateStep} more on
+     * top of the normal step, so the early game stays quick and the late game stretches out (person 2026-12-18:
+     * about 25 hours from Lv 1 to the Snow Queen). A {@code lateStep} of 0 turns the late curve off.
+     */
     public long need(int level) {
         long n = (long) xpBase + (long) xpStep * Math.max(0, level - 1);
+        if (lateStep > 0 && lateFrom > 0) n += (long) lateStep * Math.max(0, level - lateFrom);
         return Math.max(1, Math.min(xpMax, n));
     }
 
@@ -170,6 +175,8 @@ public record LevelSettings(
                 curve.has("base") ? curve.get("base").getAsInt() : DEFAULTS.xpBase,
                 curve.has("step") ? curve.get("step").getAsInt() : DEFAULTS.xpStep,
                 curve.has("max") ? curve.get("max").getAsInt() : DEFAULTS.xpMax,
+                curve.has("late_from") ? curve.get("late_from").getAsInt() : DEFAULTS.lateFrom,
+                curve.has("late_step") ? curve.get("late_step").getAsInt() : DEFAULTS.lateStep,
                 stats.has("cap_level") ? stats.get("cap_level").getAsInt() : DEFAULTS.statCap,
                 stats.has("damage_per_level") ? stats.get("damage_per_level").getAsDouble() : DEFAULTS.damagePerLevel,
                 stats.has("heart_every") ? stats.get("heart_every").getAsInt() : DEFAULTS.heartsEvery,
