@@ -191,8 +191,13 @@ public class BountyBoardScreen extends Screen implements LayoutCheck {
         return textTop() + textHeight(c) + FOOTER;
     }
 
-    private static String rewardText(JsonObject c) {
-        return ClientState.integer(c, "coins") + " coins" + (c.has("companion") ? " + " + ClientState.str(c, "companion") : "");
+    private String rewardText(JsonObject c) {
+        String base = ClientState.integer(c, "coins") + " coins" + (c.has("companion") ? " + " + ClientState.str(c, "companion") : "");
+        int level = ClientState.integer(c, "level");
+        if (level <= 1) return base;
+        // the level it's meant for, when it fits beside the reward
+        String withLevel = base + " \u00b7 Lv " + level + "+";
+        return font.width(withLevel) <= textWidth() - 12 ? withLevel : base;
     }
 
     private String actionLabel(JsonObject c) {
@@ -202,8 +207,17 @@ public class BountyBoardScreen extends Screen implements LayoutCheck {
             case "active" -> "In progress · press J";
             case "full" -> "Bounty limit reached (" + data.get("max").getAsInt() + ")";
             case "resting" -> "Back in " + ClientState.integer(c, "minutes") + " min";
-            default -> "Locked: " + ClientState.str(c, "locked");
+            default -> lockedLabel(ClientState.str(c, "locked"));
         };
+    }
+
+    /** "Locked: beat the Naga first" doesn't fit a card button: "After the Naga", or just "Locked" if even that's too wide. */
+    private String lockedLabel(String reason) {
+        String label = "Locked: " + reason;
+        if (reason.startsWith("beat the ") && reason.endsWith(" first")) {
+            label = "After the " + reason.substring("beat the ".length(), reason.length() - " first".length());
+        }
+        return font.width(label) > textWidth() - 6 ? "Locked" : label;
     }
 
     /**

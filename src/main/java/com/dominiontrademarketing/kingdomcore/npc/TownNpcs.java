@@ -217,7 +217,8 @@ public final class TownNpcs {
             int have = GearPath.owned(player, set);
             d.info(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(GearPath.item(set, 2)).toString(),
                     "Tier " + set.tier() + " · " + set.name() + "  " + have + "/" + GearPath.PIECES.length,
-                    GearPath.howTo(set) + " · full set: " + set.bonus().text());
+                    // where each part comes from is on the next-piece rows below; here it would wrap past 3 lines
+                    GearPath.howTo(set).replaceAll(" \\([^)]*\\)", "") + " · full set: " + set.bonus().text());
             d.tag(GearPath.tag(player, set, goal));
         }
         List<GearPath.Step> next = GearPath.next(player, cls);
@@ -235,10 +236,39 @@ public final class TownNpcs {
             } else if (s.lock() != null) {
                 d.locked(id, s.name(), "Tier " + s.set().tier() + " " + s.lock());
             } else if (s.ready()) {
-                d.action(id, "Forge " + s.name(), "Uses " + GearPath.strip(GearPath.needText(s.needs())), "kingdom town gear forge " + id);
+                d.action(id, "Upgrade to " + s.name(), "Uses " + GearPath.strip(GearPath.needText(s.needs())), "kingdom town gear forge " + id);
                 d.tag("Ready");
             } else {
                 d.info(id, s.name(), "Need: " + GearPath.needText(s.needs()));
+            }
+        }
+        alloyRows(player, next, d);
+    }
+
+    /**
+     * Alloys the next pieces still need, as rows: the Blacksmith smelts them from the same parts as a clan Forge, for
+     * a fee, so players without a kingdom (or without a Forge yet) are never stuck on the gear ladder.
+     */
+    private static void alloyRows(ServerPlayer player, List<GearPath.Step> next, ClientSync.Dialog d) {
+        java.util.Set<net.minecraft.world.item.Item> shown = new java.util.HashSet<>();
+        for (GearPath.Step s : next) {
+            if (s.lock() != null) continue;
+            for (GearPath.Need n : s.needs()) {
+                if (n.met() || GearPath.alloyFee(n.item()) < 0 || !shown.add(n.item())) continue;
+                if (shown.size() == 1) d.section("Alloys · the Blacksmith smelts them for a fee");
+                String id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(n.item()).toString();
+                String name = GearPath.name(n.item());
+                int fee = GearPath.alloyFee(n.item());
+                String lock = GearPath.alloyLock(player, n.item());
+                List<GearPath.Need> parts = GearPath.alloyNeeds(player, n.item());
+                if (lock != null) {
+                    d.locked(id, name, "Unlocks with the gear tier that uses it");
+                } else if (parts.stream().allMatch(GearPath.Need::met)) {
+                    d.action(id, "Make " + name, fee + " coins · uses " + GearPath.strip(GearPath.needText(parts)), "kingdom town gear alloy " + id);
+                    d.tag("Ready");
+                } else {
+                    d.info(id, name, fee + " coins · need: " + GearPath.needText(parts) + " · free at a clan Forge");
+                }
             }
         }
     }

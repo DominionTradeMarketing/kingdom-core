@@ -508,9 +508,13 @@ public class KingdomScreen extends Screen implements LayoutCheck {
                     () -> run("kingdom clan bank deposit " + amount, true));
             b.active = coins >= amount;
         }
-        button("Deposit my materials", lx, y + 44, lw,
-                "Moves every boss material and item that kingdom stations craft with from your inventory into the clan stock. "
-                        + "Station crafting takes from the stock first. Building never needs materials, only coins.", () -> run("kingdom clan stock deposit", true));
+        button("Open clan storage", lx, y + 44, lw,
+                "Put materials in or take them out, from anywhere: your inventory and pouch on one screen, and a log of who "
+                        + "took what. Station crafting takes from the storage first. A bigger Storehouse holds more.", () -> {
+                    Nav.leaving(this);
+                    Minecraft mc = Minecraft.getInstance();
+                    if (mc.player != null) mc.player.connection.sendCommand("kingdom clan storage");
+                });
         boolean unpaid = ClientState.bool(data, "unpaid");
         button((unpaid ? "§c" : "") + "NPCs " + ClientState.integer(data, "npcUsed") + "/" + ClientState.integer(data, "npcSlots")
                         + " · wages " + ClientState.integer(data, "wages") + "/wk", lx, y + 64, lw,
@@ -524,7 +528,7 @@ public class KingdomScreen extends Screen implements LayoutCheck {
                     "When the bank is short, whoever builds pays the rest from their own coins.", lw);
         }
         // right page: the clan stock
-        text(rx, y + 2, "Clan stock", 0xFFFFD84A, "Production fills the stock up to " + ClientState.integer(data, "stockCap")
+        text(rx, y + 2, "Clan storage", 0xFFFFD84A, "Production and members fill the storage up to " + ClientState.integer(data, "stockCap")
                 + " of each item. A bigger Storehouse holds more.", rw);
         List<JsonObject> stock = new ArrayList<>();
         for (JsonElement e : data.getAsJsonArray("stock")) stock.add(e.getAsJsonObject());
