@@ -344,6 +344,11 @@ public final class RavineFill {
 
     /** Main thread: fills the planned holes (checking again for players and their blocks), marks the chunk done. */
     static int apply(ServerLevel level, Plan plan, Zones zones, boolean ignorePlayers) {
+        return apply(level, plan, zones, ignorePlayers, true);
+    }
+
+    /** {@code entrances}: also roll for a marked cave entrance in the chunk (off for the self test's fake ravine). */
+    static int apply(ServerLevel level, Plan plan, Zones zones, boolean ignorePlayers, boolean entrances) {
         LevelChunk chunk = level.getChunkSource().getChunkNow(plan.pos().x, plan.pos().z);
         if (chunk == null || chunk.getData(WorldGen.RAVINE_PASS.get()) >= VERSION) return 0; // checked when it loads again
         CHECKED.incrementAndGet();
@@ -377,7 +382,7 @@ public final class RavineFill {
         // old land gets the same marked cave entrances as new land
         long seed = level.getSeed() ^ (plan.pos().toLong() * 0x9E3779B97F4A7C15L);
         RandomSource rnd = RandomSource.create(seed);
-        if (rnd.nextInt(CaveEntrances.CHANCE) == 0) {
+        if (entrances && rnd.nextInt(CaveEntrances.CHANCE) == 0) {
             var e = placeEntrance(level, plan.pos(), rnd, zones);
             if (e != null) ENTRANCES.incrementAndGet();
         }
@@ -555,7 +560,8 @@ public final class RavineFill {
     public static int checkNow(ServerLevel level, LevelChunk chunk) {
         chunk.setData(WorldGen.RAVINE_PASS.get(), 0);
         Plan p = plan(level, snapshot(chunk));
-        return apply(level, p, new Zones(level.getServer()), true);
+        // no cave entrance here: one built over the fake ravine would read as ground filled too high
+        return apply(level, p, new Zones(level.getServer()), true, false);
     }
 
     /** Self test: carves a fake ravine into finished ground, checks it is filled back; with a torch in it, it isn't. */
