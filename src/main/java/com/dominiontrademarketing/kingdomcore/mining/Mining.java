@@ -40,6 +40,7 @@ public final class Mining {
         bus.addListener(Mining::onStopped);
         // part 3: gem sockets
         Sockets.register(bus);
+        Gemforged.registerEvents(bus);
     }
 
     private static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {

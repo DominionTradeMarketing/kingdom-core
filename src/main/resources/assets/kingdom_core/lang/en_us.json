@@ -315,5 +315,10 @@
   "item.kingdom_core.silver_ingot": "Silver Ingot",
   "item.kingdom_core.raw_deepsteel": "Raw Deepsteel",
   "item.kingdom_core.deepsteel_ingot": "Deepsteel Ingot",
-  "item.kingdom_core.geode": "Geode"
+  "item.kingdom_core.geode": "Geode",
+  "item.kingdom_core.gemforged_helmet": "Gemforged Helmet",
+  "item.kingdom_core.gemforged_chestplate": "Gemforged Chestplate",
+  "item.kingdom_core.gemforged_leggings": "Gemforged Leggings",
+  "item.kingdom_core.gemforged_boots": "Gemforged Boots",
+  "item.kingdom_core.gemforged_pickaxe": "Gemforged Pickaxe"
 }
