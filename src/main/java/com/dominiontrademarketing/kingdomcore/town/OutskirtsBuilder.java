@@ -278,12 +278,14 @@ public final class OutskirtsBuilder {
                 h[i] = Math.max(Math.round(sum / (float) c), level.getSeaLevel() - 1);
                 if (wet[i]) h[i] = natural[i];
             }
-            // both ends sit on the land as it is: the gate's apron at one, open country at the other. Play test
-            // 2026-12-18: the averaged height left the far end of the south road in a pit with a wall across it.
-            h[0] = natural[0];
-            for (int i = 1; i < n; i++) h[i] = Math.max(h[i - 1] - 1, Math.min(h[i - 1] + 1, h[i]));
+            // both ends sit on the land as it is: the gate's apron at one, open country at the other (play test
+            // 2026-12-18: the averaged height left the far end of the south road in a pit with a wall across it).
+            // The gate wins where a mountain leaves no room for both: the road then ends in a cut that the slopes
+            // below open up, rather than starting on a bank above the town.
             h[n - 1] = natural[n - 1];
             for (int i = n - 2; i >= 0; i--) h[i] = Math.max(h[i + 1] - 1, Math.min(h[i + 1] + 1, h[i]));
+            h[0] = natural[0];
+            for (int i = 1; i < n; i++) h[i] = Math.max(h[i - 1] - 1, Math.min(h[i - 1] + 1, h[i]));
             int half = plan.roadWidth() / 2;
             List<int[]> lampsHere = new ArrayList<>();
             java.util.Map<Long, Integer> roadH = new java.util.HashMap<>();   // this road's dry core columns -> height
