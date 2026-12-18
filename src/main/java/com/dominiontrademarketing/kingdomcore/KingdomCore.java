@@ -201,11 +201,13 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.town.TownMobs.tick(event.getServer());
         ModuleBuilder.tick(event.getServer());
         Blueprints.tick(event.getServer());
+        KingdomEvents.tick(event.getServer());
         Production.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.kingdom.ClanNpcs.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.kingdom.Raids.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.kingdom.HeartCrystals.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.kingdom.WarCamps.tick(event.getServer());
+        com.dominiontrademarketing.kingdomcore.kingdom.KingdomGuide.tick(event.getServer());
         Land.tick(event.getServer());
         ClientSync.tick(event.getServer());
         EnemySpawns.tick(event.getServer());

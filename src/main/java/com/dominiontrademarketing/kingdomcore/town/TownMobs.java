@@ -153,7 +153,7 @@ public final class TownMobs {
         return removed;
     }
 
-    static boolean wildMonster(Mob m) {
+    public static boolean wildMonster(Mob m) {
         return m.isAlive() && m instanceof Enemy && !m.isPersistenceRequired() && !m.hasCustomName()
                 && !m.getTags().contains(TAG) && !NpcManager.isNpc(m)
                 && m.getType().getCategory() == net.minecraft.world.entity.MobCategory.MONSTER;

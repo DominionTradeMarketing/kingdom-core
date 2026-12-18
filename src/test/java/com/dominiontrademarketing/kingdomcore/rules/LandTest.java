@@ -12,22 +12,22 @@ class LandTest {
     private static final String OW = Area.OVERWORLD;
 
     @Test
-    void campIsThreeByThreeChunksAroundTheHeart() {
+    void campIsFiveByFiveChunksAroundTheHeart() {
         Area a = KingdomTiers.territory(OW, 5, 5, 0);
-        assertEquals(new Area(OW, -16, -16, 31, 31), a);
-        assertEquals(48, a.width());
+        assertEquals(new Area(OW, -32, -32, 47, 47), a);
+        assertEquals(80, a.width());
     }
 
     @Test
     void negativeCoordinatesLineUpWithChunks() {
         // x -1 is in chunk -1 (blocks -16..-1)
         Area a = KingdomTiers.territory(OW, -1, -17, 0);
-        assertEquals(new Area(OW, -32, -48, 15, -1), a);
+        assertEquals(new Area(OW, -48, -64, 31, 15), a);
     }
 
     @Test
-    void crownIsThirteenCells() {
-        assertEquals(13 * 16, KingdomTiers.territory(OW, 0, 0, KingdomTiers.MAX_TIER).width());
+    void crownIsFifteenCells() {
+        assertEquals(15 * 16, KingdomTiers.territory(OW, 0, 0, KingdomTiers.MAX_TIER).width());
         assertEquals("Crown", KingdomTiers.name(99));
     }
 

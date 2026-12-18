@@ -1340,7 +1340,7 @@ public final class PlaytestClient {
         cmd(s, "kingdom admin grantclear naga");
         cmd(s, "kingdom clan create Playtesters");
         cmd(s, "kingdom admin clan bank playtesters 500000");
-        cmd(s, "kingdom admin clan settier playtesters 2");
+        // a new kingdom is a Camp: build its first Keep (level I) the way players do, then grow for the Steward and raid
         tp(s, w[0] + 0.5, w[1], w[2] + 0.5, w[0], w[1], w[2] - 10);
         cmd(s, "kingdom clan heart");
         waitFor(s, "the Heart to be planted", () -> chatSince().contains("is planted"), 100);
@@ -1406,14 +1406,52 @@ public final class PlaytestClient {
         });
         waitFor(s, "the Keep to start building", () -> chatSince().contains("Building the Keep"), 100);
         waitTicks(s, 400);
-        // the player stood inside the Keep's footprint while it went up: they must not end up walled in
-        check(s, () -> Minecraft.getInstance().player.isInWall() ? "the Keep walled the player in" : null);
+        // the player stood inside the Keep's footprint while it went up: the builders send them out of the front gate,
+        // never into a wall, an attic or the watchtower (play test 2026-12-18)
+        check(s, () -> {
+            var p = Minecraft.getInstance().player;
+            if (p.isInWall()) return "the Keep walled the player in";
+            if (Math.floorDiv(p.getBlockX(), 16) == Math.floorDiv(w[0], 16) && Math.floorDiv(p.getBlockZ(), 16) == Math.floorDiv(w[2], 16))
+                return "the player was left inside the Keep while it was built (at " + p.blockPosition().toShortString() + ")";
+            return null;
+        });
+        shot(s, "keep-builders-moved-you");
         later(s, x -> {
             Minecraft mc = Minecraft.getInstance();
             int gy = mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, w[0], w[2] + 30);
             tp(x, w[0] + 0.5, gy + 8, w[2] + 30.5, w[0] + 0.5, w[1] + 4, w[2] + 0.5);
         });
         shot(s, "keep-built");
+        // inside the hall: room to walk round the Heart, standing up
+        later(s, x -> {
+            Minecraft mc = Minecraft.getInstance();
+            net.minecraft.core.BlockPos heart = null;
+            var at = new net.minecraft.core.BlockPos(w[0], w[1], w[2]);
+            for (var p : net.minecraft.core.BlockPos.betweenClosed(at.offset(-16, -12, -16), at.offset(16, 12, 16))) {
+                if (com.dominiontrademarketing.kingdomcore.kingdom.HeartPedestal.isHeart(mc.level.getBlockState(p))) {
+                    heart = p.immutable();
+                    break;
+                }
+            }
+            if (heart == null) {
+                problem("no Kingdom Heart in the Keep");
+                return;
+            }
+            net.minecraft.core.BlockPos h = heart;
+            tp(x, h.getX() + 2.5, h.getY(), h.getZ() + 2.5, h.getX() + 0.5, h.getY() + 0.5, h.getZ() + 0.5);
+            check(x, () -> {
+                var lvl = Minecraft.getInstance().level;
+                var feet = Minecraft.getInstance().player.blockPosition();
+                if (Minecraft.getInstance().player.isInWall()) return "inside the Keep's hall: standing in a wall at " + feet.toShortString();
+                for (int up = 0; up < 3; up++) {
+                    if (!lvl.getBlockState(feet.above(up)).getCollisionShape(lvl, feet.above(up)).isEmpty())
+                        return "the Keep's hall is cramped: no headroom " + up + " above " + feet.toShortString();
+                }
+                return null;
+            });
+        });
+        shot(s, "keep-inside");
+        cmd(s, "kingdom admin clan settier playtesters 2");
         check(s, () -> chatSince().isEmpty() ? null : (chatSince().toLowerCase(Locale.ROOT).contains("can't") ? "Keep: " + chatSince() : null));
         cmd(s, "kingdom clan npc hire steward");
         waitTicks(s, 100);

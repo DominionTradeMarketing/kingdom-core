@@ -16,6 +16,7 @@ import com.dominiontrademarketing.kingdomcore.data.Clan;
 import com.dominiontrademarketing.kingdomcore.data.Definitions;
 import com.dominiontrademarketing.kingdomcore.data.KingdomData;
 import com.dominiontrademarketing.kingdomcore.economy.Coins;
+import com.dominiontrademarketing.kingdomcore.rules.Area;
 import com.dominiontrademarketing.kingdomcore.rules.KingdomCosts;
 import com.dominiontrademarketing.kingdomcore.rules.KingdomSettings;
 import com.dominiontrademarketing.kingdomcore.rules.KingdomTiers;
@@ -300,8 +301,85 @@ public final class Kingdoms {
         keep.level = want;
         Map<BlockPos, BlockState> after = ModuleBlocks.blocks(keep);
         int[] kept = {0};
-        ModuleBuilder.queue(level, ModuleBuilder.changeOps(level, before, after, kept), () -> afterBuild(server, clan, keep));
+        List<ModuleBuilder.Op> ops = ModuleBuilder.changeOps(level, before, after, kept);
+        ModuleDefinition def = Definitions.modules().get("keep");
+        BlockPos exit = def == null ? null : clearOut(level, keep, def);
+        ModuleBuilder.queue(level, ops, () -> afterBuild(server, clan, keep), exit);
         KingdomData.get(server).setDirty();
+    }
+
+    /** Moves everyone inside a building's box out of its front door before the builders start. Returns that spot. */
+    static BlockPos clearOut(ServerLevel level, Clan.PlacedModule m, ModuleDefinition def) {
+        BlockPos exit = ModuleBuilder.exitSpot(level, def, m.level, m.origin, m.rot);
+        Area box = Planner.footprint(m, def, level.dimension().location().toString());
+        ModuleBuilder.evacuate(level, box.minX(), box.minZ(), box.maxX(), box.maxZ(), m.origin.getY() - 2,
+                m.origin.getY() + Planner.height(def, m.level) + 6, exit);
+        return exit;
+    }
+
+    /**
+     * Puts a building back the way its blueprint has it: missing or broken walls, floors and roofs come back, terrain or
+     * plants that grew or fell into it are cleared and the foundation is filled. Free. Furniture and chests players
+     * added in its open spaces stay, and chests with items in them are never touched.
+     */
+    public static Component repair(ServerPlayer player, int uid) {
+        Clan clan = clanOf(player);
+        if (clan == null) return Chat.error("You're not in a clan.");
+        Clan.PlacedModule m = clan.module(uid);
+        if (m == null) return Chat.error("That building isn't in your kingdom.");
+        ModuleDefinition def = Definitions.modules().get(m.module);
+        ThemeDefinition theme = Definitions.themes().get(m.theme);
+        if (def == null || theme == null) return Chat.error("That building's files are missing.");
+        if (ModuleBuilder.busy()) return Chat.error("Builders are busy. Try again in a few seconds.");
+        ServerLevel level = player.server.overworld();
+        List<ModuleBuilder.Op> ops = repairOps(level, m, def, theme);
+        String name = def.nameIn(m.theme);
+        if (ops.isEmpty()) {
+            afterBuild(player.server, clan, m);
+            return Chat.info("The " + name + " is already in perfect shape.");
+        }
+        BlockPos exit = clearOut(level, m, def);
+        ModuleBuilder.queue(level, ops, () -> afterBuild(player.server, clan, m), exit);
+        KingdomCore.LOGGER.info("Clan {} repaired {} ({} blocks)", clan.name, m.module, ops.size());
+        return Component.literal("Repairing the " + name + ": " + ops.size() + " blocks to fix. Your chests and furniture stay.")
+                .withStyle(ChatFormatting.GREEN);
+    }
+
+    /** The block changes that bring a building back to its blueprint (see {@link #repair}). */
+    static List<ModuleBuilder.Op> repairOps(ServerLevel level, Clan.PlacedModule m, ModuleDefinition def, ThemeDefinition theme) {
+        Map<BlockPos, BlockState> blocks = ModuleBlocks.blocks(m);
+        Area box = Planner.footprint(m, def, level.dimension().location().toString());
+        int width = box.maxX() - box.minX() + 1;
+        int depth = box.maxZ() - box.minZ() + 1;
+        boolean pad = def.snap() != ModuleDefinition.Snap.FREE;
+        List<ModuleBuilder.Op> all = ModuleBuilder.placeOps(level, blocks, m.origin, width, depth, Planner.height(def, m.level), pad,
+                ModuleBlocks.state(theme, "FOUNDATION", 0), Definitions.kingdom().maxFoundation());
+        // blocks this building uses at any level: left over from an older version of its blueprint, they may be cleared
+        Set<net.minecraft.world.level.block.Block> own = new java.util.HashSet<>();
+        for (int lv = 1; lv <= def.maxLevel(); lv++) {
+            for (BlockState b : ModuleBlocks.blocks(def, theme, lv, m.origin, m.rot).values()) {
+                if (!b.isAir() && !b.hasBlockEntity()) own.add(b.getBlock());
+            }
+        }
+        List<ModuleBuilder.Op> ops = new ArrayList<>();
+        List<ModuleBuilder.Op> clears = new ArrayList<>();
+        for (ModuleBuilder.Op op : all) {
+            BlockState world = level.getBlockState(op.pos());
+            if (ModuleBuilder.same(world, op.state())) continue;
+            if (ModuleBuilder.hasFilledContainer(level, op.pos())) continue;
+            if (op.state().isAir()) {
+                // the blueprint's open spaces: clear what nature put there and the building's own old blocks,
+                // never what players placed (torches, beds, chests, their own decorations)
+                if (world.isAir() || !(ModuleBuilder.natural(world) || own.contains(world.getBlock()))) continue;
+                clears.add(op);
+                continue;
+            }
+            ops.add(op);
+        }
+        // top down, so nothing is left floating, then the blueprint's blocks bottom up
+        clears.sort((a, b) -> Integer.compare(b.pos().getY(), a.pos().getY()));
+        clears.addAll(ops);
+        return clears;
     }
 
     // ------------------------------------------------------------ placing
@@ -367,7 +445,8 @@ public final class Kingdoms {
         boolean pad = def.snap() != ModuleDefinition.Snap.FREE;
         List<ModuleBuilder.Op> ops = ModuleBuilder.placeOps(level, blocks, plan.origin(), plan.width(), plan.depth(), plan.height(), pad,
                 foundation, Definitions.kingdom().maxFoundation());
-        ModuleBuilder.queue(level, ops, () -> afterBuild(player.server, clan, placed));
+        BlockPos exit = clearOut(level, placed, def);
+        ModuleBuilder.queue(level, ops, () -> afterBuild(player.server, clan, placed), exit);
         KingdomCore.LOGGER.info("Clan {} {} {} ({}) at {}", clan.name, moving != null ? "moved" : "placed", def.id(), themeId, plan.origin());
         String verb = moving != null ? "Moving" : "Building";
         return Component.literal(verb + " the " + def.nameIn(themeId) + "...").withStyle(ChatFormatting.GREEN);
@@ -418,7 +497,7 @@ public final class Kingdoms {
         List<ModuleBuilder.Op> ops = ModuleBuilder.changeOps(level, before, after, kept);
         // new top floors may rise over trees: clear natural blocks in the way
         KingdomData.get(player.server).setDirty();
-        ModuleBuilder.queue(level, ops, () -> afterBuild(player.server, clan, m));
+        ModuleBuilder.queue(level, ops, () -> afterBuild(player.server, clan, m), clearOut(level, m, def));
         return Component.literal("Upgrading the " + def.nameIn(m.theme) + " to level " + roman(next) + "."
                 + (kept[0] > 0 ? " " + kept[0] + " of your own blocks are kept." : "")).withStyle(ChatFormatting.GREEN);
     }
@@ -444,7 +523,8 @@ public final class Kingdoms {
         m.theme = themeId;
         Map<BlockPos, BlockState> after = ModuleBlocks.blocks(m);
         int[] kept = {0};
-        ModuleBuilder.queue(level, ModuleBuilder.changeOps(level, before, after, kept), () -> afterBuild(player.server, clan, m));
+        List<ModuleBuilder.Op> ops = ModuleBuilder.changeOps(level, before, after, kept);
+        ModuleBuilder.queue(level, ops, () -> afterBuild(player.server, clan, m), clearOut(level, m, def));
         KingdomData.get(player.server).setDirty();
         return Component.literal("Turning the " + def.name() + " into a " + def.nameIn(themeId) + " for " + coins + " coins.").withStyle(ChatFormatting.GREEN);
     }

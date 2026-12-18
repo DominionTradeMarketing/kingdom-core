@@ -68,6 +68,11 @@ public class KingdomScreen extends Screen implements LayoutCheck {
     }
 
     private final List<Card> cards = new ArrayList<>();
+    /** The buttons the kingdom's next first step needs (a tab, Choose, the Keep's Blueprint): drawn with a pulsing gold frame. */
+    private final List<net.minecraft.client.gui.components.AbstractWidget> glow = new ArrayList<>();
+    /** The next first step's id (heart, theme, keep, steward), or "" once the kingdom is started. */
+    private String nextStep = "";
+    private int stripY = -1;
 
     private static ResourceLocation moduleIcon(String module) {
         ResourceLocation tex = ResourceLocation.fromNamespaceAndPath(com.dominiontrademarketing.kingdomcore.KingdomCore.MODID,
@@ -100,6 +105,16 @@ public class KingdomScreen extends Screen implements LayoutCheck {
         lines.clear();
         pics.clear();
         cards.clear();
+        glow.clear();
+        JsonObject next = data.has("guide") ? data.getAsJsonObject("guide") : null;
+        nextStep = next == null ? "" : ClientState.str(next, "step");
+        stripY = -1;
+        // the tab the next step happens in glows until the player opens it
+        String stepTab = switch (nextStep) {
+            case "theme" -> "kingdom";
+            case "keep" -> "build";
+            default -> "";
+        };
         panelW = Math.min(420, width - 20);
         int inset = KingdomMenu.inset(this);
         panelH = Math.min(270, height - inset - 16);
@@ -116,12 +131,38 @@ public class KingdomScreen extends Screen implements LayoutCheck {
                 rebuildWidgets();
             }).bounds(tx, top + 30, 70, 16).build();
             addRenderableWidget(b);
+            if (id.equals(stepTab) && !id.equals(tab)) glow.add(b);
             tx += 74;
         }
         listTop = top + 52;
         addRenderableWidget(Button.builder(Component.literal("Close"), b -> onClose())
                 .bounds(left + panelW - 60, top + panelH - 22, 52, 16).build());
-        if (!ClientState.bool(data, "heart")) {
+        if (next != null) {
+            // "Next step 3/6": what to do now and the button that does it, above every tab, until the kingdom is started
+            stripY = listTop;
+            String detail = ClientState.str(next, "detail");
+            lines.add(new Line(left + 12, listTop + 4, "Next step " + ClientState.integer(next, "number") + "/" + ClientState.integer(next, "of") + ": "
+                    + ClientState.str(next, "text"), 0xFFFFD84A, detail, ItemStack.EMPTY));
+            lines.add(new Line(left + 12, listTop + 15, detail, 0xFFB0B0B0, detail, ItemStack.EMPTY));
+            String label = ClientState.str(next, "button");
+            String command = ClientState.str(next, "command");
+            boolean here = command.startsWith("kingdom clan book ") && command.substring("kingdom clan book ".length()).equals(tab);
+            if (!label.isEmpty() && !command.isEmpty() && !command.endsWith(" ") && !here) {
+                int bw = font.width(label) + 12;
+                Button b = Button.builder(Component.literal(label), btn -> {
+                    if (command.startsWith("kingdom clan book ")) {
+                        tab = command.substring("kingdom clan book ".length());
+                        scroll = 0;
+                        rebuildWidgets();
+                    } else {
+                        run(command, nextStep.equals("heart"));
+                    }
+                }).bounds(left + panelW - 12 - bw, listTop + 4, bw, 16).tooltip(Tooltip.create(Component.literal(detail))).build();
+                addRenderableWidget(b);
+                glow.add(b);
+            }
+            listTop += 30;
+        } else if (!ClientState.bool(data, "heart")) {
             lines.add(new Line(left + 10, listTop + 4, "Plant your Kingdom Heart first: /kingdom clan heart", 0xFFFF7070, "", ItemStack.EMPTY));
             lines.add(new Line(left + 10, listTop + 16, "(a clan member must have beaten the Naga).", 0xFFB0B0B0, "", ItemStack.EMPTY));
         }
@@ -141,7 +182,7 @@ public class KingdomScreen extends Screen implements LayoutCheck {
 
     private void initBuild() {
         int y = listTop;
-        if (!ClientState.bool(data, "heart")) y += 28;
+        if (!ClientState.bool(data, "heart") && nextStep.isEmpty()) y += 28;
         int tx = left + 10;
         boolean any = false;
         for (JsonElement e : data.getAsJsonArray("themes")) {
@@ -182,10 +223,11 @@ public class KingdomScreen extends Screen implements LayoutCheck {
             lines.add(new Line(left + 32, ry + 3, name + (built > 0 ? " §7x" + built : ""), why.isEmpty() ? 0xFFFFFFFF : 0xFF808080, tip, ItemStack.EMPTY));
             lines.add(new Line(left + 32, ry + 12, why.isEmpty() ? cost : why, why.isEmpty() ? 0xFFFFD84A : 0xFFFF7070, tip, ItemStack.EMPTY));
             if (why.isEmpty()) {
-                addRenderableWidget(Button.builder(Component.literal("Blueprint"), b -> run("kingdom clan blueprint " + id + " " + theme, false))
+                Button bp = addRenderableWidget(Button.builder(Component.literal("Blueprint"), b -> run("kingdom clan blueprint " + id + " " + theme, false))
                         .bounds(left + panelW - 80, ry + 2, 70, 16)
                         .tooltip(Tooltip.create(Component.literal("Get a blueprint. Hold it, look where it goes, R turns it, right-click builds.")))
                         .build());
+                if (id.equals("keep") && nextStep.equals("keep")) glow.add(bp);
             }
         }
     }
@@ -227,6 +269,12 @@ public class KingdomScreen extends Screen implements LayoutCheck {
                                 + "You can also right-click its anvil, brewing stand or enchanting table."))).build());
             }
             boolean core = ClientState.bool(m, "core");
+            if (core) {
+                bx -= 50;
+                addRenderableWidget(Button.builder(Component.literal("Repair"), b -> run("kingdom clan module " + uid + " repair", true))
+                        .bounds(bx, ry + 2, 48, 16).tooltip(Tooltip.create(Component.literal("Free. Puts back missing or broken walls, floors "
+                                + "and roofs and clears dirt or plants in the way. Your chests and furniture stay."))).build());
+            }
             if (!core && king) {
                 bx -= 56;
                 boolean confirming = confirmDemolish == uid;
@@ -389,6 +437,7 @@ public class KingdomScreen extends Screen implements LayoutCheck {
                         .build();
                 b.active = king && locked.isEmpty();
                 addRenderableWidget(b);
+                if (nextStep.equals("theme") && b.active) glow.add(b);
             }
             ty += 20;
         }
@@ -432,6 +481,7 @@ public class KingdomScreen extends Screen implements LayoutCheck {
                         .build();
                 b.active = king && locked.isEmpty();
                 addRenderableWidget(b);
+                if (nextStep.equals("theme") && b.active) glow.add(b);
             }
             x += cardW + gap;
         }
@@ -449,6 +499,18 @@ public class KingdomScreen extends Screen implements LayoutCheck {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
+        if (stripY >= 0) {
+            // the next-step strip: a soft gold box behind its two lines
+            g.renderOutline(left + 8, stripY, panelW - 16, 26, 0xFFC9A04A);
+        }
+        // the buttons the next step needs pulse with a gold frame (like a tutorial highlight)
+        float pulse = 0.5f + 0.5f * (float) Math.sin(System.currentTimeMillis() / 220.0);
+        int glowColor = ((int) (90 + 165 * pulse) << 24) | 0xFFD84A;
+        for (var w : glow) {
+            if (!w.visible) continue;
+            g.renderOutline(w.getX() - 2, w.getY() - 2, w.getWidth() + 4, w.getHeight() + 4, glowColor);
+            g.renderOutline(w.getX() - 1, w.getY() - 1, w.getWidth() + 2, w.getHeight() + 2, glowColor);
+        }
         for (int i = 0; i < TABS.length; i++) {
             if (tabAt[i] == null) continue;
             ResourceLocation icon = ResourceLocation.fromNamespaceAndPath(com.dominiontrademarketing.kingdomcore.KingdomCore.MODID,
