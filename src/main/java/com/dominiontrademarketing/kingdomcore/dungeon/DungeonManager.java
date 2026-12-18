@@ -763,7 +763,7 @@ public final class DungeonManager {
             ActiveRun ar = runByToken(dead);
             if (ar != null && ar.run.phase() == DungeonRun.Phase.FIGHT && ar.bossIds.remove(dead.getUUID())) {
                 if (ar.bossIds.isEmpty()) {
-                    BossLoot.give(server, ar.run.fought(), dead, event.getSource());
+                    BossLoot.give(server, ar.run.fought(), dead, event.getSource(), ar.def.bossCount());
                     onBossKilled(server, ar);
                 } else {
                     tellMembers(server, ar, Component.literal(ar.bossIds.size() + " left!").withStyle(ChatFormatting.GOLD));
@@ -1016,10 +1016,9 @@ public final class DungeonManager {
         // Every fighter rolls their own loot: two rolls for two players must both give something.
         int[] loot = new int[2];
         if (bosses.get(0) instanceof LivingEntity boss) {
-            var table = server.reloadableRegistries().getLootTable(boss.getLootTable());
             var fake = net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(level);
             for (int i = 0; i < 2; i++) {
-                for (ItemStack stack : BossLoot.roll(level, table, boss, level.damageSources().playerAttack(fake), fake)) loot[i] += stack.getCount();
+                for (ItemStack stack : BossLoot.roll(level, boss, level.damageSources().playerAttack(fake), fake, def.bossCount())) loot[i] += stack.getCount();
             }
         }
         String result = "boss=" + EntityType.getKey(bosses.get(0).getType()) + " x" + bosses.size() + " homePos=" + allHome + " scaled=" + scaled

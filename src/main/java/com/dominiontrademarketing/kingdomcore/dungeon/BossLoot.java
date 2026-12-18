@@ -36,19 +36,21 @@ import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 public final class BossLoot {
     private BossLoot() {}
 
-    /** Rolls the boss's loot table once for each fighter still in the dungeon and gives it to them. */
-    static void give(MinecraftServer server, Collection<UUID> fighters, LivingEntity boss, DamageSource source) {
+    /**
+     * Rolls the boss's loot for each fighter still in the dungeon and gives it to them. A boss that comes as a group
+     * (the six Knight Phantoms) rolls its table once per boss, like Twilight Forest does, plus its "_defeated" table.
+     */
+    static void give(MinecraftServer server, Collection<UUID> fighters, LivingEntity boss, DamageSource source, int bosses) {
         if (!(boss.level() instanceof ServerLevel level)) return;
         ResourceKey<LootTable> key = boss.getLootTable();
-        LootTable table = server.reloadableRegistries().getLootTable(key);
-        if (table == LootTable.EMPTY) {
+        if (server.reloadableRegistries().getLootTable(key) == LootTable.EMPTY) {
             KingdomCore.LOGGER.warn("Boss {} has no loot table {}", boss.getType(), key.location());
             return;
         }
         for (UUID id : fighters) {
             ServerPlayer p = server.getPlayerList().getPlayer(id);
             if (p == null || p.level() != level) continue;
-            List<ItemStack> items = roll(level, table, boss, source, p);
+            List<ItemStack> items = roll(level, boss, source, p, bosses);
             int count = 0;
             for (ItemStack stack : items) {
                 if (stack.isEmpty()) continue;
@@ -60,6 +62,19 @@ public final class BossLoot {
                     .withStyle(ChatFormatting.GOLD));
             p.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.8f, 1.4f);
         }
+    }
+
+    /** One fighter's loot: the boss table once per boss, plus the boss's "_defeated" table if it has one. */
+    static List<ItemStack> roll(ServerLevel level, LivingEntity boss, DamageSource source, ServerPlayer player, int bosses) {
+        ResourceKey<LootTable> key = boss.getLootTable();
+        var tables = level.getServer().reloadableRegistries();
+        List<ItemStack> out = new java.util.ArrayList<>();
+        LootTable table = tables.getLootTable(key);
+        for (int i = 0; i < Math.max(1, bosses); i++) out.addAll(roll(level, table, boss, source, player));
+        ResourceKey<LootTable> defeated = ResourceKey.create(key.registryKey(), key.location().withSuffix("_defeated"));
+        LootTable extra = tables.getLootTable(defeated);
+        if (extra != LootTable.EMPTY) out.addAll(roll(level, extra, boss, source, player));
+        return out;
     }
 
     static List<ItemStack> roll(ServerLevel level, LootTable table, LivingEntity boss, DamageSource source, ServerPlayer player) {
