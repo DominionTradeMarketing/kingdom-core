@@ -494,6 +494,31 @@ public final class ClanNpcs {
                 + (level + 1 == t.empoweredLevel() ? ", with its stronger ability." : ".")).withStyle(ChatFormatting.GREEN);
     }
 
+    /**
+     * The daily drill at the Barracks (fix #15: the kingdom helps your own level). Once a day, a share of the XP the
+     * player needs for their next level: 10% at the Barracks, 15% with Training Grounds, +5% with a Trainer. Draft.
+     */
+    public static long drillXp(int level, boolean grounds, boolean trainer) {
+        long need = Definitions.levels().need(level);
+        double share = (grounds ? 0.15 : 0.10) + (trainer ? 0.05 : 0);
+        return Math.max(20, Math.round(need * share));
+    }
+
+    public static Component drill(ServerPlayer player) {
+        Clan clan = Kingdoms.clanOf(player);
+        if (clan == null) return Chat.error("You're not in a clan.");
+        if (trainingYard(player, clan) == null) return Chat.error("Go to your kingdom's Barracks or Training Grounds to drill.");
+        PlayerRecord r = KingdomData.get(player.server).player(player.getUUID());
+        long day = Definitions.contracts().day(System.currentTimeMillis());
+        if (r.drillDay == day) return Chat.error("You already drilled today. The troops drill again tomorrow.");
+        long xp = drillXp(r.level, clan.has("training_grounds"), hasWorking(clan, "trainer"));
+        r.drillDay = day;
+        KingdomData.get(player.server).setDirty();
+        com.dominiontrademarketing.kingdomcore.level.Levels.addXp(player, xp, "Barracks drill");
+        openTraining(player);
+        return Component.empty();
+    }
+
     /** Finishes a player's companion training once its time is up. */
     public static void finishTraining(ServerPlayer player, long now) {
         PlayerRecord r = KingdomData.get(player.server).player(player.getUUID());
@@ -521,13 +546,18 @@ public final class ClanNpcs {
         ClanNpcSettings.Training t = settings().training();
         boolean grounds = clan.has("training_grounds");
         boolean trainer = hasWorking(clan, "trainer");
-        ClientSync.Dialog d = new ClientSync.Dialog("Companion Training", "minecraft:iron_sword");
-        d.subtitle("More health and a stronger ability. Level " + t.empoweredLevel() + " empowers it");
+        ClientSync.Dialog d = new ClientSync.Dialog("Barracks", "minecraft:iron_sword");
+        d.subtitle("Daily drill for XP. Training: level " + t.empoweredLevel() + " empowers a companion");
         d.chip(grounds ? "Grounds: " + (int) t.groundsSpeed() + "x faster" : "No Training Grounds", grounds ? "good" : "warn");
         if (trainer) d.chip("Trainer: 2x faster", "good");
         if (!r.training.isEmpty()) {
             d.chip("Training " + companionName(r.training) + ": " + Math.max(1, (r.trainingDoneAt - System.currentTimeMillis()) / 60_000) + " min", "info");
         }
+        d.section("Drill");
+        long drillDay = Definitions.contracts().day(System.currentTimeMillis());
+        long xp = drillXp(r.level, grounds, trainer);
+        if (r.drillDay == drillDay) d.locked("minecraft:target", "Daily drill", "Done today. Back tomorrow for more XP");
+        else d.action("minecraft:target", "Daily drill: +" + xp + " XP", "Once a day. Training Grounds and a Trainer add more", "kingdom clan drill");
         if (r.companions.isEmpty()) d.line("No companions yet. The Tavern Keeper's quests unlock them.");
         else d.section("Companions");
         for (String id : r.companions) {
@@ -600,10 +630,13 @@ public final class ClanNpcs {
                             : "Beat the " + Kingdoms.bossName(e.boss()) + " to open this expedition."), open);
                 }
                 d.section("Expeditions");
-                int buttons = 0;
+                d.line("Loot goes to the clan stock: what the Forge needs for that boss's gear alloy.");
+                // every open trip, then only the next locked one (8 bosses would crowd the dialog)
+                boolean shownLocked = false;
                 for (ClanNpcSettings.Expedition e : settings().expeditions()) {
-                    if (buttons++ >= 6) break;
                     if (!Kingdoms.bossBeaten(player.server, clan, e.boss())) {
+                        if (shownLocked) continue;
+                        shownLocked = true;
                         d.locked("minecraft:map", e.name(), "Beat the " + Kingdoms.bossName(e.boss()) + " first");
                         continue;
                     }

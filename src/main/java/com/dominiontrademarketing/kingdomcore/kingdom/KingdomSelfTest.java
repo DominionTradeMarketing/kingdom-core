@@ -513,6 +513,8 @@ public final class KingdomSelfTest {
             if (Definitions.dungeon(e.boss()) == null) bad.add("expedition boss " + e.boss());
             for (String item : e.loot().keySet()) if (ModuleBlocks.itemOf(item) == null) bad.add("expedition loot " + item);
         }
+        // fix #15: every boss gate has an expedition that brings its alloy's boss parts home
+        for (String boss : Definitions.dungeons().keySet()) if (s.expedition(boss) == null) bad.add("no expedition for " + boss);
         var keep = Definitions.modules().get("keep");
         if (keep == null || keep.level(1).npcs().get("steward") == null) bad.add("keep has no steward mark");
         boolean ok = bad.isEmpty() && s.roles().size() >= 10 && !s.expeditions().isEmpty();
@@ -615,6 +617,13 @@ public final class KingdomSelfTest {
             if (rec.training.isEmpty()) bad.add("training didn't start: " + msg.getString());
             ClanNpcs.finishTraining(king, now + 24 * 3_600_000L);
             if (rec.companionLevel(companion) != 2) bad.add("training level=" + rec.companionLevel(companion));
+            // the daily drill gives XP once a day (fix #15)
+            rec.drillDay = -1;
+            ClanNpcs.drill(king);
+            if (rec.drillDay < 0) bad.add("drill didn't count");
+            var again = ClanNpcs.drill(king);
+            if (!again.getString().contains("already")) bad.add("second drill the same day: " + again.getString());
+            if (ClanNpcs.drillXp(10, true, true) <= ClanNpcs.drillXp(10, false, false)) bad.add("Training Grounds/Trainer don't add drill XP");
             rec.companions.remove(companion);
             rec.companionLevels.clear();
             rec.coins = 0;
