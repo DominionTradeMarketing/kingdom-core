@@ -133,6 +133,26 @@ public final class LeanLoot {
         if (chicken.eggTime < 100) chicken.eggTime = NO_EGG;
     }
 
+    private static final List<String> GEMS = List.of("ruby", "sapphire", "topaz", "jade", "onyx", "moonstone");
+
+    /**
+     * The Daily Chest's loot with every {@link #CUT} item turned into 1-2 rough gems. Done in code, not in the loot table,
+     * because the vanilla-cuts PR rewrites the same file.
+     */
+    public static List<ItemStack> swap(List<ItemStack> loot, net.minecraft.util.RandomSource random) {
+        List<ItemStack> out = new ArrayList<>();
+        for (ItemStack s : loot) {
+            if (s.isEmpty()) continue;
+            if (!CUT.contains(BuiltInRegistries.ITEM.getKey(s.getItem()).toString())) {
+                out.add(s);
+                continue;
+            }
+            var gem = BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "rough_" + GEMS.get(random.nextInt(GEMS.size()))));
+            out.add(new ItemStack(gem, 1 + random.nextInt(2)));
+        }
+        return out;
+    }
+
     /** Boot check: no orbs, no eggs, and no kingdom_core loot table rolls a cut item. */
     public static String selfTest(ServerLevel level, ServerPlayer hero) {
         List<String> bad = new ArrayList<>();
@@ -168,6 +188,7 @@ public final class LeanLoot {
                 List<ItemStack> got;
                 try {
                     got = table.getRandomItems(params(level, hero, entity));
+                    if (path.equals("gameplay/daily_chest")) got = swap(got, hero.getRandom());
                 } catch (RuntimeException e) {
                     bad.add(path + " can't roll: " + e.getMessage());
                     break;

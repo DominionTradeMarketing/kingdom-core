@@ -26,7 +26,7 @@ collections they still belong to.
 
 ## Where it lives
 
-- Loot tables: `data/kingdom_core/loot_table/{entities,wild,gameplay}` (hand edited).
+- Loot tables: `data/kingdom_core/loot_table/{entities,wild,gameplay}` (hand edited). The Daily Chest table is left alone (the vanilla-cuts PR 163 rewrites it); `LeanLoot.swap` turns any cut item it rolls into rough gems when the chest is opened.
 - `qol/LeanLoot.java`: no XP orbs (EntityJoinLevelEvent), no chicken eggs (eggTime held), `CUT` list, boot check that
   rolls every kingdom_core enemy/cache/chest table 40 times and fails on any cut item.
 - `economy.json` `kill_coin_bonus`, read by `LeanLoot.killBonus` (own reload listener), used by `Coins.killReward` (party share too).
