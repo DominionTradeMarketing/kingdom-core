@@ -63,7 +63,9 @@ public final class NpcManager {
         STABLEMASTER("Stablemaster", "Mounts, coats and care",
                 "kingdom_core:textures/entity/npc/stablemaster.png", 0x5A3A22, Items.SADDLE, Items.LEATHER_BOOTS),
         JEWELER("Jeweler", "Buys ores and gems, cuts gems",
-                "kingdom_core:textures/entity/npc/jeweler.png", 0x2A3A6A, Items.AMETHYST_SHARD, Items.LEATHER_BOOTS);
+                "kingdom_core:textures/entity/npc/jeweler.png", 0x2A3A6A, Items.AMETHYST_SHARD, Items.LEATHER_BOOTS),
+        BANKER("Banker", "Keeps your coins safe, pays interest",
+                "kingdom_core:textures/entity/npc/banker.png", 0x1E3A2A, Items.GOLD_INGOT, Items.LEATHER_BOOTS);
 
         private final String title;
         private final String job;

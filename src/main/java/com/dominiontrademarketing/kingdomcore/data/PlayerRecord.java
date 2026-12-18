@@ -16,6 +16,10 @@ import net.minecraft.nbt.Tag;
 public final class PlayerRecord {
     public String classId = "";
     public long coins = 0;
+    /** Coins in the town bank: safe on death, earn interest. */
+    public long bank = 0;
+    /** Last day (contracts day number) bank interest was paid for; -1 before the first bank visit. */
+    public long bankDay = -1;
     /** Skills bought, per class id. Kept when switching class. */
     public final Map<String, Set<String>> skills = new LinkedHashMap<>();
     /** Active skill in each key slot (Z, X, C, V), per class id. Empty string = nothing. */
@@ -134,6 +138,8 @@ public final class PlayerRecord {
         CompoundTag t = new CompoundTag();
         t.putString("class", classId);
         t.putLong("coins", coins);
+        t.putLong("bank", bank);
+        t.putLong("bankDay", bankDay);
         CompoundTag sk = new CompoundTag();
         skills.forEach((cls, set) -> sk.put(cls, strings(set)));
         t.put("skills", sk);
@@ -205,6 +211,8 @@ public final class PlayerRecord {
         PlayerRecord r = new PlayerRecord();
         r.classId = t.getString("class");
         r.coins = t.getLong("coins");
+        r.bank = Math.max(0, t.getLong("bank"));
+        r.bankDay = t.contains("bankDay") ? t.getLong("bankDay") : -1;
         CompoundTag sk = t.getCompound("skills");
         for (String cls : sk.getAllKeys()) readStrings(sk.getList(cls, Tag.TAG_STRING), r.skillsFor(cls));
         CompoundTag sl = t.getCompound("slots");
