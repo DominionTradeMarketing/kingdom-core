@@ -1,0 +1,19 @@
+{
+  "name": "The Fairy in the Lantern",
+  "giver": "tavern",
+  "requires_boss": "lich",
+  "description": "Marsh wisps have trapped a fairy in a ring of cold light. Snuff the wisps out and she'll be so grateful she won't leave your shoulder.",
+  "objectives": [
+    {
+      "type": "kill",
+      "target": "kingdom_core:marsh_wisp",
+      "count": 6,
+      "text": "Marsh wisps snuffed out",
+      "hint": "At night, past the safe ring (300+ blocks from town)."
+    }
+  ],
+  "rewards": {
+    "companion": "fairy",
+    "coins": 60
+  }
+}

@@ -227,6 +227,11 @@ public final class Levels {
         addXp(p, Math.round(settings().xp("gate_found", 75)), name + " found");
     }
 
+    /** First survey from a watchtower (wild/Watchtowers): a bit more than finding a boss gate, less than a world event. */
+    public static void onTowerSurveyed(ServerPlayer p, String name) {
+        addXp(p, Math.round(settings().xp("tower_survey", 120)), name + " surveyed");
+    }
+
     public static void onCollectionTier(ServerPlayer p, String name) {
         addXp(p, Math.round(settings().xp("collection_tier", 60)), name + " collection");
     }

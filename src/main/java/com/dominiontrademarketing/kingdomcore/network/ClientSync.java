@@ -138,7 +138,7 @@ public final class ClientSync {
         d.after("");
         d.after("Go to someone: /quest /bounty /classmaster /blacksmith /market /alchemist /king /registrar /scout /stable");
         d.after("");
-        d.after("Home: /hub /home");
+        d.after("Home: /sethome saves a spot, /home takes you back, /hub goes to town");
         if (onPath) {
             d.after("");
             d.after("§8Played before? /kingdom starter skip hides the steps.");
@@ -396,8 +396,16 @@ public final class ClientSync {
             c.addProperty("switchCost", def.id().equals(r.classId) ? 0 : eco.classCost(r.classId, def.id()));
             Set<String> owned = r.skillsFor(def.id());
             JsonArray tiers = new JsonArray();
-            for (int t = 1; t <= ClassDefinition.MAX_TIER; t++) tiers.add(SkillTree.tierOpen(def, owned, t, eco.skillsPerTier()));
+            JsonArray tierWhy = new JsonArray();
+            for (int t = 1; t <= ClassDefinition.MAX_TIER; t++) {
+                boolean bySkills = SkillTree.tierOpen(def, owned, t, eco.skillsPerTier());
+                boolean byLevel = r.level >= eco.tierLevel(t);
+                tiers.add(bySkills && byLevel);
+                tierWhy.add(!byLevel ? "Opens at Lv " + eco.tierLevel(t) + " (you're Lv " + r.level + ")."
+                        : !bySkills ? "Learn " + eco.skillsPerTier() + " skills from each tier below first." : "");
+            }
             c.add("tierOpen", tiers);
+            c.add("tierWhy", tierWhy);
             JsonArray skills = new JsonArray();
             for (ClassDefinition.Skill s : def.skills()) {
                 JsonObject k = new JsonObject();
@@ -450,6 +458,9 @@ public final class ClientSync {
         for (QuestDefinition q : Definitions.quests().values()) if (!ordered.contains(q)) ordered.add(q);
         for (QuestDefinition quest : ordered) {
             QuestDefinition.Status status = QuestManager.status(player, r, quest);
+            // Discover quests show only once a tip started them
+            if (com.dominiontrademarketing.kingdomcore.quest.QuestGuide.discover(quest)
+                    && (status == QuestDefinition.Status.AVAILABLE || status == QuestDefinition.Status.LOCKED)) continue;
             int[] counts = r.activeQuests.get(quest.id());
             JsonObject q = new JsonObject();
             q.addProperty("id", quest.id());
@@ -515,6 +526,10 @@ public final class ClientSync {
         // In a raid the tracker line follows the run: the rooms, the boss by name, the win, a fall.
         String raidGoal = DungeonManager.goalFor(player.getUUID());
         if (raidGoal != null && o.get("goal") instanceof JsonObject raidLine) raidLine.addProperty("text", raidGoal);
+        // a second, quieter pointer into the wild: the nearest tower to survey or marked site to visit (wild/Watchtowers)
+        JsonObject explore = DungeonManager.isInRun(player.getUUID()) ? null
+                : com.dominiontrademarketing.kingdomcore.wild.Watchtowers.explorePointer(player, r);
+        if (explore != null) o.add("explore", explore);
         JsonArray prey = new JsonArray();
         for (int id : com.dominiontrademarketing.kingdomcore.quest.QuestHunt.marked(player)) prey.add(id);
         o.add("prey", prey);
@@ -530,8 +545,21 @@ public final class ClientSync {
             c.addProperty("tier", com.dominiontrademarketing.kingdomcore.rules.KingdomTiers.name(clan.tier));
             c.addProperty("members", clan.members.size());
             c.addProperty("king", player.getUUID().equals(clan.king));
+            c.addProperty("crest", clan.crest);
             o.add("clan", c);
         }
+        // who flies which crest, so it shows on party frames, name tags, profiles and the maps (client/Crest)
+        JsonObject crests = new JsonObject();
+        JsonObject clanCrests = new JsonObject();
+        for (ServerPlayer other : player.server.getPlayerList().getPlayers()) {
+            com.dominiontrademarketing.kingdomcore.data.Clan theirs = data.clanOf(other.getUUID());
+            if (theirs == null || theirs.crest.isEmpty()) continue;
+            crests.addProperty(other.getGameProfile().getName(), theirs.crest);
+            clanCrests.addProperty(theirs.name, theirs.crest);
+        }
+        if (clan != null && !clan.crest.isEmpty()) clanCrests.addProperty(clan.name, clan.crest);
+        o.add("crests", crests);
+        o.add("clanCrests", clanCrests);
         return o;
     }
 
@@ -540,17 +568,34 @@ public final class ClientSync {
         return role != null ? role.title() : "quest giver";
     }
 
-    /** The one thing the player should do next, and where, for the HUD. */
+    /**
+     * The one thing the player should do next, and where, for the HUD. While the story (or any quest or boss goal)
+     * holds the HUD after the Naga, the next kingdom step rides along as the grey second line, so the kingdom guide
+     * is never hidden (fix #8). Fights, graves, events and the Getting started path keep the HUD to themselves.
+     */
     private static JsonObject goal(ServerPlayer player, PlayerRecord r, KingdomData data) {
-        if (DungeonManager.isInRun(player.getUUID())) return goalJson("Defeat the boss!", null, player);
+        JsonObject g = mainGoal(player, r, data);
+        if (g == null || g.has("path") || g.has("also") || g.has("quiet")) return g;
+        String also = com.dominiontrademarketing.kingdomcore.kingdom.KingdomGuide.alsoLine(player);
+        if (also != null) g.addProperty("also", also);
+        return g;
+    }
+
+    private static JsonObject quiet(JsonObject g) {
+        g.addProperty("quiet", true);
+        return g;
+    }
+
+    private static JsonObject mainGoal(ServerPlayer player, PlayerRecord r, KingdomData data) {
+        if (DungeonManager.isInRun(player.getUUID())) return quiet(goalJson("Defeat the boss!", null, player));
         // Just died: point the way back to the grave for a while (the Grave Compass keeps pointing after that).
         var grave = com.dominiontrademarketing.kingdomcore.qol.Graves.nearest(player);
         if (grave != null && System.currentTimeMillis() - grave.createdAt < 30 * 60_000L) {
-            return goalJson("Get your things back from your grave", grave.pos, player);
+            return quiet(goalJson("Get your things back from your grave", grave.pos, player));
         }
         // A world event nearby, for players who turned them on
         var event = com.dominiontrademarketing.kingdomcore.qol.WorldEvents.goal(player);
-        if (event != null) return goalJson(event.text(), event.pos(), player);
+        if (event != null) return quiet(goalJson(event.text(), event.pos(), player));
         Waypoints.Waypoint waypoint = Waypoints.get(player);
         if (waypoint != null) return goalJson(waypoint.label(), waypoint.pos(), player);
         // New players: the "Getting started" path, one step at a time with a reward each (quest/StarterPath).
@@ -604,6 +649,7 @@ public final class ClientSync {
         if (kingdom != null) return kingdom;
         for (QuestDefinition quest : Definitions.quests().values()) {
             if (quest.repeatable() || QuestManager.status(player, r, quest) != QuestDefinition.Status.AVAILABLE) continue;
+            if (com.dominiontrademarketing.kingdomcore.quest.QuestGuide.discover(quest)) continue;
             // The Tavern Keeper is the main quest giver; the Bounty Master's jobs are optional farming (person 2026-12-18).
             if (quest.giver().equals(NpcManager.Role.QUEST_BOARD.id())) continue;
             NpcManager.Role role = NpcManager.Role.byId(quest.giver());
@@ -617,6 +663,14 @@ public final class ClientSync {
             if (storyLeadsTo(r, dungeon.id())) continue;
             GlobalPos gate = data.gates().get(dungeon.id());
             if (gate == null) continue;
+            // Under the boss's ready level: level up first (bounties), with the boss as the second line (fix #10)
+            int ready = com.dominiontrademarketing.kingdomcore.quest.BossPath.readyLevel(dungeon.id());
+            GlobalPos board = npc(data, NpcManager.Role.QUEST_BOARD);
+            if (ready > r.level && board != null) {
+                JsonObject g = goalJson("Get to Lv " + ready + " for the " + dungeon.name() + " (you're Lv " + r.level + "): take bounties", board, player);
+                g.addProperty("also", "Then: the " + dungeon.name() + " at its gate");
+                return g;
+            }
             return goalJson("Defeat the " + dungeon.name() + " at its gate", gate, player);
         }
         if (r.activeQuests.isEmpty() && npc(data, NpcManager.Role.QUEST_BOARD) != null) {
@@ -659,6 +713,13 @@ public final class ClientSync {
                         hint = "Hunt: " + type.map(t -> t.getDescription().getString()).orElse(ob.text());
                     }
                     return huntStep(player, ob, hint);
+                }
+                case VISIT -> {
+                    NpcManager.Role role = NpcManager.Role.byId(ob.target());
+                    String who = role != null ? role.title() : ob.target();
+                    JsonObject g = goalJson(hint.isEmpty() ? "Talk to the " + who : hint, role != null ? npc(data, role) : null, player);
+                    g.addProperty("where", "In town: the " + who);
+                    return g;
                 }
                 case DELIVER -> {
                     if (hint.isEmpty()) {

@@ -1,0 +1,42 @@
+{
+  "_comment": "Animal (magic), flies at your shoulder. Sparkle bolts; every interval mends whoever near is hurt worst by amount % (only under heal_below, 50%) and lifts the monster it fights into the air for lift_seconds (not bosses). Draft numbers.",
+  "name": "Fairy",
+  "role": "Trickster",
+  "kind": "animal",
+  "model": "companion_fairy",
+  "scale": 1.0,
+  "flies": true,
+  "icon": "minecraft:glow_berries",
+  "summary": "A tiny glowing fairy that rides on your shoulder. Zaps monsters with sparkles, tosses the one you fight into the air for a moment, and mends you a little when you're low.",
+  "ability": "fairy",
+  "amount": 8,
+  "interval_seconds": 9,
+  "radius": 12,
+  "recall_seconds": 45,
+  "max_health": 18,
+  "attack": "ranged",
+  "attack_damage": 2,
+  "attack_seconds": 1.4,
+  "tuning": {
+    "heal_below": 0.5,
+    "lift_seconds": 1.5
+  },
+  "barks": {
+    "call": [
+      "Adventure time! Let's go!",
+      "*giggles and lands on your shoulder*"
+    ],
+    "fight": [
+      "Ooh, a big one!",
+      "Sparkle time!"
+    ],
+    "dust": [
+      "Up you go!",
+      "Fairy dust!",
+      "Hold still, I'll fix that!"
+    ],
+    "down": [
+      "Eep! I'll be back!"
+    ]
+  }
+}

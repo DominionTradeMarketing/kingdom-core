@@ -52,7 +52,9 @@ final class LandmarkMinimapRenderer extends MinimapElementRenderer<MapLandmarks.
         float unit = 0.5f * Math.max(1f, optionalScale);
         g.pose().pushPose();
         g.pose().translate(0, 0, l.isGoal() ? 2 : 1); // the goal on top of the place icons
-        MapIcons.draw(g, l.kind(), l.known(), px, py, l.isBuilding() ? unit * 0.8f : unit, 255);
+        String crest = l.kind().equals("kingdom") || l.kind().equals("clan") ? com.dominiontrademarketing.kingdomcore.client.Crest.ofClan(l.name()) : "";
+        if (!crest.isEmpty()) com.dominiontrademarketing.kingdomcore.client.Crest.drawCentered(g, crest, px, py, 14 * unit);
+        else MapIcons.draw(g, l.kind(), l.known(), px, py, l.isBuilding() ? unit * 0.8f : unit, 255);
         g.pose().popPose();
         context.icons++;
         if (l.isGoal()) {

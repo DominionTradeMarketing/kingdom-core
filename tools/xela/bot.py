@@ -30,7 +30,7 @@ from discord import app_commands
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import build_kb  # noqa: E402
-from xela import Answer, Index, Settings, Xela  # noqa: E402
+from xela import Answer, Embedder, Index, Settings, Xela  # noqa: E402
 
 REPO = HERE.parents[1]
 SERVER_DIR = Path(os.environ.get("KC_SERVER_DIR", "~/kingdom-core-server")).expanduser()
@@ -69,9 +69,10 @@ def code_hash() -> str:
 class Knowledge:
     """The index, rebuilt when the repo moves to a new commit or the server writes a new command list."""
 
-    def __init__(self):
+    def __init__(self, settings: Settings):
         self.stamp = None
         self.index: Index | None = None
+        self.embedder = Embedder(settings.lm_url, SERVER_DIR / "xela-embed-cache.json")
 
     def _stamp(self):
         try:
@@ -88,9 +89,15 @@ class Knowledge:
         if s == self.stamp and self.index is not None:
             return False
         chunks = build_kb.build(REPO, COMMANDS_FILE)
-        self.index = Index(chunks)
+        index = Index(chunks)
+        try:
+            n = self.embedder.attach(index)
+        except Exception:
+            log.exception("meaning vectors failed; word match only")
+            n = 0
+        self.index = index
         self.stamp = s
-        log.info("knowledge pack: %d pages (repo %s)", len(chunks), (s[0] or "?")[:7])
+        log.info("knowledge pack: %d pages, %d with meaning vectors (repo %s)", len(chunks), n, (s[0] or "?")[:7])
         return True
 
 
@@ -104,7 +111,7 @@ class XelaBot(discord.Client):
         super().__init__(intents=intents, allowed_mentions=discord.AllowedMentions.none())
         self.settings = settings
         self.tree = app_commands.CommandTree(self)
-        self.kb = Knowledge()
+        self.kb = Knowledge(settings)
         self.kb.refresh()
         self.code = code_hash()
         self.busy = asyncio.Semaphore(1)
@@ -145,7 +152,11 @@ class XelaBot(discord.Client):
         while not self.is_closed():
             await asyncio.sleep(120)
             try:
-                await asyncio.to_thread(self.kb.refresh)
+                rebuilt = await asyncio.to_thread(self.kb.refresh)
+                idx = self.kb.index
+                if not rebuilt and idx is not None and len(idx.vectors) < len(idx.chunks):
+                    # LM Studio wasn't ready when the pack was built: fill in the missing vectors now
+                    await asyncio.to_thread(self.kb.embedder.attach, idx)
             except Exception:
                 log.exception("knowledge pack rebuild failed; keeping the old one")
             if code_hash() != self.code:
@@ -203,7 +214,7 @@ class XelaBot(discord.Client):
         self.waiting += 1
         try:
             async with self.busy:
-                xela = Xela(self.kb.index, self.settings)
+                xela = Xela(self.kb.index, self.settings, self.kb.embedder)
                 ans = await asyncio.to_thread(xela.answer, question, server_status(), history)
         except Exception:
             log.exception("answer failed")

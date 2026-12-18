@@ -5,10 +5,10 @@
      "inputs": {"minecraft:iron_ingot": 2, "twilightforest:naga_scale": 1, "minecraft:coal": 1},
      "about": "Camp alloy. Iron folded with Naga scale."},
     {"output": "kingdom_core:lichbound_silver", "count": 2, "station": "forge", "category": "Alloys", "level": 1, "tier": 1,
-     "inputs": {"minecraft:iron_ingot": 2, "twilightforest:ironwood_ingot": 1, "twilightforest:steeleaf_ingot": 1},
+     "inputs": {"minecraft:iron_ingot": 2, "twilightforest:exanimate_essence": 1, "minecraft:ender_pearl": 1},
      "about": "Outpost alloy. Pale silver that hums near the dead."},
     {"output": "kingdom_core:hydrafire_bronze", "count": 2, "station": "forge", "category": "Alloys", "level": 2, "tier": 2,
-     "inputs": {"minecraft:copper_ingot": 4, "twilightforest:fiery_ingot": 1, "twilightforest:knightmetal_ingot": 1},
+     "inputs": {"minecraft:copper_ingot": 4, "twilightforest:fiery_ingot": 1, "twilightforest:fiery_blood": 1},
      "about": "Keep alloy. Bronze quenched in Hydra fire."},
     {"output": "kingdom_core:ghastglass_steel", "count": 2, "station": "forge", "category": "Alloys", "level": 2, "tier": 3,
      "inputs": {"minecraft:iron_ingot": 2, "minecraft:gold_ingot": 1, "twilightforest:carminite": 1, "twilightforest:fiery_tears": 1},
@@ -17,7 +17,7 @@
      "inputs": {"minecraft:diamond": 1, "minecraft:iron_ingot": 2, "twilightforest:alpha_yeti_fur": 1, "minecraft:blue_ice": 1},
      "about": "Citadel alloy. Never warms, never dulls."},
     {"output": "kingdom_core:crownmetal", "count": 1, "station": "forge", "category": "Alloys", "level": 3, "tier": 5,
-     "inputs": {"minecraft:netherite_ingot": 1, "kingdom_core:frostforged_steel": 2, "minecraft:nether_star": 1},
+     "inputs": {"kingdom_core:frostforged_steel": 2, "minecraft:gold_block": 2, "minecraft:packed_ice": 8},
      "about": "Crown alloy. The last metal of the gear ladder."}
   ]
 }

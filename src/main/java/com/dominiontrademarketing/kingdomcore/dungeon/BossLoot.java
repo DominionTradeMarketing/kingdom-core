@@ -91,6 +91,7 @@ public final class BossLoot {
             for (ItemStack stack : items) {
                 if (stack.isEmpty()) continue;
                 count += stack.getCount();
+                com.dominiontrademarketing.kingdomcore.qol.LootNotes.picked(p, null, stack, stack.getCount());
                 ItemStack copy = stack.copy();
                 if (!p.getInventory().add(copy) && !copy.isEmpty()) p.drop(copy, false);
             }

@@ -1,12 +1,14 @@
 package com.dominiontrademarketing.kingdomcore.gear;
 
 import com.dominiontrademarketing.kingdomcore.KingdomCore;
+import com.dominiontrademarketing.kingdomcore.combat.RangedFeel;
 import com.dominiontrademarketing.kingdomcore.skills.Abilities;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -32,8 +34,11 @@ import net.neoforged.neoforge.common.SimpleTier;
 /** The weapon items. Their numbers come from the set's data file. */
 final class GearWeapons {
     /** Staff bolt range in blocks, and ticks between bolts. Draft. */
-    static final double BOLT_RANGE = 16;
-    static final int BOLT_COOLDOWN = 20;
+    static final double BOLT_RANGE = 20;
+    static final int BOLT_COOLDOWN = 16;
+    /** Arcane Burst (every {@link RangedFeel#BURST_EVERY}th bolt hit): radius, and extra damage as a share of the bolt. Draft. */
+    static final double BURST_RADIUS = 2.5;
+    static final float BURST_SHARE = 1.0f;
 
     private GearWeapons() {}
 
@@ -114,9 +119,27 @@ final class GearWeapons {
             LivingEntity target = Abilities.lookTarget(p, BOLT_RANGE);
             Vec3 from = p.getEyePosition().subtract(0, 0.2, 0);
             Vec3 to = target != null ? target.position().add(0, target.getBbHeight() / 2, 0) : Abilities.lookPoint(p, BOLT_RANGE);
-            Abilities.line(p.serverLevel(), ParticleTypes.ENCHANTED_HIT, from, to, 0.5);
-            if (target != null) GearBonuses.boltHit(p, target, def.weapon().boltDamage() * WeaponRolls.damageMultiplier(staff));
-            p.serverLevel().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1f, 1.4f);
+            ServerLevel level = p.serverLevel();
+            Abilities.line(level, ParticleTypes.ENCHANTED_HIT, from, to, 0.5);
+            Abilities.line(level, ParticleTypes.END_ROD, from, to, 1.5);
+            level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1f, 1.4f);
+            if (target == null) return;
+            float damage = def.weapon().boltDamage() * WeaponRolls.damageMultiplier(staff);
+            boolean burst = RangedFeel.arcaneCharge(p);
+            GearBonuses.boltHit(p, target, burst ? damage * (1 + BURST_SHARE) : damage);
+            level.sendParticles(ParticleTypes.WITCH, to.x, to.y, to.z, 6, 0.2, 0.2, 0.2, 0.02);
+            if (burst) arcaneBurst(p, target, to, damage * BURST_SHARE);
+        }
+
+        /** Every 4th bolt hit: a burst that also hits every enemy around the target. */
+        static void arcaneBurst(ServerPlayer p, LivingEntity target, Vec3 at, float damage) {
+            ServerLevel level = p.serverLevel();
+            for (LivingEntity e : Abilities.enemiesNear(p, at, BURST_RADIUS)) {
+                if (e != target) GearBonuses.boltHit(p, e, damage);
+            }
+            Abilities.ring(level, ParticleTypes.WITCH, at, BURST_RADIUS, 24);
+            level.sendParticles(ParticleTypes.ENCHANT, at.x, at.y, at.z, 30, 0.6, 0.6, 0.6, 0.6);
+            level.playSound(null, at.x, at.y, at.z, SoundEvents.EVOKER_CAST_SPELL, SoundSource.PLAYERS, 1f, 1.4f);
         }
 
         @Override

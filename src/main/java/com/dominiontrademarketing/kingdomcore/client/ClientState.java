@@ -72,6 +72,14 @@ public final class ClientState {
             open.update(o);
             return;
         }
+        if (screen.equals("vault") && Minecraft.getInstance().screen instanceof VaultScreen open) {
+            open.update(o);
+            return;
+        }
+        if (screen.equals("clan_storage") && Minecraft.getInstance().screen instanceof ClanStorageScreen open) {
+            open.update(o);
+            return;
+        }
         net.minecraft.client.gui.screens.Screen s = create(screen, o);
         if (s != null) Minecraft.getInstance().setScreen(s);
         else KingdomCore.LOGGER.warn("Unknown Kingdom Core screen {}", screen);
@@ -92,6 +100,8 @@ public final class ClientState {
             case "bosses" -> new BossPathScreen(o);
             case "travel" -> new TravelScreen(o);
             case "pouch" -> new PouchScreen(o);
+            case "vault" -> new VaultScreen(o);
+            case "clan_storage" -> new ClanStorageScreen(o);
             default -> null;
         };
     }
@@ -217,6 +227,12 @@ public final class ClientState {
     @Nullable
     public static JsonObject goal() {
         return state.has("goal") ? state.getAsJsonObject("goal") : null;
+    }
+
+    /** The HUD's "Explore" pointer: the nearest tower to survey or marked site to visit, {text, x, y, z}, or null. */
+    @Nullable
+    public static JsonObject explore() {
+        return state.has("explore") && state.get("explore").isJsonObject() ? state.getAsJsonObject("explore") : null;
     }
 
     public static String str(JsonObject o, String key) {

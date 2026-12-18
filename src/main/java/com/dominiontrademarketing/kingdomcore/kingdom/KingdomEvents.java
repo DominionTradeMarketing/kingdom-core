@@ -27,7 +27,7 @@ public final class KingdomEvents {
         if (!(event.getLevel() instanceof ServerLevel level) || !level.dimension().equals(Level.OVERWORLD)) return;
         Clan clan = KingdomData.get(player.server).clanOf(player.getUUID());
         if (clan == null || clan.modules.isEmpty()) return;
-        Area land = clan.territory();
+        Area land = clan.walledLand();
         if (land == null || !land.contains(clan.heartDim, event.getPos().getX(), event.getPos().getZ())) return;
         if (Kingdoms.templateOwner(clan, level, event.getPos()) == null) return;
         event.setCanceled(true);
@@ -75,7 +75,10 @@ public final class KingdomEvents {
     public static void tick(net.minecraft.server.MinecraftServer server) {
         if (server.getTickCount() % 100 != 37) return;
         clearLand(server.overworld());
-        Kingdoms.refreshOutdated(server);
+        // one kind of builder work at a time, in order: blueprint catch-ups, the wall ring, then ground and roads
+        if (Kingdoms.refreshOutdated(server) != null) return;
+        if (KingdomWalls.tick(server)) return;
+        KingdomRoads.tick(server);
     }
 
     /** Removes wild monsters standing on any kingdom's land. Returns how many went. */
@@ -83,7 +86,7 @@ public final class KingdomEvents {
         int removed = 0;
         for (Clan clan : KingdomData.get(level.getServer()).clans().values()) {
             if (clan.heart == null || !clan.heartDim.equals(Area.OVERWORLD)) continue;
-            Area land = clan.territory();
+            Area land = clan.walledLand();
             if (land == null || !level.hasChunkAt(clan.heart)) continue;
             Area near = land.grow(8);
             var box = new net.minecraft.world.phys.AABB(near.minX(), level.getMinBuildHeight(), near.minZ(),
