@@ -159,6 +159,9 @@ public final class OldLandSites {
         for (int[] corner : corners(bb, 8)) {
             if (Land.ownerAt(level.getServer(), level.dimension(), new BlockPos(corner[0], 64, corner[1])) != null) return Result.NONE;
         }
+        // nor beside a kingdom: a site there would be taken away again (kingdom/KingdomClearing)
+        if (com.dominiontrademarketing.kingdomcore.kingdom.KingdomClearing.nearKingdom(level.getServer(),
+                level.dimension().location().toString(), bb.minX(), bb.minZ(), bb.maxX(), bb.maxZ())) return Result.NONE;
         // every chunk it touches is loaded
         ChunkPos min = new ChunkPos(bb.minX() >> 4, bb.minZ() >> 4), max = new ChunkPos(bb.maxX() >> 4, bb.maxZ() >> 4);
         List<LevelChunk> chunks = new ArrayList<>();

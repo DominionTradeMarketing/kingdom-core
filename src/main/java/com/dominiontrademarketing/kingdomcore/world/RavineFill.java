@@ -331,8 +331,9 @@ public final class RavineFill {
         Zones(MinecraftServer server) {
             areas.addAll(Land.protectedZones(server).values());
             for (Clan c : KingdomData.get(server).clans().values()) {
-                Area t = c.territory();
-                if (t != null) areas.add(t);
+                // the walls too, and a strip outside them: no hole is filled and no cave entrance dug against a kingdom
+                Area t = c.walledLand();
+                if (t != null) areas.add(t.grow(16));
             }
         }
 
