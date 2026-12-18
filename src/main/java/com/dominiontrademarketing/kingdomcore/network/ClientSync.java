@@ -691,7 +691,9 @@ public final class ClientSync {
                 case VISIT -> {
                     NpcManager.Role role = NpcManager.Role.byId(ob.target());
                     String who = role != null ? role.title() : ob.target();
-                    return goalJson(hint.isEmpty() ? "Talk to the " + who : hint, role != null ? npc(data, role) : null, player);
+                    JsonObject g = goalJson(hint.isEmpty() ? "Talk to the " + who : hint, role != null ? npc(data, role) : null, player);
+                    g.addProperty("where", "In town: the " + who);
+                    return g;
                 }
                 case DELIVER -> {
                     if (hint.isEmpty()) {
