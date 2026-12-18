@@ -586,7 +586,7 @@ public final class PlaytestClient {
         waitFor(s, "the pouch screen", () -> Minecraft.getInstance().screen instanceof PouchScreen, 100);
         check(s, () -> Minecraft.getInstance().screen instanceof PouchScreen p && p.count("minecraft:bone") == bonesBefore[0] + 6 ? null
                 : "the pouch screen doesn't show 6 more bones (had " + bonesBefore[0] + ", shows "
-                        + (Minecraft.getInstance().screen instanceof PouchScreen p ? p.count("minecraft:bone") : -1) + ")");
+                        + (Minecraft.getInstance().screen instanceof PouchScreen q ? q.count("minecraft:bone") : -1) + ")");
         layout(s, "pouch");
         shot(s, "loot-pouch");
         close(s);
