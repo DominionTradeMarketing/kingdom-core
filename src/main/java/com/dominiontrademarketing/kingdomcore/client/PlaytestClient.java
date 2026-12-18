@@ -1260,8 +1260,11 @@ public final class PlaytestClient {
             return false;
         }, 100);
         shot(s, "clan-heart");
+        // the Kingdom Book's next-step strip while the kingdom starts: pick a theme (Kingdom tab), then the Keep (Build tab)
+        bookTab(s, "kingdom", "kingdom-book-step-theme", new int[] {4});
         // build the Keep from a blueprint, looking at the ground next to the Heart
         cmd(s, "kingdom clan theme stone");
+        bookTab(s, "build", "kingdom-book-step-keep", new int[] {4});
         // empty bag first: the starter weapons from trying every class fill the hotbar, and the blueprint must land in it
         cmd(s, "clear @s");
         cmd(s, "kingdom clan blueprint keep stone");
@@ -1300,6 +1303,20 @@ public final class PlaytestClient {
             });
         });
         shot(s, "keep-blueprint-preview");
+        // right-click sets the ghost down; then it slides a cell with the arrow keys (and back), and right-click builds
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+        });
+        waitFor(s, "the blueprint ghost to be set down", com.dominiontrademarketing.kingdomcore.client.KingdomPreview::isPinned, 60);
+        run(s, () -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(new com.dominiontrademarketing.kingdomcore.network.KingdomActionPayload(
+                com.dominiontrademarketing.kingdomcore.network.KingdomActionPayload.BLUEPRINT, com.dominiontrademarketing.kingdomcore.kingdom.Blueprints.LEFT)));
+        waitTicks(s, 15);
+        shot(s, "keep-blueprint-moved");
+        run(s, () -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(new com.dominiontrademarketing.kingdomcore.network.KingdomActionPayload(
+                com.dominiontrademarketing.kingdomcore.network.KingdomActionPayload.BLUEPRINT, com.dominiontrademarketing.kingdomcore.kingdom.Blueprints.RIGHT)));
+        waitTicks(s, 15);
+        check(s, () -> com.dominiontrademarketing.kingdomcore.client.KingdomPreview.isPinned() ? null : "the blueprint ghost came loose after moving it");
         run(s, () -> {
             chatMark = CHAT.size();
             Minecraft mc = Minecraft.getInstance();
@@ -1328,7 +1345,7 @@ public final class PlaytestClient {
             Minecraft mc = Minecraft.getInstance();
             net.minecraft.core.BlockPos heart = null;
             var at = new net.minecraft.core.BlockPos(w[0], w[1], w[2]);
-            for (var p : net.minecraft.core.BlockPos.betweenClosed(at.offset(-16, -12, -16), at.offset(16, 12, 16))) {
+            for (var p : net.minecraft.core.BlockPos.betweenClosed(at.offset(-28, -12, -28), at.offset(28, 12, 28))) {
                 if (com.dominiontrademarketing.kingdomcore.kingdom.HeartPedestal.isHeart(mc.level.getBlockState(p))) {
                     heart = p.immutable();
                     break;
@@ -1380,6 +1397,9 @@ public final class PlaytestClient {
             return true;
         });
         keyScreen(s, "key.kingdom_core.open_kingdom_book", "KingdomScreen", "kingdom-book");
+        // every tab of the book at the person's GUI scale (4 on 1920x1080) and the smaller ones: nothing may cross the
+        // spine, run off a page or sit under the footer (play test 2026-12-18: "Ui is bad")
+        for (String tab : new String[] {"kingdom", "build", "buildings", "treasury"}) bookTab(s, tab, "kingdom-book-" + tab, new int[] {4, 3, 2});
         cmd(s, "kingdom admin raid playtesters");
         waitFor(s, "the raid to start", () -> chatSince().toLowerCase(Locale.ROOT).contains("raid"), 100);
         // the admin raid keeps the players' warning (120 seconds by default) before the first wave
@@ -1649,6 +1669,28 @@ public final class PlaytestClient {
         check(s, () -> expect.isEmpty() || screenName().equals(expect) ? null : key + " opened " + screenName() + ", expected " + expect);
         layout(s, shotName);
         shot(s, shotName);
+        close(s);
+    }
+
+    /** Opens a Kingdom Book tab, checks its layout at every test size, and screenshots it at each GUI scale given. */
+    private static void bookTab(List<Step> s, String tab, String shotName, int[] scales) {
+        close(s);
+        cmd(s, "kingdom clan book " + tab);
+        waitFor(s, "the Kingdom Book (" + tab + ")", () -> screenName().equals("KingdomScreen"), 60);
+        layout(s, "Kingdom Book " + tab);
+        for (int scale : scales) {
+            run(s, () -> {
+                Minecraft mc = Minecraft.getInstance();
+                mc.options.guiScale().set(scale);
+                mc.resizeDisplay();
+            });
+            shot(s, shotName + "-gui" + scale);
+        }
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            mc.options.guiScale().set(0);
+            mc.resizeDisplay();
+        });
         close(s);
     }
 
