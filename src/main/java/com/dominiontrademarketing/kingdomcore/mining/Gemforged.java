@@ -51,7 +51,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
  * The Gemforged set (mining part 3): Deepsteel armor and pickaxe set with polished gems, made for miners but with a
  * combat trick so it's never dead weight in a fight (person, 2026-12-17). Any class can wear it. Numbers Draft.
  * <ul>
- * <li>Each piece: +5% mining speed. Iron-plus armor (3/7/6/3, toughness 1).</li>
+ * <li>Each piece: +5% mining speed. Tier 5 armor on the gear ladder (3/7/6/3 = 19, toughness 1.5 in all; kingdom_settings/gear_tiers.json).</li>
  * <li>Full set, mining: geodes twice as often, Ore Sense reaches 4 blocks further.</li>
  * <li>Full set, Crystal Charge: every ore you mine stores a charge (up to 20). Your next melee hit spends up to 5,
  * +1.5 damage each, and crystal shards hit enemies around the target for half.</li>
@@ -82,7 +82,7 @@ public final class Gemforged {
         defense.put(ArmorItem.Type.BOOTS, 3);
         defense.put(ArmorItem.Type.BODY, 7);
         return new ArmorMaterial(defense, 12, SoundEvents.ARMOR_EQUIP_IRON, () -> Ingredient.of(MiningContent.DEEPSTEEL_INGOT.get()),
-                List.of(new ArmorMaterial.Layer(ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "gemforged"))), 1.0f, 0f);
+                List.of(new ArmorMaterial.Layer(ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "gemforged"))), 0.375f, 0f);
     });
 
     public static final DeferredItem<ArmorItem> HELMET = armor("helmet", ArmorItem.Type.HELMET);
