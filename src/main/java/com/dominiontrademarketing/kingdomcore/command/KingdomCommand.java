@@ -94,6 +94,7 @@ public final class KingdomCommand {
                                 .then(Commands.argument("key", IntegerArgumentType.integer(1, 4))
                                         .executes(c -> reply(c, p -> Skills.equip(p, StringArgumentType.getString(c, "skill"), IntegerArgumentType.getInteger(c, "key") - 1)))))))
                 .then(Commands.literal("guide").executes(c -> reply(c, p -> { ClientSync.openGuide(p); return Component.empty(); })))
+                .then(Commands.literal("stronger").executes(c -> reply(c, p -> { com.dominiontrademarketing.kingdomcore.npc.GetStronger.open(p); return Component.empty(); })))
                 .then(Commands.literal("starter")
                         .then(Commands.literal("skip").executes(c -> reply(c, com.dominiontrademarketing.kingdomcore.quest.StarterPath::skip)))
                         .then(Commands.literal("restart").executes(c -> reply(c, com.dominiontrademarketing.kingdomcore.quest.StarterPath::restart))))

@@ -54,7 +54,7 @@ public final class NpcManager {
                 "kingdom_core:textures/entity/npc/clan_registrar.png", 0x2A4A7A, Items.WRITABLE_BOOK, Items.LEATHER_BOOTS),
         DUNGEON_SCOUT("Dungeon Scout", "Boss gates and the bestiary",
                 "kingdom_core:textures/entity/npc/dungeon_scout.png", 0x3B5323, Items.SPYGLASS, Items.CHAINMAIL_BOOTS),
-        BLACKSMITH("Blacksmith", "Sells class weapons and armor",
+        BLACKSMITH("Blacksmith", "Gear for your class: buy and forge",
                 "kingdom_core:textures/entity/npc/blacksmith.png", 0x3A3A3A, Items.MACE, Items.IRON_BOOTS),
         ALCHEMIST("Alchemist", "Potions and cures",
                 "kingdom_core:textures/entity/npc/alchemist.png", 0x4B2D6B, Items.POTION, Items.LEATHER_BOOTS),

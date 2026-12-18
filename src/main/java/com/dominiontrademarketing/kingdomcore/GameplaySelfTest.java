@@ -14,6 +14,7 @@ import com.dominiontrademarketing.kingdomcore.economy.Coins;
 import com.dominiontrademarketing.kingdomcore.network.ClientSync;
 import com.dominiontrademarketing.kingdomcore.npc.NpcEntity;
 import com.dominiontrademarketing.kingdomcore.npc.NpcManager;
+import com.dominiontrademarketing.kingdomcore.npc.TownNpcs;
 import com.dominiontrademarketing.kingdomcore.party.PartyManager;
 import com.dominiontrademarketing.kingdomcore.quest.QuestManager;
 import com.dominiontrademarketing.kingdomcore.registry.ModEntities;
@@ -98,6 +99,7 @@ public final class GameplaySelfTest {
         out.add(part("Getting started path: steps, HUD arrow, rewards, skip", () -> starterPath(level, hero, center)));
         out.add(part("town services: repair, cleanse, royal bounty", () -> townServices(level, hero, center)));
         out.add(part("Jeweler: sells ore and gems, cuts gems, wanted list", () -> jeweler(level, hero, center)));
+        out.add(part("Gear path: Blacksmith buys tier 1, forges tier 2 and 3, Get stronger page", () -> gearPath(level, hero, center)));
         out.add(part("werewolf and vampire curses, Alchemist cure", () -> curses(level, hero, center)));
         out.add(part("party", () -> party(hero, friend)));
         out.add(part("combat: dodge, counter, stagger, heavy attacks, combos, damage numbers",
@@ -1465,6 +1467,85 @@ public final class GameplaySelfTest {
         } finally {
             jeweler.discard();
         }
+    }
+
+    /**
+     * Each class's gear ladder at the Blacksmith: tier 1 pieces are for sale, tier 2 is forged from what the recipe
+     * takes (Naga Steel shows as from the clan Forge), tier 3 turns the tier 2 piece into the next one, and the
+     * dialogs (Blacksmith, Get stronger) open with and without a class.
+     */
+    private static String gearPath(ServerLevel level, FakePlayer hero, BlockPos center) {
+        List<String> bad = new ArrayList<>();
+        PlayerRecord r = KingdomData.get(level.getServer()).player(hero.getUUID());
+        String savedClass = r.classId;
+        long savedCoins = r.coins;
+        NpcEntity smith = npc(level, center, NpcManager.Role.BLACKSMITH);
+        int forged = 0;
+        try {
+            r.classId = "";
+            hero.getInventory().clearContent();
+            com.dominiontrademarketing.kingdomcore.npc.GetStronger.open(hero);
+            TownNpcs.talk(hero, NpcManager.Role.BLACKSMITH);
+            for (var cls : Definitions.classes().values()) {
+                r.classId = cls.id();
+                hero.getInventory().clearContent();
+                var sets = com.dominiontrademarketing.kingdomcore.npc.GearPath.sets(cls.id());
+                if (sets.size() != 3) { bad.add(cls.id() + " has " + sets.size() + " gear sets"); continue; }
+                var steps = com.dominiontrademarketing.kingdomcore.npc.GearPath.next(hero, cls);
+                if (steps.size() != 5 || !steps.stream().allMatch(com.dominiontrademarketing.kingdomcore.npc.GearPath.Step::bought)) {
+                    bad.add(cls.id() + ": a new player should see 5 tier 1 pieces to buy, got " + steps.size());
+                    continue;
+                }
+                r.coins = 1_000_000;
+                for (var s : steps) TownNpcs.buyGear(hero, s.shopIndex());
+                if (com.dominiontrademarketing.kingdomcore.npc.GearPath.owned(hero, sets.get(0)) != 5) bad.add(cls.id() + ": buying from the path didn't give the tier 1 set");
+                for (int tier = 2; tier <= 3; tier++) {
+                    steps = com.dominiontrademarketing.kingdomcore.npc.GearPath.next(hero, cls);
+                    if (steps.size() != 5 || steps.get(0).set().tier() != tier) { bad.add(cls.id() + ": expected 5 tier " + tier + " steps, got " + steps.size()); break; }
+                    for (var s : steps) {
+                        if (s.bought() || s.needs().isEmpty()) { bad.add(cls.id() + ": " + s.name() + " has no recipe"); continue; }
+                        if (s.ready()) bad.add(cls.id() + ": " + s.name() + " ready before having the parts");
+                        if (tier == 2 && s.needs().stream().noneMatch(n -> n.where().equals("clan Forge"))) bad.add(cls.id() + ": " + s.name() + " doesn't say Naga Steel is from the clan Forge");
+                        if (s.needs().stream().anyMatch(n -> n.where().isEmpty() && net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(n.item()).getNamespace().equals("kingdom_core")
+                                && com.dominiontrademarketing.kingdomcore.gear.Gear.of(new ItemStack(n.item())) == null)) {
+                            bad.add(cls.id() + ": " + s.name() + " needs a part with no known source: " + s.needs().stream()
+                                    .map(n -> net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(n.item()) + "='" + com.dominiontrademarketing.kingdomcore.npc.GearPath.name(n.item()) + "'@" + n.where())
+                                    .toList() + " bestiary=" + Definitions.bestiary().size());
+                        }
+                        for (var n : s.needs()) {
+                            int missing = n.need() - n.have();
+                            if (missing > 0 && com.dominiontrademarketing.kingdomcore.gear.Gear.of(new ItemStack(n.item())) == null) hero.getInventory().add(new ItemStack(n.item(), missing));
+                        }
+                    }
+                    TownNpcs.talk(hero, NpcManager.Role.BLACKSMITH);
+                    for (var s : com.dominiontrademarketing.kingdomcore.npc.GearPath.next(hero, cls)) {
+                        if (!s.ready()) { bad.add(cls.id() + ": " + s.name() + " not ready with all parts: " + com.dominiontrademarketing.kingdomcore.npc.GearPath.strip(com.dominiontrademarketing.kingdomcore.npc.GearPath.needText(s.needs()))); continue; }
+                        com.dominiontrademarketing.kingdomcore.npc.GearPath.forge(hero, net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.item()).toString());
+                        if (count(hero, s.item()) != 1) bad.add(cls.id() + ": forging " + s.name() + " gave " + count(hero, s.item()));
+                        else forged++;
+                    }
+                    if (com.dominiontrademarketing.kingdomcore.npc.GearPath.owned(hero, sets.get(tier - 1)) != 5) bad.add(cls.id() + ": tier " + tier + " set incomplete after forging");
+                }
+                if (tier3Left(hero, cls)) bad.add(cls.id() + ": still has steps after the best set");
+                if (cls.id().equals(savedClass) || savedClass.isEmpty()) com.dominiontrademarketing.kingdomcore.npc.GetStronger.open(hero);
+            }
+            // away from the Blacksmith: refused
+            smith.discard();
+            hero.getInventory().clearContent();
+            r.classId = Definitions.classes().keySet().iterator().next();
+            var first = com.dominiontrademarketing.kingdomcore.npc.GearPath.sets(r.classId).get(1);
+            if (!com.dominiontrademarketing.kingdomcore.npc.GearPath.forge(hero, "kingdom_core:" + first.id() + "_helmet").getString().contains("Blacksmith")) bad.add("forged away from the Blacksmith");
+        } finally {
+            if (!smith.isRemoved()) smith.discard();
+            hero.getInventory().clearContent();
+            r.classId = savedClass;
+            r.coins = savedCoins;
+        }
+        return verdict(bad, "forged=" + forged);
+    }
+
+    private static boolean tier3Left(FakePlayer hero, com.dominiontrademarketing.kingdomcore.rules.ClassDefinition cls) {
+        return !com.dominiontrademarketing.kingdomcore.npc.GearPath.next(hero, cls).isEmpty();
     }
 
     private static NpcEntity npc(ServerLevel level, BlockPos center, NpcManager.Role role) {
