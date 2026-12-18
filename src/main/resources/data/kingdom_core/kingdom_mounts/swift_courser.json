@@ -2,16 +2,16 @@
   "_comment": "Draft. Fast and light: the explorer's horse.",
   "name": "Swift Courser",
   "order": 2,
-  "model": "horse",
+  "model": "swift_courser",
   "source": "stable",
   "about": "Fastest horse in the Stable and a great jumper, but it can't take many hits.",
   "icon": "minecraft:feather",
   "health": 22,
-  "speed": 0.34,
+  "speed": 0.31,
   "jump": 0.88,
   "coats": {
-    "white": {"name": "Snow White", "texture": "minecraft:textures/entity/horse/horse_white.png"},
-    "bay": {"name": "Dark Bay", "texture": "minecraft:textures/entity/horse/horse_darkbrown.png"},
-    "chestnut": {"name": "Chestnut", "texture": "minecraft:textures/entity/horse/horse_chestnut.png"}
+    "white": {"name": "Snow White", "texture": "kingdom_core:textures/entity/mount_swift_courser_white.png"},
+    "bay": {"name": "Dark Bay", "texture": "kingdom_core:textures/entity/mount_swift_courser_bay.png"},
+    "chestnut": {"name": "Chestnut", "texture": "kingdom_core:textures/entity/mount_swift_courser_chestnut.png"}
   }
 }

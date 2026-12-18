@@ -36,18 +36,12 @@ public class GeoMountEntity extends MountEntity implements GeoEntity {
             return state.setAndContinue(FLY);
         }
         if (speed < 0.02) return state.setAndContinue(IDLE);
-        if (!hasGroundAnims()) return state.setAndContinue(FLY); // Roost beasts only flap
         if (speed > 0.2) {
             state.getController().setAnimationSpeed(Math.min(1.6, 0.8 + speed * 1.5));
             return state.setAndContinue(RUN);
         }
         state.getController().setAnimationSpeed(Math.max(0.6, speed * 7));
         return state.setAndContinue(WALK);
-    }
-
-    /** Roost beasts' models have idle, fly and attack only. */
-    private boolean hasGroundAnims() {
-        return !net.minecraft.world.entity.EntityType.getKey(getType()).getPath().startsWith("mount_roost_");
     }
 
     @Override
