@@ -1,0 +1,69 @@
+{
+  "_comment": "Spin-off of the Mage (person 2026-12-17/18). Skills with \"from\" are the Mage's own (same code, and what a player bought as a Mage carries over). Numbers are Draft.",
+  "name": "Witch",
+  "role": "Curses and poisons",
+  "icon": "minecraft:cauldron",
+  "order": 15,
+  "parent": "mage",
+  "trait": {
+    "name": "Affliction",
+    "description": "Every skill that hits an enemy poisons it for 4s (the undead wither instead). Your skills deal 5% more damage for each bad effect on the target, up to 25%."
+  },
+  "unlock": {
+    "boss": "kingdom_core:mother_gloam",
+    "boss_name": "Mother Gloam",
+    "hint": "Slay Mother Gloam, the rare boss that haunts the swamps. Helping slay her counts."
+  },
+  "skills": [
+    {"id": "frost_nova", "from": "mage"},
+    {
+      "id": "witch_bolt",
+      "name": "Witch Bolt",
+      "tier": 1,
+      "type": "active",
+      "cooldown": 4,
+      "description": "A green bolt at the enemy you're looking at, up to 24 blocks away: 6 damage and Weakness for 4s.",
+      "icon": "minecraft:slime_ball"
+    },
+    {"id": "blink", "from": "mage"},
+    {"id": "mana_flow", "from": "mage"},
+    {
+      "id": "toad_curse",
+      "name": "Toad Curse",
+      "tier": 2,
+      "type": "active",
+      "cooldown": 22,
+      "description": "The enemy you're looking at (16 blocks) can't move for 4s and its blows do almost nothing. Bosses and big brutes are slowed and weakened instead.",
+      "icon": "minecraft:lily_pad"
+    },
+    {"id": "arcane_barrier", "from": "mage"},
+    {
+      "id": "cauldron",
+      "name": "Bubbling Cauldron",
+      "tier": 3,
+      "type": "active",
+      "cooldown": 35,
+      "description": "A bubbling pool on the spot you look at for 8s. Enemies in it take 3 damage a second and are slowed; you and your friends in it heal 1 a second.",
+      "icon": "minecraft:cauldron"
+    },
+    {
+      "id": "contagion",
+      "name": "Contagion",
+      "tier": 3,
+      "type": "passive",
+      "description": "When you kill an enemy, its bad effects jump to the nearest enemy within 6 blocks.",
+      "icon": "minecraft:fermented_spider_eye"
+    },
+    {"id": "frostbite", "from": "mage"},
+    {"id": "arcane_mastery", "from": "mage"},
+    {
+      "id": "witching_hour",
+      "name": "Witching Hour",
+      "tier": 4,
+      "type": "active",
+      "cooldown": 60,
+      "description": "Every enemy within 10 blocks takes 6 damage and is poisoned, weakened and slowed for 8s.",
+      "icon": "minecraft:clock"
+    }
+  ]
+}

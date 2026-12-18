@@ -1,0 +1,69 @@
+{
+  "_comment": "Spin-off of the Mage (person 2026-12-17/18). Skills with \"from\" are the Mage's own (same code, and what a player bought as a Mage carries over). Numbers are Draft.",
+  "name": "Necromancer",
+  "role": "Souls and summons",
+  "icon": "minecraft:skeleton_skull",
+  "order": 16,
+  "parent": "mage",
+  "trait": {
+    "name": "Soul Harvest",
+    "description": "Each enemy you kill leaves you a soul (up to 5, they fade after 30s without a kill). Every soul adds 4% to your skill damage, and some skills spend them."
+  },
+  "unlock": {
+    "level": 15,
+    "trial": {"kills": 30, "text": "Finish 30 enemies with Mage skills"},
+    "hint": "Reach level 15 as a Mage, then finish 30 enemies with Mage skills. The Class Master counts them."
+  },
+  "skills": [
+    {"id": "frost_nova", "from": "mage"},
+    {
+      "id": "soul_bolt",
+      "name": "Soul Bolt",
+      "tier": 1,
+      "type": "active",
+      "cooldown": 4,
+      "description": "A bolt of soulfire at the enemy you're looking at, up to 24 blocks away: 6 damage, and you heal 2.",
+      "icon": "minecraft:soul_torch"
+    },
+    {"id": "chain_lightning", "from": "mage"},
+    {"id": "mana_flow", "from": "mage"},
+    {
+      "id": "grave_hounds",
+      "name": "Grave Hounds",
+      "tier": 2,
+      "type": "active",
+      "cooldown": 40,
+      "description": "Call 2 grave hounds for 20s. They hunt whatever you hit and can't be killed. Spend a soul to call a third.",
+      "icon": "minecraft:bone"
+    },
+    {"id": "arcane_barrier", "from": "mage"},
+    {
+      "id": "bone_prison",
+      "name": "Bone Prison",
+      "tier": 3,
+      "type": "active",
+      "cooldown": 25,
+      "description": "Bones burst from the spot you look at: enemies within 4 blocks take 5 damage and can't move for 4s (bosses and big brutes are slowed).",
+      "icon": "minecraft:bone_block"
+    },
+    {
+      "id": "deaths_bargain",
+      "name": "Death's Bargain",
+      "tier": 3,
+      "type": "passive",
+      "description": "While you hold 3 or more souls you take 10% less damage.",
+      "icon": "minecraft:soul_lantern"
+    },
+    {"id": "blizzard", "from": "mage"},
+    {"id": "arcane_mastery", "from": "mage"},
+    {
+      "id": "soul_storm",
+      "name": "Soul Storm",
+      "tier": 4,
+      "type": "active",
+      "cooldown": 60,
+      "description": "Spend every soul. Two bolts plus one for each soul fly at enemies within 12 blocks for 8 damage each, and you heal 2 for each soul spent.",
+      "icon": "minecraft:wither_skeleton_skull"
+    }
+  ]
+}

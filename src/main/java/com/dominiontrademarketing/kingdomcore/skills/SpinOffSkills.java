@@ -55,6 +55,7 @@ public final class SpinOffSkills {
         SkillRegistry.register("berserker:bloodrush", SpinOffSkills::bloodrush);
         SkillRegistry.register("berserker:undying_rage", SpinOffSkills::undyingRage);
         AssassinSpinOffSkills.register();
+        MageSpinOffSkills.register();
     }
 
     /** Passives this file runs (the boot check compares Passives.KNOWN with the class files). */
@@ -63,6 +64,7 @@ public final class SpinOffSkills {
     private static Set<String> passives() {
         Set<String> all = new HashSet<>(Set.of("werewolf:pack_hunter", "berserker:unstoppable", "berserker:rampage"));
         all.addAll(AssassinSpinOffSkills.PASSIVES);
+        all.addAll(MageSpinOffSkills.PASSIVES);
         return Set.copyOf(all);
     }
 
@@ -234,6 +236,7 @@ public final class SpinOffSkills {
     static float onAttack(ServerPlayer p, LivingEntity victim, float amount, boolean own) {
         if (!own) return amount;
         amount = AssassinSpinOffSkills.onAttack(p, victim, amount, Abilities.isSkillHit());
+        amount = MageSpinOffSkills.onAttack(p, victim, amount, Abilities.isSkillHit());
         if (SpinOffs.is(p, BERSERKER)) amount *= frenzy(p.getHealth(), p.getMaxHealth());
         if (Abilities.hasPassive(p, WEREWOLF, "pack_hunter") && bleeding(victim)) amount *= 1.2f;
         long now = now(p);
@@ -250,6 +253,7 @@ public final class SpinOffSkills {
         if (Abilities.hasPassive(v, BERSERKER, "unstoppable") && v.getHealth() < v.getMaxHealth() * 0.5f) amount *= 0.85f;
         if (Abilities.Timers.active("undying", v.getUUID(), now) && v.getHealth() - amount < 1f) amount = Math.max(0f, v.getHealth() - 1f);
         amount = AssassinSpinOffSkills.onHurt(v, attacker, amount);
+        amount = MageSpinOffSkills.onHurt(v, amount);
         return amount;
     }
 
@@ -265,6 +269,7 @@ public final class SpinOffSkills {
     static void onKill(ServerPlayer p, LivingEntity dead) {
         if (!Abilities.wasEnemy(dead)) return;
         AssassinSpinOffSkills.onKill(p, dead);
+        MageSpinOffSkills.onKill(p, dead);
         if (Abilities.hasPassive(p, BERSERKER, "rampage")) {
             var c = Skills.cooldowns(p.getUUID());
             if (c != null) c.shorten(40, p.server.overworld().getGameTime());
@@ -292,11 +297,22 @@ public final class SpinOffSkills {
         for (String timer : TIMERS) Abilities.Timers.clear(timer, player);
         UNDYING_DEALT.remove(player);
         AssassinSpinOffSkills.clear(player);
+        MageSpinOffSkills.clear(player, net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer());
+    }
+
+    /** A Grave Hound left behind by a crash (nobody summoned it this session) is removed as it loads. */
+    public static void onEntityJoin(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event) {
+        if (!event.getLevel().isClientSide() && MageSpinOffSkills.strayHound(event.getEntity())) event.setCanceled(true);
     }
 
     /** Mist Form (Vampire): nothing hurts the player while it lasts. */
     static boolean untouchable(ServerPlayer v) {
         return AssassinSpinOffSkills.misty(v);
+    }
+
+    /** Souls a Necromancer holds right now (0 to 5). */
+    public static int souls(ServerPlayer p) {
+        return MageSpinOffSkills.souls(p);
     }
 
     /** Crimson Feast (Vampire): what the Nightblood life steal is multiplied by right now. */

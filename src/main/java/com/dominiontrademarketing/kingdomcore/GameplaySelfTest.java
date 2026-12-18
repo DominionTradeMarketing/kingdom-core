@@ -93,7 +93,7 @@ public final class GameplaySelfTest {
         com.dominiontrademarketing.kingdomcore.level.Levels.holdForTest = true;
         com.dominiontrademarketing.kingdomcore.network.KingdomPayloads.recorder = GameplaySelfTest::record;
         out.add(part("classes and skills", () -> classesAndSkills(level, hero, center)));
-        out.add(part("spin-off classes: locked until earned, trial, free family switch, shared skills, Blood Frenzy, Moonblood, Hex, Nightblood",
+        out.add(part("spin-off classes: locked until earned, trial, free family switch, shared skills, Blood Frenzy, Moonblood, Hex, Nightblood, Affliction, Soul Harvest",
                 () -> spinOffs(level, hero, center)));
         out.add(part("skills indoors and on rough ground: Arrow Rain under ceilings, aim at walls, Piercing Shot, Shadow Step, Earthshatter, Taunt",
                 () -> com.dominiontrademarketing.kingdomcore.skills.SkillTerrainSelfTest.run(level, hero, center)));
@@ -577,6 +577,81 @@ public final class GameplaySelfTest {
                 hero.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
                 com.dominiontrademarketing.kingdomcore.curse.Curses.forget(hero.getUUID());
                 if (!com.dominiontrademarketing.kingdomcore.curse.Curses.status(hero).getString().contains("Nightblood")) bad.add("curse status doesn't know the Vampire class");
+            }
+
+            // ---- the Mage's pair
+            ClassDefinition witch = Definitions.classes().get("witch");
+            ClassDefinition necromancer = Definitions.classes().get("necromancer");
+            if (witch == null || necromancer == null) {
+                bad.add("witch or necromancer class missing");
+            } else {
+                Skills.choose(hero, "mage");
+                if (!"mage".equals(r.classId)) bad.add("couldn't pick Mage");
+                if (com.dominiontrademarketing.kingdomcore.skills.SpinOffs.requirements(hero, witch).size() != 1) bad.add("Witch should need Mother Gloam only");
+                if (com.dominiontrademarketing.kingdomcore.skills.SpinOffs.requirements(hero, necromancer).size() != 2) bad.add("Necromancer should need a level and a trial");
+                Skills.choose(hero, "witch");
+                if ("witch".equals(r.classId)) bad.add("picked the Witch while locked");
+                com.dominiontrademarketing.kingdomcore.skills.SpinOffs.onRareBossKilled(hero, "kingdom_core:mother_gloam");
+                if (!r.classUnlocks.contains("witch")) bad.add("Witch didn't unlock with Mother Gloam slain");
+                long mageCoins = r.coins;
+                Skills.choose(hero, "witch");
+                if (!"witch".equals(r.classId)) bad.add("couldn't pick the unlocked Witch");
+                if (r.coins != mageCoins) bad.add("Mage to Witch cost " + (mageCoins - r.coins));
+
+                // Affliction: a skill hit poisons, and skills hit harder for each bad effect on the target
+                dummy.removeAllEffects();
+                dummy.setHealth(1000);
+                h0 = dummy.getHealth();
+                dummy.invulnerableTime = 0;
+                com.dominiontrademarketing.kingdomcore.skills.Abilities.hit(hero, dummy, 10f);
+                float clean = h0 - dummy.getHealth();
+                if (!dummy.hasEffect(net.minecraft.world.effect.MobEffects.WITHER) && !dummy.hasEffect(net.minecraft.world.effect.MobEffects.POISON)) {
+                    bad.add("Affliction: a Witch's skill hit left no poison or wither");
+                }
+                dummy.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.WEAKNESS, 200, 0));
+                dummy.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN, 200, 0));
+                h0 = dummy.getHealth();
+                dummy.invulnerableTime = 0;
+                com.dominiontrademarketing.kingdomcore.skills.Abilities.hit(hero, dummy, 10f);
+                float afflicted = h0 - dummy.getHealth();
+                if (!(afflicted > clean * 1.08f)) bad.add("Affliction: " + clean + " on a clean enemy, " + afflicted + " with three bad effects");
+                dummy.removeAllEffects();
+
+                // Necromancer: the trial unlocks it; kills leave souls, and souls make skills hit harder
+                r.trialKills.put("necromancer", necromancer.unlock().trialKills());
+                com.dominiontrademarketing.kingdomcore.skills.SpinOffs.checkUnlocks(hero);
+                if (!r.classUnlocks.contains("necromancer")) bad.add("Necromancer didn't unlock after the trial");
+                Skills.choose(hero, "necromancer");
+                if (!"necromancer".equals(r.classId)) bad.add("couldn't pick the unlocked Necromancer");
+                dummy.setHealth(1000);
+                h0 = dummy.getHealth();
+                dummy.invulnerableTime = 0;
+                com.dominiontrademarketing.kingdomcore.skills.Abilities.hit(hero, dummy, 10f);
+                float noSouls = h0 - dummy.getHealth();
+                for (int i = 0; i < 3; i++) {
+                    Mob prey = EntityType.HUSK.create(level);
+                    prey.moveTo(center.getX() + 2.5, center.getY(), center.getZ() + 2.5, 0, 0);
+                    prey.setNoAi(true);
+                    level.addFreshEntity(prey);
+                    com.dominiontrademarketing.kingdomcore.skills.Abilities.hit(hero, prey, 1000f);
+                }
+                int souls = com.dominiontrademarketing.kingdomcore.skills.SpinOffSkills.souls(hero);
+                if (souls != 3) bad.add("Soul Harvest: 3 kills left " + souls + " souls");
+                h0 = dummy.getHealth();
+                dummy.invulnerableTime = 0;
+                com.dominiontrademarketing.kingdomcore.skills.Abilities.hit(hero, dummy, 10f);
+                float withSouls = h0 - dummy.getHealth();
+                if (!(withSouls > noSouls * 1.08f)) bad.add("Soul Harvest: " + noSouls + " with no souls, " + withSouls + " with " + souls);
+                // Grave Hounds come, belong to the caster, and leave with the class
+                SkillRegistry.Active hounds = SkillRegistry.active("necromancer:grave_hounds");
+                if (hounds == null || !hounds.use(hero)) bad.add("Grave Hounds refused");
+                var pack = level.getEntitiesOfClass(net.minecraft.world.entity.animal.Wolf.class, hero.getBoundingBox().inflate(6),
+                        w -> w.getTags().contains("kingdom_core_grave_hound"));
+                if (pack.size() != 3) bad.add("Grave Hounds: " + pack.size() + " hounds for a soul (want 3)");
+                if (pack.stream().anyMatch(w -> !w.isOwnedBy(hero))) bad.add("a Grave Hound isn't the caster's");
+                Skills.choose(hero, "mage");
+                if (pack.stream().anyMatch(w -> !w.isRemoved())) bad.add("Grave Hounds stayed after leaving the Necromancer class");
+                if (com.dominiontrademarketing.kingdomcore.skills.SpinOffSkills.souls(hero) != 0) bad.add("souls stayed after leaving the Necromancer class");
             }
         } finally {
             com.dominiontrademarketing.kingdomcore.skills.SpinOffSkills.clear(hero.getUUID());
