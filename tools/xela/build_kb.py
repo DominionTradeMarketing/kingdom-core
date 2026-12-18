@@ -20,6 +20,9 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import items  # noqa: E402
+
 DATA = "src/main/resources/data/kingdom_core"
 LANG = "src/main/resources/assets/kingdom_core/lang/en_us.json"
 JAVA = "src/main/java/com/dominiontrademarketing/kingdomcore"
@@ -532,7 +535,7 @@ def build(repo: Path, commands: Path | None = None) -> list[dict]:
     names = Names(lang)
     chunks = guide_chunks(repo) + controls_chunk(repo, lang) + menu_chunk(repo, lang) + npc_chunk(repo) \
         + commands_chunk(commands) + screen_chunks(repo) + message_chunks(repo) \
-        + overview_chunks(repo) + data_chunks(repo, names) + system_chunks(repo)
+        + overview_chunks(repo) + items.item_chunks(repo, lang, names) + data_chunks(repo, names) + system_chunks(repo)
     seen = set()
     for c in chunks:
         assert c["id"] not in seen, c["id"]

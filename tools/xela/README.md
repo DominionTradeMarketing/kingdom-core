@@ -29,8 +29,17 @@ If LM Studio is down or busy, Xela shows the best matching page instead of an AI
 - `xela.py`: retrieval (BM25 over the pack), prompt, LM Studio client. `python3 tools/xela/xela.py "question"`
   shows the pages it would use; add `--ask` to get a real answer on xelabrain.
 - `build_kb.py`: builds the pack. `python3 tools/xela/build_kb.py --out /tmp/kb.json`.
-- `test_xela.py`: offline checks (pack builds; ~30 real questions find the right page). Add a case when a question
-  gets a bad page.
+- `items.py`: one page per item (444) and per gear tier: every way to get it (Blacksmith, clan stations, crafting,
+  shops, monster/boss/ore/Wild Cache loot tables, expeditions), where its ingredients come from, and what it is
+  for. Read from the files the game itself uses, so a new item gets its page with no one writing it.
+- `test_xela.py`: offline checks, no model: the pack builds; every item, creature, mount, class, companion,
+  dungeon, quest and building is found by its own name (about 1,600 generated questions); every question in
+  `eval_xela.py` finds pages that hold its answer; the in-game listener works. **Run it before every push that
+  touches tools/xela, the data files or the guide** (it is not part of CI yet).
+- `eval_xela.py`: about 100 questions with the facts a right answer must hold, most made from the data on each
+  run (every alloy, every gear tier, a spread of drops, shop goods, gems, gear pieces, creatures).
+  `python3 tools/xela/eval_xela.py --ask` on xelabrain asks the real model and fails under 90% right;
+  `--out answers.json` keeps every answer. A wrong answer in Discord becomes a HAND case there first.
 
 ## On xelabrain
 
@@ -61,6 +70,14 @@ The game never waits: the question goes out on its own thread. Same queue, model
 - Try it by hand on xelabrain:
   `curl -s 127.0.0.1:25588/ask -H 'Content-Type: application/json' -d '{"player":"me","question":"how do I dodge?"}'`
 - Helper off or restarting: the player gets "I can't answer right now... try again in a minute, or press H".
+
+## When she answers wrong
+
+1. `python3 tools/xela/xela.py "the question"` shows the pages she reads. The right page missing or not first:
+   fix the lookup (`Index` in `xela.py`) or add the fact to the data / `docs/player-guide.md`.
+2. The page is there but the answer is wrong: that is the model. Add the case to `eval_xela.py` (HAND) and run
+   it with `--ask`; tighten the page wording or the prompt (`SYSTEM`) until it passes.
+3. Never patch one answer by hand: fix the page maker so every item of that kind is right.
 
 ## What she reads (knowledge pack)
 

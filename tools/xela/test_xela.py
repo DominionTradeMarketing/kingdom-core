@@ -110,8 +110,48 @@ def main() -> int:
     assert "cooldown: 40 seconds" in mage, "cooldowns need their unit"
     assert not any(c["id"].endswith("Definition") for c in chunks), "config docs leaked into the pack"
     print(f"{len(CASES) - bad}/{len(CASES)} questions found the right page; {len(chunks)} pages")
+    named = own_pages(idx)
+    import eval_xela
+    facts = 0
+    for case in eval_xela.HAND + eval_xela.generated(REPO):
+        pages = idx.search(case["q"])
+        why = eval_xela.check(case, "\n".join(p.text for p in pages))
+        if case.get("page") and pages[0].title != case["page"]:
+            why.append(f"first page is {pages[0].title!r}")
+        if why:
+            facts += 1
+            print(f"FAIL facts for {case['q']!r}: {'; '.join(why)}")
+    if not facts:
+        print("every question in eval_xela.py finds pages that hold its answer")
     game = game_ask()
-    return 1 if bad or game else 0
+    return 1 if bad or named or facts or game else 0
+
+
+# What players ask about a named thing. Its own page must be among the first three she reads, for EVERY item,
+# creature, mount, class, companion, dungeon, quest and kingdom building in the game.
+ASKED = {"item": ["where do I get {n}", "what is {n} for", "how do i make {n}"],
+         "bestiary": ["where do I find {n}", "how do I beat {n}", "what does {n} drop"],
+         "mounts": ["how do I get the {n} mount"], "classes": ["what does the {n} class do"],
+         "companions": ["how do I get the {n} companion"], "dungeons": ["where is the {n} dungeon"],
+         "quests": ["how do I do the quest {n}"], "modules": ["what does the {n} building do"]}
+
+
+def own_pages(idx) -> int:
+    asked = missed = 0
+    for c in idx.chunks:
+        if c.kind not in ASKED or len(c.name) < 4 or ("(part" in c.title and "(part 1)" not in c.title):
+            continue
+        for template in ASKED[c.kind]:
+            asked += 1
+            q = template.format(n=c.name)
+            if not any(p.name == c.name and p.kind == c.kind for p in idx.search(q)[:3]):
+                missed += 1
+                print(f"FAIL {q!r} doesn't find {c.title!r}")
+    items = sum(1 for c in idx.chunks if c.kind == "item")
+    assert items > 300, f"only {items} item pages: the item notes are broken"
+    if not missed:
+        print(f"{asked} questions about named things each find that thing's own page ({items} item pages)")
+    return missed
 
 
 def game_ask() -> int:

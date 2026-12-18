@@ -70,6 +70,9 @@ Each `## ` heading becomes one page in Xela's notes.
 - You gain XP and levels from kills, bosses, quests, bounties, events and finding new places. Levels raise your damage, speed and hearts on their own; there are no points to spend.
 - New skills are bought at the Class Master (K opens your skills). Abilities go on Z, X, C and V.
 - Better gear comes from the Blacksmith and from bosses. Beating bosses in order opens the next tier.
+- Gear has 10 tiers. Tier 1 is bought from the Blacksmith. Every later piece is forged by the Blacksmith from your piece of the tier below, plus that tier's part (iron, then a boss alloy such as Naga Steel or Lichbound Silver, or a mined ingot) and one monster material for your class. The Gear tab (` menu, under Journey) lists your next piece and what you still need.
+- Boss alloys (Naga Steel, Lichbound Silver, Hydrafire Bronze and so on) are made by the Blacksmith for a fee, or free at a clan's Forge, from what that boss drops. You don't find them lying around.
+- Not sure where something comes from? Ask about it by name: every item has its own page in Xela's notes (where it drops, who sells or makes it, what it's for).
 - Boss dungeons go in this order: Naga, Lich, Minoshroom, Hydra, Knight Phantoms, Ur-Ghast, Alpha Yeti, Snow Queen. The Dungeon Scout points the way, and each gate unlocks fast travel once you find it.
 
 ## Getting around
@@ -95,8 +98,8 @@ Each `## ` heading becomes one page in Xela's notes.
 
 ## Where to find things (menu)
 
-- Press ` (the key under Esc) for the Kingdom menu. Every screen is a tab there: Profile, Quests, Bosses, Skills, Level, Stronger, Pouch, Bestiary, Town, World map, Travel, Mounts, Party, Kingdom, Journal, Guide.
-- Not sure what to do next? The box on the right of your screen always shows your next step with an arrow. The **Stronger** tab lists every way to grow and who helps. The **Bosses** tab shows the boss path.
+- Press ` (the key under Esc) for the Kingdom menu. Six groups run along the top, and a group with several screens shows them in a second row: Journey (Bosses, Gear, Level, Guide), Quests, Character (Skills, Profile, Pouch, Vault, Mounts, Party), World (Town, World map, Travel), Journal (Lore, Bestiary) and Kingdom.
+- Not sure what to do next? The box on the right of your screen always shows your next step with an arrow. The **Gear** tab (under Journey) shows your next gear piece and what it still needs. The **Bosses** tab shows the boss path.
 - Most things in town are done by right-clicking the NPC who handles them (see the town NPC list).
 
 ## Things that are not in the menu (companions, mining, shops, bank)
