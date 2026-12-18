@@ -327,7 +327,7 @@ public final class Kingdoms {
     }
 
     /** The Keep's level follows the kingdom's tier. */
-    static void growKeep(MinecraftServer server, Clan clan) {
+    public static void growKeep(MinecraftServer server, Clan clan) {
         Clan.PlacedModule keep = clan.firstOf("keep");
         if (keep == null) return;
         int want = Definitions.kingdom().keepLevel(clan.tier);
