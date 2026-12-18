@@ -73,6 +73,7 @@ public class KingdomCore {
         ModEffects.register(modEventBus);
         ModItems.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.gear.Gear.register(modEventBus);
+        com.dominiontrademarketing.kingdomcore.qol.VanillaCuts.registerMod(modEventBus);
         KingdomItems.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.kingdom.HeartPedestal.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.mount.Mounts.register(modEventBus);
@@ -184,6 +185,7 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.travel.FastTravel.register(bus);
         com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.register(bus);
         com.dominiontrademarketing.kingdomcore.qol.Qol.register(bus);
+        com.dominiontrademarketing.kingdomcore.qol.VanillaCuts.register(bus);
         com.dominiontrademarketing.kingdomcore.wild.Wild.register(bus);
         com.dominiontrademarketing.kingdomcore.combat.Combat.register(bus);
         com.dominiontrademarketing.kingdomcore.level.Levels.register(bus);
