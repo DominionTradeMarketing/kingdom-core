@@ -2626,6 +2626,20 @@ public final class PlaytestClient {
         waitTicks(s, 10);
         cmd(s, "kingdom mount whistle");
         waitFor(s, "on the Cinder Drake", () -> Minecraft.getInstance().player.getVehicle() instanceof com.dominiontrademarketing.kingdomcore.mount.MountEntity me && me.flies(), 60);
+        // standing still on a flyer: it must stay "on the ground" every tick. It used to flip in and out of the air
+        // every other tick, which snapped its wings between the flying and the standing pose.
+        waitTicks(s, 20);
+        run(s, () -> standStill = new int[] {0, 0});
+        waitFor(s, "standing still on the Cinder Drake for 3 seconds", () -> {
+            net.minecraft.world.entity.Entity v = Minecraft.getInstance().player.getVehicle();
+            standStill[0]++;
+            if (v == null || !v.onGround() || (v instanceof com.dominiontrademarketing.kingdomcore.mount.GeoMountEntity g && g.airborne())) standStill[1]++;
+            return standStill[0] >= 60;
+        }, 200);
+        run(s, () -> {
+            if (standStill[1] > 2) problem("standing still, the Cinder Drake counted as in the air on " + standStill[1] + " of 60 ticks (its wings jump between flying and standing)");
+            else note("stood still on the Cinder Drake for 3 seconds: on the ground the whole time, wings folded");
+        });
         run(s, () -> {
             Minecraft mc = Minecraft.getInstance();
             mountStart = new double[] {mc.player.getY(), 0};
@@ -3193,6 +3207,7 @@ public final class PlaytestClient {
     }
 
     private static double[] farHome = {0, 0, 0};
+    private static int[] standStill = {0, 0};
 
     private static int[] wild() {
         if (world.has("wild")) return pos("wild");
