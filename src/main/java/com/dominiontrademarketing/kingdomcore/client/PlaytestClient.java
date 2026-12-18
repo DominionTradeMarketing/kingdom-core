@@ -2065,7 +2065,7 @@ public final class PlaytestClient {
                 for (int x = x0; x <= x1; x++) {
                     int c = img.getPixelRGBA(x, y); // ABGR
                     int r = c & 0xFF, g = (c >> 8) & 0xFF, b = (c >> 16) & 0xFF;
-                    if (r > 150 && g < 90 && b < 90) n++;
+                    if (r > 90 && r > 3 * g && r > 3 * b) n++; // the outline pass dims it to about (123, 20, 17)
                 }
             }
         }
