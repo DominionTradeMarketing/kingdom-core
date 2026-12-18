@@ -274,6 +274,9 @@ public final class CombatSelfTest {
         if (Math.abs(shot.getBaseDamage() * RangedFeel.ARROW_SPEED - 2.0) > 0.01) bad.add("faster arrow changed its damage");
         for (int i = 0; i < 3; i++) RangedFeel.steer(shot);
         if (shot.getDeltaMovement().z <= 0.01) bad.add("aimed arrow didn't curve toward the enemy (" + shot.getDeltaMovement() + ")");
+        if (shot.getDeltaMovement().normalize().dot(c.subtract(shot.position()).normalize()) < Math.cos(Math.toRadians(1))) {
+            bad.add("aimed arrow 3.4 degrees off isn't on target after its nudges (" + shot.getDeltaMovement() + ")");
+        }
         var wide = new net.minecraft.world.entity.projectile.Arrow(level, hero, new ItemStack(Items.ARROW), null);
         wide.setPos(c.x - 10, c.y, c.z - 6);
         wide.setDeltaMovement(3, 0, 0);

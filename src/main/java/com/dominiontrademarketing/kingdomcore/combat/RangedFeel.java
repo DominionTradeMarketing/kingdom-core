@@ -37,7 +37,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
  * see {@code client.RangedFeelClient}.</li>
  * <li><b>Faster draw:</b> a full-power Archer shot takes 0.75 s instead of 1 s.</li>
  * <li><b>Flatter arrows with aim help:</b> Archer arrows fly 30% faster (same damage, less drop) and gently curve
- * toward the enemy closest to where they were aimed (within 7 degrees).</li>
+ * (up to 4 degrees a tick) toward the enemy closest to where they were aimed (within 7 degrees).</li>
  * <li><b>Point blank:</b> an arrow from 5 blocks or closer knocks the enemy back hard.</li>
  * <li><b>Every skill projectile lands.</b> Minecraft ignores a second hit within half a second, so Triple Shot, Barrage,
  * Ricochet and skill combos mostly did nothing on one target. Skill hits on enemies now skip that wait.</li>
@@ -56,8 +56,11 @@ public final class RangedFeel {
     /** Aim help: enemies within this angle of the shot (cosine of 7 degrees) and range are homed on. Draft. */
     static final double AIM_CONE_COS = Math.cos(Math.toRadians(7));
     static final double AIM_RANGE = 48;
-    /** How far an aimed arrow turns toward its target each tick (0..1), and for how many ticks. Draft. */
-    static final double AIM_TURN = 0.15;
+    /**
+     * How far an aimed arrow may turn toward its target each tick, in degrees, and for how many ticks. A share of the
+     * angle per tick was too weak: a fast arrow covers 12 blocks in 3 ticks and only just clipped the target. Draft.
+     */
+    static final double AIM_TURN_DEGREES = 4;
     static final int AIM_TICKS = 40;
     /** Point-blank knockback: range in blocks and strength (vanilla sword knockback is 0.4). Draft. */
     public static final double POINT_BLANK_RANGE = 5;
@@ -134,7 +137,10 @@ public final class RangedFeel {
         arrow.setDeltaMovement(arrow.getDeltaMovement().scale(ARROW_SPEED));
         arrow.setBaseDamage(arrow.getBaseDamage() / ARROW_SPEED);
         LivingEntity target = aimTarget(p, arrow.position(), arrow.getDeltaMovement());
-        if (target != null) arrow.getPersistentData().putInt(AIM_TARGET, target.getId());
+        if (target != null) {
+            arrow.getPersistentData().putInt(AIM_TARGET, target.getId());
+            steer(arrow); // the first nudge right at the string, so close shots get help too
+        }
     }
 
     /** The enemy closest to the shot's line within the aim cone and in sight, or null. */
@@ -173,7 +179,12 @@ public final class RangedFeel {
         }
         Vec3 want = t.getBoundingBox().getCenter().subtract(arrow.position());
         if (want.lengthSqr() < 1.0E-4) return;
-        Vec3 turned = v.scale(1 / speed).scale(1 - AIM_TURN).add(want.normalize().scale(AIM_TURN));
+        Vec3 dir = v.scale(1 / speed);
+        Vec3 to = want.normalize();
+        double angle = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, dir.dot(to)))));
+        if (angle < 0.05) return;
+        double share = Math.min(1, AIM_TURN_DEGREES / angle);
+        Vec3 turned = dir.scale(1 - share).add(to.scale(share));
         if (turned.lengthSqr() < 1.0E-4) return;
         arrow.setDeltaMovement(turned.normalize().scale(speed));
         arrow.hasImpulse = true; // send the new path to clients so the arrow is drawn where it flies
