@@ -214,37 +214,40 @@ public final class TownNpcs {
         int goal = GearPath.goalTier(player, sets);
         d.chip(cls.name(), "info");
         d.chip(goal == 0 ? "Best gear: done" : "Working on: tier " + goal, goal == 0 ? "good" : "warn");
+        List<GearPath.Step> next = GearPath.next(player, cls);
+        // what you can do now comes first: it is why you opened the Blacksmith (person, 2026-12-18: "Why is this all
+        // at the bottom?"). The ten-tier ladder is the overview below it.
+        if (!next.isEmpty()) {
+            d.section(next.get(0).bought() ? "Buy your next pieces" : "Your next pieces");
+            long coins = Coins.balance(player.server, player.getUUID());
+            for (GearPath.Step s : next) {
+                String id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.item()).toString();
+                if (s.bought()) {
+                    if (coins >= s.price()) {
+                        d.action(id, "Buy " + s.name(), s.price() + " coins", "kingdom town gear buy " + s.shopIndex());
+                    } else {
+                        d.locked(id, s.name(), s.price() + " coins · you have " + coins + ". Bounties and mining pay well");
+                    }
+                } else if (s.lock() != null) {
+                    d.locked(id, s.name(), "Tier " + s.set().tier() + " " + s.lock());
+                } else if (s.ready()) {
+                    d.action(id, "Upgrade to " + s.name(), "Uses " + GearPath.strip(GearPath.needText(s.needs())), "kingdom town gear forge " + id);
+                    d.tag("Ready");
+                } else {
+                    d.info(id, s.name(), "Need: " + GearPath.needText(s.needs()));
+                }
+            }
+            alloyRows(player, next, d);
+        }
         d.section("Your " + cls.name() + " gear: " + sets.size() + " tiers");
         for (var set : sets) {
             int have = GearPath.owned(player, set);
             d.info(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(GearPath.item(set, 2)).toString(),
                     "Tier " + set.tier() + " · " + set.name() + "  " + have + "/" + GearPath.PIECES.length,
-                    // where each part comes from is on the next-piece rows below; here it would wrap past 3 lines
+                    // where each part comes from is on the next-piece rows above; here it would wrap past 3 lines
                     GearPath.howTo(set).replaceAll(" \\([^)]*\\)", "") + " · full set: " + set.bonus().text());
             d.tag(GearPath.tag(player, set, goal));
         }
-        List<GearPath.Step> next = GearPath.next(player, cls);
-        if (next.isEmpty()) return;
-        d.section(next.get(0).bought() ? "Buy your next pieces" : "Your next pieces");
-        long coins = Coins.balance(player.server, player.getUUID());
-        for (GearPath.Step s : next) {
-            String id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.item()).toString();
-            if (s.bought()) {
-                if (coins >= s.price()) {
-                    d.action(id, "Buy " + s.name(), s.price() + " coins", "kingdom town gear buy " + s.shopIndex());
-                } else {
-                    d.locked(id, s.name(), s.price() + " coins · you have " + coins + ". Bounties and mining pay well");
-                }
-            } else if (s.lock() != null) {
-                d.locked(id, s.name(), "Tier " + s.set().tier() + " " + s.lock());
-            } else if (s.ready()) {
-                d.action(id, "Upgrade to " + s.name(), "Uses " + GearPath.strip(GearPath.needText(s.needs())), "kingdom town gear forge " + id);
-                d.tag("Ready");
-            } else {
-                d.info(id, s.name(), "Need: " + GearPath.needText(s.needs()));
-            }
-        }
-        alloyRows(player, next, d);
     }
 
     /**
