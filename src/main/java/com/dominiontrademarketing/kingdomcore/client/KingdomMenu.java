@@ -72,6 +72,7 @@ public final class KingdomMenu {
         SKILLS(Group.CHARACTER, "Skills", "minecraft:iron_sword", "key.kingdom_core.skills"),
         PROFILE(Group.CHARACTER, "Profile", "minecraft:player_head", ""),
         POUCH(Group.CHARACTER, "Pouch", "minecraft:bundle", "key.kingdom_core.pouch"),
+        VAULT(Group.CHARACTER, "Vault", "minecraft:ender_chest", "key.kingdom_core.vault"),
         MOUNTS(Group.CHARACTER, "Mounts", "minecraft:saddle", "key.kingdom_core.mount_journal"),
         PARTY(Group.CHARACTER, "Party", "minecraft:totem_of_undying", "key.kingdom_core.party"),
         TOWN(Group.WORLD, "Town", "minecraft:filled_map", "key.kingdom_core.town_map"),
@@ -151,6 +152,8 @@ public final class KingdomMenu {
         if (screen instanceof BossPathScreen) return Tab.BOSSES;
         if (screen instanceof SkillScreen) return Tab.SKILLS;
         if (screen instanceof PouchScreen) return Tab.POUCH;
+        if (screen instanceof VaultScreen) return Tab.VAULT;
+        if (screen instanceof ClanStorageScreen) return Tab.KINGDOM;
         if (screen instanceof BestiaryScreen) return Tab.BESTIARY;
         if (screen instanceof TownMapScreen) return Tab.TOWN;
         if (screen instanceof TravelScreen) return Tab.TRAVEL;
@@ -229,6 +232,7 @@ public final class KingdomMenu {
             case BOSSES -> mc.player.connection.sendCommand("kingdom bosses");
             case SKILLS -> mc.setScreen(new SkillScreen(false));
             case POUCH -> mc.player.connection.sendCommand("kingdom pouch");
+            case VAULT -> mc.player.connection.sendCommand("kingdom vault");
             case LEVEL -> mc.player.connection.sendCommand("kingdom level");
             case STRONGER -> mc.player.connection.sendCommand("kingdom stronger");
             case TOWN -> TownMapScreen.open();

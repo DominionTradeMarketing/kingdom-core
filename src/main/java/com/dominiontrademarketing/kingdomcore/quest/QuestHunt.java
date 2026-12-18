@@ -72,6 +72,10 @@ public final class QuestHunt {
     /** Where the nearest prey was at the last scan, per player and creature (refreshed every second). */
     private static final Map<UUID, Map<EntityType<?>, BlockPos>> NEAREST = new HashMap<>();
     private static final Map<UUID, Long> LAST_HELP = new HashMap<>();
+    /** When each remembered prey was last actually seen (game time), so the arrow doesn't flicker away. */
+    private static final Map<UUID, Map<EntityType<?>, Long>> SEEN_AT = new HashMap<>();
+    /** Ticks the arrow keeps pointing where prey was last seen after it drops out of sight (play test: the line flipped back and forth). */
+    public static final long STICKY = 200;
     /** Entity ids of this player's quest prey nearby, for the yellow markers (sent in the HUD sync). */
     private static final Map<UUID, List<Integer>> MARKED = new HashMap<>();
 
@@ -162,6 +166,7 @@ public final class QuestHunt {
     public static void forget(UUID player) {
         NEAREST.remove(player);
         LAST_HELP.remove(player);
+        SEEN_AT.remove(player);
         MARKED.remove(player);
     }
 
@@ -180,9 +185,19 @@ public final class QuestHunt {
         }
         Map<EntityType<?>, BlockPos> seen = new HashMap<>();
         List<Integer> marked = new ArrayList<>();
+        Map<EntityType<?>, BlockPos> before = NEAREST.getOrDefault(player.getUUID(), Map.of());
+        Map<EntityType<?>, Long> at = SEEN_AT.computeIfAbsent(player.getUUID(), k -> new HashMap<>());
+        long now = player.serverLevel().getGameTime();
         for (EntityType<?> type : targets) {
             LivingEntity prey = nearest(player, type, SEARCH);
-            if (prey == null) continue;
+            if (prey == null) {
+                // keep pointing where one was a moment ago, until the helper brings more (no flicker back to the hint)
+                BlockPos last = before.get(type);
+                Long when = at.get(type);
+                if (last != null && when != null && now - when < STICKY && last.distSqr(player.blockPosition()) > 9) seen.put(type, last);
+                continue;
+            }
+            at.put(type, now);
             seen.put(type, prey.blockPosition());
             // Prey close by gets a yellow marker over its head, on this player's screen only (client/QuestMarkers).
             AABB box = player.getBoundingBox().inflate(GLOW_RANGE);
@@ -212,8 +227,13 @@ public final class QuestHunt {
         List<EntityType<?>> wanted = new ArrayList<>();
         for (EntityType<?> type : targets(player)) {
             EnemySpawns.SpawnInfo info = EnemySpawns.info(type);
-            if (info == null || info.tier() > tier) continue;
-            if (info.caves() && !underground) continue;
+            if (info == null) {
+                // Plain animals (cows for leather): any wild land, on the surface (quest/QuestWhere.huntable).
+                if (!QuestWhere.huntable(type) || underground) continue;
+            } else {
+                if (info.tier() > tier) continue;
+                if (info.caves() && !underground) continue;
+            }
             if (countNear(player, type) >= WANT_NEAR) continue;
             wanted.add(type);
         }
