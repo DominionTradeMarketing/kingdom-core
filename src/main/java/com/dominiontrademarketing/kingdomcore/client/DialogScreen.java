@@ -96,7 +96,7 @@ public class DialogScreen extends Screen implements LayoutCheck {
         rows.clear();
         widgets.clear();
 
-        String greet = ClientState.str(data, "greeting");
+        String greet = HudStyle.readable(ClientState.str(data, "greeting"));
         if (!greet.isEmpty()) greeting.addAll(font.split(Component.literal("\u201C" + greet + "\u201D"), inner));
         String sub = ClientState.str(data, "subtitle");
         if (font.width(sub) > panelW - 44) problems.add("subtitle is cut off: " + sub);
@@ -130,7 +130,7 @@ public class DialogScreen extends Screen implements LayoutCheck {
             int cy = y;
             for (JsonElement e : data.getAsJsonArray("chips")) {
                 JsonObject c = e.getAsJsonObject();
-                String text = ClientState.str(c, "text");
+                String text = HudStyle.readable(ClientState.str(c, "text"));
                 int w = font.width(text) + 10;
                 if (cx > 0 && cx + w > inner) {
                     cx = 0;
@@ -161,12 +161,12 @@ public class DialogScreen extends Screen implements LayoutCheck {
             boolean info = ClientState.bool(b, "info");
             String iconId = ClientState.str(b, "icon");
             ItemStack rowIcon = iconId.isEmpty() ? ItemStack.EMPTY : ClientState.icon(iconId);
-            String label = ClientState.str(b, "label");
+            String label = HudStyle.readable(ClientState.str(b, "label"));
             boolean clickable = !locked && !info;
             String tag = ClientState.str(b, "tag");
             if (tag.isEmpty()) tag = locked ? "Locked" : clickable && number < 10 ? String.valueOf(number) : "";
             int textW = rowW - (rowIcon.isEmpty() ? 6 : 24) - 6 - (tag.isEmpty() ? 0 : font.width(tag) + 10);
-            String hint = ClientState.str(b, "hint");
+            String hint = HudStyle.readable(ClientState.str(b, "hint"));
             List<FormattedCharSequence> detail = hint.isEmpty() ? List.of() : font.split(Component.literal(hint), textW);
             List<FormattedCharSequence> labelLines = font.split(Component.literal(label), textW);
             if (labelLines.size() > 2) {
@@ -449,7 +449,7 @@ public class DialogScreen extends Screen implements LayoutCheck {
     /** Wraps server text lines: "## Title" is a heading, "" a paragraph gap, anything else wrapped text. */
     private void readNotes(com.google.gson.JsonArray lines, List<Note> out, int inner) {
         for (JsonElement e : lines) {
-            String line = e.getAsString();
+            String line = HudStyle.readable(e.getAsString());
             if (line.isEmpty()) {
                 if (!out.isEmpty() && out.get(out.size() - 1).kind() != 2) out.add(new Note(2, FormattedCharSequence.EMPTY, ""));
             } else if (line.startsWith("## ")) {

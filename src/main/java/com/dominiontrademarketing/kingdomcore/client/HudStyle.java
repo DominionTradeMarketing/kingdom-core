@@ -82,6 +82,31 @@ public final class HudStyle {
     // ------------------------------------------------------------ screen parts (docs/ui-design-system.md)
 
     /**
+     * Server text made readable on the dark panels: the dark formatting codes (black, dark grey, dark blue, blue, dark
+     * green, dark aqua, dark red, dark purple) become their light versions. Dark grey (2.5:1) and blue (3.6:1) fail
+     * the 4.5:1 rule.
+     */
+    public static String readable(String text) {
+        if (text == null || text.indexOf('\u00A7') < 0) return text;
+        StringBuilder out = new StringBuilder(text.length());
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            out.append(c);
+            if (c != '\u00A7' || i + 1 >= text.length()) continue;
+            char code = Character.toLowerCase(text.charAt(++i));
+            out.append(switch (code) {
+                case '0', '8' -> '7';
+                case '1', '9', '3' -> 'b';
+                case '2' -> 'a';
+                case '4' -> 'c';
+                case '5' -> 'd';
+                default -> code;
+            });
+        }
+        return out.toString();
+    }
+
+    /**
      * The biggest text scale up to {@code wanted} whose font pixels land on whole screen pixels at the current GUI scale
      * (1.5x at GUI scale 3 would be 4.5 px and smear; this gives 1.33x = 4 px). Never below 1x.
      */
