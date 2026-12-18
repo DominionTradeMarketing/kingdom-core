@@ -84,6 +84,7 @@ public class KingdomCore {
         SkillRegistry.init();
         modEventBus.addListener(KingdomPayloads::register);
         com.dominiontrademarketing.kingdomcore.anim.SkillAnims.register(modEventBus);
+        com.dominiontrademarketing.kingdomcore.look.SheathedWeapons.register(modEventBus);
         if (FMLEnvironment.dist == Dist.CLIENT) {
             KingdomClient.init(modEventBus);
         }

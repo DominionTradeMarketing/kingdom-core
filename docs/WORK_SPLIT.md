@@ -7,6 +7,7 @@ Several people (each with their own Claude Code) work on this repo at once. **Re
 | Area | Owner |
 |---|---|
 | Weapons and armor (items, stats, recipes, textures) | **blacklaminatebayonet** (the owner's friend) |
+| Put-away weapons shown on the body (`look/`), the play test's class lookbook | Owner's Claude threads (gear looks plan: issue #30) |
 | World enemies and bosses, boss gates and arenas | Owner's Claude threads |
 | Clan kingdoms | Owner's Claude threads |
 | Main town (layout, NPCs, shops, town life) | Owner's Claude threads |

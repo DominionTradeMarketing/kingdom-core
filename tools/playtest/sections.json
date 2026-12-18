@@ -172,6 +172,7 @@
     ],
     "weapons": [
       "src/main/java/com/dominiontrademarketing/kingdomcore/gear/**",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/look/**",
       "src/main/java/com/dominiontrademarketing/kingdomcore/item/**",
       "src/main/java/com/dominiontrademarketing/kingdomcore/registry/ModItems.java",
       "src/main/resources/data/kingdom_core/kingdom_gear/**",

@@ -305,6 +305,7 @@ public final class PlaytestClient {
 
         section(s, "Held weapons");
         heldWeapons(s);
+        lookbook(s);
 
         section(s, "Combat: Better Combat swings, dodge, damage numbers, heavy attack");
         combat(s);
@@ -1130,6 +1131,68 @@ public final class PlaytestClient {
         }
         cmd(s, "clear @s");
     }
+
+    /**
+     * The lookbook: every class in its tier 1, 6 and 10 set, seen from behind with the weapon put away (it must show
+     * on the back) and from the front with it in the hand. These are the pictures gear looks are judged from.
+     */
+    private static void lookbook(List<Step> s) {
+        int[] tiers = {1, 6, 10};
+        cmd(s, "clear @s");
+        cmd(s, "gamemode creative"); // creative may wear any tier; the level and boss gates aren't what this shows
+        cmd(s, "time set noon");
+        run(s, () -> Minecraft.getInstance().player.setXRot(8));
+        for (String cls : new String[] {"warrior", "archer", "mage", "assassin", "bastion"}) {
+            for (int tier : tiers) {
+                com.dominiontrademarketing.kingdomcore.gear.GearDefinition def = null;
+                for (com.dominiontrademarketing.kingdomcore.gear.GearDefinition d : com.dominiontrademarketing.kingdomcore.gear.Gear.definitions()) {
+                    if (d.classId().equals(cls) && d.tier() == tier) def = d;
+                }
+                String name = "look-" + cls + "-t" + tier;
+                if (def == null) {
+                    run(s, () -> problem("lookbook: no tier " + tier + " set for the " + cls));
+                    continue;
+                }
+                String set = def.id(), weapon = def.weapon().id();
+                cmd(s, "clear @s");
+                cmd(s, "item replace entity @s armor.head with kingdom_core:" + set + "_helmet");
+                cmd(s, "item replace entity @s armor.chest with kingdom_core:" + set + "_chestplate");
+                cmd(s, "item replace entity @s armor.legs with kingdom_core:" + set + "_leggings");
+                cmd(s, "item replace entity @s armor.feet with kingdom_core:" + set + "_boots");
+                cmd(s, "item replace entity @s hotbar.1 with kingdom_core:" + weapon);
+                run(s, () -> {
+                    Minecraft.getInstance().player.getInventory().selected = 0;
+                    lookMark = com.dominiontrademarketing.kingdomcore.look.SheathedWeaponClient.drawn();
+                    Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+                });
+                waitFor(s, weapon + " showing put away on the " + cls + "'s back", () -> {
+                    net.minecraft.world.item.ItemStack shown = com.dominiontrademarketing.kingdomcore.look.SheathedWeaponClient.shown(Minecraft.getInstance().player);
+                    return net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(shown.getItem()).getPath().equals(weapon)
+                            && com.dominiontrademarketing.kingdomcore.look.SheathedWeaponClient.drawn() > lookMark;
+                }, 20 * 5);
+                check(s, () -> {
+                    net.minecraft.world.entity.player.Player p = Minecraft.getInstance().player;
+                    String worn = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).getItem()).getPath();
+                    return worn.equals(set + "_chestplate") ? null : "lookbook " + name + ": wearing " + worn + " on the chest, not " + set + "_chestplate";
+                });
+                waitTicks(s, 5);
+                shot(s, name + "-back");
+                run(s, () -> {
+                    Minecraft.getInstance().player.getInventory().selected = 1;
+                    Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
+                });
+                waitFor(s, weapon + " leaving the back once it is in the hand", () ->
+                        com.dominiontrademarketing.kingdomcore.look.SheathedWeaponClient.shown(Minecraft.getInstance().player).isEmpty(), 20 * 5);
+                waitTicks(s, 5);
+                shot(s, name + "-front");
+            }
+        }
+        run(s, () -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+        cmd(s, "clear @s");
+        cmd(s, "gamemode survival");
+    }
+
+    private static int lookMark;
 
     /**
      * Combat as a player meets it: Better Combat is loaded, tapping Left Alt dodges (the player moves), hitting a

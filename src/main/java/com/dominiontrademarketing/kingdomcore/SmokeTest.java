@@ -393,6 +393,9 @@ public final class SmokeTest {
         String skillAnims = com.dominiontrademarketing.kingdomcore.anim.SkillAnims.selfTest();
         KingdomCore.LOGGER.info("{}skill animations: {}", RESULT_PREFIX, skillAnims);
         check(failures, "every animated class's active skills have a readable animation", skillAnims.startsWith("OK"));
+        String sheathed = com.dominiontrademarketing.kingdomcore.look.SheathedWeapons.selfTest(server);
+        KingdomCore.LOGGER.info("{}put-away weapons: {}", RESULT_PREFIX, sheathed);
+        check(failures, "put-away weapons show on the back (never the held one, never a twin)", sheathed.startsWith("OK"));
 
         // Play the main loops with fake players, then let the server tick so delayed skill effects run.
         for (GameplaySelfTest.Result r : GameplaySelfTest.run(server)) {
