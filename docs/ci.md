@@ -31,7 +31,18 @@ Merge by hand only if the pull request changes `.github/workflows/` (those can't
 3. Runs the **full** Build on `batch` (every play test section).
 4. Green and main unchanged: merges them in the same order and starts Build on main, which reuses the
    batch's tested jar (identical code), so the server updates a few minutes later.
-5. Red: it works out which pull requests touch what failed (the failed play test sections, through
+5. Red: the batch is only failed for what it broke (`tools/ci/batch_test.py`, the way Chromium's commit queue
+   does it). The failed jobs are **retried once** on the same code, and at the same time the failed play test
+   groups run **on main without the batch** (Build input `playtest_group`, a "main check": nothing deploys).
+   - **Passes on the retry:** the test is flaky. The batch merges, and an issue `Flaky play test: <key>`
+     (label `flaky-test`) is opened or gets a comment. Fix flaky tests: each case costs about 15 minutes.
+   - **Fails on main too:** main is red, the batch didn't do it. An issue `Red on main: <key>` (label
+     `red-on-main`) is opened. While it is open, a play test that finished and failed **only** in that section
+     passes with a warning (every run, pull requests too), so other updates keep shipping. The section still
+     runs every time, and the first batch where it passes closes the issue. A red-on-main issue means a bug or
+     a broken test is live: fix it first. Never open or label one by hand (only the workflow's own count).
+   - **Still red, green on main:** step 6.
+6. Blame: it works out which pull requests touch what failed (the failed play test sections, through
    `sections.json`; a failed build, boot check or Windows test makes every one a suspect).
    - **One suspect:** only it gets `batch-failed` and a comment. Fix, then remove the label.
    - **Several:** the others stay ready, half the suspects wait with `batch-later`, and the next batch

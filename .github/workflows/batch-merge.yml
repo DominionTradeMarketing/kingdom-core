@@ -9,7 +9,10 @@ name: Batch merge
 #   3. runs the full Build on `batch` (every play test section),
 #   4. if it's green and main hasn't moved, merges the pull requests in the same order and starts
 #      Build on main, which reuses the batch's tested jar (same code), so the server updates in minutes.
-# If the batch fails, each pull request in it gets the label "batch-failed" and a comment with the run.
+# A failed run gets ONE retry of its failed jobs, and the failed play test groups are run on main without the
+# batch. Passes on the retry: flaky, the batch merges and a "flaky-test" issue is opened. Fails on main too:
+# a "red-on-main" issue is opened and that section only warns until it is fixed. Only what is left is blamed
+# on the batch: the pull requests that touch what failed get "batch-failed" or are split ("batch-later").
 # Pull requests that change .github/workflows can't be batched (GitHub doesn't let this workflow push
 # workflow files), so merge those by hand.
 
@@ -142,13 +145,10 @@ jobs:
           [ -n "$RUN" ] || { echo "::error::The Build run for the batch didn't start"; exit 1; }
           echo "run=$RUN" >> "$GITHUB_OUTPUT"
           echo "Build run: $GITHUB_SERVER_URL/$REPO/actions/runs/$RUN"
-          for _ in $(seq 1 600); do
-            read -r STATUS CONCLUSION < <(gh api "repos/$REPO/actions/runs/$RUN" -q '.status + " " + (.conclusion // "")')
-            [ "$STATUS" = completed ] && break
-            sleep 10
-          done
-          echo "conclusion=$CONCLUSION" >> "$GITHUB_OUTPUT"
-          echo "Batch run finished: $CONCLUSION"
+          # Waits for the run. A failure gets one retry of the failed jobs, and the failed play test groups are run
+          # on main without the batch: a flaky test or a test that is red on main doesn't fail the batch
+          # (tools/ci/batch_test.py). Writes conclusion, sections, other, flaky and red.
+          python3 tools/ci/batch_test.py "$RUN"
 
       - name: Merge the batch
         if: steps.test.outputs.conclusion == 'success'
@@ -195,27 +195,17 @@ jobs:
           RUN=${{ steps.test.outputs.run }}
           RUN_URL="$GITHUB_SERVER_URL/$REPO/actions/runs/$RUN"
           BASE=${{ steps.merge.outputs.base }}
-          # Which play test sections failed, and which pull requests touch them (tools/playtest/sections.json).
-          # Anything else that failed (build, boot check, town check, Windows install) can't be pinned on one, so all are suspects.
-          OTHER=0
-          : > failed-sections.txt
-          while read -r ID NAME; do
-            case "$NAME" in
-              "Agent play test"*)
-                gh api "repos/$REPO/actions/jobs/$ID/logs" 2>/dev/null | grep -oE "KINGDOM_CORE_PLAYTEST: FAIL in '[^']+'" \
-                  | sed -E "s/.*FAIL in '(.*)'/\1/" >> failed-sections.txt || true ;;
-              all-passed|playtest-results|deploy) ;;
-              *) OTHER=1; echo "Failed job: $NAME" ;;
-            esac
-          done < <(gh api "repos/$REPO/actions/runs/$RUN/jobs?per_page=100" -q '.jobs[] | select(.conclusion == "failure") | "\(.id) \(.name)"')
-          sort -u failed-sections.txt -o failed-sections.txt
-          echo "Failed play test sections:"; cat failed-sections.txt
+          # Which play test sections failed after the retry (red-on-main ones left out), and which pull requests
+          # touch them (tools/playtest/sections.json). Anything else that failed (build, boot check, town check,
+          # Windows install) can't be pinned on one, so all are suspects.
+          OTHER=${{ steps.test.outputs.other }}
+          echo "${{ steps.test.outputs.sections }}" > failed-keys.txt
+          echo "Failed play test sections: $(cat failed-keys.txt)"
           python3 - "$OTHER" "$BASE" ${{ steps.merge.outputs.prs }} > blame.txt <<'PY'
           import json, subprocess, sys
           other, base, prs = sys.argv[1] == "1", sys.argv[2], sys.argv[3:]
           rules = json.load(open("tools/playtest/sections.json"))
-          failed = {rules["section_names"].get(n) for n in open("failed-sections.txt").read().splitlines() if n}
-          failed.discard(None)
+          failed = set(open("failed-keys.txt").read().split()) & set(rules["sections"])
           suspects = []
           for n in prs:
               sel = subprocess.run(["python3", "tools/playtest/select_sections.py", base, "pr-" + n], capture_output=True, text=True).stdout.strip()
