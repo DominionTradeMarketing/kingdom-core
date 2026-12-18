@@ -775,6 +775,13 @@ public final class WildSites {
             }
             if (!ready && level.getGameTime() - s.hitAt < 1200) continue;
             WildCacheBlockEntity be = ready ? cacheIn(level, s.siteId, s.box) : null;
+            if (be == null) {
+                // why a site the generator should have put here has no cache (old land, a broken cache, land that
+                // never finished loading): the play test timed out on this twice with no way to tell which
+                KingdomCore.LOGGER.info("Wild find {}: site at chunk {} (box {}) has no cache: land {}, caches of other sites within 48: {}, candidate {} of {}",
+                        s.siteId, s.hit, s.box, ready ? "loaded" : "not loaded after 60 s", ready ? cachesNear(level, s.box.getCenter(), 48).size() : -1,
+                        s.next, s.candidates.size());
+            }
             if (be == null && s.next < s.candidates.size()) {
                 // land made before the wild sites existed (or a cache someone broke): keep looking
                 s.hit = null;
