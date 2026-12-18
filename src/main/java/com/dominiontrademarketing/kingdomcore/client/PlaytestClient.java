@@ -1296,9 +1296,38 @@ public final class PlaytestClient {
             var picked = TargetPlate.pick(Minecraft.getInstance());
             note("target plate: '" + name + "', under the crosshair: " + (picked == null ? "nothing" : picked.getName().getString())
                     + ", target: " + TargetPlate.targetName() + ", look " + Minecraft.getInstance().player.getYRot() + "/" + Minecraft.getInstance().player.getXRot());
-            return name.isEmpty() ? "no name plate over the bandit you're looking at" : null;
+            if (name.isEmpty()) return "no name plate over the bandit you're looking at";
+            // the plate is HUD art: the whole name fits inside it, and it's on screen
+            Minecraft mc = Minecraft.getInstance();
+            int[] p = TargetPlate.lastPlate();
+            note("plate at " + p[0] + "," + p[1] + " size " + p[2] + "x" + p[3] + " on " + p[4] + "x" + p[5] + ", shaders: " + shadersInUse());
+            if (p[2] < mc.font.width(name) + 10) return "the plate (" + p[2] + " px) is narrower than the name '" + name + "'";
+            if (p[0] < 0 || p[1] < 0 || p[0] + p[2] > p[4] || p[1] + p[3] > p[5]) return "the plate is off screen";
+            // the red outline: every enemy near you, through walls, red (not the white of a teamless Glowing effect)
+            List<String> bad = new ArrayList<>();
+            var bandits = mc.level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, mc.player.getBoundingBox().inflate(32),
+                    e -> e instanceof net.minecraft.world.entity.monster.Enemy);
+            note("enemies outlined: " + EnemyOutline.count() + " of " + bandits.size() + " near");
+            if (bandits.isEmpty()) bad.add("no enemies near to outline");
+            for (var b : bandits) {
+                if (!mc.shouldEntityAppearGlowing(b)) bad.add(b.getName().getString() + " has no outline");
+                if (b.getTeamColor() != EnemyOutline.RED) bad.add(b.getName().getString() + " outline colour is " + Integer.toHexString(b.getTeamColor()) + ", not red");
+            }
+            return bad.isEmpty() ? null : String.join("; ", bad);
         });
         shot(s, "enemy-name-plate");
+        // the outline really is drawn in red on screen (also under a shader pack): red pixels around the bandit with
+        // the outline on, minus the same with it off (its own red scarf counts in both)
+        int[] redPixels = new int[2];
+        run(s, () -> redPixels[0] = redAroundTarget());
+        run(s, () -> EnemyOutline.setEnabled(false));
+        waitTicks(s, 6);
+        run(s, () -> redPixels[1] = redAroundTarget());
+        run(s, () -> EnemyOutline.setEnabled(true));
+        check(s, () -> {
+            note("red pixels around the bandit: outline on " + redPixels[0] + ", off " + redPixels[1] + " (shaders: " + shadersInUse() + ")");
+            return redPixels[0] - redPixels[1] < 40 ? "no red outline on screen around the bandit (on " + redPixels[0] + ", off " + redPixels[1] + ")" : null;
+        });
         cmd(s, "tp @s ~ ~ ~ facing " + (x + 300) + " " + y + " " + (z + 300));
         waitTicks(s, 20);
         check(s, () -> {
@@ -2464,6 +2493,43 @@ public final class PlaytestClient {
     private static void problem(String p) {
         PROBLEMS.computeIfAbsent(section, k -> new ArrayList<>()).add(p);
         KingdomCore.LOGGER.error("{}FAIL in '{}': {}", PREFIX, section, p);
+    }
+
+    /** Strong red pixels on screen in a box around the enemy the name plate is on (below the plate), or -1. */
+    private static int redAroundTarget() {
+        Minecraft mc = Minecraft.getInstance();
+        var e = TargetPlate.pick(mc);
+        if (e == null) return -1;
+        var rt = mc.getMainRenderTarget();
+        int w = rt.width, h = rt.height;
+        float[] head = WorldToScreen.project(e.position().add(0, e.getBbHeight(), 0), w, h);
+        float[] feet = WorldToScreen.project(e.position(), w, h);
+        if (head == null || feet == null) return -1;
+        float tall = Math.max(8, feet[1] - head[1]);
+        int x0 = Math.max(0, Math.round(head[0] - tall * 0.6f)), x1 = Math.min(w - 1, Math.round(head[0] + tall * 0.6f));
+        int y0 = Math.max(0, Math.round(head[1] - tall * 0.05f)), y1 = Math.min(h - 1, Math.round(feet[1] + tall * 0.1f));
+        int n = 0;
+        try (com.mojang.blaze3d.platform.NativeImage img = Screenshot.takeScreenshot(rt)) {
+            for (int y = y0; y <= y1; y++) {
+                for (int x = x0; x <= x1; x++) {
+                    int c = img.getPixelRGBA(x, y); // ABGR
+                    int r = c & 0xFF, g = (c >> 8) & 0xFF, b = (c >> 16) & 0xFF;
+                    if (r > 90 && r > 3 * g && r > 3 * b) n++; // the outline pass dims it to about (123, 20, 17)
+                }
+            }
+        }
+        return n;
+    }
+
+    /** Whether a shader pack (Iris) is on, for play test notes; "no Iris" when Iris isn't installed. */
+    private static String shadersInUse() {
+        try {
+            Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+            Object inst = api.getMethod("getInstance").invoke(null);
+            return String.valueOf(api.getMethod("isShaderPackInUse").invoke(inst));
+        } catch (ReflectiveOperationException | LinkageError e) {
+            return "no Iris";
+        }
     }
 
     private static void note(String n) {
