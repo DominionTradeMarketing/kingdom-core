@@ -250,7 +250,11 @@ def build_river():
 ROAD_MASK = np.zeros((SIZE, SIZE), dtype=bool)
 
 
+ROAD_LINES = []     # (points, width) of every street, in the order they were laid (main streets first)
+
+
 def road_line(points, width):
+    ROAD_LINES.append((list(points), width))
     r = width / 2
     for (ax, az), (bx, bz) in zip(points, points[1:]):
         n = int(max(abs(bx - ax), abs(bz - az))) + 1
@@ -487,13 +491,14 @@ def banner(x, y, z, facing, color="blue"):
     put(x, y, z, f"{color}_wall_banner[facing={facing}]")
 
 
-def lantern_post(x, z):
+def lantern_post(x, z, dx=1, dz=0):
+    """Fence post with an arm reaching (dx, dz) and a lantern hanging from it (over the street, never the house)."""
     y = surface(x, z) + 1
     for i in range(3):
         put(x, y + i, z, "dark_oak_fence")
     put(x, y + 3, z, "dark_oak_fence")
-    put(x + 1, y + 3, z, "dark_oak_fence")
-    put(x + 1, y + 2, z, "lantern[hanging=true]")
+    put(x + dx, y + 3, z + dz, "dark_oak_fence")
+    put(x + dx, y + 2, z + dz, "lantern[hanging=true]")
 
 
 def tree(x, z, kind=None):
@@ -916,8 +921,9 @@ def alchemist_house(cx, cz):
     for dz in (-2, 2):
         put(x1 + 1, y0 + 2, cz + dz, "purple_wall_banner[facing=east]")
     NPCS["alchemist"] = [x1 - 2, y0, cz]
-    # greenhouse north of the house
-    gx0, gz0, gx1, gz1 = x0, z0 - 11, x0 + 10, z0 - 3
+    # herb pergola behind the house, away from the west road (it used to sit north of the house, out on the
+    # street: play test 2026-12-18 "the garden next to the tavern blocks the road")
+    gx0, gz0, gx1, gz1 = x0, z0 + 13, x0 + 10, z0 + 21
     gy = y0 - 1
     for x in range(gx0, gx1 + 1):
         for z in range(gz0, gz1 + 1):
@@ -946,7 +952,7 @@ def alchemist_house(cx, cz):
                 if (x * 7 + z * 3) % 5 < 3:
                     put(x, gy + 5, z, "flowering_azalea_leaves[persistent=true]" if (x + z) % 4 == 0 else "azalea_leaves[persistent=true]")
     for yy in (gy + 1, gy + 2):
-        put((gx0 + gx1) // 2, yy, gz1, "air")
+        put((gx0 + gx1) // 2, yy, gz0, "air")
     for lx in (gx0 + 3, gx1 - 3):
         put(lx, gy + 3, (gz0 + gz1) // 2, "lantern[hanging=true]")
         put(lx, gy + 4, (gz0 + gz1) // 2, "spruce_planks")
@@ -973,7 +979,7 @@ def alchemist_house(cx, cz):
     for x in range(x1 + 1, hx0 + 11):
         put(x, hy, cz, "dirt_path")
         put(x, hy + 1, cz, "air")
-    mark(gx0 - 2, gz0 - 2, hx0 + 12, cz + 9, 1)
+    mark(x0 - 2, z0 - 2, hx0 + 12, gz1 + 2, 1)
 
 
 def compound(x0, z0, x1, z1, gates, yard=False):
@@ -2304,67 +2310,94 @@ def windmill(cx, cz):
     mark(cx - 8, cz - 4, cx + 8, cz + 6)
 
 
+HOUSE_SETBACK = 2      # blocks of front path between a house's door and the street edge
+HOUSE_CAP = 52
+
+
+def _street_side_spots(points, width):
+    """Spots along both sides of a street, in order, each with the way a house there would face (toward the street)."""
+    out = []
+    reach = width / 2 + 0.5
+    for (ax, az), (bx, bz) in zip(points, points[1:]):
+        length = max(abs(bx - ax), abs(bz - az), 1)
+        ux, uz = (bx - ax) / length, (bz - az) / length
+        for side in (-1, 1):
+            nx, nz = -uz * side, ux * side          # out from the street
+            # the house faces back toward the street along the nearest axis
+            if abs(nx) >= abs(nz):
+                front = "west" if nx > 0 else "east"
+            else:
+                front = "north" if nz > 0 else "south"
+            for i in range(0, int(length) + 1):
+                cx, cz = ax + ux * i, az + uz * i
+                out.append((cx + nx * reach, cz + nz * reach, front, side, (ax, az, bx, bz)))
+    return out
+
+
+def _lot(fx, fz, w, d, front):
+    """House rectangle (x0, z0) whose front wall's middle is at (fx, fz)."""
+    if front == "south":
+        return fx - w // 2, fz - d + 1
+    if front == "north":
+        return fx - w // 2, fz
+    if front == "east":
+        return fx - w + 1, fz - d // 2
+    return fx, fz - d // 2
+
+
 def place_houses():
-    zones = [
-        # (x0, z0, x1, z1, count)
-        (120, 196, 146, 276, 8),     # main street, west side
-        (155, 196, 182, 276, 8),     # main street, east side
-        (96, 120, 144, 158, 8),      # north-west of the square
-        (156, 118, 214, 158, 8),     # north-east of the square
-        (16, 196, 120, 276, 14),     # south-west
-        (176, 196, 288, 276, 16),    # south-east
-        (176, 96, 232, 150, 5),      # east, near the hall
-        (98, 88, 144, 125, 5),       # around the castle road (west)
-        (156, 88, 210, 125, 5),      # around the castle road (east)
-        (12, 150, 70, 210, 5),       # west
-        (190, 150, 236, 200, 5),     # east of the square
-    ]
+    """Houses line the streets like a real village: front doors face the road a couple of steps back, side by
+    side with small gaps, their yards behind them (person 2026-12-18: "the placement of everything is kinda
+    weird"; reference: villager towns and hand-built medieval streets, where every house fronts a street)."""
     placed = 0
-    for x0, z0, x1, z1, n in zones:
-        tries = 0
-        k = 0
-        while k < n and tries < 400:
-            tries += 1
+    for points, width in ROAD_LINES:
+        if width < 4:
+            continue            # private lanes into the halls' grounds
+        last = {}               # side -> where the previous house on that side ended (spot index)
+        spots = _street_side_spots(points, width)
+        for k, (sx, sz, front, side, seg) in enumerate(spots):
+            if placed >= HOUSE_CAP:
+                return placed
+            key = (seg, side)
+            if k < last.get(key, -1):
+                continue
             w = rng.choice([7, 9, 9, 11])
             d = rng.choice([7, 7, 9])
             two = rng.random() < 0.45 and w >= 9
-            x = rng.randint(x0, max(x0, x1 - w))
-            z = rng.randint(z0, max(z0, z1 - d))
-            margin = 3 if two else 2
-            if not free(x - 1, z - 1, x + w, z + d, margin):
+            dx, dz = DXZ[front]
+            # the door sits HOUSE_SETBACK + 1 blocks out from the street edge
+            fx, fz = int(round(sx - dx * (HOUSE_SETBACK + 1))), int(round(sz - dz * (HOUSE_SETBACK + 1)))
+            x, z = _lot(fx, fz, w, d, front)
+            if not free(x, z, x + w - 1, z + d - 1, 1):
                 continue
-            # only on level ground (never half on the castle hill's slope)
             fp = HMAP[max(x - 2, 0):x + w + 2, max(z - 2, 0):z + d + 2]
             if fp.min() != GROUND or fp.max() != GROUND:
                 continue
-            # front faces the nearest road
-            best, front = 99, "south"
-            for f, (dx, dz) in DXZ.items():
-                fx, fz = front_door_pos(x, z, x + w - 1, z + d - 1, f)
-                for dist in range(2, 12):
-                    tx, tz = fx + dx * dist, fz + dz * dist
-                    if 0 <= tx < SIZE and 0 <= tz < SIZE and ROAD_MASK[tx, tz]:
-                        if dist < best:
-                            best, front = dist, f
-                        break
-            if best == 99:
+            # the street must be right in front of the door (not just near a corner)
+            dfx, dfz = front_door_pos(x, z, x + w - 1, z + d - 1, front)
+            best = None
+            for dist in range(1, HOUSE_SETBACK + 4):
+                tx, tz = dfx + dx * dist, dfz + dz * dist
+                if 0 <= tx < SIZE and 0 <= tz < SIZE and ROAD_MASK[tx, tz]:
+                    best = dist
+                    break
+                if 0 <= tx < SIZE and 0 <= tz < SIZE and USED[tx, tz]:
+                    break
+            if best is None:
                 continue
             yard_rect = yard_spot(x, z, w, d, front)
             cottage(x, z, w, d, front, 2 if two else 1)
             HOUSES.append((x, z, w, d, front))
             if yard_rect:
                 house_yard(yard_rect, front)
-            # path from door to road
-            fx, fz = front_door_pos(x, z, x + w - 1, z + d - 1, front)
-            dx, dz = DXZ[front]
-            for dist in range(1, best + 1):
-                tx, tz = fx + dx * dist, fz + dz * dist
-                if ROAD_MASK[tx, tz]:
-                    break
+            for dist in range(1, best):
+                tx, tz = dfx + dx * dist, dfz + dz * dist
                 if HMAP[tx, tz] == GROUND and not RIVER_MASK[tx, tz]:
                     put(tx, GROUND, tz, mix(*PATH))
                     put(tx, GROUND + 1, tz, "air")
-            k += 1
+            # next house on this side: past this one plus a small gap (1 to 3 blocks of garden between)
+            along = w if front in ("north", "south") else d
+            last[key] = k + along + rng.choice([2, 3, 3, 4, 6])
             placed += 1
     return placed
 
@@ -2376,13 +2409,14 @@ def decorate():
         for z in range(6, SIZE - 6):
             if ROAD_MASK[x, z] or USED[x, z] or HMAP[x, z] != GROUND or RIVER_MASK[x, z]:
                 continue
-            near = ROAD_MASK[x - 1, z] or ROAD_MASK[x + 1, z] or ROAD_MASK[x, z - 1] or ROAD_MASK[x, z + 1]
-            if not near or any((x - px) ** 2 + (z - pz) ** 2 < 64 for px, pz in posts):
+            # the arm reaches toward the street (play test 2026-12-18: "lights are facing the wrong way")
+            toward = [(dx, dz) for dx, dz in DXZ.values() if ROAD_MASK[x + dx, z + dz]]
+            if not toward or any((x - px) ** 2 + (z - pz) ** 2 < 64 for px, pz in posts):
                 continue
-            if all(get(xx, yy, z) == "minecraft:air" for xx in (x, x + 1) for yy in range(GROUND + 1, GROUND + 5)) \
-                    and not USED[x + 1, z]:
-                lantern_post(x, z)
-                mark(x, z, x + 1, z)
+            dx, dz = toward[0]
+            if all(get(x + k * dx, yy, z + k * dz) == "minecraft:air" for k in (0, 1) for yy in range(GROUND + 1, GROUND + 5)):
+                lantern_post(x, z, dx, dz)
+                mark(x, z, x, z)
                 posts.append((x, z))
     print("street lamps:", len(posts))
     # trees, bushes and flowers on free grass
