@@ -606,6 +606,24 @@ public final class KingdomSelfTest {
             // laying again changes nothing
             List<ModuleBuilder.Op> again = KingdomRoads.update(level, clan);
             if (!again.isEmpty()) bad.add("roads: second pass still changes " + again.size() + " blocks, e.g. " + again.get(0).pos());
+            // the clan's crest hangs over every gate and the Keep's door, and follows a change of crest
+            String crestWas = clan.crest;
+            clan.crest = "lion";
+            int want = KingdomCrests.spots(clan).size();
+            if (want != 5) bad.add("crests: " + want + " places (want 4 gates + the Keep)");
+            int hung = KingdomCrests.refresh(level, clan);
+            if (hung == 0) notes.add("crests: chunks not live");
+            else {
+                if (hung != want) bad.add("crests: " + hung + " of " + want + " hung");
+                if (KingdomCrests.refresh(level, clan) != hung) bad.add("crests: a second pass changed them");
+                clan.crest = "wolf";
+                int swapped = KingdomCrests.refresh(level, clan);
+                if (swapped != want) bad.add("crests: " + swapped + " of " + want + " after changing the crest");
+            }
+            clan.crest = "";
+            if (KingdomCrests.refresh(level, clan) != 0) bad.add("crests: still up with no crest");
+            clan.crest = crestWas;
+            notes.add("crests " + hung + "/" + want);
             notes.add("walls " + clan.walls.size() + " pieces, roads " + center + " (+" + lamps + " lamps), gates reached " + reached + " (" + KingdomRoads.lastReport + ")");
 
             // the town grows together, gate plots stay open

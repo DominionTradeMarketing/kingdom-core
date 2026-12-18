@@ -233,6 +233,8 @@ public final class Kingdoms {
         if (!CRESTS.contains(crest)) return Chat.error("No crest called " + crest + ". Crests: " + String.join(", ", CRESTS) + ".");
         clan.crest = crest;
         KingdomData.get(player.server).setDirty();
+        // the banners on the gates and the Keep change at once
+        KingdomCrests.refresh(player.server.overworld(), clan);
         return Chat.info(clan.name + " now flies the " + crest + " crest.");
     }
 
