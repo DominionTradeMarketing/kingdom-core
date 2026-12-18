@@ -17,8 +17,8 @@ Merge by hand only if the pull request changes `.github/workflows/` (those can't
   name them, followed through other unlisted files. Every section still runs when that can't be told safely:
   the file registers itself with the game (`@EventBusSubscriber`, `@SubscribeEvent`, a mixin), nothing names
   it, or a file that runs in every section names it. Listing a new file in `sections.json` is still best.
-- **Every-section runs are split in 3** (`shards` in `sections.json`), run side by side: about 10 minutes
-  instead of 23. A new play test section needs a key in `PlaytestClient.SECTION_KEYS`, its files in
+- **Every-section runs are split in 4** (`shards` in `sections.json`), run side by side: about 16 minutes
+  a group (server start included) instead of 25 for the old last group. A new play test section needs a key in `PlaytestClient.SECTION_KEYS`, its files in
   `sections.json`, and a place in `shards` (otherwise it joins the last group).
 - The Windows install test runs on a pull request only when it changes `tools/clientpack/`,
   `server/xelabrain/setup.sh` or workflows; main, batches and the nightly run always run it.
