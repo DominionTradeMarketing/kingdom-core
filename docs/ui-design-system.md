@@ -80,6 +80,15 @@ rebuilt; until then their problems are reported as notes.
 - `Nav`: Back stack, breadcrumb trail, Backspace / mouse back, `Nav.leaving(screen)` before a choice that opens
   another screen from the server, `Nav.backButton(x, y)` for the header, minimum GUI scale 3 for our screens.
 
+## HUD size and titles (added 2026-12-18)
+
+- **The HUD is drawn at 2 screen pixels per font pixel at 1080p** (3 at 1440p, 4 at 4K), even when the player's GUI
+  scale is Auto (4 at 1080p). That is letters about 16 px tall, the size of WoW's and FFXIV's HUD text, so the tracker,
+  chat, bars and titles stay a thin frame round the world. A smaller GUI scale the player picked is kept. Our screens
+  still open at scale 3 or more; vanilla screens use the player's scale. Code: `Nav.wantedScale`.
+- **Titles** ("Hall cleared", "Wave 2", "Raid!") are a small banner near the top (2x text, subtitle 1x, thin strip),
+  gone within about two seconds, never giant letters across the middle of a fight. Code: `TitleBanner`.
+
 ## Clan crests (added 2026-12-18)
 
 A clan's crest (picked in the Kingdom Book) is shown small wherever the clan or its members appear: before the name on

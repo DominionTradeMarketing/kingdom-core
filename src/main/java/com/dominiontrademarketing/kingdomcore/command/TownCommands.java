@@ -97,6 +97,8 @@ public final class TownCommands {
                                         .executes(c -> reply(c, p -> com.dominiontrademarketing.kingdomcore.npc.GearPath.makeAlloy(p, StringArgumentType.getString(c, "item")))))))
                         .then(Commands.literal("cleanse").executes(c -> reply(c, TownNpcs::cleanse)))
                         .then(Commands.literal("curecurse").executes(c -> reply(c, TownNpcs::cureCurse)))
+                        .then(Commands.literal("silver").executes(c -> reply(c, com.dominiontrademarketing.kingdomcore.enemy.SilverBane::info))
+                                .then(Commands.literal("buy").executes(c -> reply(c, com.dominiontrademarketing.kingdomcore.enemy.SilverBane::buy))))
                         .then(Commands.literal("salvage").executes(c -> reply(c, com.dominiontrademarketing.kingdomcore.qol.Salvage::open))
                                 .then(Commands.literal("all").executes(c -> reply(c, com.dominiontrademarketing.kingdomcore.qol.Salvage::salvageAll)))
                                 .then(Commands.literal("armor")
