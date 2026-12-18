@@ -13,6 +13,7 @@ import com.dominiontrademarketing.kingdomcore.kingdom.Chronicles;
 import com.dominiontrademarketing.kingdomcore.kingdom.ClanNpcs;
 import com.dominiontrademarketing.kingdomcore.kingdom.Raids;
 import com.dominiontrademarketing.kingdomcore.kingdom.KingdomBook;
+import com.dominiontrademarketing.kingdomcore.kingdom.KingdomPlots;
 import com.dominiontrademarketing.kingdomcore.kingdom.KingdomStations;
 import com.dominiontrademarketing.kingdomcore.kingdom.Kingdoms;
 import com.dominiontrademarketing.kingdomcore.land.Clans;
@@ -176,6 +177,7 @@ public final class KingdomCommand {
                         .then(Commands.argument("tab", StringArgumentType.word()).suggests(BOOK_TABS)
                                 .executes(c -> reply(c, p -> { KingdomBook.open(p, StringArgumentType.getString(c, "tab")); return Component.empty(); }))))
                 .then(blueprintCommand())
+                .then(plotCommand())
                 .then(moduleCommand())
                 .then(Commands.literal("bank").then(Commands.literal("deposit").then(Commands.argument("amount", IntegerArgumentType.integer(1))
                         .executes(c -> reply(c, p -> Kingdoms.deposit(p, IntegerArgumentType.getInteger(c, "amount")))))))
@@ -219,6 +221,22 @@ public final class KingdomCommand {
         return Commands.literal("blueprint").then(Commands.argument("module", StringArgumentType.word()).suggests(MODULES)
                 .then(Commands.argument("theme", StringArgumentType.word()).suggests(THEMES)
                         .executes(c -> reply(c, p -> Blueprints.give(p, StringArgumentType.getString(c, "module"), StringArgumentType.getString(c, "theme"))))));
+    }
+
+    /** Build or move a building onto a plot of the land, from the Kingdom Book's plot map: plot <i> <j> <rot> build <module> <theme> | move <uid>. */
+    private static LiteralArgumentBuilder<CommandSourceStack> plotCommand() {
+        return Commands.literal("plot").then(Commands.argument("i", IntegerArgumentType.integer(0, 64))
+                .then(Commands.argument("j", IntegerArgumentType.integer(0, 64))
+                        .then(Commands.argument("rot", IntegerArgumentType.integer(0, 3))
+                                .then(Commands.literal("build").then(Commands.argument("module", StringArgumentType.word()).suggests(MODULES)
+                                        .then(Commands.argument("theme", StringArgumentType.word()).suggests(THEMES)
+                                                .executes(c -> reply(c, p -> KingdomPlots.build(p, IntegerArgumentType.getInteger(c, "i"),
+                                                        IntegerArgumentType.getInteger(c, "j"), IntegerArgumentType.getInteger(c, "rot"),
+                                                        StringArgumentType.getString(c, "module"), StringArgumentType.getString(c, "theme"), 0))))))
+                                .then(Commands.literal("move").then(Commands.argument("uid", IntegerArgumentType.integer(1))
+                                        .executes(c -> reply(c, p -> KingdomPlots.move(p, IntegerArgumentType.getInteger(c, "i"),
+                                                IntegerArgumentType.getInteger(c, "j"), IntegerArgumentType.getInteger(c, "rot"),
+                                                IntegerArgumentType.getInteger(c, "uid")))))))));
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> moduleCommand() {

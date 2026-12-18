@@ -83,6 +83,8 @@ public final class Raids {
         double distance = 40;
         @Nullable
         BlockPos camp;
+        /** Where each raider stood at the last check, and since when (server tick): raiders stuck at the walls are helped on. */
+        final Map<UUID, long[]> seen = new HashMap<>();
 
         Raid(String clanId, RaidSettings.Raiders raiders, int waves) {
             this.clanId = clanId;
@@ -217,7 +219,17 @@ public final class Raids {
             }
             if (e.distanceToSqr(clan.heart.getX() + 0.5, clan.heart.getY(), clan.heart.getZ() + 0.5) <= reach * reach) reached = true;
             if (e instanceof PathfinderMob mob && mob.getTarget() == null && t % 40 == 0) {
-                mob.getNavigation().moveTo(clan.heart.getX() + 0.5, clan.heart.getY(), clan.heart.getZ() + 0.5, 1.0);
+                // outside the walls they make for the nearest gate, then march in on the Heart
+                BlockPos to = waypoint(level, clan, e.blockPosition());
+                mob.getNavigation().moveTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5, 1.0);
+                long[] last = raid.seen.get(e.getUUID());
+                if (last == null || Math.abs(last[0] - e.getBlockX()) + Math.abs(last[1] - e.getBlockZ()) > 2) {
+                    raid.seen.put(e.getUUID(), new long[] {e.getBlockX(), e.getBlockZ(), t});
+                } else if (t - last[2] >= 400 && !to.equals(clan.heart)) {
+                    // stuck against a wall or in a ditch for 20 seconds: walk it on to the gate it was heading for
+                    e.teleportTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5);
+                    raid.seen.remove(e.getUUID());
+                }
             }
         }
         if (t % settings().guardIntervalTicks() == 0) guardsShoot(level, clan, raid);
@@ -247,6 +259,32 @@ public final class Raids {
                 raid.bar.setProgress(0f);
             }
         }
+    }
+
+    /**
+     * Where a raider at pos heads: outside the kingdom's walls, to the outside of the nearest gate, then through it;
+     * inside (or when the kingdom has no gates), straight for the Heart.
+     */
+    static BlockPos waypoint(ServerLevel level, Clan clan, BlockPos pos) {
+        List<int[]> gates = KingdomWalls.gates(clan);
+        var land = clan.territory();
+        if (gates.isEmpty() || land == null) return clan.heart;
+        int line = com.dominiontrademarketing.kingdomcore.rules.WallLayout.LINE;
+        if (land.grow(line).contains(clan.heartDim, pos.getX(), pos.getZ())) return clan.heart;
+        int[] best = null;
+        double bestD = Double.MAX_VALUE;
+        for (int[] g : gates) {
+            double dx = g[0] + g[2] * 6 - pos.getX(), dz = g[1] + g[3] * 6 - pos.getZ();
+            double dd = dx * dx + dz * dz;
+            if (dd < bestD) {
+                bestD = dd;
+                best = g;
+            }
+        }
+        int x = bestD > 9 ? best[0] + best[2] * 6 : best[0] - best[2] * 6;
+        int z = bestD > 9 ? best[1] + best[3] * 6 : best[1] - best[3] * 6;
+        level.getChunk(x >> 4, z >> 4);
+        return new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
     }
 
     static void spawnWave(ServerLevel level, Clan clan, Raid raid) {

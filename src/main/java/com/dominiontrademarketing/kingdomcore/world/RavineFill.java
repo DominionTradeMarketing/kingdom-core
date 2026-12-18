@@ -529,6 +529,8 @@ public final class RavineFill {
         CaveEntrances.Entrance best = null;
         double bestD = 1200 * 1200;
         for (CaveEntrances.Entrance e : CaveEntrances.placed()) {
+            // one on a clan's land may lie under its walls, roads or buildings by now
+            if (onKingdomLand(level, e.outside())) continue;
             double d = e.outside().distSqr(near);
             if (d < bestD) {
                 bestD = d;
@@ -544,6 +546,7 @@ public final class RavineFill {
                     for (int dz = -r; dz <= r; dz++) {
                         if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
                         ChunkPos cp = new ChunkPos(c.x + dx, c.z + dz);
+                        if (onKingdomLand(level, cp.getMiddleBlockPosition(64))) continue;
                         // finished land: load the chunks around it first
                         for (int ax = -1; ax <= 1; ax++) for (int az = -1; az <= 1; az++) level.getChunk(cp.x + ax, cp.z + az);
                         best = placeEntrance(level, cp, RandomSource.create(cp.toLong()), zones);
@@ -554,6 +557,16 @@ public final class RavineFill {
         }
         if (best == null) return Component.literal("No cave entrance near " + near.getX() + " " + near.getZ() + " (no cave close below).");
         return Component.literal("CAVE_ENTRANCE " + best);
+    }
+
+    /** True on a clan's land or within 16 blocks of its wall band. */
+    private static boolean onKingdomLand(ServerLevel level, BlockPos p) {
+        String dim = level.dimension().location().toString();
+        for (com.dominiontrademarketing.kingdomcore.data.Clan clan : com.dominiontrademarketing.kingdomcore.data.KingdomData.get(level.getServer()).clans().values()) {
+            com.dominiontrademarketing.kingdomcore.rules.Area land = clan.walledLand();
+            if (land != null && land.grow(16).contains(dim, p.getX(), p.getZ())) return true;
+        }
+        return false;
     }
 
     /** Checks one loaded chunk right now (self test): snapshot, plan and fill on this thread. Returns holes filled. */
