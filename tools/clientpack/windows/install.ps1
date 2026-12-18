@@ -246,10 +246,17 @@ if (-not $Play -and (Get-Process -Name 'MinecraftLauncher', 'Minecraft' -ErrorAc
 try { $java = Find-Java } catch { Fail "Couldn't get Java 21: $($_.Exception.Message)" }
 
 if ($Play) {
-    $missing = $null
-    try { $missing = Sync-AndCheck $java; if (-not $missing) { Say 'Mods are up to date.' 'Green' } }
-    catch { Say "Couldn't check for updates ($($_.Exception.Message)). Starting with the mods you have." 'Yellow'; Start-Sleep 3 }
+    # Never open the launcher with mods that don't match the server: the server would only refuse the
+    # join with "channel is missing on the client side". Try again a few times, then say what's wrong.
+    $missing = $null; $err = $null
+    for ($try = 1; $try -le 3; $try++) {
+        try { $err = $null; $missing = Sync-AndCheck $java; if (-not $missing) { break } }
+        catch { $err = $_.Exception.Message }
+        if ($try -lt 3) { Say "Update didn't finish, trying again ($try of 3)..." 'Yellow'; Start-Sleep 5 }
+    }
+    if ($err) { Fail "Couldn't update the mods to match the server ($err). Check your internet, then start from the Kingdom Core shortcut again." }
     if ($missing) { Fail ("These mods are missing: " + ($missing -join ', ') + '. Check your internet (or antivirus) and try again.') }
+    Say 'Mods are up to date.' 'Green'
     Add-Profile | Out-Null
     Open-Launcher
     exit 0
