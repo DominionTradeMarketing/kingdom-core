@@ -204,7 +204,7 @@ public final class GearTiers {
     public static net.minecraft.world.item.Item classWeapon(String classId, int tier) {
         GearDefinition best = null;
         for (GearDefinition d : Gear.definitions()) {
-            if (d.classId().equals(classId) && d.tier() <= tier && (best == null || d.tier() > best.tier())) best = d;
+            if (d.classId().equals(com.dominiontrademarketing.kingdomcore.data.Definitions.family(classId)) && d.tier() <= tier && (best == null || d.tier() > best.tier())) best = d;
         }
         if (best == null) return net.minecraft.world.item.Items.AIR;
         ResourceLocation id = ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, best.weapon().id());

@@ -111,6 +111,19 @@ config="${mod_id}.mixins.json"
 [[dependencies.${mod_id}]]
     modId="geckolib"
     type="required"
-    versionRange="[4.7,)"
+    versionRange="[4.7.7,)"
+    ordering="AFTER"
+    side="BOTH"
+# The looks our class gear wears (look/GearLooks).
+[[dependencies.${mod_id}]]
+    modId="fantasy_armor"
+    type="required"
+    versionRange="[1.3,)"
+    ordering="AFTER"
+    side="BOTH"
+[[dependencies.${mod_id}]]
+    modId="fantasy_weapons"
+    type="required"
+    versionRange="[1,)"
     ordering="AFTER"
     side="BOTH"

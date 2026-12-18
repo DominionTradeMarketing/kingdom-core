@@ -178,6 +178,8 @@
     ],
     "weapons": [
       "src/main/java/com/dominiontrademarketing/kingdomcore/gear/**",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/look/**",
+      "src/main/resources/data/kingdom_core/kingdom_settings/gear_looks.json",
       "src/main/java/com/dominiontrademarketing/kingdomcore/item/**",
       "src/main/java/com/dominiontrademarketing/kingdomcore/registry/ModItems.java",
       "src/main/resources/data/kingdom_core/kingdom_gear/**",
@@ -338,7 +340,7 @@
     "World ambience: fireflies, falling leaves, pollen, birds": "ambience",
     "Watchtowers: a tower on a hilltop, the view from the top, ringing the bell": "towers"
   },
-  "_shards": "Full runs (main, batches, nightly, PRs that need every section) split the play test into these groups, run side by side. Each group is an unbroken run of sections in the full play test's order, so every section but a group's first starts from the same state as in one long run (a section can count on what the one before it left: class picked, place, level). Keep groups about the same length (about 6 minutes of sections plus 4 of joining). A section missing here goes to the last group.",
+  "_shards": "Full runs (main, batches, nightly, PRs that need every section) split the play test into these groups, run side by side. Each group is an unbroken run of sections in the full play test's order, so every section but a group's first starts from the same state as in one long run (a section can count on what the one before it left: class picked, place, level). Keep groups about the same length (at most about 10 minutes of sections, plus 6 of starting the server and joining): the longest group decides how long a full run takes. A section missing here goes to the last group.",
   "shards": [
     [
       "town",
@@ -362,7 +364,9 @@
     [
       "enemies",
       "bosses",
-      "clan",
+      "clan"
+    ],
+    [
       "caves",
       "wild",
       "ambience",

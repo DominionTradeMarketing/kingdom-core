@@ -93,6 +93,20 @@ public final class BossGates {
         return msg;
     }
 
+    /**
+     * When the server starts on a world that already has its gates (the town and first gates were set up), any new
+     * boss added since (the Act 2 bosses past the Snow Queen) gets its gate built on its own: nobody has to run
+     * /kingdom admin gates build after an update. A fresh world with no gates is left alone.
+     */
+    public static void onServerStarted(net.neoforged.neoforge.event.server.ServerStartedEvent event) {
+        MinecraftServer server = event.getServer();
+        if (KingdomData.get(server).gates().isEmpty()) return;
+        long missing = Definitions.dungeons().values().stream()
+                .filter(d -> d.gateDistance() > 0 && !KingdomData.get(server).gates().containsKey(d.id())).count();
+        if (missing == 0) return;
+        KingdomCore.LOGGER.info("Boss gates: {} new boss(es) without a gate; {}", missing, buildMissing(server, null).getString());
+    }
+
     /** Queues a gate for every dungeon that doesn't have one yet. */
     public static Component buildMissing(MinecraftServer server, @Nullable ServerPlayer requester) {
         Map<String, GlobalPos> gates = KingdomData.get(server).gates();

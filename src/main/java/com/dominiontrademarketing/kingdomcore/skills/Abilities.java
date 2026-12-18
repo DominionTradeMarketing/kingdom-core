@@ -60,6 +60,14 @@ public final class Abilities {
         return target instanceof Mob;
     }
 
+    /** Like {@link #isEnemy} for a creature that just died (isEnemy skips the dead): a mob, not a pet, companion or NPC. */
+    public static boolean wasEnemy(Entity dead) {
+        if (dead instanceof PartEntity<?> part) dead = part.getParent();
+        if (dead instanceof Player || dead instanceof CompanionEntity || NpcManager.isNpc(dead)) return false;
+        if (dead instanceof TamableAnimal pet && pet.isTame()) return false;
+        return dead instanceof Mob;
+    }
+
     /** Players (not spectators) and companions. */
     public static boolean isAlly(Entity e) {
         return e.isAlive() && (e instanceof Player p && !p.isSpectator() || e instanceof CompanionEntity);
@@ -218,6 +226,19 @@ public final class Abilities {
     /** True if {@code target} carries a live Death Mark placed by {@code attacker}. */
     public static boolean markedBy(LivingEntity target, ServerPlayer attacker) {
         return AssassinSkills.markedBy(target, attacker);
+    }
+
+    /**
+     * The player's melee damage for skill formulas: their attack damage, and for a Werewolf in wolf form with empty
+     * paws, the claws (the best weapon they carry). So Warrior skills a Werewolf keeps still hit hard as a wolf.
+     */
+    public static float weaponDamage(ServerPlayer p) {
+        float d = (float) p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
+        if (com.dominiontrademarketing.kingdomcore.curse.Curses.inWolfForm(p) && p.getMainHandItem().isEmpty()
+                && com.dominiontrademarketing.kingdomcore.curse.Curses.masters(p)) {
+            d += 3f + com.dominiontrademarketing.kingdomcore.curse.Curses.clawBonus(p);
+        }
+        return d;
     }
 
     public static boolean hasPassive(ServerPlayer player, String classId, String skillId) {

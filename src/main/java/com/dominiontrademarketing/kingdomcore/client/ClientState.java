@@ -169,6 +169,12 @@ public final class ClientState {
         return str(state, "class");
     }
 
+    /** The base class of the player's class (a spin-off's parent, or the class itself). */
+    public static String family() {
+        String f = str(state, "family");
+        return f.isEmpty() ? classId() : f;
+    }
+
     public static JsonArray classes() {
         return state.has("classes") ? state.getAsJsonArray("classes") : new JsonArray();
     }

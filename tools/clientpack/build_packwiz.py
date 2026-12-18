@@ -38,6 +38,8 @@ NICE_NAMES = {
     "twilightforest": "The Twilight Forest",
     "geckolib": "GeckoLib",
     "curios": "Curios API",
+    "fantasy_armor": "Fantasy Armor",
+    "fantasy_weapons": "Fantasy Weapons",
 }
 OPTION_TEXT = {
     "iris": "Shaders support. Untick on a slow PC.",

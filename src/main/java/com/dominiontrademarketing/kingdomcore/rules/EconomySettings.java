@@ -38,8 +38,16 @@ public record EconomySettings(int mobKillCoins, int classSwitchCost, boolean fir
 
     /** What it costs to take {@code chosen} when the player currently has {@code current} (empty for none). */
     public int classCost(String current, String chosen) {
+        return classCost(current, chosen, false);
+    }
+
+    /**
+     * Same, where {@code sameFamily} says the two are a base class and its spin-off (or two spin-offs of one base):
+     * moving within a family is free (Draft 2026-12-18), since the shared skills come along.
+     */
+    public int classCost(String current, String chosen, boolean sameFamily) {
         if (current == null || current.isEmpty()) return firstClassFree ? 0 : classSwitchCost;
-        if (current.equals(chosen)) return 0;
+        if (current.equals(chosen) || sameFamily) return 0;
         return classSwitchCost;
     }
 }
