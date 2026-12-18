@@ -504,10 +504,11 @@ public final class CaveEntrances {
                 if (level.getBlockState(m).canBeReplaced()) set(level, m, fence);
             }
         }
-        // walking up to the mouth never needs a jump: ground in front lower than one block per row gets an earth ramp
+        // walking up to the mouth: ground in front of it that is lower gets an earth forecourt level with the path
         // (a 2026-12-18 play test stood 2 blocks below the path, at the foot of a ledge, on a slope)
         for (int i = -2; i >= -4; i--) {
-            int want = gy - (-1 - i);
+            // a flat forecourt level with the path (rows -2 and -3, where you stand to walk in), then a step down
+            int want = i >= -3 ? gy : gy - 1;
             for (int w = -1; w <= 1; w++) {
                 at(m, sx, sz, d, side, i, w, 0);
                 if (!canTouch.test(m)) continue;
