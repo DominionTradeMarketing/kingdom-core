@@ -307,7 +307,12 @@ public final class Kingdoms {
         Clan.PlacedModule keep = clan.firstOf("keep");
         if (keep == null) return;
         int want = Definitions.kingdom().keepLevel(clan.tier);
-        if (keep.level >= want) return;
+        ModuleDefinition keepDef = Definitions.modules().get("keep");
+        if (keep.level >= want) {
+            // same level: still bring it up to date with its blueprint, so every tier-up leaves a finished Keep
+            if (keepDef != null) rebuild(server, clan, keep, keepDef, List.of());
+            return;
+        }
         ServerLevel level = server.overworld();
         Map<BlockPos, BlockState> before = ModuleBlocks.blocks(keep);
         keep.level = want;
@@ -315,9 +320,75 @@ public final class Kingdoms {
         int[] kept = {0};
         List<ModuleBuilder.Op> ops = ModuleBuilder.changeOps(level, before, after, kept);
         ModuleDefinition def = Definitions.modules().get("keep");
-        BlockPos exit = def == null ? null : clearOut(level, keep, def);
-        ModuleBuilder.queue(level, ops, () -> afterBuild(server, clan, keep), exit);
+        if (def == null) ModuleBuilder.queue(level, ops, () -> afterBuild(server, clan, keep));
+        else rebuild(server, clan, keep, def, ops);
         KingdomData.get(server).setDirty();
+    }
+
+    /**
+     * Rebuilds a building after its level or theme changed: first the plain template swap, then a finishing pass that
+     * brings it fully to the new blueprint, so the change shows at once, even on buildings put up with an older version
+     * of their blueprint (play test 2026-12-18: a Keep only looked upgraded after its owner pressed Repair).
+     */
+    static void rebuild(MinecraftServer server, Clan clan, Clan.PlacedModule m, ModuleDefinition def, List<ModuleBuilder.Op> swap) {
+        ServerLevel level = server.overworld();
+        if (swap.isEmpty()) {
+            ThemeDefinition theme = Definitions.themes().get(m.theme);
+            List<ModuleBuilder.Op> finish = theme == null ? List.of() : repairOps(level, m, def, theme, Fix.CHANGE);
+            if (finish.isEmpty()) afterBuild(server, clan, m);
+            else ModuleBuilder.queue(level, finish, () -> afterBuild(server, clan, m), clearOut(level, m, def));
+            return;
+        }
+        BlockPos exit = clearOut(level, m, def);
+        ModuleBuilder.queue(level, swap, () -> {
+            ThemeDefinition theme = Definitions.themes().get(m.theme);
+            List<ModuleBuilder.Op> finish = theme == null ? List.of() : repairOps(level, m, def, theme, Fix.CHANGE);
+            if (finish.isEmpty()) {
+                afterBuild(server, clan, m);
+                return;
+            }
+            KingdomCore.LOGGER.info("Clan {} {}: finishing pass, {} blocks", clan.name, m.module, finish.size());
+            ModuleBuilder.queue(level, finish, () -> afterBuild(server, clan, m), exit);
+        }, exit);
+    }
+
+    /** The stamp of the blueprint a placed building should match right now (0 if its files are missing). */
+    static int stampOf(Clan.PlacedModule m) {
+        ModuleDefinition def = Definitions.modules().get(m.module);
+        ThemeDefinition theme = Definitions.themes().get(m.theme);
+        if (def == null || theme == null) return 0;
+        return def.level(m.level).shape(theme.roof()).stamp() * 31 + m.theme.hashCode();
+    }
+
+    /**
+     * Called every few seconds. When an update changed a building's blueprint (fixed windows, bigger halls), the first
+     * time its whole footprint is loaded it is quietly brought up to the new blueprint, one building at a time.
+     * Uses {@link Fix#AUTO}: things players built or placed inside are never touched, filled chests never.
+     * Returns the building it started on, or null.
+     */
+    @Nullable
+    public static Clan.PlacedModule refreshOutdated(MinecraftServer server) {
+        if (ModuleBuilder.busy()) return null;
+        ServerLevel level = server.overworld();
+        for (Clan clan : KingdomData.get(server).clans().values()) {
+            if (clan.heart == null || !Area.OVERWORLD.equals(clan.heartDim)) continue;
+            for (Clan.PlacedModule m : clan.modules) {
+                int want = stampOf(m);
+                if (want == 0 || m.blueprint == want) continue;
+                ModuleDefinition def = Definitions.modules().get(m.module);
+                ThemeDefinition theme = Definitions.themes().get(m.theme);
+                Area box = Planner.footprint(m, def, clan.heartDim).grow(1);
+                if (!level.hasChunksAt(box.minX(), box.minZ(), box.maxX(), box.maxZ())) continue;
+                m.blueprint = want;
+                KingdomData.get(server).setDirty();
+                List<ModuleBuilder.Op> ops = repairOps(level, m, def, theme, Fix.AUTO);
+                if (ops.isEmpty()) continue;
+                KingdomCore.LOGGER.info("Clan {}: bringing {} up to its updated blueprint ({} blocks)", clan.name, m.module, ops.size());
+                ModuleBuilder.queue(level, ops, () -> afterBuild(server, clan, m), clearOut(level, m, def));
+                return m;
+            }
+        }
+        return null;
     }
 
     /** Moves everyone inside a building's box out of its front door before the builders start. Returns that spot. */
@@ -359,6 +430,30 @@ public final class Kingdoms {
 
     /** The block changes that bring a building back to its blueprint (see {@link #repair}). */
     static List<ModuleBuilder.Op> repairOps(ServerLevel level, Clan.PlacedModule m, ModuleDefinition def, ThemeDefinition theme) {
+        return repairOps(level, m, def, theme, Fix.REPAIR);
+    }
+
+    /** How hard a repair pass may push. */
+    enum Fix {
+        /** The Repair button: every wall spot is rebuilt, open spots lose nature and the building's own blocks. */
+        REPAIR,
+        /** After an upgrade, tier-up or re-theme: like REPAIR, but wall spots holding a player's own block stay. */
+        CHANGE,
+        /**
+         * Nobody pressed anything (a blueprint changed in an update): like CHANGE, but open spots only lose nature and
+         * blocks some level of this blueprint has at that very spot, so things players built inside are never touched.
+         */
+        AUTO
+    }
+
+    /**
+     * Like {@link #repairOps(ServerLevel, Clan.PlacedModule, ModuleDefinition, ThemeDefinition)}. With {@code gentle} a wall
+     * spot is only rebuilt when it is empty, natural, or holds one of the building's own blocks (from any level or theme,
+     * e.g. left over from an older version of its blueprint), so blocks players swapped into the walls stay. Used for the
+     * finishing pass after an upgrade, tier-up or re-theme.
+     */
+    static List<ModuleBuilder.Op> repairOps(ServerLevel level, Clan.PlacedModule m, ModuleDefinition def, ThemeDefinition theme, Fix fix) {
+        boolean gentle = fix != Fix.REPAIR;
         Map<BlockPos, BlockState> blocks = ModuleBlocks.blocks(m);
         Area box = Planner.footprint(m, def, level.dimension().location().toString());
         int width = box.maxX() - box.minX() + 1;
@@ -373,6 +468,22 @@ public final class Kingdoms {
                 if (!b.isAir() && !b.hasBlockEntity()) own.add(b.getBlock());
             }
         }
+        // gentle: wall spots may also be rebuilt over this building's blocks from any other theme (after a re-theme)
+        Set<net.minecraft.world.level.block.Block> anyTheme = new java.util.HashSet<>(own);
+        // AUTO: which of the building's blocks each spot has at some level in some theme
+        Map<BlockPos, Set<net.minecraft.world.level.block.Block>> at = new HashMap<>();
+        if (gentle) {
+            for (ThemeDefinition t : Definitions.themes().values()) {
+                for (int lv = 1; lv <= def.maxLevel(); lv++) {
+                    for (Map.Entry<BlockPos, BlockState> e : ModuleBlocks.blocks(def, t, lv, m.origin, m.rot).entrySet()) {
+                        BlockState b = e.getValue();
+                        if (b.isAir() || b.hasBlockEntity()) continue;
+                        anyTheme.add(b.getBlock());
+                        if (fix == Fix.AUTO) at.computeIfAbsent(e.getKey(), k -> new java.util.HashSet<>()).add(b.getBlock());
+                    }
+                }
+            }
+        }
         List<ModuleBuilder.Op> ops = new ArrayList<>();
         List<ModuleBuilder.Op> clears = new ArrayList<>();
         for (ModuleBuilder.Op op : all) {
@@ -382,10 +493,13 @@ public final class Kingdoms {
             if (op.state().isAir()) {
                 // the blueprint's open spaces: clear what nature put there and the building's own old blocks,
                 // never what players placed (torches, beds, chests, their own decorations)
-                if (world.isAir() || !(ModuleBuilder.natural(world) || own.contains(world.getBlock()))) continue;
+                if (world.isAir()) continue;
+                boolean mine = fix == Fix.AUTO ? at.getOrDefault(op.pos(), Set.of()).contains(world.getBlock()) : own.contains(world.getBlock());
+                if (!(ModuleBuilder.natural(world) || mine)) continue;
                 clears.add(op);
                 continue;
             }
+            if (gentle && !(ModuleBuilder.natural(world) || anyTheme.contains(world.getBlock()))) continue;
             ops.add(op);
         }
         // top down, so nothing is left floating, then the blueprint's blocks bottom up
@@ -470,6 +584,8 @@ public final class Kingdoms {
 
     /** Runs after a module's blocks are all set: the Keep takes the Heart in. */
     static void afterBuild(MinecraftServer server, Clan clan, Clan.PlacedModule m) {
+        m.blueprint = stampOf(m);
+        KingdomData.get(server).setDirty();
         if (!m.module.equals("keep")) return;
         ModuleDefinition def = Definitions.modules().get("keep");
         int[] h = def == null ? null : def.level(m.level).marks().get("heart");
@@ -513,9 +629,9 @@ public final class Kingdoms {
         List<ModuleBuilder.Op> ops = ModuleBuilder.changeOps(level, before, after, kept);
         // new top floors may rise over trees: clear natural blocks in the way
         KingdomData.get(player.server).setDirty();
-        ModuleBuilder.queue(level, ops, () -> afterBuild(player.server, clan, m), clearOut(level, m, def));
+        rebuild(player.server, clan, m, def, ops);
         return Component.literal("Upgrading the " + def.nameIn(m.theme) + " to level " + roman(next) + "."
-                + (kept[0] > 0 ? " " + kept[0] + " of your own blocks are kept." : "")).withStyle(ChatFormatting.GREEN);
+                + " Your own blocks and chests stay.").withStyle(ChatFormatting.GREEN);
     }
 
     public static Component retheme(ServerPlayer player, int uid, String themeId) {
@@ -540,7 +656,7 @@ public final class Kingdoms {
         Map<BlockPos, BlockState> after = ModuleBlocks.blocks(m);
         int[] kept = {0};
         List<ModuleBuilder.Op> ops = ModuleBuilder.changeOps(level, before, after, kept);
-        ModuleBuilder.queue(level, ops, () -> afterBuild(player.server, clan, m), clearOut(level, m, def));
+        rebuild(player.server, clan, m, def, ops);
         KingdomData.get(player.server).setDirty();
         return Component.literal("Turning the " + def.name() + " into a " + def.nameIn(themeId) + " for " + coins + " coins.").withStyle(ChatFormatting.GREEN);
     }

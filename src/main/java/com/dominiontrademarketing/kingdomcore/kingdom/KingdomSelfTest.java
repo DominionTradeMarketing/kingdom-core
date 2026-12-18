@@ -210,6 +210,18 @@ public final class KingdomSelfTest {
                     if (!level.getBlockState(wallAt).equals(wallWas)) bad.add("repair: wall not restored (" + msg.getString() + ")");
                     if (!level.getBlockState(airAt).isAir()) bad.add("repair: dirt in the hall not cleared");
                     if (!level.getBlockState(airAt2).is(Blocks.DIAMOND_BLOCK)) bad.add("repair: removed a player's block");
+                    // after an update changes the blueprint, the building catches up on its own; a player's block stays
+                    keepM.blueprint = 0;
+                    level.setBlock(wallAt, Blocks.AIR.defaultBlockState(), 2);
+                    Clan.PlacedModule refreshed = null;
+                    for (int i = 0; i < 64 && refreshed != keepM; i++) {
+                        refreshed = Kingdoms.refreshOutdated(server);
+                        ModuleBuilder.finishAll();
+                        if (keepM.blueprint == Kingdoms.stampOf(keepM)) break;
+                    }
+                    if (keepM.blueprint != Kingdoms.stampOf(keepM)) bad.add("auto refresh: Keep not brought up to its blueprint");
+                    if (!level.getBlockState(wallAt).equals(wallWas)) bad.add("auto refresh: wall not restored");
+                    if (!level.getBlockState(airAt2).is(Blocks.DIAMOND_BLOCK)) bad.add("auto refresh: removed a player's block");
                     level.setBlock(airAt2, Blocks.AIR.defaultBlockState(), 2);
                     if (!Kingdoms.repairOps(level, keepM, Definitions.modules().get("keep"), Definitions.themes().get(keepM.theme)).isEmpty())
                         bad.add("repair: still blocks to fix after repairing");
@@ -297,12 +309,34 @@ public final class KingdomSelfTest {
                     }
                 }
                 if (mine != null) level.setBlock(mine, Blocks.DIAMOND_BLOCK.defaultBlockState(), 2);
+                // a wall left over from an older version of the blueprint (another theme's block in a spot the upgrade
+                // doesn't change): the upgrade must still bring it to the new blueprint, no Repair needed
+                BlockPos stale = null;
+                BlockState staleWant = null;
+                BlockState staleBlock = null;
+                for (BlockState other : ModuleBlocks.blocks(Definitions.modules().get(forge.module),
+                        Definitions.themes().get(forge.theme.equals("dread") ? "arcane" : "dread"), 1, forge.origin, forge.rot).values()) {
+                    if (!other.isAir() && !other.hasBlockEntity() && other.isCollisionShapeFullBlock(level, forge.origin)) { staleBlock = other; break; }
+                }
+                for (Map.Entry<BlockPos, BlockState> e : l1.entrySet()) {
+                    BlockState next = l2.get(e.getKey());
+                    if (staleBlock != null && !e.getValue().isAir() && !e.getValue().hasBlockEntity() && next != null && next.equals(e.getValue())
+                            && e.getKey().getY() > Y + 1 && !e.getKey().equals(mine) && next.getBlock() != staleBlock.getBlock()) {
+                        stale = e.getKey();
+                        staleWant = next;
+                        break;
+                    }
+                }
+                if (stale != null) level.setBlock(stale, staleBlock, 2);
                 long bank = clan.bank;
                 var msg = Kingdoms.upgrade(king, forge.uid);
                 ModuleBuilder.finishAll();
                 if (forge.level != 2) bad.add("upgrade: " + msg.getString());
                 if (clan.bank >= bank) bad.add("upgrade was free");
                 if (mine != null && !level.getBlockState(mine).is(Blocks.DIAMOND_BLOCK)) bad.add("player block lost in upgrade");
+                if (stale == null) bad.add("upgrade: no spot found for the old-blueprint check");
+                else if (!ModuleBuilder.same(level.getBlockState(stale), staleWant))
+                    bad.add("upgrade left an old-blueprint block at " + stale + ": " + level.getBlockState(stale) + " (needed Repair)");
                 check(level, forge, bad, mine);
                 // re-theme
                 String to = forge.theme.equals("dread") ? "arcane" : "dread";

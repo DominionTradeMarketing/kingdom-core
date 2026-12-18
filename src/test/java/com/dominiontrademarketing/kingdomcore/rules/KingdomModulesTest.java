@@ -209,4 +209,67 @@ class KingdomModulesTest {
         KingdomCosts.refund(Map.of("a", 3), stock, 0.5);
         assertEquals(3, stock.get("a"));
     }
+
+    // ---- windows (play test 2026-12-18: "Stop doing this with windows": a pane right beside the Keep's door)
+
+    private static final Set<String> SOLID_ROLES = Set.of("WALL", "WALL2", "BEAM", "TRIM", "FOUNDATION", "PALISADE", "ACCENT",
+            "ACCENT2", "ROOF", "ROOF2", "CHIMNEY", "CRYSTAL_BLOCK", "STATUE", "TREE_LOG", "FLOOR", "PATH", "GRASS", "HEDGE",
+            "TREE_LEAVES", "MAGIC");
+    private static final String[] NOT_SOLID = {"pane", "bars", "fence", "door", "stairs", "slab", "trapdoor", "carpet", "lantern",
+            "torch", "candle", "chain", "button", "sign", "banner", "_wall", "ladder", "rail", "flower", "sapling", "campfire", "bed",
+            "rod", "head", "skull", "pot", "air", "glass"};
+
+    private static String role(String token) {
+        return token == null ? null : token.split("\\[")[0];
+    }
+
+    private static boolean solid(String token) {
+        String r = role(token);
+        if (r == null || r.equals("AIR")) return false;
+        if (r.startsWith("minecraft:")) {
+            for (String k : NOT_SOLID) if (r.contains(k)) return false;
+            return true;
+        }
+        return SOLID_ROLES.contains(r);
+    }
+
+    private static boolean window(String token) {
+        return "WINDOW".equals(role(token));
+    }
+
+    @Test
+    void windowsSitFlushInStraightWallsAwayFromDoors() throws Exception {
+        java.util.List<String> bad = new java.util.ArrayList<>();
+        try (Stream<Path> files = Files.list(DATA.resolve("kingdom_modules"))) {
+            for (Path p : files.sorted().toList()) {
+                String id = p.getFileName().toString().replace(".json", "");
+                ModuleDefinition m = ModuleDefinition.fromJson(id, read(p));
+                for (int l = 1; l <= m.maxLevel(); l++) {
+                    for (String style : Set.of("gable", "spire", "curve", "flat", "dome")) {
+                        ModuleDefinition.Shape s = m.level(l).shape(style);
+                        int lvl = l;
+                        s.forEach((x, y, z, t) -> {
+                            if (!window(t)) return;
+                            for (int dx = -1; dx <= 1; dx++)
+                                for (int dy = -1; dy <= 1; dy++)
+                                    for (int dz = -1; dz <= 1; dz++)
+                                        if ("DOOR".equals(role(s.at(x + dx, y + dy, z + dz)))) {
+                                            bad.add(id + " L" + lvl + " " + style + " window beside a door at " + x + " " + y + " " + z);
+                                            return;
+                                        }
+                            java.util.function.BiFunction<Integer, Integer, Boolean> held =
+                                    (a, b) -> solid(s.at(a, y, b)) || window(s.at(a, y, b));
+                            boolean alongX = held.apply(x - 1, z) && held.apply(x + 1, z);
+                            boolean alongZ = held.apply(x, z - 1) && held.apply(x, z + 1);
+                            boolean openZ = !solid(s.at(x, y, z - 1)) && !solid(s.at(x, y, z + 1));
+                            boolean openX = !solid(s.at(x - 1, y, z)) && !solid(s.at(x + 1, y, z));
+                            if (!((alongX && openZ) || (alongZ && openX)))
+                                bad.add(id + " L" + lvl + " " + style + " window not flush in a straight wall at " + x + " " + y + " " + z);
+                        });
+                    }
+                }
+            }
+        }
+        assertTrue(bad.isEmpty(), bad.size() + " badly placed windows, e.g. " + bad.subList(0, Math.min(5, bad.size())));
+    }
 }

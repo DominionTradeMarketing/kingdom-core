@@ -120,6 +120,8 @@ public final class Clan {
         public long lastProduced;
         /** Part-made items carried over between production runs. */
         public final Map<String, Double> carry = new LinkedHashMap<>();
+        /** Stamp of the blueprint its blocks were last brought up to (0 = before stamps); see Kingdoms.refreshOutdated. */
+        public int blueprint;
 
         public PlacedModule(int uid, String module, String theme, int level, BlockPos origin, int rot, long placedAt) {
             this.uid = uid;
@@ -146,6 +148,7 @@ public final class Clan {
             CompoundTag c = new CompoundTag();
             carry.forEach(c::putDouble);
             t.put("carry", c);
+            t.putInt("blueprint", blueprint);
             return t;
         }
 
@@ -157,6 +160,7 @@ public final class Clan {
             m.lastProduced = t.getLong("lastProduced");
             CompoundTag c = t.getCompound("carry");
             for (String k : c.getAllKeys()) m.carry.put(k, c.getDouble(k));
+            m.blueprint = t.getInt("blueprint");
             return m;
         }
     }

@@ -3566,6 +3566,66 @@ DECOR = [
 ]
 
 
+# ------------------------------------------------------------------ window tidy-up
+
+# roles that make a full, solid wall block (anything else next to a window doesn't hold it in a wall)
+SOLID_ROLES = {"WALL", "WALL2", "BEAM", "TRIM", "FOUNDATION", "PALISADE", "ACCENT", "ACCENT2", "ROOF", "ROOF2", "CHIMNEY",
+               "CRYSTAL_BLOCK", "STATUE", "TREE_LOG", "FLOOR", "PATH", "GRASS", "HEDGE", "TREE_LEAVES", "MAGIC"}
+NOT_SOLID = ("pane", "bars", "fence", "door", "stairs", "slab", "trapdoor", "carpet", "lantern", "torch", "candle", "chain",
+             "button", "sign", "banner", "_wall", "ladder", "rail", "flower", "sapling", "campfire", "bed", "rod", "head",
+             "skull", "pot", "air", "glass")
+
+
+def is_solid(t):
+    if t is None or t == "AIR":
+        return False
+    r = t.split("[")[0]
+    if r.startswith("minecraft:"):
+        return not any(k in r for k in NOT_SOLID)
+    return r in SOLID_ROLES
+
+
+def is_window(t):
+    return t is not None and t.split("[")[0] == "WINDOW"
+
+
+def window_problems(g):
+    """Windows that look wrong in game (play test 2026-12-18): right beside a door, at a corner or the end of a wall,
+    sticking out of the wall, or with a wall, chest or shelf straight behind them. Returns [((x, y, z), why)]."""
+    doors = {p for p, t in g.cells.items() if t is not None and t.split("[")[0] == "DOOR"}
+    out = []
+    for (x, y, z), t in g.cells.items():
+        if not is_window(t):
+            continue
+        if any((x + dx, y + dy, z + dz) in doors for dx in (-1, 0, 1) for dy in (-1, 0, 1) for dz in (-1, 0, 1)):
+            out.append(((x, y, z), "beside a door"))
+            continue
+        held = lambda p: is_solid(g.get(*p)) or is_window(g.get(*p))
+        along_x = held((x - 1, y, z)) and held((x + 1, y, z))
+        along_z = held((x, y, z - 1)) and held((x, y, z + 1))
+        open_z = not is_solid(g.get(x, y, z - 1)) and not is_solid(g.get(x, y, z + 1))
+        open_x = not is_solid(g.get(x - 1, y, z)) and not is_solid(g.get(x + 1, y, z))
+        if not ((along_x and open_z) or (along_z and open_x)):
+            out.append(((x, y, z), "not set in a straight wall with open air both sides"))
+    return out
+
+
+def tidy_windows(g):
+    """Turns every badly placed window into the wall around it (or air if nothing holds it), until none are left."""
+    for _ in range(8):
+        bad = window_problems(g)
+        if not bad:
+            return
+        for (x, y, z), _why in bad:
+            near = [g.get(x - 1, y, z), g.get(x + 1, y, z), g.get(x, y, z - 1), g.get(x, y, z + 1), g.get(x, y - 1, z), g.get(x, y + 1, z)]
+            walls_near = [n.split("[")[0] for n in near if is_solid(n) and not n.startswith("minecraft:")]
+            if walls_near:
+                g.put(x, y, z, max(set(walls_near), key=walls_near.count))
+            else:
+                g.put(x, y, z, "WALL" if any(is_solid(n) for n in near) else "AIR")
+    raise ValueError("windows still misplaced: " + str(window_problems(g)[:5]))
+
+
 # ------------------------------------------------------------------ costs (Draft, all tunable in the JSON files)
 
 def costs(mid, m):
@@ -3615,6 +3675,8 @@ def main():
             data["theme_only"] = m["theme_only"]
         for lvl in range(3):
             level = {}
+            for st in ROOF_STYLES:
+                tidy_windows(shape[st][lvl])
             g0 = shape["gable"][lvl]
             level["marks"] = g0.marks
             level["npcs"] = g0.npcs
