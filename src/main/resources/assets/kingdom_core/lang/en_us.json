@@ -314,5 +314,6 @@
   "item.kingdom_core.raw_silver": "Raw Silver",
   "item.kingdom_core.silver_ingot": "Silver Ingot",
   "item.kingdom_core.raw_deepsteel": "Raw Deepsteel",
-  "item.kingdom_core.deepsteel_ingot": "Deepsteel Ingot"
+  "item.kingdom_core.deepsteel_ingot": "Deepsteel Ingot",
+  "item.kingdom_core.geode": "Geode"
 }

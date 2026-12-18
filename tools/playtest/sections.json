@@ -98,6 +98,7 @@
       "src/main/resources/data/kingdom_core/kingdom_settings/economy.json",
       "src/main/java/com/dominiontrademarketing/kingdomcore/economy/**",
       "src/main/java/com/dominiontrademarketing/kingdomcore/mining/**",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/client/OreSenseClient.java",
       "src/main/java/com/dominiontrademarketing/kingdomcore/rules/MiningSettings.java",
       "src/main/resources/data/kingdom_core/kingdom_settings/mining.json",
       "src/main/resources/data/kingdom_core/worldgen/**",

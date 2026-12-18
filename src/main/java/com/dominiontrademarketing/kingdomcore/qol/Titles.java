@@ -154,6 +154,7 @@ public final class Titles {
                 yield new long[] {pages.stream().filter(pg -> r.lore.contains(pg.id())).count(), Math.max(1, pages.size())};
             }
             case LEVEL -> new long[] {r.level, t.count()};
+            case ORES_MINED -> new long[] {r.oresMined, t.count()};
         };
     }
 
