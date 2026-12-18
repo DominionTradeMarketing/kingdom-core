@@ -995,7 +995,12 @@ public final class GameplaySelfTest {
     private static String discord() {
         if (DiscordBridge.isEnabled()) return "FAIL enabled with no webhook set";
         DiscordBridge.announce("smoke test");
-        return "OK";
+        // /join and !join answer with this; Discord refuses messages over 2000 characters
+        String join = DiscordBridge.joinText();
+        if (join.length() > 2000) return "FAIL join guide too long for Discord (" + join.length() + ")";
+        if (!join.contains("Install%20Kingdom%20Core.bat") || !join.contains("cried-welch.tun.ply.gg") || !join.contains("shortcut"))
+            return "FAIL join guide is missing the installer, address or shortcut step";
+        return "OK joinGuide=" + join.length();
     }
 
     // ------------------------------------------------------------ land guards
