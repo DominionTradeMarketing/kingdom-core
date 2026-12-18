@@ -9,7 +9,8 @@
       "type": "kill",
       "target": "kingdom_core:thornling",
       "count": 6,
-      "text": "Thornlings cut down"
+      "text": "Thornlings cut down",
+      "hint": "Just past the safe ring (300+ blocks from town). Follow the arrow."
     }
   ],
   "rewards": {

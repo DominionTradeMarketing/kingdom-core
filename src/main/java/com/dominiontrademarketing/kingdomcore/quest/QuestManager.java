@@ -255,9 +255,6 @@ public final class QuestManager {
     public static Component accept(ServerPlayer player, String questId) {
         QuestDefinition quest = Definitions.quests().get(questId);
         if (quest == null) return Chat.error("No quest called " + questId + ".");
-        if (!NpcManager.isNear(player, giverRole(quest))) {
-            return Chat.error("Talk to the " + giverTitle(quest) + " to accept this quest.");
-        }
         KingdomData data = KingdomData.get(player.server);
         PlayerRecord record = data.player(player.getUUID());
         switch (status(player, record, quest)) {
@@ -279,16 +276,17 @@ public final class QuestManager {
     }
 
     /**
-     * Bounties from the Bounty Board can be handed in from anywhere (quest log J, "Hand in now"); kill-only ones finish
-     * by themselves the moment the last kill lands. Story quests are still handed in to their NPC.
+     * Every quest can be taken and handed in from anywhere, from the quest log (J): Accept and Hand in now (play test
+     * 2026-12-17: "why can't I make quests active"). Talking to the NPC still works too.
      */
     public static boolean fieldTurnIn(QuestDefinition quest) {
-        return quest.repeatable() && NpcManager.Role.QUEST_BOARD.id().equals(quest.giver());
+        return true;
     }
 
+    /** Quests with only kill and boss objectives finish by themselves the moment the last one is done. */
     public static boolean autoFinishes(QuestDefinition quest) {
-        return fieldTurnIn(quest) && !quest.objectives().isEmpty()
-                && quest.objectives().stream().allMatch(o -> o.type() == QuestDefinition.ObjectiveType.KILL);
+        return !quest.objectives().isEmpty() && quest.objectives().stream()
+                .allMatch(o -> o.type() == QuestDefinition.ObjectiveType.KILL || o.type() == QuestDefinition.ObjectiveType.BOSS);
     }
 
     /** Finishes every kill-only bounty the player has completed, right where they stand. */
@@ -333,13 +331,15 @@ public final class QuestManager {
             msg.append(Component.literal(" ")).append(CompanionManager.unlock(player, quest.rewardCompanion()));
         }
         celebrate(player, quest);
+        StoryChains.continueStory(player, questId);
         refreshBoard(player, quest);
         return msg;
     }
 
     /** The finish moment: a big title with the reward, a fanfare and a burst of light around the player. */
     static void celebrate(ServerPlayer player, QuestDefinition quest) {
-        String head = fieldTurnIn(quest) ? "Bounty complete!" : "Quest complete!";
+        StoryChains.Place story = StoryChains.place(quest.id());
+        String head = quest.repeatable() ? "Bounty complete!" : story != null ? story.chain().title() + " " + story.part() + "/" + story.chain().parts() + " done!" : "Quest complete!";
         StringBuilder sub = new StringBuilder(quest.name());
         String reward = rewardShort(quest);
         if (!reward.isEmpty()) sub.append("  +").append(reward);

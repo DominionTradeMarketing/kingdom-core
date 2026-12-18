@@ -2,20 +2,21 @@
   "name": "The Poison Coil",
   "giver": "tavern",
   "requires_quest": "swamp_scout_recon",
-  "description": "It's a serpent, and a big one. Before anyone faces it, we need antivenom. Hunt cave spiders for their venom and bring fermented spider eyes.",
+  "description": "It's a serpent, and a big one. Before anyone faces it, we need antivenom. Hunt cave spiders for their venom and bring spider eyes for the brew.",
   "objectives": [
     {
       "type": "kill",
       "target": "minecraft:cave_spider",
       "text": "Cave spiders slain",
-      "hint": "Cave spiders guard mineshaft spawners.",
+      "hint": "Go into any cave or dig down below the surface: cave spiders come to you.",
       "count": 4
     },
     {
       "type": "deliver",
-      "target": "minecraft:fermented_spider_eye",
-      "text": "Fermented spider eyes",
-      "hint": "Craft: spider eye, sugar, brown mushroom.",
+      "target": "minecraft:spider_eye",
+      "from": "minecraft:spider",
+      "text": "Spider eyes for the antivenom",
+      "hint": "Every spider drops an eye while you need them.",
       "count": 4
     }
   ],

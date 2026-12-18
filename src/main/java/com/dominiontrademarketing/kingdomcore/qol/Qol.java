@@ -48,6 +48,7 @@ public final class Qol {
         bus.addListener(Titles::onNameFormat);
         bus.addListener(Titles::onTabListName);
         bus.addListener(Qol::onTick);
+        NoHunger.register(bus);
         bus.addListener(Qol::onStopped);
     }
 
@@ -72,7 +73,18 @@ public final class Qol {
                                 .then(Commands.argument("amount", IntegerArgumentType.integer(-1))
                                         .executes(c -> reply(c, p -> Pouch.withdraw(p, ResourceLocationArgument.getId(c, "item").toString(),
                                                 IntegerArgumentType.getInteger(c, "amount")))))))
-                        .then(Commands.literal("deposit").executes(c -> reply(c, Pouch::deposit)))
+                        .then(Commands.literal("deposit").executes(c -> reply(c, Pouch::deposit))
+                                .then(Commands.literal("quiet").executes(c -> reply(c, p -> Pouch.deposit(p, false)))))
+                        .then(Commands.literal("put").then(Commands.argument("slot", IntegerArgumentType.integer(0, 35))
+                                .executes(c -> reply(c, p -> Pouch.put(p, IntegerArgumentType.getInteger(c, "slot"), false, true)))
+                                .then(Commands.argument("all", BoolArgumentType.bool())
+                                        .executes(c -> reply(c, p -> Pouch.put(p, IntegerArgumentType.getInteger(c, "slot"),
+                                                BoolArgumentType.getBool(c, "all"), true)))
+                                        .then(Commands.literal("quiet")
+                                                .executes(c -> reply(c, p -> Pouch.put(p, IntegerArgumentType.getInteger(c, "slot"),
+                                                        BoolArgumentType.getBool(c, "all"), false)))))))
+                        .then(Commands.literal("junk").then(Commands.argument("on", BoolArgumentType.bool())
+                                .executes(c -> reply(c, p -> Pouch.setJunk(p, BoolArgumentType.getBool(c, "on"))))))
                         .then(Commands.literal("auto").then(Commands.argument("on", BoolArgumentType.bool())
                                 .executes(c -> reply(c, p -> Pouch.setAuto(p, BoolArgumentType.getBool(c, "on")))))))
                 .then(Commands.literal("magnet").then(Commands.argument("on", BoolArgumentType.bool())
