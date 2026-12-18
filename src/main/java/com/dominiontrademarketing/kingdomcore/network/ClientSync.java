@@ -734,7 +734,7 @@ public final class ClientSync {
             if (info.night() && player.level().isDay() && !hint.toLowerCase(java.util.Locale.ROOT).contains("night")) {
                 return guide(goalJson(hint + " (they come out at night)", null, player), name, "They come out at night");
             }
-            return guide(goalJson(hint, null, player), name, "Around here: look for the glow");
+            return guide(goalJson("Search nearby: " + name, null, player), name, "You're here. More come to you: look for the yellow !");
         }
         return guide(goalJson(hint, null, player), name, "");
     }
