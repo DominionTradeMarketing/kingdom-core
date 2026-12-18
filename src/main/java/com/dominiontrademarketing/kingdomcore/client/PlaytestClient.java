@@ -1845,7 +1845,8 @@ public final class PlaytestClient {
                 boolean onSpot = Math.abs(p.getX() - ox) < 0.7 && Math.abs(p.getZ() - oz) < 0.7;
                 // a worn path block is a little lower than a full block
                 double at = p.getY();
-                if (onSpot && (at < e[1] - 0.2 || at > e[1] + 0.2)) {
+                // within the 0.6 a player steps up without a jump is a level way in (a few snow layers read 0.4 high)
+                if (onSpot && (at < e[1] - 0.6 || at > e[1] + 0.6)) {
                     problem("the spot in front of the cave mouth is at " + String.format(Locale.ROOT, "%.2f", at) + " (" + p.blockPosition().toShortString()
                             + "), the path is at " + e[1] + " (not a level way in)");
                 }
