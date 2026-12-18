@@ -3277,7 +3277,7 @@ def building_set():
     add("storehouse", name="Storehouse", snap="cell", cells=(1, 1), tier=0,
         shape=storehouse_shape(),
         names=["Storehouse", "Hoard", "Granary", "Vaultworks", "Reliquary"],
-        about="Clan materials. Building costs pull from it. More stock room each level.")
+        about="Holds the clan stock that stations craft with. More stock room each level.")
     add("farm", name="Farm", snap="cell", cells=(1, 1), tier=0, shape=farm_shape(),
         names=["Farmstead", "Blight Fields", "Grove Garden", "Mushroom Cellar", "Herb Terraces"],
         about="Fields worked by a Farmer. Produces food and crops into the Storehouse.")
@@ -3328,7 +3328,7 @@ def building_set():
         about="Feast hall and throne. Raid defense rallies here.")
     add("wonder", name="Wonder", snap="cell", cells=(3, 3), tier=5, shape=wonder_shape(),
         names=["Sky Keep", "Obsidian Citadel", "World Tree", "Great Engine", "Astral Observatory"],
-        about="One per clan. Needs materials from every boss. Unlocks the theme's best recipe.")
+        about="One per clan, the crown of the kingdom. Unlocks the theme's best recipe.")
     # fantastical
     add("crystal_pylon", name="Crystal Pylon", snap="free", tier=0, shape=pylon_shape(),
         names=["Crystal Pylon"] * 5,
@@ -3569,7 +3569,8 @@ DECOR = [
 # ------------------------------------------------------------------ costs (Draft, all tunable in the JSON files)
 
 def costs(mid, m):
-    """Coins and token materials per level. Higher tiers add one Twilight Forest material."""
+    """Clan coins per level. Kingdom building is coins only: no blocks or boss materials.
+    A level's "materials" map still takes item ids (gems later, Draft), but every level ships empty."""
     tier = m["tier"]
     cells = m.get("cells", (0, 0))
     big = cells[0] * cells[1] >= 2
@@ -3585,30 +3586,7 @@ def costs(mid, m):
         base = 40
     else:
         base = (300 + tier * 75) if big else (100 + tier * 25)
-    boss_mat = {0: None, 1: "twilightforest:naga_scale", 2: "twilightforest:fiery_ingot",
-                3: "twilightforest:carminite", 4: "twilightforest:arctic_fur", 5: "twilightforest:fiery_ingot"}
-    out = []
-    for lvl in (1, 2, 3):
-        mult = lvl
-        coins = base * mult
-        mats = {}
-        if m.get("decor"):
-            mats = {"WALL": 4 * lvl}
-        elif m["snap"] in ("edge", "corner"):
-            mats = {"WALL": 8 * lvl, "BEAM": 2 * lvl}
-        else:
-            mats = {"WALL": (32 if not big else 64) * lvl, "BEAM": (16 if not big else 32) * lvl, "WINDOW": 8 * lvl}
-            t = tier + (1 if lvl >= 2 else 0) + (1 if lvl >= 3 else 0)
-            mat = boss_mat.get(min(5, t))
-            if mat and t > 0 and m["snap"] == "cell":
-                mats[mat] = (2 if not big else 4) * lvl
-        if m.get("theme_only") and lvl == 3:
-            mats["COMPONENT"] = 4  # the theme workshop's component (kingdom_recipes/workshops.json)
-        if mid == "wonder":
-            mats.update({"twilightforest:naga_scale": 8, "twilightforest:fiery_ingot": 8, "twilightforest:carminite": 8,
-                         "twilightforest:arctic_fur": 8, "COMPONENT": 16})
-        out.append({"coins": coins, "materials": mats})
-    return out
+    return [{"coins": base * lvl, "materials": {}} for lvl in (1, 2, 3)]
 
 
 def main():

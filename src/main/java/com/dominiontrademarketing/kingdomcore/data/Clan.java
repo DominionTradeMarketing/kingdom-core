@@ -41,7 +41,7 @@ public final class Clan {
     /** A raid's war camp still standing: the blocks to put back (kingdom/WarCamps). */
     @Nullable
     public CompoundTag camp;
-    /** Shared building materials: item id to count. Building costs take from here first. */
+    /** The clan stock: item id to count. Production fills it; station crafting (and any item cost) takes from here first. */
     public final Map<String, Integer> stock = new LinkedHashMap<>();
     /** Every module placed in the kingdom. */
     public final List<PlacedModule> modules = new ArrayList<>();

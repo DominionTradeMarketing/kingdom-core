@@ -467,7 +467,8 @@ public class KingdomScreen extends Screen implements LayoutCheck {
     private void initTreasury() {
         int y = listTop;
         long coins = data.get("coins").getAsLong();
-        text(lx, y + 2, "Clan bank: " + data.get("bank").getAsLong() + " coins", 0xFFFFD84A, "", lw);
+        text(lx, y + 2, "Clan bank: " + data.get("bank").getAsLong() + " coins", 0xFFFFD84A,
+                "Buildings, upgrades, new tiers, themes and wages are all paid from here, in coins only.", lw);
         text(lx, y + 12, "Your coins: " + coins, 0xFFB0B0B0, "", lw);
         int bw = (lw - 8) / 3;
         int[] amounts = {10, 100, 1000};
@@ -478,14 +479,19 @@ public class KingdomScreen extends Screen implements LayoutCheck {
             b.active = coins >= amount;
         }
         button("Deposit my materials", lx, y + 44, lw,
-                "Moves every block and boss material that kingdom buildings and stations use from your inventory into the clan stock. "
-                        + "Building costs and crafting take from the stock first.", () -> run("kingdom clan stock deposit", true));
+                "Moves every boss material and item that kingdom stations craft with from your inventory into the clan stock. "
+                        + "Station crafting takes from the stock first. Building never needs materials, only coins.", () -> run("kingdom clan stock deposit", true));
         boolean unpaid = ClientState.bool(data, "unpaid");
         button((unpaid ? "§c" : "") + "NPCs " + ClientState.integer(data, "npcUsed") + "/" + ClientState.integer(data, "npcSlots")
                         + " · wages " + ClientState.integer(data, "wages") + "/wk", lx, y + 64, lw,
                 (unpaid ? "Wages are unpaid: your NPCs stopped working until the bank can pay.\n" : "")
                         + "Wages come out of the clan bank every Monday, and are free in weeks nobody played. Talk to the Steward in the Keep "
                         + "to hire NPCs. Click to list them all in chat.", () -> run("kingdom clan npc", false));
+        // kingdom building is coins only: say so where the coins go in
+        if (y + 106 <= listBottom()) {
+            text(lx, y + 86, "Building costs coins only:", 0xFF8A5A0C, "", lw);
+            text(lx, y + 96, "no blocks or boss drops needed.", 0xFF909090, "", lw);
+        }
         // right page: the clan stock
         text(rx, y + 2, "Clan stock", 0xFFFFD84A, "Production fills the stock up to " + ClientState.integer(data, "stockCap")
                 + " of each item. A bigger Storehouse holds more.", rw);
@@ -537,7 +543,7 @@ public class KingdomScreen extends Screen implements LayoutCheck {
             ly += 11;
             // the cost as coins and item icons, never a cut-off line
             String coins = ClientState.integer(n, "coins") + " coins";
-            text(lx, ly + 4, coins, 0xFF8A5A0C, "From the clan bank.", font.width(coins) + 2);
+            text(lx, ly + 4, coins, 0xFF8A5A0C, "From the clan bank. Coins are all it takes.", font.width(coins) + 2);
             int ix = lx + font.width(coins) + 6;
             if (n.has("items")) {
                 for (JsonElement e : n.getAsJsonArray("items")) {

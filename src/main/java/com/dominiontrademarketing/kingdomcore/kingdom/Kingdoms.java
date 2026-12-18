@@ -119,12 +119,13 @@ public final class Kingdoms {
     }
 
     /**
-     * Tries to pay coins from the clan bank and materials from the stock, then the player's inventory.
+     * Tries to pay coins from the clan bank, plus any materials from the stock, then the player's inventory.
+     * Kingdom prices ship coins only; the materials map stays for an optional later item cost (gems, Draft).
      * Returns null when paid, or what is missing.
      */
     @Nullable
     static String pay(ServerPlayer player, Clan clan, long coins, Map<String, Integer> materials) {
-        if (clan.bank < coins) return "The clan bank needs " + coins + " coins (it has " + clan.bank + "). Deposit with the Blueprint book or /kingdom clan bank deposit.";
+        if (clan.bank < coins) return "The clan bank needs " + coins + " coins (it has " + clan.bank + "). Any clan member can put coins in: Kingdom Book (I), Treasury tab, or /kingdom clan bank deposit <amount>.";
         Map<String, Integer> missing = KingdomCosts.missing(materials, clan.stock, carried(player));
         if (!missing.isEmpty()) return "Still needed: " + describe(missing) + ". Bring them or put them in the clan stock.";
         clan.bank -= coins;

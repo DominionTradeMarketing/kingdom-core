@@ -147,7 +147,7 @@ public final class KingdomGuide {
         d.subtitle("A home base for your clan");
         if (now == null) {
             d.chip("Kingdom started", "good");
-            d.greet("Your kingdom is up and running. Press I for the Kingdom Book to build more.");
+            d.greet("Your kingdom is up and running. Press I for the Kingdom Book to build more. Every building, upgrade and new tier costs clan coins only.");
         } else {
             d.chip("Step " + now.number() + " of " + STEPS, "info");
             d.greet(now.id().equals("naga") ? "Beat the Naga, and you can found a kingdom with your clan."
@@ -175,7 +175,8 @@ public final class KingdomGuide {
                 d.locked(all[i][1], n + ". " + all[i][2], "After step " + (n - 1) + ".");
             }
         }
-        d.after("The box on the right of your screen shows the current step too. Press I any time for the Kingdom Book.");
+        d.after("Building costs clan coins only, no blocks or boss drops: put coins in the clan bank from the Kingdom Book's Treasury tab. "
+                + "The box on the right of your screen shows the current step too. Press I any time for the Kingdom Book.");
         d.close("Close");
         ClientSync.openDialog(player, d);
     }

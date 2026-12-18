@@ -1,17 +1,11 @@
 {
-  "_note": "Clan kingdom prices (Draft). Tier 0 = Camp (needs the Naga to plant the Heart) ... 5 = Crown.",
+  "_note": "Clan kingdom prices (Draft). Tier 0 = Camp (needs the Naga to plant the Heart) ... 5 = Crown. Kingdom building is COINS ONLY: tier-ups, buildings, upgrades and themes cost clan coins and nothing else.",
+  "_gems_note": "Draft for later: tier_materials (and a module level's materials) still take item ids, so a late tier can ask for a few mining gems, e.g. {\"kingdom_core:<gem id>\": 3}. All empty for now.",
   "theme_cost": 1000,
   "theme_unlock_tier": 1,
   "tier_bosses": ["naga", "lich", "hydra", "ur_ghast", "snow_queen", "final_boss"],
   "tier_coins": [0, 400, 900, 1800, 3000, 5000],
-  "tier_materials": [
-    {},
-    {"minecraft:stone_bricks": 64, "minecraft:oak_log": 32, "twilightforest:naga_scale": 4},
-    {"minecraft:stone_bricks": 128, "minecraft:iron_ingot": 16, "twilightforest:fiery_ingot": 4},
-    {"minecraft:stone_bricks": 192, "minecraft:gold_ingot": 16, "twilightforest:carminite": 4},
-    {"minecraft:stone_bricks": 256, "minecraft:diamond": 4, "twilightforest:arctic_fur": 4},
-    {"minecraft:stone_bricks": 320, "minecraft:diamond": 8, "minecraft:nether_star": 1}
-  ],
+  "tier_materials": [{}, {}, {}, {}, {}, {}],
   "npc_slots": [1, 2, 3, 4, 5, 6],
   "level_tiers": [0, 2, 4],
   "full_refund_minutes": 10,
