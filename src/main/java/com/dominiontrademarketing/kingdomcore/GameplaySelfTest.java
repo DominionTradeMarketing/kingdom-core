@@ -1006,7 +1006,12 @@ public final class GameplaySelfTest {
                 || com.dominiontrademarketing.kingdomcore.update.ClientVersion.outdated("dev", "bb")
                 || com.dominiontrademarketing.kingdomcore.update.ClientVersion.outdated("aa", "dev"))
             return "FAIL client version check (" + cv.getSimpleName() + ")";
-        return "OK jarHash=" + own.substring(0, Math.min(12, own.length()));
+        // /join and !join answer with this; Discord refuses messages over 2000 characters
+        String join = DiscordBridge.joinText();
+        if (join.length() > 2000) return "FAIL join guide too long for Discord (" + join.length() + ")";
+        if (!join.contains("Install%20Kingdom%20Core.bat") || !join.contains("cried-welch.tun.ply.gg") || !join.contains("shortcut"))
+            return "FAIL join guide is missing the installer, address or shortcut step";
+        return "OK joinGuide=" + join.length() + " jarHash=" + own.substring(0, Math.min(12, own.length()));
     }
 
     // ------------------------------------------------------------ land guards

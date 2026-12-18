@@ -153,7 +153,7 @@ and bring Discord messages into the game. No extra mod or bot program.
 3. In Discord, **Settings**, **Advanced**, turn on **Developer Mode**. Right-click the chat channel, **Copy Channel ID**.
 4. Put them in `"botToken"` and `"channelId"`, then restart.
 
-Typing `!online` in the channel lists who is playing. Nobody gets pinged by in-game chat (@everyone is blocked).
+Typing `!online` or `/online` in the channel lists who is playing. `/join` or `!join` (anyone can use it) posts how to install the modpack and join: the installer link, the desktop-shortcut rule and the server address (`serverAddress` in the config). The slash commands need the bot token; the bot adds them to the channel's Discord server on start. If the log says they couldn't be added, re-invite the bot with the `bot` and `applications.commands` scopes. `!join` works either way. Set `slashCommands` to false to turn them off. Nobody gets pinged by in-game chat (@everyone is blocked).
 Keep this file private: anyone with the webhook URL or bot token can post as it.
 
 ## 10. Friends' client pack (auto-updating)
