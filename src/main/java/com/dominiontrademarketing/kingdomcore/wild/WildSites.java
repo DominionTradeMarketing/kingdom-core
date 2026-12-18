@@ -782,6 +782,25 @@ public final class WildSites {
                         s.siteId, s.hit, s.box, ready ? "loaded" : "not loaded after 60 s", ready ? cachesNear(level, s.box.getCenter(), 48).size() : -1,
                         s.next, s.candidates.size());
             }
+            if (be == null && !ready) {
+                // how far each chunk of the site's land got (F = full and loaded, else the first letters of its stage,
+                // - = nothing): tells a slow generator from one chunk that is stuck
+                StringBuilder map = new StringBuilder();
+                for (int dz = -2; dz <= 2; dz++) {
+                    for (int dx = -2; dx <= 2; dx++) {
+                        if (level.getChunkSource().getChunkNow(s.hit.x + dx, s.hit.z + dz) != null) {
+                            map.append("F ");
+                            continue;
+                        }
+                        var any = level.getChunkSource().getChunk(s.hit.x + dx, s.hit.z + dz, net.minecraft.world.level.chunk.status.ChunkStatus.EMPTY, false);
+                        String st = any == null ? "-" : net.minecraft.core.registries.BuiltInRegistries.CHUNK_STATUS.getKey(any.getPersistedStatus()).getPath();
+                        map.append(st, 0, Math.min(4, st.length())).append(' ');
+                    }
+                    map.append("/ ");
+                }
+                KingdomCore.LOGGER.info("Wild find {}: land around chunk {} after 60 s: {}(tick {}, mspt {})", s.siteId, s.hit, map,
+                        server.getTickCount(), server.getAverageTickTimeNanos() / 1_000_000);
+            }
             if (be == null && s.next < s.candidates.size()) {
                 // land made before the wild sites existed (or a cache someone broke): keep looking
                 s.hit = null;
