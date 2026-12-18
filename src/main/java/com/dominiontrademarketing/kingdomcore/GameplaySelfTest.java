@@ -1702,9 +1702,15 @@ public final class GameplaySelfTest {
             var shot = new LivingIncomingDamageEvent(bandit, new DamageContainer(level.damageSources().arrow(arrow, hero), 2f));
             com.dominiontrademarketing.kingdomcore.enemy.AntiKite.onIncomingDamage(shot);
             if (bandit.getTarget() != hero) bad.add("shot bandit didn't target the archer");
+            // First the warning (stops, crouches), then the leap and rush, then it lands winded.
+            if (!bandit.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN)) bad.add("shot bandit gave no warning");
+            if (bandit.getDeltaMovement().y >= 0.3) bad.add("shot bandit leapt without a warning");
+            if (!com.dominiontrademarketing.kingdomcore.enemy.AntiKite.pounce(bandit, hero)) bad.add("bandit couldn't pounce");
             if (!bandit.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED)) bad.add("shot bandit didn't rush");
             if (bandit.getDeltaMovement().y < 0.3) bad.add("shot bandit didn't leap (dy " + bandit.getDeltaMovement().y + ")");
             if (bandit.getDeltaMovement().x >= 0) bad.add("bandit leapt away from the archer");
+            com.dominiontrademarketing.kingdomcore.enemy.AntiKite.winded(bandit);
+            if (!bandit.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN)) bad.add("bandit didn't land winded");
 
             troll.moveTo(center.getX() + 0.5, center.getY(), center.getZ() + 10.5, 0, 0);
             level.addFreshEntity(troll);
