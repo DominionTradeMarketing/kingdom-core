@@ -1377,7 +1377,6 @@ public final class PlaytestClient {
     private static double hydraStartDist;
     private static double hydraFastest;
     private static net.minecraft.world.phys.Vec3 hydraLast;
-    private static Entity hydraTarget;
 
     @Nullable
     private static Entity hydra() {
@@ -1424,34 +1423,35 @@ public final class PlaytestClient {
             return hydraFastest < 0.5 ? String.format(Locale.ROOT, "the Hydra never charged (fastest step %.2f)", hydraFastest) : null;
         });
         shot(s, "hydra-after-charge");
-        // A real swing on the part nearest to us (a neck or the body), from 3 blocks out, outside its body.
+        // A real swing on the part nearest to us (a neck or the body), from 3 blocks out, outside its body. It keeps
+        // moving, so step next to it again until a part is in reach, then swing.
         s.add((mc, t) -> {
             Entity h = hydra();
-            if (h == null || h.getParts() == null) return true;
-            if (t == 0) {
-                Entity near = null;
-                for (Entity part : h.getParts()) {
-                    // Heads that haven't grown yet park far away (at the world origin): only parts on the body count.
-                    if (part.getBbWidth() > 0.1f && part.distanceTo(h) < 12 && (near == null || part.distanceTo(mc.player) < near.distanceTo(mc.player))) near = part;
-                }
-                if (near == null) return true;
-                hydraTarget = near;
+            if (h == null || h.getParts() == null || t > 300) return true;
+            Entity near = null;
+            for (Entity part : h.getParts()) {
+                // Heads that haven't grown yet park far away (at the world origin): only parts on the body count.
+                if (part.getBbWidth() > 0.1f && part.distanceTo(h) < 12
+                        && (near == null || part.getBoundingBox().distanceToSqr(mc.player.getEyePosition()) < near.getBoundingBox().distanceToSqr(mc.player.getEyePosition()))) near = part;
+            }
+            if (near == null) return true;
+            double reach = Math.sqrt(near.getBoundingBox().distanceToSqr(mc.player.getEyePosition()));
+            if (t >= 30 && reach < 2.8) {
+                hydraStartDist = ((net.minecraft.world.entity.LivingEntity) h).getHealth();
+                note(String.format(Locale.ROOT, "swinging at a Hydra part %.1f blocks away after %d ticks", reach, t));
+                mc.gameMode.attack(mc.player, near);
+                mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+                return true;
+            }
+            if (t % 10 == 0) {
                 net.minecraft.world.phys.Vec3 c = near.getBoundingBox().getCenter();
                 net.minecraft.world.phys.Vec3 out = c.subtract(h.position()).multiply(1, 0, 1);
                 out = out.lengthSqr() < 0.01 ? new net.minecraft.world.phys.Vec3(1, 0, 0) : out.normalize();
-                net.minecraft.world.phys.Vec3 at = c.add(out.scale(near.getBbWidth() / 2 + 2.5));
+                net.minecraft.world.phys.Vec3 at = c.add(out.scale(near.getBbWidth() / 2 + 1.2));
                 mc.player.connection.sendCommand(String.format(Locale.ROOT, "tp @s %.1f %.1f %.1f facing %.1f %.1f %.1f",
-                        at.x, near.getY(), at.z, c.x, c.y, c.z));
-                return false;
+                        at.x, Math.max(near.getY(), h.getY()), at.z, c.x, c.y, c.z));
             }
-            if (t < 30) return false; // full swing charge
-            Entity target = hydraTarget;
-            hydraStartDist = ((net.minecraft.world.entity.LivingEntity) h).getHealth();
-            note(String.format(Locale.ROOT, "swinging at %s (%.1f blocks away)", target == null ? "nothing" : BuiltInRegistries.ENTITY_TYPE.getKey(target.getType()),
-                    target == null ? 0 : target.distanceTo(mc.player)));
-            if (target != null) mc.gameMode.attack(mc.player, target);
-            mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
-            return true;
+            return false;
         });
         waitTicks(s, 10);
         check(s, () -> {
@@ -1462,6 +1462,8 @@ public final class PlaytestClient {
             return lost > 0 ? null : "a sword swing on the Hydra's body did nothing (chat: " + chatSince() + ")";
         });
         shot(s, "hydra-swing");
+        // Out of the world, not /kill: a killed Hydra leaves its treasure chest where the clan's Keep goes next.
+        cmd(s, "tp @e[type=twilightforest:hydra] ~ -200 ~");
         cmd(s, "kill @e[type=twilightforest:hydra]");
         cmd(s, "item replace entity @s weapon.mainhand with minecraft:air");
         waitTicks(s, 20);
