@@ -17,7 +17,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 /**
- * /kingdom mount ...: whistle, journal, claim, choose, coat, buy, heal, upgrade, bags, stay on|off; /kingdom mount give &lt;player&gt; &lt;id&gt; for operators.
+ * /kingdom mount ...: whistle, journal, claim, choose, coat, buy, heal, upgrade, bags, stay on|off; /kingdom mount give &lt;player&gt; &lt;id|all&gt; for operators.
  * The keys and menu buttons run these.
  */
 public final class MountCommands {
@@ -25,6 +25,8 @@ public final class MountCommands {
 
     private static final SuggestionProvider<CommandSourceStack> MOUNTS =
             (c, b) -> SharedSuggestionProvider.suggest(Mounts.all().keySet(), b);
+    private static final SuggestionProvider<CommandSourceStack> GIVE = (c, b) -> SharedSuggestionProvider.suggest(
+            java.util.stream.Stream.concat(java.util.stream.Stream.of("all"), Mounts.all().keySet().stream()), b);
     private static final SuggestionProvider<CommandSourceStack> UPGRADES =
             (c, b) -> SharedSuggestionProvider.suggest(java.util.Arrays.stream(MountUpgrade.values()).map(MountUpgrade::id), b);
     private static final SuggestionProvider<CommandSourceStack> COATS = (c, b) -> {
@@ -57,10 +59,18 @@ public final class MountCommands {
                         .executes(c -> reply(c, p -> MountMenus.coat(p, StringArgumentType.getString(c, "coat"))))))
                 .then(Commands.literal("give").requires(s -> s.hasPermission(2))
                         .then(Commands.argument("player", EntityArgument.player())
-                                .then(Commands.argument("id", StringArgumentType.word()).suggests(MOUNTS)
+                                .then(Commands.argument("id", StringArgumentType.word()).suggests(GIVE)
                                         .executes(c -> {
                                             ServerPlayer target = EntityArgument.getPlayer(c, "player");
                                             String id = StringArgumentType.getString(c, "id");
+                                            if (id.equals("all")) {
+                                                int n = 0;
+                                                for (String each : Mounts.all().keySet()) if (Mounts.give(target, each)) n++;
+                                                int added = n;
+                                                c.getSource().sendSuccess(() -> Component.literal("Gave " + target.getGameProfile().getName() + " "
+                                                        + added + " mounts (all " + Mounts.all().size() + "). Pick one in the Mount Journal."), true);
+                                                return Math.max(1, added);
+                                            }
                                             if (Mounts.get(id) == null) {
                                                 c.getSource().sendFailure(Component.literal("No mount called " + id + "."));
                                                 return 0;
