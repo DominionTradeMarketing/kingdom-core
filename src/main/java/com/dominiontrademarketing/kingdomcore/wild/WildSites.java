@@ -803,13 +803,10 @@ public final class WildSites {
                     }
                 }
             }
-            // the ticket only lives 30 s: keep it alive while we wait, or land that takes longer to make is dropped
-            // half made and never comes (play test 2026-12-18: "land not loaded after 60 s" at mountain sites)
+            // the ticket lives 30 s: renew it while waiting, or land that takes longer to make is dropped half-made
+            // and never loads (seen on mountain sites, 2026-12-18)
             if (!ready) level.getChunkSource().addRegionTicket(FIND_TICKET, s.hit, 3, s.hit);
             if (!ready && level.getGameTime() - s.hitAt < 1200) continue;
-            if (ready && level.getGameTime() - s.hitAt > 200) {
-                KingdomCore.LOGGER.info("Wild find {}: land around chunk {} took {} ticks to load", s.siteId, s.hit, level.getGameTime() - s.hitAt);
-            }
             WildCacheBlockEntity be = ready ? cacheIn(level, s.siteId, s.box) : null;
             if (be == null) {
                 // why a site the generator should have put here has no cache (old land, a broken cache, land that
@@ -817,28 +814,6 @@ public final class WildSites {
                 KingdomCore.LOGGER.info("Wild find {}: site at chunk {} (box {}) has no cache: land {}, caches of other sites within 48: {}, candidate {} of {}",
                         s.siteId, s.hit, s.box, ready ? "loaded" : "not loaded after 60 s", ready ? cachesNear(level, s.box.getCenter(), 48).size() : -1,
                         s.next, s.candidates.size());
-            }
-            if (be == null && !ready) {
-                // how far each chunk of the site's land got (F = full and loaded, else the first letters of its stage,
-                // - = nothing): tells a slow generator from one chunk that is stuck
-                StringBuilder map = new StringBuilder();
-                for (int dz = -2; dz <= 2; dz++) {
-                    for (int dx = -2; dx <= 2; dx++) {
-                        if (level.getChunkSource().getChunkNow(s.hit.x + dx, s.hit.z + dz) != null) {
-                            map.append("F ");
-                            continue;
-                        }
-                        var any = level.getChunkSource().getChunk(s.hit.x + dx, s.hit.z + dz, net.minecraft.world.level.chunk.status.ChunkStatus.EMPTY, false);
-                        String st = any == null ? "-" : net.minecraft.core.registries.BuiltInRegistries.CHUNK_STATUS.getKey(any.getPersistedStatus()).getPath();
-                        map.append(st, 0, Math.min(4, st.length())).append(' ');
-                    }
-                    map.append("/ ");
-                }
-                KingdomCore.LOGGER.info("Wild find {}: land around chunk {} after 60 s: {}(tick {}, mspt {})", s.siteId, s.hit, map,
-                        server.getTickCount(), server.getAverageTickTimeNanos() / 1_000_000);
-                // operators see it too (and the play test log, where the server log isn't kept)
-                p.sendSystemMessage(Chat.info("Land at chunk " + s.hit.x + " " + s.hit.z + " didn't load in 60 s: " + map + "mspt "
-                        + server.getAverageTickTimeNanos() / 1_000_000 + ". Looking further..."));
             }
             if (be == null && s.next < s.candidates.size()) {
                 // land made before the wild sites existed (or a cache someone broke): keep looking
