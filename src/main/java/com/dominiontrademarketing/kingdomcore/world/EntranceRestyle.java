@@ -34,7 +34,7 @@ public final class EntranceRestyle {
     private static final Queue<Long> QUEUE = new ConcurrentLinkedQueue<>();
     private static final Set<Long> QUEUED = ConcurrentHashMap.newKeySet();
     private static final Set<Long> DONE = ConcurrentHashMap.newKeySet();
-    static final AtomicLong RESTYLED = new AtomicLong();
+    static final AtomicLong RESTYLED = new AtomicLong(), REMOVED = new AtomicLong();
 
     private EntranceRestyle() {}
 
@@ -111,6 +111,14 @@ public final class EntranceRestyle {
                         if (!level.getBlockState(lamp.below()).is(Blocks.SPRUCE_FENCE) || !level.getBlockState(lamp.below(2)).is(Blocks.SPRUCE_FENCE)) continue;
                         CaveEntrances.Entrance e = CaveEntrances.infer(level, lamp);
                         if (e == null || !DONE.add(e.outside().asLong())) continue;
+                        // too many entrances (person 2026-12-18 20:37 UTC): one that crowds another already kept, or
+                        // that a kingdom was built around, is closed up again instead of kept
+                        if (CaveEntrances.crowded(e.outside().getX(), e.outside().getZ(), e.outside()) || RavineFill.onKingdomLand(level, e.outside())) {
+                            CaveEntrances.remove(level, e);
+                            EntranceBook.forget(level.getServer(), e.outside());
+                            REMOVED.incrementAndGet();
+                            continue;
+                        }
                         CaveEntrances.restyle(level, e);
                         EntranceBook.remember(level.getServer(), e.outside());
                         RESTYLED.incrementAndGet();
@@ -167,5 +175,55 @@ public final class EntranceRestyle {
             if (raw * 10 > all) bad.add(raw + " of " + all + " wall blocks are raw dirt/stone in " + e);
         }
         return bad.isEmpty() ? "OK " + checked + " entrances found from their lamp posts, walls lined" : "FAIL " + bad;
+    }
+    /**
+     * Boot self test of "not so many entrances": no two known entrances are closer than the gap, and one built far out
+     * and closed up again leaves no pit, lamp posts or stairs, and is forgotten. "OK ..." or "FAIL [...]".
+     */
+    public static String thinSelfTest(ServerLevel level, BlockPos center) {
+        java.util.List<String> bad = new java.util.ArrayList<>();
+        var built = CaveEntrances.placed();
+        int gap = CaveEntrances.GAP_BETWEEN;
+        for (int a = 0; a < built.size(); a++) {
+            for (int b = a + 1; b < built.size(); b++) {
+                BlockPos p = built.get(a).outside(), q = built.get(b).outside();
+                double dx = p.getX() - q.getX(), dz = p.getZ() - q.getZ();
+                if (dx * dx + dz * dz < (gap - 12) * (gap - 12)) bad.add("entrances " + p.toShortString() + " and " + q.toShortString() + " are closer than " + gap);
+            }
+        }
+        RavineFill.Zones zones = new RavineFill.Zones(level.getServer());
+        CaveEntrances.Entrance e = null;
+        for (int t = 0; t < 24 && e == null; t++) {
+            ChunkPos cp = new ChunkPos((center.getX() >> 4) + 60 + (t % 6) * 4, (center.getZ() >> 4) - 60 - (t / 6) * 4);
+            for (int ax = -2; ax <= 2; ax++) for (int az = -2; az <= 2; az++) level.getChunk(cp.x + ax, cp.z + az);
+            e = RavineFill.placeEntrance(level, cp, net.minecraft.util.RandomSource.create(cp.toLong()), zones);
+        }
+        if (e == null) return bad.isEmpty() ? "OK " + built.size() + " entrances keep their distance; no spot to close one up" : "FAIL " + bad;
+        if (!CaveEntrances.crowded(e.outside().getX() + 20, e.outside().getZ(), null)) bad.add("a new entrance is not counted for the gap rule");
+        int changed = CaveEntrances.remove(level, e);
+        EntranceBook.forget(level.getServer(), e.outside());
+        Direction d = e.dir(), side = e.steps2() > 0 ? e.turn() : d.getClockWise();
+        BlockPos step0 = e.outside().relative(d, 2).below();
+        int holes = 0, left = 0;
+        for (int i = -3; i <= e.steps(); i++) {
+            for (int w = -2; w <= 2; w++) {
+                BlockPos col = step0.relative(d, i).relative(side, w);
+                int fy = step0.getY() - Math.max(0, i);
+                for (int y = fy; y <= step0.getY() + 5; y++) {
+                    BlockState st = level.getBlockState(col.atY(y));
+                    if (st.is(Blocks.LANTERN) || st.is(Blocks.SPRUCE_FENCE) || st.is(Blocks.STONE_BRICK_STAIRS) || st.is(Blocks.MOSSY_STONE_BRICK_STAIRS)
+                            || st.is(Blocks.STRIPPED_SPRUCE_LOG) || st.is(Blocks.DIRT_PATH)) left++;
+                    if (i >= 6 && Math.abs(w) <= 1 && y <= fy + 1 && st.isAir()) holes++;
+                }
+            }
+        }
+        if (left > 0) bad.add(left + " entrance blocks left after closing " + e);
+        if (holes > 2) bad.add(holes + " holes left in the filled stairway of " + e);
+        if (changed == 0) bad.add("closing " + e + " changed nothing");
+        if (CaveEntrances.crowded(e.outside().getX() + 20, e.outside().getZ(), null)) bad.add("a closed entrance still counts for the gap rule");
+        for (CaveEntrances.Entrance p : CaveEntrances.placed()) if (p.outside().equals(e.outside())) bad.add("a closed entrance is still listed");
+        if (EntranceBook.all(level.getServer()).contains(e.outside())) bad.add("a closed entrance is still in the entrance book");
+        return bad.isEmpty() ? "OK " + built.size() + " entrances keep their distance (" + gap + " blocks); one closed up again (" + changed + " blocks), nothing left"
+                : "FAIL " + bad;
     }
 }

@@ -381,7 +381,11 @@ public final class KingdomCommand {
                 .then(Commands.literal("ravines").executes(c -> server(c, s -> com.dominiontrademarketing.kingdomcore.world.RavineFill.status())))
                 // Marked cave entrances: the nearest one ("CAVE_ENTRANCE x y z dx dz steps"), built near you if there is none.
                 .then(Commands.literal("caves").then(Commands.literal("find").executes(c -> server(c, s -> com.dominiontrademarketing.kingdomcore.world.RavineFill.findEntrance(
-                        c.getSource().getLevel(), net.minecraft.core.BlockPos.containing(c.getSource().getPosition()))))))
+                        c.getSource().getLevel(), net.minecraft.core.BlockPos.containing(c.getSource().getPosition())))))
+                        // Lights the caves around you now and lays the nearest entrance's lantern trail ("CAVE_LIGHT ...").
+                        .then(Commands.literal("light").executes(c -> server(c, s -> net.minecraft.network.chat.Component.literal(
+                                com.dominiontrademarketing.kingdomcore.world.CaveLight.lightNear(c.getSource().getLevel(),
+                                        net.minecraft.core.BlockPos.containing(c.getSource().getPosition())))))))
                 // Boss gate sites: build all missing ones (works from the console), move one, or build one where you stand.
                 .then(Commands.literal("gates")
                         .executes(c -> server(c, BossGates::list))
