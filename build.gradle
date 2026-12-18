@@ -98,6 +98,8 @@ neoForge {
             programArgument '--nogui'
             gameDirectory = project.file('run-smoke')
             systemProperty 'kingdom_core.smokeTest', 'true'
+            // CI sets KINGDOM_SMOKE_TOWN=false for pull requests that don't touch the town or world generation
+            systemProperty 'kingdom_core.smokeTest.town', System.getenv('KINGDOM_SMOKE_TOWN') ?: 'true'
         }
 
         // Starts a real client, lays out every screen the boot check saved (run-smoke/screens.jsonl) at common
