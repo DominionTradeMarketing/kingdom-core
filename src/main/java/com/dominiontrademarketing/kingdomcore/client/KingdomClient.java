@@ -64,6 +64,7 @@ public final class KingdomClient {
         modBus.addListener(KingdomClient::onRegisterGuiLayers);
         TownClient.init(modBus);
         VitalsHud.init(modBus);
+        RewardToasts.init();
         TravelClient.init(modBus);
         KingdomMenu.init(modBus);
         com.dominiontrademarketing.kingdomcore.client.map.MapLandmarks.init(modBus);

@@ -339,6 +339,7 @@ public final class PartyManager {
                 m.addProperty("dead", p.isDeadOrDying());
                 m.addProperty("away", p.level() != player.level());
                 m.addProperty("leader", id.equals(party.leader()));
+                m.addProperty("lv", com.dominiontrademarketing.kingdomcore.level.Levels.level(p));
             }
             out.add(m);
         }

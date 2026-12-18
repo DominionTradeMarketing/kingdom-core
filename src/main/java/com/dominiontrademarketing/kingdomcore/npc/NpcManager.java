@@ -220,8 +220,9 @@ public final class NpcManager {
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.SUCCESS);
         if (event.getHand() != InteractionHand.MAIN_HAND || !(event.getEntity() instanceof ServerPlayer player)) return;
-        if (role == Role.CLASS_MASTER || role == Role.TAVERN) {
-            // Their screens have no room for small talk, so they greet you in chat.
+        if (role == Role.CLASS_MASTER) {
+            // The skill screen has no room for small talk, so the Class Master greets you in chat. (The Tavern
+            // Keeper's quest dialog greets you itself; a chat line too was a duplicate, play test 2026-12-18.)
             String hello = TownNpcs.greeting(role, player);
             if (!hello.isEmpty()) player.sendSystemMessage(com.dominiontrademarketing.kingdomcore.util.Chat.npc(role.title(), hello));
         }
