@@ -263,6 +263,7 @@ public class KingdomCore {
             Blueprints.forget(player.getUUID());
             EnemySpawns.forget(player.getUUID());
             com.dominiontrademarketing.kingdomcore.quest.QuestHunt.forget(player.getUUID());
+            com.dominiontrademarketing.kingdomcore.quest.QuestWhere.forget(player.getUUID());
             SecretItems.forget(player.getUUID());
             com.dominiontrademarketing.kingdomcore.curse.Curses.forget(player.getUUID());
         }

@@ -195,6 +195,22 @@ public final class PlaytestClient {
             cmd(x, "gamemode survival");
             tp(x, c[0] + 0.5, c[1] + 2, c[2] + 0.5, c[0], c[1] + 2, c[2] - 20);
             shot(x, "town-center-hud");
+            // quest tracker: quest name, one guidance row (arrow, target, distance and direction), objectives with counts
+            cmd(x, "kingdom quest accept spider_nest");
+            waitFor(x, "the quest tracker's guidance row", () -> {
+                JsonObject q = ClientState.shownQuest();
+                return q != null && q.has("step") && q.getAsJsonObject("step").has("target");
+            }, 200);
+            waitTicks(x, 10);
+            shot(x, "hud-quest-tracker");
+            check(x, () -> {
+                JsonObject step = ClientState.shownQuest() == null ? null : ClientState.shownQuest().getAsJsonObject("step");
+                if (step == null) return "no tracked quest step";
+                if (!step.has("x") && ClientState.str(step, "where").isEmpty() && ClientState.str(step, "note").isEmpty())
+                    return "tracked hunt has no arrow and no Where line: " + step;
+                return null;
+            });
+            cmd(x, "kingdom quest abandon spider_nest");
             // the town's showcase spots, as a player sees them (market, bounty board, castle, throne room...)
             if (world.has("views")) {
                 for (Map.Entry<String, com.google.gson.JsonElement> v : world.getAsJsonObject("views").entrySet()) {
