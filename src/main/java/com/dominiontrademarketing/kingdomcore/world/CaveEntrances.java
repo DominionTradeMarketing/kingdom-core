@@ -411,7 +411,8 @@ public final class CaveEntrances {
         if (portal < 0) portal = Math.min(4, r.a());
 
         for (Slice s : slices) {
-            if (s.i() < -1 && s.kind() == OUTSIDE) continue; // the lamp post row stays as it is
+            // the three rows in front of the mouth are built too (a level, clear forecourt): left as they were, they
+            // could be a ledge, powder snow or a snow bank you can't walk through (play tests 2026-12-18 at 968 179 9)
             int fy = s.fy();
             for (int w = s.wFrom(); w <= s.wTo(); w++) {
                 // floor: a worn path outside, stone brick stairs from ground level down (some mossy), a brick landing
@@ -419,6 +420,7 @@ public final class CaveEntrances {
                 if (s.kind() == OUTSIDE) {
                     BlockState g = level.getBlockState(m);
                     if (g.is(Blocks.GRASS_BLOCK) || g.is(Blocks.DIRT) || g.is(Blocks.COARSE_DIRT) || g.is(Blocks.PODZOL)) set(level, m, Blocks.DIRT_PATH.defaultBlockState());
+                    else if (g.is(Blocks.POWDER_SNOW)) set(level, m, Blocks.SNOW_BLOCK.defaultBlockState());
                     else if (!g.isSolid()) set(level, m, Blocks.COARSE_DIRT.defaultBlockState());
                 } else if (s.kind() == STAIRS) {
                     Block stairs = rnd.nextInt(4) == 0 ? Blocks.MOSSY_STONE_BRICK_STAIRS : Blocks.STONE_BRICK_STAIRS;
@@ -520,6 +522,19 @@ public final class CaveEntrances {
                 if (surf == Integer.MIN_VALUE || surf < gy - 1 || surf > gy + 1) continue;
                 at(m, sx, sz, d, side, i, w, surf + 1);
                 if (level.getBlockState(m).canBeReplaced()) set(level, m, fence);
+            }
+        }
+        // nothing hollow under the forecourt
+        for (int i = -3; i <= -1; i++) {
+            for (int w = -1; w <= 1; w++) {
+                for (int y = gy - 2; y >= gy - 5; y--) {
+                    at(m, sx, sz, d, side, i, w, y);
+                    if (!canTouch.test(m)) break;
+                    BlockState st = level.getBlockState(m);
+                    if (st.isSolid() && !st.is(Blocks.POWDER_SNOW)) break;
+                    if (!st.getFluidState().isEmpty()) break;
+                    set(level, m, Blocks.DIRT.defaultBlockState());
+                }
             }
         }
         // walking up to the mouth: ground in front of it that is lower gets an earth forecourt level with the path
