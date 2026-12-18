@@ -917,6 +917,7 @@ public final class GameplaySelfTest {
             if (r.coins != 100_000) bad.add("charged for a repair");
             hero.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
             bad.addAll(com.dominiontrademarketing.kingdomcore.qol.Salvage.selfTest(hero));
+            bad.addAll(com.dominiontrademarketing.kingdomcore.npc.Reforge.selfTest(hero));
             var silverWolf = com.dominiontrademarketing.kingdomcore.registry.ModEnemies.WEREWOLF.get().create(level);
             var silverBandit = com.dominiontrademarketing.kingdomcore.registry.ModEnemies.ROAD_BANDIT.get().create(level);
             if (silverWolf == null || silverBandit == null) bad.add("silver bane: could not make test enemies");

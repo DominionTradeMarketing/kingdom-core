@@ -36,7 +36,7 @@ import net.minecraft.world.item.ItemStack;
  * <ul>
  * <li>Market Trader: coin shop (gear, potions, supplies)</li>
  * <li>Alchemist: potion shop, and removes bad effects for coins</li>
- * <li>Blacksmith: sells class gear sets (gear never wears out, so there's nothing to repair)</li>
+ * <li>Blacksmith: sells class gear sets and reforges weapons (gear never wears out, so there's nothing to repair)</li>
  * <li>King: pays a one-time royal bounty for each boss you've beaten</li>
  * <li>Dungeon Scout: boss gates (with a HUD arrow to each) and the bestiary</li>
  * <li>Clan Registrar: parties and clan kingdoms (Blueprint book)</li>
@@ -200,6 +200,7 @@ public final class TownNpcs {
         }
         com.dominiontrademarketing.kingdomcore.accessory.AccessoryShop.blacksmithRows(player, d);
         if (cls != null) com.dominiontrademarketing.kingdomcore.enemy.SilverBane.blacksmithRow(player, d);
+        d.action("minecraft:anvil", "Reforge a weapon", "New perks or a higher rarity for coins · you see it before you choose", "kingdom town reforge");
         d.action("minecraft:grindstone", "Salvage weapons and armor", "Coins for what you don't want · armor from tier 3 gives a part back", "kingdom town salvage");
         d.close("Goodbye");
         ClientSync.openDialog(player, d);
