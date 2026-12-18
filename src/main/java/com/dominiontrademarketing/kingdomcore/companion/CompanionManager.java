@@ -49,6 +49,7 @@ public final class CompanionManager {
             msg = msg.copy().append(Component.literal(def.role() + ": ").withStyle(ChatFormatting.GOLD))
                     .append(Component.literal(def.summary() + " ").withStyle(ChatFormatting.GRAY));
         }
+        msg = msg.copy().append(Component.literal("Press G to call or send it home. ").withStyle(ChatFormatting.AQUA));
         return msg.copy().append(Chat.button("Call " + name, "/kingdom companion summon " + companionId, "Call your companion (G key)", ChatFormatting.GREEN))
                 .append(" ").append(Chat.button("Companions", "/kingdom companion", "What each companion does", ChatFormatting.AQUA));
     }

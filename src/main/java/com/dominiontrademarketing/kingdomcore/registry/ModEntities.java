@@ -57,6 +57,13 @@ public final class ModEntities {
                     .clientTrackingRange(10)
                     .build("roost_beast"));
 
+    /** Straw training dummies in the town's Training Yard. */
+    public static final DeferredHolder<EntityType<?>, EntityType<com.dominiontrademarketing.kingdomcore.town.TrainingDummy>> TRAINING_DUMMY = ENTITY_TYPES.register("training_dummy",
+            () -> EntityType.Builder.<com.dominiontrademarketing.kingdomcore.town.TrainingDummy>of(com.dominiontrademarketing.kingdomcore.town.TrainingDummy::new, MobCategory.MISC)
+                    .sized(0.6f, 1.95f)
+                    .clientTrackingRange(10)
+                    .build("training_dummy"));
+
     private ModEntities() {}
 
     public static void register(IEventBus modBus) {
@@ -71,5 +78,6 @@ public final class ModEntities {
         event.put(RAID_CAPTAIN.get(), com.dominiontrademarketing.kingdomcore.kingdom.RaidCaptain.createAttributes().build());
         event.put(ROOST_BEAST.get(), com.dominiontrademarketing.kingdomcore.kingdom.RoostBeast.createAttributes().build());
         event.put(RAID_TROOPER.get(), com.dominiontrademarketing.kingdomcore.kingdom.RaidTrooper.createAttributes().build());
+        event.put(TRAINING_DUMMY.get(), com.dominiontrademarketing.kingdomcore.town.TrainingDummy.createAttributes().build());
     }
 }

@@ -134,6 +134,10 @@ public final class QuestWhere {
                 DungeonDefinition d = Definitions.dungeons().get(o.target());
                 return d == null ? null : new Plan(Kind.GATE, "The " + d.name() + "'s gate (follow the arrow)", null, null, null);
             }
+            case VISIT -> {
+                NpcManager.Role r = NpcManager.Role.byId(o.target());
+                return r == null ? null : new Plan(Kind.NPC, "In town: the " + r.title(), null, r, null);
+            }
             case KILL -> {
                 EntityType<?> type = QuestHunt.type(o.target());
                 return type == null || !huntable(type) ? null : new Plan(Kind.PREY, creatureWhere(type), type, null, null);

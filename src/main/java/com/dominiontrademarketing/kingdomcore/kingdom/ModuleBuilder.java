@@ -108,6 +108,10 @@ public final class ModuleBuilder {
         int players = 0;
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box)) {
             if (e.isPassenger()) continue;
+            // the clan's own NPCs (the Steward in the Keep) stay at their posts: they can't be hurt, ClanNpcs.sync puts
+            // them back on their spot when the build ends, and sending them outside lost the Steward (batch play test
+            // 2026-12-18, right after a tier-up rebuild)
+            if (clanNpc(e)) continue;
             if (e instanceof net.minecraft.server.level.ServerPlayer sp) {
                 if (sp.isSpectator()) continue;
                 sp.connection.teleport(exit.getX() + 0.5, exit.getY(), exit.getZ() + 0.5, yaw, 15f);
@@ -119,6 +123,11 @@ public final class ModuleBuilder {
             }
         }
         return players;
+    }
+
+    /** One of a clan's hired NPCs (see {@link ClanNpcs#TAG}). */
+    static boolean clanNpc(net.minecraft.world.entity.Entity e) {
+        return !e.getPersistentData().getString(ClanNpcs.TAG).isEmpty();
     }
 
     public static boolean busy() {
@@ -164,7 +173,8 @@ public final class ModuleBuilder {
         if (!op.state().getCollisionShape(job.level, op.pos()).isEmpty()) {
             // anyone standing where a wall or floor just went (the builder, the Steward, a passing mob) climbs out on
             // top instead of being walled in and suffocating
-            for (LivingEntity e : job.level.getEntitiesOfClass(LivingEntity.class, new AABB(op.pos()))) liftOut(job.level, e, job.exit);
+            // (clan NPCs can't be hurt and are put back on their spot when the build ends)
+            for (LivingEntity e : job.level.getEntitiesOfClass(LivingEntity.class, new AABB(op.pos()))) if (!clanNpc(e)) liftOut(job.level, e, job.exit);
         }
     }
 

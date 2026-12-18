@@ -92,7 +92,7 @@ public class StationScreen extends Screen implements LayoutCheck {
         if (categories.size() > 1) {
             for (String cat : categories) {
                 int w = font.width(cat.replace("§d", "")) + 12;
-                addRenderableWidget(Button.builder(Component.literal((cat.equals(category) ? "§6" : "") + cat), b -> {
+                addRenderableWidget(UiButton.builder(Component.literal((cat.equals(category) ? "§6" : "") + cat), b -> {
                     category = cat;
                     scroll = 0;
                     rebuildWidgets();
@@ -104,7 +104,7 @@ public class StationScreen extends Screen implements LayoutCheck {
             listTop = tabY;
         }
         visible = Math.max(1, (top + panelH - 26 - listTop) / ROW_H);
-        addRenderableWidget(Button.builder(Component.literal("Close"), b -> onClose())
+        addRenderableWidget(UiButton.builder(Component.literal("Close"), b -> onClose())
                 .bounds(left + panelW - 60, top + panelH - 22, 52, 16).build());
         if (category.equals(SOCKET)) {
             initSocket();
@@ -118,13 +118,13 @@ public class StationScreen extends Screen implements LayoutCheck {
             String id = ClientState.str(r.json(), "id");
             String locked = ClientState.str(r.json(), "locked");
             int max = ClientState.integer(r.json(), "max");
-            Button one = Button.builder(Component.literal("Make"), b -> run("kingdom clan module " + uid + " craft " + id))
+            Button one = UiButton.builder(Component.literal("Make"), b -> run("kingdom clan module " + uid + " craft " + id))
                     .bounds(left + panelW - 100, y + 4, 44, 16)
                     .tooltip(Tooltip.create(Component.literal(!locked.isEmpty() ? locked : max < 1 ? "Not enough materials (your inventory plus the clan stock)." : "Make it once.")))
                     .build();
             one.active = locked.isEmpty() && max >= 1;
             addRenderableWidget(one);
-            Button five = Button.builder(Component.literal("x5"), b -> run("kingdom clan module " + uid + " craft " + id + " 5"))
+            Button five = UiButton.builder(Component.literal("x5"), b -> run("kingdom clan module " + uid + " craft " + id + " 5"))
                     .bounds(left + panelW - 52, y + 4, 34, 16).build();
             five.active = locked.isEmpty() && max >= 5;
             addRenderableWidget(five);
@@ -138,7 +138,7 @@ public class StationScreen extends Screen implements LayoutCheck {
             JsonObject o = e.getAsJsonObject();
             String problem = ClientState.str(o, "problem");
             String rune = ClientState.str(o, "id");
-            Button b = Button.builder(Component.literal("Socket"), btn -> run("kingdom clan module " + uid + " socket " + rune))
+            Button b = UiButton.builder(Component.literal("Socket"), btn -> run("kingdom clan module " + uid + " socket " + rune))
                     .bounds(left + panelW - 70, y + i * ROW_H + 4, 52, 16)
                     .tooltip(Tooltip.create(Component.literal(problem.isEmpty() ? "Put this rune into the item in your main hand. It stays there for good." : problem)))
                     .build();
@@ -160,7 +160,7 @@ public class StationScreen extends Screen implements LayoutCheck {
         g.renderItem(ClientState.icon("minecraft:anvil"), left + 10, top + 7);
         g.drawString(font, title, left + 32, top + 11, 0xFFFFD84A, true);
         String hint = "Uses your inventory + clan stock";
-        g.drawString(font, hint, left + panelW - 10 - font.width(hint), top + 11, 0xFF909090, true);
+        g.drawString(font, hint, left + panelW - 10 - font.width(hint), top + 11, HudStyle.MUTED, true);
         g.fill(left + 10, top + 26, left + panelW - 10, top + 27, 0x80E0B040);
         if (category.equals(SOCKET)) {
             renderSocket(g, mouseX, mouseY);
@@ -175,16 +175,16 @@ public class StationScreen extends Screen implements LayoutCheck {
             Panels.slot(g, left + 10, y + 2, 20, 0xFF5A4A2A, 0xCC101018);
             g.renderItem(r.output(), left + 12, y + 4);
             g.renderItemDecorations(font, r.output(), left + 12, y + 4);
-            g.drawString(font, font.plainSubstrByWidth(r.output().getHoverName().getString(), 120), left + 36, y + 3, locked.isEmpty() ? 0xFFFFFFFF : 0xFF808080, true);
+            g.drawString(font, font.plainSubstrByWidth(r.output().getHoverName().getString(), 120), left + 36, y + 3, locked.isEmpty() ? HudStyle.TEXT : HudStyle.DISABLED, true);
             String sub = !locked.isEmpty() ? "§c" + locked : ClientState.str(r.json(), "about");
-            g.drawString(font, font.plainSubstrByWidth(sub, 120), left + 36, y + 14, 0xFF909090, false);
+            g.drawString(font, font.plainSubstrByWidth(sub, 120), left + 36, y + 14, HudStyle.MUTED, false);
             int ix = left + 162;
             for (int k = 0; k < r.inputs().size(); k++) {
                 ItemStack in = r.inputs().get(k);
                 int need = r.need().get(k), have = r.have().get(k);
                 g.renderItem(in, ix, y + 2);
                 String n = String.valueOf(need);
-                g.drawString(font, n, ix + 17 - font.width(n), y + 12, have >= need ? 0xFFFFFFFF : 0xFFFF6060, true);
+                g.drawString(font, n, ix + 17 - font.width(n), y + 12, have >= need ? HudStyle.TEXT : HudStyle.BAD, true);
                 if (mouseX >= ix && mouseX < ix + 16 && mouseY >= y + 2 && mouseY < y + 18) {
                     tip = new ArrayList<>(Screen.getTooltipFromItem(Minecraft.getInstance(), in));
                     tip.add(Component.literal((have >= need ? "§a" : "§c") + "You have " + have + " (inventory + clan stock), need " + need));
@@ -196,7 +196,7 @@ public class StationScreen extends Screen implements LayoutCheck {
             }
         }
         if (shown.size() > visible) {
-            g.drawString(font, "Scroll for more", left + 10, top + panelH - 18, 0xFF909090, true);
+            g.drawString(font, "Scroll for more", left + 10, top + panelH - 18, HudStyle.MUTED, true);
         }
         if (tip != null) g.renderTooltip(font, tip, Optional.empty(), mouseX, mouseY);
     }
@@ -206,11 +206,11 @@ public class StationScreen extends Screen implements LayoutCheck {
         String heldRune = ClientState.str(data, "heldRune");
         String line = held.isEmpty() ? "§cHold a weapon, tool or armor piece in your main hand, then reopen."
                 : "In your hand: §f" + held + (heldRune.isEmpty() ? " §7(no rune yet)" : " §d(" + heldRune + ")");
-        g.drawString(font, line, left + 10, listTop + 4, 0xFFB0B0B0, true);
+        g.drawString(font, line, left + 10, listTop + 4, HudStyle.MUTED, true);
         int i = 0;
         var runes = data.getAsJsonArray("runes");
         if (runes.isEmpty()) {
-            g.drawString(font, "You aren't carrying any runes. Make them in the Runes tab.", left + 10, listTop + 28, 0xFF909090, false);
+            g.drawString(font, "You aren't carrying any runes. Make them in the Runes tab.", left + 10, listTop + 28, HudStyle.MUTED, false);
         }
         for (JsonElement e : runes) {
             JsonObject o = e.getAsJsonObject();
@@ -218,8 +218,8 @@ public class StationScreen extends Screen implements LayoutCheck {
             ItemStack s = ShopItems.stack(ClientState.str(o, "item"), ClientState.integer(o, "count"), "");
             g.renderItem(s, left + 12, y + 4);
             g.renderItemDecorations(font, s, left + 12, y + 4);
-            g.drawString(font, s.getHoverName().getString(), left + 36, y + 4, 0xFFFFFFFF, true);
-            g.drawString(font, ClientState.str(o, "about"), left + 36, y + 14, 0xFF8FA8FF, false);
+            g.drawString(font, s.getHoverName().getString(), left + 36, y + 4, HudStyle.TEXT, true);
+            g.drawString(font, ClientState.str(o, "about"), left + 36, y + 14, HudStyle.WHERE, false);
             i++;
         }
     }

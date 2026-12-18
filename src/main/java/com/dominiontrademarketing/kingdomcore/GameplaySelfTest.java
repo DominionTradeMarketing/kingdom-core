@@ -101,6 +101,8 @@ public final class GameplaySelfTest {
         out.add(part("town services: repair, cleanse, royal bounty", () -> townServices(level, hero, center)));
         out.add(part("mining: Jeweler sells, cuts, cracks geodes; vein mining, rich ore, ranks, Ore Sense, Frenzy", () -> jeweler(level, hero, center)));
         out.add(part("Gear path: Blacksmith buys tier 1, forges tiers 2-10 behind level and boss gates, Get stronger page", () -> gearPath(level, hero, center)));
+        out.add(part("boss ready levels: boss path, level step", () -> bossReadyLevels(hero)));
+        out.add(part("tips: once each, gap, buttons work", () -> tips(hero)));
         out.add(part("werewolf and vampire curses, Alchemist cure", () -> curses(level, hero, center)));
         out.add(part("party", () -> party(hero, friend)));
         out.add(part("bank: deposit, withdraw, death loss, interest, /pay, clan bank", () -> bank(level, hero, friend, center)));
@@ -116,6 +118,7 @@ public final class GameplaySelfTest {
         out.add(part("optional world events: opt-in only, waves, elite, rewards, fade", () -> com.dominiontrademarketing.kingdomcore.qol.WorldEvents.selfTest(level, hero, friend, center)));
         out.add(part("titles and collections: tiers pay once, titles earned and worn", () -> com.dominiontrademarketing.kingdomcore.qol.Titles.selfTest(hero)));
         out.add(part("profile: own and a friend's, clan, titles, stats, coins kept private", () -> com.dominiontrademarketing.kingdomcore.qol.Profile.selfTest(hero, friend)));
+        out.add(part("old land: ravines filled back to the ground (not with player blocks in them), marked cave entrances you can walk down", () -> com.dominiontrademarketing.kingdomcore.world.RavineFill.selfTest(level, center)));
         out.add(part("wild sites: all 10 generate, guards lock the cache, own share each, journal pages", () -> com.dominiontrademarketing.kingdomcore.wild.WildSelfTest.run(level, hero, friend, center)));
         out.add(part("player levels: XP, level ups, rewards, stats, powers, name badge, Level screen", () -> com.dominiontrademarketing.kingdomcore.level.LevelSelfTest.run(level, hero)));
         out.add(part("companions", () -> companions(level, hero, center)));
@@ -129,6 +132,8 @@ public final class GameplaySelfTest {
         out.add(part("pistons and monsters can't grief protected land", () -> landGuards(level, center)));
         out.add(part("cave spiders find cave mouths", () -> caveMouths(level)));
         out.add(part("town building names", () -> townLabels(level)));
+        out.add(part("training dummy: counts player hits, never dies, ignores monsters and falls, heals after a burst",
+                () -> com.dominiontrademarketing.kingdomcore.town.TrainingDummy.selfTest(level, hero, center)));
         out.add(part("townsfolk chatter: a villager speaks, bubble over its head, line filled in, bubble goes away",
                 () -> com.dominiontrademarketing.kingdomcore.town.TownChatter.selfTest(level, hero, center)));
         out.add(part("every item, mob and effect has a name, model and icon", GameplaySelfTest::assets));
@@ -180,7 +185,7 @@ public final class GameplaySelfTest {
                 var plan = com.dominiontrademarketing.kingdomcore.quest.QuestWhere.plan(o);
                 if (plan == null) continue; // already listed by problems()
                 if (plan.where().isBlank()) bad.add(q.id() + " #" + (i + 1) + " has an empty Where line");
-                if (o.type() == QuestDefinition.ObjectiveType.BOSS) continue; // the gate arrow: checked by the quest and boss path parts
+                if (o.type() == QuestDefinition.ObjectiveType.BOSS || o.type() == QuestDefinition.ObjectiveType.VISIT) continue; // the gate arrow: checked by the quest and boss path parts
                 var step = com.dominiontrademarketing.kingdomcore.network.ClientSync.whereStep(hero, data, q.id() + "#" + i, o, "x");
                 if (!step.has("x") && (!step.has("where") || step.get("where").getAsString().isBlank()))
                     bad.add(q.id() + " #" + (i + 1) + " HUD step has neither an arrow nor a Where line");
@@ -233,6 +238,8 @@ public final class GameplaySelfTest {
         KingdomData data = KingdomData.get(level.getServer());
         PlayerRecord r = data.player(hero.getUUID());
         r.coins = 1_000_000;
+        int savedLevel = r.level;
+        r.level = 50; // every skill tier open by level; the level gate is checked below
         int casts = 0;
 
         // no Class Master nearby: refused
@@ -336,6 +343,21 @@ public final class GameplaySelfTest {
             home(hero, center);
         }
         String notes = "casts=" + casts + (noEffect.isEmpty() ? "" : " noVisibleEffectOnDummy=" + noEffect);
+        // skill tiers follow player level: a Lv 1 hero can't learn a tier 2 skill even with the tier open by skills
+        r.level = 1;
+        for (ClassDefinition cls : Definitions.classes().values()) {
+            if (!cls.id().equals(r.classId)) continue;
+            for (ClassDefinition.Skill s : cls.skills()) {
+                if (s.tier() < 2 || Definitions.economy().tierLevel(s.tier()) <= 1) continue;
+                java.util.Set<String> owned = r.skillsFor(cls.id());
+                boolean had = owned.remove(s.id());
+                Skills.buy(hero, s.id());
+                if (owned.contains(s.id())) bad.add("Lv 1 learned tier " + s.tier() + " skill " + s.id());
+                if (had) owned.add(s.id());
+                break;
+            }
+        }
+        r.level = savedLevel;
         return verdict(bad, notes);
     }
 
@@ -476,7 +498,8 @@ public final class GameplaySelfTest {
                 }
                 // Kill-only bounties pay out on the last kill, in the field (QuestManager.autoComplete).
                 boolean auto = QuestManager.autoFinishes(quest)
-                        && quest.objectives().stream().allMatch(o -> o.type() == QuestDefinition.ObjectiveType.KILL);
+                        && quest.objectives().stream().allMatch(o -> o.type() == QuestDefinition.ObjectiveType.KILL
+                                || o.type() == QuestDefinition.ObjectiveType.VISIT);
                 QuestDefinition.Objective lastObjective = quest.objectives().isEmpty() ? null : quest.objectives().get(quest.objectives().size() - 1);
                 for (QuestDefinition.Objective o : quest.objectives()) {
                     // Every creature a quest sends you after must spawn in our wilds, so the arrow and the hunt helper can
@@ -519,6 +542,12 @@ public final class GameplaySelfTest {
                         case BOSS -> {
                             if (Definitions.dungeon(o.target()) == null) bad.add(quest.id() + " boss " + o.target() + " doesn't exist");
                             r.bossClears.add(o.target());
+                        }
+                        case VISIT -> {
+                            // a Discover quest: talking to the NPC finishes it on the spot
+                            NpcManager.Role who = NpcManager.Role.byId(o.target());
+                            if (who == null) bad.add(quest.id() + " visit target " + o.target() + " is not an NPC");
+                            else QuestManager.visited(hero, who);
                         }
                     }
                 }
@@ -680,6 +709,20 @@ public final class GameplaySelfTest {
             var chains = com.dominiontrademarketing.kingdomcore.quest.StoryChains.chains();
             if (chains.isEmpty() || !chains.get(0).quests().equals(List.of("venom_tracks", "swamp_scout_recon", "the_poison_coil", "slay_the_naga")))
                 bad.add("Naga story chain is " + chains);
+            // every boss has its own story after the Naga's, each starting right after the boss quest before it
+            for (var d : com.dominiontrademarketing.kingdomcore.quest.BossPath.order()) {
+                if (chains.stream().noneMatch(c -> c.boss().equals(d.id()))) bad.add("no story chain leads to the " + d.id());
+            }
+            for (int ci = 1; ci < chains.size(); ci++) {
+                var prev = chains.get(ci - 1);
+                QuestDefinition first = Definitions.quests().get(chains.get(ci).quests().get(0));
+                String prevEnd = prev.quests().get(prev.quests().size() - 1);
+                if (first == null || !prevEnd.equals(first.requiresQuest()))
+                    bad.add(chains.get(ci).title() + " doesn't start after " + prevEnd);
+                var started = com.dominiontrademarketing.kingdomcore.quest.StoryChains.after(prevEnd);
+                if (started == null || first == null || !started.id().equals(first.id()))
+                    bad.add("after " + prevEnd + " the story goes to " + (started == null ? "nothing" : started.id()));
+            }
             // Quest log groups (quest/QuestGuide): every quest sorts into a kind, and a new player is pointed at the story.
             java.util.Map<String, String> kinds = java.util.Map.of("venom_tracks", "story", "zombie_cull", "bounty",
                     "bread_for_the_watch", "request", "stable_moss_pup", "mount", "alchemist", "companion");
@@ -708,9 +751,13 @@ public final class GameplaySelfTest {
                 if (!path.has("current") || !path.get("current").getAsString().equals("naga")) bad.add("boss path current is " + path.get("current"));
                 var first = list.get(0).getAsJsonObject();
                 if (!first.get("state").getAsString().equals("current")) bad.add("boss path: the Naga isn't current");
-                if (first.getAsJsonArray("steps").size() != 4) bad.add("boss path: Naga road has " + first.getAsJsonArray("steps").size() + " steps");
+                // the "Get to Lv 10" step (fix #10), then the four story parts
+                if (first.getAsJsonArray("steps").size() != 5) bad.add("boss path: Naga road has " + first.getAsJsonArray("steps").size() + " steps");
                 if (!first.has("action")) bad.add("boss path: no next-step button for the Naga");
                 if (first.getAsJsonArray("unlocks").isEmpty()) bad.add("boss path: the Naga unlocks nothing");
+                var naUnlocks = com.dominiontrademarketing.kingdomcore.quest.BossPath.unlockLines("naga");
+                if (naUnlocks.stream().noneMatch(l -> l.contains("gear")) || naUnlocks.stream().noneMatch(l -> l.contains("expedition")))
+                    bad.add("first-clear 'Unlocked' list for the Naga misses gear or the expedition: " + naUnlocks);
                 if (!list.get(1).getAsJsonObject().get("state").getAsString().equals("locked")) bad.add("boss path: boss 2 isn't locked");
             }
             QuestDefinition naga = Definitions.quests().get("slay_the_naga");
@@ -1918,7 +1965,7 @@ public final class GameplaySelfTest {
                     for (var s : steps) {
                         if (s.bought() || s.needs().isEmpty()) { bad.add(cls.id() + ": " + s.name() + " has no recipe"); continue; }
                         if (s.ready()) bad.add(cls.id() + ": " + s.name() + " ready before having the parts");
-                        if (tier == 3 && s.needs().stream().noneMatch(n -> n.where().equals("clan Forge"))) bad.add(cls.id() + ": " + s.name() + " doesn't say Naga Steel is from the clan Forge");
+                        if (tier == 3 && s.needs().stream().noneMatch(n -> n.where().equals("Blacksmith or clan Forge"))) bad.add(cls.id() + ": " + s.name() + " doesn't say Naga Steel comes from the Blacksmith or a clan Forge");
                         if (s.needs().stream().anyMatch(n -> n.where().isEmpty() && net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(n.item()).getNamespace().equals("kingdom_core")
                                 && com.dominiontrademarketing.kingdomcore.gear.Gear.of(new ItemStack(n.item())) == null)) {
                             bad.add(cls.id() + ": " + s.name() + " needs a part with no known source: " + s.needs().stream()
@@ -1942,6 +1989,35 @@ public final class GameplaySelfTest {
                 if (tier3Left(hero, cls)) bad.add(cls.id() + ": still has steps after the best set");
                 if (cls.id().equals(savedClass) || savedClass.isEmpty()) com.dominiontrademarketing.kingdomcore.npc.GetStronger.open(hero);
             }
+            // the Blacksmith smelts every gear alloy from the clan Forge recipe's parts plus a fee, once its gear tier is open
+            r.classId = Definitions.classes().keySet().iterator().next();
+            for (String alloyId : com.dominiontrademarketing.kingdomcore.kingdom.KingdomItems.ALLOYS) {
+                var alloy = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("kingdom_core", alloyId));
+                var parts = com.dominiontrademarketing.kingdomcore.npc.GearPath.alloyNeeds(hero, alloy);
+                if (parts.isEmpty()) { bad.add("no Forge recipe for alloy " + alloyId); continue; }
+                hero.getInventory().clearContent();
+                r.level = 1;
+                r.bossClears.clear();
+                r.coins = 1_000_000;
+                for (var n : parts) hero.getInventory().add(new ItemStack(n.item(), n.need()));
+                String id = "kingdom_core:" + alloyId;
+                if (!alloyId.equals("naga_steel") && count(hero, alloy) == 0) {
+                    com.dominiontrademarketing.kingdomcore.npc.GearPath.makeAlloy(hero, id);
+                    if (count(hero, alloy) != 0) bad.add("Blacksmith made " + alloyId + " before its gear tier opened");
+                }
+                r.level = 50;
+                for (var d : Definitions.dungeons().keySet()) r.bossClears.add(d);
+                int fee = com.dominiontrademarketing.kingdomcore.npc.GearPath.alloyFee(alloy);
+                int before = count(hero, alloy);
+                com.dominiontrademarketing.kingdomcore.npc.GearPath.makeAlloy(hero, id);
+                if (count(hero, alloy) != before + 1) bad.add("Blacksmith didn't make " + alloyId + " with all parts: " + parts);
+                else if (r.coins != 1_000_000 - fee) bad.add("Blacksmith fee for " + alloyId + " was " + (1_000_000 - r.coins) + ", expected " + fee);
+                else forged++;
+                r.coins = 0;
+                for (var n : parts) hero.getInventory().add(new ItemStack(n.item(), n.need()));
+                com.dominiontrademarketing.kingdomcore.npc.GearPath.makeAlloy(hero, id);
+                if (count(hero, alloy) != before + 1) bad.add("Blacksmith made " + alloyId + " without the coin fee");
+            }
             // away from the Blacksmith: refused
             smith.discard();
             hero.getInventory().clearContent();
@@ -1958,6 +2034,87 @@ public final class GameplaySelfTest {
             r.bossClears.addAll(savedClears);
         }
         return verdict(bad, "forged=" + forged);
+    }
+
+    /**
+     * Every boss says the level it's meant for (the level of the gear tier it opens, rising with the boss order), the
+     * boss path shows it with a "Get to Lv N" step while the player is under it, and the step is done once they reach it.
+     */
+    /**
+     * The one-time tips (qol/Tips): ids are unique, every button runs a real command, a tip shows once (relog or
+     * death don't repeat it), and a second tip waits for the two-minute gap.
+     */
+    private static String tips(FakePlayer hero) {
+        List<String> bad = new ArrayList<>();
+        var tips = com.dominiontrademarketing.kingdomcore.qol.Tips.TIPS;
+        java.util.Set<String> ids = new java.util.HashSet<>();
+        var dispatcher = hero.server.getCommands().getDispatcher();
+        var source = hero.createCommandSourceStack();
+        for (var t : tips) {
+            if (!ids.add(t.id())) bad.add("tip id twice: " + t.id());
+            var parsed = dispatcher.parse(t.command(), source);
+            if (parsed.getReader().canRead() || !parsed.getExceptions().isEmpty() || parsed.getContext().getCommand() == null)
+                bad.add("tip " + t.id() + " button runs no command: /" + t.command());
+        }
+        com.dominiontrademarketing.kingdomcore.qol.Tips.reset(hero);
+        try {
+            com.dominiontrademarketing.kingdomcore.qol.Tips.trigger(hero, "death");
+            if (!com.dominiontrademarketing.kingdomcore.qol.Tips.shown(hero, "death")) bad.add("death tip not remembered");
+            if (com.dominiontrademarketing.kingdomcore.qol.Tips.due(hero) != null) bad.add("a second tip came without the gap");
+            com.dominiontrademarketing.kingdomcore.qol.Tips.trigger(hero, "death");
+            if (com.dominiontrademarketing.kingdomcore.qol.Tips.shown(hero, "death")
+                    && hero.getPersistentData().getCompound(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG)
+                            .getString("kingdom_core_tips").split(",").length != 1) bad.add("death tip saved twice");
+            // Discover quests: every one exists, the bank tip starts its quest, talking to the Banker finishes it
+            for (var e : com.dominiontrademarketing.kingdomcore.qol.Tips.DISCOVER.entrySet()) {
+                var q = Definitions.quests().get(e.getValue());
+                if (q == null) bad.add("tip " + e.getKey() + " starts missing quest " + e.getValue());
+                else if (q.objectives().isEmpty() || q.objectives().get(0).type() != QuestDefinition.ObjectiveType.VISIT
+                        || NpcManager.Role.byId(q.objectives().get(0).target()) == null) bad.add(e.getValue() + " doesn't send you to a town NPC");
+            }
+            PlayerRecord pr = KingdomData.get(hero.server).player(hero.getUUID());
+            pr.activeQuests.remove("discover_banker");
+            pr.completedQuests.remove("discover_banker");
+            com.dominiontrademarketing.kingdomcore.qol.Tips.trigger(hero, "bank");
+            if (!pr.activeQuests.containsKey("discover_banker")) bad.add("bank tip didn't start the Discover quest");
+            QuestManager.visited(hero, NpcManager.Role.BANKER);
+            if (pr.activeQuests.containsKey("discover_banker") || !pr.completedQuests.contains("discover_banker"))
+                bad.add("talking to the Banker didn't finish the Discover quest");
+            pr.completedQuests.remove("discover_banker");
+        } finally {
+            com.dominiontrademarketing.kingdomcore.qol.Tips.reset(hero);
+        }
+        return verdict(bad, tips.size() + " tips");
+    }
+
+    private static String bossReadyLevels(FakePlayer hero) {
+        List<String> bad = new ArrayList<>();
+        PlayerRecord r = KingdomData.get(hero.server).player(hero.getUUID());
+        int savedLevel = r.level;
+        java.util.Set<String> savedClears = new java.util.LinkedHashSet<>(r.bossClears);
+        try {
+            int last = 0;
+            for (var d : com.dominiontrademarketing.kingdomcore.quest.BossPath.order()) {
+                int ready = com.dominiontrademarketing.kingdomcore.quest.BossPath.readyLevel(d.id());
+                if (ready <= 0) bad.add(d.id() + " has no ready level");
+                else if (ready <= last) bad.add(d.id() + " ready at Lv " + ready + ", not above the boss before (Lv " + last + ")");
+                last = Math.max(last, ready);
+            }
+            r.bossClears.clear();
+            r.level = 1;
+            var first = com.dominiontrademarketing.kingdomcore.quest.BossPath.json(hero).getAsJsonArray("bosses").get(0).getAsJsonObject();
+            if (!first.has("ready")) bad.add("boss path has no ready level for " + first.get("id").getAsString());
+            String steps = first.getAsJsonArray("steps").toString();
+            if (!steps.contains("Get to Lv")) bad.add("boss path at Lv 1 has no level step: " + steps);
+            r.level = 50;
+            steps = com.dominiontrademarketing.kingdomcore.quest.BossPath.json(hero).getAsJsonArray("bosses").get(0).getAsJsonObject().getAsJsonArray("steps").toString();
+            if (steps.contains("Get to Lv")) bad.add("boss path at Lv 50 still asks to level up: " + steps);
+        } finally {
+            r.level = savedLevel;
+            r.bossClears.clear();
+            r.bossClears.addAll(savedClears);
+        }
+        return verdict(bad, "");
     }
 
     private static boolean tier3Left(FakePlayer hero, com.dominiontrademarketing.kingdomcore.rules.ClassDefinition cls) {

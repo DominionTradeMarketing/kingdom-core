@@ -256,7 +256,7 @@ public final class WarCamps {
         if (!guarded(event.getPos())) return;
         event.setCanceled(true);
         if (event.getPlayer() instanceof ServerPlayer p) {
-            p.displayClientMessage(Component.literal("That's the raiders' camp. It packs away when the raid ends.").withStyle(ChatFormatting.GRAY), true);
+            p.displayClientMessage(Component.literal("That's the raiders' camp. It packs away when the siege ends.").withStyle(ChatFormatting.GRAY), true);
         }
     }
 

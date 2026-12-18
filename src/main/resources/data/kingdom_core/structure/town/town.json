@@ -11,252 +11,252 @@
    "x": 0,
    "z": 0,
    "height": 36,
-   "blocks": 15352
+   "blocks": 15364
   },
   {
    "name": "tile_0_1",
    "x": 0,
    "z": 50,
    "height": 27,
-   "blocks": 12566
+   "blocks": 12715
   },
   {
    "name": "tile_0_2",
    "x": 0,
    "z": 100,
    "height": 21,
-   "blocks": 12415
+   "blocks": 12285
   },
   {
    "name": "tile_0_3",
    "x": 0,
    "z": 150,
    "height": 23,
-   "blocks": 14129
+   "blocks": 14514
   },
   {
    "name": "tile_0_4",
    "x": 0,
    "z": 200,
    "height": 23,
-   "blocks": 12610
+   "blocks": 12700
   },
   {
    "name": "tile_0_5",
    "x": 0,
    "z": 250,
    "height": 23,
-   "blocks": 14721
+   "blocks": 14815
   },
   {
    "name": "tile_1_0",
    "x": 50,
    "z": 0,
-   "height": 23,
-   "blocks": 18975
+   "height": 27,
+   "blocks": 18985
   },
   {
    "name": "tile_1_1",
    "x": 50,
    "z": 50,
    "height": 19,
-   "blocks": 16001
+   "blocks": 15812
   },
   {
    "name": "tile_1_2",
    "x": 50,
    "z": 100,
-   "height": 14,
-   "blocks": 10518
+   "height": 9,
+   "blocks": 11278
   },
   {
    "name": "tile_1_3",
    "x": 50,
    "z": 150,
-   "height": 21,
-   "blocks": 11740
+   "height": 20,
+   "blocks": 11280
   },
   {
    "name": "tile_1_4",
    "x": 50,
    "z": 200,
    "height": 24,
-   "blocks": 12747
+   "blocks": 12205
   },
   {
    "name": "tile_1_5",
    "x": 50,
    "z": 250,
    "height": 23,
-   "blocks": 13510
+   "blocks": 13687
   },
   {
    "name": "tile_2_0",
    "x": 100,
    "z": 0,
    "height": 66,
-   "blocks": 47635
+   "blocks": 47615
   },
   {
    "name": "tile_2_1",
    "x": 100,
    "z": 50,
    "height": 52,
-   "blocks": 40015
+   "blocks": 39822
   },
   {
    "name": "tile_2_2",
    "x": 100,
    "z": 100,
-   "height": 20,
-   "blocks": 11711
+   "height": 15,
+   "blocks": 11543
   },
   {
    "name": "tile_2_3",
    "x": 100,
    "z": 150,
    "height": 20,
-   "blocks": 11225
+   "blocks": 11007
   },
   {
    "name": "tile_2_4",
    "x": 100,
    "z": 200,
-   "height": 15,
-   "blocks": 11323
+   "height": 19,
+   "blocks": 11445
   },
   {
    "name": "tile_2_5",
    "x": 100,
    "z": 250,
    "height": 26,
-   "blocks": 13891
+   "blocks": 13921
   },
   {
    "name": "tile_3_0",
    "x": 150,
    "z": 0,
    "height": 68,
-   "blocks": 48143
+   "blocks": 47923
   },
   {
    "name": "tile_3_1",
    "x": 150,
    "z": 50,
    "height": 52,
-   "blocks": 38965
+   "blocks": 38964
   },
   {
    "name": "tile_3_2",
    "x": 150,
    "z": 100,
-   "height": 20,
-   "blocks": 11913
+   "height": 15,
+   "blocks": 11529
   },
   {
    "name": "tile_3_3",
    "x": 150,
    "z": 150,
    "height": 20,
-   "blocks": 11418
+   "blocks": 11803
   },
   {
    "name": "tile_3_4",
    "x": 150,
    "z": 200,
-   "height": 20,
-   "blocks": 12132
+   "height": 19,
+   "blocks": 11772
   },
   {
    "name": "tile_3_5",
    "x": 150,
    "z": 250,
    "height": 26,
-   "blocks": 13762
+   "blocks": 13948
   },
   {
    "name": "tile_4_0",
    "x": 200,
    "z": 0,
    "height": 23,
-   "blocks": 16500
+   "blocks": 16747
   },
   {
    "name": "tile_4_1",
    "x": 200,
    "z": 50,
    "height": 25,
-   "blocks": 14810
+   "blocks": 14813
   },
   {
    "name": "tile_4_2",
    "x": 200,
    "z": 100,
    "height": 24,
-   "blocks": 12503
+   "blocks": 12728
   },
   {
    "name": "tile_4_3",
    "x": 200,
    "z": 150,
-   "height": 20,
-   "blocks": 11134
+   "height": 18,
+   "blocks": 11512
   },
   {
    "name": "tile_4_4",
    "x": 200,
    "z": 200,
-   "height": 16,
-   "blocks": 11313
+   "height": 17,
+   "blocks": 11461
   },
   {
    "name": "tile_4_5",
    "x": 200,
    "z": 250,
    "height": 23,
-   "blocks": 13646
+   "blocks": 13282
   },
   {
    "name": "tile_5_0",
    "x": 250,
    "z": 0,
    "height": 23,
-   "blocks": 14464
+   "blocks": 14234
   },
   {
    "name": "tile_5_1",
    "x": 250,
    "z": 50,
    "height": 23,
-   "blocks": 13012
+   "blocks": 12776
   },
   {
    "name": "tile_5_2",
    "x": 250,
    "z": 100,
    "height": 26,
-   "blocks": 13983
+   "blocks": 13976
   },
   {
    "name": "tile_5_3",
    "x": 250,
    "z": 150,
    "height": 23,
-   "blocks": 12623
+   "blocks": 12478
   },
   {
    "name": "tile_5_4",
    "x": 250,
    "z": 200,
    "height": 23,
-   "blocks": 13134
+   "blocks": 12904
   },
   {
    "name": "tile_5_5",
    "x": 250,
    "z": 250,
    "height": 23,
-   "blocks": 14998
+   "blocks": 15406
   }
  ],
  "npcs": {
@@ -527,7 +527,15 @@
   {
    "type": "minecraft:cat",
    "pos": [
-    146,
+    139,
+    4,
+    157
+   ]
+  },
+  {
+   "type": "minecraft:cat",
+   "pos": [
+    149,
     4,
     178
    ]
@@ -535,17 +543,9 @@
   {
    "type": "minecraft:cat",
    "pos": [
-    151,
+    147,
     4,
     178
-   ]
-  },
-  {
-   "type": "minecraft:cat",
-   "pos": [
-    155,
-    4,
-    158
    ]
   },
   {
@@ -579,8 +579,111 @@
   {
    "type": "minecraft:villager",
    "pos": [
-    135,
+    31,
+    4,
+    219
+   ],
+   "name": "Bard",
+   "home": [
+    21,
+    205,
+    41,
+    223
+   ]
+  },
+  {
+   "type": "kingdom_core:training_dummy",
+   "pos": [
+    240,
+    4,
+    183
+   ]
+  },
+  {
+   "type": "kingdom_core:training_dummy",
+   "pos": [
+    244,
+    4,
+    183
+   ]
+  },
+  {
+   "type": "kingdom_core:training_dummy",
+   "pos": [
+    248,
+    4,
+    183
+   ]
+  },
+  {
+   "type": "kingdom_core:training_dummy",
+   "pos": [
+    252,
+    4,
+    183
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    134,
     5,
+    206
+   ],
+   "home": [
+    5,
+    5,
+    294,
+    294
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    132,
+    4,
+    240
+   ],
+   "home": [
+    5,
+    5,
+    294,
+    294
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    135,
+    4,
+    259
+   ],
+   "home": [
+    5,
+    5,
+    294,
+    294
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    135,
+    4,
+    263
+   ],
+   "home": [
+    5,
+    5,
+    294,
+    294
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    139,
+    4,
     218
    ],
    "home": [
@@ -593,7 +696,21 @@
   {
    "type": "minecraft:villager",
    "pos": [
-    136,
+    166,
+    4,
+    218
+   ],
+   "home": [
+    5,
+    5,
+    294,
+    294
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    166,
     4,
     222
    ],
@@ -607,7 +724,49 @@
   {
    "type": "minecraft:villager",
    "pos": [
-    134,
+    164,
+    4,
+    263
+   ],
+   "home": [
+    5,
+    5,
+    294,
+    294
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    168,
+    5,
+    263
+   ],
+   "home": [
+    5,
+    5,
+    294,
+    294
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    162,
+    4,
+    243
+   ],
+   "home": [
+    5,
+    5,
+    294,
+    294
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    166,
     5,
     205
    ],
@@ -621,219 +780,9 @@
   {
    "type": "minecraft:villager",
    "pos": [
-    129,
-    4,
-    262
-   ],
-   "home": [
-    5,
-    5,
-    294,
-    294
-   ]
-  },
-  {
-   "type": "minecraft:villager",
-   "pos": [
-    133,
-    5,
-    262
-   ],
-   "home": [
-    5,
-    5,
-    294,
-    294
-   ]
-  },
-  {
-   "type": "minecraft:villager",
-   "pos": [
-    135,
-    4,
-    231
-   ],
-   "home": [
-    5,
-    5,
-    294,
-    294
-   ]
-  },
-  {
-   "type": "minecraft:villager",
-   "pos": [
-    131,
-    4,
-    248
-   ],
-   "home": [
-    5,
-    5,
-    294,
-    294
-   ]
-  },
-  {
-   "type": "minecraft:villager",
-   "pos": [
-    131,
-    4,
-    252
-   ],
-   "home": [
-    5,
-    5,
-    294,
-    294
-   ]
-  },
-  {
-   "type": "minecraft:villager",
-   "pos": [
-    168,
-    4,
-    242
-   ],
-   "home": [
-    5,
-    5,
-    294,
-    294
-   ]
-  },
-  {
-   "type": "minecraft:villager",
-   "pos": [
-    168,
-    4,
-    246
-   ],
-   "home": [
-    5,
-    5,
-    294,
-    294
-   ]
-  },
-  {
-   "type": "minecraft:villager",
-   "pos": [
-    164,
-    4,
-    266
-   ],
-   "home": [
-    5,
-    5,
-    294,
-    294
-   ]
-  },
-  {
-   "type": "minecraft:villager",
-   "pos": [
-    168,
-    4,
-    266
-   ],
-   "home": [
-    5,
-    5,
-    294,
-    294
-   ]
-  },
-  {
-   "type": "minecraft:villager",
-   "pos": [
     167,
     4,
-    214
-   ],
-   "home": [
-    5,
-    5,
-    294,
-    294
-   ]
-  },
-  {
-   "type": "minecraft:villager",
-   "pos": [
-    167,
-    4,
-    218
-   ],
-   "home": [
-    5,
-    5,
-    294,
-    294
-   ]
-  },
-  {
-   "type": "minecraft:villager",
-   "pos": [
-    171,
-    4,
-    203
-   ],
-   "home": [
-    5,
-    5,
-    294,
-    294
-   ]
-  },
-  {
-   "type": "minecraft:villager",
-   "pos": [
-    175,
-    5,
-    203
-   ],
-   "home": [
-    5,
-    5,
-    294,
-    294
-   ]
-  },
-  {
-   "type": "minecraft:villager",
-   "pos": [
-    163,
-    4,
-    227
-   ],
-   "home": [
-    5,
-    5,
-    294,
-    294
-   ]
-  },
-  {
-   "type": "minecraft:villager",
-   "pos": [
-    163,
-    4,
-    231
-   ],
-   "home": [
-    5,
-    5,
-    294,
-    294
-   ]
-  },
-  {
-   "type": "minecraft:villager",
-   "pos": [
-    133,
-    4,
-    127
+    208
    ],
    "home": [
     5,
@@ -847,7 +796,7 @@
    "pos": [
     107,
     4,
-    153
+    145
    ],
    "home": [
     5,
@@ -859,105 +808,7 @@
   {
    "type": "minecraft:villager",
    "pos": [
-    111,
-    5,
-    153
-   ],
-   "home": [
-    5,
-    5,
-    294,
-    294
-   ]
-  },
-  {
-   "type": "minecraft:villager",
-   "pos": [
-    102,
-    4,
-    140
-   ],
-   "home": [
-    5,
-    5,
-    294,
-    294
-   ]
-  },
-  {
-   "type": "minecraft:villager",
-   "pos": [
-    201,
-    4,
-    147
-   ],
-   "home": [
-    5,
-    5,
-    294,
-    294
-   ]
-  },
-  {
-   "type": "minecraft:villager",
-   "pos": [
-    205,
-    5,
-    147
-   ],
-   "home": [
-    5,
-    5,
-    294,
-    294
-   ]
-  },
-  {
-   "type": "minecraft:villager",
-   "pos": [
-    171,
-    4,
-    120
-   ],
-   "home": [
-    5,
-    5,
-    294,
-    294
-   ]
-  },
-  {
-   "type": "minecraft:villager",
-   "pos": [
-    171,
-    4,
-    124
-   ],
-   "home": [
-    5,
-    5,
-    294,
-    294
-   ]
-  },
-  {
-   "type": "minecraft:villager",
-   "pos": [
-    206,
-    4,
-    132
-   ],
-   "home": [
-    5,
-    5,
-    294,
-    294
-   ]
-  },
-  {
-   "type": "minecraft:villager",
-   "pos": [
-    182,
+    137,
     4,
     123
    ],
@@ -971,9 +822,23 @@
   {
    "type": "minecraft:villager",
    "pos": [
+    175,
+    4,
+    130
+   ],
+   "home": [
+    5,
+    5,
+    294,
+    294
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
     188,
     4,
-    150
+    151
    ],
    "home": [
     5,
@@ -985,9 +850,23 @@
   {
    "type": "minecraft:villager",
    "pos": [
-    103,
+    192,
+    5,
+    151
+   ],
+   "home": [
+    5,
+    5,
+    294,
+    294
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    206,
     4,
-    266
+    137
    ],
    "home": [
     5,
@@ -999,23 +878,9 @@
   {
    "type": "minecraft:villager",
    "pos": [
-    107,
-    5,
-    266
-   ],
-   "home": [
-    5,
-    5,
-    294,
-    294
-   ]
-  },
-  {
-   "type": "minecraft:villager",
-   "pos": [
-    36,
+    206,
     4,
-    266
+    141
    ],
    "home": [
     5,
@@ -1027,9 +892,9 @@
   {
    "type": "minecraft:villager",
    "pos": [
-    82,
+    163,
     4,
-    266
+    123
    ],
    "home": [
     5,
@@ -1041,9 +906,9 @@
   {
    "type": "minecraft:villager",
    "pos": [
-    63,
+    51,
     4,
-    265
+    262
    ],
    "home": [
     5,
@@ -1055,9 +920,9 @@
   {
    "type": "minecraft:villager",
    "pos": [
-    67,
+    55,
     4,
-    265
+    262
    ],
    "home": [
     5,
@@ -1069,133 +934,7 @@
   {
    "type": "minecraft:villager",
    "pos": [
-    89,
-    5,
-    209
-   ],
-   "home": [
-    5,
-    5,
-    294,
-    294
-   ]
-  },
-  {
-   "type": "minecraft:villager",
-   "pos": [
-    179,
-    4,
-    268
-   ],
-   "home": [
-    5,
-    5,
-    294,
-    294
-   ]
-  },
-  {
-   "type": "minecraft:villager",
-   "pos": [
-    183,
-    5,
-    268
-   ],
-   "home": [
-    5,
-    5,
-    294,
-    294
-   ]
-  },
-  {
-   "type": "minecraft:villager",
-   "pos": [
-    220,
-    4,
-    249
-   ],
-   "home": [
-    5,
-    5,
-    294,
-    294
-   ]
-  },
-  {
-   "type": "minecraft:villager",
-   "pos": [
-    220,
-    4,
-    253
-   ],
-   "home": [
-    5,
-    5,
-    294,
-    294
-   ]
-  },
-  {
-   "type": "minecraft:villager",
-   "pos": [
-    221,
-    4,
-    213
-   ],
-   "home": [
-    5,
-    5,
-    294,
-    294
-   ]
-  },
-  {
-   "type": "minecraft:villager",
-   "pos": [
-    215,
-    4,
-    263
-   ],
-   "home": [
-    5,
-    5,
-    294,
-    294
-   ]
-  },
-  {
-   "type": "minecraft:villager",
-   "pos": [
-    219,
-    4,
-    263
-   ],
-   "home": [
-    5,
-    5,
-    294,
-    294
-   ]
-  },
-  {
-   "type": "minecraft:villager",
-   "pos": [
-    254,
-    4,
-    246
-   ],
-   "home": [
-    5,
-    5,
-    294,
-    294
-   ]
-  },
-  {
-   "type": "minecraft:villager",
-   "pos": [
-    193,
+    114,
     4,
     267
    ],
@@ -1209,9 +948,121 @@
   {
    "type": "minecraft:villager",
    "pos": [
+    98,
+    4,
+    263
+   ],
+   "home": [
+    5,
+    5,
+    294,
+    294
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    102,
+    5,
+    263
+   ],
+   "home": [
+    5,
+    5,
+    294,
+    294
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    78,
+    4,
+    268
+   ],
+   "home": [
+    5,
+    5,
+    294,
+    294
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    82,
+    5,
+    268
+   ],
+   "home": [
+    5,
+    5,
+    294,
+    294
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    29,
+    4,
+    262
+   ],
+   "home": [
+    5,
+    5,
+    294,
+    294
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    33,
+    4,
+    262
+   ],
+   "home": [
+    5,
+    5,
+    294,
+    294
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    184,
+    4,
+    259
+   ],
+   "home": [
+    5,
+    5,
+    294,
+    294
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    188,
+    4,
+    259
+   ],
+   "home": [
+    5,
+    5,
+    294,
+    294
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
     253,
     4,
-    261
+    248
    ],
    "home": [
     5,
@@ -1223,9 +1074,9 @@
   {
    "type": "minecraft:villager",
    "pos": [
-    257,
+    253,
     4,
-    261
+    252
    ],
    "home": [
     5,
@@ -1237,7 +1088,105 @@
   {
    "type": "minecraft:villager",
    "pos": [
-    230,
+    249,
+    4,
+    264
+   ],
+   "home": [
+    5,
+    5,
+    294,
+    294
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    207,
+    4,
+    264
+   ],
+   "home": [
+    5,
+    5,
+    294,
+    294
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    211,
+    5,
+    264
+   ],
+   "home": [
+    5,
+    5,
+    294,
+    294
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    224,
+    4,
+    263
+   ],
+   "home": [
+    5,
+    5,
+    294,
+    294
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    228,
+    5,
+    263
+   ],
+   "home": [
+    5,
+    5,
+    294,
+    294
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    213,
+    5,
+    240
+   ],
+   "home": [
+    5,
+    5,
+    294,
+    294
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    214,
+    4,
+    244
+   ],
+   "home": [
+    5,
+    5,
+    294,
+    294
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    239,
     4,
     225
    ],
@@ -1251,9 +1200,9 @@
   {
    "type": "minecraft:villager",
    "pos": [
-    238,
+    239,
     4,
-    268
+    229
    ],
    "home": [
     5,
@@ -1265,37 +1214,9 @@
   {
    "type": "minecraft:villager",
    "pos": [
-    242,
-    5,
-    268
-   ],
-   "home": [
-    5,
-    5,
-    294,
-    294
-   ]
-  },
-  {
-   "type": "minecraft:villager",
-   "pos": [
-    137,
-    5,
-    113
-   ],
-   "home": [
-    5,
-    5,
-    294,
-    294
-   ]
-  },
-  {
-   "type": "minecraft:villager",
-   "pos": [
-    31,
+    263,
     4,
-    153
+    267
    ],
    "home": [
     5,
@@ -1307,9 +1228,9 @@
   {
    "type": "minecraft:villager",
    "pos": [
-    35,
+    267,
     5,
-    153
+    267
    ],
    "home": [
     5,
@@ -1321,9 +1242,9 @@
   {
    "type": "minecraft:villager",
    "pos": [
-    46,
+    178,
     4,
-    155
+    109
    ],
    "home": [
     5,
@@ -1335,9 +1256,37 @@
   {
    "type": "minecraft:villager",
    "pos": [
-    61,
+    182,
+    5,
+    109
+   ],
+   "home": [
+    5,
+    5,
+    294,
+    294
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    196,
+    5,
+    106
+   ],
+   "home": [
+    5,
+    5,
+    294,
+    294
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    220,
     4,
-    154
+    126
    ],
    "home": [
     5,
@@ -1349,9 +1298,23 @@
   {
    "type": "minecraft:villager",
    "pos": [
-    65,
+    113,
+    6,
+    115
+   ],
+   "home": [
+    5,
+    5,
+    294,
+    294
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    114,
     4,
-    154
+    119
    ],
    "home": [
     5,
@@ -1363,9 +1326,9 @@
   {
    "type": "minecraft:villager",
    "pos": [
-    18,
+    140,
     4,
-    181
+    108
    ],
    "home": [
     5,
@@ -1377,23 +1340,9 @@
   {
    "type": "minecraft:villager",
    "pos": [
-    22,
-    5,
-    181
-   ],
-   "home": [
-    5,
-    5,
-    294,
-    294
-   ]
-  },
-  {
-   "type": "minecraft:villager",
-   "pos": [
-    15,
+    36,
     4,
-    154
+    157
    ],
    "home": [
     5,
@@ -1405,9 +1354,23 @@
   {
    "type": "minecraft:villager",
    "pos": [
-    19,
+    40,
+    5,
+    157
+   ],
+   "home": [
+    5,
+    5,
+    294,
+    294
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    56,
     4,
-    154
+    159
    ],
    "home": [
     5,
@@ -1419,9 +1382,23 @@
   {
    "type": "minecraft:villager",
    "pos": [
-    201,
+    60,
+    5,
+    159
+   ],
+   "home": [
+    5,
+    5,
+    294,
+    294
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    17,
     4,
-    174
+    158
    ],
    "home": [
     5,
@@ -1433,9 +1410,107 @@
   {
    "type": "minecraft:villager",
    "pos": [
-    205,
+    21,
+    4,
+    158
+   ],
+   "home": [
     5,
-    174
+    5,
+    294,
+    294
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    21,
+    4,
+    186
+   ],
+   "home": [
+    5,
+    5,
+    294,
+    294
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    25,
+    5,
+    186
+   ],
+   "home": [
+    5,
+    5,
+    294,
+    294
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    208,
+    4,
+    176
+   ],
+   "home": [
+    5,
+    5,
+    294,
+    294
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    212,
+    5,
+    176
+   ],
+   "home": [
+    5,
+    5,
+    294,
+    294
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    224,
+    4,
+    171
+   ],
+   "home": [
+    5,
+    5,
+    294,
+    294
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    228,
+    5,
+    171
+   ],
+   "home": [
+    5,
+    5,
+    294,
+    294
+   ]
+  },
+  {
+   "type": "minecraft:villager",
+   "pos": [
+    191,
+    4,
+    176
    ],
    "home": [
     5,
@@ -1447,57 +1522,57 @@
   {
    "type": "minecraft:sheep",
    "pos": [
-    253,
+    261,
     4,
-    228
+    236
    ],
    "pen": [
-    251,
-    225,
-    261,
-    233
-   ]
-  },
-  {
-   "type": "minecraft:sheep",
-   "pos": [
-    255,
-    4,
-    228
-   ],
-   "pen": [
-    251,
-    225,
-    261,
-    233
-   ]
-  },
-  {
-   "type": "minecraft:sheep",
-   "pos": [
-    257,
-    4,
-    228
-   ],
-   "pen": [
-    251,
-    225,
-    261,
-    233
-   ]
-  },
-  {
-   "type": "minecraft:sheep",
-   "pos": [
     259,
+    233,
+    269,
+    241
+   ]
+  },
+  {
+   "type": "minecraft:sheep",
+   "pos": [
+    263,
     4,
-    228
+    236
    ],
    "pen": [
-    251,
-    225,
-    261,
-    233
+    259,
+    233,
+    269,
+    241
+   ]
+  },
+  {
+   "type": "minecraft:sheep",
+   "pos": [
+    265,
+    4,
+    236
+   ],
+   "pen": [
+    259,
+    233,
+    269,
+    241
+   ]
+  },
+  {
+   "type": "minecraft:sheep",
+   "pos": [
+    267,
+    4,
+    236
+   ],
+   "pen": [
+    259,
+    233,
+    269,
+    241
    ]
   },
   {
@@ -1505,13 +1580,13 @@
    "pos": [
     40,
     4,
-    246
+    245
    ],
    "pen": [
     38,
-    243,
+    242,
     48,
-    251
+    250
    ]
   },
   {
@@ -1519,13 +1594,13 @@
    "pos": [
     42,
     4,
-    246
+    245
    ],
    "pen": [
     38,
-    243,
+    242,
     48,
-    251
+    250
    ]
   },
   {
@@ -1533,13 +1608,13 @@
    "pos": [
     44,
     4,
-    246
+    245
    ],
    "pen": [
     38,
-    243,
+    242,
     48,
-    251
+    250
    ]
   },
   {
@@ -1547,153 +1622,153 @@
    "pos": [
     46,
     4,
-    246
+    245
    ],
    "pen": [
     38,
-    243,
+    242,
     48,
-    251
+    250
    ]
   },
   {
    "type": "minecraft:pig",
    "pos": [
+    240,
+    4,
+    285
+   ],
+   "pen": [
+    238,
+    282,
     248,
-    4,
-    286
-   ],
-   "pen": [
-    246,
-    283,
-    256,
-    291
+    290
    ]
   },
   {
    "type": "minecraft:pig",
    "pos": [
-    250,
+    242,
     4,
-    286
+    285
    ],
    "pen": [
-    246,
-    283,
-    256,
-    291
+    238,
+    282,
+    248,
+    290
    ]
   },
   {
    "type": "minecraft:pig",
    "pos": [
-    252,
+    244,
     4,
-    286
+    285
    ],
    "pen": [
-    246,
-    283,
-    256,
-    291
+    238,
+    282,
+    248,
+    290
    ]
   },
   {
    "type": "minecraft:pig",
    "pos": [
-    254,
-    4,
-    286
-   ],
-   "pen": [
     246,
-    283,
-    256,
-    291
+    4,
+    285
+   ],
+   "pen": [
+    238,
+    282,
+    248,
+    290
    ]
   },
   {
    "type": "minecraft:chicken",
    "pos": [
-    120,
+    110,
     4,
-    230
+    226
    ],
    "pen": [
+    108,
+    223,
     118,
-    227,
-    128,
-    235
+    231
    ]
   },
   {
    "type": "minecraft:chicken",
    "pos": [
-    122,
+    112,
     4,
-    230
+    226
    ],
    "pen": [
+    108,
+    223,
     118,
-    227,
-    128,
-    235
+    231
    ]
   },
   {
    "type": "minecraft:chicken",
    "pos": [
-    124,
+    114,
     4,
-    230
+    226
    ],
    "pen": [
+    108,
+    223,
     118,
-    227,
-    128,
-    235
+    231
    ]
   },
   {
    "type": "minecraft:chicken",
    "pos": [
-    126,
+    116,
     4,
-    230
+    226
    ],
    "pen": [
+    108,
+    223,
     118,
-    227,
-    128,
-    235
+    231
    ]
   },
   {
    "type": "minecraft:chicken",
    "pos": [
-    120,
+    110,
     4,
-    232
+    228
    ],
    "pen": [
+    108,
+    223,
     118,
-    227,
-    128,
-    235
+    231
    ]
   },
   {
    "type": "minecraft:chicken",
    "pos": [
-    122,
+    112,
     4,
-    232
+    228
    ],
    "pen": [
+    108,
+    223,
     118,
-    227,
-    128,
-    235
+    231
    ]
   },
   {
@@ -1701,13 +1776,13 @@
    "pos": [
     283,
     4,
-    116
+    124
    ],
    "pen": [
     281,
-    113,
+    121,
     291,
-    121
+    129
    ]
   },
   {
@@ -1715,13 +1790,13 @@
    "pos": [
     285,
     4,
-    116
+    124
    ],
    "pen": [
     281,
-    113,
+    121,
     291,
-    121
+    129
    ]
   },
   {
@@ -1729,13 +1804,13 @@
    "pos": [
     287,
     4,
-    116
+    124
    ],
    "pen": [
     281,
-    113,
+    121,
     291,
-    121
+    129
    ]
   },
   {
@@ -1743,73 +1818,83 @@
    "pos": [
     289,
     4,
-    116
+    124
    ],
    "pen": [
     281,
-    113,
+    121,
     291,
-    121
+    129
    ]
   },
   {
    "type": "minecraft:cow",
    "pos": [
-    193,
+    201,
     4,
-    244
+    229
    ],
    "pen": [
-    191,
-    241,
-    201,
-    249
-   ]
-  },
-  {
-   "type": "minecraft:cow",
-   "pos": [
-    195,
-    4,
-    244
-   ],
-   "pen": [
-    191,
-    241,
-    201,
-    249
-   ]
-  },
-  {
-   "type": "minecraft:cow",
-   "pos": [
-    197,
-    4,
-    244
-   ],
-   "pen": [
-    191,
-    241,
-    201,
-    249
-   ]
-  },
-  {
-   "type": "minecraft:cow",
-   "pos": [
     199,
+    226,
+    209,
+    234
+   ]
+  },
+  {
+   "type": "minecraft:cow",
+   "pos": [
+    203,
     4,
-    244
+    229
    ],
    "pen": [
-    191,
-    241,
-    201,
-    249
+    199,
+    226,
+    209,
+    234
+   ]
+  },
+  {
+   "type": "minecraft:cow",
+   "pos": [
+    205,
+    4,
+    229
+   ],
+   "pen": [
+    199,
+    226,
+    209,
+    234
+   ]
+  },
+  {
+   "type": "minecraft:cow",
+   "pos": [
+    207,
+    4,
+    229
+   ],
+   "pen": [
+    199,
+    226,
+    209,
+    234
    ]
   }
  ],
  "places": {
+  "west gate": [
+   5,
+   4,
+   172
+  ],
+  "east gate": [
+   294,
+   4,
+   168
+  ],
   "wall walk by tower 114,22": [
    121,
    27,
@@ -2012,6 +2097,32 @@
     ],
     "facing": "north"
    }
+  },
+  {
+   "name": "Training Yard",
+   "ground": [
+    254,
+    4,
+    169
+   ],
+   "pos": [
+    254,
+    8,
+    169
+   ]
+  },
+  {
+   "name": "Workshop",
+   "ground": [
+    212,
+    4,
+    203
+   ],
+   "pos": [
+    212,
+    13,
+    203
+   ]
   }
  ],
  "signs": [
@@ -2087,7 +2198,7 @@
     "\u2190 Quest Board",
     "\u2190 Blacksmith",
     "\u2193 Market",
-    "\u2192 Tavern"
+    "\u2190 Workshop"
    ]
   },
   {
@@ -2102,7 +2213,7 @@
     "\u2193 Quest Board",
     "\u2193 Blacksmith",
     "\u2192 Market",
-    "\u2191 Tavern"
+    "\u2193 Workshop"
    ]
   },
   {
@@ -2117,7 +2228,7 @@
     "\u2192 Quest Board",
     "\u2192 Blacksmith",
     "\u2191 Market",
-    "\u2190 Tavern"
+    "\u2192 Workshop"
    ]
   },
   {
@@ -2132,7 +2243,7 @@
     "\u2191 Quest Board",
     "\u2191 Blacksmith",
     "\u2190 Market",
-    "\u2193 Tavern"
+    "\u2191 Workshop"
    ]
   },
   {
@@ -2205,9 +2316,9 @@
    "facing": "north",
    "lines": [
     "\u2190 Blacksmith",
+    "\u2190 Workshop",
     "\u2192 Market",
-    "\u2190 Clan Hall",
-    "\u2191 Main Gate"
+    "\u2190 Training Yard"
    ]
   },
   {
@@ -2220,9 +2331,9 @@
    "facing": "east",
    "lines": [
     "\u2193 Blacksmith",
+    "\u2193 Workshop",
     "\u2191 Market",
-    "\u2193 Clan Hall",
-    "\u2190 Main Gate"
+    "\u2193 Training Yard"
    ]
   },
   {
@@ -2235,9 +2346,9 @@
    "facing": "south",
    "lines": [
     "\u2192 Blacksmith",
+    "\u2192 Workshop",
     "\u2190 Market",
-    "\u2192 Clan Hall",
-    "\u2193 Main Gate"
+    "\u2192 Training Yard"
    ]
   },
   {
@@ -2250,9 +2361,9 @@
    "facing": "west",
    "lines": [
     "\u2191 Blacksmith",
+    "\u2191 Workshop",
     "\u2193 Market",
-    "\u2191 Clan Hall",
-    "\u2192 Main Gate"
+    "\u2191 Training Yard"
    ]
   },
   {
@@ -2327,7 +2438,7 @@
     "\u2192 Market",
     "\u2191 Quest Board",
     "\u2191 Blacksmith",
-    "\u2190 Clan Hall"
+    "\u2191 Workshop"
    ]
   },
   {
@@ -2342,7 +2453,7 @@
     "\u2191 Market",
     "\u2190 Quest Board",
     "\u2190 Blacksmith",
-    "\u2193 Clan Hall"
+    "\u2190 Workshop"
    ]
   },
   {
@@ -2357,7 +2468,7 @@
     "\u2190 Market",
     "\u2193 Quest Board",
     "\u2193 Blacksmith",
-    "\u2192 Clan Hall"
+    "\u2193 Workshop"
    ]
   },
   {
@@ -2372,7 +2483,7 @@
     "\u2193 Market",
     "\u2192 Quest Board",
     "\u2192 Blacksmith",
-    "\u2191 Clan Hall"
+    "\u2192 Workshop"
    ]
   },
   {
@@ -2625,9 +2736,9 @@
    "facing": "north",
    "lines": [
     "\u2190 Clan Hall",
-    "\u2191 Blacksmith",
-    "\u2192 Quest Board",
-    "\u2192 Market"
+    "\u2190 Training Yard",
+    "\u2191 Workshop",
+    "\u2191 Blacksmith"
    ]
   },
   {
@@ -2640,9 +2751,9 @@
    "facing": "east",
    "lines": [
     "\u2193 Clan Hall",
-    "\u2190 Blacksmith",
-    "\u2191 Quest Board",
-    "\u2191 Market"
+    "\u2193 Training Yard",
+    "\u2190 Workshop",
+    "\u2190 Blacksmith"
    ]
   },
   {
@@ -2655,9 +2766,9 @@
    "facing": "south",
    "lines": [
     "\u2192 Clan Hall",
-    "\u2193 Blacksmith",
-    "\u2190 Quest Board",
-    "\u2190 Market"
+    "\u2192 Training Yard",
+    "\u2193 Workshop",
+    "\u2193 Blacksmith"
    ]
   },
   {
@@ -2670,9 +2781,9 @@
    "facing": "west",
    "lines": [
     "\u2191 Clan Hall",
-    "\u2192 Blacksmith",
-    "\u2193 Quest Board",
-    "\u2193 Market"
+    "\u2191 Training Yard",
+    "\u2192 Workshop",
+    "\u2192 Blacksmith"
    ]
   },
   {
@@ -2685,9 +2796,9 @@
    "facing": "north",
    "lines": [
     "\u2190 Clan Hall",
-    "\u2191 Blacksmith",
-    "\u2192 Quest Board",
-    "\u2192 Market"
+    "\u2191 Training Yard",
+    "\u2191 Workshop",
+    "\u2191 Blacksmith"
    ]
   },
   {
@@ -2700,9 +2811,9 @@
    "facing": "east",
    "lines": [
     "\u2193 Clan Hall",
-    "\u2190 Blacksmith",
-    "\u2191 Quest Board",
-    "\u2191 Market"
+    "\u2190 Training Yard",
+    "\u2190 Workshop",
+    "\u2190 Blacksmith"
    ]
   },
   {
@@ -2715,9 +2826,9 @@
    "facing": "south",
    "lines": [
     "\u2192 Clan Hall",
-    "\u2193 Blacksmith",
-    "\u2190 Quest Board",
-    "\u2190 Market"
+    "\u2193 Training Yard",
+    "\u2193 Workshop",
+    "\u2193 Blacksmith"
    ]
   },
   {
@@ -2730,9 +2841,9 @@
    "facing": "west",
    "lines": [
     "\u2191 Clan Hall",
-    "\u2192 Blacksmith",
-    "\u2193 Quest Board",
-    "\u2193 Market"
+    "\u2192 Training Yard",
+    "\u2192 Workshop",
+    "\u2192 Blacksmith"
    ]
   },
   {
@@ -2744,10 +2855,10 @@
    "block": "minecraft:dark_oak_wall_sign",
    "facing": "north",
    "lines": [
+    "\u2193 Workshop",
     "\u2193 Blacksmith",
     "\u2192 Quest Board",
-    "\u2191 Main Gate",
-    "\u2192 Market"
+    "\u2190 Training Yard"
    ]
   },
   {
@@ -2759,10 +2870,10 @@
    "block": "minecraft:dark_oak_wall_sign",
    "facing": "east",
    "lines": [
+    "\u2192 Workshop",
     "\u2192 Blacksmith",
     "\u2191 Quest Board",
-    "\u2190 Main Gate",
-    "\u2191 Market"
+    "\u2193 Training Yard"
    ]
   },
   {
@@ -2774,10 +2885,10 @@
    "block": "minecraft:dark_oak_wall_sign",
    "facing": "south",
    "lines": [
+    "\u2191 Workshop",
     "\u2191 Blacksmith",
     "\u2190 Quest Board",
-    "\u2193 Main Gate",
-    "\u2190 Market"
+    "\u2192 Training Yard"
    ]
   },
   {
@@ -2789,10 +2900,10 @@
    "block": "minecraft:dark_oak_wall_sign",
    "facing": "west",
    "lines": [
+    "\u2190 Workshop",
     "\u2190 Blacksmith",
     "\u2193 Quest Board",
-    "\u2192 Main Gate",
-    "\u2193 Market"
+    "\u2191 Training Yard"
    ]
   }
  ],
@@ -2925,6 +3036,22 @@
   ]
  },
  "views": {
+  "west-gate": [
+   13,
+   7,
+   175,
+   2,
+   6,
+   172
+  ],
+  "east-gate": [
+   286,
+   7,
+   171,
+   295,
+   6,
+   168
+  ],
   "north-wall-outside": [
    60,
    15,
@@ -2997,13 +3124,281 @@
    6,
    188
   ],
+  "orchard": [
+   84,
+   9,
+   133,
+   62,
+   5,
+   127
+  ],
+  "herb-garden": [
+   67,
+   9,
+   207,
+   86,
+   4,
+   189
+  ],
+  "tavern-garden": [
+   22,
+   7,
+   200,
+   31,
+   4,
+   214
+  ],
+  "training-yard": [
+   232,
+   9,
+   166,
+   248,
+   4,
+   183
+  ],
+  "workshop": [
+   215,
+   7,
+   209,
+   212,
+   5,
+   193
+  ],
+  "house-yard": [
+   123,
+   8,
+   211,
+   127,
+   4,
+   208
+  ],
   "pen": [
-   256,
+   264,
    4,
+   247,
+   264,
+   4,
+   237
+  ],
+  "well": [
+   220,
+   6,
    239,
-   256,
+   214,
+   5,
+   233
+  ]
+ },
+ "life": {
+  "bell": [
+   150,
+   5,
+   177
+  ],
+  "forge": [
+   192,
    4,
-   229
+   195
+  ],
+  "bard": [
+   31,
+   5,
+   222
+  ]
+ },
+ "outskirts": {
+  "road_width": 3,
+  "lamp_every": 24,
+  "roads": [
+   {
+    "gate": "south",
+    "points": [
+     [
+      150,
+      300
+     ],
+     [
+      148,
+      327
+     ],
+     [
+      150,
+      357
+     ],
+     [
+      153,
+      393
+     ],
+     [
+      153,
+      422
+     ],
+     [
+      150,
+      450
+     ]
+    ]
+   },
+   {
+    "gate": "west",
+    "points": [
+     [
+      0,
+      172
+     ],
+     [
+      -34,
+      169
+     ],
+     [
+      -63,
+      173
+     ],
+     [
+      -92,
+      172
+     ],
+     [
+      -120,
+      171
+     ],
+     [
+      -150,
+      172
+     ]
+    ]
+   },
+   {
+    "gate": "east",
+    "points": [
+     [
+      299,
+      168
+     ],
+     [
+      328,
+      172
+     ],
+     [
+      357,
+      169
+     ],
+     [
+      392,
+      165
+     ],
+     [
+      415,
+      171
+     ],
+     [
+      450,
+      168
+     ]
+    ]
+   }
+  ],
+  "road_ends": [
+   {
+    "gate": "south",
+    "x": 150,
+    "z": 450,
+    "dir": "S",
+    "width": 3
+   },
+   {
+    "gate": "west",
+    "x": -150,
+    "z": 172,
+    "dir": "W",
+    "width": 3
+   },
+   {
+    "gate": "east",
+    "x": 450,
+    "z": 168,
+    "dir": "E",
+    "width": 3
+   }
+  ],
+  "signposts": [
+   {
+    "x": 154,
+    "z": 303
+   },
+   {
+    "x": -3,
+    "z": 176
+   },
+   {
+    "x": 302,
+    "z": 172
+   },
+   {
+    "x": 153,
+    "z": 448
+   },
+   {
+    "x": -148,
+    "z": 175
+   },
+   {
+    "x": 448,
+    "z": 171
+   }
+  ],
+  "places": [
+   {
+    "x": 108,
+    "z": 330,
+    "label": "Farmstead",
+    "label_at": [
+     26,
+     16,
+     7
+    ],
+    "size": [
+     36,
+     28
+    ],
+    "name": "farmstead",
+    "template": "town/outskirts_farmstead",
+    "ground_y": 3
+   },
+   {
+    "x": -104,
+    "z": 142,
+    "label": "Lumber Camp",
+    "label_at": [
+     6,
+     10,
+     6
+    ],
+    "size": [
+     26,
+     20
+    ],
+    "name": "lumber_camp",
+    "template": "town/outskirts_lumber_camp",
+    "ground_y": 3
+   },
+   {
+    "x": 372,
+    "z": 176,
+    "label": "Quarry Yard",
+    "label_at": [
+     20,
+     10,
+     6
+    ],
+    "size": [
+     26,
+     20
+    ],
+    "name": "quarry_yard",
+    "template": "town/outskirts_quarry_yard",
+    "ground_y": 3
+   }
   ]
  },
  "spawn": [

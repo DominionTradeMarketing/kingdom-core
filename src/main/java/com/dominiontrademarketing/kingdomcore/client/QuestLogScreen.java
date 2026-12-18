@@ -27,7 +27,7 @@ public class QuestLogScreen extends Screen implements LayoutCheck {
     /** Groups in order; "daily" is the daily contracts row. Story and in-progress first, then available by kind. */
     private static final String[][] GROUPS = {
             {"story", "★ Main story"}, {"active", "In progress"}, {"daily", ""}, {"bounty", "Bounties"}, {"request", "Town requests"},
-            {"companion", "Companions"}, {"mount", "Mounts"}, {"side", "Side quests"},
+            {"companion", "Companions"}, {"mount", "Mounts"}, {"side", "Side quests"}, {"discover", "Discover"},
             {"cooldown", "Coming back soon"}, {"locked", "Locked"}, {"done", "Done"}};
     /** Folded groups, kept while the game runs. Waiting, locked and done start folded so the list shows what you can do. */
     private static final java.util.Set<String> FOLDED = new java.util.HashSet<>(java.util.List.of("cooldown", "locked", "done"));
@@ -333,6 +333,7 @@ public class QuestLogScreen extends Screen implements LayoutCheck {
             case "request" -> "Town request";
             case "companion" -> "Companion quest";
             case "mount" -> "Mount quest";
+            case "discover" -> "Discover";
             default -> "Side quest";
         };
     }

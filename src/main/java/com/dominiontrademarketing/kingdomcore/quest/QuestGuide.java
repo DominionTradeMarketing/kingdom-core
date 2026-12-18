@@ -22,11 +22,17 @@ public final class QuestGuide {
 
     /** Categories in the order the quest log shows them. */
     public static final String STORY = "story", BOUNTY = "bounty", REQUEST = "request", COMPANION = "companion",
-            MOUNT = "mount", SIDE = "side";
+            MOUNT = "mount", SIDE = "side", DISCOVER = "discover";
+
+    /** "Discover" quests (qol/Tips): hidden until a tip starts them, then a short "go see this NPC" quest. */
+    public static boolean discover(QuestDefinition q) {
+        return q.id().startsWith("discover_");
+    }
 
     /** Which group a quest sits in: the main story, kill bounties, item requests from town, companions, mounts or side. */
     public static String category(QuestDefinition q) {
         if (StoryChains.place(q.id()) != null) return STORY;
+        if (discover(q)) return DISCOVER;
         if (!q.rewardCompanion().isEmpty()) return COMPANION;
         if (q.id().startsWith("stable_")) return MOUNT;
         if (q.repeatable()) {
@@ -55,6 +61,7 @@ public final class QuestGuide {
     public static String area(QuestDefinition q) {
         int tier = tier(q);
         if (tier == 9) return "Boss dungeon (Travel menu)";
+        if (discover(q)) return "In town";
         if (tier == 0) {
             // gathering or buying: where the first item comes from (shop NPC, ore, trees, grazing animals)
             for (QuestDefinition.Objective o : q.objectives()) {
@@ -108,7 +115,7 @@ public final class QuestGuide {
         // 4. the closest, best paying quest you can take now
         QuestDefinition best = null;
         for (QuestDefinition q : Definitions.quests().values()) {
-            if (QuestManager.status(player, r, q) != QuestDefinition.Status.AVAILABLE) continue;
+            if (QuestManager.status(player, r, q) != QuestDefinition.Status.AVAILABLE || discover(q)) continue;
             if (best == null || tier(q) < tier(best) || (tier(q) == tier(best) && q.rewardCoins() > best.rewardCoins())) best = q;
         }
         return best == null ? null : new Next(best.id(), "Quick and close to town. Good coins for the time.");
