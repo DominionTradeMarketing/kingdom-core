@@ -290,7 +290,8 @@
       "src/main/resources/data/minecraft/worldgen/configured_carver/**",
       "src/main/java/com/dominiontrademarketing/kingdomcore/world/Depths.java",
       "src/main/java/com/dominiontrademarketing/kingdomcore/rules/DepthLayers.java",
-      "src/main/java/com/dominiontrademarketing/kingdomcore/client/DepthHud.java"
+      "src/main/java/com/dominiontrademarketing/kingdomcore/client/DepthHud.java",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/wild/CaveFinds.java"
     ]
   },
   "section_names": {

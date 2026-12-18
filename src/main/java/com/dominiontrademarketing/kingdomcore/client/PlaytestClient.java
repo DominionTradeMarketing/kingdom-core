@@ -1451,6 +1451,32 @@ public final class PlaytestClient {
                 }
             });
             shot(x, "cave-inside");
+            // an underground find (Miner Camp: lanterns, rails, its cache) built in this cave, and a look at it
+            cmd(x, "kingdom admin wild place miner_camp");
+            waitFor(x, "a Miner Camp in the cave", () -> chatAll().contains("CAVE_FIND ") || chatAll().contains("No flat cave floor"), 100);
+            run(x, () -> {
+                String chat = chatAll();
+                int at = chat.indexOf("CAVE_FIND ");
+                if (at < 0) {
+                    note("no flat floor for a Miner Camp near the bottom of this entrance (chat: " + chat + ")");
+                    return;
+                }
+                String[] w = chat.substring(at).split("[ :]+");
+                try {
+                    double fx = Integer.parseInt(w[2]) + 0.5, fy = Integer.parseInt(w[3]), fz = Integer.parseInt(w[4]) + 0.5;
+                    note("Miner Camp built at " + w[2] + " " + w[3] + " " + w[4]);
+                    var p = Minecraft.getInstance().player;
+                    double dx = p.getX() - fx, dz = p.getZ() - fz, len = Math.max(1, Math.sqrt(dx * dx + dz * dz));
+                    // stand on the camp's own clear floor, at its edge on our side, and look at it
+                    p.connection.sendCommand(String.format(Locale.ROOT, "tp @s %.1f %.1f %.1f facing %.1f %.1f %.1f",
+                            fx + dx / len * 2.5, fy, fz + dz / len * 2.5, fx, fy + 0.5, fz));
+                } catch (RuntimeException ex) {
+                    problem("couldn't read the Miner Camp reply: " + chat.substring(at, Math.min(chat.length(), at + 80)));
+                }
+            });
+            waitTicks(x, 30);
+            shot(x, "cave-find");
+            cmd(x, "kill @e[tag=kingdom_wild_guard]");
             // nothing in the way of the walk back: no screen left open, no mob on the steps (a run on 2026-12-18 got
             // stuck at the bottom step), and stand in the middle of the bottom step facing up
             run(x, () -> Minecraft.getInstance().setScreen(null));

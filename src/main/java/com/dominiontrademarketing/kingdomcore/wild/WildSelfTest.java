@@ -45,7 +45,8 @@ public final class WildSelfTest {
     public static String run(ServerLevel level, FakePlayer hero, FakePlayer friend, BlockPos center) {
         List<String> bad = new ArrayList<>();
         WildSettings s = WildSites.settings();
-        if (s.sites().size() < 10) bad.add("only " + s.sites().size() + " wild sites loaded");
+        if (s.surface().size() < 10) bad.add("only " + s.surface().size() + " wild sites loaded");
+        if (s.underground().size() < 3) bad.add("only " + s.underground().size() + " underground finds loaded");
         if (s.page(WildSettings.ARRIVAL) == null) bad.add("no arrival page");
         Set<String> pageIds = new HashSet<>();
         for (Page p : s.pages()) {
@@ -84,17 +85,23 @@ public final class WildSelfTest {
         }
         for (Site site : s.sites().values()) {
             String id = site.id();
-            var template = level.getStructureManager().get(ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "wild/" + id));
-            if (template.isEmpty()) {
+            var template = site.underground() ? java.util.Optional.<net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate>empty()
+                    : level.getStructureManager().get(ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "wild/" + id));
+            if (site.underground()) {
+                // built in caves by CaveFinds, not a structure: its layers must be real ones
+                for (String layer : site.layers().keySet()) if (CaveFinds.layer(layer) == null) bad.add(id + ": no depth layer " + layer);
+            } else if (template.isEmpty()) {
                 bad.add(id + ": no structure template");
             } else {
                 var caches = template.get().filterBlocks(BlockPos.ZERO, new StructurePlaceSettings(), WildBlocks.WILD_CACHE.get());
                 if (caches.size() != 1) bad.add(id + ": template has " + caches.size() + " caches");
                 else if (caches.get(0).nbt() == null || !id.equals(caches.get(0).nbt().getString("site"))) bad.add(id + ": its cache names another site");
             }
-            if (WildSites.structure(level, id) == null) bad.add(id + ": no worldgen structure");
-            var tag = biomes.getTag(TagKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "has_wild/" + id)));
-            if (tag.isEmpty() || tag.get().size() == 0) bad.add(id + ": no biomes");
+            if (!site.underground()) {
+                if (WildSites.structure(level, id) == null) bad.add(id + ": no worldgen structure");
+                var tag = biomes.getTag(TagKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "has_wild/" + id)));
+                if (tag.isEmpty() || tag.get().size() == 0) bad.add(id + ": no biomes");
+            }
             ResourceLocation loot = ResourceLocation.tryParse(site.loot());
             if (loot == null || level.getServer().reloadableRegistries().getLootTable(ResourceKey.create(Registries.LOOT_TABLE, loot)) == LootTable.EMPTY) {
                 bad.add(id + ": no loot table " + site.loot());
@@ -121,7 +128,7 @@ public final class WildSelfTest {
         Map<String, WildCacheBlockEntity> placed = new LinkedHashMap<>();
         BlockPos row = EnemySpawns.center(level.getServer()).offset(720, 0, 0);
         int i = 0;
-        for (Site site : s.sites().values()) {
+        for (Site site : s.surface()) {
             BlockPos at = row.offset(0, 0, (i++ - 5) * 64);
             var bb = WildSites.place(level, site.id(), at);
             if (bb == null) {
