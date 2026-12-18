@@ -35,7 +35,7 @@ public record ChatterSettings(int radius, int playerCooldownSeconds, int village
         Map<String, List<String>> professions, List<String> rumors, List<String> done) {
 
     public static final ChatterSettings DEFAULTS = new ChatterSettings(6, 20, 45, 5, 0.3,
-            List.of("Fine day in Valemark.", "Mind the cart, friend."), Map.of(), List.of(), Map.of(),
+            List.of("Fine day in Valemark.", "Mind the horses, friend."), Map.of(), List.of(), Map.of(),
             List.of("They say the {boss} waits about {dist} blocks {dir} of here."), List.of());
 
     /** "morning", "day", "evening" or "night" for a day time (0 = sunrise, 24000 ticks a day). */

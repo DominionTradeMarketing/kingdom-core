@@ -91,6 +91,7 @@ public class ShopScreen extends Screen implements LayoutCheck {
     private long junkItems;
     private double junkValue;
     private final java.util.Map<String, Button> modeTabs = new java.util.LinkedHashMap<>();
+    private final java.util.Map<String, Button> categoryTabs = new java.util.LinkedHashMap<>();
     private Button sellStack, sellAll, junkButton, buyBack;
 
     public ShopScreen(JsonObject data) {
@@ -205,6 +206,7 @@ public class ShopScreen extends Screen implements LayoutCheck {
                     .bounds(listX, y, listW, 16).build());
             y += 16 + 4;
         }
+        categoryTabs.clear();
         if (mode.equals("buy") && categories.size() > 1) {
             List<String> tabs = new ArrayList<>();
             tabs.add("");
@@ -217,13 +219,13 @@ public class ShopScreen extends Screen implements LayoutCheck {
                     tx = listX;
                     y += TAB_H + 2;
                 }
-                addRenderableWidget(((UiButton) UiButton.builder(Component.literal(label), btn -> {
+                categoryTabs.put(cat, addRenderableWidget(((UiButton) UiButton.builder(Component.literal(label), btn -> {
                     category = cat;
                     scroll = 0;
                     List<Item> shown = shown();
                     if (selected == null || !shown.contains(selected)) selected = shown.isEmpty() ? null : shown.get(0);
                     rebuildWidgets();
-                }).bounds(tx, y, w, TAB_H).build()).tab(cat.equals(category)));
+                }).bounds(tx, y, w, TAB_H).build()).tab(cat.equals(category))));
                 tx += w + 2;
             }
             y += TAB_H + 4;
@@ -645,7 +647,9 @@ public class ShopScreen extends Screen implements LayoutCheck {
         String path = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item).getPath();
         if (path.contains("staff") || path.contains("wand")) return "Staff";
         if (path.contains("bow")) return "Bow";
-        return "Item";
+        if (item instanceof net.minecraft.world.item.BlockItem) return path.contains("sapling") || path.contains("seeds") ? "Planting" : "Block";
+        if (path.contains("seeds")) return "Planting";
+        return "Material";
     }
 
     /** The short line under the name in the list. */
@@ -659,6 +663,12 @@ public class ShopScreen extends Screen implements LayoutCheck {
         if (stack.getItem() instanceof PotionItem) {
             var contents = stack.get(net.minecraft.core.component.DataComponents.POTION_CONTENTS);
             if (contents != null) for (var e : contents.getAllEffects()) return kind + " · " + Component.translatable(e.getDescriptionId()).getString();
+        }
+        var food = stack.get(net.minecraft.core.component.DataComponents.FOOD);
+        if (food != null && food.nutrition() > 0) {
+            // no hunger here: food heals a share of max health (qol/NoHunger)
+            int pct = Math.round(food.nutrition() * com.dominiontrademarketing.kingdomcore.qol.NoHunger.HEAL_PER_NUTRITION * 100);
+            return kind + " · heals " + pct + "%" + (stack.getCount() > 1 ? " · x" + stack.getCount() : "");
         }
         return kind + (stack.getCount() > 1 ? " · x" + stack.getCount() : "");
     }
@@ -720,6 +730,17 @@ public class ShopScreen extends Screen implements LayoutCheck {
     /** Middle of the first row in the list (used by the CI play test to pick an item like a player). */
     double[] firstItemCenter() {
         return new double[] {listX + listW / 2.0, listY + ROW_H / 2.0};
+    }
+
+    /** Middle of a category tab ("Wood", "Food"...), or null if there is none (CI play test). */
+    double[] categoryTabCenter(String name) {
+        Button b = categoryTabs.get(name);
+        return b == null ? null : new double[] {b.getX() + b.getWidth() / 2.0, b.getY() + b.getHeight() / 2.0};
+    }
+
+    /** The item on the selected buy row, or empty (CI play test). */
+    ItemStack selectedStack() {
+        return selected == null ? ItemStack.EMPTY : selected.stack();
     }
 
     /** Middle of a Buy / Sell / Buyback tab, or null if this shop has none (CI play test). */

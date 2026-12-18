@@ -58,7 +58,8 @@ public class DailyChestItem extends Item {
                 .withParameter(LootContextParams.THIS_ENTITY, p)
                 .withLuck(p.getLuck())
                 .create(LootContextParamSets.GIFT);
-        List<ItemStack> loot = table.getRandomItems(params);
+        // cut items never come out of the chest: gems instead (qol/LeanLoot)
+        List<ItemStack> loot = LeanLoot.swap(table.getRandomItems(params), p.getRandom());
         StringBuilder got = new StringBuilder();
         for (ItemStack s : loot) {
             if (got.length() > 0) got.append(", ");

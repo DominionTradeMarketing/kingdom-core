@@ -45,12 +45,14 @@ public final class Qol {
         bus.addListener(EventPriority.LOW, KillCredit::onDrops);
         bus.addListener(KillCredit::onTick);
         bus.addListener(Titles::onPickup);
+        bus.addListener(LootNotes::onPickup);
         bus.addListener(Titles::onNameFormat);
         bus.addListener(Titles::onTabListName);
         bus.addListener(Qol::onTick);
         bus.addListener(Tips::onPlayerTick);
         NoHunger.register(bus);
         Swimming.register(bus);
+        LeanLoot.register(bus);
         bus.addListener(Qol::onStopped);
     }
 
@@ -58,12 +60,14 @@ public final class Qol {
         Magnet.tick(event.getServer());
         WorldEvents.tick(event.getServer());
         Titles.tick(event.getServer());
+        LootNotes.tick(event.getServer());
     }
 
     private static void onStopped(ServerStoppedEvent event) {
         Graves.reset();
         WorldEvents.reset();
         KillCredit.reset();
+        LootNotes.clear();
     }
 
     private static void onCommands(RegisterCommandsEvent event) {

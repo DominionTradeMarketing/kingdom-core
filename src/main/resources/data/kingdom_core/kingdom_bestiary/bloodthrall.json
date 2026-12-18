@@ -9,10 +9,11 @@
   "where": "Anywhere at night, often near a Vampire Noble. Tier 2: from about 500 blocks out from town.",
   "description": "A grey, hunched servant of the vampires. Weak, but each hit it lands heals the nearest Vampire Noble.",
   "tips": [
+    "Weak to silver: +50% damage with a Silver Edge (Blacksmith) or a Lichbound/Silverthorn weapon.",
     "Kill the thralls first, or the Noble keeps healing."
   ],
   "drops": [
     "Tainted Blood",
-    "Manor Key (5% chance)"
+    "1 coin a kill"
   ]
 }

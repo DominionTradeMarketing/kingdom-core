@@ -22,6 +22,13 @@ public final class ModEntities {
                     .clientTrackingRange(10)
                     .build("companion"));
 
+    /** Animal companions (Wolfhound, War Boar, Spirit Wolf): one type, the model and coat come from the data file. */
+    public static final DeferredHolder<EntityType<?>, EntityType<com.dominiontrademarketing.kingdomcore.companion.AnimalCompanionEntity>> ANIMAL_COMPANION = ENTITY_TYPES.register("animal_companion",
+            () -> EntityType.Builder.<com.dominiontrademarketing.kingdomcore.companion.AnimalCompanionEntity>of(com.dominiontrademarketing.kingdomcore.companion.AnimalCompanionEntity::new, MobCategory.MISC)
+                    .sized(0.9f, 1.0f)
+                    .clientTrackingRange(10)
+                    .build("animal_companion"));
+
     /** Town NPCs (Tavern Keeper, Class Master, ...). */
     public static final DeferredHolder<EntityType<?>, EntityType<NpcEntity>> NPC = ENTITY_TYPES.register("npc",
             () -> EntityType.Builder.of(NpcEntity::new, MobCategory.MISC)
@@ -73,6 +80,7 @@ public final class ModEntities {
 
     private static void onAttributes(EntityAttributeCreationEvent event) {
         event.put(COMPANION.get(), CompanionEntity.createAttributes().build());
+        event.put(ANIMAL_COMPANION.get(), CompanionEntity.createAttributes().add(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED, 0.36).build());
         event.put(NPC.get(), NpcEntity.createAttributes().build());
         event.put(GUARDIAN.get(), net.minecraft.world.entity.animal.IronGolem.createAttributes().build());
         event.put(RAID_CAPTAIN.get(), com.dominiontrademarketing.kingdomcore.kingdom.RaidCaptain.createAttributes().build());
