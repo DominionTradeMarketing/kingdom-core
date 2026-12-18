@@ -91,12 +91,13 @@ public final class HudLayer {
 
     /**
      * The tracker, on the right edge below the potion icons (the top left is the minimap's).
-     * Coins and class, the next step with an arrow, and ONE quest: the tracked one, or the newest.
-     * Everything else lives in the quest log (J). Drawn at 80% size so it stays small.
+     * The next step with an arrow, and ONE quest: the tracked one, or the newest. Everything else lives in the quest
+     * log (J). Drawn at full size (never a fractional scale, which smears the letters); the HUD's own GUI scale keeps
+     * it small (docs/ui-design-system.md).
      */
     private static void renderTracker(GuiGraphics g, Minecraft mc) {
         Font font = mc.font;
-        float scale = 0.8f;
+        float scale = 1f;
         int screenW = (int) (g.guiWidth() / scale);
         int x = screenW - TRACKER_WIDTH - 4;
         int y = (int) (56 / scale);
@@ -104,32 +105,8 @@ public final class HudLayer {
         List<Runnable> draw = new ArrayList<>();
         int[] cy = {y + 4};
 
-        JsonObject cls = ClientState.currentClass();
-        String coins = ClientState.coins() + " coins";
-        String clsName = cls == null ? "No class" : ClientState.str(cls, "name");
-        int coinY = cy[0];
-        draw.add(() -> {
-            HudArt.icon(g, "coin", x + 3, coinY - 1, 10);
-            g.drawString(font, coins, x + 15, coinY, 0xFFFFD84A, true);
-            g.drawString(font, clsName, x + TRACKER_WIDTH - 4 - font.width(clsName), coinY, 0xFFB0B0B0, true);
-        });
-        cy[0] += 11;
-
-        // Clan, if any.
-        JsonObject state = ClientState.get();
-        if (state.has("clan")) {
-            JsonObject clan = state.getAsJsonObject("clan");
-            boolean king = ClientState.bool(clan, "king");
-            String left = ClientState.str(clan, "name");
-            String tier = ClientState.str(clan, "tier");
-            int clanY = cy[0];
-            draw.add(() -> {
-                HudArt.icon(g, king ? "crown" : "banner", x + 3, clanY - 1, 10);
-                g.drawString(font, font.plainSubstrByWidth(left, inner - font.width(tier) - 18), x + 15, clanY, 0xFFE0B0FF, true);
-                g.drawString(font, tier, x + TRACKER_WIDTH - 4 - font.width(tier), clanY, 0xFF909090, true);
-            });
-            cy[0] += 11;
-        }
+        // No coins / class / clan rows: coins sit in the chip over the hotbar, class and clan in the menu (Character,
+        // Kingdom). The tracker only says what to do next, like WoW's and FFXIV's quest trackers.
 
         // Next step: arrow, text, distance.
         JsonObject goal = ClientState.goal();
@@ -162,7 +139,7 @@ public final class HudLayer {
             for (int i = 0; i < lines.size() && i < 3; i++) {
                 FormattedCharSequence line = lines.get(i);
                 int ly = textY + i * 10;
-                draw.add(() -> g.drawString(font, line, x + 18, ly, 0xFF7FD4FF, true));
+                draw.add(() -> g.drawString(font, line, x + 18, ly, HudStyle.WHERE, true));
             }
             cy[0] += Math.min(3, lines.size()) * 10;
             if (hasTarget) {
@@ -173,17 +150,17 @@ public final class HudLayer {
                 float rel = Mth.wrapDegrees((float) Math.toDegrees(Math.atan2(-dx, dz)) - mc.player.getYRot());
                 String distText = dist < 4 ? "You're here" : dist + " m";
                 int dy = cy[0];
-                draw.add(() -> drawArrow(g, x + 9, textY + 5, rel, dist < 4 ? 0xFF7CFC7C : 0xFFFFD84A));
-                draw.add(() -> g.drawString(font, distText, x + 18, dy, 0xFF909090, true));
+                draw.add(() -> drawArrow(g, x + 9, textY + 5, rel, dist < 4 ? HudStyle.GOOD : 0xFFFFD84A));
+                draw.add(() -> g.drawString(font, distText, x + 18, dy, HudStyle.MUTED, true));
                 cy[0] += 10;
             } else {
-                draw.add(() -> g.drawString(font, "»", x + 6, textY, 0xFF7FD4FF, true));
+                draw.add(() -> g.drawString(font, "»", x + 6, textY, HudStyle.WHERE, true));
             }
             String reward = ClientState.str(goal, "reward");
             if (!reward.isEmpty()) {
                 String line = font.plainSubstrByWidth("Reward: " + reward, inner - 14);
                 int ry = cy[0];
-                draw.add(() -> g.drawString(font, line, x + 18, ry, 0xFFC8A860, true));
+                draw.add(() -> g.drawString(font, line, x + 18, ry, 0xFFE0C070, true));
                 cy[0] += 10;
             }
             // A second track that is waiting its turn (the next boss while levelling, kingdom steps during the story):
@@ -222,19 +199,19 @@ public final class HudLayer {
         if (q != null) {
             cy[0] += 3;
             int sepY = cy[0] - 2;
-            draw.add(() -> g.fill(x + 4, sepY, x + TRACKER_WIDTH - 4, sepY + 1, 0x40FFFFFF));
+            draw.add(() -> g.fill(x + 4, sepY, x + TRACKER_WIDTH - 4, sepY + 1, 0x30FFFFFF));
             boolean ready = ClientState.bool(q, "ready");
             if (q.has("story")) {
                 // Main story label, like "Naga story 2/4"
                 String story = font.plainSubstrByWidth("★ " + ClientState.str(q, "story") + " " + ClientState.integer(q, "part") + "/" + ClientState.integer(q, "parts"), inner);
                 int sy = cy[0];
-                draw.add(() -> g.drawString(font, story, x + 4, sy, 0xFFD88CFF, true));
+                draw.add(() -> g.drawString(font, story, x + 4, sy, 0xFFE0A8FF, true));
                 cy[0] += 10;
             }
             // Lines wrap (two at most) instead of being cut mid-word (play test 2026-12-18: "Done! Hand it in: quest log (").
-            wrapped(font, ClientState.str(q, "name"), inner, draw, g, x + 4, cy, ready ? 0xFF7CFC7C : 0xFFFFE080);
+            wrapped(font, ClientState.str(q, "name"), inner, draw, g, x + 4, cy, ready ? HudStyle.GOOD : 0xFFFFE080);
             if (ready) {
-                wrapped(font, "Done! Press " + KingdomClient.questKeyName() + " to hand in", inner - 6, draw, g, x + 8, cy, 0xFF7CFC7C);
+                wrapped(font, "Done! Press " + KingdomClient.questKeyName() + " to hand in", inner - 6, draw, g, x + 8, cy, HudStyle.GOOD);
             } else {
                 for (JsonElement oe : q.getAsJsonArray("objectives")) {
                     JsonObject o = oe.getAsJsonObject();
@@ -242,7 +219,7 @@ public final class HudLayer {
                     int count = ClientState.integer(o, "count");
                     boolean done = have >= count;
                     wrapped(font, (done ? "✔ " : "• ") + ClientState.str(o, "text") + (count > 1 ? " " + have + "/" + count : ""),
-                            inner - 6, draw, g, x + 8, cy, done ? 0xFF7CFC7C : 0xFFE0E0E0);
+                            inner - 6, draw, g, x + 8, cy, done ? HudStyle.GOOD : HudStyle.TEXT);
                 }
             }
         }
@@ -262,16 +239,26 @@ public final class HudLayer {
         String more = (active.size() > 1 ? "+" + (active.size() - 1) + " more quests · " : "") + KingdomClient.menuKeyName() + ": menu";
         if (!more.isEmpty()) {
             int my = cy[0];
-            draw.add(() -> g.drawString(font, more, x + TRACKER_WIDTH - 4 - font.width(more), my, 0xFF707070, false));
+            draw.add(() -> g.drawString(font, more, x + TRACKER_WIDTH - 4 - font.width(more), my, HudStyle.MUTED, true));
             cy[0] += 10;
         }
 
         int bottom = cy[0] + 1;
         g.pose().pushPose();
         g.pose().scale(scale, scale, 1);
-        HudStyle.plate(g, x, y, TRACKER_WIDTH, bottom - y); // same plate as the party frames and chips
+        trackerBack(g, x, y, TRACKER_WIDTH, bottom - y);
         draw.forEach(Runnable::run);
         g.pose().popPose();
+    }
+
+    /**
+     * The tracker's backing: a soft dark strip with a thin gold edge on the left, no heavy frame, so it reads as part of
+     * the world view (WoW draws no box at all; FFXIV a faint shade). Text keeps its shadow for bright skies.
+     */
+    private static void trackerBack(GuiGraphics g, int x, int y, int w, int h) {
+        g.fill(x + 1, y, x + w, y + h, 0x8C0E0C12);
+        g.fill(x, y + 1, x + 1, y + h - 1, 0x8C0E0C12);
+        g.fill(x, y + 2, x + 1, y + h - 2, 0xC0C9A04A);
     }
 
     /** Tracker text that needed more than two lines since the last check (the play test fails on any). */

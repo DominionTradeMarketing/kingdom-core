@@ -42,9 +42,9 @@ Otherwise, on your Windows PC:
 scp kingdom_core-*.jar funny@192.168.4.129:~/kingdom-core-server/mods/
 ```
 
-`~/kingdom-core-server/mods/` should then hold exactly nine jars: `kingdom_core-…`, `twilightforest-…`,
+`~/kingdom-core-server/mods/` should then hold exactly ten jars: `kingdom_core-…`, `twilightforest-…`,
 `regions-unexplored-…`, `lithostitched-…`, `tectonic-…`, `geckolib-neoforge-…`, `better-combat-…`,
-`playeranimator-…` and `cloth-config-…`.
+`playeranimator-…`, `cloth-config-…` and `curios-…`.
 
 ## 4. Start, stop, check
 
@@ -78,7 +78,7 @@ sudo ufw allow in on tailscale0 to any port 25565 proto tcp
 sudo ufw allow from 192.168.4.0/24 to any port 25565 proto tcp
 ```
 
-Every player needs the NeoForge 21.1.268 client with kingdom_core, twilightforest,
+Every player needs the NeoForge 21.1.268 client with kingdom_core, curios (accessory slots), twilightforest,
 regions-unexplored, lithostitched (Regions Unexplored adds new blocks), geckolib (animated enemies) and
 better-combat with playeranimator and cloth-config (animated swings and combos).
 Tectonic is server only. The friends' pack also adds client-only AmbientSounds with its library CreativeCore

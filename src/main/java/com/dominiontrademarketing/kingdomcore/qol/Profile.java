@@ -38,10 +38,9 @@ public final class Profile {
     private Profile() {}
 
     /** Level ranks, the same names as the tab list badges (picked by the person 2026-12-18). */
-    private static final String[] RANKS = {"Wanderer", "Adventurer", "Veteran", "Champion", "Hero", "Legend"};
-
+    /** The level rank name (kingdom_settings/levels.json "ranks"), the same one shown in chat and the tab list. */
     static String rank(int level) {
-        return RANKS[Math.max(0, Math.min(RANKS.length - 1, level / 10))];
+        return Definitions.levels().rank(level).name();
     }
 
     private static PlayerRecord record(ServerPlayer p) {

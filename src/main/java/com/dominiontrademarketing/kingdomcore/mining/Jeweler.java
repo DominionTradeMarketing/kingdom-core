@@ -67,7 +67,7 @@ public final class Jeweler {
         return rl == null ? Items.AIR : BuiltInRegistries.ITEM.get(rl);
     }
 
-    static String name(String id) {
+    public static String name(String id) {
         Item item = item(id);
         return item == Items.AIR ? id : new ItemStack(item).getHoverName().getString();
     }
@@ -89,7 +89,7 @@ public final class Jeweler {
     }
 
     /** How many of an item the player has in the pouch and in the inventory (plain stacks). */
-    static long count(ServerPlayer p, String id) {
+    public static long count(ServerPlayer p, String id) {
         long n = Pouch.count(p, id);
         Inventory inv = p.getInventory();
         for (int slot : slots()) {
@@ -100,7 +100,7 @@ public final class Jeweler {
     }
 
     /** Takes up to {@code n}: pouch first, then the inventory. Returns how many were taken. */
-    static long take(ServerPlayer p, String id, long n) {
+    public static long take(ServerPlayer p, String id, long n) {
         long got = Pouch.take(p, id, n);
         Inventory inv = p.getInventory();
         for (int slot : slots()) {
@@ -205,6 +205,7 @@ public final class Jeweler {
         }
         d.action("minecraft:compass", "Where are gems found?", "Which land each gem grows in", "kingdom jeweler guide");
         d.action("minecraft:iron_pickaxe", "My mining rank", "Ore Sense, vein mining, rich ore and perks", "kingdom mining");
+        com.dominiontrademarketing.kingdomcore.accessory.AccessoryShop.jewelerRows(p, d);
         d.close("Goodbye");
         ClientSync.openDialog(p, d);
         return Component.empty();
