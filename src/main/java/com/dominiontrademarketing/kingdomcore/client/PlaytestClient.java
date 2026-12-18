@@ -1111,8 +1111,12 @@ public final class PlaytestClient {
         });
         shot(s, "mates-first-person");
         // look at the bandit: its name and health show over its head (Neat-style target plate)
-        // eyes to eyes ("facing <pos>" aims from the feet, which looked over its head)
-        cmd(s, "tp @s ~ ~ ~ facing entity @e[tag=pt_bandit,limit=1] eyes");
+        // turn the client's own view onto the bandit's chest, from the eyes (the tp command's "facing" aims from
+        // the feet for players, which looked over its head)
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            mc.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, new net.minecraft.world.phys.Vec3(x + 6.5, y + 1.0, z - 11.5));
+        });
         waitFor(s, "the bandit's name plate", () -> !TargetPlate.lastName().isEmpty(), 60);
         check(s, () -> {
             String name = TargetPlate.lastName();
