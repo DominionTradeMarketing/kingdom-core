@@ -48,9 +48,9 @@ public final class MountMenus {
             if (stable) d.action(starter.icon(), "Claim your " + starter.name(), "Free · " + stats(starter), "kingdom mount claim");
             else d.locked(starter.icon(), "Free " + starter.name(), "Ask the Stablemaster in town (/stable)");
         }
-        if (stable && wait > 0 && active != null) {
+        if (wait > 0 && active != null) {
             int cost = Mounts.settings().healCost();
-            d.action("minecraft:golden_carrot", "Patch up your " + active.name(), cost + " coins · ready to ride right now", "kingdom mount heal");
+            d.action("minecraft:golden_carrot", "Revive your " + active.name() + " now", cost + " coins · or wait " + wait + "s for free", "kingdom mount heal");
         }
 
         if (!s.owned.isEmpty()) {
@@ -76,13 +76,13 @@ public final class MountMenus {
         boolean anyForSale = false;
         for (MountDefinition def : Mounts.all().values()) {
             if (s.owned.contains(def.id()) || !def.soldAtStable()) continue;
-            if (!anyForSale) d.section(stable ? "For sale" : "Sold at the Stable");
+            if (!anyForSale) d.section(stable ? "Ready to claim" : "At the Stable");
             anyForSale = true;
-            String detail = def.price() + " coins · " + stats(def);
+            String detail = (def.price() > 0 ? def.price() + " coins" : "Free") + " · " + stats(def);
             String needs = questNeeded(player, def);
             if (needs != null) d.locked(def.icon(), def.name(), "First finish the bounty '" + needs + "' (Bounty Board) · " + stats(def));
-            else if (stable) d.action(def.icon(), "Buy a " + def.name(), detail, "kingdom mount buy " + def.id());
-            else d.locked(def.icon(), def.name(), detail + " · buy from the Stablemaster");
+            else if (stable) d.action(def.icon(), (def.price() > 0 ? "Buy a " : "Claim a ") + def.name(), detail, "kingdom mount buy " + def.id());
+            else d.locked(def.icon(), def.name(), detail + " · claim it from the Stablemaster");
         }
         boolean anyElse = false;
         for (MountDefinition def : Mounts.all().values()) {
@@ -172,7 +172,8 @@ public final class MountMenus {
         swapOut(player, id);
         player.level().playSound(null, player.blockPosition(), SoundEvents.HORSE_SADDLE, SoundSource.PLAYERS, 1.0f, 1.0f);
         open(player);
-        return Component.literal("You bought a " + def.name() + " for " + def.price() + " coins. Your whistle now calls it.").withStyle(ChatFormatting.GREEN);
+        String got = def.price() > 0 ? "You bought a " + def.name() + " for " + def.price() + " coins." : "The " + def.name() + " is yours!";
+        return Component.literal(got + " Your whistle now calls it.").withStyle(ChatFormatting.GREEN);
     }
 
     public static Component choose(ServerPlayer player, String id) {
@@ -230,15 +231,15 @@ public final class MountMenus {
                 .withStyle(ChatFormatting.GREEN);
     }
 
+    /** Revives a knocked-out mount right away, from anywhere. Waiting out the rest is always free. */
     public static Component heal(ServerPlayer player) {
-        if (!atStable(player)) return Chat.error("Stand next to the Stablemaster.");
         if (Mounts.recoverySeconds(player) <= 0) return Chat.info("Your mount is fit and ready.");
         int cost = Mounts.settings().healCost();
-        if (!Coins.spend(player, cost)) return Chat.error("Patching up costs " + cost + " coins.");
+        if (!Coins.spend(player, cost)) return Chat.error("Reviving now costs " + cost + " coins. Or wait " + Mounts.recoverySeconds(player) + "s for free.");
         Mounts.stable(player).readyAt = 0;
         MountData.get(player.server).setDirty();
         player.level().playSound(null, player.blockPosition(), SoundEvents.HORSE_EAT, SoundSource.NEUTRAL, 1.0f, 1.0f);
-        open(player);
-        return Component.literal("Patched up for " + cost + " coins. Your mount is ready to ride.").withStyle(ChatFormatting.GREEN);
+        return Component.literal("Revived for " + cost + " coins. Your mount is ready to ride. ").withStyle(ChatFormatting.GREEN)
+                .append(Chat.button("Whistle now", "/kingdom mount whistle", "Call your mount", ChatFormatting.AQUA));
     }
 }

@@ -52,8 +52,8 @@ import net.neoforged.neoforge.registries.DeferredRegister;
  *   <li>Whistle: the mount appears next to you and you are put straight on it. Whistle again (or step off and
  *       leave it for {@code leave_seconds}) and it goes home. It is never saved in the world, so it can't be
  *       lost, stolen or duplicated.</li>
- *   <li>Knocked out (0 health): it runs back to the Stable; whistle again after {@code recall_seconds}, or pay the
- *       Stablemaster to patch it up now.</li>
+ *   <li>Knocked out (0 health): it runs back to the Stable; whistle again after {@code recall_seconds}, for free, or pay
+ *       {@code heal_cost} coins to revive it now (from anywhere).</li>
  *   <li>No whistling in a fight or inside dungeons.</li>
  * </ul>
  * Mounts come from data/kingdom_core/kingdom_mounts/*.json; numbers from kingdom_settings/mounts.json. All Draft.
@@ -204,7 +204,7 @@ public final class Mounts {
         if (no != null) return Chat.error(no);
         int wait = recoverySeconds(player);
         if (wait > 0) {
-            return Chat.error("Your " + def.name() + " is still resting at the Stable. Ready in " + wait + "s (or pay the Stablemaster to patch it up).");
+            return Chat.error("Your " + def.name() + " is still resting at the Stable. Ready in " + wait + "s for free, or revive it now for " + settings.healCost() + " coins (/kingdom mount heal).");
         }
         // already out: bring it over instead of making a second one
         MountEntity existing = outFor(player);
@@ -303,7 +303,8 @@ public final class Mounts {
             MountDefinition def = get(mount.mountId());
             String name = def != null ? def.name() : "mount";
             owner.sendSystemMessage(Chat.error("Your " + name + " was knocked out and limped back to the Stable. Whistle again in "
-                    + settings.recallSeconds() + "s, or have the Stablemaster patch it up."));
+                    + settings.recallSeconds() + "s for free, or ")
+                    .append(Chat.button("Revive now (" + settings.healCost() + " coins)", "/kingdom mount heal", "Ready to ride right away", ChatFormatting.GOLD)));
         }
     }
 

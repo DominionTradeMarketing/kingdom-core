@@ -149,6 +149,9 @@ public final class MountSelfTest {
                 Mounts.sendHome(hero, false);
             }
 
+            // getting a mount is always free (person's rule 2026-12-18); only reviving a knocked-out one costs coins
+            for (MountDefinition def : Mounts.all().values()) if (def.price() != 0) bad.add(def.id() + " costs " + def.price() + " coins to get");
+
             // quest-locked mounts and every perk
             for (MountDefinition def : Mounts.all().values()) {
                 if (def.requiresQuest().isEmpty() || !def.soldAtStable()) continue;

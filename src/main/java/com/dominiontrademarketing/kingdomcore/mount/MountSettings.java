@@ -11,7 +11,7 @@ import com.google.gson.JsonObject;
  *
  * @param recallSeconds    how long a knocked-out mount rests at the Stable before it can be whistled again
  * @param leaveSeconds     a mount left alone this long goes home by itself
- * @param healCost         coins the Stablemaster charges to patch up a knocked-out mount right away
+ * @param healCost         coins to revive a knocked-out mount right away (waiting is free)
  * @param maxDistance      a mount left further than this from its owner goes home
  * @param levelBlocks      blocks ridden to reach each level (index 0 = level 1, always 0)
  * @param levelSpeed       extra speed per level above 1 (0.015 = +1.5%)
