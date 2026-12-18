@@ -647,8 +647,22 @@ public final class RavineFill {
         }
         if (built == 0) bad.add("no cave entrance could be built in " + tries + " chunks");
         else {
-            String walk = walkable(level, first);
-            if (walk != null) bad.add("entrance at " + first.outside().toShortString() + ": " + walk);
+            // every entrance built so far whose land is loaded, world generation's too (snowy peaks, slopes)
+            int walked = 0;
+            for (CaveEntrances.Entrance e : CaveEntrances.placed()) {
+                if (!level.hasChunkAt(e.outside()) || !level.hasChunkAt(e.outside().relative(e.dir(), e.steps() + 4))) continue;
+                walked++;
+                String walk = walkable(level, e);
+                if (walk != null) bad.add("entrance " + e + ": " + walk);
+                // and nothing to sink into where you stand
+                for (int i = -1; i <= 1; i++) {
+                    BlockPos p = e.outside().relative(e.dir(), i);
+                    for (BlockPos q : new BlockPos[] {p.below(), p, p.above()}) {
+                        if (level.getBlockState(q).is(net.minecraft.world.level.block.Blocks.POWDER_SNOW)) bad.add("entrance " + e + ": powder snow at " + q.toShortString());
+                    }
+                }
+            }
+            notes.add(walked + " entrances walked");
         }
         notes.add("entrances built in " + built + " of " + tries + " chunks tried" + (first == null ? "" : ", first " + first.depth() + " deep"
                 + (first.steps2() > 0 ? " (switchback)" : "")) + "; " + CaveEntrances.failures());
@@ -661,7 +675,8 @@ public final class RavineFill {
         int gy = p.getY() - 1;
         BlockPos start = p.relative(e.dir(), 2).below(); // step 0 on the ground
         List<BlockPos> floors = new ArrayList<>();
-        for (int i = -1; i <= e.steps(); i++) floors.add(start.relative(e.dir(), i).atY(gy - Math.max(i, 0)));
+        // from where you stand outside (two rows before the stairs) on down: the forecourt is level with the path
+        for (int i = -3; i <= e.steps(); i++) floors.add(start.relative(e.dir(), i).atY(gy - Math.max(i, 0)));
         if (e.steps2() > 0) {
             // the landing: half a step under the first flight, level with the second flight's first stair (no jump)
             for (int i = e.steps() + 1; i <= e.steps() + CaveEntrances.LANDING; i++) {
