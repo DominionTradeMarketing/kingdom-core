@@ -354,6 +354,11 @@ public final class SmokeTest {
         }
         KingdomCore.LOGGER.info("{}rare bosses: {}", RESULT_PREFIX, bosses);
         check(failures, "rare bosses spawn, die cleanly and have their secret items", bosses.startsWith("OK"));
+        check(failures, "rare boss health bar only shows near the boss (not from 100 blocks away)",
+                com.dominiontrademarketing.kingdomcore.boss.RareBossCore.showsBar(20 * 20, false)
+                        && !com.dominiontrademarketing.kingdomcore.boss.RareBossCore.showsBar(100 * 100, false)
+                        && !com.dominiontrademarketing.kingdomcore.boss.RareBossCore.showsBar(50 * 50, false)
+                        && com.dominiontrademarketing.kingdomcore.boss.RareBossCore.showsBar(50 * 50, true));
 
         String gear = com.dominiontrademarketing.kingdomcore.gear.GearSelfTest.run(server);
         KingdomCore.LOGGER.info("{}gear: {}", RESULT_PREFIX, gear);
