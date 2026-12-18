@@ -59,6 +59,11 @@ CASES = {
     "where is the stronger tab": "menu",
     "what do I do next": "guide/where-to-find-things-menu",
     "why can't I whistle for my mount": "messages/mount/",
+    "how do I join a party": "guide/parties",
+    "how do I find the blacksmith": "guide/finding-people-and-places-in-town",
+    "how do bounties work": "guide/bounties-and-daily-contracts",
+    "how do I enter the naga dungeon": "guide/boss-dungeons-how-to-enter",
+    "how do I make money fast": "guide/coins-and-money",
     "how do I fly": "overview/mounts",
     "which mounts can fly": "overview/mounts",
     "what boss comes after the hydra": "overview/bosses",
@@ -89,6 +94,10 @@ def main() -> int:
     pages = idx.search("what does the naga drop")
     text, src = finish("It drops scales [1]. Also [2,1].", pages, "")
     assert "[" not in text and src and src[0] == pages[0].title.split(" (part")[0], (text, src)
+    from xela import drop_unknown_commands
+    with_cmds = Index(chunks + [{"id": "commands", "title": "Chat commands", "kind": "commands", "text": "/hub\n/tpa <player>"}])
+    fixed = drop_unknown_commands("Tap Left Alt to dodge. You can also type /dodge in chat. Use /hub to go home.", with_cmds)
+    assert "/dodge" not in fixed and "/hub" in fixed and "Left Alt" in fixed, fixed
     t, src = finish("I only know about Kingdom Core. [1]", pages, "")
     assert src == [], src
     mage = next(c for c in chunks if c["id"] == "kingdom_classes/mage")["text"]

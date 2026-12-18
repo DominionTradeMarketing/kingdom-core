@@ -212,7 +212,10 @@ def controls_chunk(repo: Path, lang: dict[str, str]) -> list[dict]:
     rows = sorted(set(rows), key=lambda r: r.lower())
     text = ("Default keys for Kingdom Core (players can change them in Options > Controls > Key Binds, "
             "category Kingdom Core). These are the real keys; trust this list over any other mention of a key.\n"
-            + "\n".join(rows))
+            + "\n".join(rows)
+            + "\nAbility 1 to 4 are the four skill slots. Which skill sits on which slot is the player's own choice "
+              "(set on the skills screen), so never say a named skill is on a certain key. "
+              "Keys open screens or do actions; you talk to an NPC by right-clicking them, not with a key.")
     return [{"id": "controls", "title": "Controls and hotkeys", "kind": "controls", "text": text}]
 
 

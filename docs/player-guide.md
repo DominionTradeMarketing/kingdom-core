@@ -88,3 +88,29 @@ Each `## ` heading becomes one page in Xela's notes.
 - Press ` (the key under Esc) for the Kingdom menu. Every screen is a tab there: Profile, Quests, Bosses, Skills, Level, Stronger, Pouch, Bestiary, Town, World map, Travel, Mounts, Party, Kingdom, Journal, Guide.
 - Not sure what to do next? The box on the right of your screen always shows your next step with an arrow. The **Stronger** tab lists every way to grow and who helps. The **Bosses** tab shows the boss path.
 - Most things in town are done by right-clicking the NPC who handles them (see the town NPC list).
+
+## Finding people and places in town
+
+- Type a short command to go straight to a town NPC (free; not during a fight or in a dungeon): `/tavern` or `/quest` (Tavern Keeper), `/bounty` (Bounty Master), `/classmaster`, `/blacksmith`, `/market` (Market Trader), `/alchemist`, `/king`, `/registrar` (Clan Registrar), `/scout` (Dungeon Scout), `/stable` (Stablemaster), `/jeweler`, `/bank` (Banker).
+- `/hub` takes you back to town from anywhere.
+- P opens the town map with every building's name. The Gate Guard at the main gate gives directions.
+- Right-click an NPC to talk to them.
+
+## Parties
+
+- Press O (or the Party tab in the ` menu) to open your party screen. Invite a friend from there; they get a Join button in chat and on their own party screen.
+- To join a party, someone in it has to invite you first. Then click the Join button, or type `/kingdom party accept`.
+- Party members near a kill share its XP and coins, and the kill counts for everyone's quests.
+
+## Bounties and daily contracts
+
+- Bounties come from the Bounty Master in the market (`/bounty` takes you there). They are repeatable hunts that pay coins and XP; take one, do it, and take it again later.
+- Daily contracts are three small goals a day, the same for everyone. They count by themselves (no NPC to visit), each pays coins, and finishing all three gives a Daily Chest. They reset at midnight. See them in the quest log (J).
+- The story quests come from the Tavern Keeper, and the King pays a royal bounty once for each boss you beat.
+
+## Boss dungeons: how to enter
+
+- Each boss has a gate out in the world. The Dungeon Scout (`/scout`) shows where each one is, and the Bosses tab in the ` menu shows which boss is next.
+- Walk up to the gate to enter; you have to be standing at it. Entering opens a lobby for a short time so friends at the gate can join, then the run starts.
+- A run is a few rooms of enemies and then the boss. Each gate inside opens when its room is clear. Clearing a room heals everyone, and if you fall you come back at the room you're on.
+- Once you have found a gate, you can fast travel to it (Alt+M).

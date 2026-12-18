@@ -26,7 +26,8 @@ from pathlib import Path
 STOP = set("""a an the and or but if of to in on at for from by with about into over is are was were be been being
 do does did done doing have has had i me my we our you your it its this that these those there here what which who
 whom whose when where why how can could should would will shall may might must not no yes so than then too very
-just also any some get got make let any all as up out off one ok okay pls please hey hi hello xela tell know""".split())
+just also any some get got make let any all as up out off one ok okay pls please hey hi hello xela tell know
+fast fastest quick quickly quickest best easy easiest way really actually""".split())
 
 # Words players use -> words the game data uses. Both sides are stemmed the same way.
 SYNONYMS = {
@@ -119,6 +120,8 @@ class Index:
 
     def _bm25(self, question: str) -> list[tuple[float, Chunk]]:
         qset = set(tokens(question, expand=True))
+        if qset & {"party", "clan", "dungeon", "kingdom", "fight"}:
+            qset -= {"installer"}  # "join a party" is not "join the server"
         lowered = " " + " ".join(re.findall(r"[a-z0-9']+", question.lower())) + " "
         scored = []
         for c in self.chunks:
@@ -257,7 +260,8 @@ How to answer:
 - Use ONLY the FACTS below. They are the game's own data: guide pages, rules, in-game screens with their real button names, and the messages the game shows.
 - Give a complete, useful answer: say exactly what to do, step by step, naming the real key, NPC, screen, button or command from the FACTS. Add the numbers that matter (cost, level, cooldown, limit) when the FACTS have them, and one helpful extra tip if the FACTS give one.
 - Prefer the easy way first (a key or a menu button), then the chat command if there is one.
-- Keys, commands and numbers: copy them exactly. "death loss percent: 10%" means 10 percent. In screen pages "…" stands for a value that changes (a name or a number); never print "…".
+- Keys, commands and numbers: copy them exactly. "death loss percent: 10%" means 10 percent. In screen pages "…" stands for a value that changes (a name or a number); never print "…". Times given in ticks: 20 ticks = 1 second, so say seconds.
+- A key only does what the "Controls and hotkeys" fact says it does. If another fact names a different key for the same thing, the Controls fact wins. Only mention a command if it is written in the FACTS.
 - If the FACTS only cover part of the question, answer that part and say what you don't know. If they don't cover it at all, say "I'm not sure, that isn't in my notes yet." and point to the closest thing in game (the ` menu, the guide on H, or the NPC who handles it). Never invent keys, commands, numbers, places or items.
 - Speak as Xela ("I"), to the player ("you"). Plain, friendly words. No headings, no filler about Draft numbers.
 - Length: 2 to 6 short sentences, or up to 6 short bullets for steps.
@@ -276,6 +280,7 @@ class Settings:
     gpu_lock: str = "~/imagegen/gpu.lock"  # shared with kc-img so art and answers don't fight over the GPU
     timeout: int = 120
     max_tokens: int = 700
+    verify: bool = True                    # second quick pass that checks keys and commands in the draft
 
     @classmethod
     def load(cls, path: Path | None) -> "Settings":
@@ -430,11 +435,56 @@ class Xela:
             except ModelError as e:
                 print(f"xela: model error: {e}", file=sys.stderr)
                 return fallback(chunks, "the AI is busy or off")
+            if raw and self.s.verify and model == self.s.model and KEYISH.search(raw):
+                try:
+                    raw = self.lm.chat(model, self._check(raw, chunks)) or raw
+                except ModelError as e:
+                    print(f"xela: check pass failed: {e}", file=sys.stderr)
         if not raw:
             return fallback(chunks, "the AI gave an empty answer")
+        raw = drop_unknown_commands(raw, self.index)
         text, sources = finish(raw, chunks, status)
         print(f"xela: answered with {model} in {time.time() - t:.1f}s", file=sys.stderr)
         return Answer(text[:1800], sources, model)
+
+
+    def _check(self, draft: str, chunks: list[Chunk]) -> list[dict]:
+        """A second, narrow job for the small model: compare the keys and commands in its draft with the lists."""
+        lists = "\n\n".join(f"{c.title}\n{c.text}" for c in self.index.chunks
+                             if c.id in ("controls", "menu") or c.id.startswith("commands"))[:9000]
+        return [{"role": "system", "content":
+                 "You are a careful proofreader for a game helper. Below are the game's REAL keys and chat commands, "
+                 "then a DRAFT answer. Check every key and every /command in the draft against the lists. "
+                 "If the draft gives a key for an action and the list gives a different key for that action, use the "
+                 "list's key. If a key or command is not in the lists, remove that part. Change nothing else: keep "
+                 "the wording, the facts and the [number] marks. Reply with the corrected answer only.\n\n" + lists},
+                {"role": "user", "content": "DRAFT:\n" + draft}]
+
+
+KEYISH = re.compile(r"\b(press|key|hold|tap|Alt|Ctrl)\b|/[a-z]{3,}", re.I)
+CMD = re.compile(r"(?<![\w/<])/([a-z][a-z_]{2,})\b")
+DISCORD_COMMANDS = {"ask", "join", "online"}
+
+
+def drop_unknown_commands(text: str, index: Index) -> str:
+    """Remove sentences or bullets that name a chat command the game doesn't have (a small model's favourite slip).
+    Known commands: everything written anywhere in the notes. Does nothing without the live command list."""
+    if not any(c.id.startswith("commands") for c in index.chunks):
+        return text
+    known = getattr(index, "_commands", None)
+    if known is None:
+        known = set(DISCORD_COMMANDS)
+        for c in index.chunks:
+            known.update(CMD.findall(c.text))
+        index._commands = known
+    out = []
+    for line in text.split("\n"):
+        parts = re.split(r"(?<=[.!?])\s+", line)
+        kept = [p for p in parts if all(m in known for m in CMD.findall(p))]
+        if kept or not line.strip():
+            out.append(" ".join(kept))
+    cleaned = "\n".join(out).strip()
+    return cleaned or text
 
 
 class gpu_lock:
