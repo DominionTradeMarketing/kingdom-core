@@ -1,25 +1,14 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "category": "equipment",
-  "key": {
-    "G": {
-      "item": "kingdom_core:gloom_gel"
-    },
-    "B": {
-      "item": "kingdom_core:tainted_blood"
-    },
-    "S": {
-      "item": "minecraft:stick"
-    },
-    "N": {
-      "item": "kingdom_core:naga_steel"
-    }
+  "type": "kingdom_core:gear_upgrade",
+  "template": {
+    "item": "kingdom_core:gloom_gel"
   },
-  "pattern": [
-    " NG",
-    " BN",
-    "S  "
-  ],
+  "base": {
+    "item": "kingdom_core:steel_staff"
+  },
+  "addition": {
+    "item": "kingdom_core:naga_steel"
+  },
   "result": {
     "id": "kingdom_core:gloomspun_staff",
     "count": 1

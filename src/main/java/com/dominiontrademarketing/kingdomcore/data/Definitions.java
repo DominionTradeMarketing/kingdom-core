@@ -64,6 +64,7 @@ public final class Definitions {
     private static com.dominiontrademarketing.kingdomcore.rules.WeaponRollSettings weaponRolls = com.dominiontrademarketing.kingdomcore.rules.WeaponRollSettings.DEFAULTS;
     private static com.dominiontrademarketing.kingdomcore.rules.SalvageSettings salvage = com.dominiontrademarketing.kingdomcore.rules.SalvageSettings.DEFAULTS;
     private static com.dominiontrademarketing.kingdomcore.rules.WorldEventSettings worldEvents = com.dominiontrademarketing.kingdomcore.rules.WorldEventSettings.DEFAULTS;
+    private static com.dominiontrademarketing.kingdomcore.rules.ChatterSettings chatter = com.dominiontrademarketing.kingdomcore.rules.ChatterSettings.DEFAULTS;
     private static com.dominiontrademarketing.kingdomcore.rules.TitleSettings titles = com.dominiontrademarketing.kingdomcore.rules.TitleSettings.DEFAULTS;
     private static com.dominiontrademarketing.kingdomcore.rules.MiningSettings mining = com.dominiontrademarketing.kingdomcore.rules.MiningSettings.DEFAULTS;
     private static com.dominiontrademarketing.kingdomcore.rules.BankSettings bank = com.dominiontrademarketing.kingdomcore.rules.BankSettings.DEFAULTS;
@@ -120,6 +121,8 @@ public final class Definitions {
     public static com.dominiontrademarketing.kingdomcore.rules.SalvageSettings salvage() { return salvage; }
     /** Optional world events, from kingdom_settings/world_events.json. */
     public static com.dominiontrademarketing.kingdomcore.rules.WorldEventSettings worldEvents() { return worldEvents; }
+    /** Townsfolk chatter lines, from kingdom_settings/chatter.json. */
+    public static com.dominiontrademarketing.kingdomcore.rules.ChatterSettings chatter() { return chatter; }
     /** Titles and collections, from kingdom_settings/titles.json. */
     public static com.dominiontrademarketing.kingdomcore.rules.TitleSettings titles() { return titles; }
     /** Mining: Jeweler prices, gem cutting and the daily wanted list, from kingdom_settings/mining.json. */
@@ -163,6 +166,7 @@ public final class Definitions {
             case "weapon_rolls" -> com.dominiontrademarketing.kingdomcore.rules.WeaponRollSettings.fromJson(id, json);
             case "salvage" -> com.dominiontrademarketing.kingdomcore.rules.SalvageSettings.fromJson(id, json);
             case "world_events" -> com.dominiontrademarketing.kingdomcore.rules.WorldEventSettings.fromJson(id, json);
+            case "chatter" -> com.dominiontrademarketing.kingdomcore.rules.ChatterSettings.fromJson(id, json);
             case "titles" -> com.dominiontrademarketing.kingdomcore.rules.TitleSettings.fromJson(id, json);
             case "wild" -> com.dominiontrademarketing.kingdomcore.rules.WildSettings.fromJson(id, json);
             case "combat" -> com.dominiontrademarketing.kingdomcore.rules.CombatSettings.fromJson(id, json);
@@ -185,6 +189,7 @@ public final class Definitions {
                     : com.dominiontrademarketing.kingdomcore.rules.WeaponRollSettings.DEFAULTS;
             salvage = m.get("salvage") instanceof com.dominiontrademarketing.kingdomcore.rules.SalvageSettings sv ? sv : com.dominiontrademarketing.kingdomcore.rules.SalvageSettings.DEFAULTS;
             worldEvents = m.get("world_events") instanceof com.dominiontrademarketing.kingdomcore.rules.WorldEventSettings we ? we : com.dominiontrademarketing.kingdomcore.rules.WorldEventSettings.DEFAULTS;
+            chatter = m.get("chatter") instanceof com.dominiontrademarketing.kingdomcore.rules.ChatterSettings ch ? ch : com.dominiontrademarketing.kingdomcore.rules.ChatterSettings.DEFAULTS;
             titles = m.get("titles") instanceof com.dominiontrademarketing.kingdomcore.rules.TitleSettings ti ? ti : com.dominiontrademarketing.kingdomcore.rules.TitleSettings.DEFAULTS;
             wild = m.get("wild") instanceof com.dominiontrademarketing.kingdomcore.rules.WildSettings wi ? wi : com.dominiontrademarketing.kingdomcore.rules.WildSettings.DEFAULTS;
             combat = m.get("combat") instanceof com.dominiontrademarketing.kingdomcore.rules.CombatSettings cb ? cb : com.dominiontrademarketing.kingdomcore.rules.CombatSettings.DEFAULTS;

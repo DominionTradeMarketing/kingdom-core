@@ -92,20 +92,21 @@ public final class DungeonRun {
     }
 
     /**
-     * A fighter disconnected, left, or fell with no rejoins left. If nobody is left fighting or waiting to rejoin,
-     * the run is a wipe.
+     * A fighter disconnected, left, or fell with no rejoins left. If nobody is left standing in the fight (only
+     * fallen spirits, or nobody at all), the run is a wipe.
      */
     public void markOut(UUID player) {
         boolean was = inFight.remove(player) | downed.remove(player) != null;
         if (!was) return;
-        if (phase == Phase.FIGHT && inFight.isEmpty() && downed.isEmpty()) {
+        if (phase == Phase.FIGHT && inFight.isEmpty()) {
             end(Result.WIPE);
         }
     }
 
     /**
-     * A fighter fell. While they have rejoins left they wait {@code waitTicks} and may come back (the boss keeps its
-     * damage, and the run isn't lost while someone is waiting). Otherwise they're out.
+     * A fighter fell. While someone else is still standing and they have rejoins left, they wait {@code waitTicks}
+     * and may come back (the boss keeps its damage). When every fighter is down the run is over (person 2026-12-18:
+     * "if all participants die in a dungeon, it ends"); everyone keeps what they picked up.
      * @return true if they can rejoin
      */
     public boolean fall(UUID player, long now, long waitTicks) {
@@ -117,6 +118,10 @@ public final class DungeonRun {
         }
         inFight.remove(player);
         downed.put(player, now + waitTicks);
+        if (phase == Phase.FIGHT && inFight.isEmpty()) {
+            end(Result.WIPE);
+            return false;
+        }
         return true;
     }
 

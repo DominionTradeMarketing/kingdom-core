@@ -67,7 +67,8 @@ public final class RaidBanner {
         g.fill(x + 8, stripTop, x + w - 8, stripTop + 28, (Math.round(alpha * 0x90)) << 24);
         g.pose().pushPose();
         g.pose().translate(screenW / 2f, stripTop + 3, 0);
-        g.pose().scale(1.5f, 1.5f, 1f);
+        float ts = HudStyle.crispScale(1.5f);
+        g.pose().scale(ts, ts, 1f);
         g.drawString(font, title, -font.width(title) / 2, 0, (titleColor & 0xFFFFFF) | a, true);
         g.pose().popPose();
         String shown = font.plainSubstrByWidth(line, w - 24);

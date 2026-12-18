@@ -11,6 +11,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -20,6 +21,7 @@ import net.minecraft.world.item.ItemStack;
 /**
  * Coin shops run by town NPCs (Market Trader, Alchemist). What they sell and the prices are in
  * data/kingdom_core/kingdom_shops. Buying only works next to the NPC, and the server checks everything.
+ * Shops with a "buys" block (the Market Trader) also buy things back: see {@link Merchant}.
  */
 public final class ShopManager {
     private ShopManager() {}
@@ -36,6 +38,14 @@ public final class ShopManager {
     }
 
     public static void open(ServerPlayer player, ShopDefinition shop) {
+        open(player, shop, "buy", 0);
+    }
+
+    /**
+     * Opens a shop on a tab: "buy", or for shops that buy things too "sell" or "buyback". {@code select} is the
+     * sell row to keep selected (after a sale the screen is sent again with fresh counts).
+     */
+    public static void open(ServerPlayer player, ShopDefinition shop, String mode, int select) {
         ClientSync.sync(player, true);
         JsonObject o = new JsonObject();
         o.addProperty("id", shop.id());
@@ -55,13 +65,55 @@ public final class ShopManager {
             items.add(j);
         }
         o.add("items", items);
+        if (shop.buying() != null) sellData(player, shop.buying(), o, mode, select);
         KingdomPayloads.send(player, new KingdomPayloads.OpenScreen("shop", o.toString()));
     }
 
+    /** The Sell and Buyback tabs: what the player has, what each pays, the junk total and recent sales. */
+    private static void sellData(ServerPlayer player, ShopDefinition.Buying b, JsonObject o, String mode, int select) {
+        o.addProperty("buys", true);
+        o.addProperty("mode", mode);
+        o.addProperty("select", select);
+        JsonArray sell = new JsonArray();
+        for (Merchant.Lot l : Merchant.lots(player, b)) {
+            JsonObject j = new JsonObject();
+            j.addProperty("key", l.key());
+            j.addProperty("item", BuiltInRegistries.ITEM.getKey(l.sample().getItem()).toString());
+            j.addProperty("slot", l.firstSlot());
+            j.addProperty("bag", l.bag());
+            j.addProperty("pouch", l.pouch());
+            j.addProperty("each", l.price().buys() ? l.price().each() : -1);
+            j.addProperty("eachText", l.price().buys() ? ShopDefinition.Buying.describe(l.price().each()) : "");
+            j.addProperty("why", l.price().why());
+            j.addProperty("junk", l.junk() && l.price().buys());
+            sell.add(j);
+        }
+        o.add("sell", sell);
+        double[] junk = Merchant.junk(player, b);
+        o.addProperty("junkItems", (long) junk[0]);
+        o.addProperty("junkValue", junk[1]);
+        o.addProperty("change", Merchant.change(player));
+        JsonArray back = new JsonArray();
+        for (Merchant.Sold s : Merchant.buyback(player)) {
+            JsonObject j = new JsonObject();
+            j.addProperty("item", BuiltInRegistries.ITEM.getKey(s.sample().getItem()).toString());
+            j.addProperty("name", s.sample().getHoverName().getString());
+            j.addProperty("count", s.count());
+            j.addProperty("cost", Merchant.buybackCost(player, s));
+            back.add(j);
+        }
+        o.add("buyback", back);
+    }
+
     public static Component open(ServerPlayer player, String shopId) {
+        return open(player, shopId, "buy");
+    }
+
+    public static Component open(ServerPlayer player, String shopId, String mode) {
         ShopDefinition shop = Definitions.shops().get(shopId);
         if (shop == null) return Chat.error("No shop called " + shopId + ".");
-        open(player, shop);
+        if (!mode.equals("buy") && shop.buying() == null) return Chat.error("The " + shop.title() + " doesn't buy anything.");
+        open(player, shop, mode, 0);
         return Component.empty();
     }
 

@@ -105,6 +105,9 @@ public final class PlaytestClient {
         SECTION_KEYS.put("World enemies", "enemies");
         SECTION_KEYS.put("Rare bosses", "bosses");
         SECTION_KEYS.put("Clan: Heart, Keep, Steward and raid", "clan");
+        SECTION_KEYS.put("Player levels: XP, level up, HUD bar, Level screen", "levels");
+        SECTION_KEYS.put("Combat: Better Combat swings, dodge, damage numbers, heavy attack", "combat");
+        SECTION_KEYS.put("Wild sites: natural ruins and camps, guards, your own share, the journal", "wild");
     }
     /** Sections that need another one first in a targeted run (fast travel needs the Naga gate visited). */
     private static final Map<String, List<String>> SECTION_NEEDS = Map.of("travel", List.of("naga"));
@@ -436,12 +439,69 @@ public final class PlaytestClient {
                     waitTicks(more, 30);
                     check(more, () -> ClientState.coins() < coinsBefore ? null
                             : role.title() + " shop: clicking the first item didn't buy it (chat: " + chatSince() + ")");
+                    sellTabs(more, role);
                     insert(more);
                 }
                 return true;
             });
             close(s);
         }
+    }
+
+    /**
+     * Shops that buy things back (Market Trader): open the Sell tab, sell a stack of cobblestone like a player
+     * (pick its row, press Sell all), then undo it from the Buyback tab. Screenshots of both tabs.
+     */
+    private static void sellTabs(List<Step> s, NpcManager.Role role) {
+        s.add((mc, t) -> {
+            if (!(mc.screen instanceof ShopScreen sc) || sc.modeTabCenter("sell") == null) return true;
+            List<Step> more = new ArrayList<>();
+            String shopId = sc.shopId();
+            cmd(more, "give @s minecraft:cobblestone 64");
+            cmd(more, "give @s minecraft:rotten_flesh 40");
+            waitTicks(more, 10);
+            // reopen so the Sell tab lists what was just given, straight on the Sell tab
+            cmd(more, "kingdom shop open " + shopId + " sell");
+            waitTicks(more, 20);
+            check(more, () -> Minecraft.getInstance().screen instanceof ShopScreen sh && sh.mode().equals("sell") ? null
+                    : role.title() + ": the Sell tab didn't open");
+            layout(more, role.title() + " sell tab");
+            shot(more, "shop-" + role.id() + "-sell");
+            run(more, () -> {
+                coinsBefore = ClientState.coins();
+                chatMark = CHAT.size();
+                ShopScreen sh = (ShopScreen) Minecraft.getInstance().screen;
+                double[] row = sh.sellRowCenter("minecraft:cobblestone");
+                if (row == null) return;
+                sh.mouseClicked(row[0], row[1], 0);
+                double[] all = sh.sellAllButtonCenter();
+                if (all != null) sh.mouseClicked(all[0], all[1], 0);
+            });
+            waitTicks(more, 30);
+            check(more, () -> chatSince().contains("Sold") ? null
+                    : role.title() + ": Sell all on the cobblestone didn't sell it (chat: " + chatSince() + ")");
+            check(more, () -> ClientState.coins() > coinsBefore ? null
+                    : role.title() + ": a stack of cobblestone paid no coin");
+            run(more, () -> {
+                if (!(Minecraft.getInstance().screen instanceof ShopScreen sh)) return;
+                double[] tab = sh.modeTabCenter("buyback");
+                if (tab != null) sh.mouseClicked(tab[0], tab[1], 0);
+            });
+            waitTicks(more, 5);
+            layout(more, role.title() + " buyback tab");
+            shot(more, "shop-" + role.id() + "-buyback");
+            run(more, () -> {
+                chatMark = CHAT.size();
+                if (!(Minecraft.getInstance().screen instanceof ShopScreen sh)) return;
+                double[] b = sh.buyBackButtonCenter();
+                if (b != null) sh.mouseClicked(b[0], b[1], 0);
+            });
+            waitTicks(more, 30);
+            check(more, () -> chatSince().contains("Bought back") ? null
+                    : role.title() + ": Buy back didn't return the cobblestone (chat: " + chatSince() + ")");
+            insert(more);
+            return true;
+        });
     }
 
     private static void classes(List<Step> s) {
@@ -553,6 +613,9 @@ public final class PlaytestClient {
             return;
         }
         int[] g = arr(gates.getAsJsonArray("naga"));
+        // A section that fought just before (classes in a split run) leaves the player in combat, and
+        // dungeons can't be joined in combat: wait the combat timer out first.
+        waitTicks(s, (int) com.dominiontrademarketing.kingdomcore.rules.CombatTimer.COMBAT_TICKS + 30);
         // Stand 3 blocks from the gate stone: inside the enter range (6), clear of the shrine's posts, stumps and frame.
         tp(s, g[0] + 0.5, g[1], g[2] + 3.5, g[0], g[1] + 2, g[2]);
         shot(s, "naga-gate");
@@ -591,9 +654,7 @@ public final class PlaytestClient {
             return bosses == 0 ? "no Naga in the arena (chat: " + chatSince() + ")" : null;
         });
         shot(s, "naga-arena-fight");
-        fallAndRejoin(s);
-        cmd(s, "kingdom dungeon leave");
-        waitFor(s, "back in the overworld", () -> Minecraft.getInstance().level.dimension().location().toString().equals("minecraft:overworld"), 400);
+        fallEndsSoloRun(s);
         waitTicks(s, 40);
     }
 
@@ -643,7 +704,12 @@ public final class PlaytestClient {
         shot(s, "loot-pouch");
         close(s);
         // quick transfers: click a stack in the pouch screen's inventory to put it in, click the pouch to take it out;
-        // a pickaxe stays; Stash takes loot and junk but leaves planks
+        // a pickaxe stays; Stash takes loot and junk but leaves planks.
+        // Start with no cobblestone in the pouch: in a full run the shop section's Buyback puts its stack back here.
+        cmd(s, "kingdom pouch take minecraft:cobblestone -1");
+        waitTicks(s, 6);
+        cmd(s, "clear @s minecraft:cobblestone");
+        close(s);
         cmd(s, "give @s minecraft:cobblestone 40");
         cmd(s, "give @s minecraft:iron_pickaxe");
         cmd(s, "give @s minecraft:oak_planks 12");
@@ -790,33 +856,38 @@ public final class PlaytestClient {
         cmd(s, "clear @s");
     }
 
-    private static void fallAndRejoin(List<Step> s) {
+    /**
+     * Solo, so falling means everyone is down: the run ends (person 2026-12-18: "if all participants die in a
+     * dungeon, it ends. They keep their loot"). After the respawn we're back in the overworld with our bag intact.
+     * Waiting as a spirit and rejoining while a friend still fights needs two clients; DungeonRunTest covers it.
+     */
+    private static void fallEndsSoloRun(List<Step> s) {
+        cmd(s, "give @s minecraft:emerald 3");
+        run(s, () -> chatMark = CHAT.size());
         cmd(s, "kill @s");
         waitFor(s, "the death screen", () -> Minecraft.getInstance().screen instanceof net.minecraft.client.gui.screens.DeathScreen, 100);
         run(s, () -> {
             Minecraft.getInstance().player.respawn();
             Minecraft.getInstance().setScreen(null);
         });
-        waitFor(s, "a spirit in the arena", () -> {
+        waitFor(s, "back in the overworld", () -> {
             var mc = Minecraft.getInstance();
-            return mc.player != null && mc.player.isSpectator() && mc.level.dimension().location().toString().equals("kingdom_core:dungeons");
-        }, 200);
+            return mc.player != null && !mc.player.isSpectator() && mc.level.dimension().location().toString().equals("minecraft:overworld");
+        }, 300);
         waitTicks(s, 20);
-        shot(s, "dungeon-spirit");
-        waitFor(s, "the rejoin choice", () -> Minecraft.getInstance().screen instanceof DialogScreen, 400);
-        run(s, () -> note("rejoin screen: " + widgetsText(Minecraft.getInstance().screen)));
-        check(s, () -> widgetsText(Minecraft.getInstance().screen).contains("Rejoin the fight") ? null
-                : "no Rejoin button on the fall screen (" + widgetsText(Minecraft.getInstance().screen) + ")");
-        layout(s, "fall dialog");
-        shot(s, "dungeon-rejoin-choice");
-        click(s, "Rejoin the fight", l -> l.contains("Rejoin the fight"));
-        waitFor(s, "back in the fight", () -> {
-            var mc = Minecraft.getInstance();
-            return mc.player != null && !mc.player.isSpectator() && mc.level.dimension().location().toString().equals("kingdom_core:dungeons");
-        }, 100);
+        check(s, () -> CHAT.subList(Math.min(chatMark, CHAT.size()), CHAT.size()).stream().anyMatch(l -> l.contains("Everyone is down")) ? null : "no run-over message after everyone fell (chat: " + chatSince() + ")");
+        check(s, () -> {
+            var inv = Minecraft.getInstance().player.getInventory();
+            int emeralds = 0;
+            for (int i = 0; i < inv.getContainerSize(); i++) if (inv.getItem(i).is(net.minecraft.world.item.Items.EMERALD)) emeralds += inv.getItem(i).getCount();
+            note("emeralds kept after the wipe: " + emeralds);
+            return emeralds >= 3 ? null : "items were lost when the run ended (" + emeralds + " emeralds)";
+        });
+        shot(s, "dungeon-wipe-home");
+        cmd(s, "clear @s minecraft:emerald");
+        // dying cleared the Resistance the Naga section gave; later sections (rare bosses) count on it, as they did
+        // when the old rejoin flow gave it back
         cmd(s, "effect give @s minecraft:resistance infinite 4 true");
-        waitTicks(s, 20);
-        shot(s, "dungeon-rejoined");
     }
 
     /**
@@ -882,15 +953,19 @@ public final class PlaytestClient {
             long buildings = all.stream().filter(l -> l.kind().equals("building")).count();
             long gates = all.stream().filter(l -> l.kind().equals("gate")).count();
             int waypoints = com.dominiontrademarketing.kingdomcore.client.map.MapLandmarks.xaeroWaypoints();
-            float[] names = com.dominiontrademarketing.kingdomcore.client.map.MapLandmarks.minimapNames();
-            note("landmarks: " + all.size() + " (" + buildings + " buildings, " + gates + " gates), Xaero's waypoints: " + waypoints
-                    + ", minimap names drawn: " + (names == null ? "no minimap" : (int) names[0] + " at text scale " + names[1]));
+            int[] mm = com.dominiontrademarketing.kingdomcore.client.map.MapLandmarks.minimapMarkers();
+            note("landmarks: " + all.size() + " (" + buildings + " buildings, " + gates + " gates), our Xaero's waypoints: " + waypoints
+                    + ", minimap: " + (mm == null ? "no minimap" : mm[0] + " icons, " + mm[1] + " names, goal " + (mm[2] == 1 ? (mm[3] == 1 ? "on the edge" : "on the map") : "not drawn")));
             if (buildings == 0) problem("no town buildings in the map landmarks");
             if (gates == 0) problem("no boss gates in the map landmarks");
             // before any boss is beaten only the Naga's gate is on the map; the rest show as the chain is beaten
             if (all.stream().anyMatch(l -> l.kind().equals("gate") && !l.id().equals("gate_naga"))) problem("a later boss gate is on the map before the Naga is beaten");
-            if (waypoints != all.size()) problem("Xaero's has " + waypoints + " of our " + all.size() + " landmarks");
-            if (names == null || names[0] < 1) problem("no landmark names on the minimap in town");
+            // play test 2026-12-18: Xaero's letter pins (and their floating letters in the world) are gone; we draw our own icons
+            if (waypoints > 0) problem("Kingdom Core still puts " + waypoints + " waypoints in Xaero's (letter pins in the world)");
+            if (mm == null || mm[0] < 1) problem("no landmark icons on the minimap in town");
+            if (com.dominiontrademarketing.kingdomcore.client.map.MapLandmarks.goal() != null && (mm == null || mm[2] != 1)) {
+                problem("the HUD goal isn't marked on the minimap");
+            }
         });
         shot(s, "map-minimap-names");
         openXaeroMap(s);
@@ -920,6 +995,7 @@ public final class PlaytestClient {
             if (Math.abs(Math.floor(ours[0]) - xaero[0]) > 1 || Math.abs(Math.floor(ours[1]) - xaero[1]) > 1) {
                 problem("our world map positions don't match Xaero's (names would be in the wrong place)");
             }
+            if (com.dominiontrademarketing.kingdomcore.client.map.WorldMapLabels.lastIcons() < 1) problem("no landmark icons on the world map");
             if (com.dominiontrademarketing.kingdomcore.client.map.WorldMapLabels.lastDrawn() < 1) problem("no landmark names on the world map");
             var biomes = com.dominiontrademarketing.kingdomcore.client.map.BiomeLabels.all();
             String under = com.dominiontrademarketing.kingdomcore.client.map.BiomeLabels.biomeAt(ours[0], ours[1]);
@@ -931,7 +1007,81 @@ public final class PlaytestClient {
             if (under == null) problem("no biome under the mouse on the world map");
         });
         shot(s, "map-world-names");
+        mapMarkers(s);
         close(s);
+    }
+
+    /**
+     * On the open world map: zoomed out the town folds into one icon (no building dots), the Map key opens and turning
+     * a kind off removes its icons, and hovering an icon shows its tooltip. Screenshots each (before/after for the
+     * marker clean-up, play test 2026-12-18).
+     */
+    private static void mapMarkers(List<Step> s) {
+        double[] saved = new double[1];
+        run(s, () -> saved[0] = xaeroDestScale(-1));
+        run(s, () -> xaeroDestScale(0.35));
+        waitTicks(s, 40);
+        run(s, () -> {
+            Screen sc = Minecraft.getInstance().screen;
+            double[] cam = sc == null ? null : com.dominiontrademarketing.kingdomcore.client.map.WorldMapLabels.camera(sc);
+            note("zoomed out: " + (cam == null ? "?" : String.format(Locale.ROOT, "%.2f", cam[2])) + " px/block, icons "
+                    + com.dominiontrademarketing.kingdomcore.client.map.WorldMapLabels.lastIcons() + ", folded "
+                    + com.dominiontrademarketing.kingdomcore.client.map.WorldMapLabels.lastFolded() + ", names "
+                    + com.dominiontrademarketing.kingdomcore.client.map.WorldMapLabels.lastDrawn());
+            if (cam != null && cam[2] < 1.5) {
+                long buildingsShown = com.dominiontrademarketing.kingdomcore.client.map.MapLandmarks.all().stream()
+                        .filter(l -> com.dominiontrademarketing.kingdomcore.client.map.WorldMapLabels.visibleAt(l, cam[2]) && l.isBuilding()).count();
+                if (buildingsShown > 0) problem("zoomed out, the town's buildings still show instead of one town icon");
+            }
+            if (com.dominiontrademarketing.kingdomcore.client.map.WorldMapLabels.lastIcons() < 1) problem("no icons on the zoomed-out world map");
+            // point at the town icon for the tooltip shot
+            var town = com.dominiontrademarketing.kingdomcore.client.map.MapLandmarks.all().stream().filter(l -> l.kind().equals("town")).findFirst();
+            if (cam != null && town.isPresent()) {
+                double[] p = com.dominiontrademarketing.kingdomcore.client.map.WorldMapLabels.toGui(cam, town.get().x() + 0.5, town.get().z() + 0.5);
+                double gsc = Minecraft.getInstance().getWindow().getGuiScale();
+                org.lwjgl.glfw.GLFW.glfwSetCursorPos(Minecraft.getInstance().getWindow().getWindow(), p[0] * gsc, p[1] * gsc);
+            }
+        });
+        waitTicks(s, 10);
+        shot(s, "map-markers-zoomed-out");
+        run(s, () -> com.dominiontrademarketing.kingdomcore.client.map.WorldMapLabels.setKeyOpen(true));
+        waitTicks(s, 5);
+        shot(s, "map-markers-key");
+        run(s, () -> {
+            int before = com.dominiontrademarketing.kingdomcore.client.map.WorldMapLabels.lastIcons();
+            com.dominiontrademarketing.kingdomcore.client.map.MapPrefs.toggle("town");
+            note("Map key: town turned off (icons before " + before + ")");
+        });
+        waitTicks(s, 5);
+        run(s, () -> {
+            boolean anyTown = false;
+            Screen sc = Minecraft.getInstance().screen;
+            double[] cam = sc == null ? null : com.dominiontrademarketing.kingdomcore.client.map.WorldMapLabels.camera(sc);
+            for (var l : com.dominiontrademarketing.kingdomcore.client.map.MapLandmarks.all()) {
+                if (cam != null && l.kind().equals("town") && com.dominiontrademarketing.kingdomcore.client.map.WorldMapLabels.visibleAt(l, cam[2])) anyTown = true;
+            }
+            if (anyTown) problem("turning Town off in the Map key didn't hide the town icon");
+            com.dominiontrademarketing.kingdomcore.client.map.MapPrefs.toggle("town");
+            com.dominiontrademarketing.kingdomcore.client.map.WorldMapLabels.setKeyOpen(false);
+            xaeroDestScale(saved[0] > 0 ? saved[0] : 3.0);
+        });
+        waitTicks(s, 30);
+    }
+
+    /** Xaero's world map zoom (GuiMap.destScale, static), set to {@code to} when it's above 0; returns the old one or -1. */
+    private static double xaeroDestScale(double to) {
+        Screen sc = Minecraft.getInstance().screen;
+        if (sc == null || !TravelClient.isXaeroWorldMap(sc)) return -1;
+        try {
+            java.lang.reflect.Field f = sc.getClass().getDeclaredField("destScale");
+            f.setAccessible(true);
+            double old = f.getDouble(null);
+            if (to > 0) f.setDouble(null, to);
+            return old;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            note("couldn't set Xaero's world map zoom: " + e);
+            return -1;
+        }
     }
 
     /** On the open Fast Travel map: picks {@code id}, clicks Travel, and waits to arrive within {@code within} blocks of {@code at}. */
@@ -1165,8 +1315,9 @@ public final class PlaytestClient {
         waitTicks(s, 20);
         check(s, () -> {
             int[] c = MatesClient.counts();
-            note("facing Rowan: head markers " + c[2] + ", at the edge " + c[3]);
-            return c[2] - c[3] < 1 ? "Rowan's marker should be on screen when facing him" : null;
+            note("facing Rowan: head markers " + c[2] + ", at the edge " + c[3] + ", with a name " + c[4]);
+            if (c[2] - c[3] < 1) return "Rowan's marker should be on screen when facing him";
+            return c[4] < 1 ? "aiming at Rowan's marker should show his name and distance" : null;
         });
         shot(s, "mates-far-marker");
         openXaeroMap(s);
@@ -1471,7 +1622,7 @@ public final class PlaytestClient {
         cmd(s, "kingdom admin grantclear naga");
         cmd(s, "kingdom clan create Playtesters");
         cmd(s, "kingdom admin clan bank playtesters 500000");
-        cmd(s, "kingdom admin clan settier playtesters 2");
+        // a new kingdom is a Camp: build its first Keep (level I) the way players do, then grow for the Steward and raid
         tp(s, w[0] + 0.5, w[1], w[2] + 0.5, w[0], w[1], w[2] - 10);
         cmd(s, "kingdom clan heart");
         waitFor(s, "the Heart to be planted", () -> chatSince().contains("is planted"), 100);
@@ -1490,8 +1641,11 @@ public final class PlaytestClient {
             return false;
         }, 100);
         shot(s, "clan-heart");
+        // the Kingdom Book's next-step strip while the kingdom starts: pick a theme (Kingdom tab), then the Keep (Build tab)
+        bookTab(s, "kingdom", "kingdom-book-step-theme", new int[] {4});
         // build the Keep from a blueprint, looking at the ground next to the Heart
         cmd(s, "kingdom clan theme stone");
+        bookTab(s, "build", "kingdom-book-step-keep", new int[] {4});
         // empty bag first: the starter weapons from trying every class fill the hotbar, and the blueprint must land in it
         cmd(s, "clear @s");
         cmd(s, "kingdom clan blueprint keep stone");
@@ -1530,6 +1684,20 @@ public final class PlaytestClient {
             });
         });
         shot(s, "keep-blueprint-preview");
+        // right-click sets the ghost down; then it slides a cell with the arrow keys (and back), and right-click builds
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+        });
+        waitFor(s, "the blueprint ghost to be set down", com.dominiontrademarketing.kingdomcore.client.KingdomPreview::isPinned, 60);
+        run(s, () -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(new com.dominiontrademarketing.kingdomcore.network.KingdomActionPayload(
+                com.dominiontrademarketing.kingdomcore.network.KingdomActionPayload.BLUEPRINT, com.dominiontrademarketing.kingdomcore.kingdom.Blueprints.LEFT)));
+        waitTicks(s, 15);
+        shot(s, "keep-blueprint-moved");
+        run(s, () -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(new com.dominiontrademarketing.kingdomcore.network.KingdomActionPayload(
+                com.dominiontrademarketing.kingdomcore.network.KingdomActionPayload.BLUEPRINT, com.dominiontrademarketing.kingdomcore.kingdom.Blueprints.RIGHT)));
+        waitTicks(s, 15);
+        check(s, () -> com.dominiontrademarketing.kingdomcore.client.KingdomPreview.isPinned() ? null : "the blueprint ghost came loose after moving it");
         run(s, () -> {
             chatMark = CHAT.size();
             Minecraft mc = Minecraft.getInstance();
@@ -1537,14 +1705,52 @@ public final class PlaytestClient {
         });
         waitFor(s, "the Keep to start building", () -> chatSince().contains("Building the Keep"), 100);
         waitTicks(s, 400);
-        // the player stood inside the Keep's footprint while it went up: they must not end up walled in
-        check(s, () -> Minecraft.getInstance().player.isInWall() ? "the Keep walled the player in" : null);
+        // the player stood inside the Keep's footprint while it went up: the builders send them out of the front gate,
+        // never into a wall, an attic or the watchtower (play test 2026-12-18)
+        check(s, () -> {
+            var p = Minecraft.getInstance().player;
+            if (p.isInWall()) return "the Keep walled the player in";
+            if (Math.floorDiv(p.getBlockX(), 16) == Math.floorDiv(w[0], 16) && Math.floorDiv(p.getBlockZ(), 16) == Math.floorDiv(w[2], 16))
+                return "the player was left inside the Keep while it was built (at " + p.blockPosition().toShortString() + ")";
+            return null;
+        });
+        shot(s, "keep-builders-moved-you");
         later(s, x -> {
             Minecraft mc = Minecraft.getInstance();
             int gy = mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, w[0], w[2] + 30);
             tp(x, w[0] + 0.5, gy + 8, w[2] + 30.5, w[0] + 0.5, w[1] + 4, w[2] + 0.5);
         });
         shot(s, "keep-built");
+        // inside the hall: room to walk round the Heart, standing up
+        later(s, x -> {
+            Minecraft mc = Minecraft.getInstance();
+            net.minecraft.core.BlockPos heart = null;
+            var at = new net.minecraft.core.BlockPos(w[0], w[1], w[2]);
+            for (var p : net.minecraft.core.BlockPos.betweenClosed(at.offset(-28, -12, -28), at.offset(28, 12, 28))) {
+                if (com.dominiontrademarketing.kingdomcore.kingdom.HeartPedestal.isHeart(mc.level.getBlockState(p))) {
+                    heart = p.immutable();
+                    break;
+                }
+            }
+            if (heart == null) {
+                problem("no Kingdom Heart in the Keep");
+                return;
+            }
+            net.minecraft.core.BlockPos h = heart;
+            tp(x, h.getX() + 2.5, h.getY(), h.getZ() + 2.5, h.getX() + 0.5, h.getY() + 0.5, h.getZ() + 0.5);
+            check(x, () -> {
+                var lvl = Minecraft.getInstance().level;
+                var feet = Minecraft.getInstance().player.blockPosition();
+                if (Minecraft.getInstance().player.isInWall()) return "inside the Keep's hall: standing in a wall at " + feet.toShortString();
+                for (int up = 0; up < 3; up++) {
+                    if (!lvl.getBlockState(feet.above(up)).getCollisionShape(lvl, feet.above(up)).isEmpty())
+                        return "the Keep's hall is cramped: no headroom " + up + " above " + feet.toShortString();
+                }
+                return null;
+            });
+        });
+        shot(s, "keep-inside");
+        cmd(s, "kingdom admin clan settier playtesters 2");
         check(s, () -> chatSince().isEmpty() ? null : (chatSince().toLowerCase(Locale.ROOT).contains("can't") ? "Keep: " + chatSince() : null));
         cmd(s, "kingdom clan npc hire steward");
         waitTicks(s, 100);
@@ -1559,10 +1765,23 @@ public final class PlaytestClient {
             var sp = steward.blockPosition();
             tp(more, sp.getX() + 2.5, sp.getY(), sp.getZ() + 0.5, sp.getX() + 0.5, sp.getY() + 1.5, sp.getZ() + 0.5);
             more.add((m, u) -> {
-                NpcEntity st = nearestNpc(m, "Steward", 8);
-                if (st != null) m.gameMode.interact(m.player, st, InteractionHand.MAIN_HAND);
-                else problem("lost the Steward");
-                return true;
+                // the Keep's builders can move the Steward (and us) while it goes up: follow it for a while
+                NpcEntity st = nearestNpc(m, "Steward", 4);
+                if (st != null) {
+                    m.gameMode.interact(m.player, st, InteractionHand.MAIN_HAND);
+                    return true;
+                }
+                if (u >= 400) {
+                    NpcEntity far = nearestNpc(m, "Steward", 128);
+                    problem("lost the Steward" + (far == null ? "" : " (it is at " + far.blockPosition().toShortString() + ")"));
+                    return true;
+                }
+                if (u % 60 == 0) {
+                    NpcEntity far = nearestNpc(m, "Steward", 128);
+                    if (far != null) m.player.connection.sendCommand(String.format(Locale.ROOT, "tp @s %.1f %.1f %.1f facing %.1f %.1f %.1f",
+                            far.getX() + 2, far.getY(), far.getZ(), far.getX(), far.getY() + 1.5, far.getZ()));
+                }
+                return false;
             });
             waitFor(more, "a screen from the Steward", () -> Minecraft.getInstance().screen != null, 100);
             layout(more, "Steward");
@@ -1572,6 +1791,9 @@ public final class PlaytestClient {
             return true;
         });
         keyScreen(s, "key.kingdom_core.open_kingdom_book", "KingdomScreen", "kingdom-book");
+        // every tab of the book at the person's GUI scale (4 on 1920x1080) and the smaller ones: nothing may cross the
+        // spine, run off a page or sit under the footer (play test 2026-12-18: "Ui is bad")
+        for (String tab : new String[] {"kingdom", "build", "buildings", "treasury"}) bookTab(s, tab, "kingdom-book-" + tab, new int[] {4, 3, 2});
         cmd(s, "kingdom admin raid playtesters");
         waitFor(s, "the raid to start", () -> chatSince().toLowerCase(Locale.ROOT).contains("raid"), 100);
         // the admin raid keeps the players' warning (120 seconds by default) before the first wave
@@ -1734,6 +1956,71 @@ public final class PlaytestClient {
             }
             return true;
         }, 140);
+        waterCrossing(s);
+    }
+
+    /**
+     * Water: a glass tank of deep water high above town (nothing of the town is touched). Drop in, whistle while
+     * swimming: the mount must rise and stand ON the water, then trot across it at land speed. Step off: the rider
+     * swims with the strong-swimmer bonus. The tank is removed again.
+     */
+    private static double[] waterHome = {0, 0, 0};
+
+    private static void waterCrossing(List<Step> s) {
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            waterHome = new double[] {mc.player.getX(), mc.player.getY(), mc.player.getZ()};
+        });
+        cmd(s, "execute at @s run fill ~-4 244 ~-4 ~4 254 ~40 glass");
+        cmd(s, "execute at @s run fill ~-3 245 ~-3 ~3 254 ~39 water");
+        cmd(s, "tp @s ~ 255.2 ~ 0 10");
+        waitFor(s, "swimming in the test tank", () -> Minecraft.getInstance().player.isInWater(), 60);
+        waitTicks(s, 10);
+        cmd(s, "kingdom mount whistle");
+        waitFor(s, "on the mount in deep water", () -> Minecraft.getInstance().player.getVehicle() instanceof com.dominiontrademarketing.kingdomcore.mount.MountEntity, 60);
+        waitFor(s, "the mount standing on the water", () -> {
+            net.minecraft.world.entity.Entity m = Minecraft.getInstance().player.getVehicle();
+            return m != null && m.onGround() && m.getY() > 254.3;
+        }, 80);
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            net.minecraft.world.entity.Entity m = mc.player.getVehicle();
+            if (m == null) problem("thrown off the mount in deep water");
+            else note(String.format(Locale.ROOT, "mount stands on the water at y %.2f (water top 254.89)", m.getY()));
+            if (mc.player.isEyeInFluid(net.minecraft.tags.FluidTags.WATER)) problem("the rider's head is under water while mounted");
+            mc.player.setYRot(0f);
+            mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+            mountStart = new double[] {mc.player.getX(), mc.player.getZ()};
+            mc.options.keyUp.setDown(true);
+        });
+        waitTicks(s, 50);
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            mc.options.keyUp.setDown(false);
+            double dx = mc.player.getX() - mountStart[0], dz = mc.player.getZ() - mountStart[1];
+            double moved = Math.sqrt(dx * dx + dz * dz);
+            note(String.format(Locale.ROOT, "rode %.1f blocks across water in 2.5 seconds (a swimming horse manages ~3)", moved));
+            if (moved < 8) problem(String.format(Locale.ROOT, "the mount only crossed %.1f blocks of water in 2.5 seconds", moved));
+            if (!(mc.player.getVehicle() instanceof com.dominiontrademarketing.kingdomcore.mount.MountEntity)) problem("thrown off the mount while crossing water");
+        });
+        shot(s, "mount-on-water");
+        run(s, () -> Minecraft.getInstance().options.keyShift.setDown(true));
+        waitTicks(s, 6);
+        run(s, () -> Minecraft.getInstance().options.keyShift.setDown(false));
+        waitFor(s, "off the mount, in the water", () -> !Minecraft.getInstance().player.isPassenger(), 40);
+        waitTicks(s, 10);
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+            double swim = mc.player.getAttributeValue(net.neoforged.neoforge.common.NeoForgeMod.SWIM_SPEED);
+            note(String.format(Locale.ROOT, "swim speed on the client: x%.2f", swim));
+            if (swim < 1.5) problem("no strong-swimmer bonus on the client (swim speed x" + swim + ")");
+        });
+        cmd(s, "execute at @s run fill ~-12 244 ~-44 ~12 254 ~44 air replace water");
+        cmd(s, "execute at @s run fill ~-12 244 ~-44 ~12 254 ~44 air replace glass");
+        run(s, () -> Minecraft.getInstance().player.connection.sendCommand(
+                String.format(Locale.ROOT, "tp @s %.2f %.2f %.2f", waterHome[0], waterHome[1], waterHome[2])));
+        waitTicks(s, 20);
     }
 
     private static void section(List<Step> s, String name) {
@@ -1869,6 +2156,28 @@ public final class PlaytestClient {
         close(s);
     }
 
+    /** Opens a Kingdom Book tab, checks its layout at every test size, and screenshots it at each GUI scale given. */
+    private static void bookTab(List<Step> s, String tab, String shotName, int[] scales) {
+        close(s);
+        cmd(s, "kingdom clan book " + tab);
+        waitFor(s, "the Kingdom Book (" + tab + ")", () -> screenName().equals("KingdomScreen"), 60);
+        layout(s, "Kingdom Book " + tab);
+        for (int scale : scales) {
+            run(s, () -> {
+                Minecraft mc = Minecraft.getInstance();
+                mc.options.guiScale().set(scale);
+                mc.resizeDisplay();
+            });
+            shot(s, shotName + "-gui" + scale);
+        }
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            mc.options.guiScale().set(0);
+            mc.resizeDisplay();
+        });
+        close(s);
+    }
+
     private static void press(List<Step> s, String name) {
         run(s, () -> {
             for (KeyMapping k : Minecraft.getInstance().options.keyMappings) {
@@ -1949,6 +2258,13 @@ public final class PlaytestClient {
             } catch (RuntimeException e) {
                 KingdomCore.LOGGER.error("{}layout of {} threw", PREFIX, label, e);
                 problems.add(label + " layout threw " + e);
+            }
+            // readability (docs/ui-design-system.md) at GUI scale 2, 3 and 4, with a picture of each in screenshots/
+            for (int scale : Readability.SCALES) {
+                Readability.Result r = Readability.check(mc, screen, "ui-" + label, scale, mc.gameDirectory.toPath().resolve("screenshots"));
+                if (Readability.strict(screen)) problems.addAll(r.problems());
+                else r.problems().forEach(p -> note("readability (not yet strict): " + p));
+                r.notes().forEach(p -> note("readability: " + p));
             }
             screen.init(mc, mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
             LayoutTest.check(screen, label, mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight(), problems);

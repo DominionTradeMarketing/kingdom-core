@@ -143,6 +143,11 @@ public final class ClientState {
         return state.has("level") ? state.get("level").getAsInt() : 0;
     }
 
+    /** The highest gear tier the player may use (level and bosses, gear/GearTiers); 0 before the server has sent one. */
+    public static int gearTier() {
+        return state.has("gearTier") ? state.get("gearTier").getAsInt() : 0;
+    }
+
     /** Share of the way to the next level, 0..1. */
     public static float levelProgress() {
         if (!state.has("xp") || !state.has("xpNeed")) return 0;
