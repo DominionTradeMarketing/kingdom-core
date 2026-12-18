@@ -46,6 +46,7 @@ public final class Dodge {
         if (Abilities.hasPassive(p, "archer", "wind_step")) p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 40, 0));
         p.serverLevel().sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY() + 0.2, p.getZ(), 6, 0.25, 0.05, 0.25, 0.02);
         p.serverLevel().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.PLAYER_ATTACK_NODAMAGE, SoundSource.PLAYERS, 0.8f, 1.7f);
+        com.dominiontrademarketing.kingdomcore.anim.SkillAnims.stop(p); // a dodge cuts a skill animation (Whirlwind's 3 s spin) short
         return true;
     }
 
