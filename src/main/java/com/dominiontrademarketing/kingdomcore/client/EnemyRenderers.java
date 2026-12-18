@@ -104,7 +104,7 @@ public final class EnemyRenderers {
     /** Kharzul the Forge Titan: his armor plates disappear as they break. */
     static class ForgeTitanRenderer extends GeoEntityRenderer<com.dominiontrademarketing.kingdomcore.boss.gate.ForgeTitan> {
         ForgeTitanRenderer(EntityRendererProvider.Context context) {
-            super(context, new DefaultedEntityGeoModel<com.dominiontrademarketing.kingdomcore.boss.gate.ForgeTitan>(id("forge_titan"), true) {
+            super(context, new LookingGeoModel<com.dominiontrademarketing.kingdomcore.boss.gate.ForgeTitan>(id("forge_titan")) {
                 @Override
                 public void setCustomAnimations(com.dominiontrademarketing.kingdomcore.boss.gate.ForgeTitan titan, long instanceId,
                                                 software.bernie.geckolib.animation.AnimationState<com.dominiontrademarketing.kingdomcore.boss.gate.ForgeTitan> state) {
