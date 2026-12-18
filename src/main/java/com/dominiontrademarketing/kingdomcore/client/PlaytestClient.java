@@ -866,15 +866,19 @@ public final class PlaytestClient {
             long buildings = all.stream().filter(l -> l.kind().equals("building")).count();
             long gates = all.stream().filter(l -> l.kind().equals("gate")).count();
             int waypoints = com.dominiontrademarketing.kingdomcore.client.map.MapLandmarks.xaeroWaypoints();
-            float[] names = com.dominiontrademarketing.kingdomcore.client.map.MapLandmarks.minimapNames();
-            note("landmarks: " + all.size() + " (" + buildings + " buildings, " + gates + " gates), Xaero's waypoints: " + waypoints
-                    + ", minimap names drawn: " + (names == null ? "no minimap" : (int) names[0] + " at text scale " + names[1]));
+            int[] mm = com.dominiontrademarketing.kingdomcore.client.map.MapLandmarks.minimapMarkers();
+            note("landmarks: " + all.size() + " (" + buildings + " buildings, " + gates + " gates), our Xaero's waypoints: " + waypoints
+                    + ", minimap: " + (mm == null ? "no minimap" : mm[0] + " icons, " + mm[1] + " names, goal " + (mm[2] == 1 ? (mm[3] == 1 ? "on the edge" : "on the map") : "not drawn")));
             if (buildings == 0) problem("no town buildings in the map landmarks");
             if (gates == 0) problem("no boss gates in the map landmarks");
             // before any boss is beaten only the Naga's gate is on the map; the rest show as the chain is beaten
             if (all.stream().anyMatch(l -> l.kind().equals("gate") && !l.id().equals("gate_naga"))) problem("a later boss gate is on the map before the Naga is beaten");
-            if (waypoints != all.size()) problem("Xaero's has " + waypoints + " of our " + all.size() + " landmarks");
-            if (names == null || names[0] < 1) problem("no landmark names on the minimap in town");
+            // play test 2026-12-18: Xaero's letter pins (and their floating letters in the world) are gone; we draw our own icons
+            if (waypoints > 0) problem("Kingdom Core still puts " + waypoints + " waypoints in Xaero's (letter pins in the world)");
+            if (mm == null || mm[0] < 1) problem("no landmark icons on the minimap in town");
+            if (com.dominiontrademarketing.kingdomcore.client.map.MapLandmarks.goal() != null && (mm == null || mm[2] != 1)) {
+                problem("the HUD goal isn't marked on the minimap");
+            }
         });
         shot(s, "map-minimap-names");
         openXaeroMap(s);
@@ -904,6 +908,7 @@ public final class PlaytestClient {
             if (Math.abs(Math.floor(ours[0]) - xaero[0]) > 1 || Math.abs(Math.floor(ours[1]) - xaero[1]) > 1) {
                 problem("our world map positions don't match Xaero's (names would be in the wrong place)");
             }
+            if (com.dominiontrademarketing.kingdomcore.client.map.WorldMapLabels.lastIcons() < 1) problem("no landmark icons on the world map");
             if (com.dominiontrademarketing.kingdomcore.client.map.WorldMapLabels.lastDrawn() < 1) problem("no landmark names on the world map");
             var biomes = com.dominiontrademarketing.kingdomcore.client.map.BiomeLabels.all();
             String under = com.dominiontrademarketing.kingdomcore.client.map.BiomeLabels.biomeAt(ours[0], ours[1]);
@@ -915,7 +920,81 @@ public final class PlaytestClient {
             if (under == null) problem("no biome under the mouse on the world map");
         });
         shot(s, "map-world-names");
+        mapMarkers(s);
         close(s);
+    }
+
+    /**
+     * On the open world map: zoomed out the town folds into one icon (no building dots), the Map key opens and turning
+     * a kind off removes its icons, and hovering an icon shows its tooltip. Screenshots each (before/after for the
+     * marker clean-up, play test 2026-12-18).
+     */
+    private static void mapMarkers(List<Step> s) {
+        double[] saved = new double[1];
+        run(s, () -> saved[0] = xaeroDestScale(-1));
+        run(s, () -> xaeroDestScale(0.35));
+        waitTicks(s, 40);
+        run(s, () -> {
+            Screen sc = Minecraft.getInstance().screen;
+            double[] cam = sc == null ? null : com.dominiontrademarketing.kingdomcore.client.map.WorldMapLabels.camera(sc);
+            note("zoomed out: " + (cam == null ? "?" : String.format(Locale.ROOT, "%.2f", cam[2])) + " px/block, icons "
+                    + com.dominiontrademarketing.kingdomcore.client.map.WorldMapLabels.lastIcons() + ", folded "
+                    + com.dominiontrademarketing.kingdomcore.client.map.WorldMapLabels.lastFolded() + ", names "
+                    + com.dominiontrademarketing.kingdomcore.client.map.WorldMapLabels.lastDrawn());
+            if (cam != null && cam[2] < 1.5) {
+                long buildingsShown = com.dominiontrademarketing.kingdomcore.client.map.MapLandmarks.all().stream()
+                        .filter(l -> com.dominiontrademarketing.kingdomcore.client.map.WorldMapLabels.visibleAt(l, cam[2]) && l.isBuilding()).count();
+                if (buildingsShown > 0) problem("zoomed out, the town's buildings still show instead of one town icon");
+            }
+            if (com.dominiontrademarketing.kingdomcore.client.map.WorldMapLabels.lastIcons() < 1) problem("no icons on the zoomed-out world map");
+            // point at the town icon for the tooltip shot
+            var town = com.dominiontrademarketing.kingdomcore.client.map.MapLandmarks.all().stream().filter(l -> l.kind().equals("town")).findFirst();
+            if (cam != null && town.isPresent()) {
+                double[] p = com.dominiontrademarketing.kingdomcore.client.map.WorldMapLabels.toGui(cam, town.get().x() + 0.5, town.get().z() + 0.5);
+                double gsc = Minecraft.getInstance().getWindow().getGuiScale();
+                org.lwjgl.glfw.GLFW.glfwSetCursorPos(Minecraft.getInstance().getWindow().getWindow(), p[0] * gsc, p[1] * gsc);
+            }
+        });
+        waitTicks(s, 10);
+        shot(s, "map-markers-zoomed-out");
+        run(s, () -> com.dominiontrademarketing.kingdomcore.client.map.WorldMapLabels.setKeyOpen(true));
+        waitTicks(s, 5);
+        shot(s, "map-markers-key");
+        run(s, () -> {
+            int before = com.dominiontrademarketing.kingdomcore.client.map.WorldMapLabels.lastIcons();
+            com.dominiontrademarketing.kingdomcore.client.map.MapPrefs.toggle("town");
+            note("Map key: town turned off (icons before " + before + ")");
+        });
+        waitTicks(s, 5);
+        run(s, () -> {
+            boolean anyTown = false;
+            Screen sc = Minecraft.getInstance().screen;
+            double[] cam = sc == null ? null : com.dominiontrademarketing.kingdomcore.client.map.WorldMapLabels.camera(sc);
+            for (var l : com.dominiontrademarketing.kingdomcore.client.map.MapLandmarks.all()) {
+                if (cam != null && l.kind().equals("town") && com.dominiontrademarketing.kingdomcore.client.map.WorldMapLabels.visibleAt(l, cam[2])) anyTown = true;
+            }
+            if (anyTown) problem("turning Town off in the Map key didn't hide the town icon");
+            com.dominiontrademarketing.kingdomcore.client.map.MapPrefs.toggle("town");
+            com.dominiontrademarketing.kingdomcore.client.map.WorldMapLabels.setKeyOpen(false);
+            xaeroDestScale(saved[0] > 0 ? saved[0] : 3.0);
+        });
+        waitTicks(s, 30);
+    }
+
+    /** Xaero's world map zoom (GuiMap.destScale, static), set to {@code to} when it's above 0; returns the old one or -1. */
+    private static double xaeroDestScale(double to) {
+        Screen sc = Minecraft.getInstance().screen;
+        if (sc == null || !TravelClient.isXaeroWorldMap(sc)) return -1;
+        try {
+            java.lang.reflect.Field f = sc.getClass().getDeclaredField("destScale");
+            f.setAccessible(true);
+            double old = f.getDouble(null);
+            if (to > 0) f.setDouble(null, to);
+            return old;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            note("couldn't set Xaero's world map zoom: " + e);
+            return -1;
+        }
     }
 
     /** On the open Fast Travel map: picks {@code id}, clicks Travel, and waits to arrive within {@code within} blocks of {@code at}. */
