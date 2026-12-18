@@ -13,6 +13,10 @@ Merge by hand only if the pull request changes `.github/workflows/` (those can't
   workflows, the play test harness) runs every section. The job summary says what was picked and why.
   Try the rules: `python3 tools/playtest/select_sections.py --files <paths>`.
 - A newer push to the same pull request cancels the older run.
+- **Files `sections.json` doesn't list** (usually ones a change just added) get the sections of the files that
+  name them, followed through other unlisted files. Every section still runs when that can't be told safely:
+  the file registers itself with the game (`@EventBusSubscriber`, `@SubscribeEvent`, a mixin), nothing names
+  it, or a file that runs in every section names it. Listing a new file in `sections.json` is still best.
 - **Every-section runs are split in 3** (`shards` in `sections.json`), run side by side: about 10 minutes
   instead of 23. A new play test section needs a key in `PlaytestClient.SECTION_KEYS`, its files in
   `sections.json`, and a place in `shards` (otherwise it joins the last group).

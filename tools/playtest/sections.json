@@ -28,6 +28,7 @@
   ],
   "none": [
     "**.md",
+    "src/test/**",
     "docs/**",
     "art/**",
     "tools/town/**",
@@ -140,6 +141,7 @@
       "src/main/java/com/dominiontrademarketing/kingdomcore/client/HudLayer.java"
     ],
     "classes": [
+      "src/main/resources/assets/kingdom_core/player_animations/**",
       "src/main/java/com/dominiontrademarketing/kingdomcore/skills/**",
       "src/main/java/com/dominiontrademarketing/kingdomcore/rules/ClassDefinition.java",
       "src/main/java/com/dominiontrademarketing/kingdomcore/rules/SkillTree.java",
@@ -258,6 +260,7 @@
       "src/main/resources/data/kingdom_core/kingdom_settings/levels.json"
     ],
     "combat": [
+      "src/main/resources/assets/kingdom_core/player_animations/**",
       "src/main/java/com/dominiontrademarketing/kingdomcore/combat/**",
       "src/main/java/com/dominiontrademarketing/kingdomcore/rules/CombatSettings.java",
       "src/main/java/com/dominiontrademarketing/kingdomcore/client/CombatFxClient.java",
