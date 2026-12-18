@@ -99,15 +99,86 @@ def main() -> int:
     fixed = drop_unknown_commands("Tap Left Alt to dodge. You can also type /dodge in chat. Use /hub to go home.", with_cmds)
     assert "/dodge" not in fixed and "/hub" in fixed and "Left Alt" in fixed, fixed
     from xela import drop_unknown_tabs
+    menu = next((c["text"] for c in chunks if c["id"] == "menu"), "")
+    assert "- Party" in menu and "- Vault" in menu and "Tab groups: Journey" in menu, "the Kingdom menu page lost its tabs:\n" + menu
     tabbed = drop_unknown_tabs("Press ` and select the Mining tab. Go to the **Party** tab and click Companions.", idx)
     assert "Mining tab" not in tabbed and "Party" in tabbed, tabbed
+    assert "Character" in drop_unknown_tabs("Open the Character tab, then Vault.", idx)
     t, src = finish("I only know about Kingdom Core. [1]", pages, "")
     assert src == [], src
     mage = next(c for c in chunks if c["id"] == "kingdom_classes/mage")["text"]
     assert "cooldown: 40 seconds" in mage, "cooldowns need their unit"
     assert not any(c["id"].endswith("Definition") for c in chunks), "config docs leaked into the pack"
     print(f"{len(CASES) - bad}/{len(CASES)} questions found the right page; {len(chunks)} pages")
-    return 1 if bad else 0
+    game = game_ask()
+    return 1 if bad or game else 0
+
+
+def game_ask() -> int:
+    """/ask in game: the mod's question comes in on 127.0.0.1 and the answer goes back as JSON (no model needed)."""
+    try:
+        import asyncio
+        import socket
+
+        import aiohttp
+        import bot
+    except ImportError as e:
+        print(f"in-game /ask check skipped ({e}); pip install -r tools/xela/requirements.txt to run it")
+        return 0
+    from xela import Answer, Settings
+
+    seen = {}
+
+    class FakeXela:
+        def __init__(self, *a):
+            pass
+
+        def answer(self, question, status="", history=None):
+            seen.update(question=question, status=status)
+            return Answer("Press **Left Alt** to dodge.", ["Controls and hotkeys"], "test-model")
+
+    async def run() -> list[str]:
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        bot.Knowledge.refresh = lambda self: False  # the pack is checked above; no LM Studio here
+        bot.Xela = FakeXela
+        b = bot.XelaBot(Settings(game_port=port), content_intent=False)
+        await b._listen_for_game()
+        bad = []
+        url = f"http://127.0.0.1:{port}/ask"
+        try:
+            async with aiohttp.ClientSession() as http:
+                async with http.post(url, json={"player": "H0rizin", "question": "  how do\nI   dodge? "}) as r:
+                    got = await r.json()
+                    if r.status != 200 or got != {"text": "Press **Left Alt** to dodge.", "sources": ["Controls and hotkeys"], "ok": True}:
+                        bad.append(f"answer: {r.status} {got}")
+                if seen.get("question") != "how do I dodge?" or "inside the game" not in seen.get("status", ""):
+                    bad.append(f"Xela was asked: {seen}")
+                async with http.post(url, json={"player": "H0rizin", "question": "   "}) as r:
+                    if r.status != 400:
+                        bad.append(f"empty question: {r.status}")
+                async with http.post(url, data=b"not json") as r:
+                    if r.status != 400:
+                        bad.append(f"not JSON: {r.status}")
+                b.waiting = bot.MAX_WAITING
+                async with http.post(url, json={"player": "H0rizin", "question": "busy?"}) as r:
+                    got = await r.json()
+                    if got.get("ok") or "minute" not in got.get("text", ""):
+                        bad.append(f"busy: {got}")
+            host = b.game_runner.addresses[0][0]
+            if host != "127.0.0.1":
+                bad.append(f"listening on {host}, must be this machine only")
+        finally:
+            await b.game_runner.cleanup()
+        return bad
+
+    bad = asyncio.run(run())
+    for line in bad:
+        print("FAIL in-game /ask:", line)
+    if not bad:
+        print("in-game /ask: question in, answer out, bad requests refused, this machine only")
+    return len(bad)
 
 
 if __name__ == "__main__":

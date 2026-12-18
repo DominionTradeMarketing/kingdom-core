@@ -191,6 +191,7 @@ public class KingdomCore {
         bus.addListener(KingdomCore::onServerStopped);
         DiscordBridge.register(bus);
         com.dominiontrademarketing.kingdomcore.discord.PlayerCommandList.register(bus);
+        com.dominiontrademarketing.kingdomcore.discord.XelaAsk.register(bus);
         com.dominiontrademarketing.kingdomcore.update.ClientVersion.register(bus);
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) com.dominiontrademarketing.kingdomcore.client.ClientVersionClient.init();
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) com.dominiontrademarketing.kingdomcore.client.TwilightTooltips.init();

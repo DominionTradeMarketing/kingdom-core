@@ -32,7 +32,10 @@ Each `## ` heading becomes one page in Xela's notes.
 ## Asking Xela
 
 - Xela is the server's helper. Ask her about the game in Discord with `/ask`, `!ask your question`, or by mentioning the bot.
-- Reply to her answer to ask a follow-up.
+- In game, type `/ask your question` in chat, like `/ask how do I get a mount?`. Her answer shows up in your chat about 15 seconds later; keep playing while she thinks. Only you see your question and her answer.
+- Commands in her in-game answer are clickable: click one and it lands in your chat box.
+- One question at a time, with a few seconds between questions.
+- In Discord, reply to her answer to ask a follow-up.
 - She only knows what's in the game's data and this guide. If she isn't sure, check the ` menu or the guide (H) in game.
 
 ## Your first hour

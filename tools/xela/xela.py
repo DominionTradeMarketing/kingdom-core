@@ -254,7 +254,7 @@ class Embedder:
 # ---------------------------------------------------------------- the model
 
 SYSTEM = """You are Xela, the friendly helper of Kingdom Core, a fantasy RPG Minecraft server for a small group of friends.
-Players ask you how the game works in Discord.
+Players ask you how the game works, in Discord or in the game chat.
 
 How to answer:
 - Use ONLY the FACTS below. They are the game's own data: guide pages, rules, in-game screens with their real button names, and the messages the game shows.
@@ -284,6 +284,7 @@ class Settings:
     gpu_lock: str = "~/imagegen/gpu.lock"  # shared with kc-img so art and answers don't fight over the GPU
     timeout: int = 180
     max_tokens: int = 700
+    game_port: int = 25588                 # /ask in game: the mod sends questions to 127.0.0.1:<this> (0 = off)
     verify: bool = True                    # second quick pass that checks keys and commands in the draft
 
     @classmethod
@@ -522,6 +523,8 @@ def drop_unknown_tabs(text: str, index: Index) -> str:
     if not menu:
         return text
     tabs = {m.strip().lower() for m in re.findall(r"^- ([^(\n]+)", menu.text, re.M)}
+    for groups in re.findall(r"^Tab groups: (.+)$", menu.text, re.M):  # "the Character tab" is real too
+        tabs.update(g.strip().lower() for g in groups.split(","))
     if not tabs:
         return text
     out = []

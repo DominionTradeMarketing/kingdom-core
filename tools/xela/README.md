@@ -3,7 +3,7 @@
 Players ask how Kingdom Core works and Xela answers in a few lines, from the game's own data.
 
 - **Ask:** `/ask question:...`, `!ask how do I get a mount?`, @mention the bot, reply to one of her answers
-  (follow-up), or DM the bot.
+  (follow-up), or DM the bot. **In game:** `/ask how do I get a mount?` in chat; only the asker sees the answer.
 - **Answers come only from the knowledge pack** (`build_kb.py`): `docs/player-guide.md`, every
   `data/kingdom_core/kingdom_*` JSON (bestiary, quests, dungeons, classes, gear, mounts, shops, rules...), the
   default keys (from the `KeyMapping`s), the town NPC list (`NpcManager.Role`), the class comments of the game
@@ -48,6 +48,19 @@ The mod lists `/ask` in its own slash command list (`DiscordGateway.COMMANDS`) b
 on every start; the mod ignores `/ask` and Xela answers it. Never call `tree.sync()` in `bot.py`: it would delete
 the mod's `/join` and `/online`. `!ask` needs the bot's Message Content intent (Developer Portal, Bot, Privileged
 Gateway Intents); without it Xela still answers `/ask`, mentions and DMs.
+
+## /ask in game
+
+The mod's `/ask <question>` (`discord/XelaAsk.java`) posts `{"player", "question"}` to `http://127.0.0.1:25588/ask`,
+a tiny web address `bot.py` opens on xelabrain itself (never the network), and shows the JSON answer
+(`text`, `sources`, `ok`) in the asker's chat, with Discord markup turned into colours and commands made clickable.
+The game never waits: the question goes out on its own thread. Same queue, model and guards as Discord.
+
+- Other port: `"game_port": 25590` in `xela-helper.json` and `"xelaAskUrl": "http://127.0.0.1:25590/ask"` in
+  `config/kingdom_core-discord.json`. Off: `"game_port": 0`, or `"xelaAskUrl": ""` (then /ask says she can't answer).
+- Try it by hand on xelabrain:
+  `curl -s 127.0.0.1:25588/ask -H 'Content-Type: application/json' -d '{"player":"me","question":"how do I dodge?"}'`
+- Helper off or restarting: the player gets "I can't answer right now... try again in a minute, or press H".
 
 ## What she reads (knowledge pack)
 

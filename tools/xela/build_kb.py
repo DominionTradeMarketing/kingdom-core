@@ -440,7 +440,8 @@ def message_chunks(repo: Path) -> list[dict]:
     return out
 
 
-TAB_RE = re.compile(r'^\s*([A-Z_]+)\("([^"]+)",\s*"[^"]*",\s*"([^"]*)"\)', re.M)
+TAB_RE = re.compile(r'^\s*[A-Z_]+\((?:Group\.([A-Z_]+),\s*)?"([^"]+)",\s*"[^"]*",\s*"([^"]*)"\)', re.M)
+GROUP_RE = re.compile(r'^\s*([A-Z_]+)\("([^"]+)",\s*"[^"]*"\)[,;]', re.M)
 
 
 def menu_chunk(repo: Path, lang: dict[str, str]) -> list[dict]:
@@ -448,14 +449,20 @@ def menu_chunk(repo: Path, lang: dict[str, str]) -> list[dict]:
     if not f.exists():
         return []
     src = f.read_text(encoding="utf-8")
+    group_names = dict(GROUP_RE.findall(src))
     rows = []
-    for _, label, key in TAB_RE.findall(src):
-        rows.append(f"- {label}" + (f" (old shortcut: {lang.get(key, '')})" if key and lang.get(key) else ""))
+    for group, label, key in TAB_RE.findall(src):
+        notes = []
+        if group_names.get(group) and group_names[group] != label:
+            notes.append(f"under {group_names[group]}")
+        if key and lang.get(key):
+            notes.append(f"old shortcut: {lang[key]}")
+        rows.append(f"- {label}" + (f" ({', '.join(notes)})" if notes else ""))
     if not rows:
         return []
-    groups = re.findall(r'new Group\("([^"]+)"', src)
+    groups = list(group_names.values()) or re.findall(r'new Group\("([^"]+)"', src)
     text = ("The Kingdom menu holds every screen. Open it with the ` key (the key under Esc); press it again to close. "
-            "Tabs run along the top; click one to switch screen. These are ALL the tabs; nothing else has a tab of "
+            "Tabs run along the top (a group with several screens shows them in a second row); click one to switch screen. These are ALL the tabs; nothing else has a tab of "
             "its own (shops, the bank, mining and companions are reached through an NPC, a key or a chat command)."
             "\nTabs:\n" + "\n".join(rows))
     if groups:
