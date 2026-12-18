@@ -1824,6 +1824,71 @@ public final class PlaytestClient {
             }
             return true;
         }, 140);
+        waterCrossing(s);
+    }
+
+    /**
+     * Water: a glass tank of deep water high above town (nothing of the town is touched). Drop in, whistle while
+     * swimming: the mount must rise and stand ON the water, then trot across it at land speed. Step off: the rider
+     * swims with the strong-swimmer bonus. The tank is removed again.
+     */
+    private static double[] waterHome = {0, 0, 0};
+
+    private static void waterCrossing(List<Step> s) {
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            waterHome = new double[] {mc.player.getX(), mc.player.getY(), mc.player.getZ()};
+        });
+        cmd(s, "execute at @s run fill ~-4 244 ~-4 ~4 254 ~40 glass");
+        cmd(s, "execute at @s run fill ~-3 245 ~-3 ~3 254 ~39 water");
+        cmd(s, "tp @s ~ 255.2 ~ 0 10");
+        waitFor(s, "swimming in the test tank", () -> Minecraft.getInstance().player.isInWater(), 60);
+        waitTicks(s, 10);
+        cmd(s, "kingdom mount whistle");
+        waitFor(s, "on the mount in deep water", () -> Minecraft.getInstance().player.getVehicle() instanceof com.dominiontrademarketing.kingdomcore.mount.MountEntity, 60);
+        waitFor(s, "the mount standing on the water", () -> {
+            net.minecraft.world.entity.Entity m = Minecraft.getInstance().player.getVehicle();
+            return m != null && m.onGround() && m.getY() > 254.3;
+        }, 80);
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            net.minecraft.world.entity.Entity m = mc.player.getVehicle();
+            if (m == null) problem("thrown off the mount in deep water");
+            else note(String.format(Locale.ROOT, "mount stands on the water at y %.2f (water top 254.89)", m.getY()));
+            if (mc.player.isEyeInFluid(net.minecraft.tags.FluidTags.WATER)) problem("the rider's head is under water while mounted");
+            mc.player.setYRot(0f);
+            mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+            mountStart = new double[] {mc.player.getX(), mc.player.getZ()};
+            mc.options.keyUp.setDown(true);
+        });
+        waitTicks(s, 50);
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            mc.options.keyUp.setDown(false);
+            double dx = mc.player.getX() - mountStart[0], dz = mc.player.getZ() - mountStart[1];
+            double moved = Math.sqrt(dx * dx + dz * dz);
+            note(String.format(Locale.ROOT, "rode %.1f blocks across water in 2.5 seconds (a swimming horse manages ~3)", moved));
+            if (moved < 8) problem(String.format(Locale.ROOT, "the mount only crossed %.1f blocks of water in 2.5 seconds", moved));
+            if (!(mc.player.getVehicle() instanceof com.dominiontrademarketing.kingdomcore.mount.MountEntity)) problem("thrown off the mount while crossing water");
+        });
+        shot(s, "mount-on-water");
+        run(s, () -> Minecraft.getInstance().options.keyShift.setDown(true));
+        waitTicks(s, 6);
+        run(s, () -> Minecraft.getInstance().options.keyShift.setDown(false));
+        waitFor(s, "off the mount, in the water", () -> !Minecraft.getInstance().player.isPassenger(), 40);
+        waitTicks(s, 10);
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+            double swim = mc.player.getAttributeValue(net.neoforged.neoforge.common.NeoForgeMod.SWIM_SPEED);
+            note(String.format(Locale.ROOT, "swim speed on the client: x%.2f", swim));
+            if (swim < 1.5) problem("no strong-swimmer bonus on the client (swim speed x" + swim + ")");
+        });
+        cmd(s, "execute at @s run fill ~-12 244 ~-44 ~12 254 ~44 air replace water");
+        cmd(s, "execute at @s run fill ~-12 244 ~-44 ~12 254 ~44 air replace glass");
+        run(s, () -> Minecraft.getInstance().player.connection.sendCommand(
+                String.format(Locale.ROOT, "tp @s %.2f %.2f %.2f", waterHome[0], waterHome[1], waterHome[2])));
+        waitTicks(s, 20);
     }
 
     private static void section(List<Step> s, String name) {
