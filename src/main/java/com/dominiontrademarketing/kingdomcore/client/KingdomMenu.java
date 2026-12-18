@@ -43,6 +43,7 @@ public final class KingdomMenu {
         QUESTS("Quests", "minecraft:writable_book", "key.kingdom_core.quests"),
         SKILLS("Skills", "minecraft:iron_sword", "key.kingdom_core.skills"),
         LEVEL("Level", "minecraft:experience_bottle", ""),
+        STRONGER("Stronger", "minecraft:anvil", ""),
         POUCH("Pouch", "minecraft:bundle", "key.kingdom_core.pouch"),
         BESTIARY("Bestiary", "minecraft:zombie_head", "key.kingdom_core.open_bestiary"),
         TOWN("Town", "minecraft:filled_map", "key.kingdom_core.town_map"),
@@ -119,6 +120,7 @@ public final class KingdomMenu {
             return switch (d.menuTab()) {
                 case "party" -> Tab.PARTY;
                 case "level" -> Tab.LEVEL;
+                case "stronger" -> Tab.STRONGER;
                 case "mounts" -> Tab.MOUNTS;
                 case "guide" -> Tab.GUIDE;
                 case "kingdom" -> Tab.KINGDOM;
@@ -155,6 +157,7 @@ public final class KingdomMenu {
             case SKILLS -> mc.setScreen(new SkillScreen(false));
             case POUCH -> mc.player.connection.sendCommand("kingdom pouch");
             case LEVEL -> mc.player.connection.sendCommand("kingdom level");
+            case STRONGER -> mc.player.connection.sendCommand("kingdom stronger");
             case TOWN -> TownMapScreen.open();
             case WORLD -> {
                 KeyMapping k = xaeroMapKey();

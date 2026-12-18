@@ -69,6 +69,7 @@ public final class Skills {
         COOLDOWNS.remove(player.getUUID());
         Passives.refresh(player);
         player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.8f, 1.2f);
+        player.sendSystemMessage(com.dominiontrademarketing.kingdomcore.npc.GetStronger.classTip(player, def));
         return Component.literal("You are now " + (def.name().matches("(?i)^[aeiou].*") ? "an " : "a ") + def.name() + "." + (cost > 0 ? " (-" + cost + " coins)" : "")
                 + (kit ? " Your starter weapon is in your bag." : "")).withStyle(ChatFormatting.GOLD);
     }
