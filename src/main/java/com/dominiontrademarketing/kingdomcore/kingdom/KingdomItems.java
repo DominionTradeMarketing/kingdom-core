@@ -87,6 +87,9 @@ public final class KingdomItems {
     /** The Kingdom Heart's crystal: floats over the Heart block, in the Keep's theme (art kingdoms/concept/42). */
     public static final DeferredItem<Item> KINGDOM_HEART = ITEMS.register("kingdom_heart", () -> new Item(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
 
+    /** A clan's crest as a banner on its gates and Keep (shown by an item display; nobody holds one). Model number = the crest's place in Kingdoms.CRESTS + 1. */
+    public static final DeferredItem<Item> CREST = ITEMS.register("crest", () -> new Item(new Item.Properties().stacksTo(1)));
+
     /** Model number for a theme's look (1-5; 1 for an unknown theme). */
     public static int look(String theme) {
         return Math.max(0, THEME_LOOKS.indexOf(theme)) + 1;

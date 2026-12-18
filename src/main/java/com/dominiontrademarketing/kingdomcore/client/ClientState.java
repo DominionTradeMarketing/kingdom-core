@@ -229,6 +229,12 @@ public final class ClientState {
         return state.has("goal") ? state.getAsJsonObject("goal") : null;
     }
 
+    /** The HUD's "Explore" pointer: the nearest tower to survey or marked site to visit, {text, x, y, z}, or null. */
+    @Nullable
+    public static JsonObject explore() {
+        return state.has("explore") && state.get("explore").isJsonObject() ? state.getAsJsonObject("explore") : null;
+    }
+
     public static String str(JsonObject o, String key) {
         return o.has(key) && !o.get(key).isJsonNull() ? o.get(key).getAsString() : "";
     }

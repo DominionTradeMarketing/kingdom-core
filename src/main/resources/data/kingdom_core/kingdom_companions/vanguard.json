@@ -1,11 +1,11 @@
 {
-  "_comment": "Tank. Resistance (amount = level) on everyone near every interval, and pulls monsters near off you onto itself (taunt). Sword and shield. Draft numbers.",
+  "_comment": "Tank. Every interval pulls monsters near off you onto itself (taunt); only when it pulls some, everyone near gets Resistance (amount = level) for buff_seconds. Rebalanced 2026-12-18: Resistance was on all the time. Draft numbers.",
   "name": "Vanguard",
   "role": "Tank",
-  "summary": "Pulls monsters off you and your party onto itself, and gives everyone near Resistance. Hits with sword and shield and takes the beating so you don't.",
+  "summary": "Pulls monsters off you and your party onto itself, and raises a shield wall when it does (a few seconds of Resistance for everyone near). Takes the beating so you don't.",
   "ability": "taunt",
   "amount": 1,
-  "interval_seconds": 6,
+  "interval_seconds": 8,
   "radius": 10,
   "recall_seconds": 60,
   "max_health": 60,
@@ -16,9 +16,24 @@
   "offhand": "minecraft:shield",
   "skin": "minecraft:textures/entity/player/wide/kai.png",
   "barks": {
-    "call": ["Shield up. Point me at them.", "I'll hold the line."],
-    "fight": ["Behind me!", "Over here, you brutes!"],
-    "taunt": ["Face ME!", "Your fight is with me!", "Come on then!"],
-    "down": ["Line... broken. I'll be back."]
+    "call": [
+      "Shield up. Point me at them.",
+      "I'll hold the line."
+    ],
+    "fight": [
+      "Behind me!",
+      "Over here, you brutes!"
+    ],
+    "taunt": [
+      "Face ME!",
+      "Your fight is with me!",
+      "Come on then!"
+    ],
+    "down": [
+      "Line... broken. I'll be back."
+    ]
+  },
+  "tuning": {
+    "buff_seconds": 4
   }
 }

@@ -54,6 +54,16 @@
       "path": "mods"
     },
     {
+      "slug": "ambientsounds",
+      "file": "AmbientSounds_NEOFORGE_v6.4.0_mc1.21.1.jar",
+      "path": "mods"
+    },
+    {
+      "slug": "creativecore",
+      "file": "CreativeCore_NEOFORGE_v2.13.59_mc1.21.1.jar",
+      "path": "mods"
+    },
+    {
       "slug": "complementary-reimagined",
       "file": "ComplementaryReimagined_r5.10.1.zip",
       "path": "shaderpacks",

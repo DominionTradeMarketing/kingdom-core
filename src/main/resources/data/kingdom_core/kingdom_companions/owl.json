@@ -1,0 +1,38 @@
+{
+  "_comment": "Animal (bird), flies at your shoulder. Diving pecks; every interval marks every monster in the fight near it for mark_seconds: they glow (even through walls) and take 20% more damage from players and companions. Draft numbers.",
+  "name": "Moss Owl",
+  "role": "Scout",
+  "kind": "animal",
+  "model": "companion_owl",
+  "scale": 0.45,
+  "flies": true,
+  "icon": "minecraft:feather",
+  "summary": "A sharp-eyed owl that watches from your shoulder. Marks every monster in a fight so they glow through walls and take more damage from you and your party.",
+  "ability": "mark",
+  "amount": 0,
+  "interval_seconds": 10,
+  "radius": 14,
+  "recall_seconds": 45,
+  "max_health": 20,
+  "attack": "ranged",
+  "attack_damage": 2,
+  "attack_seconds": 1.2,
+  "tuning": {
+    "mark_seconds": 6
+  },
+  "barks": {
+    "call": [
+      "*hoo-hoo*"
+    ],
+    "fight": [
+      "*ruffles, eyes wide*"
+    ],
+    "mark": [
+      "*HOO!* (monsters marked)",
+      "*screeches and points them out*"
+    ],
+    "down": [
+      "*flutters off, ruffled*"
+    ]
+  }
+}

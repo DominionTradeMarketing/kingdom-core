@@ -523,6 +523,10 @@ public final class ClientSync {
             o.add("questNext", n);
         }
         o.add("goal", goal(player, r, data));
+        // a second, quieter pointer into the wild: the nearest tower to survey or marked site to visit (wild/Watchtowers)
+        JsonObject explore = DungeonManager.isInRun(player.getUUID()) ? null
+                : com.dominiontrademarketing.kingdomcore.wild.Watchtowers.explorePointer(player, r);
+        if (explore != null) o.add("explore", explore);
         JsonArray prey = new JsonArray();
         for (int id : com.dominiontrademarketing.kingdomcore.quest.QuestHunt.marked(player)) prey.add(id);
         o.add("prey", prey);

@@ -26,6 +26,7 @@ import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
@@ -48,7 +49,8 @@ public class HumanoidDecor<T extends Mob, M extends HumanoidModel<T>> extends Re
     private static final Map<String, Optional<Decor>> CACHE = new HashMap<>();
     private static final java.util.Set<String> BONES = java.util.Set.of("head", "body", "right_arm", "left_arm", "right_leg", "left_leg");
 
-    record Decor(ResourceLocation texture, List<Map.Entry<String, ModelPart>> parts) {}
+    /** glow: optional full-bright texture (decor/&lt;id&gt;_glow.png) drawn over the same parts, or null. */
+    record Decor(ResourceLocation texture, ResourceLocation glow, List<Map.Entry<String, ModelPart>> parts) {}
 
     public HumanoidDecor(RenderLayerParent<T, M> parent) {
         super(parent);
@@ -63,8 +65,13 @@ public class HumanoidDecor<T extends Mob, M extends HumanoidModel<T>> extends Re
         Decor decor = CACHE.computeIfAbsent(type.getPath(), HumanoidDecor::load).orElse(null);
         if (decor == null) return;
         M model = getParentModel();
-        VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(decor.texture()));
         int overlay = LivingEntityRenderer.getOverlayCoords(entity, 0.0f);
+        draw(pose, model, decor, buffers.getBuffer(RenderType.entityCutoutNoCull(decor.texture())), light, overlay);
+        // full-bright pass after the cutout one (asking for another buffer ends the first one's batch)
+        if (decor.glow() != null) draw(pose, model, decor, buffers.getBuffer(RenderType.eyes(decor.glow())), 0xF000F0, OverlayTexture.NO_OVERLAY);
+    }
+
+    private void draw(PoseStack pose, M model, Decor decor, VertexConsumer vc, int light, int overlay) {
         for (Map.Entry<String, ModelPart> e : decor.parts()) {
             ModelPart anchor = anchor(model, e.getKey());
             if (anchor == null || !anchor.visible) continue;
@@ -125,7 +132,9 @@ public class HumanoidDecor<T extends Mob, M extends HumanoidModel<T>> extends Re
                 addBone(mesh.getRoot(), "b", bones.get(top), bones, children, pivot(bones.get(top)), true);
                 parts.add(Map.entry(top, LayerDefinition.create(mesh, tw, th).bakeRoot()));
             }
-            return Optional.of(new Decor(ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "textures/entity/decor/" + id + ".png"), parts));
+            ResourceLocation glow = ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "textures/entity/decor/" + id + "_glow.png");
+            if (Minecraft.getInstance().getResourceManager().getResource(glow).isEmpty()) glow = null;
+            return Optional.of(new Decor(ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "textures/entity/decor/" + id + ".png"), glow, parts));
         } catch (Exception ex) {
             KingdomCore.LOGGER.warn("decor {} failed to load: {}", id, ex.toString());
             return Optional.empty();

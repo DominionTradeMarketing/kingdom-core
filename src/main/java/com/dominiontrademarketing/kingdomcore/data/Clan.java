@@ -47,6 +47,16 @@ public final class Clan {
     public final Map<String, Integer> stock = new LinkedHashMap<>();
     /** Every module placed in the kingdom. */
     public final List<PlacedModule> modules = new ArrayList<>();
+    /**
+     * The kingdom's own wall ring (walls, a gatehouse on each side, corner towers), built for free just outside the
+     * land and grown with the tier (kingdom/KingdomWalls). Kept apart from {@link #modules}: not the players' buildings.
+     */
+    public final List<PlacedModule> walls = new ArrayList<>();
+    /** The tier and theme the wall ring was last built for (-1 / "" = none yet). */
+    public int wallTier = -1;
+    public String wallTheme = "";
+    /** Road and lamp blocks the builders laid (kingdom/KingdomRoads): packed position to what was laid there. */
+    public final Map<Long, Byte> roads = new LinkedHashMap<>();
     public int nextModuleId = 1;
     /** Hired clan NPCs (the Steward is free and not listed). */
     public final List<Hire> hires = new ArrayList<>();
@@ -124,6 +134,8 @@ public final class Clan {
         public final Map<String, Double> carry = new LinkedHashMap<>();
         /** Stamp of the blueprint its blocks were last brought up to (0 = before stamps); see Kingdoms.refreshOutdated. */
         public int blueprint;
+        /** True once the ground round its plot was sloped to meet it (kingdom/KingdomRoads, once per building). */
+        public boolean blended;
 
         public PlacedModule(int uid, String module, String theme, int level, BlockPos origin, int rot, long placedAt) {
             this.uid = uid;
@@ -151,6 +163,7 @@ public final class Clan {
             carry.forEach(c::putDouble);
             t.put("carry", c);
             t.putInt("blueprint", blueprint);
+            t.putBoolean("blended", blended);
             return t;
         }
 
@@ -163,6 +176,7 @@ public final class Clan {
             CompoundTag c = t.getCompound("carry");
             for (String k : c.getAllKeys()) m.carry.put(k, c.getDouble(k));
             m.blueprint = t.getInt("blueprint");
+            m.blended = t.getBoolean("blended");
             return m;
         }
     }
@@ -220,6 +234,13 @@ public final class Clan {
         return heart == null ? null : KingdomTiers.territory(heartDim, heart.getX(), heart.getZ(), tier);
     }
 
+    /** The land plus the wall band around it: what the clan owns and protects (the walls stand in the band). */
+    @Nullable
+    public Area walledLand() {
+        Area t = territory();
+        return t == null ? null : t.grow(KingdomTiers.WALL_BAND);
+    }
+
     /** The land the clan will own at Crown. Used to keep kingdoms apart. */
     @Nullable
     public Area fullTerritory() {
@@ -243,6 +264,20 @@ public final class Clan {
         for (PlacedModule m : modules) mods.add(m.save());
         t.put("modules", mods);
         t.putInt("nextModuleId", nextModuleId);
+        ListTag ws = new ListTag();
+        for (PlacedModule m : walls) ws.add(m.save());
+        t.put("walls", ws);
+        t.putInt("wallTier", wallTier);
+        t.putString("wallTheme", wallTheme);
+        long[] rp = new long[roads.size()];
+        byte[] rk = new byte[roads.size()];
+        int ri = 0;
+        for (Map.Entry<Long, Byte> e : roads.entrySet()) {
+            rp[ri] = e.getKey();
+            rk[ri++] = e.getValue();
+        }
+        t.putLongArray("roadPos", rp);
+        t.putByteArray("roadKind", rk);
         ListTag hs = new ListTag();
         for (Hire h : hires) hs.add(h.save());
         t.put("hires", hs);
@@ -277,7 +312,14 @@ public final class Clan {
         readCounts(t.getCompound("stock"), c.stock);
         for (Tag x : t.getList("modules", Tag.TAG_COMPOUND)) c.modules.add(PlacedModule.load((CompoundTag) x));
         c.nextModuleId = Math.max(1, t.getInt("nextModuleId"));
+        for (Tag x : t.getList("walls", Tag.TAG_COMPOUND)) c.walls.add(PlacedModule.load((CompoundTag) x));
+        c.wallTier = t.contains("wallTier") ? t.getInt("wallTier") : -1;
+        c.wallTheme = t.getString("wallTheme");
+        long[] rp = t.getLongArray("roadPos");
+        byte[] rk = t.getByteArray("roadKind");
+        for (int i = 0; i < rp.length && i < rk.length; i++) c.roads.put(rp[i], rk[i]);
         for (PlacedModule m : c.modules) c.nextModuleId = Math.max(c.nextModuleId, m.uid + 1);
+        for (PlacedModule m : c.walls) c.nextModuleId = Math.max(c.nextModuleId, m.uid + 1);
         for (Tag x : t.getList("hires", Tag.TAG_COMPOUND)) c.hires.add(Hire.load((CompoundTag) x));
         c.lastWageWeek = t.getLong("lastWageWeek");
         c.activeWeek = t.getBoolean("activeWeek");

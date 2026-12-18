@@ -22,6 +22,7 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayer;
 
 /** Boot-check tests for combat: Better Combat data for our weapons, and dodge, stagger, heavy attacks and combos. */
@@ -68,6 +69,7 @@ public final class CombatSelfTest {
             heavy(bad, level, hero, center, mobs);
             combos(bad, level, hero, center, mobs);
             ricochet(bad, level, hero, center, mobs);
+            rangedFeel(bad, level, hero, center, mobs);
             if (!CombatFx.numbersOn(hero)) bad.add("numbers start off");
             CombatFx.setNumbers(hero, false);
             if (CombatFx.numbersOn(hero)) bad.add("numbers didn't turn off");
@@ -78,7 +80,7 @@ public final class CombatSelfTest {
             hero.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
             Combat.reset();
         }
-        return bad.isEmpty() ? "OK dodge, counter, stagger, heavy lunge/slam, shatter, combust, ricochet, numbers toggle" : "FAIL " + String.join("; ", bad);
+        return bad.isEmpty() ? "OK dodge, counter, stagger, heavy lunge/slam, shatter, combust, ricochet, ranged feel, numbers toggle" : "FAIL " + String.join("; ", bad);
     }
 
     private static void kinds(List<String> bad) {
@@ -235,6 +237,78 @@ public final class CombatSelfTest {
             if (before == null) r.skills.remove("archer");
             else r.skills.put("archer", before);
         }
+    }
+
+    /** Archer/Mage feel (RangedFeel): skill hits all land, faster draw, aim help, headshots, point blank, arcane burst. */
+    private static void rangedFeel(List<String> bad, ServerLevel level, FakePlayer hero, BlockPos center, List<Monster> mobs) {
+        // Two skill hits in the same tick both land (Minecraft used to swallow the second).
+        Monster dummy = spawn(level, center.offset(-3, 0, 0), mobs);
+        dummy.invulnerableTime = 0;
+        float h0 = dummy.getHealth();
+        Abilities.asSkill("triple_shot", () -> Abilities.hit(hero, dummy, 2f));
+        float h1 = dummy.getHealth();
+        Abilities.asSkill("triple_shot", () -> Abilities.hit(hero, dummy, 2f));
+        if (h1 >= h0) bad.add("first skill hit did nothing");
+        if (dummy.getHealth() >= h1) bad.add("second skill hit in the same tick was swallowed");
+        dummy.setHealth(dummy.getMaxHealth());
+        var skillArrow = new net.minecraft.world.entity.projectile.Arrow(level, hero, new ItemStack(Items.ARROW), null);
+        skillArrow.addTag(Abilities.SKILL_PROJECTILE);
+        dummy.hurt(hero.damageSources().arrow(skillArrow, hero), 2f);
+        float a1 = dummy.getHealth();
+        dummy.hurt(hero.damageSources().arrow(skillArrow, hero), 2f);
+        if (dummy.getHealth() >= a1) bad.add("second skill arrow in the same tick was swallowed");
+        skillArrow.discard();
+
+        // Faster draw: 15 ticks is a full-power shot for an Archer.
+        if (net.minecraft.world.item.BowItem.getPowerForTime(RangedFeel.drawCharge(15)) < 1f) bad.add("15-tick draw isn't full power");
+
+        // Aim help: an arrow shot just past an enemy curves onto it; one shot far off doesn't.
+        Monster mark = spawn(level, center.offset(10, 0, 0), mobs);
+        Vec3 c = mark.getBoundingBox().getCenter();
+        var shot = new net.minecraft.world.entity.projectile.Arrow(level, hero, new ItemStack(Items.ARROW), null);
+        shot.setPos(c.x - 10, c.y, c.z - 0.6);
+        shot.setDeltaMovement(3, 0, 0);
+        shot.setBaseDamage(2.0);
+        RangedFeel.aim(hero, shot);
+        if (Math.abs(shot.getDeltaMovement().length() - 3 * RangedFeel.ARROW_SPEED) > 0.01) bad.add("archer arrow not faster");
+        if (Math.abs(shot.getBaseDamage() * RangedFeel.ARROW_SPEED - 2.0) > 0.01) bad.add("faster arrow changed its damage");
+        for (int i = 0; i < 3; i++) RangedFeel.steer(shot);
+        if (shot.getDeltaMovement().z <= 0.01) bad.add("aimed arrow didn't curve toward the enemy (" + shot.getDeltaMovement() + ")");
+        if (shot.getDeltaMovement().normalize().dot(c.subtract(shot.position()).normalize()) < Math.cos(Math.toRadians(1))) {
+            bad.add("aimed arrow 3.4 degrees off isn't on target after its nudges (" + shot.getDeltaMovement() + ")");
+        }
+        var wide = new net.minecraft.world.entity.projectile.Arrow(level, hero, new ItemStack(Items.ARROW), null);
+        wide.setPos(c.x - 10, c.y, c.z - 6);
+        wide.setDeltaMovement(3, 0, 0);
+        RangedFeel.aim(hero, wide);
+        for (int i = 0; i < 3; i++) RangedFeel.steer(wide);
+        if (Math.abs(wide.getDeltaMovement().z) > 1.0E-6) bad.add("arrow 30 degrees off still homed");
+
+        // Headshots: an arrow at head height counts, one at the legs or a skill arrow doesn't.
+        var head = new net.minecraft.world.entity.projectile.Arrow(level, hero, new ItemStack(Items.ARROW), null);
+        head.setPos(mark.getX() - 2, mark.getY() + mark.getBbHeight() * 0.9, mark.getZ());
+        head.setDeltaMovement(3, 0, 0);
+        if (!RangedFeel.headshot(head, mark)) bad.add("head-high arrow wasn't a headshot");
+        head.setPos(mark.getX() - 2, mark.getY() + 0.5, mark.getZ());
+        if (RangedFeel.headshot(head, mark)) bad.add("leg-high arrow was a headshot");
+        head.setPos(mark.getX() - 2, mark.getY() + mark.getBbHeight() * 0.9, mark.getZ());
+        head.addTag(Abilities.SKILL_PROJECTILE);
+        if (RangedFeel.headshot(head, mark)) bad.add("skill arrow counted as a headshot");
+        shot.discard();
+        wide.discard();
+        head.discard();
+
+        // Point blank: close enemies are shoved away, far ones aren't.
+        dummy.setDeltaMovement(Vec3.ZERO);
+        if (!RangedFeel.pointBlank(hero, dummy)) bad.add("no point-blank shove at 3 blocks");
+        else if (dummy.getDeltaMovement().x > -0.3) bad.add("point-blank shove too weak or wrong way (" + dummy.getDeltaMovement() + ")");
+        if (RangedFeel.pointBlank(hero, mark)) bad.add("point-blank shove at 10 blocks");
+
+        // Arcane Burst: every 4th bolt hit.
+        RangedFeel.reset();
+        for (int i = 1; i <= 3; i++) if (RangedFeel.arcaneCharge(hero)) bad.add("bolt " + i + " burst early");
+        if (!RangedFeel.arcaneCharge(hero)) bad.add("4th bolt didn't burst");
+        if (RangedFeel.charge(hero) != 0) bad.add("charge didn't restart after a burst");
     }
 
     private static Monster spawn(ServerLevel level, BlockPos pos, List<Monster> mobs) {

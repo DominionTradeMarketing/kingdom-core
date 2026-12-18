@@ -1,0 +1,223 @@
+package com.dominiontrademarketing.kingdomcore.kingdom;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import javax.annotation.Nullable;
+
+import com.dominiontrademarketing.kingdomcore.KingdomCore;
+import com.dominiontrademarketing.kingdomcore.data.Clan;
+import com.dominiontrademarketing.kingdomcore.data.Definitions;
+import com.dominiontrademarketing.kingdomcore.data.KingdomData;
+import com.dominiontrademarketing.kingdomcore.rules.Area;
+import com.dominiontrademarketing.kingdomcore.rules.KingdomTiers;
+import com.dominiontrademarketing.kingdomcore.rules.ModuleDefinition;
+import com.dominiontrademarketing.kingdomcore.rules.ThemeDefinition;
+import com.dominiontrademarketing.kingdomcore.rules.WallLayout;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.state.BlockState;
+
+/**
+ * Every kingdom gets its own wall ring for free (play test 2026-12-18: "Kingdoms need walls definitely by default"):
+ * walls round the land, a gatehouse in the middle of each side and a tower on each corner, in the Keep's theme. It is
+ * built once the Keep stands and rebuilt further out, one level stronger every second tier, when the kingdom grows.
+ * Like Stronghold or Clash of Clans, the walls come with the castle; raiders march in through the gates.
+ *
+ * <p>The ring stands in the band just outside the land ({@link KingdomTiers#WALL_BAND}), which the clan owns too, so
+ * it never takes a plot. A piece is skipped where a player's own blocks are in the way or another kingdom's band is.
+ */
+public final class KingdomWalls {
+    private KingdomWalls() {}
+
+    /** The theme the walls take: the Keep's. */
+    @Nullable
+    static String theme(Clan clan) {
+        Clan.PlacedModule keep = clan.firstOf("keep");
+        if (keep != null) return keep.theme;
+        return clan.themes.isEmpty() ? null : clan.themes.iterator().next();
+    }
+
+    /**
+     * Every few seconds: builds or moves the ring of one clan whose ring is missing, out of date (tier or theme changed)
+     * or was never built, once the builders are free and the ground there is loaded. Returns true if it queued work.
+     */
+    public static boolean tick(MinecraftServer server) {
+        if (ModuleBuilder.busy()) return false;
+        ServerLevel level = server.overworld();
+        for (Clan clan : KingdomData.get(server).clans().values()) {
+            if (!wanted(clan)) continue;
+            if (build(level, clan)) return true;
+        }
+        return false;
+    }
+
+    /** True when the clan's ring should be (re)built now. */
+    static boolean wanted(Clan clan) {
+        if (clan.heart == null || !Area.OVERWORLD.equals(clan.heartDim)) return false;
+        Clan.PlacedModule keep = clan.firstOf("keep");
+        if (keep == null || keep.blueprint == 0) return false; // wait until the Keep is finished
+        String theme = theme(clan);
+        return theme != null && (clan.wallTier != clan.tier || !theme.equals(clan.wallTheme));
+    }
+
+    /**
+     * Queues the old ring's removal and the new ring's build. Returns false (and changes nothing) when part of the ring
+     * isn't loaded yet.
+     */
+    static boolean build(ServerLevel level, Clan clan) {
+        String themeId = theme(clan);
+        ThemeDefinition theme = themeId == null ? null : Definitions.themes().get(themeId);
+        Area land = clan.territory();
+        if (theme == null || land == null) return false;
+        Area band = land.grow(KingdomTiers.WALL_BAND);
+        if (!level.hasChunksAt(band.minX(), band.minZ(), band.maxX(), band.maxZ())) return false;
+        for (Clan.PlacedModule old : clan.walls) {
+            Area f = footprint(old);
+            if (f != null && !level.hasChunksAt(f.minX(), f.minZ(), f.maxX(), f.maxZ())) return false;
+        }
+        int level0 = WallLayout.level(clan.tier);
+        List<ModuleBuilder.Op> ops = new ArrayList<>();
+        boolean sameSpot = clan.wallTier == clan.tier && !clan.walls.isEmpty();
+        if (sameSpot) {
+            // only the theme changed: swap each piece's blocks in place, player-changed blocks stay
+            for (Clan.PlacedModule m : clan.walls) {
+                Map<BlockPos, BlockState> before = ModuleBlocks.blocks(m);
+                m.theme = themeId;
+                ops.addAll(ModuleBuilder.changeOps(level, before, ModuleBlocks.blocks(m), new int[1]));
+            }
+        } else {
+            for (Clan.PlacedModule old : clan.walls) ops.addAll(ModuleBuilder.removeOps(level, ModuleBlocks.blocks(old), old.origin.getY()));
+            clan.walls.clear();
+            int skipped = 0;
+            for (WallLayout.Piece p : WallLayout.layout(land)) {
+                ModuleDefinition def = Definitions.modules().get(p.module());
+                if (def == null) continue;
+                int lv = Math.min(def.maxLevel(), level0);
+                Area f = WallLayout.footprint(clan.heartDim, p, def.sizeX(), def.sizeZ());
+                if (otherKingdom(level, clan, f)) {
+                    skipped++;
+                    continue;
+                }
+                int y = groundY(level, f);
+                int height = Planner.height(def, lv);
+                if (blocked(level, clan, f, y, height)) {
+                    skipped++;
+                    continue;
+                }
+                Clan.PlacedModule m = new Clan.PlacedModule(clan.nextModuleId++, p.module(), themeId, lv, new BlockPos(p.x(), y, p.z()), p.rot(),
+                        level.getGameTime());
+                clan.walls.add(m);
+                ModuleBuilder.evacuate(level, f.minX(), f.minZ(), f.maxX(), f.maxZ(), y - 2, y + height + 6, inside(level, clan, f));
+                ops.addAll(ModuleBuilder.placeOps(level, ModuleBlocks.blocks(m), m.origin, f.maxX() - f.minX() + 1, f.maxZ() - f.minZ() + 1,
+                        height, true, ModuleBlocks.state(theme, "FOUNDATION", 0), Definitions.kingdom().maxFoundation()));
+            }
+            if (skipped > 0) KingdomCore.LOGGER.info("Clan {}: {} wall pieces skipped (player blocks or a neighbour in the way)", clan.name, skipped);
+        }
+        boolean first = clan.wallTier < 0;
+        clan.wallTier = clan.tier;
+        clan.wallTheme = themeId;
+        KingdomData.get(level.getServer()).setDirty();
+        MinecraftServer server = level.getServer();
+        KingdomCore.LOGGER.info("Clan {}: building the wall ring ({} pieces, level {}, {} blocks)", clan.name, clan.walls.size(), level0, ops.size());
+        ModuleBuilder.queue(level, ops, () -> {
+            for (Clan.PlacedModule m : clan.walls) m.blueprint = Kingdoms.stampOf(m);
+            KingdomRoads.markDirty(clan);
+            KingdomData.get(server).setDirty();
+            Kingdoms.tell(server, clan, Component.literal(first ? "Builders raised your kingdom's walls, with a gate on every side."
+                    : "Builders finished your kingdom's walls.").withStyle(ChatFormatting.GREEN));
+        });
+        return true;
+    }
+
+    @Nullable
+    static Area footprint(Clan.PlacedModule m) {
+        ModuleDefinition def = Definitions.modules().get(m.module);
+        return def == null ? null : Planner.footprint(m, def, Area.OVERWORLD);
+    }
+
+    /** The middle ground height under a footprint (corners and centre, like the Planner). */
+    static int groundY(ServerLevel level, Area f) {
+        int[] ys = {
+                ModuleBuilder.groundY(level, f.minX(), f.minZ()), ModuleBuilder.groundY(level, f.maxX(), f.minZ()),
+                ModuleBuilder.groundY(level, f.minX(), f.maxZ()), ModuleBuilder.groundY(level, f.maxX(), f.maxZ()),
+                ModuleBuilder.groundY(level, (f.minX() + f.maxX()) / 2, (f.minZ() + f.maxZ()) / 2)};
+        java.util.Arrays.sort(ys);
+        return ys[2];
+    }
+
+    /** True if a player's own (not natural, not kingdom-laid) blocks stand where the piece would go. */
+    static boolean blocked(ServerLevel level, Clan clan, Area f, int y, int height) {
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (int x = f.minX(); x <= f.maxX(); x++) {
+            for (int z = f.minZ(); z <= f.maxZ(); z++) {
+                for (int yy = y; yy <= y + height; yy++) {
+                    p.set(x, yy, z);
+                    BlockState s = level.getBlockState(p);
+                    if (ModuleBuilder.natural(s) || clan.roads.containsKey(p.asLong())) continue;
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    static boolean otherKingdom(ServerLevel level, Clan clan, Area f) {
+        for (Clan c : KingdomData.get(level.getServer()).clans().values()) {
+            if (c == clan) continue;
+            Area w = c.walledLand();
+            if (w != null && w.intersects(f)) return true;
+        }
+        return false;
+    }
+
+    /** A spot on the inner side of a piece, where anyone standing in its way is sent. */
+    static BlockPos inside(ServerLevel level, Clan clan, Area f) {
+        int cx = (f.minX() + f.maxX()) / 2;
+        int cz = (f.minZ() + f.maxZ()) / 2;
+        int hx = clan.heart.getX() - cx;
+        int hz = clan.heart.getZ() - cz;
+        double len = Math.max(1, Math.sqrt(hx * hx + hz * hz));
+        int x = cx + (int) Math.round(hx / len * 9);
+        int z = cz + (int) Math.round(hz / len * 9);
+        return new BlockPos(x, ModuleBuilder.groundY(level, x, z) + 1, z);
+    }
+
+    /** The clan's gates as {x, z, outX, outZ} (see {@link WallLayout#gates}); empty when the ring isn't up. */
+    public static List<int[]> gates(Clan clan) {
+        Area land = clan.territory();
+        if (land == null || clan.walls.isEmpty() || clan.wallTier != clan.tier) return List.of();
+        List<int[]> out = new ArrayList<>();
+        List<int[]> all = WallLayout.gates(land);
+        // only gates whose gatehouse was actually built
+        for (int[] g : all) {
+            for (Clan.PlacedModule m : clan.walls) {
+                if (!m.module.equals("gatehouse")) continue;
+                Area f = footprint(m);
+                if (f != null && f.contains(clan.heartDim, g[0], g[1])) {
+                    out.add(g);
+                    break;
+                }
+            }
+        }
+        return out;
+    }
+
+    /** The block changes that put the ring back to its blueprint (the Keep's Repair button fixes the walls too). */
+    static List<ModuleBuilder.Op> repairOps(ServerLevel level, Clan clan) {
+        List<ModuleBuilder.Op> ops = new ArrayList<>();
+        for (Clan.PlacedModule m : clan.walls) {
+            ModuleDefinition def = Definitions.modules().get(m.module);
+            ThemeDefinition theme = Definitions.themes().get(m.theme);
+            Area f = footprint(m);
+            if (def == null || theme == null || f == null || !level.hasChunksAt(f.minX(), f.minZ(), f.maxX(), f.maxZ())) continue;
+            ops.addAll(Kingdoms.repairOps(level, m, def, theme, Kingdoms.Fix.CHANGE));
+        }
+        return ops;
+    }
+}

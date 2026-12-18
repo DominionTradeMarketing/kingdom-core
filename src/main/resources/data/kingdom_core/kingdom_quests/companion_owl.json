@@ -1,0 +1,19 @@
+{
+  "name": "Eyes in the Canopy",
+  "giver": "tavern",
+  "requires_boss": "hydra",
+  "description": "An old moss owl lost its nest to the cliff harpies. Clear them from its hunting grounds and it'll scout for you instead.",
+  "objectives": [
+    {
+      "type": "kill",
+      "target": "kingdom_core:cliff_harpy",
+      "count": 5,
+      "text": "Cliff harpies cleared",
+      "hint": "Day or night, 600+ blocks from town. Follow the arrow."
+    }
+  ],
+  "rewards": {
+    "companion": "owl",
+    "coins": 70
+  }
+}

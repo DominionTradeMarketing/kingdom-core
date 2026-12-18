@@ -21,7 +21,9 @@ const srv = http.createServer((q, r) => {
     const ap = path.join(A, 'animations/entity', j.name + '.animation.json');
     const anims = fs.existsSync(ap) ? JSON.parse(fs.readFileSync(ap)) : null;
     const tex = 'data:image/png;base64,' + fs.readFileSync(path.join(A, 'textures/entity', (j.texture || j.name) + '.png')).toString('base64');
-    const url = await pg.evaluate(o => window.renderModel(o), {geo, tex, anims, anim: j.anim, time: j.time || 0, yaw: j.yaw ?? 30, pitch: j.pitch ?? 12, w: j.w || 700, h: j.h || 700, bg: j.bg, ground: j.ground, glow: j.glow});
+    const mp = path.join(A, 'textures/entity', (j.texture || j.name) + '_glowmask.png');
+    const mask = fs.existsSync(mp) ? 'data:image/png;base64,' + fs.readFileSync(mp).toString('base64') : null;
+    const url = await pg.evaluate(o => window.renderModel(o), {geo, tex, anims, anim: j.anim, time: j.time || 0, yaw: j.yaw ?? 30, pitch: j.pitch ?? 12, w: j.w || 700, h: j.h || 700, bg: j.bg, ground: j.ground, glow: j.glow, mask, night: j.night});
     fs.writeFileSync(j.out, Buffer.from(url.split(',')[1], 'base64'));
   }
   await b.close(); srv.close();
