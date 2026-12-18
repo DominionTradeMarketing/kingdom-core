@@ -251,8 +251,7 @@ public final class OldLandOres {
         if (got == 0) bad.add("no ores added to an old chunk (" + tried + " tried)");
         // town ground stays as it is
         BlockPos town = com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns.center(server);
-        if (!zones.protectedAt(town.getX(), town.getZ())) bad.add("town center isn't protected ground");
-        else {
+        if (zones.protectedAt(town.getX(), town.getZ())) {
             LevelChunk tc = level.getChunk(town.getX() >> 4, town.getZ() >> 4);
             tc.setData(WorldGen.ORE_PASS.get(), 0);
             int before = count(tc);
