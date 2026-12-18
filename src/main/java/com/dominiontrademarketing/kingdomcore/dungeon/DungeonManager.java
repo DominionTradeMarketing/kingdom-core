@@ -1139,8 +1139,15 @@ public final class DungeonManager {
         // Yeti provoked by arrows).
         String solo = com.dominiontrademarketing.kingdomcore.boss.BossSoloSelfTest.run(level, bosses, center);
         if (!solo.startsWith("ok")) blocked.add("class damage " + solo);
+        // The Ur-Ghast's own fight: ghastling kills charge a trap, the lever grounds it, grounded hits land harder.
+        String fight = "";
+        if (bosses.get(0) instanceof net.minecraft.world.entity.Mob mob && com.dominiontrademarketing.kingdomcore.boss.UrGhastFight.isUrGhast(mob)) {
+            fight = com.dominiontrademarketing.kingdomcore.boss.UrGhastFight.selfTest(level, mob);
+            if (!fight.startsWith("ok")) blocked.add("ur-ghast fight " + fight);
+            fight = " fight=" + fight;
+        }
         String result = "boss=" + EntityType.getKey(bosses.get(0).getType()) + " x" + bosses.size() + " homePos=" + allHome + " scaled=" + scaled
-                + " mechanics=" + (blocked.isEmpty() ? "ok(parts " + parts + ")" : "blocked" + blocked) + " classes=" + solo
+                + " mechanics=" + (blocked.isEmpty() ? "ok(parts " + parts + ")" : "blocked" + blocked) + " classes=" + solo + fight
                 + " loot=" + loot[0] + "+" + loot[1]
                 + " floor=" + floor.getBlock() + " barrier=" + barrier.getBlock();
         bosses.forEach(Entity::discard);
