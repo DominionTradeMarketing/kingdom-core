@@ -1300,8 +1300,15 @@ public final class PlaytestClient {
             // the plate is HUD art: the whole name fits inside it, and it's on screen
             Minecraft mc = Minecraft.getInstance();
             int[] p = TargetPlate.lastPlate();
-            note("plate at " + p[0] + "," + p[1] + " size " + p[2] + "x" + p[3] + " on " + p[4] + "x" + p[5] + ", shaders: " + shadersInUse());
-            if (p[2] < mc.font.width(name) + 10) return "the plate (" + p[2] + " px) is narrower than the name '" + name + "'";
+            note("plate at " + p[0] + "," + p[1] + " size " + p[2] + "x" + p[3] + " (" + p[7] + "%) on " + p[4] + "x" + p[5] + ", shaders: " + shadersInUse());
+            if (p[6] < mc.font.width(name) + 10) return "the plate (" + p[6] + " px) is narrower than the name '" + name + "'";
+            // it shrinks with distance, never below half, on whole screen pixels
+            double g = mc.getWindow().getGuiScale();
+            for (double d : new double[] {4, 8, 12, 20, 40}) {
+                float sc = TargetPlate.scale(d, g);
+                if (sc < 0.5f - 1e-4 || sc > 1f || Math.abs(sc * g - Math.round(sc * g)) > 1e-4) return "plate size " + sc + " at " + d + " blocks (GUI scale " + g + ")";
+            }
+            if (TargetPlate.scale(40, g) >= TargetPlate.scale(4, g)) return "the plate doesn't shrink with distance";
             if (p[0] < 0 || p[1] < 0 || p[0] + p[2] > p[4] || p[1] + p[3] > p[5]) return "the plate is off screen";
             // the red outline: every enemy near you, through walls, red (not the white of a teamless Glowing effect)
             List<String> bad = new ArrayList<>();

@@ -46,7 +46,11 @@ public final class TargetPlate {
     /** Plates drawn last frame and the name on it (play test). */
     private static volatile String lastName = "";
     private static volatile int lastDrawnTick = -100;
-    private static int[] lastPlate = new int[6];
+    private static int[] lastPlate = new int[8];
+    /** Draft: the plate is full size this close (blocks), then shrinks... */
+    static final double FULL_SIZE_WITHIN = 8;
+    /** ...down to this size, far off. */
+    static final double MIN_SCALE = 0.5;
     /** The health bar's "just lost" part, for the enemy it was last drawn on. */
     private static float ghost = 1;
     @Nullable
@@ -135,8 +139,14 @@ public final class TargetPlate {
         } else {
             ghost = Math.max(frac, ghost - 0.6f * delta.getRealtimeDeltaTicks() / 20f);
         }
-        int[] box = layout(font, name, hp, at[0], at[1], g.guiWidth(), g.guiHeight());
-        int x = box[0], y = box[1], w = box[2];
+        double dist = head.distanceTo(mc.gameRenderer.getMainCamera().getPosition());
+        float sc = scale(dist, mc.getWindow().getGuiScale());
+        int[] box = layout(font, name, hp, at[0], at[1], g.guiWidth(), g.guiHeight(), sc);
+        // drawn around (0, 0) at the plate's top-left, then moved to the head and shrunk with distance
+        int x = 0, y = 0, w = box[2];
+        g.pose().pushPose();
+        g.pose().translate(box[0], box[1], 0);
+        g.pose().scale(sc, sc, 1f);
         HudStyle.plate(g, x, y, w, PLATE_H);
         g.drawString(font, name, x + (w - font.width(name)) / 2, y + 2, boss ? HudStyle.GOLD : HudStyle.TEXT, true);
         int bx0 = x + 3, bx1 = x + w - 3, by0 = y + 12, by1 = y + PLATE_H - 2;
@@ -150,8 +160,9 @@ public final class TargetPlate {
             g.fill(bx0, by0, fill, by0 + 2, boss ? 0xFFF2C860 : 0xFFE86A5A);
         }
         HudStyle.outlined(g, font, hp, x + (w - font.width(hp)) / 2, by0 + 1, HudStyle.TEXT);
+        g.pose().popPose();
         lastName = name;
-        lastPlate = new int[] {x, y, w, PLATE_H, g.guiWidth(), g.guiHeight()};
+        lastPlate = new int[] {box[0], box[1], Math.round(w * sc), Math.round(PLATE_H * sc), g.guiWidth(), g.guiHeight(), w, Math.round(sc * 100)};
         lastDrawnTick = ticks;
     }
 
@@ -160,17 +171,29 @@ public final class TargetPlate {
         return at[0] >= 0 && at[0] <= w && at[1] >= -PLATE_H && at[1] <= h;
     }
 
-    /** Plate box {x, y, width} for a name and health text over a head at (sx, sy): never cut, kept on screen. */
-    static int[] layout(Font font, String name, String hp, float sx, float sy, int screenW, int screenH) {
+    /**
+     * How big the plate is drawn: full size up close, shrinking with distance like a name tag in the world (play test
+     * 2026-12-18: "they would stay the same size as the enemy moved"), down to half size. Snapped so text lands on
+     * whole screen pixels (GUI scale x size is a whole number), so the pixel font never smears.
+     */
+    static float scale(double dist, double guiScale) {
+        double want = Math.max(MIN_SCALE, Math.min(1.0, FULL_SIZE_WITHIN / Math.max(1.0, dist)));
+        double px = Math.max(1, Math.round(guiScale * want));
+        return (float) Math.min(1.0, px / guiScale);
+    }
+
+    /** Plate box {x, y, width} for a name and health text over a head at (sx, sy), drawn at {@code sc}: kept on screen. */
+    static int[] layout(Font font, String name, String hp, float sx, float sy, int screenW, int screenH, float sc) {
         int w = Math.max(MIN_W, Math.max(font.width(name) + 10, font.width(hp) + 14));
-        int x = Math.round(sx - w / 2f);
-        int y = Math.round(sy) - PLATE_H - 4;
-        x = Math.max(4, Math.min(screenW - w - 4, x));
-        y = Math.max(4, Math.min(screenH - PLATE_H - 4, y));
+        float sw = w * sc, sh = PLATE_H * sc;
+        int x = Math.round(sx - sw / 2f);
+        int y = Math.round(sy - sh - 4 * sc);
+        x = Math.max(4, Math.min(Math.round(screenW - sw - 4), x));
+        y = Math.max(4, Math.min(Math.round(screenH - sh - 4), y));
         return new int[] {x, y, w};
     }
 
-    /** Play test: the last plate drawn, {x, y, w, h, screen w, screen h}. */
+    /** Play test: the last plate drawn, {x, y, w, h (on screen), screen w, screen h, layout width, size %}. */
     public static int[] lastPlate() {
         return lastPlate.clone();
     }
