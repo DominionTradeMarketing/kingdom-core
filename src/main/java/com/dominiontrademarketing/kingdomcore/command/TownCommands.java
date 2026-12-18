@@ -85,6 +85,15 @@ public final class TownCommands {
                         .then(Commands.literal("curecurse").executes(c -> reply(c, TownNpcs::cureCurse)))
                         .then(Commands.literal("salvage").executes(c -> reply(c, com.dominiontrademarketing.kingdomcore.qol.Salvage::open))
                                 .then(Commands.literal("all").executes(c -> reply(c, com.dominiontrademarketing.kingdomcore.qol.Salvage::salvageAll)))
+                                .then(Commands.literal("armor")
+                                        .then(Commands.literal("all").executes(c -> reply(c, com.dominiontrademarketing.kingdomcore.qol.ArmorSalvage::salvageOutgrown)))
+                                        .then(Commands.argument("slot", IntegerArgumentType.integer(0, 35))
+                                                .then(Commands.argument("check", IntegerArgumentType.integer(0))
+                                                        .executes(c -> reply(c, p -> com.dominiontrademarketing.kingdomcore.qol.ArmorSalvage.salvage(p, IntegerArgumentType.getInteger(c, "slot"),
+                                                                IntegerArgumentType.getInteger(c, "check"), false)))
+                                                        .then(Commands.literal("confirm")
+                                                                .executes(c -> reply(c, p -> com.dominiontrademarketing.kingdomcore.qol.ArmorSalvage.salvage(p, IntegerArgumentType.getInteger(c, "slot"),
+                                                                        IntegerArgumentType.getInteger(c, "check"), true)))))))
                                 .then(Commands.argument("slot", IntegerArgumentType.integer(0, 40))
                                         .then(Commands.argument("check", IntegerArgumentType.integer(0))
                                                 .executes(c -> reply(c, p -> com.dominiontrademarketing.kingdomcore.qol.Salvage.salvage(p, IntegerArgumentType.getInteger(c, "slot"),
