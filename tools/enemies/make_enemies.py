@@ -888,15 +888,7 @@ def paint_boss_skins():
     img = make_skins.paint(ispec)
     s2 = make_skins.Skin("ilvrae-x")
     s2.img = img
-    hf = s2.faces(*make_skins.HAT)
-    for name in ("front", "right", "left", "back"):                    # spiked obsidian crown
-        x, y, w, h = hf[name]
-        for i in range(0, w, 2):
-            s2.rect(x + i, y, 1, 2, hexc("1a1420"), 0)
-        s2.rect(x, y + 2, w, 1, hexc("2a1a3a"), 0)
-    x, y, w, h = hf["front"]
-    s2.px(x + 3, y + 2, hexc("b080f0"), 0)
-    s2.px(x + 4, y + 2, hexc("b080f0"), 0)
+    # (the obsidian crown is a 3D part now: humanoid_decor.ilvrae)
     img = restyle_skin(img)
     img.save(out("textures", "entity", "enemy", "ilvrae.png"))
     done["ilvrae"] = img
@@ -907,12 +899,7 @@ def paint_boss_skins():
     img = make_skins.paint(spec)
     s = make_skins.Skin("countess-x")
     s.img = img
-    hf = s.faces(*make_skins.HAT)
-    x, y, w, h = hf["front"]
-    for i in range(0, 8, 2):  # silver tiara
-        s.px(x + i, y + 1, hexc("d8d8e0"), 0)
-    s.px(x + 3, y, hexc("c01818"), 0)
-    s.px(x + 4, y, hexc("d8d8e0"), 0)
+    # (the crown is a 3D part now: humanoid_decor.crimson_countess)
     bx, by, bw, bh = s.faces(*make_skins.BODY)["front"]
     for i in range(0, 8, 2):  # black lace bodice
         s.rect(bx + i, by + 2, 1, 5, hexc("1a1a1a"))

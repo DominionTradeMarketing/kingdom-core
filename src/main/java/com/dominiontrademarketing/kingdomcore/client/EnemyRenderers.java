@@ -62,16 +62,16 @@ public final class EnemyRenderers {
         event.registerEntityRenderer(ModEnemies.NIGHT_BAT.get(), c -> scaledGeo(c, "night_bat", 1.0f, 0.30f));
         event.registerEntityRenderer(ModEnemies.BOULDER.get(), c -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(c, 2.0f, false));
         // Rare bosses
-        event.registerEntityRenderer(ModBosses.GRIMTOOTH.get(), c -> scaledGeo(c, "grimtooth", 1.5f, 1.6f));
-        event.registerEntityRenderer(ModBosses.PALE_ALPHA.get(), c -> scaledGeo(c, "pale_alpha", 1.35f, 1.0f));
+        event.registerEntityRenderer(ModBosses.GRIMTOOTH.get(), c -> new BossGeoRenderer<>(c, "grimtooth", 1.6f, 1.7f));
+        event.registerEntityRenderer(ModBosses.PALE_ALPHA.get(), c -> new BossGeoRenderer<>(c, "pale_alpha", 1.5f, 1.1f));
         event.registerEntityRenderer(ModBosses.MOTHER_GLOAM.get(), KingdomSlimeRenderer::new);
         event.registerEntityRenderer(ModBosses.CRIMSON_COUNTESS.get(), SkinnedHumanoidRenderer::new);
         event.registerEntityRenderer(ModBosses.COUNTESS_MIRROR.get(), MirrorRenderer::new);
-        event.registerEntityRenderer(ModBosses.HOLLOW_STAG.get(), c -> new GlowGeoRenderer<>(c, "hollow_stag", 1.0f, 1.0f));
+        event.registerEntityRenderer(ModBosses.HOLLOW_STAG.get(), c -> new GlowGeoRenderer<>(c, "hollow_stag", 1.2f, 1.1f));
         event.registerEntityRenderer(ModBosses.SPIRIT_WOLF.get(), c -> new GlowGeoRenderer<>(c, "spirit_wolf"));
         event.registerEntityRenderer(ModBosses.ILVRAE.get(), SkinnedHumanoidRenderer::new);
         event.registerEntityRenderer(ModBosses.ILVRAE_SHADE.get(), MirrorRenderer::new);
-        event.registerEntityRenderer(ModBosses.CINDERWING.get(), c -> scaledGeo(c, "cinderwing", 1.3f, 1.4f));
+        event.registerEntityRenderer(ModBosses.CINDERWING.get(), c -> new BossGeoRenderer<>(c, "cinderwing", 1.6f, 1.6f));
     }
 
     static <T extends net.minecraft.world.entity.Entity & software.bernie.geckolib.animatable.GeoAnimatable> ScaledGeoRenderer<T> scaledGeo(
@@ -86,6 +86,16 @@ public final class EnemyRenderers {
             super(context, new DefaultedEntityGeoModel<>(id(name), true));
             withScale(scale);
             this.shadowRadius = shadow;
+        }
+    }
+
+    /** Rare boss model with glowing parts: textures/entity/&lt;name&gt;_glowmask.png drawn full-bright over it (eyes,
+     * embers, molten seams), written by tools/enemies/remodel.py. */
+    static class BossGeoRenderer<T extends net.minecraft.world.entity.Entity & software.bernie.geckolib.animatable.GeoAnimatable>
+            extends ScaledGeoRenderer<T> {
+        BossGeoRenderer(EntityRendererProvider.Context context, String name, float scale, float shadow) {
+            super(context, name, scale, shadow);
+            addRenderLayer(new software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer<>(this));
         }
     }
 
