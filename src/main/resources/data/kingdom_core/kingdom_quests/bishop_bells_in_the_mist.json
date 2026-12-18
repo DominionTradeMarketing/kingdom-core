@@ -1,0 +1,18 @@
+{
+  "name": "Bells in the Mist",
+  "giver": "tavern",
+  "requires_quest": "slay_the_snow_queen",
+  "description": "The winter is broken, and something under it woke. Fishers in the south-east swamps hear a bell tolling under the water, and the mire drags people down. Thin out what crawls there.",
+  "objectives": [
+    {
+      "type": "kill",
+      "target": "kingdom_core:mire_grabber",
+      "text": "Mire grabbers cleared",
+      "hint": "Swamps, day or night, 500+ blocks from town. Follow the arrow.",
+      "count": 8
+    }
+  ],
+  "rewards": {
+    "coins": 260
+  }
+}

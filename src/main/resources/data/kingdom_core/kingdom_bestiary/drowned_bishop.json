@@ -1,0 +1,21 @@
+{
+  "_comment": "Bestiary entry. Text is Draft. dungeon links to kingdom_dungeons; king_bounty is the King's one-time reward.",
+  "name": "Drowned Bishop",
+  "entity": "kingdom_core:drowned_bishop",
+  "icon": "kingdom_core:drowned_bishop_trophy",
+  "order": 9,
+  "dungeon": "drowned_bishop",
+  "where": "A sunken cathedral's bell tower in the swamps far to the south-east, past the Snow Queen's lands. The Dungeon Scout can point the way.",
+  "description": "The first of the old powers the Snow Queen's frost held down. A drowned priest who rings the bell of the sunken cathedral and drags back anyone who runs.",
+  "tips": [
+    "When he lifts his bell, a wave rolls out from him: jump it as it passes.",
+    "Every third toll cracks the bell and he reels for a few seconds: that's your moment.",
+    "Don't hang back: his anchor hauls in anyone far away. Close the gap when the chain lines up on you.",
+    "When he calls the tide, kill the drowned first. He barely feels hits until they fall."
+  ],
+  "drops": [
+    "Tideglass (gear tier 11 part)",
+    "Drowned Bishop trophy (first clear)"
+  ],
+  "king_bounty": 200
+}
