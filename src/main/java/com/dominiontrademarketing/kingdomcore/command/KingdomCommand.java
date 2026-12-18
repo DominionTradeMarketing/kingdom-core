@@ -356,6 +356,7 @@ public final class KingdomCommand {
                                 .executes(c -> server(c, s -> Clans.setTier(s, StringArgumentType.getString(c, "clan"), IntegerArgumentType.getInteger(c, "tier"))))))))
                 .then(Commands.literal("raid").then(Commands.argument("clan", StringArgumentType.word()).suggests(CLANS)
                         .executes(c -> server(c, s -> Raids.adminStart(s, StringArgumentType.getString(c, "clan"))))))
+                .then(Commands.literal("raidstop").executes(c -> server(c, Raids::adminStop)))
                 .then(Commands.literal("town")
                         .then(Commands.literal("place")
                                 .executes(c -> reply(c, TownBuilder::preview))
