@@ -118,6 +118,8 @@ public final class GameplaySelfTest {
         out.add(part("no hunger: food heals, no eating at full health, out-of-combat regen", () -> com.dominiontrademarketing.kingdomcore.qol.NoHunger.selfTest(hero)));
         out.add(part("lean loot: no vanilla XP orbs, no chicken eggs, no cut item in any enemy/cache/chest loot",
                 () -> com.dominiontrademarketing.kingdomcore.qol.LeanLoot.selfTest(level, hero)));
+        out.add(part("findable: every enemy can be met and says where it lives, every enemy drop a recipe needs drops on every kill",
+                () -> com.dominiontrademarketing.kingdomcore.qol.Findable.selfTest(level, hero)));
         out.add(part("loot notes: one chat line for gear, gems and rare drops, junk stays quiet",
                 () -> com.dominiontrademarketing.kingdomcore.qol.LootNotes.selfTest(hero)));
         out.add(part("item magnet pulls nearby loot", () -> com.dominiontrademarketing.kingdomcore.qol.Magnet.selfTest(hero)));

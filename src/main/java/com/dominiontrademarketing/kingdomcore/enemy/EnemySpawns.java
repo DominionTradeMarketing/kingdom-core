@@ -33,9 +33,6 @@ import net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent;
  * Spawn eggs, spawners and commands ignore the rings.
  */
 public final class EnemySpawns {
-    /** Caves and the deep: below this height, under a roof. */
-    public static final int CAVE_MAX_Y = 40;
-
     private static int centerX, centerZ;
     private static long centerCheckedAt = Long.MIN_VALUE;
     private static final Map<UUID, Integer> LAST_TIER = new HashMap<>();
@@ -48,7 +45,11 @@ public final class EnemySpawns {
     }
 
     private static final Extra ANYWHERE = (l, p, r) -> true;
-    private static final Extra CAVES = (l, p, r) -> p.getY() < CAVE_MAX_Y && !l.canSeeSky(p);
+    /**
+     * Caves: under a roof, at any depth. There is no height limit on purpose: a "below Y 40" rule hid cave enemies
+     * (and the gear parts they drop) from anyone exploring ordinary caves.
+     */
+    private static final Extra CAVES = (l, p, r) -> !l.canSeeSky(p) && roofed(l, p);
     private static final Extra SURFACE = (l, p, r) -> l.canSeeSky(p);
     /**
      * Gloom Slimes (the mage's tier 3 gear part): any cave or roofed spot at any depth and in any light, and open
