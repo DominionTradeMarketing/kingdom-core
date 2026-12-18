@@ -48,7 +48,7 @@ public final class TargetPlate {
     private static volatile int lastDrawnTick = -100;
     private static int[] lastPlate = new int[8];
     /** Draft: the plate is full size this close (blocks), then shrinks... */
-    static final double FULL_SIZE_WITHIN = 8;
+    static final double FULL_SIZE_WITHIN = 12;
     /** ...down to this size, far off. */
     static final double MIN_SCALE = 0.5;
     /** The health bar's "just lost" part, for the enemy it was last drawn on. */
