@@ -168,7 +168,11 @@
       "src/main/resources/data/kingdom_core/kingdom_settings/salvage.json",
       "src/main/resources/data/kingdom_core/kingdom_settings/titles.json",
       "src/main/resources/data/kingdom_core/kingdom_settings/world_events.json",
-      "src/main/resources/data/kingdom_core/loot_table/**"
+      "src/main/resources/data/kingdom_core/loot_table/**",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/storage/**",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/client/VaultScreen.java",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/client/ClanStorageScreen.java",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/client/StorageUi.java"
     ],
     "weapons": [
       "src/main/java/com/dominiontrademarketing/kingdomcore/gear/**",

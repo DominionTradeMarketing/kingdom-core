@@ -47,6 +47,7 @@ public final class KingdomMenu {
         LEVEL("Level", "minecraft:experience_bottle", ""),
         STRONGER("Stronger", "minecraft:anvil", ""),
         POUCH("Pouch", "minecraft:bundle", "key.kingdom_core.pouch"),
+        VAULT("Vault", "minecraft:ender_chest", ""),
         BESTIARY("Bestiary", "minecraft:zombie_head", "key.kingdom_core.open_bestiary"),
         TOWN("Town", "minecraft:filled_map", "key.kingdom_core.town_map"),
         WORLD("World map", "minecraft:compass", ""),
@@ -115,6 +116,8 @@ public final class KingdomMenu {
         if (screen instanceof BossPathScreen) return Tab.BOSSES;
         if (screen instanceof SkillScreen) return Tab.SKILLS;
         if (screen instanceof PouchScreen) return Tab.POUCH;
+        if (screen instanceof VaultScreen) return Tab.VAULT;
+        if (screen instanceof ClanStorageScreen) return Tab.KINGDOM;
         if (screen instanceof BestiaryScreen) return Tab.BESTIARY;
         if (screen instanceof TownMapScreen) return Tab.TOWN;
         if (screen instanceof TravelScreen) return Tab.TRAVEL;
@@ -162,6 +165,7 @@ public final class KingdomMenu {
             case BOSSES -> mc.player.connection.sendCommand("kingdom bosses");
             case SKILLS -> mc.setScreen(new SkillScreen(false));
             case POUCH -> mc.player.connection.sendCommand("kingdom pouch");
+            case VAULT -> mc.player.connection.sendCommand("kingdom vault");
             case LEVEL -> mc.player.connection.sendCommand("kingdom level");
             case STRONGER -> mc.player.connection.sendCommand("kingdom stronger");
             case TOWN -> TownMapScreen.open();

@@ -992,6 +992,11 @@ public final class DungeonManager {
         COMBAT.forget(player);
     }
 
+    /** Starts the player's "in combat" time now (boot checks of things that are blocked mid-fight). */
+    public static void markCombat(ServerPlayer player) {
+        COMBAT.mark(player.getUUID(), now(player.server));
+    }
+
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         UUID id = event.getEntity().getUUID();
         LAST_GATE_PROMPT.remove(id);
