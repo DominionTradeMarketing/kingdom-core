@@ -195,17 +195,17 @@ public final class GearPath {
         if (KingdomItems.ALLOYS.contains(path)) return "clan Forge";
         if (Gear.of(new ItemStack(item)) != null) return "";
         String name = name(item);
-        List<String> from = new ArrayList<>();
-        for (BestiaryEntry e : Definitions.bestiary().values()) {
+        // Common world enemies first (easiest to farm), then rare bosses, then gate bosses.
+        List<BestiaryEntry> all = new ArrayList<>();
+        Definitions.creatures().values().stream().filter(e -> BestiaryEntry.ENEMY.equals(e.category())).forEach(all::add);
+        Definitions.creatures().values().stream().filter(e -> !BestiaryEntry.ENEMY.equals(e.category())).forEach(all::add);
+        all.addAll(Definitions.bestiary().values());
+        for (BestiaryEntry e : all) {
             for (String drop : e.drops()) {
-                if (drop.startsWith(name)) {
-                    from.add(e.name().replaceFirst("^The ", ""));
-                    break;
-                }
+                if (drop.startsWith(name)) return e.name().replaceFirst("^The ", "").replaceFirst(",.*$", "");
             }
-            if (!from.isEmpty()) break;
         }
-        return from.isEmpty() ? "" : from.get(0);
+        return "";
     }
 
     /** "Naga Steel 0/1 (clan Forge) · Troll Hide 2/2 ✔ · Iron Ingot 1/4". */
