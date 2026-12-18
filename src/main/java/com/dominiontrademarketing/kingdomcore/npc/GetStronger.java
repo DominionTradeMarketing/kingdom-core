@@ -44,7 +44,7 @@ public final class GetStronger {
             d.action("minecraft:anvil", "Class gear · Blacksmith", gear + ". Full sets give a bonus", "kingdom town track npc blacksmith");
             if (!GearPath.next(player, cls).isEmpty()) d.tag("Next");
             Set<String> owned = r.skills.getOrDefault(cls.id(), Set.of());
-            int cheapest = cheapestSkill(cls, owned);
+            int cheapest = cheapestSkill(cls, owned, r.level);
             String skills = owned.size() + " of " + cls.skills().size() + " skills learned"
                     + (cheapest < 0 ? "" : cheapest == 0 ? " · next one is free" : " · next from " + cheapest + " coins");
             d.action("minecraft:enchanted_book", "Skills · Class Master", skills, "kingdom town track npc class_master");
@@ -103,11 +103,12 @@ public final class GetStronger {
     }
 
     /** The cheapest skill the player can learn right now, or -1 if none is open. */
-    static int cheapestSkill(ClassDefinition cls, Set<String> owned) {
+    static int cheapestSkill(ClassDefinition cls, Set<String> owned, int level) {
         var eco = Definitions.economy();
         int best = -1;
         for (ClassDefinition.Skill s : cls.skills()) {
             if (SkillTree.check(cls, owned, s.id(), eco.skillsPerTier()) != SkillTree.BuyCheck.OK) continue;
+            if (level < eco.tierLevel(s.tier())) continue;
             int c = SkillTree.cost(cls, owned, s.id(), eco.tierCosts());
             if (best < 0 || c < best) best = c;
         }

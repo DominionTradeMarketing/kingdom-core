@@ -396,8 +396,16 @@ public final class ClientSync {
             c.addProperty("switchCost", def.id().equals(r.classId) ? 0 : eco.classCost(r.classId, def.id()));
             Set<String> owned = r.skillsFor(def.id());
             JsonArray tiers = new JsonArray();
-            for (int t = 1; t <= ClassDefinition.MAX_TIER; t++) tiers.add(SkillTree.tierOpen(def, owned, t, eco.skillsPerTier()));
+            JsonArray tierWhy = new JsonArray();
+            for (int t = 1; t <= ClassDefinition.MAX_TIER; t++) {
+                boolean bySkills = SkillTree.tierOpen(def, owned, t, eco.skillsPerTier());
+                boolean byLevel = r.level >= eco.tierLevel(t);
+                tiers.add(bySkills && byLevel);
+                tierWhy.add(!byLevel ? "Opens at Lv " + eco.tierLevel(t) + " (you're Lv " + r.level + ")."
+                        : !bySkills ? "Learn " + eco.skillsPerTier() + " skills from each tier below first." : "");
+            }
             c.add("tierOpen", tiers);
+            c.add("tierWhy", tierWhy);
             JsonArray skills = new JsonArray();
             for (ClassDefinition.Skill s : def.skills()) {
                 JsonObject k = new JsonObject();

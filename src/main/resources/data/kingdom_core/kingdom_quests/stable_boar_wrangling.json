@@ -1,5 +1,6 @@
 {
   "name": "Stable: Boar Wrangling",
+  "requires_boss": "lich",
   "giver": "quest_board",
   "description": "Calm the thorn boars and the Stable tames one for you.",
   "objectives": [

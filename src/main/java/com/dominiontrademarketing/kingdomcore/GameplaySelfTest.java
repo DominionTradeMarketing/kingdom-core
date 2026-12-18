@@ -165,6 +165,8 @@ public final class GameplaySelfTest {
         KingdomData data = KingdomData.get(level.getServer());
         PlayerRecord r = data.player(hero.getUUID());
         r.coins = 1_000_000;
+        int savedLevel = r.level;
+        r.level = 50; // every skill tier open by level; the level gate is checked below
         int casts = 0;
 
         // no Class Master nearby: refused
@@ -268,6 +270,21 @@ public final class GameplaySelfTest {
             home(hero, center);
         }
         String notes = "casts=" + casts + (noEffect.isEmpty() ? "" : " noVisibleEffectOnDummy=" + noEffect);
+        // skill tiers follow player level: a Lv 1 hero can't learn a tier 2 skill even with the tier open by skills
+        r.level = 1;
+        for (ClassDefinition cls : Definitions.classes().values()) {
+            if (!cls.id().equals(r.classId)) continue;
+            for (ClassDefinition.Skill s : cls.skills()) {
+                if (s.tier() < 2 || Definitions.economy().tierLevel(s.tier()) <= 1) continue;
+                java.util.Set<String> owned = r.skillsFor(cls.id());
+                boolean had = owned.remove(s.id());
+                Skills.buy(hero, s.id());
+                if (owned.contains(s.id())) bad.add("Lv 1 learned tier " + s.tier() + " skill " + s.id());
+                if (had) owned.add(s.id());
+                break;
+            }
+        }
+        r.level = savedLevel;
         return verdict(bad, notes);
     }
 
