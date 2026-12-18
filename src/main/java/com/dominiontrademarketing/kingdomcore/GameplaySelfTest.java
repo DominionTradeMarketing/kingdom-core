@@ -98,7 +98,6 @@ public final class GameplaySelfTest {
         out.add(part("Getting started path: steps, HUD arrow, rewards, skip", () -> starterPath(level, hero, center)));
         out.add(part("town services: repair, cleanse, royal bounty", () -> townServices(level, hero, center)));
         out.add(part("Jeweler: sells ore and gems, cuts gems, wanted list", () -> jeweler(level, hero, center)));
-        out.add(part("no kiting: shot melee enemies leap and rush, trolls throw rocks", () -> antiKite(level, hero, center)));
         out.add(part("werewolf and vampire curses, Alchemist cure", () -> curses(level, hero, center)));
         out.add(part("party", () -> party(hero, friend)));
         out.add(part("combat: dodge, counter, stagger, heavy attacks, combos, damage numbers",
@@ -116,6 +115,7 @@ public final class GameplaySelfTest {
         out.add(part("companions", () -> companions(level, hero, center)));
         out.add(part("mounts: whistle, Stablemaster, buy, coats, knock out", () -> com.dominiontrademarketing.kingdomcore.mount.MountSelfTest.run(level, hero, center)));
         out.add(part("bestiary", () -> bestiary(hero)));
+        out.add(part("no kiting: shot melee enemies leap and rush, trolls throw rocks", () -> antiKite(level, hero, center)));
         out.add(part("screens and HUD data", () -> screens(level, hero, center)));
         out.add(part("discord bridge off without a config", GameplaySelfTest::discord));
         out.add(part("pistons and monsters can't grief protected land", () -> landGuards(level, center)));
