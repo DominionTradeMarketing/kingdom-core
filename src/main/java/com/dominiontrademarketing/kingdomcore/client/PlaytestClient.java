@@ -1460,7 +1460,12 @@ public final class PlaytestClient {
             walk(x, -e[3], -e[4], (e[5] + 6) * 5 + 20);
             run(x, () -> {
                 var p = Minecraft.getInstance().player;
-                if (p.getBlockY() < e[1] - 1) {
+                // out = under the open sky and up the top step or past the mouth (the ground past it can be lower:
+                // a 2026-12-18 run walked out and on downhill to 3 below the top step)
+                double past = (p.getX() - (e[0] + 0.5)) * -e[3] + (p.getZ() - (e[2] + 0.5)) * -e[4];
+                boolean sky = Minecraft.getInstance().level.canSeeSky(p.blockPosition().above());
+                if (sky && past > 1) note("walked back out to " + p.blockPosition().toShortString() + ", " + Math.round(past) + " blocks past the mouth");
+                if (!sky || p.getBlockY() < e[1] - 1 && past <= 1) {
                     // say what's in the way, so a failure can be fixed without the screenshots
                     var lv = Minecraft.getInstance().level;
                     StringBuilder around = new StringBuilder();
