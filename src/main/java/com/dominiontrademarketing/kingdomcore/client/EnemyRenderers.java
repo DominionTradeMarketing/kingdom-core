@@ -74,6 +74,7 @@ public final class EnemyRenderers {
         // Act 2 gate bosses
         event.registerEntityRenderer(com.dominiontrademarketing.kingdomcore.registry.ModGateBosses.DROWNED_BISHOP.get(), c -> scaledGeo(c, "drowned_bishop", 1.0f, 1.4f));
         event.registerEntityRenderer(com.dominiontrademarketing.kingdomcore.registry.ModGateBosses.FORGE_TITAN.get(), ForgeTitanRenderer::new);
+        event.registerEntityRenderer(com.dominiontrademarketing.kingdomcore.registry.ModGateBosses.ROOTMOTHER.get(), c -> scaledGeo(c, "rootmother", 1.0f, 1.8f));
     }
 
     static <T extends net.minecraft.world.entity.Entity & software.bernie.geckolib.animatable.GeoAnimatable> ScaledGeoRenderer<T> scaledGeo(

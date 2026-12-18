@@ -1,0 +1,17 @@
+{
+  "name": "Slay the Rootmother",
+  "giver": "tavern",
+  "requires_quest": "rootmother_wardens_gone_wrong",
+  "description": "You're ready. Follow the arrow to the blighted grove. Step out of the purple rings, cut down her thornlings before they feed her, and stay close so her vines can't drag you. Bring friends.",
+  "objectives": [
+    {
+      "type": "boss",
+      "target": "rootmother",
+      "text": "Defeat Vorath the Rootmother",
+      "hint": "Follow the arrow to its gate. Bring friends."
+    }
+  ],
+  "rewards": {
+    "coins": 700
+  }
+}
