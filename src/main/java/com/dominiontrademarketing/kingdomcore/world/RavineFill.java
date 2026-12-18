@@ -512,7 +512,7 @@ public final class RavineFill {
                 + " columns, " + BLOCKS.get() + " blocks), left alone: " + SKIPPED_BUILT.get() + " with player blocks, "
                 + SKIPPED_PROTECTED.get() + " on protected or kingdom land, " + MISMATCH.get() + " chunks where the terrain didn't match. "
                 + ENTRANCES.get() + " cave entrances added to old land; " + CaveEntrances.PLACED.size() + " entrances built since start. "
-                + QUEUE.size() + " chunks waiting.");
+                + QUEUE.size() + " chunks waiting. Entrance " + CaveEntrances.failures() + ".");
     }
 
     /**
@@ -640,21 +640,30 @@ public final class RavineFill {
             String walk = walkable(level, first);
             if (walk != null) bad.add("entrance at " + first.outside().toShortString() + ": " + walk);
         }
-        notes.add("entrances built in " + built + " of " + tries + " chunks tried");
+        notes.add("entrances built in " + built + " of " + tries + " chunks tried" + (first == null ? "" : ", first " + first.depth() + " deep"
+                + (first.steps2() > 0 ? " (switchback)" : "")) + "; " + CaveEntrances.failures());
         return (bad.isEmpty() ? "OK" : "FAIL " + bad) + " " + String.join("; ", notes);
     }
 
-    /** Null when you can walk from outside the entrance down its stairs into open cave; else what's wrong. */
+    /** Null when you can walk from outside the entrance down its stairs (and the switchback) into open cave; else what's wrong. */
     static String walkable(ServerLevel level, CaveEntrances.Entrance e) {
         BlockPos p = e.outside();
-        for (int i = 1; i <= e.steps() + 2; i++) {
-            int fy = p.getY() - 1 - Math.max(i - 2, 0);
-            BlockPos floor = new BlockPos(p.getX() + e.dir().getStepX() * i, fy, p.getZ() + e.dir().getStepZ() * i);
-            if (!level.getBlockState(floor).blocksMotion()) return "no floor at step " + (i - 2) + " (" + floor.toShortString() + ")";
+        int gy = p.getY() - 1;
+        BlockPos start = p.relative(e.dir(), 2).below(); // step 0 on the ground
+        List<BlockPos> floors = new ArrayList<>();
+        for (int i = -1; i <= e.steps(); i++) floors.add(start.relative(e.dir(), i).atY(gy - Math.max(i, 0)));
+        if (e.steps2() > 0) {
+            for (int k = 1; k <= e.steps2(); k++) {
+                floors.add(start.relative(e.dir(), e.steps() + 1 - k).relative(e.turn(), CaveEntrances.GAP).atY(gy - e.steps() - k));
+            }
+        }
+        for (BlockPos floor : floors) {
+            if (!level.getBlockState(floor).blocksMotion()) return "no floor at " + floor.toShortString();
             for (int h = 1; h <= 3; h++) {
-                if (level.getBlockState(floor.above(h)).blocksMotion()) return "blocked at step " + (i - 2) + " (" + floor.above(h).toShortString() + ")";
+                if (level.getBlockState(floor.above(h)).blocksMotion()) return "blocked at " + floor.above(h).toShortString();
             }
         }
         return null;
     }
+
 }

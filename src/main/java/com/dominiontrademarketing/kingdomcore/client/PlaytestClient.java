@@ -1195,7 +1195,10 @@ public final class PlaytestClient {
         return w[0].isEmpty() ? -1 : Integer.parseInt(w[0]);
     }
 
-    /** Finds a marked cave entrance, looks at it, then walks straight in with W only and checks you end up in the cave. */
+    /**
+     * Finds a marked cave entrance, looks at it, then walks straight in with W only (turning at the landing of a
+     * switchback, as a player would) and checks you end up down in the cave, then walks back out the same way.
+     */
     private static void caves(List<Step> s) {
         cmd(s, "ride @s dismount");
         cmd(s, "time set noon");
@@ -1207,43 +1210,55 @@ public final class PlaytestClient {
                 problem("no cave entrance found or built (chat: " + chatAll() + ")");
                 return;
             }
-            note("entrance at " + e[0] + " " + e[1] + " " + e[2] + ", " + e[5] + " steps down");
+            int depth = e[5] + e[8];
+            note("entrance at " + e[0] + " " + e[1] + " " + e[2] + ", " + depth + " blocks down" + (e[8] > 0 ? " (switchback)" : ""));
             double ox = e[0] + 0.5, oz = e[2] + 0.5;
             // a few steps back and a bit up: how it looks walking up to it
             tp(x, ox - e[3] * 4, e[1] + 2, oz - e[4] * 4, ox + e[3] * 5, e[1] - 2, oz + e[4] * 5);
             shot(x, "cave-entrance");
             tp(x, ox, e[1], oz, ox + e[3] * 10, e[1] - 3, oz + e[4] * 10);
-            run(x, () -> Minecraft.getInstance().options.keyUp.setDown(true));
-            waitTicks(x, (e[5] + 6) * 5 + 20);
+            // in: down the first flight, along the landing, down the second flight
+            walk(x, e[3], e[4], (e[5] + 6) * 5 + 20);
+            if (e[8] > 0) {
+                walk(x, e[6], e[7], 40);
+                walk(x, -e[3], -e[4], (e[8] + 6) * 5 + 20);
+            }
             run(x, () -> {
-                Minecraft mc = Minecraft.getInstance();
-                mc.options.keyUp.setDown(false);
-                var p = mc.player;
+                var p = Minecraft.getInstance().player;
                 int down = e[1] - p.getBlockY();
-                note("walked " + String.format(Locale.ROOT, "%.1f", Math.hypot(p.getX() - ox, p.getZ() - oz)) + " blocks in, " + down + " blocks down");
-                if (down < e[5] - 2) problem("walking in only got " + down + " blocks down of " + e[5] + " (stuck at " + p.blockPosition().toShortString() + ")");
-                if (mc.level.canSeeSky(p.blockPosition().above())) problem("still under the open sky after walking in");
+                note("walked in " + down + " blocks down, now at " + p.blockPosition().toShortString());
+                if (down < depth - 2) problem("walking in only got " + down + " blocks down of " + depth + " (stuck at " + p.blockPosition().toShortString() + ")");
+                if (Minecraft.getInstance().level.canSeeSky(p.blockPosition().above())) problem("still under the open sky after walking in");
             });
             shot(x, "cave-inside");
-            // and back out the same way, still with W only (stairs, no jumping)
+            // and back out the same way, still W only (stairs, no jumping)
+            if (e[8] > 0) {
+                walk(x, e[3], e[4], (e[8] + 6) * 5 + 20);
+                walk(x, -e[6], -e[7], 40);
+            }
+            walk(x, -e[3], -e[4], (e[5] + 6) * 5 + 20);
             run(x, () -> {
-                Minecraft mc = Minecraft.getInstance();
-                mc.player.setYRot(mc.player.getYRot() + 180f);
-                mc.player.setXRot(-10f);
-                mc.options.keyUp.setDown(true);
-            });
-            waitTicks(x, (e[5] + 6) * 5 + 20);
-            run(x, () -> {
-                Minecraft mc = Minecraft.getInstance();
-                mc.options.keyUp.setDown(false);
-                int y = mc.player.getBlockY();
-                if (y < e[1] - 1) problem("walking back out stopped " + (e[1] - y) + " blocks down at " + mc.player.blockPosition().toShortString());
+                var p = Minecraft.getInstance().player;
+                if (p.getBlockY() < e[1] - 1) problem("walking back out stopped " + (e[1] - p.getBlockY()) + " blocks down at " + p.blockPosition().toShortString());
             });
             shot(x, "cave-back-out");
         });
     }
 
-    /** "CAVE_ENTRANCE x y z dx dz steps" from the find command's reply, or null. */
+    /** Faces (dx, dz) and holds W for {@code ticks}. */
+    private static void walk(List<Step> s, int dx, int dz, int ticks) {
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            mc.player.setYRot((float) Math.toDegrees(Math.atan2(-dx, dz)));
+            mc.player.setXRot(10f);
+            mc.options.keyUp.setDown(true);
+        });
+        waitTicks(s, ticks);
+        run(s, () -> Minecraft.getInstance().options.keyUp.setDown(false));
+        waitTicks(s, 5);
+    }
+
+    /** "CAVE_ENTRANCE x y z dx dz steps tx tz steps2" from the find command's reply, or null. */
     @Nullable
     private static int[] caveReply() {
         String chat = chatAll();
@@ -1251,8 +1266,8 @@ public final class PlaytestClient {
         if (at < 0) return null;
         String[] w = chat.substring(at).split("[ /]+");
         try {
-            int[] out = new int[6];
-            for (int i = 0; i < 6; i++) out[i] = Integer.parseInt(w[i + 1]);
+            int[] out = new int[9];
+            for (int i = 0; i < 9; i++) out[i] = Integer.parseInt(w[i + 1]);
             return out;
         } catch (RuntimeException ex) {
             return null;
