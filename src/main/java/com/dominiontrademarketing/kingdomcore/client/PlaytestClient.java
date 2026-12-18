@@ -1036,10 +1036,12 @@ public final class PlaytestClient {
         shot(s, "mates-first-person");
         // look at the bandit: its name and health show over its head (Neat-style target plate)
         cmd(s, "tp @s ~ ~ ~ facing " + (x + 6.5) + " " + (y + 1) + " " + (z - 11.5));
-        waitTicks(s, 10);
+        waitFor(s, "the bandit's name plate", () -> !TargetPlate.lastName().isEmpty(), 60);
         check(s, () -> {
             String name = TargetPlate.lastName();
-            note("target plate: '" + name + "'");
+            var picked = TargetPlate.pick(Minecraft.getInstance());
+            note("target plate: '" + name + "', under the crosshair: " + (picked == null ? "nothing" : picked.getName().getString())
+                    + ", target: " + TargetPlate.targetName() + ", look " + Minecraft.getInstance().player.getYRot() + "/" + Minecraft.getInstance().player.getXRot());
             return name.isEmpty() ? "no name plate over the bandit you're looking at" : null;
         });
         shot(s, "enemy-name-plate");

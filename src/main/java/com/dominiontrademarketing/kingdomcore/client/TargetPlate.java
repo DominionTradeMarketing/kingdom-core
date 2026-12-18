@@ -7,7 +7,6 @@ import org.joml.Matrix4f;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
-import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.LightTexture;
@@ -24,7 +23,7 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.event.RenderLivingEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
 /**
@@ -32,7 +31,7 @@ import net.neoforged.neoforge.common.NeoForge;
  * enemies is shown when you look at them"). After Neat and Mob Plaques (a name and slim health bar over the mob you
  * look at) and MMO target plates. Works past melee reach (up to {@link #RANGE} blocks, not through walls) and stays
  * {@link #HOLD_TICKS} after you look away, so it doesn't flicker mid-fight. Drawn see-through, so it sits on top of
- * the red enemy outline and shows even when the enemy steps behind a block. Bosses' names are gold.
+ * the red enemy outline. Drawn with the enemy (RenderLivingEvent, like a name tag). Bosses' names are gold.
  */
 public final class TargetPlate {
     /** Draft: how far you can look at an enemy to see its plate, blocks. */
@@ -48,18 +47,24 @@ public final class TargetPlate {
     private static int ticks;
     /** Plates drawn last frame and the name on it (play test). */
     private static volatile String lastName = "";
-    private static volatile int lastDrawn;
+    private static volatile int lastDrawnTick = -100;
 
     private TargetPlate() {}
 
     public static void init() {
         NeoForge.EVENT_BUS.addListener(TargetPlate::onClientTick);
-        NeoForge.EVENT_BUS.addListener(TargetPlate::onRenderLevel);
+        NeoForge.EVENT_BUS.addListener(TargetPlate::onRenderLiving);
     }
 
     /** Play test: the name on the plate drawn last frame, or "" for none. */
     public static String lastName() {
-        return lastDrawn > 0 ? lastName : "";
+        return ticks - lastDrawnTick <= 2 ? lastName : "";
+    }
+
+    /** Play test: the enemy the plate is on now, or "none". */
+    public static String targetName() {
+        LivingEntity t = target;
+        return t == null ? "none" : t.getName().getString() + " at " + t.blockPosition().toShortString();
     }
 
     private static void onClientTick(ClientTickEvent.Post event) {
@@ -95,27 +100,27 @@ public final class TargetPlate {
         return hit != null && hit.getEntity() instanceof LivingEntity l ? l : null;
     }
 
-    private static void onRenderLevel(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
-        lastDrawn = 0;
+    /**
+     * Drawn with the entity itself (like a name tag), so it follows the entity's own render: the pose stack is at
+     * its feet, relative to the camera.
+     */
+    private static void onRenderLiving(RenderLivingEvent.Post<?, ?> event) {
         LivingEntity e = target;
+        if (e == null || event.getEntity() != e) return;
         Minecraft mc = Minecraft.getInstance();
-        if (e == null || mc.level == null || mc.options.hideGui || !e.isAlive()) return;
-        float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
-        Camera camera = event.getCamera();
-        Vec3 cam = camera.getPosition();
-        Vec3 at = e.getPosition(partial).add(0, e.getBbHeight() + 0.55, 0);
-        double dist = at.distanceTo(cam);
+        if (mc.level == null || mc.options.hideGui || !e.isAlive()) return;
+        Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
+        double dist = e.getPosition(event.getPartialTick()).add(0, e.getBbHeight(), 0).distanceTo(cam);
         PoseStack ps = event.getPoseStack();
         Font font = mc.font;
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        MultiBufferSource buffers = event.getMultiBufferSource();
         boolean boss = e.getMaxHealth() >= BOSS_HEALTH;
         Component name = e.getDisplayName();
         String hp = Math.max(0, Math.round(e.getHealth())) + " / " + Math.round(e.getMaxHealth());
 
         ps.pushPose();
-        ps.translate(at.x - cam.x, at.y - cam.y, at.z - cam.z);
-        ps.mulPose(camera.rotation());
+        ps.translate(0, e.getBbHeight() + 0.55, 0);
+        ps.mulPose(mc.getEntityRenderDispatcher().cameraOrientation());
         // grows a little with distance so it stays readable far off
         float s = 0.025f * (float) Math.max(1, Math.min(2.5, dist / 10));
         ps.scale(s, -s, s);
@@ -139,9 +144,8 @@ public final class TargetPlate {
                 Font.DisplayMode.SEE_THROUGH, 0, LightTexture.FULL_BRIGHT);
         ps.popPose();
         ps.popPose();
-        buffers.endBatch();
         lastName = name.getString();
-        lastDrawn = 1;
+        lastDrawnTick = ticks;
     }
 
     private static void quad(VertexConsumer v, Matrix4f m, float x0, float y0, float x1, float y1, int argb) {
