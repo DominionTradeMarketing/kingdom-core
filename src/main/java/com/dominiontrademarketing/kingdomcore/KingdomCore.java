@@ -149,6 +149,8 @@ public class KingdomCore {
         bus.addListener(com.dominiontrademarketing.kingdomcore.boss.HydraFight::onAttack);
         bus.addListener(com.dominiontrademarketing.kingdomcore.boss.HydraFight::onProjectileImpact);
         bus.addListener(com.dominiontrademarketing.kingdomcore.boss.AlphaYetiRules::onProjectileImpact);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.NagaFight::onEntityTick);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.NagaFight::onIncomingDamage);
         bus.addListener(com.dominiontrademarketing.kingdomcore.boss.UrGhastFight::onEntityTick);
         bus.addListener(com.dominiontrademarketing.kingdomcore.boss.UrGhastFight::onDeath);
         bus.addListener(com.dominiontrademarketing.kingdomcore.boss.UrGhastFight::onIncomingDamage);
@@ -285,6 +287,7 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.boss.HydraFight.reset();
         com.dominiontrademarketing.kingdomcore.boss.AlphaYetiRules.reset();
         com.dominiontrademarketing.kingdomcore.boss.UrGhastFight.reset();
+        com.dominiontrademarketing.kingdomcore.boss.NagaFight.reset();
         com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.reset();
         com.dominiontrademarketing.kingdomcore.dungeon.BossGates.reset();
         TownBuilder.reset();

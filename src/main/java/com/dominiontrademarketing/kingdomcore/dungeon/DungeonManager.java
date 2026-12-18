@@ -1145,6 +1145,11 @@ public final class DungeonManager {
             fight = com.dominiontrademarketing.kingdomcore.boss.UrGhastFight.selfTest(level, mob);
             if (!fight.startsWith("ok")) blocked.add("ur-ghast fight " + fight);
             fight = " fight=" + fight;
+        } else if (bosses.get(0) instanceof net.minecraft.world.entity.Mob mob && com.dominiontrademarketing.kingdomcore.boss.NagaFight.isNaga(mob)) {
+            // The Naga's: a charge that misses dazes it, and dazed it takes more.
+            fight = com.dominiontrademarketing.kingdomcore.boss.NagaFight.selfTest(level, mob);
+            if (!fight.startsWith("ok")) blocked.add("naga fight " + fight);
+            fight = " fight=" + fight;
         }
         String result = "boss=" + EntityType.getKey(bosses.get(0).getType()) + " x" + bosses.size() + " homePos=" + allHome + " scaled=" + scaled
                 + " mechanics=" + (blocked.isEmpty() ? "ok(parts " + parts + ")" : "blocked" + blocked) + " classes=" + solo + fight
