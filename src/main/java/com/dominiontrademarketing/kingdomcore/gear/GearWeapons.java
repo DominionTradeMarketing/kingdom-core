@@ -5,6 +5,7 @@ import com.dominiontrademarketing.kingdomcore.combat.RangedFeel;
 import com.dominiontrademarketing.kingdomcore.skills.Abilities;
 
 import net.minecraft.ChatFormatting;
+import com.dominiontrademarketing.kingdomcore.anim.MageEffect;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -110,6 +111,7 @@ final class GearWeapons {
                     return InteractionResultHolder.fail(stack);
                 }
                 bolt(p, stack);
+                com.dominiontrademarketing.kingdomcore.anim.SkillAnims.play(p, "mage", "staff_bolt");
             }
             player.getCooldowns().addCooldown(this, BOLT_COOLDOWN);
             return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
@@ -120,8 +122,8 @@ final class GearWeapons {
             Vec3 from = p.getEyePosition().subtract(0, 0.2, 0);
             Vec3 to = target != null ? target.position().add(0, target.getBbHeight() / 2, 0) : Abilities.lookPoint(p, BOLT_RANGE);
             ServerLevel level = p.serverLevel();
-            Abilities.line(level, ParticleTypes.ENCHANTED_HIT, from, to, 0.5);
-            Abilities.line(level, ParticleTypes.END_ROD, from, to, 1.5);
+            MageEffect.send(level, MageEffect.Kind.BOLT, from, to);
+
             level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1f, 1.4f);
             if (target == null) return;
             float damage = def.weapon().boltDamage() * WeaponRolls.damageMultiplier(staff);
@@ -137,6 +139,7 @@ final class GearWeapons {
             for (LivingEntity e : Abilities.enemiesNear(p, at, BURST_RADIUS)) {
                 if (e != target) GearBonuses.boltHit(p, e, damage);
             }
+            MageEffect.send(level, MageEffect.Kind.BURST, at);
             Abilities.ring(level, ParticleTypes.WITCH, at, BURST_RADIUS, 24);
             level.sendParticles(ParticleTypes.ENCHANT, at.x, at.y, at.z, 30, 0.6, 0.6, 0.6, 0.6);
             level.playSound(null, at.x, at.y, at.z, SoundEvents.EVOKER_CAST_SPELL, SoundSource.PLAYERS, 1f, 1.4f);
