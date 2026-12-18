@@ -405,6 +405,15 @@ public final class KingdomCommand {
                                             c.getSource().sendSuccess(() -> msg, true);
                                             return 1;
                                         })))))
+                // Story lock: open a boss fight for a player by skipping its lead-up story parts (console too).
+                .then(Commands.literal("story").then(Commands.literal("unlock").then(Commands.argument("player", EntityArgument.player())
+                        .then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)
+                                .executes(c -> {
+                                    var target = EntityArgument.getPlayer(c, "player");
+                                    Component msg = com.dominiontrademarketing.kingdomcore.quest.StoryChains.adminUnlock(target, StringArgumentType.getString(c, "id"));
+                                    c.getSource().sendSuccess(() -> msg, true);
+                                    return 1;
+                                })))))
                 .then(Commands.literal("setgate").then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)
                         .executes(c -> reply(c, p -> DungeonManager.setGate(p, StringArgumentType.getString(c, "id"))))))
                 .then(Commands.literal("removegate").then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)
