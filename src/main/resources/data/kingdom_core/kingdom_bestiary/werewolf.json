@@ -9,12 +9,14 @@
   "where": "Anywhere in the open, mostly at night. Tier 3: from about 1,000 blocks out from town.",
   "description": "By day a scruffy traveller who leaves you alone. At night he turns into a grey, yellow-eyed wolf-beast that leaps at you and makes you bleed. Stronger on a full moon.",
   "tips": [
+    "Weak to silver: +50% damage with a Silver Edge (Blacksmith) or a Lichbound/Silverthorn weapon.",
     "Its bite can pass on the werewolf curse. The Alchemist can lift it for coins.",
     "Fight it by day if you can.",
     "Its leap is easy to see coming: step aside."
   ],
   "drops": [
     "Wolf Pelt",
-    "Moonfang (25% chance)"
+    "Moonfang (25% chance)",
+    "1 coin a kill"
   ]
 }

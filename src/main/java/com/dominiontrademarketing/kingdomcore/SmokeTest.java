@@ -42,6 +42,12 @@ public final class SmokeTest {
     public static void onServerStarted(ServerStartedEvent event) {
         MinecraftServer server = event.getServer();
         List<String> failures = new ArrayList<>();
+        if ("only".equals(System.getProperty("kingdom_core.smokeTest.town"))) {
+            townSection(server, failures, true);
+            pending = failures;
+            finishAt = server.getTickCount() + 20;
+            return;
+        }
 
         check(failures, "kingdom_core loaded", ModList.get().isLoaded(KingdomCore.MODID));
         check(failures, "twilightforest loaded", ModList.get().isLoaded("twilightforest"));
@@ -141,6 +147,25 @@ public final class SmokeTest {
         check(failures, "mining ores, gems and ore spawning by land " + mining, mining.isEmpty());
         check(failures, "npc entity", ModEntities.NPC.get().create(server.overworld()) != null);
         check(failures, "companion entity", ModEntities.COMPANION.get().create(server.overworld()) != null);
+        check(failures, "animal companion entity", ModEntities.ANIMAL_COMPANION.get().create(server.overworld()) != null);
+        // every animal companion's model, animations (idle, walk, attack) and texture are in the jar
+        for (var def : Definitions.companions().values()) {
+            if (!def.animal()) continue;
+            String m = def.model();
+            boolean ok = KingdomCore.class.getResource("/assets/kingdom_core/geo/entity/" + m + ".geo.json") != null
+                    && KingdomCore.class.getResource("/assets/kingdom_core/textures/entity/" + m + ".png") != null;
+            var anims = KingdomCore.class.getResourceAsStream("/assets/kingdom_core/animations/entity/" + m + ".animation.json");
+            if (anims == null) ok = false;
+            else {
+                try (var r = new java.io.InputStreamReader(anims, java.nio.charset.StandardCharsets.UTF_8)) {
+                    var all = com.google.gson.JsonParser.parseReader(r).getAsJsonObject().getAsJsonObject("animations");
+                    for (String n : List.of("idle", "walk", "attack")) if (!all.has(n)) ok = false;
+                } catch (java.io.IOException | RuntimeException e) {
+                    ok = false;
+                }
+            }
+            check(failures, "animal companion model " + def.id() + " (" + m + ")", ok);
+        }
         check(failures, "progress_naga advancement", server.getAdvancements().get(ResourceLocation.parse("twilightforest:progress_naga")) != null);
 
         // Every boss dungeon: its file, its advancement, its arena (each theme) and its boss spawning with a home point.
@@ -174,146 +199,9 @@ public final class SmokeTest {
         KingdomCore.LOGGER.info("{}gate: {}", RESULT_PREFIX, gate);
         check(failures, "boss gate site search and shrine", gate.startsWith("OK"));
 
-        String town;
-        try {
-            town = townSelfTest(server);
-        } catch (RuntimeException e) {
-            KingdomCore.LOGGER.error("Town self test threw", e);
-            town = "FAIL " + e;
-        }
-        KingdomCore.LOGGER.info("{}town: {}", RESULT_PREFIX, town);
-        check(failures, "town tiles load and place", town.startsWith("OK"));
-        var townMeta = com.dominiontrademarketing.kingdomcore.town.TownBuilder.loadMeta(server);
-        java.util.List<String> badMobs = townMeta == null ? java.util.List.of("no town.json") : townMeta.mobs().stream()
-                .map(com.dominiontrademarketing.kingdomcore.town.TownBuilder.MobSpot::type)
-                .filter(t -> net.minecraft.world.entity.EntityType.byString(t).isEmpty()).distinct().toList();
-        KingdomCore.LOGGER.info("{}town mobs={} unknown types={}", RESULT_PREFIX, townMeta == null ? 0 : townMeta.mobs().size(), badMobs);
-        check(failures, "town townsfolk and animals", townMeta != null && townMeta.mobs().size() > 40 && badMobs.isEmpty());
-        // no mobs during the town checks: hostiles (a Gloom Slime eats lanterns) would change blocks mid-check
-        boolean spawning = server.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING);
-        server.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING).set(false, server);
-        clearHostiles(server);
-        // CI skips the two slow town checks (about 5 minutes) for pull requests that touch neither the town nor
-        // world generation; main, batches and the nightly run always do them.
-        boolean townChecks = !"false".equals(System.getProperty("kingdom_core.smokeTest.town"));
-        if (!townChecks) {
-            KingdomCore.LOGGER.info("{}town check: skipped (this change doesn't touch the town or world generation)", RESULT_PREFIX);
-            KingdomCore.LOGGER.info("{}town on real terrain: skipped", RESULT_PREFIX);
-        } else {
-        String full;
-        try {
-            full = com.dominiontrademarketing.kingdomcore.town.TownCheck.run(server, new net.minecraft.core.BlockPos(-300_000, 230, -300_000));
-        } catch (RuntimeException e) {
-            KingdomCore.LOGGER.error("Town check threw", e);
-            full = "FAIL " + e;
-        }
-        KingdomCore.LOGGER.info("{}town check: {}", RESULT_PREFIX, full);
-        check(failures, "every town block placed and supported", full.startsWith("OK"));
-        // the real in-game build on real terrain: clear, blend the land around it, place, spawn, sweep
-        String real;
-        try {
-            var lvl = server.overworld();
-            var m = com.dominiontrademarketing.kingdomcore.town.TownBuilder.loadMeta(server);
-            int cx = 300_000, cz = 300_000;
-            int gy = com.dominiontrademarketing.kingdomcore.town.TownBuilder.groundFor(lvl, m, cx, cz);
-            var o = new net.minecraft.core.BlockPos(cx - m.sizeX() / 2, gy - m.groundY(), cz - m.sizeZ() / 2);
-            // any error logged while building (e.g. a bad floating name) fails the check
-            java.util.List<String> logged = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
-            var ctx = (org.apache.logging.log4j.core.LoggerContext) org.apache.logging.log4j.LogManager.getContext(false);
-            var catcher = new org.apache.logging.log4j.core.appender.AbstractAppender("kingdom_core_smoke", null, null, true,
-                    org.apache.logging.log4j.core.config.Property.EMPTY_ARRAY) {
-                @Override
-                public void append(org.apache.logging.log4j.core.LogEvent e) {
-                    if (e.getLevel().isMoreSpecificThan(org.apache.logging.log4j.Level.ERROR)) {
-                        logged.add(e.getLoggerName() + ": " + e.getMessage().getFormattedMessage());
-                    }
-                }
-            };
-            catcher.start();
-            ctx.getRootLogger().addAppender(catcher);
-            // an older town 2 blocks higher first, like re-placing the town on the live server: nothing may drop
-            int dropped = com.dominiontrademarketing.kingdomcore.town.TownBuilder.buildNow(lvl, m, o.above(2));
-            dropped += com.dominiontrademarketing.kingdomcore.town.TownBuilder.buildNow(lvl, m, o);
-            ctx.getRootLogger().removeAppender(catcher);
-            clearHostiles(server);
-            String placed = com.dominiontrademarketing.kingdomcore.town.TownCheck.check(server, o, false);
-            String edges = com.dominiontrademarketing.kingdomcore.town.TownCheck.edges(lvl, m, o);
-            int items = com.dominiontrademarketing.kingdomcore.town.TownBuilder.itemsAround(lvl, m, o);
-            if (items > 0) {
-                var box = new net.minecraft.world.phys.AABB(o).inflate(400);
-                java.util.Map<String, Integer> kinds = new java.util.TreeMap<>();
-                for (var it : lvl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, box)) {
-                    kinds.merge(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(it.getItem().getItem()).getPath()
-                            + "@" + it.blockPosition().subtract(o).toShortString(), 1, Integer::sum);
-                }
-                KingdomCore.LOGGER.info("{}dropped items near the real-terrain town: {}", RESULT_PREFIX, kinds);
-            }
-            // building names floating over the town, and each town NPC exactly once even after re-placing them
-            var area = new net.minecraft.world.phys.AABB(o).inflate(m.sizeX() + 40, 400, m.sizeZ() + 40);
-            var labelEntities = lvl.getEntities((net.minecraft.world.entity.Entity) null, area,
-                    e -> e.getTags().contains(com.dominiontrademarketing.kingdomcore.town.TownLabels.TAG)
-                            && !e.getTags().contains(com.dominiontrademarketing.kingdomcore.town.TownLabels.POSTER_TAG));
-            int labels = labelEntities.size();
-            java.util.Set<String> shown = new java.util.TreeSet<>();
-            for (var e : labelEntities) shown.add(com.dominiontrademarketing.kingdomcore.town.TownLabels.savedText(e));
-            boolean textsOk = true;
-            java.util.List<String> labelProblems = new java.util.ArrayList<>();
-            for (var l : m.labels()) {
-                if (shown.stream().noneMatch(t -> t.contains("\"" + l.name() + "\"") || t.contains(":\"" + l.name()))) {
-                    labelProblems.add(l.name() + " text missing");
-                }
-                // in open air, so it is lit and not hidden inside a wall
-                var at = o.offset(l.pos());
-                if (!lvl.getBlockState(at).isAir()) labelProblems.add(l.name() + " inside " + lvl.getBlockState(at).getBlock().getDescriptionId());
-                if (l.sign() != null && !l.name().equals(com.dominiontrademarketing.kingdomcore.town.TownLabels.signText(lvl, o.offset(l.sign())))) {
-                    labelProblems.add(l.name() + " sign text missing");
-                }
-            }
-            if (shown.stream().anyMatch(String::isBlank)) labelProblems.add("a name with empty text");
-            textsOk = labelProblems.isEmpty();
-            com.dominiontrademarketing.kingdomcore.town.TownNpcSpots.placeMissing(server);
-            com.dominiontrademarketing.kingdomcore.npc.NpcManager.spawn(lvl, o.getX() + 0.5, o.getY() + 10, o.getZ() + 0.5, 0f,
-                    com.dominiontrademarketing.kingdomcore.npc.NpcManager.Role.TAVERN);
-            java.util.Map<String, Integer> roles = new java.util.TreeMap<>();
-            for (var e : lvl.getEntities((net.minecraft.world.entity.Entity) null, area,
-                    e -> com.dominiontrademarketing.kingdomcore.npc.NpcManager.isNpc(e))) {
-                if (!e.isRemoved()) roles.merge(com.dominiontrademarketing.kingdomcore.npc.NpcManager.roleOf(e).id(), 1, Integer::sum);
-            }
-            boolean once = !roles.isEmpty() && roles.values().stream().allMatch(c -> c == 1);
-            // town mobs: one full set from the latest placement, none left from the first build, none added
-            // again by "town npcs" (which brings back only the ones that died)
-            int mobsNow = com.dominiontrademarketing.kingdomcore.town.TownMobs.countCurrent(lvl, area);
-            int mobsStale = com.dominiontrademarketing.kingdomcore.town.TownMobs.countStale(lvl, area);
-            int mobsRefilled = com.dominiontrademarketing.kingdomcore.town.TownMobs.refill(lvl, m, o);
-            boolean mobsOk = mobsNow == m.mobs().size() && mobsStale == 0 && mobsRefilled == 0;
-            String pens = penSelfTest(lvl, m, o);
-            mobsOk = mobsOk && pens.startsWith("OK");
-            // every signpost and notice sign has its words
-            java.util.List<String> blankSigns = new java.util.ArrayList<>();
-            for (var sg : m.signs()) {
-                String text = com.dominiontrademarketing.kingdomcore.town.TownLabels.allSignText(lvl, o.offset(sg.pos()));
-                if (text.replace("|", "").isBlank()) blankSigns.add(sg.pos().toShortString());
-            }
-            boolean signsOk = blankSigns.isEmpty() && !m.signs().isEmpty();
-            String market = marketSelfTest(lvl, m, o, area);
-            signsOk = signsOk && market.startsWith("OK");
-            boolean labelsOk = labels == m.labels().size() && labels > 0 && textsOk;
-            real = (placed.startsWith("OK") && edges.startsWith("OK") && items == 0 && dropped == 0 && once && labelsOk && logged.isEmpty()
-                    && mobsOk && signsOk ? "OK" : "FAIL")
-                    + " townMobs=" + mobsNow + "/" + m.mobs().size() + " staleMobs=" + mobsStale + " refilledRightAway=" + mobsRefilled
-                    + " pens=[" + pens + "]"
-                    + " signs=" + m.signs().size() + (blankSigns.isEmpty() ? "" : " blankSigns=" + blankSigns) + " market=[" + market + "]"
-                    + " ground=" + gy + " town=[" + placed + "] edges=[" + edges + "] droppedItems=" + items + " droppedWhileBuilding=" + dropped
-                    + " labels=" + labels + "/" + m.labels().size() + (textsOk ? "" : " labelProblems=" + labelProblems + " texts=" + shown) + " npcsPerRole=" + roles
-                    + " errorsLogged=" + logged.size() + (logged.isEmpty() ? "" : " e.g. " + logged.subList(0, Math.min(3, logged.size())));
-        } catch (RuntimeException e) {
-            KingdomCore.LOGGER.error("Real-terrain town build threw", e);
-            real = "FAIL " + e;
-        }
-        KingdomCore.LOGGER.info("{}town on real terrain: {}", RESULT_PREFIX, real);
-        check(failures, "town built on real terrain fits in", real.startsWith("OK"));
-        }
-        server.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING).set(spawning, server);
+        // kingdom_core.smokeTest.town: true = all town checks here, false = skip the slow ones (another job or
+        // no town change), only = nothing but the town checks (CI's own town job)
+        townSection(server, failures, !"false".equals(System.getProperty("kingdom_core.smokeTest.town")));
 
         String land;
         try {
@@ -381,6 +269,9 @@ public final class SmokeTest {
                         && !com.dominiontrademarketing.kingdomcore.boss.RareBossCore.showsBar(50 * 50, false)
                         && com.dominiontrademarketing.kingdomcore.boss.RareBossCore.showsBar(50 * 50, true));
 
+        String vanillaCuts = com.dominiontrademarketing.kingdomcore.qol.VanillaCuts.selfTest(server);
+        KingdomCore.LOGGER.info("{}vanilla cuts: {}", RESULT_PREFIX, vanillaCuts);
+        check(failures, "vanilla shortcuts cut (diamond/netherite gear, mace, totems; Nether and End closed)", vanillaCuts.startsWith("OK"));
         String twilight = com.dominiontrademarketing.kingdomcore.dungeon.TwilightTrim.selfTest(server);
         KingdomCore.LOGGER.info("{}twilight forest trim: {}", RESULT_PREFIX, twilight);
         check(failures, "Twilight Forest bosses drop only useful loot and no Twilight gear can be made", twilight.startsWith("OK"));
@@ -407,6 +298,159 @@ public final class SmokeTest {
      * Farm animals: every pen animal stands inside its pen, one that got out is put back, and wild animals don't
      * spawn in town (play test 2026-12-17: animals stood outside the pens).
      */
+    /**
+     * The town: tiles load, townsfolk, and (when {@code slow}) every town block placed and the real build on real
+     * terrain (about 5 minutes). CI runs the slow part in its own job, beside the rest of the boot check.
+     */
+    private static void townSection(MinecraftServer server, List<String> failures, boolean slow) {
+        String town;
+        try {
+            town = townSelfTest(server);
+        } catch (RuntimeException e) {
+            KingdomCore.LOGGER.error("Town self test threw", e);
+            town = "FAIL " + e;
+        }
+        KingdomCore.LOGGER.info("{}town: {}", RESULT_PREFIX, town);
+        check(failures, "town tiles load and place", town.startsWith("OK"));
+        var townMeta = com.dominiontrademarketing.kingdomcore.town.TownBuilder.loadMeta(server);
+        java.util.List<String> badMobs = townMeta == null ? java.util.List.of("no town.json") : townMeta.mobs().stream()
+                .map(com.dominiontrademarketing.kingdomcore.town.TownBuilder.MobSpot::type)
+                .filter(t -> net.minecraft.world.entity.EntityType.byString(t).isEmpty()).distinct().toList();
+        KingdomCore.LOGGER.info("{}town mobs={} unknown types={}", RESULT_PREFIX, townMeta == null ? 0 : townMeta.mobs().size(), badMobs);
+        check(failures, "town townsfolk and animals", townMeta != null && townMeta.mobs().size() > 40 && badMobs.isEmpty());
+        // no mobs during the town checks: hostiles (a Gloom Slime eats lanterns) would change blocks mid-check
+        boolean spawning = server.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING);
+        server.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING).set(false, server);
+        clearHostiles(server);
+        // CI skips the two slow town checks (about 5 minutes) for pull requests that touch neither the town nor
+        // world generation; main, batches and the nightly run always do them.
+        if (!slow) {
+            KingdomCore.LOGGER.info("{}town check: skipped here (CI runs it in its own job, or the change doesn't touch the town or world generation)", RESULT_PREFIX);
+            KingdomCore.LOGGER.info("{}town on real terrain: skipped", RESULT_PREFIX);
+        } else {
+        String full;
+        try {
+            full = com.dominiontrademarketing.kingdomcore.town.TownCheck.run(server, new net.minecraft.core.BlockPos(-300_000, 230, -300_000));
+        } catch (RuntimeException e) {
+            KingdomCore.LOGGER.error("Town check threw", e);
+            full = "FAIL " + e;
+        }
+        KingdomCore.LOGGER.info("{}town check: {}", RESULT_PREFIX, full);
+        check(failures, "every town block placed and supported", full.startsWith("OK"));
+        // the real in-game build on real terrain: clear, blend the land around it, place, spawn, sweep
+        String real;
+        try {
+            var lvl = server.overworld();
+            var m = com.dominiontrademarketing.kingdomcore.town.TownBuilder.loadMeta(server);
+            int cx = 300_000, cz = 300_000;
+            int gy = com.dominiontrademarketing.kingdomcore.town.TownBuilder.groundFor(lvl, m, cx, cz);
+            var o = new net.minecraft.core.BlockPos(cx - m.sizeX() / 2, gy - m.groundY(), cz - m.sizeZ() / 2);
+            // any error logged while building (e.g. a bad floating name) fails the check
+            java.util.List<String> logged = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+            var ctx = (org.apache.logging.log4j.core.LoggerContext) org.apache.logging.log4j.LogManager.getContext(false);
+            var catcher = new org.apache.logging.log4j.core.appender.AbstractAppender("kingdom_core_smoke", null, null, true,
+                    org.apache.logging.log4j.core.config.Property.EMPTY_ARRAY) {
+                @Override
+                public void append(org.apache.logging.log4j.core.LogEvent e) {
+                    if (e.getLevel().isMoreSpecificThan(org.apache.logging.log4j.Level.ERROR)) {
+                        logged.add(e.getLoggerName() + ": " + e.getMessage().getFormattedMessage());
+                    }
+                }
+            };
+            catcher.start();
+            ctx.getRootLogger().addAppender(catcher);
+            // an older town 2 blocks higher first, like re-placing the town on the live server: nothing may drop
+            int dropped = com.dominiontrademarketing.kingdomcore.town.TownBuilder.buildNow(lvl, m, o.above(2));
+            dropped += com.dominiontrademarketing.kingdomcore.town.TownBuilder.buildNow(lvl, m, o);
+            ctx.getRootLogger().removeAppender(catcher);
+            clearHostiles(server);
+            String placed = com.dominiontrademarketing.kingdomcore.town.TownCheck.check(server, o, false);
+            String edges = com.dominiontrademarketing.kingdomcore.town.TownCheck.edges(lvl, m, o);
+            int items = com.dominiontrademarketing.kingdomcore.town.TownBuilder.itemsAround(lvl, m, o);
+            if (items > 0) {
+                var box = new net.minecraft.world.phys.AABB(o).inflate(400);
+                java.util.Map<String, Integer> kinds = new java.util.TreeMap<>();
+                for (var it : lvl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, box)) {
+                    kinds.merge(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(it.getItem().getItem()).getPath()
+                            + "@" + it.blockPosition().subtract(o).toShortString(), 1, Integer::sum);
+                }
+                KingdomCore.LOGGER.info("{}dropped items near the real-terrain town: {}", RESULT_PREFIX, kinds);
+            }
+            // building names floating over the town, and each town NPC exactly once even after re-placing them
+            var area = new net.minecraft.world.phys.AABB(o).inflate(m.sizeX() + 40, 400, m.sizeZ() + 40);
+            var labelEntities = lvl.getEntities((net.minecraft.world.entity.Entity) null, area,
+                    e -> e.getTags().contains(com.dominiontrademarketing.kingdomcore.town.TownLabels.TAG)
+                            && !e.getTags().contains(com.dominiontrademarketing.kingdomcore.town.TownLabels.POSTER_TAG)
+                            && !e.getTags().contains(com.dominiontrademarketing.kingdomcore.town.OutskirtsBuilder.TAG));
+            int labels = labelEntities.size();
+            java.util.Set<String> shown = new java.util.TreeSet<>();
+            for (var e : labelEntities) shown.add(com.dominiontrademarketing.kingdomcore.town.TownLabels.savedText(e));
+            boolean textsOk = true;
+            java.util.List<String> labelProblems = new java.util.ArrayList<>();
+            for (var l : m.labels()) {
+                if (shown.stream().noneMatch(t -> t.contains("\"" + l.name() + "\"") || t.contains(":\"" + l.name()))) {
+                    labelProblems.add(l.name() + " text missing");
+                }
+                // in open air, so it is lit and not hidden inside a wall
+                var at = o.offset(l.pos());
+                if (!lvl.getBlockState(at).isAir()) labelProblems.add(l.name() + " inside " + lvl.getBlockState(at).getBlock().getDescriptionId());
+                if (l.sign() != null && !l.name().equals(com.dominiontrademarketing.kingdomcore.town.TownLabels.signText(lvl, o.offset(l.sign())))) {
+                    labelProblems.add(l.name() + " sign text missing");
+                }
+            }
+            if (shown.stream().anyMatch(String::isBlank)) labelProblems.add("a name with empty text");
+            textsOk = labelProblems.isEmpty();
+            com.dominiontrademarketing.kingdomcore.town.TownNpcSpots.placeMissing(server);
+            com.dominiontrademarketing.kingdomcore.npc.NpcManager.spawn(lvl, o.getX() + 0.5, o.getY() + 10, o.getZ() + 0.5, 0f,
+                    com.dominiontrademarketing.kingdomcore.npc.NpcManager.Role.TAVERN);
+            java.util.Map<String, Integer> roles = new java.util.TreeMap<>();
+            for (var e : lvl.getEntities((net.minecraft.world.entity.Entity) null, area,
+                    e -> com.dominiontrademarketing.kingdomcore.npc.NpcManager.isNpc(e))) {
+                if (!e.isRemoved()) roles.merge(com.dominiontrademarketing.kingdomcore.npc.NpcManager.roleOf(e).id(), 1, Integer::sum);
+            }
+            boolean once = !roles.isEmpty() && roles.values().stream().allMatch(c -> c == 1);
+            // town mobs: one full set from the latest placement, none left from the first build, none added
+            // again by "town npcs" (which brings back only the ones that died)
+            int mobsNow = com.dominiontrademarketing.kingdomcore.town.TownMobs.countCurrent(lvl, area);
+            int mobsStale = com.dominiontrademarketing.kingdomcore.town.TownMobs.countStale(lvl, area);
+            int mobsRefilled = com.dominiontrademarketing.kingdomcore.town.TownMobs.refill(lvl, m, o);
+            boolean mobsOk = mobsNow == m.mobs().size() && mobsStale == 0 && mobsRefilled == 0;
+            String pens = penSelfTest(lvl, m, o);
+            mobsOk = mobsOk && pens.startsWith("OK");
+            // every signpost and notice sign has its words
+            java.util.List<String> blankSigns = new java.util.ArrayList<>();
+            for (var sg : m.signs()) {
+                String text = com.dominiontrademarketing.kingdomcore.town.TownLabels.allSignText(lvl, o.offset(sg.pos()));
+                if (text.replace("|", "").isBlank()) blankSigns.add(sg.pos().toShortString());
+            }
+            boolean signsOk = blankSigns.isEmpty() && !m.signs().isEmpty();
+            String market = marketSelfTest(lvl, m, o, area);
+            signsOk = signsOk && market.startsWith("OK");
+            boolean labelsOk = labels == m.labels().size() && labels > 0 && textsOk;
+            // roads out of the gates, the farmstead, lumber camp and quarry yard, signposts (town life plan item 5)
+            String outskirts = com.dominiontrademarketing.kingdomcore.town.OutskirtsBuilder.selfTest(lvl, m, o,
+                    com.dominiontrademarketing.kingdomcore.town.OutskirtsBuilder.load(server));
+            // the market bell, the smith's anvil, the bard's stage and the gate guard for the town's sounds
+            String ambience = com.dominiontrademarketing.kingdomcore.town.TownAmbience.selfTest(lvl, o);
+            real = (placed.startsWith("OK") && edges.startsWith("OK") && items == 0 && dropped == 0 && once && labelsOk && logged.isEmpty()
+                    && mobsOk && signsOk && outskirts.startsWith("OK") && ambience.startsWith("OK") ? "OK" : "FAIL")
+                    + " outskirts=[" + outskirts + "] ambience=[" + ambience + "]"
+                    + " townMobs=" + mobsNow + "/" + m.mobs().size() + " staleMobs=" + mobsStale + " refilledRightAway=" + mobsRefilled
+                    + " pens=[" + pens + "]"
+                    + " signs=" + m.signs().size() + (blankSigns.isEmpty() ? "" : " blankSigns=" + blankSigns) + " market=[" + market + "]"
+                    + " ground=" + gy + " town=[" + placed + "] edges=[" + edges + "] droppedItems=" + items + " droppedWhileBuilding=" + dropped
+                    + " labels=" + labels + "/" + m.labels().size() + (textsOk ? "" : " labelProblems=" + labelProblems + " texts=" + shown) + " npcsPerRole=" + roles
+                    + " errorsLogged=" + logged.size() + (logged.isEmpty() ? "" : " e.g. " + logged.subList(0, Math.min(3, logged.size())));
+        } catch (RuntimeException e) {
+            KingdomCore.LOGGER.error("Real-terrain town build threw", e);
+            real = "FAIL " + e;
+        }
+        KingdomCore.LOGGER.info("{}town on real terrain: {}", RESULT_PREFIX, real);
+        check(failures, "town built on real terrain fits in", real.startsWith("OK"));
+        }
+        server.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING).set(spawning, server);
+    }
+
     /**
      * Market square (play test 2026-12-17): the bounty board posters are up with readable text (no vanilla
      * monsters that never spawn), the fountain is closed in by a parapet a villager can't path over, and
@@ -1126,8 +1170,9 @@ public final class SmokeTest {
             if (blocked(level, landPos, member)) bad.add("kingdom closed to member");
             if (!blocked(level, clan.heart, member)) bad.add("heart breakable");
             if (blocked(level, wildPos, stranger)) bad.add("wild land closed");
-            // Camp is 5 x 5 chunks: three chunks out is outside, until the clan grows.
-            var edge = new net.minecraft.core.BlockPos(450_008 + 46, 80, 450_008);
+            // Camp is 5 x 5 chunks plus its wall band: 52 blocks out is outside, until the clan grows.
+            // (the wall band, 8 blocks round the land, is protected too)
+            var edge = new net.minecraft.core.BlockPos(450_008 + 52, 80, 450_008);
             if (blocked(level, edge, stranger)) bad.add("camp too big");
             clan.tier = 1;
             if (!blocked(level, edge, stranger)) bad.add("outpost did not grow");

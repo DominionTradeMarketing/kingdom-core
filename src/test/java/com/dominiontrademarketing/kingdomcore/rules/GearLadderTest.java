@@ -60,6 +60,15 @@ class GearLadderTest {
     }
 
     @Test
+    void miningSetFollowsMiningRank() throws IOException {
+        GearLadder l = GearLadder.fromJson(file());
+        for (String piece : l.items().keySet()) {
+            assertEquals("delver", l.itemRank(piece), piece + " should open with a mining rank, not a boss");
+        }
+        assertEquals("", l.itemRank("kingdom_core:naga_steel_warrior_helmet"));
+    }
+
+    @Test
     void rejectsBadTables() throws IOException {
         JsonObject skip = file();
         skip.getAsJsonArray("tiers").remove(1);

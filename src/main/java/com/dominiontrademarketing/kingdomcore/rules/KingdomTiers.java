@@ -19,8 +19,13 @@ public final class KingdomTiers {
     public static final int CELL = 16;
     /** Kingdom land must stay this far from protected places (town, spawn, boss gates), counted at its biggest size. */
     public static final int ZONE_BUFFER = 64;
-    /** Gap between two kingdoms at their biggest size. */
-    public static final int KINGDOM_GAP = 16;
+    /**
+     * The band just outside the land where the kingdom's own wall ring stands (gatehouses reach 7 blocks out). The clan
+     * owns and protects it too.
+     */
+    public static final int WALL_BAND = 8;
+    /** Gap between two kingdoms' land at their biggest size: room for both wall bands and open ground between. */
+    public static final int KINGDOM_GAP = 16 + 2 * WALL_BAND;
 
     private KingdomTiers() {}
 

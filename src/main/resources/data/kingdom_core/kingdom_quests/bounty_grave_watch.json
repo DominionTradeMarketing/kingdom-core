@@ -1,0 +1,19 @@
+{
+  "name": "Bounty: Grave Watch",
+  "giver": "quest_board",
+  "repeatable": true,
+  "cooldown_minutes": 60,
+  "description": "Knights who should be dead still patrol the fields at night. Break a few.",
+  "objectives": [
+    {
+      "type": "kill",
+      "target": "kingdom_core:grave_knight",
+      "count": 4,
+      "text": "Grave knights broken",
+      "hint": "At night, 1,000+ blocks from town."
+    }
+  ],
+  "rewards": {
+    "coins": 90
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "Moonfang Oath",
+  "giver": "tavern",
+  "requires_quest": "phantom_fallen_order",
+  "description": "The phantoms only show themselves to someone carrying the moon's mark. Werewolf fangs will do. The King wants this done quietly.",
+  "objectives": [
+    {
+      "type": "deliver",
+      "target": "kingdom_core:moonfang",
+      "from": "kingdom_core:werewolf",
+      "text": "Moonfangs",
+      "hint": "At night, 1,000+ blocks from town. Every one drops it while you need it.",
+      "count": 3
+    }
+  ],
+  "rewards": {
+    "coins": 150
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "_comment": "Accessories (Draft, person 2026-12-18: 'add accessories like other RPGs, it will give more use to our current NPCs'). Four Curios slots, like Diablo 4 / Wynncraft / WoW but lean: 2 rings, 1 amulet, 1 charm. Rings and the amulet are power (they grow with mining and the gear ladder); charms are cheap quality-of-life picks you swap per activity (Terraria-style). Each town NPC makes or sells its own kind, so accessories send players back to them. No mana or stamina bars: skills keep cooldowns.",
+  "_class_rings": "Made by the Jeweler from class_ring.level: 1 flawless gem of the ring + silver + coins. Only one class ring counts, and only for its own class. A ring bends two or three skills: using 'trigger' cuts 'cut_skill' by cut_seconds (-1 = ready at once, '*' = every other skill) and/or gives 'effect' to you; 'boosted' skills hit boost harder. Spin-off classes add an entry here (and a ring item).",
+  "class_ring": {"level": 15, "silver": 2, "coins": 120, "boost": 0.25},
+  "class_rings": [
+    {"class": "warrior", "item": "kingdom_core:warlords_band", "gem": "ruby", "trigger": "charge", "cut_skill": "cleave", "cut_seconds": -1,
+     "boosted": ["cleave", "whirlwind"], "text": "Charge makes Cleave ready at once. Cleave and Whirlwind hit 25% harder."},
+    {"class": "assassin", "item": "kingdom_core:nightglass_loop", "gem": "onyx", "trigger": "shadow_step",
+     "effect": {"id": "minecraft:invisibility", "seconds": 2, "amplifier": 0},
+     "boosted": ["backstab", "execute"], "text": "Shadow Step hides you for 2s. Backstab and Execute hit 25% harder."},
+    {"class": "archer", "item": "kingdom_core:galeseeker_ring", "gem": "jade", "trigger": "roll", "cut_skill": "*", "cut_seconds": 2,
+     "boosted": ["piercing_shot", "arrow_rain"], "text": "Roll takes 2s off your other skills. Piercing Shot and Arrow Rain hit 25% harder."},
+    {"class": "mage", "item": "kingdom_core:stormcore_ring", "gem": "sapphire", "trigger": "blink", "cut_skill": "frost_nova", "cut_seconds": 3,
+     "boosted": ["frost_nova", "blizzard"], "text": "Blink takes 3s off Frost Nova. Frost Nova and Blizzard hit 25% harder."},
+    {"class": "bastion", "item": "kingdom_core:wardens_seal", "gem": "topaz", "trigger": "taunt",
+     "effect": {"id": "minecraft:absorption", "seconds": 8, "amplifier": 1},
+     "boosted": ["shield_bash"], "text": "Taunt gives you 4 absorption hearts for 8s. Shield Bash hits 25% harder."}
+  ],
+  "_gem_rings": "Silver band + one cut gem, made and upgraded by the Jeweler. Quality polished / flawless / royal. Stat = the gem's armor-socket value (mining.json sockets.armor) times stat_scale: ruby max health, sapphire armor, topaz move speed, jade heals every 5s, onyx toughness, moonstone mining speed. Upgrading keeps the ring and swaps in a better gem (the old one is used up).",
+  "gem_ring": {"silver": 1, "coins": [30, 60, 150], "stat_scale": 1.5},
+  "_amulet": "The Valor Amulet: one amulet that grows with you. The Blacksmith makes it at tier 1 and raises it one gear-ladder tier at a time, with that tier's level + boss gate and 'parts' of that tier's part. Per tier: + health_per_tier max health and + damage_per_tier damage.",
+  "amulet": {"item": "kingdom_core:valor_amulet", "make_coins": 50, "coins_per_tier": 40, "parts": 2, "health_per_tier": 1.0, "damage_per_tier": 0.01},
+  "_charms": "One charm slot. Each town NPC sells one charm for coins. Swap charms for what you're doing.",
+  "charms": [
+    {"id": "misers_charm", "name": "Miser's Charm", "npc": "banker", "coins": 150, "text": "You drop half as many coins when you die."},
+    {"id": "prospectors_charm", "name": "Prospector's Charm", "npc": "jeweler", "coins": 150, "text": "Ore Sense reaches 6 blocks further."},
+    {"id": "herbalists_charm", "name": "Herbalist's Charm", "npc": "alchemist", "coins": 150, "text": "Food heals 50% more, and you heal faster out of combat."},
+    {"id": "riders_charm", "name": "Rider's Charm", "npc": "stablemaster", "coins": 150, "text": "Your mount runs 15% faster."},
+    {"id": "hunters_charm", "name": "Hunter's Charm", "npc": "dungeon_scout", "coins": 150, "text": "20% more XP from kills."}
+  ],
+  "charm_values": {"miser_loss": 0.5, "prospector_sense": 6, "herbalist_heal": 1.5, "rider_speed": 0.15, "hunter_xp": 0.2}
+}

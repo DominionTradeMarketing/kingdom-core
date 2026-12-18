@@ -152,6 +152,8 @@ def make_mossback_troll(name="mossback_troll", stone=STONE, moss=MOSS, eye=AMBER
         g.cube(fore, (xo(9.5, 10), 3, -4), (10, 13, 10), fore_mat)
         hand = g.bone(f"{side}_hand", (14 * sx, 4, 1), fore)
         g.cube(hand, (xo(10, 9), -2, -4.5), (9, 6, 10), hand_paint)
+        if decor == "grimtooth" and sx < 0:
+            grimtooth_maul(g, hand, seed)
         for i, fxo in enumerate((0.3, 3.3, 6.3)):
             g.cube(hand, (xo(10 + fxo, 2.4), -3, -6.5), (2.4, 3, 3), skin)               # thick fingers
             g.cube(hand, (xo(10.2 + fxo, 2), -3, -7.3), (2, 1.5, 1), nail_paint)
@@ -579,6 +581,58 @@ def _shards(g, bone, spots, ramps, seed):
                pivot=(x, y, z))
 
 
+
+# ---- boss menace (2026-12-18 person: "the rare bosses have to look intimidating and cool") -------------------------
+# Refs: L_Ender's Cataclysm (Ignis, Netherite Monstrosity: emissive eyes and cores, armour and horns breaking the
+# silhouette) and Mowzie's Mobs (Frostmaw, Ferrous Wroughtnaut: huge weapon/limbs, glowing eyes in a dark face).
+# Glowing parts go through Model.glowing() into <name>_glowmask.png (GeckoLib AutoGlowingGeoLayer).
+
+def glow_solid(*cols):
+    """Paint fn for small glowing bits: a horizontal gradient through the given colours on every face."""
+    def fn(geo, f):
+        for face, (fx, fy, w, h) in f.items():
+            for x in range(w):
+                c = cols[min(len(cols) - 1, (x * len(cols)) // max(1, w)) if w > 1 else len(cols) // 2]
+                for y in range(h):
+                    geo.img.putpixel((fx + x, fy + y), S.rgba(c))
+    return fn
+
+
+def glow_eye_pair(g, bone, xs, y, z, w=2, h=1, cols=("ffb020", "fff0a0")):
+    """Glowing eye planes just in front of a face (z = the face's north edge)."""
+    for x in xs:
+        g.plane(bone, (x, y, z - 0.08), w, h, g.glowing(glow_solid(*cols)))
+
+
+def cracks_plane(base_cols, seed, every=3):
+    """Cutout plane of jagged molten cracks (transparent elsewhere)."""
+    def fn(geo, f):
+        for face in ("north", "south", "top", "bottom"):
+            if face not in f:
+                continue
+            fx, fy, w, h = f[face]
+            if w == 0 or h == 0:
+                continue
+            for y in range(h):
+                for x in range(w):
+                    geo.img.putpixel((fx + x, fy + y), (0, 0, 0, 0))
+            for k in range(max(1, w // every)):
+                x = (k * every + int(S._h(k, seed, 1) * every)) % w
+                for y in range(h):
+                    x = max(0, min(w - 1, x + (1 if S._h(k, y, seed) > 0.66 else -1 if S._h(k, y, seed) < 0.33 else 0)))
+                    geo.img.putpixel((fx + x, fy + y), S.rgba(base_cols[(y + k) % len(base_cols)]))
+    return fn
+
+
+def skull_paint(ramp, seed):
+    def fn(geo, f):
+        Mat(ramp, mid=3, seed=seed, scale=1.0)(geo, f)
+        fx, fy, w, h = f["north"]
+        if w >= 3 and h >= 3:
+            put(geo, f, "north", 0, 1, "140e0a"); put(geo, f, "north", w - 1, 1, "140e0a")
+            put(geo, f, "north", w // 2, h - 1, "3a3020")
+    return fn
+
 def troll_decor(g, decor, chest, head, jaw, seed):
     """Variant extras on the back/head of the troll body."""
     if decor in ("ice", "crystals"):
@@ -603,6 +657,36 @@ def troll_decor(g, decor, chest, head, jaw, seed):
         chain = Mat(IRON, mid=2, seed=seed, scale=1.0, lo=0.45, hi=0.55)
         for sx in (-1, 1):
             g.cube(chest, (-0.5, 27, -6.6), (1, 9, 1), chain, rot=(0, 0, 38 * sx), pivot=(0, 27.5, -6.1))
+        glow_eye_pair(g, head, (-4, 1), 29, -15, w=3, cols=("ff9a10", "ffe070", "ff9a10"))     # burning amber eyes
+        rock = Mat(Ramp("1c2420", "2c3a30", "425244", "5a6c58", "748870"), mid=2, seed=seed + 30, scale=1.2)
+        for i, (x, y, z, h, rx, rz) in enumerate(((0, 37.5, -1, 7, -20, 0), (-4, 37, 1.5, 5, -25, 18),
+                                                   (4, 37, 1.5, 5, -25, -18), (0, 37, 4.5, 6, -35, 0),
+                                                   (-7, 35, 0, 4, -10, 35), (7, 35, 0, 4, -10, -35))):
+            g.cube(chest, (x - 1, y, z - 1), (2, h, 2), rock, rot=(rx, 0, rz), pivot=(x, y, z))   # river-rock spines
+            g.cube(chest, (x - 0.5, y + h - 0.5, z - 0.5), (1, 2, 1), rock, rot=(rx, 0, rz), pivot=(x, y, z))
+
+
+def grimtooth_maul(g, hand, seed):
+    """The Tollbreaker: a log-handled maul with a river-boulder head bound in rusty iron and studded with spikes,
+    held in the right fist with the head forward and down."""
+    wood = Mat(Ramp("2a1a0e", "3e2814", "56391c", "6e4a26", "8a5e32"), mid=2, seed=seed + 40, scale=1.2, streak=True)
+    stone = Mat(Ramp("2a2e30", "3c4244", "52585a", "6a7072", "868c8e"), mid=2, seed=seed + 41, scale=1.6)
+    iron = Mat(IRON, mid=2, seed=seed + 42, scale=1.0)
+
+    def head_paint(geo, f):
+        stone(geo, f)
+        for face in ("north", "south", "east", "west", "top", "bottom"):
+            fx, fy, w, h = f[face]
+            if face in ("east", "west", "north", "south"):
+                rect(geo, f, face, 0, 1, w, 1, IRON[2]); rect(geo, f, face, 0, h - 2, w, 1, IRON[2])   # iron bands
+    x, z, r = -14.5, 0.5, (-10, 0, 0)
+    g.cube(hand, (x - 1.5, -1, z - 18), (3, 3, 27), wood, rot=r, pivot=(x, 0.5, z))                    # haft
+    g.cube(hand, (x - 5, -4.5, z - 29), (10, 10, 12), head_paint, rot=r, pivot=(x, 0.5, z))            # head
+    for dx, dy, dz, sz in ((-6, -1, -25, (1, 2, 3)), (5, -1, -25, (1, 2, 3)), (-1, 5.5, -25, (2, 1, 3)),
+                           (-1, -5.5, -25, (2, 1, 3)), (-1, -1, -30, (2, 2, 1)), (-4, 3, -24, (1, 1, 2)),
+                           (3, 3, -24, (1, 1, 2))):
+        g.cube(hand, (x + dx, 0.5 + dy - 0.5, z + dz), sz, iron, rot=r, pivot=(x, 0.5, z), inflate=0.2)   # spikes
+    g.cube(hand, (x - 2, -1.5, z + 8), (4, 4, 2), iron, rot=r, pivot=(x, 0.5, z))                      # pommel
 
 
 def troll_shoulder_decor(g, decor, arm, sx, seed):
@@ -613,6 +697,11 @@ def troll_shoulder_decor(g, decor, arm, sx, seed):
         _shards(g, arm, ((x, 33.5, -1, 3, 8, -8, -25 * sx), (x + 3 * sx, 32, 2, 2, 5, 10, -45 * sx),
                          (x + 5 * sx, 14, 0, 2, 4, 0, -70 * sx)), [CRYSTAL_BLUE, CRYSTAL_VIOLET], seed + 40)
     if decor == "grimtooth":
+        bone = Ramp("5a5446", "847c68", "aca48c", "cec6ae", "ece6d2")
+        for i, (dz, h, a) in enumerate(((-2.5, 5, 20), (0, 7, 32), (2.5, 5, 44))):
+            g.cube(arm, (x - 1 + 2 * sx, 33.5, dz - 1), (2, h, 2), Mat(bone, seed=seed + 50 + i, scale=1.0),
+                   rot=(dz * 6, 0, -a * sx), pivot=(x + 2 * sx, 33.5, dz))                                # bone spurs
+        g.cube(arm, (x - 1.5 + 2 * sx, 26, -5.2), (3, 3, 3), skull_paint(bone, seed + 55))          # trophy skull
         shell = Ramp("6a6458", "9a9484", "c8c2b0", "e6e0d0", "f8f4ea")
         for i, (dx, y, z) in enumerate(((1, 33.5, -2), (-1, 33.5, 2), (3, 31, 0), (4, 28, -3), (2, 20, -3.5))):
             g.cube(arm, (x + dx * sx - 1, y, z - 1), (2, 2, 2), Mat(shell, seed=seed + i, scale=1.0))  # barnacles
@@ -662,7 +751,8 @@ CLOAK = Ramp("24160e", "3a2616", "543a22", "6e4e30", "8a663e")
 WOLF_EYE_GOLD = "ffd23a"
 
 
-def make_werewolf_beast(name="werewolf_beast", fur=WERE_FUR, eye=WOLF_EYE_GOLD, cloak=CLOAK, seed=21, scars=False):
+def make_werewolf_beast(name="werewolf_beast", fur=WERE_FUR, eye=WOLF_EYE_GOLD, cloak=CLOAK, seed=21, scars=False,
+                        extras=None):
     """Werewolf at night (enemies/concept/werewolf-day-night.png): a hunched wolf-man with a shaggy mane, snarling
     muzzle, long arms ending in hooked claws, digitigrade wolf legs, a bushy tail and the torn cloak of the man it
     was. The Pale Alpha (17-boss-pale-alpha.png) is the same body in white with ice-blue eyes and scars, no cloak.
@@ -756,6 +846,8 @@ def make_werewolf_beast(name="werewolf_beast", fur=WERE_FUR, eye=WOLF_EYE_GOLD, 
     tail = g.bone("tail", (0, 15, 3), body, rotation=(38, 0, 0))
     g.cube(tail, (-2, 5, 2), (4, 10, 4), pelt)
     g.plane(tail, (-2.5, 2, 4.2), 5, 9, shag)
+    if extras:
+        extras(g, {"chest": chest, "head": head, "jaw": jaw, "tail": tail})
 
     # ---- animations (Werewolf.java / PaleAlpha.java: idle, walk, attack) ----
     W = 0.9
@@ -802,7 +894,28 @@ def make_werewolf_beast(name="werewolf_beast", fur=WERE_FUR, eye=WOLF_EYE_GOLD, 
 
 
 def make_pale_alpha():
-    return make_werewolf_beast("pale_alpha", fur=PALE_FUR, eye="7ae0ff", cloak=None, seed=41, scars=True)
+    """The Pale Alpha: the werewolf body in white, made a pack king: ice-blue eyes that glow in the dark, a ridge of
+    bone spikes down the spine, bone spurs on the shoulders and a necklace of wolf skulls (refs: Mowzie's Frostmaw, Cataclysm emissive eyes)."""
+    bone = Ramp("4e4a42", "746e60", "9c9482", "c2baa4", "e2dcc8")
+
+    def extras(g, b):
+        chest, head = b["chest"], b["head"]
+        glow_eye_pair(g, head, (-3, 1), 30.5, -9, w=2, cols=("5ac8ff", "e8faff"))
+        spur = Mat(bone, mid=3, seed=401, scale=1.0)
+        for i, (y, z, h) in enumerate(((31, 1, 6), (29, 3.5, 5), (26, 4.2, 5), (23, 4.2, 4), (20, 3.6, 3))):
+            g.cube(chest, (-0.5, y, z - 0.5), (1, h, 1), spur, rot=(-40 - i * 6, 0, 0), pivot=(0, y, z), inflate=0.15)
+            if i < 3:
+                for sx in (-1, 1):
+                    g.cube(chest, (2.2 * sx - 0.5, y - 1, z - 1), (1, h - 2, 1), spur, rot=(-45, 0, -20 * sx),
+                           pivot=(2.2 * sx, y - 1, z - 0.5))
+        for sx in (-1, 1):
+            g.cube(chest, (8.5 * sx - 0.5, 30, -0.5), (1, 5, 1), spur, rot=(-15, 0, -40 * sx), pivot=(8.5 * sx, 30, 0))
+            g.cube(chest, (8.5 * sx - 0.5, 29, 1.5), (1, 4, 1), spur, rot=(10, 0, -55 * sx), pivot=(8.5 * sx, 29, 2))
+        for i, x in enumerate((-4.5, -1.5, 1.5)):
+            g.cube(chest, (x, 23.5 - abs(i - 1), -6.4), (3, 3, 2), skull_paint(bone, 410 + i), rot=(0, 0, (i - 1) * 8),
+                   pivot=(x + 1.5, 26, -5.4))                                                    # wolf-skull necklace
+
+    return make_werewolf_beast("pale_alpha", fur=PALE_FUR, eye="7ae0ff", cloak=None, seed=41, scars=True, extras=extras)
 
 
 SPIRIT = Ramp("4a7aa8", "6a9cc8", "8ec0e4", "b4dcf4", "d8f0ff", "ffffff")
@@ -1313,6 +1426,7 @@ def make_night_bat():
 
 STAG_BONE = Ramp("7a8894", "9caab4", "bcc8d0", "d8e0e6", "eef2f6", "ffffff")
 GHOST = Ramp("3a6a9a", "5a8cc0", "7eb0e0", "a6d0f4", "d0ecff")
+STAG_SHADE = Ramp("060c16", "0c1828", "14263c", "1e3854", "2c4e70")
 
 
 def make_hollow_stag():
@@ -1323,8 +1437,9 @@ def make_hollow_stag():
     g = S.Model("hollow_stag", 128, 128, 18)
     bone = Mat(STAG_BONE, mid=3, seed=18, scale=1.2, lo=0.4, hi=0.62)
     bone_d = Mat(STAG_BONE, mid=2, seed=19, scale=1.2)
-    ghost = Mat(GHOST, mid=2, seed=20, scale=2.0, ao=False, alpha=70)
-    ghost_l = Mat(GHOST, mid=3, seed=21, scale=2.0, ao=False, alpha=90)
+    # a dark, smoky shade of a body (2026-12-18 boss pass: the light-blue one read as gentle, not frightening)
+    ghost = Mat(STAG_SHADE, mid=2, seed=20, scale=2.0, ao=False, alpha=120)
+    ghost_l = Mat(STAG_SHADE, mid=3, seed=21, scale=2.0, ao=False, alpha=140)
     wisp = S.ragged_plane(Mat(GHOST, mid=3, seed=22, scale=1.5, ao=False, alpha=110), var=4, holes=0.1, seed=6)
     antler = Mat(STAG_BONE, mid=4, seed=23, scale=1.0)
 
@@ -1371,12 +1486,19 @@ def make_hollow_stag():
     g.cube(head, (-3, 38, -11), (6, 5, 6), skull_paint)
     g.cube(head, (-2, 37.5, -17), (4, 4, 6), snout_paint)
     g.cube(head, (-1.5, 36.5, -16), (3, 1, 5), bone_d)                                     # jaw
+    for sx in (-1, 1):
+        g.cube(head, (1.2 * sx - 0.5, 34.5, -16.5), (1, 3, 1), Mat(STAG_BONE, mid=5, seed=30, scale=1.0),
+               rot=(-12, 0, 6 * sx), pivot=(1.2 * sx, 37.5, -16))                              # long fangs
     for side, sx in (("right", -1), ("left", 1)):
         ab = g.bone(f"{side}_antler", (2 * sx, 43, -8), head, rotation=(-10, 0, -28 * sx))
         g.cube(ab, (2 * sx - 0.5, 43, -8.5), (1, 15, 1), antler)                           # main beam
         for k, (h, n, rx, rz) in enumerate(((3, 5, 55, 0), (7, 6, 40, 10), (10, 5, -30, -25), (13, 4, 35, 30), (15, 4, -15, 35))):
             g.cube(ab, (2 * sx - 0.5, 43 + h, -8.5), (1, n, 1), antler, rot=(rx, 0, rz * sx), pivot=(2 * sx, 43 + h, -8))
         g.cube(ab, (2 * sx - 0.5, 43, -8.5), (1, 2, 1), bone_d, inflate=0.4)              # burr
+        for k, (h, n, rx, rz) in enumerate(((5, 4, -50, -15), (9, 5, 60, 20), (12, 4, -45, 10))):
+            g.cube(ab, (2 * sx - 0.5, 43 + h, -8.5), (1, n, 1), antler, rot=(rx, 0, rz * sx), pivot=(2 * sx, 43 + h, -8))
+        for k, h in enumerate((6, 11)):
+            g.plane(ab, (2 * sx - 1.5, 43 + h - 7, -8.5), 3, 7, wisp, rot=(0, 30 * sx, 0), pivot=(2 * sx, 43 + h, -8))  # spectral moss
 
     for name, x, z, back in (("front_right", -3, -6, False), ("front_left", 3, -6, False),
                              ("back_right", -3, 7, True), ("back_left", 3, 7, True)):
@@ -1472,6 +1594,9 @@ def make_cinderwing(name="cinderwing", mount=None):
     body = g.bone("body", (0, 14, 0), root)
     g.cube(body, (-5, 9, -8), (10, 9, 16), plated(scale))
     g.cube(body, (-5.5, 9.5, -12), (11, 8, 5), plated(scale))                                # chest
+    lava = ("ff5a10", "ff9a20", "ffd040")
+    g.cube(body, (-4.5, 8.92, -11.5), (9, 0, 18), g.glowing(cracks_plane(lava, 7, every=3)))       # molten belly seams
+    g.plane(body, (-4.5, 10.5, -12.08), 9, 6, g.glowing(cracks_plane(lava, 8, every=3)))          # ember heart showing
     for i, z in enumerate(range(-11, 8, 3)):
         if mount and -8 <= z <= 4:
             continue                                                                               # saddle sits here
@@ -1486,10 +1611,18 @@ def make_cinderwing(name="cinderwing", mount=None):
     g.cube(head, (-3.5, 12, -31), (7, 6, 7), head_paint)
     g.cube(head, (-2.5, 13, -37), (5, 4, 6), snout_paint)
     for sx in (-1, 1):
-        g.cube(head, (2 * sx - 0.5, 17, -27), (1, 2, 7), horn, rot=(28, 0, 12 * sx), pivot=(2 * sx, 17, -27))   # swept horns
-        g.cube(head, (3.5 * sx - 0.5, 14, -28), (1, 1, 4), horn, rot=(10, 0, 0), pivot=(3.5 * sx, 14, -28))     # cheek spike
+        # great swept-back horns in two segments, curling up at the tips
+        g.cube(head, (2.2 * sx - 1, 16.5, -27), (2, 2, 9), horn, rot=(24, 0, 14 * sx), pivot=(2.2 * sx, 17.5, -27))
+        g.cube(head, (2.2 * sx - 0.5, 16.8, -19.5), (1, 1, 6), horn, rot=(-10, 0, 20 * sx), pivot=(2.2 * sx, 17.5, -27))
+        g.cube(head, (3.5 * sx - 0.5, 14, -28), (1, 1, 5), horn, rot=(10, 0, 0), pivot=(3.5 * sx, 14, -28))     # cheek spike
+        g.cube(head, (3.6 * sx - 0.5, 12.5, -29), (1, 1, 4), horn, rot=(-5, 0, 0), pivot=(3.6 * sx, 12.5, -29))  # jaw frill
+        g.cube(head, (3.55 * sx, 15, -30.5), (0, 1, 2), g.glowing(glow_solid("ff9a10", "fff0a0")))    # burning eyes
+    g.plane(head, (-2.5, 16, -31.08), 1, 1, g.glowing(glow_solid("ffb020")))
+    g.plane(head, (1.5, 16, -31.08), 1, 1, g.glowing(glow_solid("ffb020")))
     jaw = g.bone("jaw", (0, 13, -30), head, rotation=(8, 0, 0))
     g.cube(jaw, (-2.5, 11, -37), (5, 2, 7), jaw_paint)
+    g.cube(jaw, (-1.5, 13.02, -36), (3, 0, 5), g.glowing(glow_solid("ff6a10", "ffd040", "ff6a10")))  # fire in the throat
+    g.cube(head, (-1.5, 12.98, -36), (3, 0, 5), g.glowing(glow_solid("ff6a10", "ffd040", "ff6a10")))
 
     prev, z, w = body, 8, 7
     for i in range(5):

@@ -62,7 +62,7 @@ final class GearClient {
             lines.add(Component.literal(" " + def.bonus().text()).withStyle(worn == 4 ? ChatFormatting.GREEN : ChatFormatting.DARK_GRAY));
         } else {
             GearDefinition.Weapon w = def.weapon();
-            if (w.boltDamage() > 0) lines.add(Component.literal("Right-click: magic bolt, " + number(w.boltDamage()) + " damage (" + cls + " only)").withStyle(ChatFormatting.GRAY));
+            if (w.boltDamage() > 0) lines.add(Component.literal("Right-click (hold to keep casting): magic bolt, " + number(w.boltDamage()) + " damage, every 4th hit bursts (" + cls + " only)").withStyle(ChatFormatting.GRAY));
             if (w.skillBonus() > 0) lines.add(Component.literal("+" + percent(w.skillBonus()) + " skill damage (" + cls + " only)").withStyle(ChatFormatting.GRAY));
             if (w.arrowBonus() > 0) lines.add(Component.literal("+" + percent(w.arrowBonus()) + " arrow damage").withStyle(ChatFormatting.GRAY));
         }

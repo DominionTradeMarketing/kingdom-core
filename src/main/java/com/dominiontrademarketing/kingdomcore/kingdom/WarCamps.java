@@ -70,6 +70,17 @@ public final class WarCamps {
 
     // ------------------------------------------------------------ pitching
 
+    /**
+     * Distances to try: out past the kingdom's walls first (the camp faces the walls, and waves march in through the
+     * gates), then the old close-in spots for land where nothing fits out there.
+     */
+    static int[] distances(Clan clan) {
+        var land = clan.territory();
+        if (land == null) return DISTANCES;
+        int out = (land.maxX() - land.minX() + 1) / 2 + com.dominiontrademarketing.kingdomcore.rules.KingdomTiers.WALL_BAND + 16;
+        return new int[] {out + 12, out + 6, out, DISTANCES[0], DISTANCES[1], DISTANCES[2]};
+    }
+
     /** Pitches the theme's camp near the given angle (radians, from the Heart). Returns its centre, or null if no ground fits. */
     @Nullable
     public static BlockPos pitch(ServerLevel level, Clan clan, String theme, double angle) {
@@ -77,12 +88,16 @@ public final class WarCamps {
         CampLayout layout = Definitions.camps().get(theme);
         if (layout == null) layout = Definitions.camps().get("stone");
         if (layout == null) return null;
-        for (int dist : DISTANCES) {
+        int[] tries = distances(clan);
+        for (int t = 0; t < tries.length; t++) {
+            int dist = tries[t];
+            boolean outside = t < tries.length - DISTANCES.length;
             for (int k = 0; k < 8; k++) {
                 double a = angle + (k % 2 == 0 ? 1 : -1) * ((k + 1) / 2) * Math.PI / 4;
                 BlockPos c = new BlockPos(clan.heart.getX() + (int) Math.round(Math.cos(a) * dist), 0,
                         clan.heart.getZ() + (int) Math.round(Math.sin(a) * dist));
                 int rot = CampLayout.rotationToward(clan.heart.getX() - c.getX(), clan.heart.getZ() - c.getZ());
+                if (outside && touchesWalls(clan, layout, c, rot)) continue;
                 Integer base = baseIfFits(level, clan, layout, c, rot);
                 if (base == null) continue;
                 BlockPos center = new BlockPos(c.getX(), base, c.getZ());
@@ -98,6 +113,18 @@ public final class WarCamps {
             }
         }
         return null;
+    }
+
+    /** True if any corner of the camp would stand on the kingdom's land or its wall band. */
+    static boolean touchesWalls(Clan clan, CampLayout layout, BlockPos c, int rot) {
+        var walled = clan.walledLand();
+        if (walled == null) return false;
+        int[][] corners = {{0, 0}, {layout.sizeX() - 1, 0}, {0, layout.sizeZ() - 1}, {layout.sizeX() - 1, layout.sizeZ() - 1}};
+        for (int[] k : corners) {
+            int[] o = layout.offset(k[0], k[1], rot);
+            if (walled.grow(2).contains(clan.heartDim, c.getX() + o[0], c.getZ() + o[1])) return true;
+        }
+        return false;
     }
 
     /** The ground height (first open block) to build on, if most of the camp's ground is natural, level and free. */
@@ -256,7 +283,7 @@ public final class WarCamps {
         if (!guarded(event.getPos())) return;
         event.setCanceled(true);
         if (event.getPlayer() instanceof ServerPlayer p) {
-            p.displayClientMessage(Component.literal("That's the raiders' camp. It packs away when the raid ends.").withStyle(ChatFormatting.GRAY), true);
+            p.displayClientMessage(Component.literal("That's the raiders' camp. It packs away when the siege ends.").withStyle(ChatFormatting.GRAY), true);
         }
     }
 

@@ -199,7 +199,7 @@ jobs:
           RUN_URL="$GITHUB_SERVER_URL/$REPO/actions/runs/$RUN"
           BASE=${{ steps.merge.outputs.base }}
           # Which play test sections failed, and which pull requests touch them (tools/playtest/sections.json).
-          # Anything else that failed (build, boot check, Windows install) can't be pinned on one, so all are suspects.
+          # Anything else that failed (build, boot check, town check, Windows install) can't be pinned on one, so all are suspects.
           OTHER=0
           : > failed-sections.txt
           while read -r ID NAME; do

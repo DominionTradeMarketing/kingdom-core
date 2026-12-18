@@ -68,7 +68,7 @@ public final class TownLabels {
     }
 
     /** A wall sign with its text (quest board notices, signposts). Skipped if something solid is in the way. */
-    private static void putSign(ServerLevel level, BlockPos at, TownBuilder.Sign sign) {
+    static void putSign(ServerLevel level, BlockPos at, TownBuilder.Sign sign) {
         net.minecraft.core.Direction dir = net.minecraft.core.Direction.byName(sign.facing());
         var block = net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.parse(sign.block()));
         if (dir == null || !(block instanceof net.minecraft.world.level.block.WallSignBlock)) return;
@@ -142,7 +142,7 @@ public final class TownLabels {
         return t;
     }
 
-    private static CompoundTag display(ServerLevel level, String name, BlockPos p) {
+    static CompoundTag display(ServerLevel level, String name, BlockPos p) {
         CompoundTag t = new CompoundTag();
         t.putString("id", "minecraft:text_display");
         ListTag pos = new ListTag();
