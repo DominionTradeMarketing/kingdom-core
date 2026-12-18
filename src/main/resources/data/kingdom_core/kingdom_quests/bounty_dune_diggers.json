@@ -1,0 +1,19 @@
+{
+  "name": "Bounty: Dune Diggers",
+  "giver": "quest_board",
+  "repeatable": true,
+  "cooldown_minutes": 60,
+  "description": "Burrowers are tunnelling under the desert roads. Dig them out.",
+  "objectives": [
+    {
+      "type": "kill",
+      "target": "kingdom_core:dune_burrower",
+      "count": 5,
+      "text": "Dune burrowers slain",
+      "hint": "Day or night, 1,000+ blocks from town."
+    }
+  ],
+  "rewards": {
+    "coins": 90
+  }
+}

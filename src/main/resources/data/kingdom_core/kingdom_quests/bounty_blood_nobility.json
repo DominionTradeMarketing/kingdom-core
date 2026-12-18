@@ -1,0 +1,19 @@
+{
+  "name": "Bounty: Blood Nobility",
+  "giver": "quest_board",
+  "repeatable": true,
+  "cooldown_minutes": 60,
+  "description": "Vampire nobles hunt in the open at night. Hunt them first.",
+  "objectives": [
+    {
+      "type": "kill",
+      "target": "kingdom_core:vampire_noble",
+      "count": 2,
+      "text": "Vampire nobles slain",
+      "hint": "At night, 1,700+ blocks from town."
+    }
+  ],
+  "rewards": {
+    "coins": 160
+  }
+}

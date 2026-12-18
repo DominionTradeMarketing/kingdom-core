@@ -1,0 +1,19 @@
+{
+  "name": "Bounty: White Wraiths",
+  "giver": "quest_board",
+  "repeatable": true,
+  "cooldown_minutes": 60,
+  "description": "Blizzard wraiths are freezing travellers on the snow roads. Clear them.",
+  "objectives": [
+    {
+      "type": "kill",
+      "target": "kingdom_core:blizzard_wraith",
+      "count": 5,
+      "text": "Blizzard wraiths cleared",
+      "hint": "Day or night, 1,000+ blocks from town."
+    }
+  ],
+  "rewards": {
+    "coins": 100
+  }
+}
