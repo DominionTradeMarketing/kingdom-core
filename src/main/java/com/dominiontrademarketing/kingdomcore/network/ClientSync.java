@@ -538,8 +538,21 @@ public final class ClientSync {
             c.addProperty("tier", com.dominiontrademarketing.kingdomcore.rules.KingdomTiers.name(clan.tier));
             c.addProperty("members", clan.members.size());
             c.addProperty("king", player.getUUID().equals(clan.king));
+            c.addProperty("crest", clan.crest);
             o.add("clan", c);
         }
+        // who flies which crest, so it shows on party frames, name tags, profiles and the maps (client/Crest)
+        JsonObject crests = new JsonObject();
+        JsonObject clanCrests = new JsonObject();
+        for (ServerPlayer other : player.server.getPlayerList().getPlayers()) {
+            com.dominiontrademarketing.kingdomcore.data.Clan theirs = data.clanOf(other.getUUID());
+            if (theirs == null || theirs.crest.isEmpty()) continue;
+            crests.addProperty(other.getGameProfile().getName(), theirs.crest);
+            clanCrests.addProperty(theirs.name, theirs.crest);
+        }
+        if (clan != null && !clan.crest.isEmpty()) clanCrests.addProperty(clan.name, clan.crest);
+        o.add("crests", crests);
+        o.add("clanCrests", clanCrests);
         return o;
     }
 
