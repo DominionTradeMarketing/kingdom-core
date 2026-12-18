@@ -5,8 +5,8 @@ add the label **`ready`**. The batch merge tests every ready pull request togeth
 Merge by hand only if the pull request changes `.github/workflows/` (those can't be batched).
 
 ## Pull request checks (Build workflow)
-- Quick jar build first, then side by side: boot check (+ screen layout + backups), agent play test,
-  Windows install.
+- Quick jar build first, then side by side: boot check (+ screen layout + backups), town check, agent play
+  test, Windows install.
 - **Targeted play test:** a pull request runs only the play test sections its change touches
   (`tools/playtest/sections.json`, picked by `tools/playtest/select_sections.py`). Changes to
   `PlaytestClient.java` pick sections line by line. Shared code (network, saved data, build files,
@@ -34,8 +34,11 @@ Merge by hand only if the pull request changes `.github/workflows/` (those can't
    - A cancelled batch labels nothing.
 
 ## Main, deploy, nightly
-- **Boot check town checks** (every town block, the town on real terrain: about 5 minutes) run on a pull
-  request only when its play test sections include `town` or `wild`; main, batches and nightly always run them.
+- **Town check** (every town block, the town on real terrain: about 5 minutes) is its own job beside the boot
+  check (`kingdom_core.smokeTest.town=only`; the boot check runs with `false`). It runs on a pull request only
+  when its play test sections include `town` or `wild`; main, batches and nightly always run it.
+- **Screen layout check** lays out each different saved screen once (identical dialogs are skipped and counted
+  as `repeats skipped`) and writes its pictures on background threads.
 - **Saved test world:** the play test reuses a world with the town and every boss gate already built
   (`actions/cache`, key = hash of the town, gate, NPC, world-gen and data files). A change to any of those
   builds a fresh one and saves it. Batches share one cache (the `batch` branch), so most batches start ~3 minutes sooner.
