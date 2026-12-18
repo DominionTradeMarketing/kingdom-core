@@ -208,7 +208,10 @@ class Model(me.Geo):
 
     def cube(self, bone, origin, size, paint, inflate=0, rot=None, pivot=None, mirror=False):
         w, h, d = size
-        iw, ih, idd = (math.ceil(v) for v in size)
+        # Box UV lays faces out with FLOORED sizes (Blockbench and GeckoLib both do), so paint the same layout.
+        iw, ih, idd = (int(math.floor(v + 1e-6)) for v in size)
+        if any(0 < v < 1 for v in size):
+            raise SystemExit(f"{self.name}: cube size {size} has a side between 0 and 1 (no texture would map to it)")
         u, v = self._alloc(iw, ih, idd)
         c = {"origin": [round(o, 3) for o in origin], "size": list(size), "uv": [u, v]}
         if inflate:

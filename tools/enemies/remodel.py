@@ -146,7 +146,7 @@ def make_mossback_troll(name="mossback_troll", stone=STONE, moss=MOSS, eye=AMBER
         g.cube(shin, (xo(1.5, 8), 0, -5.5), (8, 2.5, 10), skin)                           # broad foot
         for fxo in (0.2, 2.9, 5.6):
             g.cube(shin, (xo(1.5 + fxo, 2.2), 0, -7), (2.2, 2, 1.6), skin)                # toes
-            g.cube(shin, (xo(1.7 + fxo, 1.8), 0, -7.8), (1.8, 1, 0.8), nail_paint)
+            g.cube(shin, (xo(1.6 + fxo, 2), 0, -8), (2, 1, 1), nail_paint)
 
     # ---- animations (bone names match MossbackTroll.java: idle, walk, attack, sleep) ----
     def arm_pair(L, amp, base=(0, 0, 0), phase=0.0):
@@ -301,7 +301,7 @@ def make_cliff_harpy(name="cliff_harpy", seed=77):
     g.cube(head, (-3.6, 26, -0.6), (7.2, 6, 3.6), hair)                                     # back of the head
     g.plane(head, (-4.5, 18, 3.1), 9, 13, strands)                                         # long wild hair down the back
     for sx in (-1, 1):
-        g.cube(head, (3.1 if sx > 0 else -3.6, 25.5, -3.4), (0.5, 7, 2.6), hair)           # side locks framing the face
+        g.cube(head, (2.8 if sx > 0 else -3.8, 25.5, -3.4), (1, 7, 2.6), hair)           # side locks framing the face
         g.cube(head, (3 if sx > 0 else -4, 30, -1), (1, 2, 1), skin, rot=(0, 0, -30 * sx),
                pivot=(3 * sx, 30, -0.5))                                                    # pointed ears
     crest = g.bone("crest", (0, 33, 0), head)                                                # windswept spikes of hair
@@ -314,13 +314,13 @@ def make_cliff_harpy(name="cliff_harpy", seed=77):
         wing = g.bone(f"{side}_wing", (4 * sx, 25, 0), torso, rotation=(0, 0, 8 * sx))
         g.cube(wing, (xo(3.6, 3), 23, -1.5), (3, 3, 3), plume_dark)                         # feathered shoulder
         g.cube(wing, (xo(4, 2), 18, -1), (2, 6, 2), skin)                                   # upper arm
-        g.cube(wing, (xo(4.2, 0), 9, 0), (0, 16, 7), flight, rot=(0, 38 * sx, 0), pivot=(5 * sx, 24, 0))  # secondaries, fanned out
+        g.plane(wing, (xo(4.5, 7), 8, 1.2), 7, 17, flight, rot=(0, -12 * sx, 0), pivot=(5 * sx, 24, 1.2))  # secondaries: a curtain facing forward
         tip = g.bone(f"{side}_wingtip", (5 * sx, 18.5, 0), wing)
         g.cube(tip, (xo(4, 2), 12, -1), (2, 7, 2), skin)                                    # forearm
         g.cube(tip, (xo(3.8, 2.4), 10, -1.8), (2.4, 2.5, 2.6), plume_dark)                   # feathered hand
         for tz in (-2.4, -0.9):
             g.cube(tip, (xo(4.2, 1), 8.5, tz), (1, 2, 1), talon)
-        g.cube(tip, (xo(4.5, 0), 1, 0), (0, 18, 10), flight2, rot=(0, 48 * sx, 0), pivot=(5 * sx, 18, 0))  # long primaries, fanned
+        g.plane(tip, (xo(4.2, 10), 0, 1.4), 10, 19, flight2, rot=(0, -18 * sx, 0), pivot=(5 * sx, 18, 1.4))  # long primaries
 
         leg = g.bone(f"{side}_leg", (2 * sx, 14, 0), root)
         g.cube(leg, (xo(0.5, 3.4), 9, -2.2), (3.4, 6, 4.2), thigh, rot=(-18, 0, 0), pivot=(2 * sx, 14, 0))
@@ -331,15 +331,15 @@ def make_cliff_harpy(name="cliff_harpy", seed=77):
         for i, (dx, rot) in enumerate(((-0.9, 18), (0.3, 0), (1.5, -18))):                 # three forward talons
             px = 2.2 * sx + dx * sx
             g.cube(foot_b, (px - 0.5, 0, -3.2), (1, 1, 4), foot, rot=(0, rot * sx, 0), pivot=(px, 0, 0.8))
-            g.cube(foot_b, (px - 0.4, -0.2, -4), (0.8, 1.2, 1), talon, rot=(0, rot * sx, 0), pivot=(px, 0, 0.8))
-        g.cube(foot_b, (2.2 * sx - 0.4, 0, 1.8), (0.8, 1, 2.5), foot)                      # back talon
+            g.cube(foot_b, (px - 0.5, -0.2, -4.2), (1, 1.2, 1), talon, rot=(0, rot * sx, 0), pivot=(px, 0, 0.8))
+        g.cube(foot_b, (2.2 * sx - 0.5, 0, 1.8), (1, 1, 2.5), foot)                      # back talon
 
     # ---- animations: idle/walk are a hover (the harpy flies), attack is a talon dive ----
     F = 0.8
     beat = lambda amp, base, ph=0.0: osc(F, (0, 0, amp), (0, 0, base), ph)  # noqa: E731
     hover = {
         "root": {"position": osc(F, (0, 1.2, 0), (0, 2, 0), 1.6)},
-        "right_wing": {"rotation": beat(-34, -62)}, "left_wing": {"rotation": beat(34, 62)},
+        "right_wing": {"rotation": beat(-32, -100)}, "left_wing": {"rotation": beat(32, 100)},
         "right_wingtip": {"rotation": beat(-26, -14, -0.9)}, "left_wingtip": {"rotation": beat(26, 14, -0.9)},
         "torso": {"rotation": osc(F, (3, 0, 0), (0, 0, 0), 0.4)},
         "head": {"rotation": osc(F * 3, (4, 10, 0), (0, 0, 0))},
@@ -357,8 +357,8 @@ def make_cliff_harpy(name="cliff_harpy", seed=77):
     walk["left_leg"] = {"rotation": {"0.0": [50, 0, -4]}}
     attack = {
         "body": {"rotation": keys((0, [8, 0, 0]), (0.2, [-22, 0, 0]), (0.35, [30, 0, 0]), (0.6, [8, 0, 0]))},
-        "right_wing": {"rotation": keys((0, [0, 0, -60]), (0.2, [0, 0, -105]), (0.35, [0, 0, -25]), (0.6, [0, 0, -60]))},
-        "left_wing": {"rotation": keys((0, [0, 0, 60]), (0.2, [0, 0, 105]), (0.35, [0, 0, 25]), (0.6, [0, 0, 60]))},
+        "right_wing": {"rotation": keys((0, [0, 0, -100]), (0.2, [0, 0, -135]), (0.35, [0, 0, -40]), (0.6, [0, 0, -100]))},
+        "left_wing": {"rotation": keys((0, [0, 0, 100]), (0.2, [0, 0, 135]), (0.35, [0, 0, 40]), (0.6, [0, 0, 100]))},
         "right_leg": {"rotation": keys((0, [20, 0, 0]), (0.2, [40, 0, 0]), (0.35, [-75, 0, 0]), (0.6, [20, 0, 0]))},
         "left_leg": {"rotation": keys((0, [20, 0, 0]), (0.25, [40, 0, 0]), (0.4, [-75, 0, 0]), (0.6, [20, 0, 0]))},
         "right_foot": {"rotation": keys((0, [30, 0, 0]), (0.35, [-30, 0, 0]), (0.6, [30, 0, 0]))},
@@ -447,7 +447,7 @@ def make_moss_wolf(name="moss_wolf", fur=WOLF_FUR, moss=MOSS, eye="5cff5c", eye_
         g.tuft(bone, (x, 18 if z < 0 else 15.5, z), 4, 4, grass, turn=t)
     if flowers:
         for (x, z, bone) in ((-2.5, -4, chest), (2, 2, hips), (-1, 6, hips)):
-            g.cube(bone, (x - 1, 18 if bone == chest else 15.5, z - 1), (2, 0.5, 2), flower)
+            g.cube(bone, (x - 1, 17.6 if bone == chest else 15.1, z - 1), (2, 1, 2), flower)
 
     head = g.bone("head", (0, 15, -8), chest)
     g.cube(head, (-3.5, 11.5, -14), (7, 6, 6.5), head_paint)
@@ -457,7 +457,7 @@ def make_moss_wolf(name="moss_wolf", fur=WOLF_FUR, moss=MOSS, eye="5cff5c", eye_
                pivot=(2.3 * sx, 17, -11))                                                   # tall pointed ears
         g.cube(head, (2.8 if sx > 0 else -3.8, 11, -12), (1, 4, 4), pelt, rot=(0, 0, -10 * sx),
                pivot=(3.3 * sx, 15, -10))                                                   # cheek fur
-    jaw = g.bone("jaw", (0, 12, -13.5), head, rotation=(10, 0, 0))
+    jaw = g.bone("jaw", (0, 12, -13.5), head, rotation=(4, 0, 0))
     g.cube(jaw, (-1.8, 10.5, -19), (3.6, 1.6, 5.4), jaw_paint)
 
     legs = {}
@@ -489,7 +489,7 @@ def make_moss_wolf(name="moss_wolf", fur=WOLF_FUR, moss=MOSS, eye="5cff5c", eye_
         "body": {"rotation": osc(W, (1.5, 0, 2), (0, 0, 0), 0.5)},
         "head": {"rotation": osc(W, (-3, 3, 0), (6, 0, 0), 0.8, 1)},
         "tail": {"rotation": osc(W, (6, 10, 0), (0, 0, 0), 1.2)},
-        "jaw": {"rotation": {"0.0": [14, 0, 0]}},
+        "jaw": {"rotation": {"0.0": [8, 0, 0]}},
     }
     for leg, ph in gait.items():
         sgn = 1 if "front" in leg else 1
@@ -500,7 +500,7 @@ def make_moss_wolf(name="moss_wolf", fur=WOLF_FUR, moss=MOSS, eye="5cff5c", eye_
     idle = {
         "chest": {"rotation": osc(I, (1.2, 0, 0))},
         "head": {"rotation": osc(I, (3, 8, 0), (2, 0, 0), 0.6)},
-        "jaw": {"rotation": osc(I, (4, 0, 0), (8, 0, 0), 1.4)},        # low growl
+        "jaw": {"rotation": osc(I, (3, 0, 0), (3, 0, 0), 1.4)},        # low growl
         "tail": {"rotation": osc(I, (3, 6, 0), (0, 0, 0), 0.3)},
     }
     attack = {  # crouch, lunge, snap

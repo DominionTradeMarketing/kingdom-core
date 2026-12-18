@@ -64,7 +64,7 @@ window.renderModel = async function (opts) {
       // face uv rects [u0,v0,u1,v1] (u1<u0 means flipped)
       let faces = {};
       if (Array.isArray(c.uv)) {
-        const [u, v] = c.uv, W = sw, H = sh, D = sd;
+        const [u, v] = c.uv, W = Math.floor(sw + 1e-6), H = Math.floor(sh + 1e-6), D = Math.floor(sd + 1e-6);  // box UV uses floored sizes
         faces = {
           north: [u + D, v + D, u + D + W, v + D + H], east: [u, v + D, u + D, v + D + H],
           south: [u + 2 * D + W, v + D, u + 2 * D + 2 * W, v + D + H], west: [u + D + W, v + D, u + 2 * D + W, v + D + H],
