@@ -1705,7 +1705,9 @@ public final class PlaytestClient {
         // (open sky, 9 wide): where the glide ends, and even its take-off spot, depend on the town's layout
         run(s, () -> {
             int[] sp = pos("spawn");
-            KingdomCore.LOGGER.info("{}glide ended at {}, going to the main gate road", PREFIX, Minecraft.getInstance().player.position());
+            var at = Minecraft.getInstance().player.position();
+            glideEnd = new double[] {at.x, at.y, at.z};
+            KingdomCore.LOGGER.info("{}glide ended at {}, going to the main gate road", PREFIX, at);
             Minecraft.getInstance().player.connection.sendCommand(
                     String.format(Locale.ROOT, "tp @s %.1f %d %.1f", sp[0] + 0.5, sp[1], sp[2] + 0.5));
         });
@@ -1726,7 +1728,14 @@ public final class PlaytestClient {
             }
             return true;
         }, 140);
+        // back where the glide ended: standing on the main gate puts "You" over the gate's name on the town map,
+        // which the menu's readability check (a later section) rightly calls overlapping text
+        run(s, () -> Minecraft.getInstance().player.connection.sendCommand(
+                String.format(Locale.ROOT, "tp @s %.1f %.1f %.1f", glideEnd[0], glideEnd[1], glideEnd[2])));
+        waitTicks(s, 10);
     }
+
+    private static double[] glideEnd = {0, 0, 0};
 
     private static void section(List<Step> s, String name) {
         if (s == STEPS && index == 0 && !finished) SECTION_STARTS.add(Map.entry(name, s.size()));
