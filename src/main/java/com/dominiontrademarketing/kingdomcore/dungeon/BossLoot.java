@@ -36,9 +36,15 @@ import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 public final class BossLoot {
     private BossLoot() {}
 
+    /** Loot rolled for a fighter who was dead at that moment: handed over when they respawn. */
+    private static final java.util.Map<UUID, List<ItemStack>> WAITING = new java.util.HashMap<>();
+
     /**
-     * Rolls the boss's loot for each fighter still in the dungeon and gives it to them. A boss that comes as a group
-     * (the six Knight Phantoms) rolls its table once per boss, like Twilight Forest does, plus its "_defeated" table.
+     * Rolls the boss's loot for every fighter of the run and gives it to them, wherever they are (person 2026-12-18:
+     * "all loot from gameplay is shared to all participants"): a fighter who fell and was sent home still gets
+     * their roll, and one on the death screen gets it when they respawn. Only someone who logged off misses out.
+     * A boss that comes as a group (the six Knight Phantoms) rolls its table once per boss, like Twilight Forest
+     * does, plus its "_defeated" table.
      */
     static void give(MinecraftServer server, Collection<UUID> fighters, LivingEntity boss, DamageSource source, int bosses) {
         if (!(boss.level() instanceof ServerLevel level)) return;
@@ -51,21 +57,44 @@ public final class BossLoot {
         var data = com.dominiontrademarketing.kingdomcore.data.KingdomData.get(server);
         for (UUID id : fighters) {
             ServerPlayer p = server.getPlayerList().getPlayer(id);
-            if (p == null || p.level() != level) continue;
+            if (p == null) continue;
             // Trophies are a keepsake: only the first clear gives one (the clear is recorded after this).
             boolean first = dungeonId == null || !data.player(id).bossClears.contains(dungeonId);
             List<ItemStack> items = TwilightTrim.forClear(roll(level, boss, source, p, bosses), first);
-            int count = 0;
-            for (ItemStack stack : items) {
-                if (stack.isEmpty()) continue;
-                count += stack.getCount();
-                ItemStack copy = stack.copy();
-                if (!p.getInventory().add(copy) && !copy.isEmpty()) p.drop(copy, false);
+            if (!p.isAlive()) {
+                // a dead player's bag doesn't survive the respawn: keep the roll until they're back
+                List<ItemStack> kept = WAITING.computeIfAbsent(id, k -> new java.util.ArrayList<>());
+                for (ItemStack stack : items) if (!stack.isEmpty()) kept.add(stack.copy());
+                p.sendSystemMessage(Component.literal("Boss loot is waiting for you: respawn to get it.").withStyle(ChatFormatting.GOLD));
+                continue;
             }
-            p.sendSystemMessage(Component.literal("Boss loot: " + count + (count == 1 ? " item" : " items") + " added to your bag.")
-                    .withStyle(ChatFormatting.GOLD));
-            p.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.8f, 1.4f);
+            hand(p, items);
         }
+    }
+
+    /** Puts loot in the player's bag (at their feet if it's full) and tells them. */
+    private static void hand(ServerPlayer p, List<ItemStack> items) {
+        int count = 0;
+        for (ItemStack stack : items) {
+            if (stack.isEmpty()) continue;
+            count += stack.getCount();
+            ItemStack copy = stack.copy();
+            if (!p.getInventory().add(copy) && !copy.isEmpty()) p.drop(copy, false);
+        }
+        p.sendSystemMessage(Component.literal("Boss loot: " + count + (count == 1 ? " item" : " items") + " added to your bag.")
+                .withStyle(ChatFormatting.GOLD));
+        p.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.8f, 1.4f);
+    }
+
+    /** After a respawn: the boss loot rolled while the player was dead. */
+    static void handWaiting(ServerPlayer player) {
+        List<ItemStack> kept = WAITING.remove(player.getUUID());
+        if (kept != null && !kept.isEmpty()) hand(player, kept);
+    }
+
+    /** Server stop. */
+    static void reset() {
+        WAITING.clear();
     }
 
     /** One fighter's loot: the boss table once per boss, plus the boss's "_defeated" table if it has one. */

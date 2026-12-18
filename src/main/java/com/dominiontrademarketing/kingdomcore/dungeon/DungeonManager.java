@@ -917,6 +917,7 @@ public final class DungeonManager {
 
     public static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
         if (event.isEndConquered() || !(event.getEntity() instanceof ServerPlayer player)) return;
+        BossLoot.handWaiting(player);
         ActiveRun downedIn = runOf(player.getUUID());
         if (downedIn != null && downedIn.run.isDowned(player.getUUID())) {
             if (downedIn.run.phase() == DungeonRun.Phase.LOOT) reviveForLoot(player, downedIn);
@@ -1244,6 +1245,7 @@ public final class DungeonManager {
     /** Clears all runs, for server stop. Players are returned on their next login. */
     public static void reset() {
         RUNS.clear();
+        BossLoot.reset();
         KEPT_ITEMS.clear();
         PROMPTED.clear();
         LAST_GATE_PROMPT.clear();
