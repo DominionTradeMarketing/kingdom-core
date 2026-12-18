@@ -38,6 +38,7 @@ public final class HudLayer {
         renderSkillBar(g, mc);
         renderTracker(g, mc);
         RaidBanner.render(g, delta.getGameTimeDeltaPartialTick(false));
+        RewardToasts.render(g, delta.getGameTimeDeltaPartialTick(false));
     }
 
     // ------------------------------------------------------------ skill bar

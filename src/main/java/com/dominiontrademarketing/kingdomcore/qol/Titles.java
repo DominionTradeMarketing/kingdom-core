@@ -80,10 +80,16 @@ public final class Titles {
             changed = true;
             int t0 = c.tier(before), t1 = c.tier(after);
             for (int t = t0; t < t1; t++) {
-                p.sendSystemMessage(Component.literal("✦ Collection: " + c.name() + " tier " + (t + 1) + " of " + c.tiers().length + "!")
-                        .withStyle(ChatFormatting.AQUA));
-                Coins.give(p, c.coins()[t], c.name() + " collection");
-                com.dominiontrademarketing.kingdomcore.level.Levels.onCollectionTier(p, c.name());
+                // one banner with the rewards on it (play test 2026-12-18)
+                java.util.List<String> chips;
+                com.dominiontrademarketing.kingdomcore.network.Toasts.begin(p);
+                try {
+                    Coins.give(p, c.coins()[t], c.name() + " collection");
+                    com.dominiontrademarketing.kingdomcore.level.Levels.onCollectionTier(p, c.name());
+                } finally {
+                    chips = com.dominiontrademarketing.kingdomcore.network.Toasts.end(p);
+                }
+                com.dominiontrademarketing.kingdomcore.network.Toasts.show(p, "found", "Collection tier " + (t + 1) + " of " + c.tiers().length, c.name(), "", chips);
                 p.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.5f, 1.3f);
             }
         }

@@ -271,6 +271,8 @@ public final class PlaytestClient {
         waitTicks(s, 10);
         cmd(s, "kingdom admin xp 900");
         waitFor(s, "the level to reach the HUD", () -> ClientState.level() >= 4, 60);
+        // one small banner at the top, not a screen-filling title (play test 2026-12-18)
+        check(s, () -> RewardToasts.seen("Level up: Level") ? null : "no level up banner at the top");
         waitTicks(s, 5);
         shot(s, "level-up");
         cmd(s, "kingdom level");
@@ -1145,7 +1147,7 @@ public final class PlaytestClient {
                 waitFor(x, "the " + site + "'s Wild Cache to show up", () -> Minecraft.getInstance().level.getBlockState(
                         new net.minecraft.core.BlockPos(c[0], c[1], c[2])).getBlock() == com.dominiontrademarketing.kingdomcore.wild.WildBlocks.WILD_CACHE.get(), 20 * 60);
                 waitTicks(x, 60);
-                check(x, () -> chatAll().contains("Discovered:") ? null : site + ": walking up didn't find it (chat: " + chatSince() + ")");
+                check(x, () -> RewardToasts.seen("Discovered: ") ? null : site + ": walking up didn't find it (chat: " + chatSince() + ")");
                 shot(x, "wild-" + site);
                 cmd(x, "kill @e[type=!minecraft:player,tag=kingdom_wild_guard]");
             });

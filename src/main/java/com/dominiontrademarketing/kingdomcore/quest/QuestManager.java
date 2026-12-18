@@ -298,7 +298,8 @@ public final class QuestManager {
             QuestDefinition quest = Definitions.quests().get(id);
             if (quest == null || !autoFinishes(quest)) continue;
             if (!canTurnIn(player, quest, new QuestProgress(record.activeQuests.get(id)))) continue;
-            player.sendSystemMessage(turnIn(player, id));
+            Component msg = turnIn(player, id);
+            if (!msg.getString().isEmpty()) player.sendSystemMessage(msg);
         }
     }
 
@@ -326,28 +327,31 @@ public final class QuestManager {
             com.dominiontrademarketing.kingdomcore.qol.Contracts.onBounty(player);
         }
         data.setDirty();
-        MutableComponent msg = Component.literal("Quest complete: " + quest.name() + "!").withStyle(ChatFormatting.GOLD);
-        com.dominiontrademarketing.kingdomcore.economy.Coins.give(player, quest.rewardCoins(), quest.name());
-        com.dominiontrademarketing.kingdomcore.level.Levels.onQuest(player, quest.name(), quest.rewardCoins());
-        if (!quest.rewardCompanion().isEmpty()) {
-            msg.append(Component.literal(" ")).append(CompanionManager.unlock(player, quest.rewardCompanion()));
+        // ONE banner for the whole moment: coins and XP become chips on it (play test 2026-12-18: a big title, three
+        // chat lines and an action bar line all said the same thing)
+        MutableComponent msg = Component.empty();
+        java.util.List<String> chips;
+        com.dominiontrademarketing.kingdomcore.network.Toasts.begin(player);
+        try {
+            com.dominiontrademarketing.kingdomcore.economy.Coins.give(player, quest.rewardCoins(), quest.name());
+            com.dominiontrademarketing.kingdomcore.level.Levels.onQuest(player, quest.name(), quest.rewardCoins());
+        } finally {
+            chips = com.dominiontrademarketing.kingdomcore.network.Toasts.end(player);
         }
-        celebrate(player, quest);
+        if (!quest.rewardCompanion().isEmpty()) {
+            // a new companion is worth a chat line: it says how to call them
+            msg.append(CompanionManager.unlock(player, quest.rewardCompanion()));
+        }
+        celebrate(player, quest, chips);
         refreshBoard(player, quest);
         return msg;
     }
 
-    /** The finish moment: a big title with the reward, a fanfare and a burst of light around the player. */
-    static void celebrate(ServerPlayer player, QuestDefinition quest) {
-        String head = fieldTurnIn(quest) ? "Bounty complete!" : "Quest complete!";
-        StringBuilder sub = new StringBuilder(quest.name());
-        String reward = rewardShort(quest);
-        if (!reward.isEmpty()) sub.append("  +").append(reward);
-        player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket(5, 45, 15));
-        player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket(
-                Component.literal(sub.toString()).withStyle(ChatFormatting.YELLOW)));
-        player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(
-                Component.literal(head).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)));
+    /** The finish moment: one banner with the rewards, a fanfare and a burst of light around the player. */
+    static void celebrate(ServerPlayer player, QuestDefinition quest, java.util.List<String> chips) {
+        boolean bounty = fieldTurnIn(quest);
+        com.dominiontrademarketing.kingdomcore.network.Toasts.show(player, bounty ? "bounty" : "quest",
+                bounty ? "Bounty complete" : "Quest complete", quest.name(), "", chips);
         player.playNotifySound(net.minecraft.sounds.SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, net.minecraft.sounds.SoundSource.PLAYERS, 0.7f, 1.0f);
         player.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.TOTEM_OF_UNDYING,
                 player.getX(), player.getY() + 1.0, player.getZ(), 60, 0.6, 0.9, 0.6, 0.35);
