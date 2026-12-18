@@ -15,7 +15,10 @@ import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.ResourceLocationArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 /**
@@ -28,6 +31,20 @@ public final class Mining {
 
     public static void register(IEventBus bus) {
         bus.addListener(Mining::onCommands);
+        // part 2: the feel of mining (MiningPerks)
+        bus.addListener(MiningPerks::onBlockDrops);
+        bus.addListener(EventPriority.LOW, MiningPerks::onBreak);
+        bus.addListener(MiningPerks::onRightClickItem);
+        bus.addListener(Mining::onLogout);
+        bus.addListener(Mining::onStopped);
+    }
+
+    private static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        MiningPerks.forget(event.getEntity().getUUID());
+    }
+
+    private static void onStopped(ServerStoppedEvent event) {
+        MiningPerks.reset();
     }
 
     private static void onCommands(RegisterCommandsEvent event) {
@@ -36,6 +53,7 @@ public final class Mining {
                 .then(Commands.literal("jeweler")
                         .executes(c -> reply(c, Jeweler::open))
                         .then(Commands.literal("guide").executes(c -> reply(c, Jeweler::guide)))
+                        .then(Commands.literal("crack").executes(c -> reply(c, Jeweler::crack)))
                         .then(Commands.literal("sell")
                                 .then(Commands.literal("all").executes(c -> reply(c, Jeweler::sellAll)))
                                 .then(Commands.argument("item", ResourceLocationArgument.id())
@@ -48,7 +66,11 @@ public final class Mining {
                                         .then(Commands.argument("quality", StringArgumentType.word())
                                                 .suggests((c, b) -> SharedSuggestionProvider.suggest(MiningSettings.QUALITIES, b))
                                                 .executes(c -> reply(c, p -> Jeweler.cut(p, StringArgumentType.getString(c, "gem"),
-                                                        StringArgumentType.getString(c, "quality")))))))));
+                                                        StringArgumentType.getString(c, "quality"))))))))
+                .then(Commands.literal("mining")
+                        .executes(c -> reply(c, MiningPerks::open))
+                        .then(Commands.literal("sense").executes(c -> reply(c, MiningPerks::sense)))
+                        .then(Commands.literal("frenzy").executes(c -> reply(c, MiningPerks::frenzy)))));
     }
 
     private static int reply(CommandContext<CommandSourceStack> c, Function<ServerPlayer, Component> action) throws CommandSyntaxException {

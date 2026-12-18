@@ -101,6 +101,10 @@ public final class KingdomCommand {
                 .then(dungeon())
                 .then(clan())
                 .then(Commands.literal("land").executes(c -> reply(c, ZoneAdmin::here)))
+                .then(Commands.literal("bosses").executes(c -> reply(c, p -> {
+                    com.dominiontrademarketing.kingdomcore.quest.BossPath.open(p);
+                    return net.minecraft.network.chat.Component.empty();
+                })))
                 .then(Commands.literal("quest")
                         .then(Commands.literal("accept").then(Commands.argument("id", StringArgumentType.word()).suggests(QUESTS)
                                 .executes(c -> reply(c, p -> QuestManager.accept(p, StringArgumentType.getString(c, "id"))))))

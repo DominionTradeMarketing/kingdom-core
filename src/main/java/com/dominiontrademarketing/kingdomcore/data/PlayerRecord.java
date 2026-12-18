@@ -16,6 +16,10 @@ import net.minecraft.nbt.Tag;
 public final class PlayerRecord {
     public String classId = "";
     public long coins = 0;
+    /** Coins in the town bank: safe on death, earn interest. */
+    public long bank = 0;
+    /** Last day (contracts day number) bank interest was paid for; -1 before the first bank visit. */
+    public long bankDay = -1;
     /** Skills bought, per class id. Kept when switching class. */
     public final Map<String, Set<String>> skills = new LinkedHashMap<>();
     /** Active skill in each key slot (Z, X, C, V), per class id. Empty string = nothing. */
@@ -61,6 +65,8 @@ public final class PlayerRecord {
     public final Map<String, Long> pouch = new LinkedHashMap<>();
     /** Pouch-able items go straight into the pouch when picked up. */
     public boolean pouchAuto = true;
+    /** Junk blocks (tag kingdom_core:pouch_junk: cobblestone, dirt, gravel, seeds...) are auto-collected too. */
+    public boolean pouchJunk = true;
     /** Loose items nearby drift to the player (qol/Magnet). */
     public boolean magnet = true;
     /** Optional world events (qol/WorldEvents). Off until the player turns them on (person 2026-12-17: must be optional). */
@@ -74,6 +80,10 @@ public final class PlayerRecord {
     /** Wild sites found and looted, and the journal pages found (ids in kingdom_settings/wild.json). */
     public int sitesFound = 0;
     public int sitesLooted = 0;
+    /** Mining (mining/MiningPerks): ores mined with a pickaxe (not silk touch), the best mining rank paid out, geodes cracked. */
+    public long oresMined = 0;
+    public int miningRank = 0;
+    public int geodesCracked = 0;
     public final Set<String> lore = new LinkedHashSet<>();
     public int chestsEarned = 0;
     /** Daily contracts (qol/Contracts): the day the progress below is for, progress per contract, which were paid, and the chest. */
@@ -128,6 +138,8 @@ public final class PlayerRecord {
         CompoundTag t = new CompoundTag();
         t.putString("class", classId);
         t.putLong("coins", coins);
+        t.putLong("bank", bank);
+        t.putLong("bankDay", bankDay);
         CompoundTag sk = new CompoundTag();
         skills.forEach((cls, set) -> sk.put(cls, strings(set)));
         t.put("skills", sk);
@@ -168,6 +180,7 @@ public final class PlayerRecord {
         pouch.forEach(pouchTag::putLong);
         t.put("pouch", pouchTag);
         t.putBoolean("pouchOff", !pouchAuto);
+        t.putBoolean("pouchJunkOff", !pouchJunk);
         t.putBoolean("magnetOff", !magnet);
         t.putBoolean("worldEvents", worldEvents);
         CompoundTag collectedTag = new CompoundTag();
@@ -178,6 +191,9 @@ public final class PlayerRecord {
         t.putInt("eventsWon", eventsWon);
         t.putInt("sitesFound", sitesFound);
         t.putInt("sitesLooted", sitesLooted);
+        t.putLong("oresMined", oresMined);
+        t.putInt("miningRank", miningRank);
+        t.putInt("geodesCracked", geodesCracked);
         t.put("lore", strings(lore));
         t.putInt("chestsEarned", chestsEarned);
         t.putLong("contractDay", contractDay);
@@ -195,6 +211,8 @@ public final class PlayerRecord {
         PlayerRecord r = new PlayerRecord();
         r.classId = t.getString("class");
         r.coins = t.getLong("coins");
+        r.bank = Math.max(0, t.getLong("bank"));
+        r.bankDay = t.contains("bankDay") ? t.getLong("bankDay") : -1;
         CompoundTag sk = t.getCompound("skills");
         for (String cls : sk.getAllKeys()) readStrings(sk.getList(cls, Tag.TAG_STRING), r.skillsFor(cls));
         CompoundTag sl = t.getCompound("slots");
@@ -232,6 +250,7 @@ public final class PlayerRecord {
             if (n > 0) r.pouch.put(id, n);
         }
         r.pouchAuto = !t.getBoolean("pouchOff");
+        r.pouchJunk = !t.getBoolean("pouchJunkOff");
         r.magnet = !t.getBoolean("magnetOff");
         r.worldEvents = t.getBoolean("worldEvents");
         CompoundTag collectedTag = t.getCompound("collected");
@@ -241,6 +260,9 @@ public final class PlayerRecord {
         r.eventsWon = t.getInt("eventsWon");
         r.sitesFound = t.getInt("sitesFound");
         r.sitesLooted = t.getInt("sitesLooted");
+        r.oresMined = t.getLong("oresMined");
+        r.miningRank = t.getInt("miningRank");
+        r.geodesCracked = t.getInt("geodesCracked");
         readStrings(t.getList("lore", Tag.TAG_STRING), r.lore);
         r.chestsEarned = t.getInt("chestsEarned");
         r.contractDay = t.contains("contractDay") ? t.getLong("contractDay") : -1;

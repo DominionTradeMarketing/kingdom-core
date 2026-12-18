@@ -32,10 +32,15 @@ public final class ClientState {
             KingdomCore.LOGGER.warn("Bad Kingdom Core state from server", e);
             return;
         }
-        // A quest just taken becomes the tracked one, like most RPGs.
+        // A quest just taken becomes the tracked one, like most RPGs, except that a new bounty doesn't push the main
+        // story off the screen (play test 2026-12-17: "all it's doing is having me do bounty quests").
         if (!first) {
+            JsonObject current = null;
+            for (JsonObject q : activeQuests()) if (str(q, "id").equals(tracked)) current = q;
+            boolean onStory = current != null && current.has("story");
             for (JsonObject q : activeQuests()) {
-                if (!before.contains(str(q, "id"))) tracked = str(q, "id");
+                if (before.contains(str(q, "id"))) continue;
+                if (q.has("story") || !onStory) tracked = str(q, "id");
             }
         }
         if (Minecraft.getInstance().screen instanceof SkillScreen screen) screen.refresh();
@@ -48,6 +53,10 @@ public final class ClientState {
             o = JsonParser.parseString(json).getAsJsonObject();
         } catch (RuntimeException e) {
             KingdomCore.LOGGER.warn("Bad Kingdom Core screen from server", e);
+            return;
+        }
+        if (screen.equals("toast")) {
+            RewardToasts.show(o);
             return;
         }
         if (screen.equals("raid_banner")) {
@@ -75,6 +84,7 @@ public final class ClientState {
             case "kingdom" -> new KingdomScreen(o);
             case "station" -> new StationScreen(o);
             case "questlog" -> new QuestLogScreen();
+            case "bosses" -> new BossPathScreen(o);
             case "travel" -> new TravelScreen(o);
             case "pouch" -> new PouchScreen(o);
             default -> null;
@@ -94,7 +104,7 @@ public final class ClientState {
         tracked = questId;
     }
 
-    /** The one quest the HUD shows: the tracked one if it is still active, otherwise the first active one. */
+    /** The one quest the HUD shows: the tracked one if it is still active, otherwise the first active one (main story parts come first). */
     @Nullable
     public static JsonObject shownQuest() {
         java.util.List<JsonObject> active = activeQuests();
@@ -180,6 +190,12 @@ public final class ClientState {
 
     public static JsonArray quests() {
         return state.has("quests") ? state.getAsJsonArray("quests") : new JsonArray();
+    }
+
+    /** The quest the log highlights as "do this next": {"id","why"}, or null. */
+    @Nullable
+    public static JsonObject questNext() {
+        return state.has("questNext") && state.get("questNext").isJsonObject() ? state.getAsJsonObject("questNext") : null;
     }
 
     /** Today's daily contracts: {"list":[{text, have, count, coins, done}], "resetIn", "chest", "chestCoins"}, or null. */

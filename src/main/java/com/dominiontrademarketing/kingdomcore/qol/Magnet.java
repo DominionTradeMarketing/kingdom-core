@@ -61,7 +61,7 @@ public final class Magnet {
         if (thrower instanceof Player && thrower != p) return false;
         if (thrower == p && e.getAge() < 20 * 60) return false; // something you just threw down stays put
         ItemStack stack = e.getItem();
-        if (r.pouchAuto && Pouch.fits(stack)) return true;
+        if (Pouch.collects(r, stack)) return true;
         return fitsInInventory(p, stack);
     }
 
@@ -90,11 +90,11 @@ public final class Magnet {
         if (far.getDeltaMovement().horizontalDistanceSqr() > 1e-6) bad.add("far drop pulled");
         // a full inventory with no room: plain items stay put, pouch items still come
         for (int i = 0; i < p.getInventory().items.size(); i++) p.getInventory().items.set(i, new ItemStack(net.minecraft.world.item.Items.DIRT, 64));
-        ItemEntity cobble = new ItemEntity(p.level(), p.getX() + 3, p.getY() + 0.5, p.getZ(), new ItemStack(net.minecraft.world.item.Items.COBBLESTONE), 0, 0, 0);
+        ItemEntity cobble = new ItemEntity(p.level(), p.getX() + 3, p.getY() + 0.5, p.getZ(), new ItemStack(net.minecraft.world.item.Items.OAK_PLANKS), 0, 0, 0);
         cobble.setNoPickUpDelay();
         p.level().addFreshEntity(cobble);
         r.pouchAuto = true;
-        if (attracts(p, r, cobble)) bad.add("pulls cobblestone into a full inventory");
+        if (attracts(p, r, cobble)) bad.add("pulls planks into a full inventory");
         if (!attracts(p, r, loot)) bad.add("doesn't pull a pouch item when the inventory is full");
         loot.discard();
         far.discard();

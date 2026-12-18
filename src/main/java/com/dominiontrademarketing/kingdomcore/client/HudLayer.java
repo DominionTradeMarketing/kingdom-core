@@ -38,6 +38,7 @@ public final class HudLayer {
         renderSkillBar(g, mc);
         renderTracker(g, mc);
         RaidBanner.render(g, delta.getGameTimeDeltaPartialTick(false));
+        RewardToasts.render(g, delta.getGameTimeDeltaPartialTick(false));
     }
 
     // ------------------------------------------------------------ skill bar
@@ -193,12 +194,19 @@ public final class HudLayer {
             int sepY = cy[0] - 2;
             draw.add(() -> g.fill(x + 4, sepY, x + TRACKER_WIDTH - 4, sepY + 1, 0x40FFFFFF));
             boolean ready = ClientState.bool(q, "ready");
+            if (q.has("story")) {
+                // Main story label, like "Naga story 2/4"
+                String story = font.plainSubstrByWidth("★ " + ClientState.str(q, "story") + " " + ClientState.integer(q, "part") + "/" + ClientState.integer(q, "parts"), inner);
+                int sy = cy[0];
+                draw.add(() -> g.drawString(font, story, x + 4, sy, 0xFFD88CFF, true));
+                cy[0] += 10;
+            }
             String name = font.plainSubstrByWidth(ClientState.str(q, "name"), inner);
             int ny = cy[0];
             draw.add(() -> g.drawString(font, name, x + 4, ny, ready ? 0xFF7CFC7C : 0xFFFFE080, true));
             cy[0] += 10;
             if (ready) {
-                String back = font.plainSubstrByWidth("Return to the " + ClientState.str(q, "giver"), inner - 6);
+                String back = font.plainSubstrByWidth("Done! Hand it in: quest log (J)", inner - 6);
                 int ly = cy[0];
                 draw.add(() -> g.drawString(font, back, x + 8, ly, 0xFF7CFC7C, true));
                 cy[0] += 10;
@@ -239,8 +247,7 @@ public final class HudLayer {
         int bottom = cy[0] + 1;
         g.pose().pushPose();
         g.pose().scale(scale, scale, 1);
-        g.fill(x, y, x + TRACKER_WIDTH, bottom, 0x70000000);
-        g.fill(x, y, x + TRACKER_WIDTH, y + 1, 0xFFE0B040);
+        HudStyle.plate(g, x, y, TRACKER_WIDTH, bottom - y); // same plate as the party frames and chips
         draw.forEach(Runnable::run);
         g.pose().popPose();
     }
