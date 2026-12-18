@@ -1,22 +1,14 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "category": "equipment",
-  "key": {
-    "G": {
-      "item": "kingdom_core:shale_gel"
-    },
-    "S": {
-      "item": "minecraft:stick"
-    },
-    "N": {
-      "item": "kingdom_core:naga_steel"
-    }
+  "type": "kingdom_core:gear_upgrade",
+  "template": {
+    "item": "kingdom_core:shale_gel"
   },
-  "pattern": [
-    "GNG",
-    " N ",
-    " S "
-  ],
+  "base": {
+    "item": "kingdom_core:steel_hammer"
+  },
+  "addition": {
+    "item": "kingdom_core:naga_steel"
+  },
   "result": {
     "id": "kingdom_core:shaleguard_maul",
     "count": 1

@@ -193,26 +193,21 @@ public final class TownNpcs {
     }
 
     /**
-     * The class gear ladder (three tiers, where you are, what each gives) and the next pieces as rows you can click:
-     * tier 1 is bought on the spot, tier 2 and 3 are forged here once you carry what they take.
+     * The class gear ladder (ten tiers, where you are, what each needs and gives) and the next pieces as rows you can
+     * click: tier 1 is bought on the spot, later tiers are forged here once you have the level, the boss and the parts.
      */
     private static void gearPath(ServerPlayer player, com.dominiontrademarketing.kingdomcore.rules.ClassDefinition cls, ClientSync.Dialog d) {
         List<com.dominiontrademarketing.kingdomcore.gear.GearDefinition> sets = GearPath.sets(cls.id());
         int goal = GearPath.goalTier(player, sets);
         d.chip(cls.name(), "info");
         d.chip(goal == 0 ? "Best gear: done" : "Working on: tier " + goal, goal == 0 ? "good" : "warn");
-        d.section("Your " + cls.name() + " gear: 3 tiers");
+        d.section("Your " + cls.name() + " gear: " + sets.size() + " tiers");
         for (var set : sets) {
             int have = GearPath.owned(player, set);
-            String how = switch (set.tier()) {
-                case 1 -> "Buy here for coins";
-                case 2 -> "Forged here: monster parts + Naga Steel";
-                default -> "Upgrade tier 2 here: boss part + Hydrafire Bronze";
-            };
             d.info(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(GearPath.item(set, 2)).toString(),
                     "Tier " + set.tier() + " · " + set.name() + "  " + have + "/" + GearPath.PIECES.length,
-                    how + " · full set: " + set.bonus().text());
-            d.tag(have == GearPath.PIECES.length ? "\u2714" : set.tier() == goal ? "Now" : set.tier() < goal ? "" : "Later");
+                    GearPath.howTo(set) + " · full set: " + set.bonus().text());
+            d.tag(GearPath.tag(player, set, goal));
         }
         List<GearPath.Step> next = GearPath.next(player, cls);
         if (next.isEmpty()) return;
@@ -226,6 +221,8 @@ public final class TownNpcs {
                 } else {
                     d.locked(id, s.name(), s.price() + " coins · you have " + coins + ". Bounties and mining pay well");
                 }
+            } else if (s.lock() != null) {
+                d.locked(id, s.name(), "Tier " + s.set().tier() + " " + s.lock());
             } else if (s.ready()) {
                 d.action(id, "Forge " + s.name(), "Uses " + GearPath.strip(GearPath.needText(s.needs())), "kingdom town gear forge " + id);
                 d.tag("Ready");

@@ -1,0 +1,30 @@
+{
+  "_comment": "Draft numbers, written by tools/gear/make_tiers.py (edit the curve there). Item stats are read when the game starts; set_bonus.amount also reloads with /reload. damage and speed are what the tooltip shows.",
+  "name": "Frostforged",
+  "class": "warrior",
+  "tier": 9,
+  "armor": {
+    "helmet": 3,
+    "chestplate": 8,
+    "leggings": 6,
+    "boots": 3,
+    "toughness": 4,
+    "health": 6,
+    "durability": 48,
+    "enchantability": 17,
+    "sound": "iron",
+    "repair": "kingdom_core:frostforged_steel"
+  },
+  "weapon": {
+    "id": "frostforged_longsword",
+    "type": "longsword",
+    "damage": 13,
+    "speed": 1.6,
+    "durability": 2600
+  },
+  "set_bonus": {
+    "type": "kill_heal",
+    "amount": 6,
+    "text": "Kills heal 3 hearts"
+  }
+}

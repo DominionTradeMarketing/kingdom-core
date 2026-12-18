@@ -376,6 +376,7 @@ public final class ClientSync {
         o.addProperty("level", r.level);
         o.addProperty("xp", r.xp);
         o.addProperty("xpNeed", Definitions.levels().need(r.level));
+        o.addProperty("gearTier", com.dominiontrademarketing.kingdomcore.gear.GearTiers.allowed(player));
         JsonObject town = townJson(player.server);
         if (town != null) o.add("town", town);
         // named places for Xaero's minimap and world map (client/map)
