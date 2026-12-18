@@ -1431,14 +1431,15 @@ public final class PlaytestClient {
             Entity near = null;
             for (Entity part : h.getParts()) {
                 // Heads that haven't grown yet park far away (at the world origin): only parts on the body count.
-                if (part.getBbWidth() > 0.1f && part.distanceTo(h) < 12
+                // Not a head: an open mouth is Twilight Forest's own rule; this checks our body hits.
+                if (part.getBbWidth() > 0.1f && part.distanceTo(h) < 12 && !part.getClass().getSimpleName().contains("Head")
                         && (near == null || part.getBoundingBox().distanceToSqr(mc.player.getEyePosition()) < near.getBoundingBox().distanceToSqr(mc.player.getEyePosition()))) near = part;
             }
             if (near == null) return true;
             double reach = Math.sqrt(near.getBoundingBox().distanceToSqr(mc.player.getEyePosition()));
             if (t >= 30 && reach < 2.8) {
                 hydraStartDist = ((net.minecraft.world.entity.LivingEntity) h).getHealth();
-                note(String.format(Locale.ROOT, "swinging at a Hydra part %.1f blocks away after %d ticks", reach, t));
+                note(String.format(Locale.ROOT, "swinging at a Hydra %s %.1f blocks away after %d ticks", near.getClass().getSimpleName(), reach, t));
                 mc.gameMode.attack(mc.player, near);
                 mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
                 return true;
