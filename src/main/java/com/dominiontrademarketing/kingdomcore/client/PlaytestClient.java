@@ -1010,7 +1010,7 @@ public final class PlaytestClient {
         cmd(s, "kingdom admin mates demo party Ash " + x + " " + y + " " + (z - 10) + " 00000001-0000-0002-0000-000300000004");
         cmd(s, "kingdom admin mates demo clan Freya " + (x + 16) + " " + y + " " + (z - 28) + " 00000001-0000-0002-0000-000300000005");
         cmd(s, "kingdom admin mates demo party Rowan " + (x + 300) + " " + y + " " + (z + 300));
-        cmd(s, "summon kingdom_core:road_bandit " + (x + 6) + " " + y + " " + (z - 12) + " {NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,Tags:[\"pt_mate\"]}");
+        cmd(s, "summon kingdom_core:road_bandit " + (x + 6) + " " + y + " " + (z - 12) + " {NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,Tags:[\"pt_mate\",\"pt_bandit\"]}");
         cmd(s, "summon kingdom_core:road_bandit " + (x - 6) + " " + (y + 12) + " " + (z - 12) + " {NoAI:1b,NoGravity:1b,Invulnerable:1b,PersistenceRequired:1b,Tags:[\"pt_mate\"]}");
         waitTicks(s, 60);
         check(s, () -> {
@@ -1035,7 +1035,8 @@ public final class PlaytestClient {
         });
         shot(s, "mates-first-person");
         // look at the bandit: its name and health show over its head (Neat-style target plate)
-        cmd(s, "tp @s ~ ~ ~ facing " + (x + 6.5) + " " + (y + 1) + " " + (z - 11.5));
+        // eyes to eyes ("facing <pos>" aims from the feet, which looked over its head)
+        cmd(s, "tp @s ~ ~ ~ facing entity @e[tag=pt_bandit,limit=1] eyes");
         waitFor(s, "the bandit's name plate", () -> !TargetPlate.lastName().isEmpty(), 60);
         check(s, () -> {
             String name = TargetPlate.lastName();

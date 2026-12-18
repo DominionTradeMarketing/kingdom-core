@@ -410,8 +410,18 @@ public final class KingdomCommand {
                                 .then(Commands.argument("x", IntegerArgumentType.integer()).then(Commands.argument("y", IntegerArgumentType.integer())
                                         .then(Commands.argument("z", IntegerArgumentType.integer())
                                                 .executes(c -> matesDemo(c, null))
-                                                .then(Commands.argument("entity", EntityArgument.entity())
-                                                        .executes(c -> matesDemo(c, EntityArgument.getEntity(c, "entity").getUUID())))))))));
+                                                // the id of an entity that stands in for the mate's body (no lookup: it may not be loaded yet)
+                                                .then(Commands.argument("entity", StringArgumentType.word())
+                                                        .executes(c -> {
+                                                            java.util.UUID id;
+                                                            try {
+                                                                id = java.util.UUID.fromString(StringArgumentType.getString(c, "entity"));
+                                                            } catch (IllegalArgumentException e) {
+                                                                c.getSource().sendFailure(Chat.error("Not an entity id (UUID)."));
+                                                                return 0;
+                                                            }
+                                                            return matesDemo(c, id);
+                                                        })))))));
     }
 
     private static int matesDemo(CommandContext<CommandSourceStack> c, java.util.UUID entity) throws CommandSyntaxException {
