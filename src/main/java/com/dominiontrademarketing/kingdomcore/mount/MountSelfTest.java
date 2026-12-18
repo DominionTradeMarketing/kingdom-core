@@ -98,11 +98,23 @@ public final class MountSelfTest {
                 if (Math.abs(m.getAttributeBaseValue(Attributes.MOVEMENT_SPEED) - starter.speed()) > 1e-6) bad.add("speed wrong");
                 if (!m.texture().equals(starter.texture(starter.defaultCoat()))) bad.add("coat texture " + m.texture());
                 if (m.shouldBeSaved()) bad.add("mount would be saved with the world");
-                // players and falls don't hurt it
+                // only enemies hurt it: never a player, a player's arrow or spell, fire, lava, a blast or a fall
                 float hp = m.getHealth();
-                m.hurt(level.damageSources().playerAttack(hero), 10f);
-                m.hurt(level.damageSources().fall(), 10f);
-                if (m.getHealth() < hp) bad.add("a player or a fall hurt the mount");
+                var src = level.damageSources();
+                m.hurt(src.playerAttack(hero), 10f);
+                m.hurt(src.indirectMagic(hero, hero), 10f);
+                m.hurt(src.explosion(hero, hero), 10f);
+                m.hurt(src.thorns(hero), 10f);
+                m.hurt(src.generic(), 10f);
+                m.hurt(src.magic(), 10f);
+                m.hurt(src.inFire(), 10f);
+                m.hurt(src.lava(), 10f);
+                m.hurt(src.fall(), 10f);
+                m.clearFire();
+                if (m.getHealth() < hp) bad.add("a player, a player's skill or the world hurt the mount");
+                m.hurt(enemyHit(level), 4f);
+                if (m.getHealth() >= hp) bad.add("an enemy couldn't hurt the mount");
+                m.setHealth(m.getMaxHealth());
                 if (m.causeFallDamage(30f, 1f, level.damageSources().fall())) bad.add("fall damage");
             }
             // whistle again while it's out (not riding): it comes over instead of a second one appearing
@@ -137,7 +149,7 @@ public final class MountSelfTest {
 
             // knocked out: rests, then the Stablemaster patches it up
             if (after != null) {
-                after.hurt(level.damageSources().generic(), 1000f);
+                after.hurt(enemyHit(level), 1000f);
                 if (after.isAlive()) bad.add("mount survived 1000 damage");
                 if (Mounts.outFor(hero) != null) bad.add("knocked-out mount still counted as out");
                 if (Mounts.recoverySeconds(hero) <= 0) bad.add("no rest after a knock out");
@@ -437,7 +449,7 @@ public final class MountSelfTest {
         if (bag.getContainerSize() != Math.min(3, s.upgrade(MountUpgrade.SADDLEBAGS)) * 9) bad.add("bag size " + bag.getContainerSize());
         bag.setItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 5));
         bag.stopOpen(hero);
-        if (again != null) again.hurt(level.damageSources().generic(), 1000f);
+        if (again != null) again.hurt(enemyHit(level), 1000f);
         if (s.bags.get(0).getItem() != net.minecraft.world.item.Items.DIAMOND || s.bags.get(0).getCount() != 5) bad.add("bag item lost after a knock out");
         if (MountBags.cantOpen(hero) == null) bad.add("bags opened with no mount out");
         var saved = s.save(level.registryAccess());
@@ -449,6 +461,12 @@ public final class MountSelfTest {
         java.util.Collections.fill(s.bags, net.minecraft.world.item.ItemStack.EMPTY);
         s.upgrades.clear();
         s.ridden.clear();
+    }
+
+    /** A hit from an enemy (a zombie), the only thing that can hurt a mount. */
+    private static net.minecraft.world.damagesource.DamageSource enemyHit(ServerLevel level) {
+        var zombie = net.minecraft.world.entity.EntityType.ZOMBIE.create(level);
+        return level.damageSources().mobAttack(zombie);
     }
 
     /** Each perk does what it says, with the hero riding {@code mount}. */

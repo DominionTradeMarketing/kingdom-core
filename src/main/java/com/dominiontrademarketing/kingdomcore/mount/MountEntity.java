@@ -30,7 +30,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * A player's own mount, called with the whistle. It rides like a vanilla horse (saddled and tame from the start),
- * but only its owner can ride it, players can't hurt it, it takes no fall damage, it swims instead of sinking, and
+ * but only its owner can ride it, only enemies can hurt it (never players, their skills or the world), it takes no fall damage, it swims instead of sinking, and
  * it is never saved with the world: {@link Mounts} calls it and sends it home. A mount that loses all its health is
  * "knocked out" and runs back to the Stable for a while (nothing is ever lost).
  */
@@ -180,7 +180,7 @@ public class MountEntity extends AbstractHorse {
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
-        if (source.getEntity() instanceof Player || source.is(DamageTypeTags.IS_FALL) || source.is(DamageTypeTags.IS_DROWNING)) return false;
+        if (!fromEnemy(source)) return false; // only enemies can hurt a mount: never players, their skills, pets or the world
         if (source.is(DamageTypeTags.IS_FIRE) && !level().isClientSide) {
             MountDefinition def = Mounts.get(mountId());
             if (def != null && def.hasPerk("fire_proof")) {
@@ -189,6 +189,21 @@ public class MountEntity extends AbstractHorse {
             }
         }
         return super.hurt(source, amount);
+    }
+
+    /**
+     * True when this damage comes from an enemy: a mob that isn't a player, a companion or a player's pet. Players (the
+     * owner, party mates, anyone), their skills, arrows, fire and blasts never hurt a mount, and neither do falls, lava,
+     * drowning or other world damage. Only /kill and the void get through anyway.
+     */
+    static boolean fromEnemy(DamageSource source) {
+        if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return true;
+        net.minecraft.world.entity.Entity attacker = source.getEntity();
+        if (!(attacker instanceof net.minecraft.world.entity.LivingEntity) || attacker instanceof Player) return false;
+        if (attacker instanceof com.dominiontrademarketing.kingdomcore.companion.CompanionEntity) return false;
+        if (attacker instanceof MountEntity) return false;
+        if (attacker instanceof net.minecraft.world.entity.OwnableEntity pet && pet.getOwnerUUID() != null) return false;
+        return true;
     }
 
     @Override
