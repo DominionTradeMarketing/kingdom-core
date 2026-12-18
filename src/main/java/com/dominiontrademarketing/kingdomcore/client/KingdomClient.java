@@ -67,6 +67,7 @@ public final class KingdomClient {
         RewardToasts.init();
         TravelClient.init(modBus);
         KingdomMenu.init(modBus);
+        Nav.init();
         com.dominiontrademarketing.kingdomcore.client.map.MapLandmarks.init(modBus);
         MatesClient.init(modBus);
         TargetPlate.init();

@@ -1749,10 +1749,23 @@ public final class PlaytestClient {
             var sp = steward.blockPosition();
             tp(more, sp.getX() + 2.5, sp.getY(), sp.getZ() + 0.5, sp.getX() + 0.5, sp.getY() + 1.5, sp.getZ() + 0.5);
             more.add((m, u) -> {
-                NpcEntity st = nearestNpc(m, "Steward", 8);
-                if (st != null) m.gameMode.interact(m.player, st, InteractionHand.MAIN_HAND);
-                else problem("lost the Steward");
-                return true;
+                // the Keep's builders can move the Steward (and us) while it goes up: follow it for a while
+                NpcEntity st = nearestNpc(m, "Steward", 4);
+                if (st != null) {
+                    m.gameMode.interact(m.player, st, InteractionHand.MAIN_HAND);
+                    return true;
+                }
+                if (u >= 400) {
+                    NpcEntity far = nearestNpc(m, "Steward", 128);
+                    problem("lost the Steward" + (far == null ? "" : " (it is at " + far.blockPosition().toShortString() + ")"));
+                    return true;
+                }
+                if (u % 60 == 0) {
+                    NpcEntity far = nearestNpc(m, "Steward", 128);
+                    if (far != null) m.player.connection.sendCommand(String.format(Locale.ROOT, "tp @s %.1f %.1f %.1f facing %.1f %.1f %.1f",
+                            far.getX() + 2, far.getY(), far.getZ(), far.getX(), far.getY() + 1.5, far.getZ()));
+                }
+                return false;
             });
             waitFor(more, "a screen from the Steward", () -> Minecraft.getInstance().screen != null, 100);
             layout(more, "Steward");
@@ -2229,6 +2242,13 @@ public final class PlaytestClient {
             } catch (RuntimeException e) {
                 KingdomCore.LOGGER.error("{}layout of {} threw", PREFIX, label, e);
                 problems.add(label + " layout threw " + e);
+            }
+            // readability (docs/ui-design-system.md) at GUI scale 2, 3 and 4, with a picture of each in screenshots/
+            for (int scale : Readability.SCALES) {
+                Readability.Result r = Readability.check(mc, screen, "ui-" + label, scale, mc.gameDirectory.toPath().resolve("screenshots"));
+                if (Readability.strict(screen)) problems.addAll(r.problems());
+                else r.problems().forEach(p -> note("readability (not yet strict): " + p));
+                r.notes().forEach(p -> note("readability: " + p));
             }
             screen.init(mc, mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
             LayoutTest.check(screen, label, mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight(), problems);
