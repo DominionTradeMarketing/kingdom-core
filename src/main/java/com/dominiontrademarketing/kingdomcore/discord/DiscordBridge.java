@@ -93,8 +93,8 @@ public final class DiscordBridge {
     private static java.util.concurrent.ScheduledFuture<?> pollTask;
     private static DiscordGateway gateway;
 
-    static final String INSTALLER_URL = "https://github.com/DominionTradeMarketing/kingdom-core/raw/pack/Install%20Kingdom%20Core.bat";
-    static final String PRISM_URL = "https://github.com/DominionTradeMarketing/kingdom-core/raw/pack/KingdomCore-Prism.zip";
+    static final String INSTALLER_URL = "https://github.com/xelaton/kingdom-core/raw/pack/Install%20Kingdom%20Core.bat";
+    static final String PRISM_URL = "https://github.com/xelaton/kingdom-core/raw/pack/KingdomCore-Prism.zip";
 
     private DiscordBridge() {}
 
@@ -439,7 +439,7 @@ public final class DiscordBridge {
             try {
                 HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(url))
                         .timeout(Duration.ofSeconds(15))
-                        .header("User-Agent", "DiscordBot (https://github.com/DominionTradeMarketing/kingdom-core, 1.0)");
+                        .header("User-Agent", "DiscordBot (https://github.com/xelaton/kingdom-core, 1.0)");
                 if (auth != null) b.header("Authorization", auth);
                 if (body != null) {
                     b.header("Content-Type", "application/json");
