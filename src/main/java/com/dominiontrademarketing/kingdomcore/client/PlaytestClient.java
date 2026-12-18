@@ -2113,6 +2113,7 @@ public final class PlaytestClient {
         waitFor(s, "back on the mount", () -> Minecraft.getInstance().player.isPassenger(), 60);
         cmd(s, "kingdom mount whistle");
         waitFor(s, "the mount to go home", () -> !Minecraft.getInstance().player.isPassenger(), 60);
+        farWhistle(s);
         // default setting: step off and the mount goes home by itself 3 seconds later
         cmd(s, "kingdom mount stay off");
         waitTicks(s, 5);
@@ -2130,7 +2131,6 @@ public final class PlaytestClient {
             }
             return true;
         }, 140);
-        farWhistle(s);
         waterCrossing(s);
     }
 
@@ -2139,6 +2139,10 @@ public final class PlaytestClient {
      * and then vanish a few seconds later, because the server lost track of it while the new area was still loading.
      */
     private static void farWhistle(List<Step> s) {
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            farHome = new double[] {mc.player.getX(), mc.player.getY(), mc.player.getZ()};
+        });
         int[] w = wild();
         int cx = w[0] + 60; // beside the enemy lookbook yard, not over it (a roof would darken its pictures)
         int y = w[1] + 40, x1 = cx - 6, x2 = cx + 6, z1 = w[2] - 30, z2 = w[2] + 4;
@@ -2165,8 +2169,14 @@ public final class PlaytestClient {
             else note(String.format(Locale.ROOT, "whistled after a long teleport, rode %.1f blocks and kept the mount", rode));
         });
         cmd(s, "kingdom mount whistle"); // send it home
-        waitTicks(s, 20);
+        waitFor(s, "the mount to go home after the long teleport", () -> !Minecraft.getInstance().player.isPassenger(), 60);
+        // and back to town, where the rest of the mount checks run
+        run(s, () -> Minecraft.getInstance().player.connection.sendCommand(
+                String.format(Locale.ROOT, "tp @s %.1f %.1f %.1f", farHome[0], farHome[1], farHome[2])));
+        waitTicks(s, 40);
     }
+
+    private static double[] farHome = {0, 0, 0};
 
     /**
      * Water: a glass tank of deep water high above town (nothing of the town is touched). Drop in, whistle while
