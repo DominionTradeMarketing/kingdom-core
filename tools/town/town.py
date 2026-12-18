@@ -2876,10 +2876,100 @@ def training_yard(x0, z0, x1, z1):
         put(x + 1, GROUND + 1, z1 - 1, "spruce_stairs[facing=north]")
     mark(x0, z0, x1, z1, 1)
     cx = (x0 + x1) // 2
+    path_to_road(cx, z0, ("north",))
+    path_to_road(x0, (z0 + z1) // 2, ("west",))
     EXTRA_LABELS.append({"name": "Training Yard", "ground": [cx, GROUND + 1, z0 - 1], "pos": [cx, GROUND + 5, z0 - 1]})
     SIGN_PLACES["Training Yard"] = (cx, (z0 + z1) // 2)
     VIEWS["training-yard"] = [x0 - 4, GROUND + 6, z0 - 4, x0 + (x1 - x0) // 3, GROUND + 1, dz]
     print("training yard: dummies", dummies, "at", x0, z0, x1, z1)
+    return True
+
+
+
+def workshop(x0, z0, x1, z1):
+    """Public Workshop by the Blacksmith (town life plan item 4): an open-sided timber hall where anyone can use
+    the work stations without storage (the town is protected land: these are the blocks anyone may use there).
+    Crafting tables, a smithing table, stonecutter, loom, grindstone, fletching and cartography tables. No anvil
+    (it wears out and would vanish) and no enchanting table (enchanting is the kingdoms' Enchanter's Altar)."""
+    if not _plot_ok(x0 - 1, z0 - 1, x1 + 1, z1 + 1):
+        return False
+    y = GROUND + 1
+    # stone plinth with a plank floor
+    for x in range(x0, x1 + 1):
+        for z in range(z0, z1 + 1):
+            edge = x in (x0, x1) or z in (z0, z1)
+            put(x, GROUND, z, stone_wall_block() if edge else "spruce_planks")
+            for yy in range(y, y + 6):
+                put(x, yy, z, "air")
+    # timber posts every 4 blocks around the edge, a beam on top
+    for x in range(x0, x1 + 1):
+        for z in range(z0, z1 + 1):
+            if not (x in (x0, x1) or z in (z0, z1)):
+                continue
+            post = (x - x0) % 4 == 0 or x == x1
+            post = post if z in (z0, z1) else ((z - z0) % 4 == 0 or z == z1)
+            if post:
+                for yy in range(y, y + 4):
+                    put(x, yy, z, "dark_oak_log[axis=y]")
+            put(x, y + 4, z, "dark_oak_log[axis=x]" if z in (z0, z1) else "dark_oak_log[axis=z]")
+    # back wall (north): plaster between the posts, with windows
+    for x in range(x0 + 1, x1):
+        if (x - x0) % 4 == 0:
+            continue
+        for yy in range(y, y + 4):
+            put(x, yy, z0, "glass_pane" if yy == y + 2 and (x - x0) % 4 == 2 else "calcite")
+    gable_roof(x0, z0, x1, z1, y + 5, "spruce", "x", "calcite")
+    # work benches along the back wall and the two short sides
+    stations = ["crafting_table", "smithing_table", "stonecutter[facing=south]", "crafting_table", "loom[facing=south]",
+                "fletching_table", "cartography_table", "crafting_table", "grindstone[face=floor,facing=south]"]
+    i = 0
+    for x in range(x0 + 1, x1):
+        if (x - x0) % 4 == 0 or i >= len(stations):
+            continue
+        put(x, y, z0 + 1, stations[i])
+        i += 1
+    # a long table in the middle with lanterns and some tools lying about (barrels are decor only: protected)
+    mz = (z0 + z1) // 2 + 1
+    for x in range(x0 + 3, x1 - 2):
+        put(x, y, mz, "spruce_fence")
+        put(x, y + 1, mz, "spruce_pressure_plate" if (x - x0) % 3 else "lantern")
+    for x in range(x0 + 2, x1 - 1, 4):
+        put(x, y + 4 - 1, mz - 2, "lantern[hanging=true]")
+    cx = (x0 + x1) // 2
+    path_to_road(cx, z1, ("south", "east"))
+    path_to_road(x1, (z0 + z1) // 2, ("east", "south"))
+    mark(x0, z0, x1, z1, 2)
+    EXTRA_LABELS.append({"name": "Workshop", "ground": [cx, GROUND + 1, z1 + 1], "pos": [cx, y + 9, z1 + 1]})
+    SIGN_PLACES["Workshop"] = (cx, (z0 + z1) // 2)
+    VIEWS["workshop"] = [cx + 3, y + 3, z1 + 7, cx, y + 1, z0 + 1]
+    print("workshop at", x0, z0, x1, z1, "stations", i)
+    return True
+
+
+
+def path_to_road(x, z, dirs=("north", "south", "east", "west"), reach=30):
+    """Lays a footpath from (x, z) to the nearest road in one of the given directions, over level grass only."""
+    best = None
+    for f in dirs:
+        dx, dz = DXZ[f]
+        for d in range(1, reach):
+            tx, tz = x + dx * d, z + dz * d
+            if not (0 <= tx < SIZE and 0 <= tz < SIZE) or RIVER_MASK[tx, tz] or HMAP[tx, tz] != GROUND:
+                break
+            if ROAD_MASK[tx, tz]:
+                if best is None or d < best[0]:
+                    best = (d, dx, dz)
+                break
+            if USED[tx, tz] and d > 2:
+                break
+    if not best:
+        return False
+    d, dx, dz = best
+    for k in range(1, d):
+        tx, tz = x + dx * k, z + dz * k
+        put(tx, GROUND, tz, mix(*PATH))
+        if _soft(get(tx, GROUND + 1, tz)):
+            put(tx, GROUND + 1, tz, "air")
     return True
 
 
@@ -2900,6 +2990,7 @@ def town_life():
     place_near(tavern_garden, 20, 204, 23, 21)
     place_near(meadow, 12, 66, 31, 31)
     place_near(training_yard, 236, 170, 38, 28, reach=24)
+    place_near(workshop, 196, 200, 17, 11, reach=24)
     wells([(200, 236), (96, 236), (220, 170), (104, 136)])
     print("house yards:", YARDS)
 
