@@ -18,6 +18,7 @@ GECKOLIB_VERSION="4.7.1"      # same as gradle.properties (animated enemies)
 BETTER_COMBAT_VERSION="VhIOvcXP"   # Better Combat 2.4.0 (Modrinth version id, same as gradle.properties)
 PLAYERANIMATOR_VERSION="HJZB6bmA"  # Player Animator 2.0.4, needed by Better Combat
 CLOTH_CONFIG_VERSION="hKRoaPL6"    # Cloth Config 15.0.166, needed by Better Combat
+CURIOS_VERSION="8lywiRts"          # Curios 9.6.1, the ring slot for class rings (same as gradle.properties)
 REPO="xelaton/kingdom-core"
 SERVER_DIR="${1:-$HOME/kingdom-core-server}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -75,6 +76,8 @@ get_modrinth tectonic "$TECTONIC_VERSION"
 get_modrinth better-combat "$BETTER_COMBAT_VERSION"
 get_modrinth playeranimator "$PLAYERANIMATOR_VERSION"
 get_modrinth cloth-config "$CLOTH_CONFIG_VERSION"
+# Curios: the ring slot for Jeweler class rings (every client needs it too)
+get_modrinth curios "$CURIOS_VERSION"
 
 # 2c. GeckoLib (animated enemy models; every client needs it too)
 GECKO_JAR="mods/geckolib-neoforge-1.21.1-${GECKOLIB_VERSION}.jar"

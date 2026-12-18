@@ -284,7 +284,8 @@ public final class MiningPerks {
 
     /** Ore Sense reach: the rank's, plus the Gemforged set bonus. */
     static int senseRadius(ServerPlayer p) {
-        return rank(p).senseRadius() + (Gemforged.fullSet(p) ? Gemforged.SENSE_BONUS : 0);
+        return rank(p).senseRadius() + (Gemforged.fullSet(p) ? Gemforged.SENSE_BONUS : 0)
+                + (int) com.dominiontrademarketing.kingdomcore.accessory.Accessories.charmValue(p, "prospectors_charm", "prospector_sense", 0);
     }
 
     /** Ores within {@code radius} (a sphere), nearest first: {x, y, z, rgb, rich ? 1 : 0}. */
