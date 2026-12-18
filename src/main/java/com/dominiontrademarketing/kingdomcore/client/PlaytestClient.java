@@ -2095,6 +2095,18 @@ public final class PlaytestClient {
                 }
             });
             shot(x, "cave-inside");
+            // light in the cave: glow spots around us and the lantern trail on from the foot of the stairs
+            cmd(x, "kingdom admin caves light");
+            waitFor(x, "the cave light report", () -> chatAll().contains("CAVE_LIGHT "), 200);
+            run(x, () -> {
+                String chat = chatAll();
+                int at = chat.indexOf("CAVE_LIGHT ");
+                String line = at < 0 ? "" : chat.substring(at, Math.min(chat.length(), at + 70)).split("\n")[0];
+                note("cave light: " + line);
+                if (line.contains("route=0")) problem("the lantern trail found no way from the entrance into the cave (" + line + ")");
+            });
+            waitTicks(x, 40);
+            shot(x, "cave-lit");
             // an underground find (Miner Camp: lanterns, rails, its cache) built in this cave, and a look at it
             cmd(x, "kingdom admin wild place miner_camp");
             waitFor(x, "a Miner Camp in the cave", () -> chatAll().contains("CAVE_FIND ") || chatAll().contains("No flat cave floor"), 100);
