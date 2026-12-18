@@ -3,13 +3,14 @@
   "giver": "quest_board",
   "repeatable": true,
   "cooldown_minutes": 30,
-  "description": "Slimes are bouncing out of the swamp and into the crops. Squash them.",
+  "description": "Slimes are bouncing into the crops. Squash them.",
   "objectives": [
     {
       "type": "kill",
       "target": "minecraft:slime",
       "text": "Slimes squashed",
-      "count": 8
+      "count": 8,
+      "hint": "Day or night, past the safe ring. They come to you; follow the arrow."
     }
   ],
   "rewards": {

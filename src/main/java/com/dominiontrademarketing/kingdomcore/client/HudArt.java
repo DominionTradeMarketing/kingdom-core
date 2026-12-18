@@ -32,6 +32,25 @@ public final class HudArt {
         RenderSystem.disableBlend();
     }
 
+    /**
+     * Draws a texture as a stretchable bar: the left {@code capL} and right {@code capR} texture pixels keep their shape
+     * (scaled to the box height), only the middle stretches. Only the screen part left of {@code fraction} is drawn.
+     */
+    public static void bar(GuiGraphics g, String name, int x, int y, int w, int h, int texW, int texH, int capL, int capR, float fraction) {
+        int sw = Math.round(w * Math.max(0, Math.min(1, fraction)));
+        if (sw <= 0) return;
+        int left = Math.round(capL * (float) h / texH);
+        int right = Math.round(capR * (float) h / texH);
+        int mid = Math.max(1, w - left - right);
+        g.enableScissor(x, y, x + sw, y + h);
+        RenderSystem.enableBlend();
+        g.blit(tex(name), x, y, left, h, 0f, 0f, capL, texH, texW, texH);
+        g.blit(tex(name), x + left, y, mid, h, (float) capL, 0f, texW - capL - capR, texH, texW, texH);
+        g.blit(tex(name), x + left + mid, y, right, h, (float) (texW - capR), 0f, capR, texH, texW, texH);
+        RenderSystem.disableBlend();
+        g.disableScissor();
+    }
+
     /** A 32x32 icon drawn at {@code size x size}. */
     public static void icon(GuiGraphics g, String name, int x, int y, int size) {
         draw(g, "icon_" + name, x, y, size, size, 32, 32);

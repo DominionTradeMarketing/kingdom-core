@@ -29,9 +29,6 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
-import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
-import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -160,13 +157,16 @@ public final class WildSites {
         r.sitesFound++;
         data.setDirty();
         WildSettings s = settings();
-        p.connection.send(new ClientboundSetTitlesAnimationPacket(8, 50, 15));
-        p.connection.send(new ClientboundSetTitleTextPacket(Component.literal(site.name()).withStyle(ChatFormatting.GOLD)));
-        p.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal("Discovered").withStyle(ChatFormatting.GRAY)));
         p.playNotifySound(SoundEvents.UI_TOAST_IN, SoundSource.PLAYERS, 0.8f, 0.9f);
-        p.sendSystemMessage(Component.literal("✦ Discovered: " + site.name()).withStyle(ChatFormatting.GOLD)
-                .append(Component.literal(site.text().isEmpty() ? "" : "  " + site.text()).withStyle(ChatFormatting.GRAY)));
-        if (s.discoverCoins() > 0) Coins.give(p, s.discoverCoins(), "found " + site.name());
+        // one banner with the coins on it, not a title plus two chat lines (play test 2026-12-18)
+        java.util.List<String> chips;
+        com.dominiontrademarketing.kingdomcore.network.Toasts.begin(p);
+        try {
+            if (s.discoverCoins() > 0) Coins.give(p, s.discoverCoins(), "found " + site.name());
+        } finally {
+            chips = com.dominiontrademarketing.kingdomcore.network.Toasts.end(p);
+        }
+        com.dominiontrademarketing.kingdomcore.network.Toasts.show(p, "found", "Discovered", site.name(), site.text(), chips);
         BlockPos pos = be.getBlockPos();
         if (p.level().dimension() == Level.OVERWORLD) {
             // Xaero's Minimap shows this with an Add button that puts the site on the map
