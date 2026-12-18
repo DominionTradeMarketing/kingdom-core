@@ -58,7 +58,8 @@ public final class QuestMarkers {
         float t = (e.tickCount + event.getPartialTick()) / 20f;
         float bob = (float) Math.sin(t * 3.0) * 0.08f;
         ps.pushPose();
-        ps.translate(0, e.getBbHeight() + 0.55 + bob, 0);
+        // above the enemy name + health plate (PR 120, client/TargetPlate draws at +0.55 to +0.9)
+        ps.translate(0, e.getBbHeight() + 1.25 + bob, 0);
         ps.mulPose(mc.getEntityRenderDispatcher().cameraOrientation());
         ps.scale(0.06f, -0.06f, 0.06f);
         String mark = "!";
