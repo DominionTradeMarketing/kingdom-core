@@ -1,0 +1,6 @@
+{
+  "_comment": "Kingdom Core override (Draft numbers). Rolled once per fighter by dungeon/BossLoot. Only things our systems use: the boss's alloy part for the gear ladder, a little healing food, and the trophy (first clear only, see dungeon/TwilightTrim). Twilight Forest gear, scepters, bows, enchanted gold armor and filler are cut. Six Knight Phantoms each roll this table, so it gives nothing; the group's loot is knight_phantom_defeated.",
+  "type": "minecraft:entity",
+  "pools": [],
+  "random_sequence": "twilightforest:entities/knight_phantom"
+}

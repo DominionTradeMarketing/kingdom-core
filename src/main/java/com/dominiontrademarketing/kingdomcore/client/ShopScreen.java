@@ -49,8 +49,9 @@ import net.minecraft.world.item.component.ItemAttributeModifiers;
  * and Buyback (your recent sales, to undo a misclick). The server prices and checks every sale.
  */
 public class ShopScreen extends Screen implements LayoutCheck {
-    private static final int ROW_H = 22;
-    private static final int TAB_H = 14;
+    private static final int ROW_H = 24;
+    private static final int TAB_H = 16;
+    private static final int HEADER = 32;
 
     private record Item(int index, ItemStack stack, int price, String category) {}
 
@@ -169,16 +170,17 @@ public class ShopScreen extends Screen implements LayoutCheck {
 
     @Override
     protected void init() {
-        panelW = Math.min(420, width - 12);
-        panelH = Math.min(260, height - 12);
+        panelW = Math.min(440, width - 12);
+        panelH = Math.min(270, height - 12);
         left = (width - panelW) / 2;
         top = (height - panelH) / 2;
-        detailW = Math.max(130, panelW * 2 / 5);
+        detailW = Math.max(140, panelW * 2 / 5);
         listX = left + 8;
         listW = panelW - detailW - 22;
         detailX = listX + listW + 8;
+        if (Nav.canBack()) addRenderableWidget(Nav.backButton(left + panelW - 8 - Nav.backWidth(), top + 9));
 
-        int y = top + 34;
+        int y = top + HEADER + 4;
         modeTabs.clear();
         sellStack = sellAll = junkButton = buyBack = null;
         buyOne = buyFive = null;
@@ -191,19 +193,16 @@ public class ShopScreen extends Screen implements LayoutCheck {
                     case "buyback" -> "Buyback" + (backRows.isEmpty() ? "" : " (" + backRows.size() + ")");
                     default -> "Buy";
                 };
-                Button b = Button.builder(Component.literal((m.equals(mode) ? "§6§n" : "") + label), btn -> setMode(m))
-                        .bounds(tx, y, tw, 16).build();
+                UiButton b = ((UiButton) UiButton.builder(Component.literal(label), btn -> setMode(m)).bounds(tx, y, tw, 16).build()).tab(m.equals(mode));
                 modeTabs.put(m, addRenderableWidget(b));
                 tx += tw + 2;
             }
             y += 16 + 4;
         }
         if (mode.equals("sell")) {
-            String label = junkItems > 0 ? "Sell junk: " + junkItems + " items · " + coinsText(junkValue) : "No junk to sell";
-            junkButton = addRenderableWidget(Button.builder(Component.literal(label), b -> command("kingdom shop sell " + shopId + " junk"))
+            String label = junkItems > 0 ? "Sell junk: " + junkItems + " items, " + coinsText(junkValue) : "No junk to sell";
+            junkButton = addRenderableWidget(UiButton.builder(Component.literal(label), b -> command("kingdom shop sell " + shopId + " junk"))
                     .bounds(listX, y, listW, 16).build());
-            junkButton.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
-                    "Sells cobblestone, dirt, rotten flesh and other common junk from your bag and pouch. Never touches your hotbar.")));
             y += 16 + 4;
         }
         if (mode.equals("buy") && categories.size() > 1) {
@@ -213,46 +212,50 @@ public class ShopScreen extends Screen implements LayoutCheck {
             int tx = listX;
             for (String cat : tabs) {
                 String label = cat.isEmpty() ? "All" : cat;
-                int w = font.width(label) + 8;
+                int w = font.width(label) + 10;
                 if (tx + w > listX + listW) {
                     tx = listX;
                     y += TAB_H + 2;
                 }
-                Button b = Button.builder(Component.literal((cat.equals(category) ? "§6" : "") + label), btn -> {
+                addRenderableWidget(((UiButton) UiButton.builder(Component.literal(label), btn -> {
                     category = cat;
                     scroll = 0;
                     List<Item> shown = shown();
                     if (selected == null || !shown.contains(selected)) selected = shown.isEmpty() ? null : shown.get(0);
                     rebuildWidgets();
-                }).bounds(tx, y, w, TAB_H).build();
-                addRenderableWidget(b);
+                }).bounds(tx, y, w, TAB_H).build()).tab(cat.equals(category)));
                 tx += w + 2;
             }
             y += TAB_H + 4;
         }
         listY = y;
-        listH = top + panelH - 8 - listY;
+        listH = contentBottom() - listY;
         scroll = Mth.clamp(scroll, 0, maxScroll());
 
-        int by = top + panelH - 26;
+        int by = contentBottom() - 18;
         int bw = (detailW - 16 - 4) / 2;
         switch (mode) {
             case "sell" -> {
-                sellStack = addRenderableWidget(Button.builder(Component.literal("Sell stack"), b -> sell(false))
+                sellStack = addRenderableWidget(UiButton.builder(Component.literal("Sell stack"), b -> sell(false))
                         .bounds(detailX + 8, by, bw, 18).build());
-                sellAll = addRenderableWidget(Button.builder(Component.literal("Sell all"), b -> sell(true))
-                        .bounds(detailX + 8 + bw + 4, by, bw, 18).build());
+                sellAll = addRenderableWidget(((UiButton) UiButton.builder(Component.literal("Sell all"), b -> sell(true))
+                        .bounds(detailX + 8 + bw + 4, by, bw, 18).build()).primary());
             }
-            case "buyback" -> buyBack = addRenderableWidget(Button.builder(Component.literal("Buy back"), b -> buyBack())
-                    .bounds(detailX + 8, by, detailW - 16, 18).build());
+            case "buyback" -> buyBack = addRenderableWidget(((UiButton) UiButton.builder(Component.literal("Buy back"), b -> buyBack())
+                    .bounds(detailX + 8, by, detailW - 16, 18).build()).primary());
             default -> {
-                buyOne = addRenderableWidget(Button.builder(Component.literal("Buy"), b -> buy(1))
-                        .bounds(detailX + 8, by, bw, 18).build());
-                buyFive = addRenderableWidget(Button.builder(Component.literal("Buy 5"), b -> buy(5))
+                buyOne = addRenderableWidget(((UiButton) UiButton.builder(Component.literal("Buy"), b -> buy(1))
+                        .bounds(detailX + 8, by, bw, 18).build()).primary());
+                buyFive = addRenderableWidget(UiButton.builder(Component.literal("Buy 5"), b -> buy(5))
                         .bounds(detailX + 8 + bw + 4, by, bw, 18).build());
             }
         }
         updateButtons();
+    }
+
+    /** Bottom of the list and detail pane: just above the footer. */
+    private int contentBottom() {
+        return top + panelH - HudStyle.FOOTER_H - 4;
     }
 
     private void setMode(String m) {
@@ -290,15 +293,12 @@ public class ShopScreen extends Screen implements LayoutCheck {
             boolean can = atNpc && selSell != null && selSell.each() >= 0;
             sellStack.active = can;
             sellAll.active = can;
-            long stackN = selSell == null ? 0 : selSell.bag() > 0 ? Math.min(selSell.bag(), selSell.stack().getMaxStackSize()) : Math.min(selSell.pouch(), selSell.stack().getMaxStackSize());
-            sellStack.setTooltip(selSell == null || !can ? null : net.minecraft.client.gui.components.Tooltip.create(Component.literal(
-                    "Sell one stack (up to " + stackN + ")")));
             sellAll.setMessage(Component.literal(selSell == null || !can ? "Sell all" : "Sell all " + PouchScreen.compact(selSell.count())));
         }
         if (junkButton != null) junkButton.active = atNpc && junkItems > 0;
         if (buyBack != null) {
             buyBack.active = atNpc && selBack != null && ClientState.coins() >= selBack.cost();
-            buyBack.setMessage(Component.literal(selBack == null ? "Buy back" : "Buy back  " + selBack.cost() + "c"));
+            buyBack.setMessage(Component.literal(selBack == null ? "Buy back" : "Buy back for " + selBack.cost() + "c"));
         }
         if (buyOne == null) return;
         boolean can = selected != null && atNpc;
@@ -330,30 +330,37 @@ public class ShopScreen extends Screen implements LayoutCheck {
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.renderBackground(g, mouseX, mouseY, partialTick);
-        Panels.panel(g, left, top, panelW, panelH);
+        HudStyle.screenPanel(g, left, top, panelW, panelH);
+        HudStyle.headerBar(g, left, top, panelW, HEADER - 2);
+        HudStyle.footerBar(g, left, top + panelH - HudStyle.FOOTER_H, panelW);
     }
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
-        // Header: shop name, shopkeeper's line, your coins.
-        g.renderItem(ClientState.icon("minecraft:emerald"), left + 8, top + 7);
-        g.drawString(font, title, left + 28, top + 7, 0xFFFFD84A, true);
+        // Header: shop name (as a breadcrumb when you came from the shopkeeper), what to do here, your coins.
+        Panels.slot(g, left + 8, top + 7, 18, 0xFF8A6A2A, 0xFF101018);
+        g.renderItem(ClientState.icon("minecraft:emerald"), left + 9, top + 8);
+        int right = left + panelW - 10 - (Nav.canBack() ? Nav.backWidth() + 6 : 0);
         String coins = ClientState.coins() + " coins";
-        HudArt.icon(g, "coin", left + panelW - 20 - font.width(coins), top + 6, 10);
-        g.drawString(font, coins, left + panelW - 8 - font.width(coins), top + 7, 0xFFFFD84A, true);
+        int coinsX = right - font.width(coins);
+        HudArt.icon(g, "coin", coinsX - 12, top + 5, 10);
+        g.drawString(font, coins, coinsX, top + 6, HudStyle.GOLD, false);
+        int titleRight = coinsX - 18;
+        if (Nav.canBack()) HudStyle.breadcrumb(g, font, Nav.trail(), title.getString(), left + 32, top + 6, titleRight);
+        else g.drawString(font, HudStyle.fit(font, title.getString(), titleRight - left - 32), left + 32, top + 6, HudStyle.GOLD, false);
         String sub = !atNpc ? "Stand next to the " + ClientState.str(data, "npcTitle") + " to " + (mode.equals("buy") ? "buy." : "sell.")
-                : mode.equals("sell") ? "Click a row, then Sell. Gems and ore go to the Jeweler, weapons to Blacksmith salvage."
+                : mode.equals("sell") ? "Pick a row, then Sell. Gems and ore go to the Jeweler."
                 : mode.equals("buyback") ? "Changed your mind? Buy back a recent sale for what it paid."
-                : ClientState.str(data, "greeting");
-        g.drawString(font, Panels.fit(font, sub, panelW - 40), left + 28, top + 18, atNpc ? 0xFF9A9AA8 : 0xFFFF7070, false);
-        g.fill(left + 8, top + 30, left + panelW - 8, top + 31, 0x60E0B040);
+                : HudStyle.readable(ClientState.str(data, "greeting"));
+        g.drawString(font, HudStyle.fit(font, sub, right - left - 32), left + 32, top + 17, atNpc ? HudStyle.MUTED : HudStyle.BAD, false);
 
         // List.
         List<Item> shown = shown();
         int rows = visibleRows();
         int total = rowCount();
-        g.fill(listX - 1, listY - 1, listX + listW + 1, listY + listH + 1, 0x40000000);
+        g.fill(listX - 1, listY - 1, listX + listW + 1, listY + listH + 1, HudStyle.OUTLINE);
+        g.fill(listX, listY, listX + listW, listY + listH, HudStyle.PANE);
         for (int r = 0; r < rows && scroll + r < total; r++) {
             int y = listY + r * ROW_H;
             boolean hover = mouseX >= listX && mouseX < listX + listW && mouseY >= y && mouseY < y + ROW_H - 1;
@@ -370,14 +377,14 @@ public class ShopScreen extends Screen implements LayoutCheck {
                 case "buyback" -> "Nothing sold yet.";
                 default -> "Nothing for sale here.";
             };
-            g.drawString(font, empty, listX + 6, listY + 6, 0xFF909090, false);
+            g.drawString(font, empty, listX + 6, listY + 6, HudStyle.MUTED, false);
         }
         if (maxScroll() > 0) {
             int bx = listX + listW - 3;
-            g.fill(bx, listY, bx + 3, listY + listH, 0x60000000);
+            g.fill(bx, listY, bx + 3, listY + listH, 0xFF0E0C12);
             int th = Math.max(10, listH * rows / total);
             int ty = listY + (listH - th) * scroll / maxScroll();
-            g.fill(bx, ty, bx + 3, ty + th, 0xFFE0B040);
+            g.fill(bx, ty, bx + 3, ty + th, HudStyle.TRIM_LIGHT);
         }
 
         // Detail.
@@ -386,206 +393,184 @@ public class ShopScreen extends Screen implements LayoutCheck {
             case "buyback" -> drawBackDetail(g);
             default -> drawDetail(g);
         }
+
+        // Footer: the same key hints as every screen.
+        List<String> hints = new ArrayList<>(List.of("Esc", "Close"));
+        if (Nav.canBack()) hints.addAll(List.of("Backspace", "Back"));
+        hints.addAll(List.of("Up/Down", "Choose"));
+        if (mode.equals("buy")) hints.addAll(List.of("Enter", "Buy"));
+        HudStyle.keyHints(g, font, left + 8, top + panelH - HudStyle.FOOTER_H + 3, left + panelW - 8, hints.toArray(new String[0]));
     }
 
     private void rowBase(GuiGraphics g, int x, int y, int w, boolean hover, boolean sel) {
-        g.fill(x, y, x + w, y + ROW_H - 1, sel ? 0xFF3A3020 : hover ? 0xFF2E2C36 : 0xFF22212A);
-        if (sel) g.fill(x, y, x + 2, y + ROW_H - 1, 0xFFE0B040);
+        HudStyle.row(g, x, y, w, ROW_H - 1, sel, hover);
     }
 
     /** Right-aligned coin amount; returns where it starts. */
     private int coinTag(GuiGraphics g, String text, int x, int y, int w, int color) {
         int pw = font.width(text);
         int px = x + w - 4 - pw;
-        HudArt.icon(g, "coin", px - 11, y + 2, 9);
-        g.drawString(font, text, px, y + 3, color, false);
+        HudArt.icon(g, "coin", px - 11, y + 3, 9);
+        g.drawString(font, text, px, y + 4, color, false);
         return px;
+    }
+
+    /** The second, smaller-meaning line of a row: same size as the name (never shrunk), secondary colour. */
+    private void rowSub(GuiGraphics g, String text, int x, int y, int w, int color) {
+        g.drawString(font, HudStyle.fit(font, text, w), x, y + 13, color, false);
     }
 
     private void drawSellRow(GuiGraphics g, SellRow it, int x, int y, int w, boolean hover) {
         rowBase(g, x, y, w, hover, it == selSell);
         boolean buys = it.each() >= 0;
-        g.renderItem(it.stack(), x + 4, y + 2);
-        g.renderItemDecorations(font, it.stack(), x + 4, y + 2, PouchScreen.compact(it.count()));
+        g.renderItem(it.stack(), x + 4, y + 3);
+        g.renderItemDecorations(font, it.stack(), x + 4, y + 3, PouchScreen.compact(it.count()));
         int textEnd = x + w - 4;
         if (buys) {
             long whole = (long) Math.floor(it.value() + 1e-9);
-            textEnd = coinTag(g, whole == 0 ? "<1" : String.valueOf(whole), x, y, w, 0xFFFFD84A) - 14;
+            textEnd = coinTag(g, whole == 0 ? "<1" : String.valueOf(whole), x, y, w, HudStyle.GOLD) - 14;
         }
         int tx = x + 24;
         int textW = textEnd - tx;
-        g.drawString(font, Panels.fit(font, it.stack().getHoverName().getString(), textW), tx, y + 3, buys ? rarityColor(it.stack()) : 0xFF7A7A80, false);
-        String sub = buys ? it.eachText() + (it.junk() ? " · junk" : "") + (it.pouch() > 0 ? " · " + PouchScreen.compact(it.pouch()) + " in pouch" : "") : it.why();
-        g.pose().pushPose();
-        g.pose().translate(tx, y + 13, 0);
-        g.pose().scale(0.8f, 0.8f, 1);
-        g.drawString(font, Panels.fit(font, sub, (int) (textW / 0.8f)), 0, 0, buys ? 0xFF8A8A98 : 0xFFB07060, false);
-        g.pose().popPose();
+        g.drawString(font, HudStyle.fit(font, it.stack().getHoverName().getString(), textW), tx, y + 3, buys ? rarityColor(it.stack()) : HudStyle.DISABLED, false);
+        String sub = buys ? it.eachText() + (it.junk() ? ", junk" : "") + (it.pouch() > 0 ? ", " + PouchScreen.compact(it.pouch()) + " in pouch" : "") : it.why();
+        rowSub(g, sub, tx, y, x + w - 4 - tx, buys ? HudStyle.MUTED : HudStyle.BAD);
     }
 
     private void drawBackRow(GuiGraphics g, BackRow it, int x, int y, int w, boolean hover) {
         rowBase(g, x, y, w, hover, it == selBack);
-        g.renderItem(it.stack(), x + 4, y + 2);
-        g.renderItemDecorations(font, it.stack(), x + 4, y + 2, PouchScreen.compact(it.count()));
+        g.renderItem(it.stack(), x + 4, y + 3);
+        g.renderItemDecorations(font, it.stack(), x + 4, y + 3, PouchScreen.compact(it.count()));
         boolean afford = ClientState.coins() >= it.cost();
-        int px = coinTag(g, String.valueOf(it.cost()), x, y, w, afford ? 0xFFFFD84A : 0xFF8A7A5A);
+        int px = coinTag(g, String.valueOf(it.cost()), x, y, w, afford ? HudStyle.GOLD : HudStyle.BAD);
         int tx = x + 24;
-        g.drawString(font, Panels.fit(font, it.name(), px - 14 - tx), tx, y + 3, 0xFFE0E0E8, false);
-        g.pose().pushPose();
-        g.pose().translate(tx, y + 13, 0);
-        g.pose().scale(0.8f, 0.8f, 1);
-        g.drawString(font, Panels.fit(font, "x" + it.count() + (it.index() == 0 ? " · latest sale" : ""), (int) ((px - 14 - tx) / 0.8f)), 0, 0, 0xFF8A8A98, false);
-        g.pose().popPose();
+        g.drawString(font, HudStyle.fit(font, it.name(), px - 14 - tx), tx, y + 3, HudStyle.TEXT, false);
+        rowSub(g, "x" + it.count() + (it.index() == 0 ? ", latest sale" : ""), tx, y, x + w - 4 - tx, HudStyle.MUTED);
     }
 
-    /** Detail panel frame with the big icon and name; returns the y to write under it. */
+    /** Detail pane frame. */
+    private void detailPane(GuiGraphics g) {
+        int y = listY;
+        g.fill(detailX - 1, y - 1, detailX + detailW + 1, detailBottom() + 1, HudStyle.OUTLINE);
+        g.fill(detailX, y, detailX + detailW, detailBottom(), HudStyle.PANE);
+    }
+
+    /** Bottom of the detail pane's text: above its buttons. */
+    private int detailBottom() {
+        return contentBottom() - 22;
+    }
+
+    /** Detail pane with the big icon and name; returns the y to write under it. */
     private int detailHead(GuiGraphics g, ItemStack stack, String name, String line) {
+        detailPane(g);
         int x = detailX;
-        int y = top + 34;
+        int y = listY;
         int w = detailW;
-        g.fill(x, y, x + w, top + panelH - 30, 0x50000000);
-        g.fill(x, y, x + w, y + 1, 0x60E0B040);
         g.pose().pushPose();
-        g.pose().translate(x + 6, y + 5, 0);
-        g.pose().scale(1.5f, 1.5f, 1);
+        g.pose().translate(x + 6, y + 6, 0);
+        g.pose().scale(2f, 2f, 1);
         g.renderItem(stack, 0, 0);
         g.pose().popPose();
-        int nx = x + 34;
+        int nx = x + 44;
         List<FormattedCharSequence> lines = font.split(Component.literal(name), x + w - 6 - nx);
-        int ny = y + 6;
+        int ny = y + 7;
         for (int i = 0; i < lines.size() && i < 2; i++) {
             g.drawString(font, lines.get(i), nx, ny, rarityColor(stack), false);
-            ny += 10;
+            ny += 11;
         }
-        g.drawString(font, Panels.fit(font, line, x + w - 6 - nx), nx, Math.max(ny, y + 18), 0xFF9A9AA8, false);
-        return y + 34;
+        g.drawString(font, HudStyle.fit(font, line, x + w - 6 - nx), nx, Math.max(ny, y + 19), HudStyle.MUTED, false);
+        return Math.max(ny + 11, y + 42);
     }
 
+    /** A "label .... value" line in the detail pane. */
     private int fact(GuiGraphics g, String label, String value, int cy, int color) {
-        g.drawString(font, label, detailX + 6, cy, 0xFFD8D8E0, false);
-        g.drawString(font, value, detailX + detailW - 6 - font.width(value), cy, color, false);
-        return cy + 10;
+        int vx = detailX + detailW - 6 - font.width(value);
+        g.drawString(font, HudStyle.fit(font, label, vx - 8 - detailX - 6), detailX + 6, cy, HudStyle.TEXT, false);
+        g.drawString(font, value, vx, cy, color, false);
+        return cy + 12;
+    }
+
+    /** Wrapped text in the detail pane; stops at {@code bottom}. */
+    private int para(GuiGraphics g, String text, int cy, int bottom, int color) {
+        for (FormattedCharSequence part : font.split(Component.literal(text), detailW - 12)) {
+            if (cy + 9 > bottom) break;
+            g.drawString(font, part, detailX + 6, cy, color, false);
+            cy += 11;
+        }
+        return cy;
     }
 
     private void drawSellDetail(GuiGraphics g) {
-        if (selSell == null) return;
-        SellRow it = selSell;
-        int cy = detailHead(g, it.stack(), it.stack().getHoverName().getString(), kind(it.stack()));
-        int bottom = top + panelH - 30;
-        if (it.bag() > 0) cy = fact(g, "In your bag", PouchScreen.compact(it.bag()), cy, 0xFFFFFFFF);
-        if (it.pouch() > 0) cy = fact(g, "In your pouch", PouchScreen.compact(it.pouch()), cy, 0xFFFFFFFF);
-        if (it.each() < 0) {
-            cy += 4;
-            for (FormattedCharSequence part : font.split(Component.literal(it.why() + "."), detailW - 12)) {
-                g.drawString(font, part, detailX + 6, cy, 0xFFFF8A6A, false);
-                cy += 9;
-            }
+        if (selSell == null) {
+            detailPane(g);
             return;
         }
-        cy = fact(g, "Price", it.eachText(), cy, 0xFFFFD84A);
+        SellRow it = selSell;
+        int cy = detailHead(g, it.stack(), it.stack().getHoverName().getString(), kind(it.stack()));
+        int bottom = detailBottom() - 2;
+        if (it.bag() > 0) cy = fact(g, "In your bag", PouchScreen.compact(it.bag()), cy, HudStyle.TEXT);
+        if (it.pouch() > 0) cy = fact(g, "In your pouch", PouchScreen.compact(it.pouch()), cy, HudStyle.TEXT);
+        if (it.each() < 0) {
+            para(g, it.why() + ".", cy + 4, bottom, HudStyle.BAD);
+            return;
+        }
+        cy = fact(g, "Price each", it.eachText(), cy, HudStyle.GOLD);
         long stackN = it.bag() > 0 ? Math.min(it.bag(), it.stack().getMaxStackSize()) : Math.min(it.pouch(), it.stack().getMaxStackSize());
-        cy = fact(g, "One stack (" + stackN + ")", coinsText(stackN * it.each()), cy, 0xFFFFD84A);
-        cy = fact(g, "All " + PouchScreen.compact(it.count()), coinsText(it.value()), cy, 0xFFFFD84A);
-        if (it.junk() && cy < bottom - 20) {
-            cy += 4;
-            for (FormattedCharSequence part : font.split(Component.literal("Junk: the Sell junk button takes this too."), detailW - 12)) {
-                g.drawString(font, part, detailX + 6, cy, 0xFF8A8A98, false);
-                cy += 9;
-            }
-        }
-        if (cy < bottom - 20 && it.each() > 0 && it.each() < 1) {
-            cy += 2;
-            for (FormattedCharSequence part : font.split(Component.literal("Fractions of a coin are kept as change for your next sale."), detailW - 12)) {
-                if (cy > bottom - 10) break;
-                g.drawString(font, part, detailX + 6, cy, 0xFF707080, false);
-                cy += 9;
-            }
-        }
+        cy = fact(g, "One stack (" + stackN + ")", coinsText(stackN * it.each()), cy, HudStyle.GOLD);
+        cy = fact(g, "All " + PouchScreen.compact(it.count()), coinsText(it.value()), cy, HudStyle.GOLD);
+        if (it.junk()) cy = para(g, "Junk: Sell junk takes this too. It never touches your hotbar.", cy + 4, bottom, HudStyle.MUTED);
+        if (it.each() > 0 && it.each() < 1) para(g, "Fractions of a coin are kept as change for your next sale.", cy + 2, bottom, HudStyle.MUTED);
     }
 
     private void drawBackDetail(GuiGraphics g) {
-        if (selBack == null) return;
-        BackRow it = selBack;
-        int cy = detailHead(g, it.stack(), it.name(), "Sold · x" + it.count());
-        long have = ClientState.coins();
-        cy = fact(g, "Costs", it.cost() + (it.cost() == 1 ? " coin" : " coins"), cy, 0xFFFFD84A);
-        cy = fact(g, "You have", have + " coins", cy, have >= it.cost() ? 0xFF7FD87F : 0xFFFF8A6A);
-        cy += 4;
-        for (FormattedCharSequence part : font.split(Component.literal("You pay back exactly what the sale gave you. The list clears when the server restarts."), detailW - 12)) {
-            g.drawString(font, part, detailX + 6, cy, 0xFF707080, false);
-            cy += 9;
+        if (selBack == null) {
+            detailPane(g);
+            return;
         }
+        BackRow it = selBack;
+        int cy = detailHead(g, it.stack(), it.name(), "Sold, x" + it.count());
+        long have = ClientState.coins();
+        cy = fact(g, "Costs", it.cost() + (it.cost() == 1 ? " coin" : " coins"), cy, HudStyle.GOLD);
+        cy = fact(g, "You have", have + " coins", cy, have >= it.cost() ? HudStyle.GOOD : HudStyle.BAD);
+        para(g, "You pay back exactly what the sale gave you. The list clears when the server restarts.", cy + 4, detailBottom() - 2, HudStyle.MUTED);
     }
 
     private void drawRow(GuiGraphics g, Item it, int x, int y, int w, boolean hover, boolean sel) {
         boolean afford = ClientState.coins() >= it.price();
-        int bg = sel ? 0xFF3A3020 : hover ? 0xFF2E2C36 : 0xFF22212A;
-        g.fill(x, y, x + w, y + ROW_H - 1, bg);
-        if (sel) {
-            g.fill(x, y, x + 2, y + ROW_H - 1, 0xFFE0B040);
-        }
-        g.renderItem(it.stack(), x + 4, y + 2);
-        g.renderItemDecorations(font, it.stack(), x + 4, y + 2);
-        String price = String.valueOf(it.price());
-        int pw = font.width(price);
-        int px = x + w - 4 - pw;
-        HudArt.icon(g, "coin", px - 11, y + 2, 9);
-        g.drawString(font, price, px, y + 3, afford ? 0xFFFFD84A : 0xFF8A7A5A, false);
+        rowBase(g, x, y, w, hover, sel);
+        g.renderItem(it.stack(), x + 4, y + 3);
+        g.renderItemDecorations(font, it.stack(), x + 4, y + 3);
+        int px = coinTag(g, String.valueOf(it.price()), x, y, w, afford ? HudStyle.GOLD : HudStyle.BAD);
         int tx = x + 24;
         int textW = px - 14 - tx;
-        int nameColor = afford ? rarityColor(it.stack()) : 0xFF9A9AA0;
-        g.drawString(font, Panels.fit(font, it.stack().getHoverName().getString(), textW), tx, y + 3, nameColor, false);
-        g.pose().pushPose();
-        g.pose().translate(tx, y + 13, 0);
-        g.pose().scale(0.8f, 0.8f, 1);
-        g.drawString(font, Panels.fit(font, summary(it.stack()), (int) (textW / 0.8f)), 0, 0, 0xFF8A8A98, false);
-        g.pose().popPose();
+        g.drawString(font, HudStyle.fit(font, it.stack().getHoverName().getString(), textW), tx, y + 3, afford ? rarityColor(it.stack()) : HudStyle.MUTED, false);
+        rowSub(g, summary(it.stack()), tx, y, x + w - 4 - tx, HudStyle.MUTED);
     }
 
     private void drawDetail(GuiGraphics g) {
+        if (selected == null) {
+            detailPane(g);
+            return;
+        }
         int x = detailX;
-        int y = top + 34;
         int w = detailW;
-        int bottom = top + panelH - 30;
-        g.fill(x, y, x + w, bottom, 0x50000000);
-        g.fill(x, y, x + w, y + 1, 0x60E0B040);
-        if (selected == null) return;
+        int bottom = detailBottom() - 2;
         ItemStack stack = selected.stack();
         int inner = w - 12;
-        // Big icon and name.
-        g.pose().pushPose();
-        g.pose().translate(x + 6, y + 5, 0);
-        g.pose().scale(1.5f, 1.5f, 1);
-        g.renderItem(stack, 0, 0);
-        g.pose().popPose();
-        int nx = x + 34;
-        List<FormattedCharSequence> name = font.split(Component.literal(stack.getHoverName().getString()), x + w - 6 - nx);
-        int ny = y + 6;
-        for (int i = 0; i < name.size() && i < 2; i++) {
-            g.drawString(font, name.get(i), nx, ny, rarityColor(stack), false);
-            ny += 10;
-        }
-        g.drawString(font, Panels.fit(font, kind(stack) + (stack.getCount() > 1 ? " · x" + stack.getCount() : ""), x + w - 6 - nx), nx, Math.max(ny, y + 18), 0xFF9A9AA8, false);
-        int cy = y + 34;
+        int cy = detailHead(g, stack, stack.getHoverName().getString(), kind(stack) + (stack.getCount() > 1 ? ", x" + stack.getCount() : ""));
+        int priceY = bottom - 22;
 
         // Stats compared with what you have on.
         List<String[]> stats = compare(stack);
         for (String[] s : stats) {
-            if (cy > bottom - 30) break;
-            g.drawString(font, s[0], x + 6, cy, 0xFFD8D8E0, false);
-            int vx = x + w - 6 - font.width(s[1]);
-            g.drawString(font, s[1], vx, cy, Integer.parseUnsignedInt(s[2], 16), false);
-            cy += 10;
+            if (cy + 9 > priceY - 4) break;
+            cy = fact(g, s[0], s[1], cy, Integer.parseUnsignedInt(s[2], 16));
         }
-        if (!stats.isEmpty()) {
+        if (!stats.isEmpty() && cy + 9 <= priceY - 4) {
             String vs = comparedTo(stack);
             if (!vs.isEmpty()) {
-                g.pose().pushPose();
-                g.pose().translate(x + 6, cy, 0);
-                g.pose().scale(0.8f, 0.8f, 1);
-                g.drawString(font, Panels.fit(font, vs, (int) (inner / 0.8f)), 0, 0, 0xFF707080, false);
-                g.pose().popPose();
-                cy += 9;
+                g.drawString(font, HudStyle.fit(font, vs, inner), x + 6, cy, HudStyle.MUTED, false);
+                cy += 11;
             }
             cy += 3;
         }
@@ -596,33 +581,39 @@ public class ShopScreen extends Screen implements LayoutCheck {
             String line = tip.get(i).getString();
             // skip blank lines and vanilla's "When in Main Hand: 6 Attack Damage" block: the stats above show it
             if (line.isBlank() || line.startsWith("When ") || line.matches("^\\s*[+-]?\\d.*")) continue;
-            for (FormattedCharSequence part : font.split(tip.get(i), inner)) {
-                if (cy > bottom - 22) break;
-                g.drawString(font, part, x + 6, cy, 0xFFB8B8C8, false);
-                cy += 9;
+            for (FormattedCharSequence part : font.split(readable(tip.get(i)), inner)) {
+                if (cy + 9 > priceY - 4) break;
+                g.drawString(font, part, x + 6, cy, HudStyle.MUTED, false);
+                cy += 11;
             }
         }
 
         // Price and what you can afford.
         long have = ClientState.coins();
-        int py = bottom - 20;
-        g.fill(x + 4, py - 3, x + w - 4, py - 2, 0x40E0B040);
-        HudArt.icon(g, "coin", x + 6, py, 10);
-        g.drawString(font, selected.price() + " coins", x + 18, py + 1, 0xFFFFD84A, false);
+        g.fill(x + 4, priceY - 3, x + w - 4, priceY - 2, HudStyle.BAR_LINE);
+        HudArt.icon(g, "coin", x + 6, priceY, 10);
+        g.drawString(font, selected.price() + " coins", x + 19, priceY + 1, HudStyle.GOLD, false);
         String status = !atNpc ? "Go to the shopkeeper" : have >= selected.price() ? "You can buy " + Math.min(99, have / Math.max(1, selected.price())) : "Need " + (selected.price() - have) + " more";
-        int color = !atNpc ? 0xFFFF7070 : have >= selected.price() ? 0xFF7FD87F : 0xFFFF8A6A;
-        g.pose().pushPose();
-        g.pose().translate(x + 18, py + 11, 0);
-        g.pose().scale(0.8f, 0.8f, 1);
-        g.drawString(font, status, 0, 0, color, false);
-        g.pose().popPose();
+        int color = !atNpc ? HudStyle.BAD : have >= selected.price() ? HudStyle.GOOD : HudStyle.BAD;
+        g.drawString(font, HudStyle.fit(font, status, inner), x + 6, priceY + 12, color, false);
+    }
+
+    /** Tooltip text with its colours made readable on the dark pane (dark grey and blue lore lines fail 4.5:1). */
+    private static Component readable(Component line) {
+        net.minecraft.network.chat.MutableComponent out = Component.empty();
+        line.visit((style, text) -> {
+            net.minecraft.network.chat.TextColor c = style.getColor();
+            out.append(Component.literal(text).withStyle(c == null ? style : style.withColor(HudStyle.readableColor(0xFF000000 | c.getValue()) & 0xFFFFFF)));
+            return java.util.Optional.empty();
+        }, net.minecraft.network.chat.Style.EMPTY);
+        return out;
     }
 
     // ------------------------------------------------------------ item facts
 
     private static int rarityColor(ItemStack stack) {
         net.minecraft.network.chat.TextColor c = stack.getDisplayName().getStyle().getColor();
-        return c == null ? 0xFFFFFFFF : 0xFF000000 | c.getValue();
+        return c == null ? HudStyle.TEXT : HudStyle.readableColor(0xFF000000 | c.getValue());
     }
 
     private static EquipmentSlot slotFor(ItemStack stack) {
@@ -694,10 +685,10 @@ public class ShopScreen extends Screen implements LayoutCheck {
         double theirs = worn.isEmpty() ? 0 : sum(worn, attr, slot);
         double diff = mine - theirs;
         String value = fmt(mine + base);
-        String color = "FFFFFFFF";
+        String color = "FFF0ECE4";
         if (Math.abs(diff) > 0.001) {
             value += diff > 0 ? "  (+" + fmt(diff) + ")" : "  (" + fmt(diff) + ")";
-            color = diff > 0 ? "FF7FD87F" : "FFFF7A7A";
+            color = diff > 0 ? "FF8FE08F" : "FFFF7A6A";
         }
         out.add(new String[] {label, value, color});
     }
