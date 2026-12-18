@@ -15,7 +15,9 @@
       "type": "deliver",
       "target": "twilightforest:torchberries",
       "count": 8,
-      "text": "Torchberries"
+      "text": "Torchberries",
+      "from": "kingdom_core:bog_crone",
+      "hint": "Every bog crone drops torchberries while you need them."
     }
   ],
   "rewards": {

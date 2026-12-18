@@ -407,6 +407,16 @@ public final class GameplaySelfTest {
                         && quest.objectives().stream().allMatch(o -> o.type() == QuestDefinition.ObjectiveType.KILL);
                 QuestDefinition.Objective lastObjective = quest.objectives().isEmpty() ? null : quest.objectives().get(quest.objectives().size() - 1);
                 for (QuestDefinition.Objective o : quest.objectives()) {
+                    // Every creature a quest sends you after must spawn in our wilds, so the arrow and the hunt helper can
+                    // lead you to it (play test 2026-12-18: "How do you find this?" for Twilight Forest redcaps), and every
+                    // modded hand-in item must name the creature that drops it.
+                    if (!o.hunt().isEmpty()) {
+                        var huntType = EntityType.byString(o.hunt());
+                        if (huntType.isPresent() && com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns.info(huntType.get()) == null)
+                            bad.add(quest.id() + " sends players after " + o.hunt() + ", which never spawns in the wilds");
+                    }
+                    if (o.type() == QuestDefinition.ObjectiveType.DELIVER && !o.target().startsWith("minecraft:") && o.from().isEmpty())
+                        bad.add(quest.id() + " asks for " + o.target() + " with no creature that drops it (\"from\")");
                     switch (o.type()) {
                         case KILL -> {
                             var type = EntityType.byString(o.target());
