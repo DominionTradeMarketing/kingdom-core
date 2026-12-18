@@ -120,7 +120,7 @@ public final class Land {
             if (z.getValue().contains(dim, pos.getX(), pos.getZ())) return new Owner(zoneLabel(z.getKey()), null, false);
         }
         for (Clan c : KingdomData.get(server).clans().values()) {
-            Area t = c.territory();
+            Area t = c.walledLand();
             if (t != null && t.contains(dim, pos.getX(), pos.getZ())) return new Owner("the kingdom of " + c.name, c, false);
         }
         return null;
@@ -280,13 +280,14 @@ public final class Land {
     /**
      * Things protected land keeps players from hitting: townsfolk, animals and props. Monsters and players are fair
      * game, and so are projectiles (hitting one only knocks it back, which is how you beat the Lich: play test
-     * 2026-12-18 "i cant hit back the lich orbs") and parts of a monster (the Naga's body, the Hydra's heads, the Snow
-     * Queen's ice shields).
+     * 2026-12-18 "i cant hit back the lich orbs"), parts of a monster (the Naga's body, the Hydra's heads, the Snow
+     * Queen's ice shields) and the Training Yard dummies, which are there to be hit on town land.
      */
     static boolean isSafe(Entity e) {
         if (e instanceof net.minecraft.world.entity.projectile.Projectile) return false;
         if (e instanceof net.neoforged.neoforge.entity.PartEntity<?> part) return isSafe(part.getParent());
-        return !(e instanceof Enemy) && !(e instanceof Player);
+        return !(e instanceof Enemy) && !(e instanceof Player)
+                && !(e instanceof com.dominiontrademarketing.kingdomcore.town.TrainingDummy);
     }
 
     private static boolean isProp(Entity e) {

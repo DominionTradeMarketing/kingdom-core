@@ -1,0 +1,18 @@
+{
+  "name": "Sun-Scorched",
+  "giver": "tavern",
+  "requires_quest": "slay_the_minoshroom",
+  "description": "The deserts are burning. The sun-cursed walk out of the dunes with fire in their wrappings. Stop them before they reach the farms.",
+  "objectives": [
+    {
+      "type": "kill",
+      "target": "kingdom_core:sun_cursed",
+      "text": "Sun-cursed stopped",
+      "hint": "Day or night, 600+ blocks from town. They come to you; follow the arrow.",
+      "count": 8
+    }
+  ],
+  "rewards": {
+    "coins": 120
+  }
+}

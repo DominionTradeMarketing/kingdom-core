@@ -1,0 +1,36 @@
+{
+  "_comment": "Animal, melee damage. Bites; every interval pounces on the monster it fights (amount = damage) and hamstrings it (Slowness II, 3 s). Your first companion: its quest needs no boss. Draft numbers.",
+  "name": "Wolfhound",
+  "role": "Hunter",
+  "kind": "animal",
+  "model": "companion_wolfhound",
+  "scale": 0.85,
+  "icon": "minecraft:bone",
+  "summary": "A loyal hound that bites what you fight and pounces on it every few seconds, slowing it so it can't chase you or run off.",
+  "ability": "pounce",
+  "amount": 6,
+  "interval_seconds": 8,
+  "radius": 12,
+  "recall_seconds": 45,
+  "max_health": 28,
+  "attack": "melee",
+  "attack_damage": 3,
+  "attack_seconds": 1.2,
+  "barks": {
+    "call": [
+      "*happy bark*",
+      "*tail wagging*"
+    ],
+    "fight": [
+      "*snarls*",
+      "*growls low*"
+    ],
+    "pounce": [
+      "*pounces!*",
+      "*leaps and bites!*"
+    ],
+    "down": [
+      "*whimpers*"
+    ]
+  }
+}

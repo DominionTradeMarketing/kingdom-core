@@ -315,6 +315,16 @@ public final class TownMobs {
         return e instanceof AbstractVillager || e instanceof IronGolem || e instanceof Animal;
     }
 
+    /**
+     * Whether an untagged entity found in the town when its chunk first loads is taken for a leftover townsperson or
+     * stray animal and dropped. Never a player's pet (play test 2026-12-18: a friend's dogs in town), never a named
+     * animal.
+     */
+    public static boolean purgeable(Entity e) {
+        if (!townKind(e) || com.dominiontrademarketing.kingdomcore.qol.Pets.isPet(e)) return false;
+        return !e.hasCustomName() || e instanceof AbstractVillager;
+    }
+
     public static void onEntityJoin(EntityJoinLevelEvent event) {
         Entity e = event.getEntity();
         if (event.getLevel().isClientSide() || !(event.getLevel() instanceof ServerLevel level) || e instanceof Player) return;
@@ -326,7 +336,7 @@ public final class TownMobs {
         }
         // untagged villagers and animals inside the town, loaded from disk: copies from a placement before the
         // tags existed. Each chunk is cleared once, on the tick its entities first load after the town is placed.
-        if (!event.loadedFromDisk() || !townKind(e) || e.hasCustomName() && !(e instanceof AbstractVillager)) return;
+        if (!event.loadedFromDisk() || !purgeable(e)) return;
         Area town = data.zones().get("town");
         BlockPos p = e.blockPosition();
         if (town == null || data.townMobGen() == 0 || !town.contains(Area.OVERWORLD, p.getX(), p.getZ())) return;

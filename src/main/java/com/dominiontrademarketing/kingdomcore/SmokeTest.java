@@ -159,6 +159,25 @@ public final class SmokeTest {
         check(failures, "mining ores, gems and ore spawning by land " + mining, mining.isEmpty());
         check(failures, "npc entity", ModEntities.NPC.get().create(server.overworld()) != null);
         check(failures, "companion entity", ModEntities.COMPANION.get().create(server.overworld()) != null);
+        check(failures, "animal companion entity", ModEntities.ANIMAL_COMPANION.get().create(server.overworld()) != null);
+        // every animal companion's model, animations (idle, walk, attack) and texture are in the jar
+        for (var def : Definitions.companions().values()) {
+            if (!def.animal()) continue;
+            String m = def.model();
+            boolean ok = KingdomCore.class.getResource("/assets/kingdom_core/geo/entity/" + m + ".geo.json") != null
+                    && KingdomCore.class.getResource("/assets/kingdom_core/textures/entity/" + m + ".png") != null;
+            var anims = KingdomCore.class.getResourceAsStream("/assets/kingdom_core/animations/entity/" + m + ".animation.json");
+            if (anims == null) ok = false;
+            else {
+                try (var r = new java.io.InputStreamReader(anims, java.nio.charset.StandardCharsets.UTF_8)) {
+                    var all = com.google.gson.JsonParser.parseReader(r).getAsJsonObject().getAsJsonObject("animations");
+                    for (String n : List.of("idle", "walk", "attack")) if (!all.has(n)) ok = false;
+                } catch (java.io.IOException | RuntimeException e) {
+                    ok = false;
+                }
+            }
+            check(failures, "animal companion model " + def.id() + " (" + m + ")", ok);
+        }
         check(failures, "progress_naga advancement", server.getAdvancements().get(ResourceLocation.parse("twilightforest:progress_naga")) != null);
 
         // Every boss dungeon: its file, its advancement, its arena (each theme) and its boss spawning with a home point.
@@ -211,6 +230,13 @@ public final class SmokeTest {
         boolean spawning = server.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING);
         server.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING).set(false, server);
         clearHostiles(server);
+        // CI skips the two slow town checks (about 5 minutes) for pull requests that touch neither the town nor
+        // world generation; main, batches and the nightly run always do them.
+        boolean townChecks = !"false".equals(System.getProperty("kingdom_core.smokeTest.town"));
+        if (!townChecks) {
+            KingdomCore.LOGGER.info("{}town check: skipped (this change doesn't touch the town or world generation)", RESULT_PREFIX);
+            KingdomCore.LOGGER.info("{}town on real terrain: skipped", RESULT_PREFIX);
+        } else {
         String full;
         try {
             full = com.dominiontrademarketing.kingdomcore.town.TownCheck.run(server, new net.minecraft.core.BlockPos(-300_000, 230, -300_000));
@@ -263,7 +289,8 @@ public final class SmokeTest {
             var area = new net.minecraft.world.phys.AABB(o).inflate(m.sizeX() + 40, 400, m.sizeZ() + 40);
             var labelEntities = lvl.getEntities((net.minecraft.world.entity.Entity) null, area,
                     e -> e.getTags().contains(com.dominiontrademarketing.kingdomcore.town.TownLabels.TAG)
-                            && !e.getTags().contains(com.dominiontrademarketing.kingdomcore.town.TownLabels.POSTER_TAG));
+                            && !e.getTags().contains(com.dominiontrademarketing.kingdomcore.town.TownLabels.POSTER_TAG)
+                            && !e.getTags().contains(com.dominiontrademarketing.kingdomcore.town.OutskirtsBuilder.TAG));
             int labels = labelEntities.size();
             java.util.Set<String> shown = new java.util.TreeSet<>();
             for (var e : labelEntities) shown.add(com.dominiontrademarketing.kingdomcore.town.TownLabels.savedText(e));
@@ -309,8 +336,14 @@ public final class SmokeTest {
             String market = marketSelfTest(lvl, m, o, area);
             signsOk = signsOk && market.startsWith("OK");
             boolean labelsOk = labels == m.labels().size() && labels > 0 && textsOk;
+            // roads out of the gates, the farmstead, lumber camp and quarry yard, signposts (town life plan item 5)
+            String outskirts = com.dominiontrademarketing.kingdomcore.town.OutskirtsBuilder.selfTest(lvl, m, o,
+                    com.dominiontrademarketing.kingdomcore.town.OutskirtsBuilder.load(server));
+            // the market bell, the smith's anvil, the bard's stage and the gate guard for the town's sounds
+            String ambience = com.dominiontrademarketing.kingdomcore.town.TownAmbience.selfTest(lvl, o);
             real = (placed.startsWith("OK") && edges.startsWith("OK") && items == 0 && dropped == 0 && once && labelsOk && logged.isEmpty()
-                    && mobsOk && signsOk ? "OK" : "FAIL")
+                    && mobsOk && signsOk && outskirts.startsWith("OK") && ambience.startsWith("OK") ? "OK" : "FAIL")
+                    + " outskirts=[" + outskirts + "] ambience=[" + ambience + "]"
                     + " townMobs=" + mobsNow + "/" + m.mobs().size() + " staleMobs=" + mobsStale + " refilledRightAway=" + mobsRefilled
                     + " pens=[" + pens + "]"
                     + " signs=" + m.signs().size() + (blankSigns.isEmpty() ? "" : " blankSigns=" + blankSigns) + " market=[" + market + "]"
@@ -321,9 +354,10 @@ public final class SmokeTest {
             KingdomCore.LOGGER.error("Real-terrain town build threw", e);
             real = "FAIL " + e;
         }
-        server.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING).set(spawning, server);
         KingdomCore.LOGGER.info("{}town on real terrain: {}", RESULT_PREFIX, real);
         check(failures, "town built on real terrain fits in", real.startsWith("OK"));
+        }
+        server.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING).set(spawning, server);
 
         String land;
         try {
@@ -391,6 +425,9 @@ public final class SmokeTest {
                         && !com.dominiontrademarketing.kingdomcore.boss.RareBossCore.showsBar(50 * 50, false)
                         && com.dominiontrademarketing.kingdomcore.boss.RareBossCore.showsBar(50 * 50, true));
 
+        String vanillaCuts = com.dominiontrademarketing.kingdomcore.qol.VanillaCuts.selfTest(server);
+        KingdomCore.LOGGER.info("{}vanilla cuts: {}", RESULT_PREFIX, vanillaCuts);
+        check(failures, "vanilla shortcuts cut (diamond/netherite gear, mace, totems; Nether and End closed)", vanillaCuts.startsWith("OK"));
         String twilight = com.dominiontrademarketing.kingdomcore.dungeon.TwilightTrim.selfTest(server);
         KingdomCore.LOGGER.info("{}twilight forest trim: {}", RESULT_PREFIX, twilight);
         check(failures, "Twilight Forest bosses drop only useful loot and no Twilight gear can be made", twilight.startsWith("OK"));
@@ -1136,8 +1173,9 @@ public final class SmokeTest {
             if (blocked(level, landPos, member)) bad.add("kingdom closed to member");
             if (!blocked(level, clan.heart, member)) bad.add("heart breakable");
             if (blocked(level, wildPos, stranger)) bad.add("wild land closed");
-            // Camp is 5 x 5 chunks: three chunks out is outside, until the clan grows.
-            var edge = new net.minecraft.core.BlockPos(450_008 + 46, 80, 450_008);
+            // Camp is 5 x 5 chunks plus its wall band: 52 blocks out is outside, until the clan grows.
+            // (the wall band, 8 blocks round the land, is protected too)
+            var edge = new net.minecraft.core.BlockPos(450_008 + 52, 80, 450_008);
             if (blocked(level, edge, stranger)) bad.add("camp too big");
             clan.tier = 1;
             if (!blocked(level, edge, stranger)) bad.add("outpost did not grow");

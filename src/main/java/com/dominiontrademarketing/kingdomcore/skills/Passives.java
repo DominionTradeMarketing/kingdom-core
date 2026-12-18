@@ -213,7 +213,10 @@ public final class Passives {
                 new ItemStack(Items.ARROW), null);
         bounce.setOwner(p);
         bounce.pickup = AbstractArrow.Pickup.DISALLOWED;
-        bounce.setBaseDamage(arrow.getBaseDamage() * 0.7);
+        // An Archer's arrow carries less base damage because it flies faster (RangedFeel.aim); the bounce is slower, so undo that.
+        double base = arrow.getBaseDamage() * (arrow.getTags().contains(com.dominiontrademarketing.kingdomcore.combat.RangedFeel.AIMED)
+                ? com.dominiontrademarketing.kingdomcore.combat.RangedFeel.ARROW_SPEED : 1);
+        bounce.setBaseDamage(base * 0.7);
         bounce.addTag(RICOCHET);
         bounce.shoot(dir.x, dir.y, dir.z, 2.5f, 0f);
         level.addFreshEntity(bounce);

@@ -161,7 +161,7 @@ public class SkillScreen extends Screen implements LayoutCheck {
             Button b = Button.builder(Component.literal(cost == 0 ? "Learn (free)" : "Learn (" + cost + " coins)"),
                     btn -> command("kingdom skills buy " + selected)).bounds(treeX, by, 120, 20).build();
             String why = null;
-            if (!open) why = "Learn " + ClientState.integer(ClientState.get(), "skillsPerTier") + " skills from each tier below first.";
+            if (!open) why = tierWhy(cls, ClientState.integer(skill, "tier"));
             else if (!atMaster) why = "Skills are learned at the Class Master.";
             else if (ClientState.coins() < cost) why = "You need " + cost + " coins. You have " + ClientState.coins() + ".";
             if (why != null) {
@@ -247,6 +247,13 @@ public class SkillScreen extends Screen implements LayoutCheck {
 
     private int nameW() {
         return cellW - TILE - 8;
+    }
+
+    /** Why a tier is locked (level or lower skills), from the server. */
+    private static String tierWhy(JsonObject cls, int tier) {
+        JsonArray why = cls.getAsJsonArray("tierWhy");
+        if (why != null && tier >= 1 && tier <= why.size() && !why.get(tier - 1).getAsString().isEmpty()) return why.get(tier - 1).getAsString();
+        return "Learn " + ClientState.integer(ClientState.get(), "skillsPerTier") + " skills from each tier below first.";
     }
 
     private static boolean tierOpen(JsonObject cls, int tier) {
@@ -566,7 +573,7 @@ public class SkillScreen extends Screen implements LayoutCheck {
             if (ClientState.bool(s, "owned")) {
                 lines.add(Component.literal("§aLearned"));
             } else if (!tierOpen(cls, ClientState.integer(s, "tier"))) {
-                lines.add(Component.literal("§8Locked: learn more skills from lower tiers"));
+                lines.add(Component.literal("§8Locked: " + tierWhy(cls, ClientState.integer(s, "tier"))));
             } else {
                 int cost = ClientState.integer(s, "cost");
                 lines.add(Component.literal("§e" + (cost == 0 ? "Free" : cost + " coins")));

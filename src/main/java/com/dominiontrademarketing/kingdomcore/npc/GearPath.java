@@ -11,6 +11,7 @@ import javax.annotation.Nullable;
 import com.dominiontrademarketing.kingdomcore.data.Definitions;
 import com.dominiontrademarketing.kingdomcore.data.KingdomData;
 import com.dominiontrademarketing.kingdomcore.data.PlayerRecord;
+import com.dominiontrademarketing.kingdomcore.economy.Coins;
 import com.dominiontrademarketing.kingdomcore.gear.Gear;
 import com.dominiontrademarketing.kingdomcore.gear.GearDefinition;
 import com.dominiontrademarketing.kingdomcore.gear.GearTiers;
@@ -199,9 +200,9 @@ public final class GearPath {
     public static String where(Item item) {
         String path = BuiltInRegistries.ITEM.getKey(item).getPath();
         if (!BuiltInRegistries.ITEM.getKey(item).getNamespace().equals("kingdom_core")) return "";
-        if (KingdomItems.ALLOYS.contains(path)) return "clan Forge";
+        if (KingdomItems.ALLOYS.contains(path)) return "Blacksmith or clan Forge";
         if (Gear.of(new ItemStack(item)) != null) return "";
-        if (path.endsWith("_ingot")) return "mining";
+        if (path.endsWith("_ingot")) return "mining · ore guide at the Jeweler";
         if (path.startsWith("royal_")) return "mining · Jeweler";
         String name = name(item);
         // Common world enemies first (easiest to farm), then rare bosses, then gate bosses.
@@ -240,7 +241,7 @@ public final class GearPath {
         String head = "Tier " + s.set().tier() + " " + s.set().name() + " set " + have + "/" + PIECES.length;
         if (s.bought()) return head + " · next: " + s.name() + ", " + s.price() + " coins";
         if (s.lock() != null) return "Tier " + s.set().tier() + " " + s.set().name() + " " + s.lock();
-        return head + " · next: " + s.name() + (s.ready() ? ", ready to forge" : "");
+        return head + " · next: " + s.name() + (s.ready() ? ", ready to upgrade" : "");
     }
 
     /** How a tier is reached, for ladder rows: "Lv 15 · beat the Twilight Lich · Lichbound Silver (clan Forge)". */
@@ -297,8 +298,117 @@ public final class GearPath {
         if (!player.getInventory().add(made)) player.drop(made, false);
         player.level().playSound(null, player.blockPosition(), SoundEvents.ANVIL_USE, SoundSource.NEUTRAL, 0.7f, 1.0f);
         player.level().playSound(null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.NEUTRAL, 0.5f, 1.4f);
-        player.sendSystemMessage(Component.literal("The Blacksmith hands you " + name + ". Equip it to feel the difference.")
+        player.sendSystemMessage(Component.literal("The Blacksmith upgrades it: you get " + name + ". Equip it to feel the difference.")
                 .withStyle(ChatFormatting.GOLD));
+        ClientSync.sync(player, true);
+        TownNpcs.talk(player, NpcManager.Role.BLACKSMITH);
+        return Component.empty();
+    }
+
+    // ------------------------------------------------------------ alloys at the Blacksmith
+
+    /**
+     * Coins the Blacksmith charges to make one alloy, in {@link KingdomItems#ALLOYS} order (Draft). A clan's own Forge
+     * makes the same alloy from the same parts with no fee and two at a time, so a kingdom stays the better route
+     * but never the only one (person 2026-12-18: "fix all 17", conflict #1).
+     */
+    static final int[] ALLOY_FEES = {40, 80, 120, 160, 200, 300};
+
+    /** The kingdom Forge recipe that makes {@code alloy}, or null when it isn't an alloy. */
+    @Nullable
+    public static com.dominiontrademarketing.kingdomcore.rules.StationRecipe alloyRecipe(Item alloy) {
+        String id = BuiltInRegistries.ITEM.getKey(alloy).toString();
+        for (var r : Definitions.recipes().values()) {
+            if (r.output().equals(id) && r.madeAt("forge")) return r;
+        }
+        return null;
+    }
+
+    /** The Blacksmith's fee for one {@code alloy}, or -1 when it isn't an alloy. */
+    public static int alloyFee(Item alloy) {
+        var key = BuiltInRegistries.ITEM.getKey(alloy);
+        if (!key.getNamespace().equals("kingdom_core")) return -1;
+        int i = KingdomItems.ALLOYS.indexOf(key.getPath());
+        return i < 0 ? -1 : ALLOY_FEES[Math.min(i, ALLOY_FEES.length - 1)];
+    }
+
+    /** The gear tier whose upgrade uses {@code alloy} (gear_tiers.json "part"), or 0 if none. */
+    static int tierUsing(Item alloy) {
+        String id = BuiltInRegistries.ITEM.getKey(alloy).toString();
+        for (int t = 1; t <= 10; t++) {
+            GearLadder.Tier tier = GearTiers.ladder().tier(t);
+            if (tier != null && tier.part().equals(id)) return t;
+        }
+        return 0;
+    }
+
+    /** What making one alloy takes at the Blacksmith, counted against the bag. Empty when it isn't an alloy. */
+    public static List<Need> alloyNeeds(ServerPlayer player, Item alloy) {
+        var recipe = alloyRecipe(alloy);
+        List<Need> out = new ArrayList<>();
+        if (recipe == null) return out;
+        for (var e : recipe.inputs().entrySet()) {
+            Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(e.getKey()));
+            if (item == Items.AIR) continue;
+            out.add(new Need(item, e.getValue(), count(player, item) + clanStock(player, item), where(item)));
+        }
+        return out;
+    }
+
+    /**
+     * How many of {@code item} the player's clan stock holds. The Blacksmith draws alloy parts from it too, so what
+     * Guards bring home from expeditions feeds every member's gear, kingdom Forge or not (fix #15).
+     */
+    public static int clanStock(ServerPlayer player, Item item) {
+        var clan = com.dominiontrademarketing.kingdomcore.data.KingdomData.get(player.server).clanOf(player.getUUID());
+        if (clan == null || item == Items.AIR) return 0;
+        return clan.stock.getOrDefault(BuiltInRegistries.ITEM.getKey(item).toString(), 0);
+    }
+
+    /**
+     * Why the player can't have the Blacksmith make {@code alloy} yet (the same level and boss as the gear tier that
+     * uses it), or null when they can. Parts and coins are checked when it's made.
+     */
+    @Nullable
+    public static String alloyLock(ServerPlayer player, Item alloy) {
+        if (alloyRecipe(alloy) == null) return "isn't an alloy";
+        int tier = tierUsing(alloy);
+        return tier == 0 ? null : GearTiers.lock(player, tier);
+    }
+
+    /** The Blacksmith makes one alloy from the same parts as a kingdom Forge, plus a coin fee. */
+    public static Component makeAlloy(ServerPlayer player, String itemId) {
+        if (!NpcManager.isNear(player, NpcManager.Role.BLACKSMITH)) return Chat.error("Stand next to the Blacksmith.");
+        ResourceLocation rl = ResourceLocation.tryParse(itemId);
+        Item alloy = rl == null || !BuiltInRegistries.ITEM.containsKey(rl) ? Items.AIR : BuiltInRegistries.ITEM.get(rl);
+        int fee = alloy == Items.AIR ? -1 : alloyFee(alloy);
+        if (fee < 0 || alloyRecipe(alloy) == null) return Chat.error("The Blacksmith only makes gear alloys.");
+        String lock = alloyLock(player, alloy);
+        if (lock != null) return Chat.error(name(alloy) + ": the gear that uses it " + lock + ".");
+        List<Need> needs = alloyNeeds(player, alloy);
+        if (!needs.stream().allMatch(Need::met)) return Chat.error("Still missing: " + strip(needText(needs)));
+        if (Coins.balance(player.server, player.getUUID()) < fee) return Chat.error("The Blacksmith charges " + fee + " coins for " + name(alloy) + ".");
+        if (!Coins.spend(player, fee)) return Chat.error("The Blacksmith charges " + fee + " coins for " + name(alloy) + ".");
+        int fromStock = 0;
+        for (Need n : needs) {
+            int bag = Math.min(n.need(), count(player, n.item()));
+            if (bag > 0) take(player, n.item(), bag);
+            int rest = n.need() - bag;
+            if (rest > 0) {
+                var clan = com.dominiontrademarketing.kingdomcore.data.KingdomData.get(player.server).clanOf(player.getUUID());
+                String id = BuiltInRegistries.ITEM.getKey(n.item()).toString();
+                clan.stock.put(id, clan.stock.getOrDefault(id, 0) - rest);
+                if (clan.stock.get(id) <= 0) clan.stock.remove(id);
+                fromStock += rest;
+                com.dominiontrademarketing.kingdomcore.data.KingdomData.get(player.server).setDirty();
+            }
+        }
+        if (fromStock > 0) player.sendSystemMessage(Component.literal(fromStock + " of the parts came from your clan stock.").withStyle(ChatFormatting.GRAY));
+        ItemStack made = new ItemStack(alloy);
+        if (!player.getInventory().add(made)) player.drop(made, false);
+        player.level().playSound(null, player.blockPosition(), SoundEvents.ANVIL_USE, SoundSource.NEUTRAL, 0.6f, 0.8f);
+        player.sendSystemMessage(Component.literal("The Blacksmith smelts you a " + name(alloy) + " for " + fee
+                + " coins. (A clan Forge makes two, with no fee.)").withStyle(ChatFormatting.GOLD));
         ClientSync.sync(player, true);
         TownNpcs.talk(player, NpcManager.Role.BLACKSMITH);
         return Component.empty();

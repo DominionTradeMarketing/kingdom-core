@@ -26,9 +26,10 @@ import net.neoforged.neoforge.common.NeoForge;
 
 /**
  * Client only: the Kingdom menu. One key (` by default, rebindable) opens it; every Kingdom screen (profile, quest log, skills,
- * bestiary, town map, Xaero's world map, fast travel, party, kingdom book, guide) gets the same row of tabs across the
+ * bestiary, town map, Xaero's world map, fast travel, party, kingdom book, guide) gets the same rows of tabs across the
  * top, so players move between them with a click instead of remembering J/K/N/P/M/Alt+M/O/I/H (those keys still work).
- * The survival inventory gets a row of the same buttons just above it. Like the tab row of an RPG's game menu.
+ * Six groups on the top row, the current group's screens on a second row. The survival inventory gets the group
+ * buttons just above it. Like the tab rows of an RPG's game menu.
  */
 public final class KingdomMenu {
     /** Height the tab row takes at the top of a tabbed screen; screens start their panel below it. */
@@ -38,38 +39,73 @@ public final class KingdomMenu {
     public static final KeyMapping MENU_KEY = new KeyMapping("key.kingdom_core.menu", KeyConflictContext.IN_GAME,
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_GRAVE_ACCENT, "key.categories.kingdom_core");
 
-    /** A menu tab: its name, icon and the key that opened that screen before (shown on hover). */
-    public enum Tab {
-        PROFILE("Profile", "minecraft:player_head", ""),
-        QUESTS("Quests", "minecraft:writable_book", "key.kingdom_core.quests"),
-        BOSSES("Bosses", "minecraft:wither_skeleton_skull", ""),
-        SKILLS("Skills", "minecraft:iron_sword", "key.kingdom_core.skills"),
-        LEVEL("Level", "minecraft:experience_bottle", ""),
-        STRONGER("Stronger", "minecraft:anvil", ""),
-        POUCH("Pouch", "minecraft:bundle", "key.kingdom_core.pouch"),
-        BESTIARY("Bestiary", "minecraft:zombie_head", "key.kingdom_core.open_bestiary"),
-        TOWN("Town", "minecraft:filled_map", "key.kingdom_core.town_map"),
-        WORLD("World map", "minecraft:compass", ""),
-        TRAVEL("Travel", "minecraft:ender_pearl", "key.kingdom_core.fast_travel"),
-        MOUNTS("Mounts", "minecraft:saddle", "key.kingdom_core.mount_journal"),
-        PARTY("Party", "minecraft:totem_of_undying", "key.kingdom_core.party"),
-        KINGDOM("Kingdom", "minecraft:white_banner", "key.kingdom_core.open_kingdom_book"),
-        JOURNAL("Journal", "minecraft:written_book", ""),
-        GUIDE("Guide", "minecraft:book", "key.kingdom_core.guide");
+    /**
+     * The top row of the menu: six groups, each holding the screens that answer the same kind of question (person
+     * 2026-12-18: "do the merges"). Every screen stays; a group with more than one opens a second row of sub-tabs.
+     * Journey = am I ready for the next boss (bosses, gear, level, guide); Character = me (skills, profile, pouch,
+     * mounts, party); World = getting around; Journal = what I've found (lore, bestiary).
+     */
+    public enum Group {
+        JOURNEY("Journey", "minecraft:wither_skeleton_skull"),
+        QUESTS("Quests", "minecraft:writable_book"),
+        CHARACTER("Character", "minecraft:player_head"),
+        WORLD("World", "minecraft:compass"),
+        JOURNAL("Journal", "minecraft:written_book"),
+        KINGDOM("Kingdom", "minecraft:white_banner");
 
+        final String label;
+        final String icon;
+
+        Group(String label, String icon) {
+            this.label = label;
+            this.icon = icon;
+        }
+    }
+
+    /** A menu screen: its group, name, icon and the key that opened that screen before (shown on hover). In group order. */
+    public enum Tab {
+        BOSSES(Group.JOURNEY, "Bosses", "minecraft:wither_skeleton_skull", ""),
+        STRONGER(Group.JOURNEY, "Gear", "minecraft:anvil", ""),
+        LEVEL(Group.JOURNEY, "Level", "minecraft:experience_bottle", ""),
+        GUIDE(Group.JOURNEY, "Guide", "minecraft:book", "key.kingdom_core.guide"),
+        QUESTS(Group.QUESTS, "Quests", "minecraft:writable_book", "key.kingdom_core.quests"),
+        SKILLS(Group.CHARACTER, "Skills", "minecraft:iron_sword", "key.kingdom_core.skills"),
+        PROFILE(Group.CHARACTER, "Profile", "minecraft:player_head", ""),
+        POUCH(Group.CHARACTER, "Pouch", "minecraft:bundle", "key.kingdom_core.pouch"),
+        MOUNTS(Group.CHARACTER, "Mounts", "minecraft:saddle", "key.kingdom_core.mount_journal"),
+        PARTY(Group.CHARACTER, "Party", "minecraft:totem_of_undying", "key.kingdom_core.party"),
+        TOWN(Group.WORLD, "Town", "minecraft:filled_map", "key.kingdom_core.town_map"),
+        WORLD(Group.WORLD, "World map", "minecraft:compass", ""),
+        TRAVEL(Group.WORLD, "Travel", "minecraft:ender_pearl", "key.kingdom_core.fast_travel"),
+        JOURNAL(Group.JOURNAL, "Lore", "minecraft:written_book", ""),
+        BESTIARY(Group.JOURNAL, "Bestiary", "minecraft:zombie_head", "key.kingdom_core.open_bestiary"),
+        KINGDOM(Group.KINGDOM, "Kingdom", "minecraft:white_banner", "key.kingdom_core.open_kingdom_book");
+
+        final Group group;
         final String label;
         final String icon;
         final String key;
 
-        Tab(String label, String icon, String key) {
+        Tab(Group group, String label, String icon, String key) {
+            this.group = group;
             this.label = label;
             this.icon = icon;
             this.key = key;
+        }
+
+        public String label() {
+            return label;
+        }
+
+        public Group group() {
+            return group;
         }
     }
 
     /** The tab the menu key opens: the one used last (quest log at first). */
     private static Tab last = Tab.QUESTS;
+    /** The tab each group opens: the one used last in it (its first at first). */
+    private static final java.util.EnumMap<Group, Tab> LAST_IN = new java.util.EnumMap<>(Group.class);
 
     private KingdomMenu() {}
 
@@ -136,9 +172,17 @@ public final class KingdomMenu {
         return null;
     }
 
-    /** {@link #INSET} for screens that get the tab row, else 0. Screens call this in init() to leave room. */
+    /** Height of the second row (sub-tabs) plus its gap. */
+    static final int SUB_ROW = TAB_H + 2;
+
+    /**
+     * Room a screen leaves at the top for the menu: {@link #INSET} for the group row, plus {@link #SUB_ROW} when its
+     * group has sub-tabs; 0 when it isn't part of the menu. Screens call this in init() to leave room.
+     */
     public static int inset(Screen screen) {
-        return tabOf(screen) != null ? INSET : 0;
+        Tab tab = tabOf(screen);
+        if (tab == null) return 0;
+        return tabsIn(tab.group).size() > 1 ? INSET + SUB_ROW : INSET;
     }
 
     /** The tabs shown: the world map only with Xaero's World Map installed. */
@@ -151,11 +195,34 @@ public final class KingdomMenu {
         return out;
     }
 
+    /** The shown tabs of one group, in order. */
+    static List<Tab> tabsIn(Group group) {
+        List<Tab> out = new ArrayList<>();
+        for (Tab t : tabs()) if (t.group == group) out.add(t);
+        return out;
+    }
+
+    /** The groups that have a tab to show. */
+    static List<Group> groups() {
+        List<Group> out = new ArrayList<>();
+        for (Group g : Group.values()) if (!tabsIn(g).isEmpty()) out.add(g);
+        return out;
+    }
+
+    /** Opens a group at the tab used last in it (its first tab the first time). */
+    public static void open(Group group) {
+        Tab t = LAST_IN.get(group);
+        List<Tab> in = tabsIn(group);
+        if (t == null || !in.contains(t)) t = in.isEmpty() ? null : in.get(0);
+        if (t != null) open(t);
+    }
+
     /** Opens a tab. Screens the server builds (bestiary, travel, party, kingdom, guide) arrive a moment later. */
     public static void open(Tab tab) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
         last = tab;
+        if (tab != Tab.WORLD) LAST_IN.put(tab.group, tab);
         switch (tab) {
             case PROFILE -> mc.player.connection.sendCommand("kingdom profile");
             case QUESTS -> mc.setScreen(new QuestLogScreen());
@@ -216,26 +283,50 @@ public final class KingdomMenu {
         // Xaero's map keeps its own top bar; it only counts as the World map tab.
         if (current == null || current == Tab.WORLD) return;
         last = current;
+        LAST_IN.put(current.group, current);
         for (TabButton b : tabRow(screen.width, current)) event.addListener(b);
     }
 
-    /** The tab row for a screen {@code width} wide: centered, icons only when the window is too narrow for names. */
+    /**
+     * The menu rows for a screen {@code width} wide: the groups on top, and the current group's tabs under them when it
+     * has more than one. Centered; icons only when the window is too narrow for names.
+     */
     static List<TabButton> tabRow(int width, Tab current) {
-        List<Tab> tabs = tabs();
-        int n = tabs.size();
+        List<TabButton> out = new ArrayList<>();
+        List<Group> groups = groups();
+        List<String> labels = new ArrayList<>();
+        for (Group g : groups) labels.add(g.label);
+        int[] xs = layout(width, labels);
+        for (int i = 0; i < groups.size(); i++) {
+            Group g = groups.get(i);
+            out.add(new TabButton(xs[i], 1, xs[groups.size()], TAB_H, null, g, g == current.group, xs[groups.size() + 1] == 1));
+        }
+        List<Tab> sub = tabsIn(current.group);
+        if (sub.size() > 1) {
+            labels.clear();
+            for (Tab t : sub) labels.add(t.label);
+            xs = layout(width, labels);
+            for (int i = 0; i < sub.size(); i++) {
+                out.add(new TabButton(xs[i], 1 + SUB_ROW, xs[sub.size()], TAB_H, sub.get(i), null, sub.get(i) == current, xs[sub.size() + 1] == 1));
+            }
+        }
+        return out;
+    }
+
+    /** x of each button in a centered row, then the button width, then 1 when names fit (else icons only). */
+    private static int[] layout(int width, List<String> labels) {
+        int n = labels.size();
         var font = Minecraft.getInstance().font;
         int widest = 0;
-        for (Tab t : tabs) widest = Math.max(widest, font.width(t.label));
+        for (String l : labels) widest = Math.max(widest, font.width(l));
         int withLabels = 22 + widest;
         int tabW = Math.min(withLabels, Math.max(20, (width - 8) / n - 2));
-        boolean labels = tabW >= withLabels;
         int total = n * tabW + (n - 1) * 2;
         int x = (width - total) / 2;
-        List<TabButton> out = new ArrayList<>();
-        for (Tab t : tabs) {
-            out.add(new TabButton(x, 1, tabW, TAB_H, t, t == current, labels));
-            x += tabW + 2;
-        }
+        int[] out = new int[n + 2];
+        for (int i = 0; i < n; i++) out[i] = x + i * (tabW + 2);
+        out[n] = tabW;
+        out[n + 1] = tabW >= withLabels ? 1 : 0;
         return out;
     }
 
@@ -244,20 +335,40 @@ public final class KingdomMenu {
         return w instanceof TabButton;
     }
 
-    /** A tab: an item icon, its name when there's room, a hover tip with its old key, and a gold edge when selected. */
+    /**
+     * A menu button: a group on the top row (opens the tab used last in it) or a tab on the second row. An item icon,
+     * its name when there's room, a hover tip with the old key, and a gold edge when selected.
+     */
     static final class TabButton extends AbstractWidget {
-        final Tab tab;
+        @javax.annotation.Nullable final Tab tab;
+        @javax.annotation.Nullable final Group group;
         final boolean selected;
         final boolean label;
 
-        TabButton(int x, int y, int w, int h, Tab tab, boolean selected, boolean label) {
-            super(x, y, w, h, Component.literal(tab.label));
+        TabButton(int x, int y, int w, int h, @javax.annotation.Nullable Tab tab, @javax.annotation.Nullable Group group, boolean selected, boolean label) {
+            super(x, y, w, h, Component.literal(group != null ? group.label : tab.label));
             this.tab = tab;
+            this.group = group;
             this.selected = selected;
             this.label = label;
-            String key = oldKey(tab);
-            setTooltip(Tooltip.create(Component.literal(tab.label + (key.isEmpty() ? "" : "  (" + key + ")")
-                    + "\nMenu key: " + keyName())));
+            String tip;
+            if (group != null) {
+                List<String> names = new ArrayList<>();
+                for (Tab t : tabsIn(group)) names.add(t.label);
+                tip = group.label + (names.size() > 1 ? ": " + String.join(", ", names) : "");
+            } else {
+                String key = oldKey(tab);
+                tip = tab.label + (key.isEmpty() ? "" : "  (" + key + ")");
+            }
+            setTooltip(Tooltip.create(Component.literal(tip + "\nMenu key: " + keyName())));
+        }
+
+        String icon() {
+            return group != null ? group.icon : tab.icon;
+        }
+
+        String text() {
+            return group != null ? group.label : tab.label;
         }
 
         @Override
@@ -269,15 +380,19 @@ public final class KingdomMenu {
             if (selected) g.fill(x + 1, y + 1, x + w - 1, y + 2, 0xFFFFD84A);
             var font = Minecraft.getInstance().font;
             int iconX = label ? x + 2 : x + (w - 16) / 2;
-            g.renderItem(ClientState.icon(tab.icon), iconX, y + (h - 16) / 2);
+            g.renderItem(ClientState.icon(icon()), iconX, y + (h - 16) / 2);
             if (label) {
-                g.drawString(font, tab.label, x + 20, y + (h - 8) / 2 + 1, selected ? 0xFFFFD84A : 0xFFE0E0E0, true);
+                g.drawString(font, text(), x + 20, y + (h - 8) / 2 + 1, selected ? 0xFFFFD84A : 0xFFE0E0E0, true);
             }
         }
 
         @Override
         public void onClick(double mouseX, double mouseY) {
-            if (!selected || tab == Tab.WORLD) open(tab);
+            if (group != null) {
+                if (!selected) open(group);
+            } else if (!selected || tab == Tab.WORLD) {
+                open(tab);
+            }
         }
 
         @Override
@@ -293,11 +408,11 @@ public final class KingdomMenu {
      * effects go, the left where the recipe book opens).
      */
     private static void addInventoryButtons(ScreenEvent.Init.Post event, InventoryScreen inv) {
-        List<Tab> tabs = tabs();
-        int size = tabs.size() * (INV_BUTTON + 1) - 1 <= 176 ? INV_BUTTON : 16; // 16 still fits an item icon
-        for (int i = 0; i < tabs.size(); i++) {
-            TabButton b = new TabButton(0, 0, size, size, tabs.get(i), false, false);
-            place(inv, b, i, tabs.size());
+        List<Group> groups = groups();
+        int size = groups.size() * (INV_BUTTON + 1) - 1 <= 176 ? INV_BUTTON : 16; // 16 still fits an item icon
+        for (int i = 0; i < groups.size(); i++) {
+            TabButton b = new TabButton(0, 0, size, size, null, groups.get(i), false, false);
+            place(inv, b, i, groups.size());
             event.addListener(b);
         }
     }

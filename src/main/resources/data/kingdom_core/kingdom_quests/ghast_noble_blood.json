@@ -1,0 +1,19 @@
+{
+  "name": "Noble Blood",
+  "giver": "tavern",
+  "requires_quest": "ghast_bone_choir",
+  "description": "The tower's master cries tears that burn. The Alchemist needs noble vampire blood to brew something that can stand it.",
+  "objectives": [
+    {
+      "type": "deliver",
+      "target": "kingdom_core:blood_vial",
+      "from": "kingdom_core:vampire_noble",
+      "text": "Blood vials",
+      "hint": "At night, 1,700+ blocks from town. Every one drops it while you need it.",
+      "count": 3
+    }
+  ],
+  "rewards": {
+    "coins": 170
+  }
+}

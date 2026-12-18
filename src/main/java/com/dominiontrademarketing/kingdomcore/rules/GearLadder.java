@@ -16,8 +16,10 @@ import com.google.gson.JsonObject;
  * Java, so it can be unit tested. Numbers are Draft.
  *
  * @param items other gear that counts as a tier (item id to tier), such as the Gemforged mining set
+ * @param itemRanks gear from {@code items} that a mining rank opens instead of the tier's level and boss (item id to
+ *                  mining rank id, like "delver"): the mining set follows mining progress, not combat (person 2026-12-18)
  */
-public record GearLadder(List<Tier> tiers, Map<String, Integer> items) {
+public record GearLadder(List<Tier> tiers, Map<String, Integer> items, Map<String, String> itemRanks) {
 
     /**
      * One tier. {@code boss} is a dungeon id ("" for none), {@code bossName} how players read it, {@code part} the
@@ -48,7 +50,11 @@ public record GearLadder(List<Tier> tiers, Map<String, Integer> items) {
         if (json.has("items")) {
             json.getAsJsonObject("items").entrySet().forEach(en -> items.put(en.getKey(), en.getValue().getAsInt()));
         }
-        return new GearLadder(List.copyOf(tiers), Map.copyOf(items));
+        Map<String, String> ranks = new LinkedHashMap<>();
+        if (json.has("item_ranks")) {
+            json.getAsJsonObject("item_ranks").entrySet().forEach(en -> ranks.put(en.getKey(), en.getValue().getAsString()));
+        }
+        return new GearLadder(List.copyOf(tiers), Map.copyOf(items), Map.copyOf(ranks));
     }
 
     private static String text(JsonObject o, String key) {
@@ -92,6 +98,11 @@ public record GearLadder(List<Tier> tiers, Map<String, Integer> items) {
             return t.tier() == tier ? "needs " + need : "needs tier " + t.tier() + " first (" + need + ")";
         }
         return null;
+    }
+
+    /** The mining rank id that opens this item instead of its tier, or "" when its tier decides. */
+    public String itemRank(String itemId) {
+        return itemRanks.getOrDefault(itemId, "");
     }
 
     /** A non-class item's tier from the table, or 0. */

@@ -186,6 +186,34 @@ public final class HudLayer {
                 draw.add(() -> g.drawString(font, line, x + 18, ry, 0xFFC8A860, true));
                 cy[0] += 10;
             }
+            // A second track that is waiting its turn (the next boss while levelling, kingdom steps during the story):
+            // one grey line, so no guide hides another (fix #8).
+            String also = ClientState.str(goal, "also");
+            if (!also.isEmpty()) {
+                String line = font.plainSubstrByWidth(also, inner - 14);
+                int ay = cy[0];
+                draw.add(() -> g.drawString(font, line, x + 18, ay, 0xFF9A9AA8, true));
+                cy[0] += 10;
+            }
+        }
+
+        // Explore: the nearest watchtower to climb or marked site to visit, with its own arrow (wild/Watchtowers)
+        JsonObject explore = ClientState.explore();
+        if (explore != null && explore.has("x")) {
+            cy[0] += 3;
+            Vec3 me = mc.player.position();
+            double ex = explore.get("x").getAsDouble() - me.x, ez = explore.get("z").getAsDouble() - me.z;
+            int dist = (int) Math.sqrt(ex * ex + ez * ez);
+            float rel = Mth.wrapDegrees((float) Math.toDegrees(Math.atan2(-ex, ez)) - mc.player.getYRot());
+            List<FormattedCharSequence> lines = font.split(Component.literal(ClientState.str(explore, "text") + " · " + dist + " m"), inner - 14);
+            int ey = cy[0];
+            draw.add(() -> drawArrow(g, x + 9, ey + 5, rel, 0xFF9FE6F0));
+            for (int i = 0; i < lines.size() && i < 2; i++) {
+                FormattedCharSequence line = lines.get(i);
+                int ly = ey + i * 10;
+                draw.add(() -> g.drawString(font, line, x + 18, ly, 0xFF9FE6F0, true));
+            }
+            cy[0] += Math.min(2, lines.size()) * 10;
         }
 
         // One quest only.

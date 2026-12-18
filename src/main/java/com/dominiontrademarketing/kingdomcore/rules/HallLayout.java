@@ -97,7 +97,8 @@ public final class HallLayout {
         int ec = n == 0 ? 0 : built[0].cx();
         Kind e = Kind.ENTRY;
         entry = new Rect(ec - e.half, z0, ec + e.half, z0 + e.length - 1, e.height);
-        tunnel = new Rect(-TUNNEL_HALF, arenaRadius - 1, TUNNEL_HALF, (n == 0 ? z0 : built[n - 1].z0()) - 1, PASSAGE_HEIGHT);
+        // Stops short of the boss door's wall row: the 3 wide doorway cuts that wall, not the wider tunnel.
+        tunnel = new Rect(-TUNNEL_HALF, arenaRadius - 1, TUNNEL_HALF, (n == 0 ? z0 : built[n - 1].z0()) - 2, PASSAGE_HEIGHT);
         for (int i = 0; i + 1 < n; i++) link(built[i], built[i + 1]);
         if (n > 0) link(entry, built[0]);
     }

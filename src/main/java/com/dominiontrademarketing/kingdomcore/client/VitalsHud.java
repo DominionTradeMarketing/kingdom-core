@@ -113,26 +113,19 @@ public final class VitalsHud {
         int left = w / 2 - 91;
 
         // XP: the painted gem bar right above the hotbar. It shows the player level (gold number on the gem) once the
-        // server has sent one; vanilla XP levels (for enchanting) sit small in green at the bar's right end.
+        // server has sent one (empty until then). Vanilla XP isn't shown: it has no use (qol/LeanLoot).
         int xpY = h - 31;
         HudArt.draw(g, "xp_empty", left, xpY, 182, XP_H, 256, 32);
         int playerLevel = ClientState.level();
-        float xp = playerLevel > 0 ? ClientState.levelProgress() : Mth.clamp(p.experienceProgress, 0, 1);
+        float xp = playerLevel > 0 ? Mth.clamp(ClientState.levelProgress(), 0, 1) : 0;
         HudArt.part(g, "xp_full", left, xpY, 182, XP_H, 256, 32, XP_FILL_FROM + xp * (XP_FILL_TO - XP_FILL_FROM));
         g.pose().pushPose();
         g.pose().translate(0, 0, 50);
         if (playerLevel > 0) {
             String lvl = "Lv " + playerLevel;
             outlined(g, font, lvl, w / 2 - font.width(lvl) / 2, xpY + 1, 0xFFFFD34A);
-            if (p.experienceLevel > 0) {
-                String ench = String.valueOf(p.experienceLevel);
-                // full size: shrunken pixel text smears (docs/ui-design-system.md)
-                outlined(g, font, ench, left + 182 + 4, xpY + 1, 0xFF80FF20);
-            }
-        } else if (p.experienceLevel > 0) {
-            String lvl = String.valueOf(p.experienceLevel);
-            outlined(g, font, lvl, w / 2 - font.width(lvl) / 2, xpY + 1, 0xFF80FF20);
         }
+        // no green vanilla XP number: vanilla XP has no use since enchanting was cut (qol/LeanLoot)
         g.pose().popPose();
 
         // Health: painted frame with the heart; the red fill is the "full" art cut at the right place.
