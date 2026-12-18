@@ -115,7 +115,7 @@ class Index:
     def load(cls, path: Path) -> "Index":
         return cls(json.loads(path.read_text(encoding="utf-8")))
 
-    def search(self, question: str, k: int = 6, budget: int = 6500) -> list[Chunk]:
+    def search(self, question: str, k: int = 5, budget: int = 5000) -> list[Chunk]:
         q = tokens(question, expand=True)
         qset = set(q)
         lowered = " " + " ".join(re.findall(r"[a-z0-9']+", question.lower())) + " "
@@ -140,7 +140,7 @@ class Index:
         for s, c in scored:
             if len(picked) >= k:
                 break
-            if c in picked or c.id in ALWAYS or s < top * 0.25:
+            if c in picked or c.id in ALWAYS or s < top * 0.3:
                 continue
             if used + len(c.text) > budget and picked:
                 continue
@@ -156,7 +156,7 @@ Players ask you how the game works in Discord.
 
 Rules:
 - Use ONLY the FACTS below. If they don't answer the question, say "I'm not sure, that isn't in my notes yet." and suggest one place to look in game (the ` menu, the guide on H, or the NPC who handles it). Never invent keys, commands, numbers, places or items.
-- Keys and commands: copy them exactly from the FACTS.
+- Keys, commands and numbers: copy them exactly from the FACTS. Read number lists carefully: "death loss percent: 10" means 10 percent.
 - Numbers marked Draft may change; give them as they are.
 - Be short: at most 4 sentences, or up to 5 short bullets for steps. Plain, friendly words. No headings.
 - After each fact you use, put its number in brackets, like [2].
@@ -232,7 +232,10 @@ class LMStudio:
 
     def chat(self, model: str, messages: list[dict]) -> str:
         body = {"model": model, "messages": messages, "temperature": 0.2, "max_tokens": self.s.max_tokens,
-                "ttl": self.s.ttl_seconds, "stream": False}
+                "ttl": self.s.ttl_seconds, "stream": False,
+                # Qwen 3.5 is a thinking model: left on, it spends the whole budget thinking and says nothing.
+                # gpt-oss (big Xela) can't turn it off, so she thinks briefly instead.
+                "reasoning_effort": "none" if model == self.s.model else "low"}
         r = self._http("POST", "/v1/chat/completions", body, timeout=self.s.timeout)
         try:
             text = r["choices"][0]["message"].get("content") or ""

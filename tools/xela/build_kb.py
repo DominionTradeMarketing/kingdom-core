@@ -96,6 +96,8 @@ def render(value, names: Names, indent: int = 0, drop: set[str] = frozenset(), k
                 out.extend(render(v, names, indent + 1, drop, keep_comment))
             else:
                 text = _scalar(v, names)
+                if "percent" in k and isinstance(v, (int, float)) and not isinstance(v, bool):
+                    text += "%"
                 if text != "":
                     out.append(f"{pad}{key}: {text}")
     elif isinstance(value, list):
