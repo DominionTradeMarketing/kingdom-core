@@ -673,12 +673,14 @@ public final class PlaytestClient {
             if (Minecraft.getInstance().screen instanceof PouchScreen p) bonesBefore[0] = p.count("minecraft:bone");
             Minecraft.getInstance().setScreen(null);
         });
-        cmd(s, "summon minecraft:item ~4 ~0.5 ~ {Item:{id:\"minecraft:bone\",count:6}}");
+        // 2.5 blocks away: past vanilla's pick-up reach, so only the magnet brings it in. Further out it could drop off a
+        // ledge (where the skills section left the player) and land out of the magnet's 6-block range.
+        cmd(s, "summon minecraft:item ~2.5 ~0.5 ~ {Item:{id:\"minecraft:bone\",count:6}}");
         waitTicks(s, 80);
         check(s, () -> Minecraft.getInstance().player.getInventory().countItem(net.minecraft.world.item.Items.BONE) == 0 ? null
                 : "bones went into the inventory instead of the pouch");
         check(s, () -> Minecraft.getInstance().level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
-                Minecraft.getInstance().player.getBoundingBox().inflate(8)).isEmpty() ? null : "the magnet didn't bring the bones over");
+                Minecraft.getInstance().player.getBoundingBox().inflate(24)).isEmpty() ? null : "the magnet didn't bring the bones over");
         cmd(s, "kingdom pouch");
         waitFor(s, "the pouch screen", () -> Minecraft.getInstance().screen instanceof PouchScreen, 100);
         check(s, () -> Minecraft.getInstance().screen instanceof PouchScreen p && p.count("minecraft:bone") == bonesBefore[0] + 6 ? null
