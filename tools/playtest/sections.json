@@ -290,7 +290,6 @@
     [
       "wild",
       "mounts",
-      "town",
       "map",
       "screens",
       "menu",
@@ -304,6 +303,7 @@
       "travel"
     ],
     [
+      "town",
       "npcs",
       "weapons",
       "qol",
