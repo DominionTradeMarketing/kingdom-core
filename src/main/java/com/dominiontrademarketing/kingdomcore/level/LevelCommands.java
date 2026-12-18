@@ -85,7 +85,7 @@ public final class LevelCommands {
         int lv = r.level;
         ClientSync.Dialog d = new ClientSync.Dialog("Level " + lv, "minecraft:experience_bottle");
         d.tab("level");
-        d.subtitle("No points to spend: every level makes you stronger on its own");
+        d.subtitle("Every level makes you stronger by itself");
         d.chip("XP " + r.xp + " / " + s.need(lv), "info");
         d.chip("+" + Math.round((s.damageMultiplier(lv) - 1) * 100) + "% damage", "good");
         d.chip("+" + s.bonusHearts(lv) + " hearts", "good");
@@ -93,40 +93,42 @@ public final class LevelCommands {
         Milestone next = s.nextMilestone(lv);
         d.greet(next == null
                 ? "Every reward is yours. Past level " + s.statCap() + " you get a coin purse every " + s.postCapEvery() + " levels."
-                : "Next reward at level " + next.level() + ": " + next.name() + ". " + (s.total(next.level()) - s.total(lv) - r.xp) + " XP to go.");
+                : "Next reward: " + next.name() + " at level " + next.level() + " (" + (s.total(next.level()) - s.total(lv) - r.xp) + " XP to go).");
 
         d.section("Where to go");
         int here = p.level().dimension() == Level.OVERWORLD ? EnemySpawns.tierAt(p.server, p.blockPosition()) : -1;
-        d.locked("minecraft:compass", "Best for you: " + Levels.whereToGo(lv),
-                here > 0 ? "You're in tier " + here + " lands now (recommended level " + s.ringLevel(here) + "+)."
-                        : "Enemies get tougher and give more XP the farther you go from town.");
+        d.info("minecraft:compass", "Best for you: " + Levels.whereToGo(lv),
+                here > 0 ? "You're in tier " + here + " lands now (level " + s.ringLevel(here) + "+)."
+                        : "The farther from town, the tougher the enemies and the more XP.");
 
         d.section("Level rewards");
         for (Milestone m : s.milestones()) {
             boolean got = lv >= m.level();
-            String label = "Lv " + m.level() + " · " + m.name() + (got ? " ✔" : "");
+            String label = m.name();
             String icon = !m.weapon().isEmpty() ? "minecraft:diamond_sword" : !m.power().isEmpty() ? "minecraft:nether_star" : "minecraft:gold_ingot";
             String desc = m.desc() + (m.coins() > 0 ? " · +" + m.coins() + " coins" : "");
             if (got && m.power().equals("aura")) {
                 boolean on = !r.powersOff.contains("aura");
-                d.action(icon, label, desc + " · click to turn the aura " + (on ? "off" : "on"), "kingdom level aura " + (on ? "off" : "on"));
+                d.action(icon, label, desc + " · click to turn it " + (on ? "off" : "on"), "kingdom level aura " + (on ? "off" : "on"));
             } else if (got && m.power().equals("heroic_leap")) {
                 boolean on = !r.powersOff.contains("heroic_leap");
                 d.action(icon, label, desc + " · click to turn it " + (on ? "off" : "on"), "kingdom level leap " + (on ? "off" : "on"));
             } else if (got && m.power().equals("second_wind")) {
                 long wait = Levels.secondWindWait(p);
-                d.locked(icon, label, desc + (wait > 0 ? " · ready in " + wait + "s" : " · ready"));
+                d.info(icon, label, desc + (wait > 0 ? " · ready in " + wait + "s" : " · ready")).tag("\u2714 Lv " + m.level());
+            } else if (got) {
+                d.info(icon, label, desc).tag("\u2714 Lv " + m.level());
             } else {
-                d.locked(icon, label, desc);
+                d.locked(icon, label, desc).tag("Lv " + m.level());
             }
         }
 
         d.section("How to earn XP");
-        d.locked("minecraft:iron_sword", "Kill monsters", "More XP for tougher ones and the farther you are from town. Party members nearby get the same XP.");
-        d.locked("minecraft:wither_skeleton_skull", "Beat bosses", Math.round(s.xp("boss_first", 600)) + " XP the first time, " + Math.round(s.xp("boss_repeat", 200)) + " after; rare world bosses " + Math.round(s.xp("rare_boss", 400)));
-        d.locked("minecraft:writable_book", "Quests, bounties and daily contracts", "Every quest and contract pays XP on top of coins");
-        d.locked("minecraft:filled_map", "Explore", "New biomes " + Math.round(s.xp("biome_found", 40)) + " XP, boss gates found " + Math.round(s.xp("gate_found", 75)) + " XP");
-        d.locked("minecraft:bell", "World events and collections", "Winning an event and every collection tier pay XP");
+        d.info("minecraft:iron_sword", "Kill monsters", "Tougher ones and ones far from town give more. Party members nearby get the same.");
+        d.info("minecraft:wither_skeleton_skull", "Beat bosses", Math.round(s.xp("boss_first", 600)) + " XP the first time, " + Math.round(s.xp("boss_repeat", 200)) + " after · rare world bosses " + Math.round(s.xp("rare_boss", 400)));
+        d.info("minecraft:writable_book", "Quests and contracts", "Every quest, bounty and daily contract pays XP and coins");
+        d.info("minecraft:filled_map", "Explore", "New biome " + Math.round(s.xp("biome_found", 40)) + " XP · boss gate found " + Math.round(s.xp("gate_found", 75)) + " XP");
+        d.info("minecraft:bell", "Events and collections", "Winning an event and every collection tier pay XP");
         d.close("Done");
         ClientSync.openDialog(p, d);
         return Component.empty();

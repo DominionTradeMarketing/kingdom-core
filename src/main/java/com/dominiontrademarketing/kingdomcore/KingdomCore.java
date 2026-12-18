@@ -78,6 +78,7 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.mount.Mounts.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.qol.QolBlocks.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.qol.QolItems.register(modEventBus);
+        com.dominiontrademarketing.kingdomcore.mining.MiningContent.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.wild.WildBlocks.register(modEventBus);
         SkillRegistry.init();
         modEventBus.addListener(KingdomPayloads::register);
@@ -175,6 +176,7 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.wild.Wild.register(bus);
         com.dominiontrademarketing.kingdomcore.combat.Combat.register(bus);
         com.dominiontrademarketing.kingdomcore.level.Levels.register(bus);
+        com.dominiontrademarketing.kingdomcore.mining.Mining.register(bus);
 
         if (SmokeTest.isEnabled()) {
             bus.register(SmokeTest.class);

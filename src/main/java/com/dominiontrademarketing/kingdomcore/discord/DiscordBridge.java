@@ -47,13 +47,15 @@ import net.neoforged.neoforge.event.server.ServerStoppingEvent;
  * kept up to date with who is online.
  *
  * Discord to Minecraft (optional, needs a bot token and channel id): messages
- * typed in the channel show up in game. "!online" in Discord lists who is on.
+ * typed in the channel show up in game. "!online" or /online lists who is on, and "!join" or
+ * /join posts how to install the modpack and join (slash commands come in over the Gateway,
+ * see {@link DiscordGateway}; turn them off with slashCommands=false).
  *
  * Settings live in config/kingdom_core-discord.json on the server (never in the repo).
  * With an empty webhook the bridge does nothing.
  */
 public final class DiscordBridge {
-    private static final String API = "https://discord.com/api/v10";
+    static final String API = "https://discord.com/api/v10";
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
     private static final Pattern WEBHOOK = Pattern.compile("https://(?:\\w+\\.)?discord(?:app)?\\.com/api/(?:v\\d+/)?webhooks/(\\d+)/([\\w-]+)");
 
@@ -68,6 +70,8 @@ public final class DiscordBridge {
         boolean relayDeaths = true;
         boolean relayAdvancements = true;
         String serverName = "Kingdom Core";
+        String serverAddress = "cried-welch.tun.ply.gg";
+        boolean slashCommands = true;
     }
 
     /** Things the bridge remembers between restarts. */
@@ -85,6 +89,10 @@ public final class DiscordBridge {
     private static MinecraftServer server;
     private static volatile boolean enabled;
     private static java.util.concurrent.ScheduledFuture<?> pollTask;
+    private static DiscordGateway gateway;
+
+    static final String INSTALLER_URL = "https://github.com/DominionTradeMarketing/kingdom-core/raw/pack/Install%20Kingdom%20Core.bat";
+    static final String PRISM_URL = "https://github.com/DominionTradeMarketing/kingdom-core/raw/pack/KingdomCore-Prism.zip";
 
     private DiscordBridge() {}
 
@@ -133,12 +141,38 @@ public final class DiscordBridge {
         if (!config.botToken.isBlank() && !config.channelId.isBlank()) {
             pollTask = poller.scheduleWithFixedDelay(DiscordBridge::safePoll, 5, 3, TimeUnit.SECONDS);
             KingdomCore.LOGGER.info("Discord to Minecraft chat on.");
+            if (config.slashCommands) {
+                gateway = new DiscordGateway(config.botToken, config.channelId, http, new DiscordGateway.Host() {
+                    @Override
+                    public Result rest(String method, String url, JsonElement body) {
+                        return request(method, url, body, "Bot " + config.botToken);
+                    }
+
+                    @Override
+                    public String joinText() {
+                        return DiscordBridge.joinText();
+                    }
+
+                    @Override
+                    public String onlineText() {
+                        return DiscordBridge.onlineText();
+                    }
+
+                    @Override
+                    public ScheduledExecutorService scheduler() {
+                        return poller;
+                    }
+                });
+                gateway.start();
+            }
         }
     }
 
     private static void onServerStopping(ServerStoppingEvent event) {
         if (!enabled) return;
         enabled = false;
+        if (gateway != null) gateway.stop();
+        gateway = null;
         poller.shutdownNow();
         // Run these last two on the sender queue, then wait a little so they get out before the JVM ends.
         sender.submit(() -> {
@@ -285,6 +319,10 @@ public final class DiscordBridge {
                 content = (content + " [image]").strip();
             }
             if (content.isBlank()) continue;
+            if (content.equalsIgnoreCase("!join") || content.equalsIgnoreCase("!install")) {
+                post(config.webhookUrl, config.serverName, null, joinText());
+                continue;
+            }
             if (content.equalsIgnoreCase("!online") || content.equalsIgnoreCase("!players")) {
                 replyOnline();
                 continue;
@@ -298,6 +336,36 @@ public final class DiscordBridge {
                             .append(Component.literal(finalName + ": ").withStyle(ChatFormatting.AQUA))
                             .append(Component.literal(finalContent).withStyle(ChatFormatting.WHITE)),
                     false));
+        }
+    }
+
+    /** The join guide, for /join and !join. Same steps as server/xelabrain/post-modpack.sh. */
+    public static String joinText() {
+        return "**:crossed_swords: How to join " + config.serverName + "** (Windows, normal Minecraft Launcher, about 5 minutes, once)\n"
+                + "**1.** Open the Minecraft Launcher once and sign in, then **close it**.\n"
+                + "**2.** Download **Install Kingdom Core.bat**: <" + INSTALLER_URL + "> and double-click it. "
+                + "If Windows says \"Windows protected your PC\", click **More info**, then **Run anyway**.\n"
+                + "**3.** Wait for **All set!** It adds NeoForge, the mods, a **Kingdom Core** launcher profile and a desktop shortcut.\n"
+                + "**4.** **Always start from the Kingdom Core desktop shortcut.** It updates your mods to match the server, "
+                + "then opens the launcher. Pick the **Kingdom Core** profile, **Play**, then **Multiplayer**: the server is already listed.\n"
+                + "Server address: `" + config.serverAddress + "`\n"
+                + "Mac or Linux: Prism Launcher, import <" + PRISM_URL + ">\n"
+                + "\"Channel missing\" or version error? Close Minecraft and start again from the shortcut.\n"
+                + "Not whitelisted yet? Post your Minecraft name here.";
+    }
+
+    static String onlineText() {
+        MinecraftServer s = server;
+        if (s == null) return config.serverName + " is offline.";
+        try {
+            List<String> names = s.submit(() -> {
+                List<String> n = new ArrayList<>();
+                for (ServerPlayer p : s.getPlayerList().getPlayers()) n.add(p.getGameProfile().getName());
+                return n;
+            }).get(2, TimeUnit.SECONDS);
+            return names.isEmpty() ? "Nobody is online right now." : "**" + names.size() + "** online: " + String.join(", ", names);
+        } catch (Exception e) {
+            return config.serverName + " is busy, try again in a moment.";
         }
     }
 
@@ -348,7 +416,7 @@ public final class DiscordBridge {
     record Result(int code, JsonElement json) {}
 
     /** One request, with a single retry when Discord says "slow down". */
-    private static Result request(String method, String url, JsonObject body, String auth) {
+    static Result request(String method, String url, JsonElement body, String auth) {
         for (int attempt = 0; attempt < 2; attempt++) {
             try {
                 HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(url))

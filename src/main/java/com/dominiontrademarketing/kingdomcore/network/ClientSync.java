@@ -101,39 +101,46 @@ public final class ClientSync {
         d.tab("guide");
         d.subtitle("A traveler, newly arrived in " + com.dominiontrademarketing.kingdomcore.data.Definitions.wild().realm());
         boolean onPath = !com.dominiontrademarketing.kingdomcore.quest.StarterPath.finished(r);
-        d.greet(onPath ? "Follow the gold Getting started box on the right. It points the way and pays coins each step."
+        d.greet(onPath ? "Follow the gold box on the right. It shows your next step and pays coins."
                 : "The box on the right always shows your next step, with an arrow.");
-        d.chip("Menu: ` key", "good").chip("or the buttons by your inventory", "info").chip("Old keys still work", "info").chip("Alt+R mount", "info");
+        d.chip("Menu: ` key", "good").chip("Mount: Alt+R", "info");
         java.util.List<com.dominiontrademarketing.kingdomcore.rules.StarterSteps.Step> steps = com.dominiontrademarketing.kingdomcore.rules.StarterSteps.STEPS;
-        // Text lines always come before the clickable rows, so the whole path is listed as lines first
-        // and the step to do now is the first row.
+        // A short checklist (done steps ticked, the current one marked, later ones grey), then the step to do now as
+        // a row you can click, like the quest tracker of an MMO. Rewards are shown only for the step at hand.
+        d.line(com.dominiontrademarketing.kingdomcore.data.Definitions.wild().realm()
+                + "'s throne is empty. Make a name, beat the gate guardians, raise your own kingdom.");
         if (onPath) {
-            d.line("§6Getting started, a reward every step:");
+            d.line("");
+            d.line("## Getting started  " + Math.min(r.starterStep, steps.size()) + "/" + steps.size());
             for (int i = 0; i < steps.size(); i++) {
                 var st = steps.get(i);
-                String reward = com.dominiontrademarketing.kingdomcore.rules.StarterSteps.reward(st, itemName(st.item()));
-                if (i < r.starterStep) d.line("§a✔ " + st.text());
-                else if (i == r.starterStep) d.line("§e▶ " + st.text() + "  §6(" + reward + ")");
-                else d.line("§7" + (i + 1) + ". " + st.text() + "  §6(" + reward + ")");
+                if (i < r.starterStep) d.line("§a\u2714 §7" + st.text());
+                else if (i == r.starterStep) d.line("§e\u25B6 §f" + st.text());
+                else d.line("§8" + (i + 1) + ". " + st.text());
             }
-            d.line("§8Played before? /kingdom starter skip hides this.");
         }
-        d.line(com.dominiontrademarketing.kingdomcore.data.Definitions.wild().realm()
-                + "'s throne is empty, and the Open Charter says anyone can earn it. Make a name, beat the gate guardians, raise your own kingdom.");
-        d.line("One menu has it all: quests, skills, pouch, bestiary, maps, fast travel, party, your kingdom, your journal and this guide.");
         if (onPath) {
             var now = steps.get(r.starterStep);
             d.section("Do this now");
-            d.action(stepIcon(now.kind()), now.text(), "Click for an arrow · Reward: "
-                    + com.dominiontrademarketing.kingdomcore.rules.StarterSteps.reward(now, itemName(now.item())), stepCommand(now.kind()));
+            d.action(stepIcon(now.kind()), now.text(), "Reward: "
+                    + com.dominiontrademarketing.kingdomcore.rules.StarterSteps.reward(now, itemName(now.item())) + " · click for an arrow", stepCommand(now.kind()));
         }
         d.section("Good to know");
-        d.action("minecraft:writable_book", "Bounties", "Bounty Master in the market. Repeatable coins", "kingdom town track npc quest_board");
-        d.action("minecraft:iron_sword", "Fight smart", "Tap Alt to dodge · Sneak + full swing for a heavy hit", "kingdom combat");
-        d.action("minecraft:totem_of_undying", "Team up", "Nearby party members share XP, coins and quest kills", "kingdom party");
-        d.action("minecraft:written_book", "Wild sites and your journal", "Ruins, camps and shrines out in the wilds. Each cache holds your own share", "kingdom journal");
-        d.action("minecraft:dragon_head", "Bosses", "Walk into a boss gate, alone or with friends. The Dungeon Scout knows where", "kingdom town track npc dungeon_scout");
-        d.line("Go straight to someone: /quest  /bounty  /classmaster  /blacksmith  /market  /alchemist  /king  /registrar  /scout  /stable  ·  /hub  /home");
+        d.action("minecraft:writable_book", "Bounties", "Bounty Master in the market pays coins, again and again", "kingdom town track npc quest_board");
+        d.action("minecraft:iron_sword", "Fight smart", "Alt to dodge · sneak + full swing for a heavy hit", "kingdom combat");
+        d.action("minecraft:totem_of_undying", "Team up", "Party members nearby share XP, coins and quest kills", "kingdom party");
+        d.action("minecraft:written_book", "Wild sites and your journal", "Ruins, camps and shrines out in the wilds, each with your own loot", "kingdom journal");
+        d.action("minecraft:dragon_head", "Bosses", "Walk into a boss gate. The Dungeon Scout knows where", "kingdom town track npc dungeon_scout");
+        d.after("## Shortcuts");
+        d.after("The menu (` key or the buttons by your inventory) has quests, skills, maps, travel, your journal and party.");
+        d.after("");
+        d.after("Go to someone: /quest /bounty /classmaster /blacksmith /market /alchemist /king /registrar /scout /stable");
+        d.after("");
+        d.after("Home: /hub /home");
+        if (onPath) {
+            d.after("");
+            d.after("§8Played before? /kingdom starter skip hides the steps.");
+        }
         d.close("Let's go");
         openDialog(player, d);
     }
@@ -260,7 +267,7 @@ public final class ClientSync {
             return this;
         }
 
-        /** A clickable row: item icon, label, one short detail line, and the command it runs. */
+        /** A clickable row: item icon, label, a short detail (wraps onto up to 3 lines), and the command it runs. */
         public Dialog action(String icon, String label, String detail, String command) {
             JsonObject b = new JsonObject();
             b.addProperty("label", label);
@@ -280,6 +287,31 @@ public final class ClientSync {
             b.addProperty("icon", icon);
             b.addProperty("locked", true);
             buttons.add(b);
+            return this;
+        }
+
+        /** A row that only tells something (not clickable, not greyed out), like "Kill monsters: XP for every kill". */
+        public Dialog info(String icon, String label, String detail) {
+            JsonObject b = new JsonObject();
+            b.addProperty("label", label);
+            b.addProperty("command", "");
+            b.addProperty("hint", detail);
+            b.addProperty("icon", icon);
+            b.addProperty("info", true);
+            buttons.add(b);
+            return this;
+        }
+
+        /** A short tag on the right of the last row, in place of its number or "Locked": "Lv 5", "\u2714", "Active". */
+        public Dialog tag(String text) {
+            if (!buttons.isEmpty()) buttons.get(buttons.size() - 1).getAsJsonObject().addProperty("tag", text);
+            return this;
+        }
+
+        /** Small print under the rows (key tips, commands). "## Title" makes a heading, "" a paragraph gap. */
+        public Dialog after(String text) {
+            if (!json.has("after")) json.add("after", new JsonArray());
+            json.getAsJsonArray("after").add(text);
             return this;
         }
 

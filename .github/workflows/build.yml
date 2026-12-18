@@ -420,6 +420,15 @@ jobs:
           if (-not (Get-ChildItem (Join-Path $env:APPDATA '.kingdom-core\mods') -Filter 'geckolib*')) { Write-Error 'GeckoLib not restored'; exit 1 }
           Write-Host 'A deleted mod was restored on the next start.'
 
+      - name: No update means no launch (never start with mods the server will refuse)
+        run: |
+          # the pack can't be reached: the shortcut must stop with a clear message, not open the launcher
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools/clientpack/windows/install.ps1 `
+            -Play -PackUrl http://localhost:9/pack.toml -NoGui -NoLaunch -NoUpdaterSelfUpdate
+          if ($LASTEXITCODE -eq 0) { Write-Error 'the shortcut went on without updating the mods'; exit 1 }
+          Write-Host "Stopped as it should (exit $LASTEXITCODE)."
+          exit 0
+
   playtest:
     name: Agent play test (real server + real client)${{ matrix.sections != 'all' && format(' [{0}]', matrix.sections) || '' }}
     needs: [build, plan]
@@ -620,3 +629,26 @@ jobs:
           name: tested-tree-${{ env.TREE }}
           path: tested.txt
           retention-days: 7
+
+  # A green main run starts publish-pack.yml, which xelabrain's autodeploy.sh then picks up.
+  # Started from here (not by publish-pack listening for Build to finish) because a Build that
+  # batch-merge.yml starts with the workflow token never fires another workflow's "Build finished"
+  # trigger, so batch-merged updates were tested but never deployed.
+  deploy:
+    needs: [reused-jar, all-passed]
+    if: >-
+      always() && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.playtest_each == '')) &&
+      (needs.reused-jar.result == 'success' || needs.all-passed.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Start publish-pack for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X POST "repos/${{ github.repository }}/actions/workflows/publish-pack.yml/dispatches" \
+            -f ref=main -f "inputs[sha]=$GITHUB_SHA" -f "inputs[run_id]=$GITHUB_RUN_ID" -f "inputs[auto]=true"
+          echo "Started publish-pack for $GITHUB_SHA; the server updates within about 2 minutes after it finishes." >> "$GITHUB_STEP_SUMMARY"

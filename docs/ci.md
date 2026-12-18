@@ -26,7 +26,7 @@ Merge by hand only if the pull request changes `.github/workflows/` (those can't
 ## Main, deploy, nightly
 - Build on main reuses a fully tested jar when main's code is exactly what a pull request or batch
   tested (same git tree); otherwise it runs everything.
-- A green main Build publishes the client pack (`publish-pack.yml`); xelabrain's `autodeploy.sh`
+- A green main Build publishes the client pack (its `deploy` job starts `publish-pack.yml`); xelabrain's `autodeploy.sh`
   puts it on the server within 2 minutes (see `server/xelabrain/SETUP.md`).
 - Nightly at 2 AM Eastern: a full Build of main, every section.
 - Check that play test sections don't depend on each other: run Build by hand with

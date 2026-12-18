@@ -99,7 +99,7 @@ public final class QuestManager {
                         d.action("minecraft:emerald", "Turn in: " + quest.name(), "Ready! " + rewardShort(quest), "kingdom quest turnin " + quest.id());
                     } else {
                         active++;
-                        d.locked("minecraft:compass", quest.name(), "In progress: " + firstObjective(quest, progress, player));
+                        d.info("minecraft:compass", quest.name(), firstObjective(quest, progress, player)).tag("Active");
                     }
                 }
                 default -> { }

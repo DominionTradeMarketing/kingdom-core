@@ -255,6 +255,9 @@ NPCS = {
     "dungeon_scout": dict(name="scout", skin="d8a07a", hair="4a3020", stubble=True, hood="3a5a2a", cape="3a5a2a",
                           top="5a4530", strap="3a2a1e", sleeve="5a4530", legs="4a3a2a", boots="4a3020", gloves="4a3020",
                           cuffs=False),
+    # Jeweler: neat grey beard, ruby-lens goggles, wine-red velvet robe with gold trim.
+    "jeweler": dict(name="jeweler", skin="e8b890", hair="9a9aa0", beard="b0b0b8", beard_rows=2, goggles="40c8e0",
+                    top="6a1a30", trim="d8b040", legs="3a2a2a", boots="3a2a1e", robe=True, eyes="3a2a1a"),
     # Stablemaster: straw-coloured beard, green shirt with rolled sleeves, leather apron, riding boots.
     "stablemaster": dict(name="stable", skin="e0a880", hair="c8a050", beard="c8a050", beard_rows=2, top="4a6a32", apron="7a5030",
                          bare_arms=True, gloves="5a3a22", legs="5a4a32", boots="3a2a1e", eyes="3a5a2a"),
