@@ -25,7 +25,7 @@ import net.neoforged.neoforge.client.settings.KeyConflictContext;
 import net.neoforged.neoforge.common.NeoForge;
 
 /**
- * Client only: the Kingdom menu. One key (` by default, rebindable) opens it; every Kingdom screen (quest log, skills,
+ * Client only: the Kingdom menu. One key (` by default, rebindable) opens it; every Kingdom screen (profile, quest log, skills,
  * bestiary, town map, Xaero's world map, fast travel, party, kingdom book, guide) gets the same row of tabs across the
  * top, so players move between them with a click instead of remembering J/K/N/P/M/Alt+M/O/I/H (those keys still work).
  * The survival inventory gets a row of the same buttons just above it. Like the tab row of an RPG's game menu.
@@ -40,6 +40,7 @@ public final class KingdomMenu {
 
     /** A menu tab: its name, icon and the key that opened that screen before (shown on hover). */
     public enum Tab {
+        PROFILE("Profile", "minecraft:player_head", ""),
         QUESTS("Quests", "minecraft:writable_book", "key.kingdom_core.quests"),
         BOSSES("Bosses", "minecraft:wither_skeleton_skull", ""),
         SKILLS("Skills", "minecraft:iron_sword", "key.kingdom_core.skills"),
@@ -120,6 +121,7 @@ public final class KingdomMenu {
         if (screen instanceof KingdomScreen) return Tab.KINGDOM;
         if (screen instanceof DialogScreen d) {
             return switch (d.menuTab()) {
+                case "profile" -> Tab.PROFILE;
                 case "party" -> Tab.PARTY;
                 case "level" -> Tab.LEVEL;
                 case "stronger" -> Tab.STRONGER;
@@ -155,6 +157,7 @@ public final class KingdomMenu {
         if (mc.player == null) return;
         last = tab;
         switch (tab) {
+            case PROFILE -> mc.player.connection.sendCommand("kingdom profile");
             case QUESTS -> mc.setScreen(new QuestLogScreen());
             case BOSSES -> mc.player.connection.sendCommand("kingdom bosses");
             case SKILLS -> mc.setScreen(new SkillScreen(false));

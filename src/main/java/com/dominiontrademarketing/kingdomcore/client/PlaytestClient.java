@@ -760,6 +760,13 @@ public final class PlaytestClient {
         layout(s, "titles and collections");
         shot(s, "titles-and-collections");
         close(s);
+
+        // the Profile tab: your face, rank, title, clan and life-time numbers
+        cmd(s, "kingdom profile");
+        waitFor(s, "the Profile tab", () -> KingdomMenu.tabOf(Minecraft.getInstance().screen) == KingdomMenu.Tab.PROFILE, 60);
+        layout(s, "profile");
+        shot(s, "profile");
+        close(s);
         cmd(s, "clear @s");
     }
 
