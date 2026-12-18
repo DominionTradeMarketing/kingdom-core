@@ -28,7 +28,8 @@ public class TrainingDummy extends PathfinderMob implements Skinned {
     public static final String SKIN = "kingdom_core:textures/entity/training_dummy.png";
     /** A burst ends this long (ticks) after the last hit. */
     static final int BURST_GAP = 80;
-    private static final float HEALTH = 10_000f;
+    /** Health stays topped up and never drops below 1; 1000 is under the game's 1024 cap on max health. */
+    private static final float HEALTH = 1_000f;
 
     /** Each player's current burst on this dummy. */
     private final Map<UUID, Burst> bursts = new HashMap<>();
