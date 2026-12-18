@@ -1,5 +1,5 @@
 {
-  "_comment": "Draft numbers. theme = arena + gate look. gate_distance (blocks from town), gate_bearing (compass degrees, 0 = north) and gate_biome (biome tag, optional) are used by /kingdom admin gates build.",
+  "_comment": "Draft numbers. theme = arena + gate look. gate_distance (blocks from town), gate_bearing (compass degrees, 0 = north) and gate_biome (biome tag, optional) are used by /kingdom admin gates build. halls = the rooms fought through before the boss room (Draft): kind = room shape (hall, great_hall, pit, ambush, flooded, guardian); waves = enemies (and elites: tougher, glowing, one random trick) for one player, the next wave comes when the last is nearly down; per_extra_player = extra enemies per wave for each extra player; guardian = a named tougher enemy (guardian_health = health multiplier for one player, +0.5 per extra player); coin_reward per fighter on clear; supplies = a chest of food/arrows/healing. pool = rooms a run picks from at random; pool_picks = how many it picks.",
   "name": "Snow Queen",
   "boss": "twilightforest:snow_queen",
   "tier": 8,
@@ -17,34 +17,171 @@
   "halls": [
     {
       "name": "Ice Gate",
-      "enemies": {
-        "kingdom_core:blizzard_wraith": 3,
-        "kingdom_core:cliff_harpy": 1
-      },
-      "per_extra_player": 1,
+      "kind": "hall",
+      "waves": [
+        {
+          "enemies": {
+            "kingdom_core:blizzard_wraith": 3,
+            "kingdom_core:cliff_harpy": 1
+          }
+        },
+        {
+          "enemies": {
+            "kingdom_core:blizzard_wraith": 3
+          },
+          "elites": {
+            "kingdom_core:cliff_harpy": 1
+          }
+        }
+      ],
+      "per_extra_player": 2,
       "coin_reward": 35
     },
     {
       "name": "Crystal Hall",
-      "enemies": {
-        "kingdom_core:crystal_golem": 1,
-        "kingdom_core:blizzard_wraith": 2,
-        "kingdom_core:wailing_banshee": 1
-      },
-      "per_extra_player": 1,
+      "kind": "great_hall",
+      "pool": true,
+      "waves": [
+        {
+          "enemies": {
+            "kingdom_core:crystal_golem": 1,
+            "kingdom_core:blizzard_wraith": 2,
+            "kingdom_core:wailing_banshee": 1
+          }
+        },
+        {
+          "enemies": {
+            "kingdom_core:cliff_harpy": 2,
+            "kingdom_core:blizzard_wraith": 2
+          },
+          "elites": {
+            "kingdom_core:blizzard_wraith": 1
+          }
+        }
+      ],
+      "per_extra_player": 2,
       "coin_reward": 35
     },
     {
+      "name": "Mirror Run",
+      "kind": "ambush",
+      "pool": true,
+      "waves": [
+        {
+          "enemies": {
+            "kingdom_core:blizzard_wraith": 4
+          }
+        },
+        {
+          "enemies": {
+            "kingdom_core:wailing_banshee": 2,
+            "kingdom_core:blizzard_wraith": 2
+          },
+          "elites": {
+            "kingdom_core:blizzard_wraith": 1
+          }
+        }
+      ],
+      "per_extra_player": 2,
+      "coin_reward": 35
+    },
+    {
+      "name": "Frozen Fountains",
+      "kind": "flooded",
+      "pool": true,
+      "waves": [
+        {
+          "enemies": {
+            "kingdom_core:crystal_golem": 1,
+            "kingdom_core:blizzard_wraith": 3
+          }
+        },
+        {
+          "enemies": {
+            "kingdom_core:cliff_harpy": 3
+          },
+          "elites": {
+            "kingdom_core:wailing_banshee": 1
+          }
+        }
+      ],
+      "per_extra_player": 2,
+      "coin_reward": 35
+    },
+    {
+      "name": "Aurora Hall",
+      "kind": "hall",
+      "pool": true,
+      "waves": [
+        {
+          "enemies": {
+            "kingdom_core:frost_troll": 1,
+            "kingdom_core:blizzard_wraith": 3
+          }
+        },
+        {
+          "enemies": {
+            "kingdom_core:cliff_harpy": 2,
+            "kingdom_core:wailing_banshee": 1
+          },
+          "elites": {
+            "kingdom_core:blizzard_wraith": 1
+          }
+        }
+      ],
+      "per_extra_player": 2,
+      "coin_reward": 35
+    },
+    {
+      "name": "Shard Pit",
+      "kind": "pit",
+      "guardian": "kingdom_core:crystal_golem",
+      "guardian_name": "Shard Colossus",
+      "guardian_health": 2.0,
+      "waves": [
+        {
+          "enemies": {
+            "kingdom_core:blizzard_wraith": 3
+          }
+        },
+        {
+          "enemies": {
+            "kingdom_core:cliff_harpy": 2,
+            "kingdom_core:blizzard_wraith": 2
+          }
+        }
+      ],
+      "per_extra_player": 2,
+      "coin_reward": 50,
+      "supplies": true
+    },
+    {
       "name": "Throne Steps",
+      "kind": "guardian",
       "guardian": "kingdom_core:frost_troll",
       "guardian_name": "Queen's Guard",
-      "guardian_health": 2.5,
-      "enemies": {
-        "kingdom_core:blizzard_wraith": 2
-      },
-      "per_extra_player": 1,
-      "coin_reward": 60,
+      "guardian_health": 3.5,
+      "waves": [
+        {
+          "enemies": {
+            "kingdom_core:blizzard_wraith": 2,
+            "kingdom_core:wailing_banshee": 1
+          }
+        },
+        {
+          "enemies": {
+            "kingdom_core:blizzard_wraith": 2,
+            "kingdom_core:cliff_harpy": 1
+          },
+          "elites": {
+            "kingdom_core:frost_troll": 1
+          }
+        }
+      ],
+      "per_extra_player": 2,
+      "coin_reward": 70,
       "supplies": true
     }
-  ]
+  ],
+  "pool_picks": 2
 }

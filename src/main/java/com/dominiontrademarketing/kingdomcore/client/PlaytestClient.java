@@ -101,6 +101,7 @@ public final class PlaytestClient {
         SECTION_KEYS.put("Held weapons", "weapons");
         SECTION_KEYS.put("Naga gate and arena", "naga");
         SECTION_KEYS.put("Fast travel (Xaero's map button, town and Naga gate)", "travel");
+        SECTION_KEYS.put("Party and clan mates: outline, head markers, map faces; enemies on the minimap", "mates");
         SECTION_KEYS.put("World enemies", "enemies");
         SECTION_KEYS.put("Rare bosses", "bosses");
         SECTION_KEYS.put("Clan: Heart, Keep, Steward and raid", "clan");
@@ -312,6 +313,9 @@ public final class PlaytestClient {
 
         section(s, "Fast travel (Xaero's map button, town and Naga gate)");
         later(s, PlaytestClient::fastTravel);
+
+        section(s, "Party and clan mates: outline, head markers, map faces; enemies on the minimap");
+        later(s, PlaytestClient::mates);
 
         section(s, "World enemies");
         later(s, PlaytestClient::enemies);
@@ -549,7 +553,7 @@ public final class PlaytestClient {
         shot(s, "naga-halls-entry");
         check(s, () -> nagas() == 0 ? null : "the Naga is awake before the halls are cleared");
         cmd(s, "effect give @s minecraft:resistance infinite 4 true");
-        cmd(s, "kingdom admin dungeon skip"); // wakes hall 1 and puts us at its entrance
+        cmd(s, "kingdom admin dungeon skip"); // wakes room 1 and puts us at its entrance
         waitTicks(s, 60);
         check(s, () -> {
             int enemies = 0;
@@ -560,6 +564,10 @@ public final class PlaytestClient {
             return enemies < 3 ? "hall 1 woke with only " + enemies + " enemies in view (chat: " + chatSince() + ")" : null;
         });
         shot(s, "naga-halls-hall1");
+        cmd(s, "kingdom admin dungeon skip"); // downs wave 1: wave 2 comes in from another side
+        waitTicks(s, 40);
+        check(s, () -> chatSince().contains("Downed wave 1") ? null : "skip didn't down wave 1 (chat: " + chatSince() + ")");
+        shot(s, "naga-halls-wave2");
         cmd(s, "kingdom admin dungeon skip all"); // clears the halls and steps into the arena, which wakes the Naga
         waitFor(s, "the Naga waking", () -> nagas() > 0, 200);
         shot(s, "naga-arena-lobby");
@@ -762,6 +770,13 @@ public final class PlaytestClient {
         layout(s, "titles and collections");
         shot(s, "titles-and-collections");
         close(s);
+
+        // the Profile tab: your face, rank, title, clan and life-time numbers
+        cmd(s, "kingdom profile");
+        waitFor(s, "the Profile tab", () -> KingdomMenu.tabOf(Minecraft.getInstance().screen) == KingdomMenu.Tab.PROFILE, 60);
+        layout(s, "profile");
+        shot(s, "profile");
+        close(s);
         cmd(s, "clear @s");
     }
 
@@ -896,6 +911,14 @@ public final class PlaytestClient {
                 problem("our world map positions don't match Xaero's (names would be in the wrong place)");
             }
             if (com.dominiontrademarketing.kingdomcore.client.map.WorldMapLabels.lastDrawn() < 1) problem("no landmark names on the world map");
+            var biomes = com.dominiontrademarketing.kingdomcore.client.map.BiomeLabels.all();
+            String under = com.dominiontrademarketing.kingdomcore.client.map.BiomeLabels.biomeAt(ours[0], ours[1]);
+            String here = mc.level.getBiome(mc.player.blockPosition()).unwrapKey().map(k -> k.location().toString()).orElse("?");
+            note("biome names: " + biomes.size() + " areas from the server, " + com.dominiontrademarketing.kingdomcore.client.map.BiomeLabels.lastDrawn()
+                    + " drawn; under the mouse: " + under + "; standing in " + here + " (map grid says "
+                    + com.dominiontrademarketing.kingdomcore.client.map.BiomeLabels.biomeAt(mc.player.getX(), mc.player.getZ()) + ")");
+            if (biomes.isEmpty()) problem("no biome names reached the client");
+            if (under == null) problem("no biome under the mouse on the world map");
         });
         shot(s, "map-world-names");
         close(s);
@@ -1066,6 +1089,93 @@ public final class PlaytestClient {
         mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
     }
 
+    /**
+     * Party and clan mates (person 2026-12-18: "see your party and clan mates easier on the map and from first
+     * person"). The play test has one real player, so made-up mates stand in (op command kingdom admin mates demo):
+     * Ash (party) is an armor stand behind a wall, Freya (clan) an armor stand in the open 32 blocks off, Rowan
+     * (party) is 400 blocks away with no entity. Also enemies on the minimap: a bandit at your height shows, one
+     * 12 blocks up doesn't. And the level rank in the player list name.
+     */
+    private static void mates(List<Step> s) {
+        int[] w = wild();
+        int x = w[0], y = w[1], z = w[2];
+        tp(s, x + 0.5, y, z + 0.5, x + 0.5, y + 1.5, z - 20);
+        int x1 = x - 14, x2 = x + 20, z1 = z - 32, z2 = z + 2;
+        cmd(s, "forceload add " + x1 + " " + z1 + " " + x2 + " " + z2);
+        waitTicks(s, 60);
+        fillYard(s, x1, x2, y - 1, z1, z2, 1);
+        cmd(s, "fill " + (x - 2) + " " + y + " " + (z - 6) + " " + (x + 2) + " " + (y + 3) + " " + (z - 6) + " minecraft:stone_bricks");
+        // armor stands with known ids stand in for the mates' bodies
+        cmd(s, "summon minecraft:armor_stand " + x + " " + y + " " + (z - 10) + " {UUID:[I;1,2,3,4],NoGravity:1b,Tags:[\"pt_mate\"]}");
+        cmd(s, "summon minecraft:armor_stand " + (x + 16) + " " + y + " " + (z - 28) + " {UUID:[I;1,2,3,5],NoGravity:1b,Tags:[\"pt_mate\"]}");
+        cmd(s, "kingdom admin mates demo party Ash " + x + " " + y + " " + (z - 10) + " 00000001-0000-0002-0000-000300000004");
+        cmd(s, "kingdom admin mates demo clan Freya " + (x + 16) + " " + y + " " + (z - 28) + " 00000001-0000-0002-0000-000300000005");
+        cmd(s, "kingdom admin mates demo party Rowan " + (x + 300) + " " + y + " " + (z + 300));
+        cmd(s, "summon kingdom_core:road_bandit " + (x + 6) + " " + y + " " + (z - 12) + " {NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,Tags:[\"pt_mate\",\"pt_bandit\"]}");
+        cmd(s, "summon kingdom_core:road_bandit " + (x - 6) + " " + (y + 12) + " " + (z - 12) + " {NoAI:1b,NoGravity:1b,Invulnerable:1b,PersistenceRequired:1b,Tags:[\"pt_mate\"]}");
+        waitTicks(s, 60);
+        check(s, () -> {
+            int[] c = MatesClient.counts();
+            int[] m = com.dominiontrademarketing.kingdomcore.client.map.MapMates.counts();
+            note("mates: " + c[0] + ", outlined " + c[1] + ", head markers " + c[2] + " (" + c[3] + " at the screen edge); minimap mates "
+                    + m[1] + ", minimap enemies " + m[2] + " (" + m[3] + " left off for height)");
+            List<String> bad = new ArrayList<>();
+            if (c[0] != 3) bad.add("expected 3 mates from the server, got " + c[0]);
+            if (c[1] < 2) bad.add("Ash (behind the wall) and Freya (32 blocks) should both be outlined, " + c[1] + " are");
+            if (c[2] < 2) bad.add("expected head markers for Freya and Rowan at least, got " + c[2]);
+            if (c[3] < 1) bad.add("Rowan (off screen) should have an edge marker");
+            if (MatesClient.icon(java.util.UUID.fromString("00000001-0000-0002-0000-000300000004")) == null) bad.add("no party icon for Ash");
+            if (m[1] == 0) bad.add("no mates on the minimap");
+            if (m[2] < 1) bad.add("the bandit at your height isn't on the minimap");
+            if (m[3] < 1) bad.add("the bandit 12 blocks up wasn't left off the minimap");
+            var info = Minecraft.getInstance().getConnection().getPlayerInfo(Minecraft.getInstance().player.getUUID());
+            String tab = info == null || info.getTabListDisplayName() == null ? "" : info.getTabListDisplayName().getString();
+            note("player list name: " + tab);
+            if (!tab.matches("Lv \\d+ \\[[A-Za-z ]+\\] .*")) bad.add("player list name isn't 'Lv N [Rank] Name': '" + tab + "'");
+            return bad.isEmpty() ? null : String.join("; ", bad);
+        });
+        shot(s, "mates-first-person");
+        // look at the bandit: its name and health show over its head (Neat-style target plate)
+        // turn the client's own view onto the bandit's chest, from the eyes (the tp command's "facing" aims from
+        // the feet for players, which looked over its head)
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            mc.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, new net.minecraft.world.phys.Vec3(x + 6.5, y + 1.0, z - 11.5));
+        });
+        waitFor(s, "the bandit's name plate", () -> !TargetPlate.lastName().isEmpty(), 60);
+        check(s, () -> {
+            String name = TargetPlate.lastName();
+            var picked = TargetPlate.pick(Minecraft.getInstance());
+            note("target plate: '" + name + "', under the crosshair: " + (picked == null ? "nothing" : picked.getName().getString())
+                    + ", target: " + TargetPlate.targetName() + ", look " + Minecraft.getInstance().player.getYRot() + "/" + Minecraft.getInstance().player.getXRot());
+            return name.isEmpty() ? "no name plate over the bandit you're looking at" : null;
+        });
+        shot(s, "enemy-name-plate");
+        cmd(s, "tp @s ~ ~ ~ facing " + (x + 300) + " " + y + " " + (z + 300));
+        waitTicks(s, 20);
+        check(s, () -> {
+            int[] c = MatesClient.counts();
+            note("facing Rowan: head markers " + c[2] + ", at the edge " + c[3]);
+            return c[2] - c[3] < 1 ? "Rowan's marker should be on screen when facing him" : null;
+        });
+        shot(s, "mates-far-marker");
+        openXaeroMap(s);
+        waitTicks(s, 40);
+        check(s, () -> {
+            int on = com.dominiontrademarketing.kingdomcore.client.map.MapMates.counts()[0];
+            note("mates on the world map: " + on);
+            return on < 2 ? "Ash and Freya should be on the world map, " + on + " are" : null;
+        });
+        shot(s, "mates-world-map");
+        close(s);
+        cmd(s, "kingdom admin mates clear");
+        cmd(s, "kill @e[tag=pt_mate]");
+        cmd(s, "fill " + (x - 2) + " " + y + " " + (z - 6) + " " + (x + 2) + " " + (y + 3) + " " + (z - 6) + " minecraft:air");
+        cmd(s, "forceload remove " + x1 + " " + z1 + " " + x2 + " " + z2);
+        waitTicks(s, 20);
+        check(s, () -> MatesClient.counts()[0] == 0 ? null : "made-up mates still listed after clearing");
+    }
+
     private static void enemies(List<Step> s) {
         int[] w = wild();
         tp(s, w[0] + 0.5, w[1] + 1, w[2] + 0.5, w[0], w[1] + 1, w[2] - 12);
@@ -1121,7 +1231,35 @@ public final class PlaytestClient {
         // slimes split when they die, and the small ones aren't tagged; clear everything but players around the yard
         cmd(s, "kill @e[type=!minecraft:player,distance=..64]");
         cmd(s, "time set noon");
+        lookbook(s, w, ids);
         cmd(s, "forceload remove " + x1 + " " + z1 + " " + x2 + " " + z2);
+    }
+
+    /** One close-up per enemy type (look-<id>.png), so art changes can be judged from real game pictures.
+     * HUD and chat hidden, camera 4 blocks away at the mob's middle, death puffs of the last one gone. */
+    private static void lookbook(List<Step> s, int[] w, List<String> ids) {
+        double mx = w[0] + 0.5, mz = w[2] - 8.5;
+        tp(s, mx, w[1], mz + 4.5, mx, w[1] + 0.9, mz);
+        cmd(s, "gamerule sendCommandFeedback false");
+        run(s, () -> {
+            Minecraft.getInstance().options.hideGui = true;
+            Minecraft.getInstance().gui.getChat().clearMessages(false);
+        });
+        for (String id : ids) {
+            // Size:1 makes slimes medium; other mobs ignore it. Rotation 20 shows a little of the side.
+            cmd(s, "summon " + id + " " + mx + " " + w[1] + " " + mz
+                    + " {NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,Size:1,Tags:[\"pt_look\"],Rotation:[20f,0f]}");
+            waitTicks(s, 20);
+            shot(s, "look-" + id.substring(id.indexOf(':') + 1));
+            cmd(s, "kill @e[tag=pt_look]");
+            cmd(s, "kill @e[type=!minecraft:player,distance=..16]");
+            // a dead slime splits a moment later; clear the little ones too so they don't show in the next picture
+            waitTicks(s, 30);
+            cmd(s, "kill @e[type=!minecraft:player,distance=..16]");
+            waitTicks(s, 20);
+        }
+        run(s, () -> Minecraft.getInstance().options.hideGui = false);
+        cmd(s, "gamerule sendCommandFeedback true");
     }
 
     /** Stone floor at y, air above it; retried while the server says the area isn't loaded yet. */
@@ -1498,6 +1636,10 @@ public final class PlaytestClient {
         });
         shot(s, "mount-riding");
         run(s, () -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+        // the "stays put" setting keeps each mount standing for the pictures below (default: home 3s after stepping off)
+        cmd(s, "kingdom mount stay on");
+        waitTicks(s, 5);
+        close(s);
         cmd(s, "kingdom mount journal");
         waitFor(s, "the Mount Journal", () -> Minecraft.getInstance().screen instanceof DialogScreen, 60);
         layout(s, "Mount Journal");
@@ -1525,7 +1667,11 @@ public final class PlaytestClient {
             shot(s, "mount-" + m);
             run(s, () -> Minecraft.getInstance().options.hideGui = false);
         }
-        // flying: on the Cinder Drake (the last one above, standing nearby), hold jump to climb, let go to glide down
+        // flying: on the Cinder Drake (the last one above, standing nearby), hold jump to climb, let go to glide down.
+        // Up to open sky first: the Stable may be under a roof, where a flyer can't climb.
+        cmd(s, "execute at @s positioned over motion_blocking run tp @e[type=kingdom_core:mount_cinder_drake,limit=1,sort=nearest] ~ ~ ~");
+        cmd(s, "execute at @s positioned over motion_blocking run tp @s ~ ~ ~");
+        waitTicks(s, 10);
         cmd(s, "kingdom mount whistle");
         waitFor(s, "on the Cinder Drake", () -> Minecraft.getInstance().player.getVehicle() instanceof com.dominiontrademarketing.kingdomcore.mount.MountEntity me && me.flies(), 60);
         run(s, () -> {
@@ -1561,6 +1707,23 @@ public final class PlaytestClient {
         waitFor(s, "back on the mount", () -> Minecraft.getInstance().player.isPassenger(), 60);
         cmd(s, "kingdom mount whistle");
         waitFor(s, "the mount to go home", () -> !Minecraft.getInstance().player.isPassenger(), 60);
+        // default setting: step off and the mount goes home by itself 3 seconds later
+        cmd(s, "kingdom mount stay off");
+        waitTicks(s, 5);
+        close(s);
+        cmd(s, "kingdom mount whistle");
+        waitFor(s, "riding before stepping off", () -> Minecraft.getInstance().player.isPassenger(), 60);
+        run(s, () -> Minecraft.getInstance().options.keyShift.setDown(true));
+        waitTicks(s, 6);
+        run(s, () -> Minecraft.getInstance().options.keyShift.setDown(false));
+        waitFor(s, "off the mount", () -> !Minecraft.getInstance().player.isPassenger(), 40);
+        waitFor(s, "the mount to go home 3s after stepping off", () -> {
+            Minecraft mc = Minecraft.getInstance();
+            for (net.minecraft.world.entity.Entity e : mc.level.entitiesForRendering()) {
+                if (e instanceof com.dominiontrademarketing.kingdomcore.mount.MountEntity && e.distanceTo(mc.player) < 24) return false;
+            }
+            return true;
+        }, 140);
     }
 
     private static void section(List<Step> s, String name) {
@@ -1799,6 +1962,9 @@ public final class PlaytestClient {
             String file = String.format(Locale.ROOT, "%02d-%s.png", ++shotCount, name);
             Screenshot.grab(mc.gameDirectory, file, mc.getMainRenderTarget(), msg -> {});
             SHOTS.add(section + "|" + file);
+            // HUD tracker text too long even for two lines (play test 2026-12-18: a cut "Done! Hand it in: quest log (")
+            if (!HudLayer.CLIPPED.isEmpty()) problem(name + ": HUD tracker text doesn't fit: " + HudLayer.CLIPPED);
+            HudLayer.CLIPPED.clear();
         });
     }
 

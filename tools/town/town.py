@@ -1170,42 +1170,78 @@ def stall(x, z, c1, c2):
 
 
 def fountain(cx, cz):
-    """Two-tier fountain: a round basin with a stone rim, a carved column, and an upper bowl.
-    All water is held in on every side, so nothing flows when the town is placed."""
+    """Raised octagonal basin, after the market fountains of old European squares (and the medieval stone
+    fountain builds on Grabcraft / Planet Minecraft): water held a block above the paving inside a stone
+    parapet, lanterns on the parapet corners, and a slender carved column with an upper bowl.
+
+    Play test 2026-12-17: villagers and cats kept walking into the old flush pool (its rim was a half slab).
+    The parapet is a stone brick wall, which counts as 1.5 blocks tall, so no mob can step or path over it,
+    and there are no steps or stairs outside it to climb on. All water is held in on every side."""
     y = GROUND
-    for dx in range(-7, 8):
-        for dz in range(-7, 8):
-            d = dx * dx + dz * dz
-            if d > 50:
-                continue
-            put(cx + dx, y - 1, cz + dz, "stone_bricks")
-            if d <= 30:
-                put(cx + dx, y, cz + dz, "water")
-                put(cx + dx, y + 1, cz + dz, "air")
-            else:
-                put(cx + dx, y, cz + dz, "stone_bricks")
-                put(cx + dx, y + 1, cz + dz, "stone_brick_slab[type=bottom]" if d <= 42 else "air")
-    # slim tiered centre (play test 2026-12-17: the old 3x3 column read as a dark stone box): a carved
-    # plinth in the pool, a slender shaft, an upper bowl brimming with water and a lantern finial
-    fill(cx - 1, y, cz - 1, cx + 1, y, cz + 1, "stone_bricks")
-    put(cx, y + 1, cz, "chiseled_stone_bricks")
+    R, CUT = 6, 9                       # octagon: max(|dx|,|dz|) <= R and |dx| + |dz| <= CUT
+
+    def inside(dx, dz):
+        return max(abs(dx), abs(dz)) <= R and abs(dx) + abs(dz) <= CUT
+
+    cells = [(dx, dz) for dx in range(-R, R + 1) for dz in range(-R, R + 1) if inside(dx, dz)]
+    def edge(c, ring):
+        return any((c[0] + a, c[1] + b) not in ring for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+    full = set(cells)
+    rim = {c for c in cells if edge(c, full)}
+    # A wall touching the water would be waterlogged when the structure is placed (the game keeps liquids next
+    # to waterloggable blocks) and spill out over the square: play test 2026-12-18 flooded the market. So a
+    # ring of full stone caps sits between the water and the wall parapet.
+    cap = {c for c in cells if c not in rim and edge(c, full - rim)}
+    for dx, dz in cells:
+        x, z = cx + dx, cz + dz
+        put(x, y - 2, z, "stone_bricks")
+        if (dx, dz) in rim:
+            put(x, y - 1, z, "stone_bricks")
+            put(x, y, z, "polished_andesite")
+            put(x, y + 1, z, "stone_brick_wall")
+            put(x, y + 2, z, "air")
+        elif (dx, dz) in cap:
+            put(x, y - 1, z, "stone_bricks")
+            put(x, y, z, "stone_bricks")
+            put(x, y + 1, z, "polished_andesite")
+            put(x, y + 2, z, "air")
+        else:
+            put(x, y - 1, z, "mossy_stone_bricks" if (dx * 7 + dz * 3) % 4 == 0 else "stone_bricks")
+            put(x, y, z, "water")
+            put(x, y + 1, z, "water")
+            put(x, y + 2, z, "air")
+    # lanterns on the eight corners of the parapet
+    for dx, dz in ((R, CUT - R), (R, R - CUT), (-R, CUT - R), (-R, R - CUT),
+                   (CUT - R, R), (R - CUT, R), (CUT - R, -R), (R - CUT, -R)):
+        put(cx + dx, y + 2, cz + dz, "lantern[hanging=false]")
+    # centre: a plinth just above the water, a flared base, a slim shaft and an upper bowl brimming with water
+    fill(cx - 1, y, cz - 1, cx + 1, y + 1, cz + 1, "stone_bricks")
+    put(cx, y + 2, cz, "chiseled_stone_bricks")
     for f, (dx, dz) in DXZ.items():
-        put(cx + dx, y + 1, cz + dz, f"stone_brick_stairs[facing={OPP[f]},half=bottom]")
+        put(cx + dx, y + 2, cz + dz, f"stone_brick_stairs[facing={OPP[f]},half=bottom]")
+    put(cx, y + 3, cz, "stone_brick_wall")
+    put(cx, y + 4, cz, "chiseled_stone_bricks")
     for dx in range(-1, 2):
         for dz in range(-1, 2):
             if (dx, dz) == (0, 0):
-                put(cx, y + 3, cz, "water")
+                put(cx, y + 5, cz, "water")
             elif dx == 0 or dz == 0:
                 f = {(1, 0): "east", (-1, 0): "west", (0, 1): "south", (0, -1): "north"}[(dx, dz)]
-                put(cx + dx, y + 3, cz + dz, f"stone_brick_stairs[facing={OPP[f]},half=top]")
+                put(cx + dx, y + 5, cz + dz, f"stone_brick_stairs[facing={OPP[f]},half=top]")
             else:
-                put(cx + dx, y + 3, cz + dz, "stone_brick_slab[type=top]")
-    put(cx, y + 2, cz, "chiseled_stone_bricks")
-    for dx, dz in ((3, 1), (-2, 3), (-3, -2), (1, -4)):
-        put(cx + dx, y + 1, cz + dz, "lily_pad")
+                put(cx + dx, y + 5, cz + dz, "stone_brick_slab[type=top]")
+    # sea pickles glow softly on the pool floor at night; lily pads on the surface
+    for dx, dz in ((3, 0), (-3, 0), (0, 3), (0, -3)):
+        put(cx + dx, y, cz + dz, "sea_pickle[pickles=3,waterlogged=true]")
+    for dx, dz in ((3, 2), (-2, 3), (-3, -2), (2, -3)):
+        put(cx + dx, y + 2, cz + dz, "lily_pad")
     mark(cx - 7, cz - 7, cx + 7, cz + 7)
+    REGIONS["fountain"] = [cx - 7, cz - 7, cx + 7, cz + 7]
+    VIEWS["fountain"] = [cx + 9, GROUND + 1, cz + 9, cx, GROUND + 2, cz]
 
 
+POSTERS = []  # parchment notices the mod puts up as text displays: pos (exact), facing, scale, background, lines
+REGIONS = {}  # parts of the town that /kingdom admin town redo <name> can re-place on its own: [x0, z0, x1, z1]
 SIGNS = []   # signs the mod places after the tiles (it sets their text): pos, block, facing, lines
 
 
@@ -1262,45 +1298,54 @@ def market_stall(cx, cz, facing, c1, c2, goods, profession="farmer"):
 
 
 def quest_board(cx, z, y):
-    """Bounty board (play test 2026-12-17: the Bounty Master stood in front of it and the dark notices were hard
-    to read). Built like the notice boards of RPG towns: a timber frame on a stone step under its own shingled
-    gable, pale paper notices pinned at different heights, a header sign, lanterns under the eaves and a few
-    crates. The Bounty Master stands beside it, never in front. Faces north."""
-    for x in range(cx - 4, cx + 5):
+    """Bounty board (play test 2026-12-17: the small sign notices couldn't be read and the board looked plain).
+    After the notice boards of RPG towns and medieval Minecraft builds: a wide timber frame on a stone step
+    under its own shingled roof, a dark board with three big parchment posters and a gold title. The posters
+    are text displays the mod puts up (about twice the size of sign text, always lit, short lines), not signs.
+    The Bounty Master stands beside it, never in front. Faces north."""
+    for x in range(cx - 5, cx + 6):
         put(x, GROUND, z, "stone_bricks")
         put(x, GROUND, z - 1, "polished_andesite")
-    for x in (cx - 3, cx + 3):
-        for yy in range(y, y + 4):
+    # posts and a 7x4 board of dark planks, a carved beam over it
+    for x in (cx - 4, cx + 4):
+        for yy in range(y, y + 5):
             put(x, yy, z, "dark_oak_log[axis=y]")
-    for x in range(cx - 2, cx + 3):
-        put(x, y, z, "dark_oak_planks")
-        for yy in (y + 1, y + 2):
-            put(x, yy, z, "spruce_planks")
-        put(x, y + 3, z, "dark_oak_log[axis=x]")
-    # shingled gable over the board
-    for x in range(cx - 4, cx + 5):
-        put(x, y + 4, z - 1, "spruce_stairs[facing=south,half=bottom,shape=straight]")
-        put(x, y + 4, z, "spruce_planks")
-        put(x, y + 4, z + 1, "spruce_stairs[facing=north,half=bottom,shape=straight]")
-        put(x, y + 5, z, "spruce_slab[type=bottom]")
-    for x in (cx - 3, cx + 3):
-        put(x, y + 3, z - 1, "lantern[hanging=true]")
-    # crates beside the board, a rack of spears (fences) on the other side
-    put(cx - 5, y, z, "barrel[facing=up]")
-    put(cx - 5, y + 1, z, "barrel[facing=up]")
-    put(cx - 6, y, z, "barrel[facing=north]")
-    put(cx + 5, y, z + 1, "hay_block")
-    # notices: the header high in the middle, pale paper notes below it at two heights
-    SIGNS.append({"pos": [cx, y + 3, z - 1], "block": "minecraft:dark_oak_wall_sign", "facing": "north",
-                  "lines": ["", "BOUNTY BOARD", "", ""], "color": "yellow", "glow": True})
-    notes = [((cx - 2, y + 2), ["WANTED", "Wolves", "Spiders", "Zombies"]),
-             ((cx - 1, y + 1), ["REWARD", "Coins for", "every", "bounty"]),
-             ((cx, y + 2), ["BOUNTIES", "Talk to the", "Bounty Master", "beside me"]),
-             ((cx + 1, y + 1), ["NOTICE", "Up to 3", "bounties", "at once"]),
-             ((cx + 2, y + 2), ["NAGA", "seen in the", "swamps", "Beware!"])]
-    for (x, yy), lines in notes:
-        SIGNS.append({"pos": [x, yy, z - 1], "block": "minecraft:birch_wall_sign", "facing": "north",
-                      "lines": lines, "color": "black", "glow": False})
+    for x in range(cx - 3, cx + 4):
+        put(x, y, z, "stone_brick_slab[type=top]" if x not in (cx - 3, cx + 3) else "stone_bricks")
+        for yy in range(y + 1, y + 4):
+            put(x, yy, z, "dark_oak_planks")
+        put(x, y + 4, z, "stripped_dark_oak_log[axis=x]")
+    # shingled roof over the board, eaves on both sides
+    for x in range(cx - 5, cx + 6):
+        put(x, y + 5, z - 1, "spruce_stairs[facing=south,half=bottom,shape=straight]")
+        put(x, y + 5, z, "spruce_planks")
+        put(x, y + 5, z + 1, "spruce_stairs[facing=north,half=bottom,shape=straight]")
+        put(x, y + 6, z, "spruce_slab[type=bottom]")
+    for x in (cx - 5, cx + 5):
+        put(x, y + 4, z - 1, "lantern[hanging=true]")
+    # crates on one side, hay on the other
+    put(cx - 6, y, z, "barrel[facing=up]")
+    put(cx - 6, y + 1, z, "barrel[facing=up]")
+    put(cx - 7, y, z, "barrel[facing=north]")
+    put(cx + 6, y, z + 1, "hay_block")
+    # the posters: 0.03 in front of the board face, bottom edge at the given height
+    fz = z - 0.03
+    POSTERS.append({"pos": [cx + 0.5, y + 4.15, fz], "facing": "north", "scale": 1.5, "background": "#00000000",
+                    "lines": [{"text": "BOUNTY BOARD", "color": "#FFD24A", "bold": True}]})
+    paper = "#FFEBDDB8"
+    ink = "#3A2614"
+    POSTERS.append({"pos": [cx - 2 + 0.5, y + 1.35, fz], "facing": "north", "scale": 0.75, "background": paper,
+                    "lines": [{"text": "WANTED", "color": "#8E1B12", "bold": True},
+                              {"text": "Duskblades", "color": ink}, {"text": "Mossback Trolls", "color": ink},
+                              {"text": "Carrion Ghouls", "color": ink}, {"text": "Bloodthralls", "color": ink}]})
+    POSTERS.append({"pos": [cx + 0.5, y + 1.35, fz], "facing": "north", "scale": 0.75, "background": paper,
+                    "lines": [{"text": "BOUNTIES", "color": "#1F4F8E", "bold": True},
+                              {"text": "Ask the", "color": ink}, {"text": "Bounty Master", "color": ink},
+                              {"text": "Coins for each", "color": ink}, {"text": "3 at a time", "color": ink}]})
+    POSTERS.append({"pos": [cx + 2 + 0.5, y + 1.35, fz], "facing": "north", "scale": 0.75, "background": paper,
+                    "lines": [{"text": "BEWARE", "color": "#8E1B12", "bold": True},
+                              {"text": "The Naga", "color": ink}, {"text": "stirs in the", "color": ink},
+                              {"text": "swamps", "color": ink}]})
     mark(cx - 6, z - 1, cx + 5, z + 1)
 
 
@@ -1435,7 +1480,11 @@ def market():
     put(cx, GROUND + 2, cz + 9, "bell[attachment=floor,facing=north]")
     mob("iron_golem", cx - 9, GROUND + 1, cz + 12, name="Town Guard")
     for i in range(3):
-        mob("cat", cx + rng.randint(-12, 12), GROUND + 1, cz + rng.randint(-12, 12))
+        dx, dz = rng.randint(-12, 12), rng.randint(-12, 12)
+        if math.hypot(dx, dz) < 9:      # never in (or on) the fountain
+            dz = 10 if dz >= 0 else -10
+        mob("cat", cx + dx, GROUND + 1, cz + dz)
+    REGIONS["market"] = [cx - SQUARE_R - 1, cz - SQUARE_R - 1, cx + SQUARE_R + 1, cz + SQUARE_R + 1]
 
 
 # ---------------------------------------------------------------- town wall
@@ -1988,6 +2037,8 @@ def castle():
         put(sx0 + 5, y0, z, "hay_block")
         put(sx0 + 4, y0 + 1, z, "hay_block")
     put(sx0 + 8, y0, sz0 + 2, "smithing_table") if False else None
+    # the Stablemaster works in the castle stable (person 2026-12-18), just inside its open side by the hay
+    NPCS["stablemaster"] = [sx0 + 2, y0, sz0 + 3]
     # well in the courtyard
     for dx in range(-1, 2):
         for dz in range(-1, 2):
@@ -2956,6 +3007,8 @@ def export(out_dir):
         "places": PLACES,
         "labels": labels(),
         "signs": SIGNS,
+        "posters": POSTERS,
+        "regions": REGIONS,
         "views": VIEWS,
         "spawn": [GATE_X, GROUND + 1, SIZE - 20],
     }

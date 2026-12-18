@@ -95,11 +95,13 @@ public final class MiningPerks {
     }
 
     public static void forget(UUID id) {
+        Gemforged.forget(id);
         FRENZY_READY.remove(id);
         SENSE_READY.remove(id);
     }
 
     public static void reset() {
+        Gemforged.reset();
         FRENZY_READY.clear();
         SENSE_READY.clear();
         inVein = false;
@@ -149,6 +151,7 @@ public final class MiningPerks {
             level.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1.0f, 1.3f);
         }
         int oneIn = rich ? perks.richGeodeOneIn() : rank.geodeOneIn();
+        if (Gemforged.fullSet(p)) oneIn = Math.max(1, oneIn / 2);
         if (p.getRandom().nextInt(Math.max(1, oneIn)) == 0) {
             drops.add(new ItemEntity(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, new ItemStack(MiningContent.GEODE.get())));
             level.playSound(null, pos, SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.BLOCKS, 1.0f, 0.9f);
@@ -162,6 +165,7 @@ public final class MiningPerks {
         PlayerRecord r = record(p);
         long was = r.oresMined;
         r.oresMined += n;
+        Gemforged.onOre(p, n);
         if (was == 0) {
             p.sendSystemMessage(Chat.info("Mining tip: right-click the air with a pickaxe to make nearby ores glow (Ore Sense). "
                     + "Sneak while breaking an ore to dig out the whole vein. More in /kingdom mining."));
@@ -255,7 +259,8 @@ public final class MiningPerks {
         long now = p.serverLevel().getGameTime();
         long ready = SENSE_READY.getOrDefault(p.getUUID(), 0L);
         if (now < ready) return Chat.error("Ore Sense is ready in " + ((ready - now + 19) / 20) + "s.");
-        List<int[]> ores = scan(p.serverLevel(), p.blockPosition(), rank(p).senseRadius(), perks.senseMax());
+        int radius = senseRadius(p);
+        List<int[]> ores = scan(p.serverLevel(), p.blockPosition(), radius, perks.senseMax());
         JsonObject json = new JsonObject();
         json.addProperty("seconds", perks.senseSeconds());
         JsonArray list = new JsonArray();
@@ -269,9 +274,14 @@ public final class MiningPerks {
         SENSE_READY.put(p.getUUID(), now + perks.senseCooldown() * 20L);
         p.level().playSound(null, p.blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 0.9f, 1.0f);
         long rich = ores.stream().filter(o -> o[4] == 1).count();
-        if (ores.isEmpty()) return Chat.info("Ore Sense: no ores within " + rank(p).senseRadius() + " blocks.");
+        if (ores.isEmpty()) return Chat.info("Ore Sense: no ores within " + radius + " blocks.");
         return Component.literal("Ore Sense: " + ores.size() + " ore" + (ores.size() == 1 ? "" : "s") + (rich > 0 ? ", " + rich + " rich" : "")
-                + " within " + rank(p).senseRadius() + " blocks").withStyle(ChatFormatting.AQUA);
+                + " within " + radius + " blocks").withStyle(ChatFormatting.AQUA);
+    }
+
+    /** Ore Sense reach: the rank's, plus the Gemforged set bonus. */
+    static int senseRadius(ServerPlayer p) {
+        return rank(p).senseRadius() + (Gemforged.fullSet(p) ? Gemforged.SENSE_BONUS : 0);
     }
 
     /** Ores within {@code radius} (a sphere), nearest first: {x, y, z, rgb, rich ? 1 : 0}. */
@@ -509,6 +519,35 @@ public final class MiningPerks {
             frenzy(hero);
             if (!hero.hasEffect(MobEffects.DIG_SPEED)) bad.add("Miner's Frenzy gave no Haste at " + second.name());
             if (!frenzy(hero).getString().contains("ready in")) bad.add("Miner's Frenzy has no cooldown");
+
+            // Gemforged set: ores store Crystal Charges, Ore Sense reaches further, low health turns charges into a shell
+            int plainRadius = senseRadius(hero);
+            hero.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Gemforged.HELMET.get()));
+            hero.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Gemforged.CHESTPLATE.get()));
+            hero.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Gemforged.LEGGINGS.get()));
+            hero.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Gemforged.BOOTS.get()));
+            Gemforged.forget(hero.getUUID());
+            if (!Gemforged.fullSet(hero)) bad.add("wearing all 4 Gemforged pieces isn't a full set");
+            countOre(hero, 3);
+            if (Gemforged.charges(hero) != 3) bad.add("3 ores gave " + Gemforged.charges(hero) + " Crystal Charges, expected 3");
+            countOre(hero, 40);
+            if (Gemforged.charges(hero) != Gemforged.MAX_CHARGES) bad.add("charges went past the cap: " + Gemforged.charges(hero));
+            if (senseRadius(hero) != plainRadius + Gemforged.SENSE_BONUS) bad.add("Gemforged set didn't widen Ore Sense");
+            hero.setAbsorptionAmount(0);
+            hero.setHealth(hero.getMaxHealth());
+            if (Gemforged.shell(hero) != 0) bad.add("Crystal Shell fired at full health");
+            hero.setHealth(2f);
+            int shell = Gemforged.shell(hero);
+            if (shell != Gemforged.MAX_CHARGES || hero.getAbsorptionAmount() < shell || Gemforged.charges(hero) != 0) bad.add("Crystal Shell gave "
+                    + shell + " and left " + Gemforged.charges(hero) + " charges");
+            countOre(hero, 2);
+            if (Gemforged.shell(hero) != 0) bad.add("Crystal Shell has no cooldown");
+            hero.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, ItemStack.EMPTY);
+            countOre(hero, 1);
+            if (Gemforged.fullSet(hero) || Gemforged.charges(hero) != 2) bad.add("charges grew without the full set");
+            hero.removeEffect(MobEffects.ABSORPTION);
+            hero.setHealth(hero.getMaxHealth());
+            hero.setAbsorptionAmount(0);
             open(hero);
         } finally {
             com.dominiontrademarketing.kingdomcore.land.Land.testEditor = null;
@@ -519,6 +558,7 @@ public final class MiningPerks {
                     .forEach(net.minecraft.world.entity.Entity::discard);
             hero.removeAllEffects();
             hero.getInventory().clearContent();
+            Gemforged.forget(hero.getUUID());
             FRENZY_READY.remove(hero.getUUID());
             SENSE_READY.remove(hero.getUUID());
             r.oresMined = oresWas;

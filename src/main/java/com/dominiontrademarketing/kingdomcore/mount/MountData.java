@@ -31,6 +31,8 @@ public final class MountData extends SavedData {
         public final Map<String, String> coats = new LinkedHashMap<>();
         /** Game time when a knocked-out mount can be whistled again. */
         public long readyAt = 0;
+        /** Player setting: the mount stays where you step off instead of going home after leave_seconds. */
+        public boolean stay = false;
         /** Blocks ridden per mount (for mount levels). */
         public final Map<String, Long> ridden = new LinkedHashMap<>();
         /** Stable upgrade ranks (horseshoes, barding, saddlebags), shared by every mount the player owns. */
@@ -61,6 +63,7 @@ public final class MountData extends SavedData {
             coats.forEach(c::putString);
             t.put("coats", c);
             t.putLong("readyAt", readyAt);
+            t.putBoolean("stay", stay);
             CompoundTag r = new CompoundTag();
             ridden.forEach(r::putLong);
             t.put("ridden", r);
@@ -81,6 +84,7 @@ public final class MountData extends SavedData {
             CompoundTag c = t.getCompound("coats");
             for (String k : c.getAllKeys()) s.coats.put(k, c.getString(k));
             s.readyAt = t.getLong("readyAt");
+            s.stay = t.getBoolean("stay");
             CompoundTag r = t.getCompound("ridden");
             for (String k : r.getAllKeys()) s.ridden.put(k, r.getLong(k));
             CompoundTag u = t.getCompound("upgrades");

@@ -21,9 +21,10 @@ import com.google.gson.JsonObject;
  * @param wantedPool   item ids the wanted list picks from
  * @param sellAll      item ids the "Sell all" button sells (the rest sell one row at a time, so nothing useful goes by accident)
  * @param perks        mining feel: Ore Sense, vein mining, rich ore, geodes, Miner's Frenzy and the mining ranks
+ * @param sockets      gem sockets on weapons and armor: how many, and what each gem does at each quality
  */
 public record MiningSettings(Map<String, Integer> gemPrices, Map<String, Integer> prices, int cutCount, int wantedCount,
-                             int wantedBonus, List<String> wantedPool, List<String> sellAll, Perks perks) {
+                             int wantedBonus, List<String> wantedPool, List<String> sellAll, Perks perks, Sockets sockets) {
     /** One in this many ore blocks is rich (sparkles, drops double). Fixed, because the client works it out too. */
     public static final int RICH_ONE_IN = 20;
 
@@ -100,6 +101,41 @@ public record MiningSettings(Map<String, Integer> gemPrices, Map<String, Integer
         }
     }
 
+    /**
+     * Gem sockets (part 3). Each gem does one thing in a weapon and another in armor; the four numbers are for
+     * rough, polished, flawless and royal. Shares are fractions (0.05 = 5%); health, armor, toughness and regen are points.
+     *
+     * @param weaponSlots     sockets on a weapon
+     * @param bigWeaponSlots  sockets on an Epic or Legendary weapon
+     * @param armorSlots      sockets on each armor piece
+     * @param weapon          gem -> values in a weapon
+     * @param armor           gem -> values in armor
+     */
+    public record Sockets(int weaponSlots, int bigWeaponSlots, int armorSlots, Map<String, List<Double>> weapon, Map<String, List<Double>> armor) {
+        /** What one gem item (e.g. "kingdom_core:flawless_ruby") gives in a weapon or in armor; 0 if it isn't a gem. */
+        public double value(String gemItem, boolean inWeapon) {
+            String[] g = parseGem(gemItem);
+            if (g == null) return 0;
+            List<Double> v = (inWeapon ? weapon : armor).get(g[0]);
+            int q = QUALITIES.indexOf(g[1]);
+            return v == null || q < 0 || q >= v.size() ? 0 : v.get(q);
+        }
+    }
+
+    public static final Sockets DEFAULT_SOCKETS = new Sockets(1, 2, 1, Map.of(
+            "ruby", List.of(0.03, 0.05, 0.08, 0.12),
+            "sapphire", List.of(0.08, 0.12, 0.16, 0.22),
+            "topaz", List.of(0.03, 0.05, 0.08, 0.12),
+            "jade", List.of(0.02, 0.03, 0.05, 0.07),
+            "onyx", List.of(0.05, 0.08, 0.12, 0.18),
+            "moonstone", List.of(0.06, 0.10, 0.15, 0.22)), Map.of(
+            "ruby", List.of(1.0, 2.0, 3.0, 4.0),
+            "sapphire", List.of(0.5, 1.0, 1.5, 2.0),
+            "topaz", List.of(0.01, 0.02, 0.03, 0.04),
+            "jade", List.of(0.25, 0.5, 0.75, 1.0),
+            "onyx", List.of(0.5, 1.0, 1.5, 2.0),
+            "moonstone", List.of(0.03, 0.05, 0.08, 0.12)));
+
     public static final Perks DEFAULT_PERKS = new Perks(10, 45, 300, 16, 4, 15, 120, 3, 0, List.of(
             new Rank("novice", "Novice", 0, 0, 8, 40, false, false),
             new Rank("prospector", "Prospector", 100, 50, 10, 36, true, false),
@@ -119,7 +155,7 @@ public record MiningSettings(Map<String, Integer> gemPrices, Map<String, Integer
     /** Gem qualities, worst to best. */
     public static final List<String> QUALITIES = List.of("rough", "polished", "flawless", "royal");
 
-    public static final MiningSettings DEFAULTS = new MiningSettings(defaultGemPrices(), defaultPrices(), 3, 2, 50, defaultPool(), defaultSellAll(), DEFAULT_PERKS);
+    public static final MiningSettings DEFAULTS = new MiningSettings(defaultGemPrices(), defaultPrices(), 3, 2, 50, defaultPool(), defaultSellAll(), DEFAULT_PERKS, DEFAULT_SOCKETS);
 
     private static Map<String, Integer> defaultGemPrices() {
         Map<String, Integer> m = new LinkedHashMap<>();
@@ -198,7 +234,27 @@ public record MiningSettings(Map<String, Integer> gemPrices, Map<String, Integer
                 Math.min(wanted, pool.size()),
                 json.has("wanted_bonus_percent") ? Math.max(0, json.get("wanted_bonus_percent").getAsInt()) : DEFAULTS.wantedBonus,
                 pool, idList(json, "sell_all", DEFAULTS.sellAll),
-                json.has("perks") && json.get("perks").isJsonObject() ? perks(json.getAsJsonObject("perks")) : DEFAULT_PERKS);
+                json.has("perks") && json.get("perks").isJsonObject() ? perks(json.getAsJsonObject("perks")) : DEFAULT_PERKS,
+                json.has("sockets") && json.get("sockets").isJsonObject() ? sockets(json.getAsJsonObject("sockets")) : DEFAULT_SOCKETS);
+    }
+
+    private static Sockets sockets(JsonObject o) {
+        Sockets d = DEFAULT_SOCKETS;
+        return new Sockets(num(o, "weapon_slots", d.weaponSlots(), 0), num(o, "epic_weapon_slots", d.bigWeaponSlots(), 0),
+                num(o, "armor_slots", d.armorSlots(), 0), gemValues(o, "weapon", d.weapon()), gemValues(o, "armor", d.armor()));
+    }
+
+    private static Map<String, List<Double>> gemValues(JsonObject o, String key, Map<String, List<Double>> fallback) {
+        Map<String, List<Double>> out = new LinkedHashMap<>(fallback);
+        if (o.has(key) && o.get(key).isJsonObject()) {
+            for (Map.Entry<String, JsonElement> e : o.getAsJsonObject(key).entrySet()) {
+                if (!GEMS.contains(e.getKey()) || !e.getValue().isJsonArray()) continue;
+                List<Double> v = new ArrayList<>();
+                for (JsonElement x : e.getValue().getAsJsonArray()) v.add(Math.max(0, x.getAsDouble()));
+                if (v.size() == QUALITIES.size()) out.put(e.getKey(), List.copyOf(v));
+            }
+        }
+        return Map.copyOf(out);
     }
 
     private static int num(JsonObject o, String key, int fallback, int min) {

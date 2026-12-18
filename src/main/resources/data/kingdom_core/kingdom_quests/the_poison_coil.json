@@ -8,7 +8,7 @@
       "type": "kill",
       "target": "minecraft:cave_spider",
       "text": "Cave spiders slain",
-      "hint": "Day or night, past the safe ring. They come to you; follow the arrow.",
+      "hint": "Day or night, past the safe ring. Follow the arrow.",
       "count": 4
     },
     {

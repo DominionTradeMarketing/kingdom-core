@@ -15,7 +15,9 @@
       "type": "deliver",
       "target": "twilightforest:fiery_blood",
       "count": 1,
-      "text": "Fiery Blood"
+      "text": "Fiery Blood",
+      "from": "kingdom_core:grave_knight",
+      "hint": "The grave knights carry it: one drops it while you need it."
     }
   ],
   "rewards": {
