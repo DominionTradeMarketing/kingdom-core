@@ -313,7 +313,7 @@ public final class Watchtowers {
                 double d = Math.hypot(x - me.getX(), z - me.getZ());
                 if (d > POINTER_SITE || d >= best) continue;
                 best = d;
-                text = "Explore: " + WildSites.siteName(f[0]) + " (marked from a tower)";
+                text = "Explore: " + WildSites.siteName(f[0]);
                 bx = x; by = y; bz = z;
             } catch (NumberFormatException ignored) {
                 // a bad entry: skip it
@@ -327,7 +327,7 @@ public final class Watchtowers {
             if (d > POINTER_TOWER || d >= best) continue;
             best = d;
             BlockPos door = saved.built.get(t.id());
-            text = "Explore: climb " + t.name() + " and ring its bell";
+            text = "Explore: " + t.name() + ", ring its bell";
             bx = t.x(); by = door != null ? door.getY() : me.getY(); bz = t.z();
         }
         if (text == null) return null;

@@ -69,9 +69,11 @@ public final class WildRoads {
      * Routes are searched on a coarse grid with a greedy lean: every generator height costs milliseconds, and the
      * first version (8-block grid, 20000 steps a road) was still planning after 20 minutes on the test server.
      */
-    static final int ROUTE = 32;
-    static final double HEURISTIC = 1.8;
-    static final int MAX_EXPANSIONS = 2500;
+    static final int ROUTE = 16;
+    static final double HEURISTIC = 1.5;
+    static final int MAX_EXPANSIONS = 8000;
+    /** The steepest a road climbs: one block up in this many along. Steeper land is gone around, or cut and filled. */
+    static final int GRADE = 3;
     /** For the admin build's progress line. */
     private static volatile String planProgress = "";
     /** What became of each stretch since the server started ("road:stretch" -> result), for the admin build's report. */
@@ -263,8 +265,10 @@ public final class WildRoads {
                     long nk = BlockPos.asLong(nx, 0, nz);
                     if (town != null && nk != goal && Math.hypot(wx - town.getX(), wz - town.getZ()) < TOWN_KEEP_OUT) continue;
                     double len = ROUTE * (dx != 0 && dz != 0 ? 1.414 : 1.0);
-                    int dh = Math.abs(h.walk(wx, wz) - cy);
-                    double cost = len * (1 + (dh <= 2 ? 0 : (dh - 2) * 0.6)) + (dh > 8 ? 80 : 0);
+                    // a road climbs one block in GRADE: gentle land is free, steeper costs fast, and land steeper than
+                    // the road can climb is only crossed when there is no way around
+                    double slope = Math.abs(h.walk(wx, wz) - cy) / len;
+                    double cost = len * (1 + 8 * Math.max(0, slope - 0.15)) + (slope > 1.0 / GRADE ? 300 : 0);
                     if (h.wet(wx, wz)) cost += len * 2.5;
                     double ng = cg + cost;
                     Double old = g.get(nk);
@@ -422,7 +426,8 @@ public final class WildRoads {
                 return Result.SKIPPED;
             }
         }
-        // the height along the road: the land smoothed, then never more than one up or down per block
+        // the height along the road: the land smoothed, then never steeper than one block in GRADE (a step every
+        // block is a staircase you have to jump up: play test picture 2026-12-18)
         int[] h = new int[m];
         for (int i = 0; i < m; i++) {
             int sum = 0, cnt = 0;
@@ -437,10 +442,17 @@ public final class WildRoads {
         if (before != null && from - 1 >= c0) h[from - 1 - c0] = before;
         if (after != null && to < c1) h[to - c0] = after;
         int pinA = before != null ? from - 1 - c0 : -1, pinB = after != null ? to - c0 : -1;
+        double[] g = new double[m];
+        for (int i = 0; i < m; i++) g[i] = h[i];
+        double climb = 1.0 / GRADE;
         for (int pass = 0; pass < 2; pass++) {
-            for (int i = 1; i < m; i++) if (i != pinA && i != pinB) h[i] = Math.max(h[i - 1] - 1, Math.min(h[i - 1] + 1, h[i]));
-            for (int i = m - 2; i >= 0; i--) if (i != pinA && i != pinB) h[i] = Math.max(h[i + 1] - 1, Math.min(h[i + 1] + 1, h[i]));
+            for (int i = 1; i < m; i++) if (i != pinA && i != pinB) g[i] = Math.max(g[i - 1] - climb, Math.min(g[i - 1] + climb, g[i]));
+            for (int i = m - 2; i >= 0; i--) if (i != pinA && i != pinB) g[i] = Math.max(g[i + 1] - climb, Math.min(g[i + 1] + climb, g[i]));
         }
+        for (int i = 0; i < m; i++) if (i != pinA && i != pinB) h[i] = (int) Math.round(g[i]);
+        // rounding and the pinned ends can still leave a bigger step: never more than one block from cell to cell
+        for (int i = 1; i < m; i++) if (i != pinA && i != pinB) h[i] = Math.max(h[i - 1] - 1, Math.min(h[i - 1] + 1, h[i]));
+        for (int i = m - 2; i >= 0; i--) if (i != pinA && i != pinB) h[i] = Math.max(h[i + 1] - 1, Math.min(h[i + 1] + 1, h[i]));
         saved.heights.put(r.id() + ":" + from, h[from - c0]);
         saved.heights.put(r.id() + ":" + (to - 1), h[to - 1 - c0]);
 
@@ -694,7 +706,7 @@ public final class WildRoads {
         }
         s.setDirty();
         // what is really there: the paved cells of these stretches and the biggest step between two of them
-        int n = Math.min(cells.size(), segs * SEG), paved = 0, step = 0, prev = Integer.MIN_VALUE, first = -1;
+        int n = Math.min(cells.size(), segs * SEG), paved = 0, step = 0, steps = 0, prev = Integer.MIN_VALUE, first = -1;
         int[] ys = new int[n];
         for (int i = 0; i < n; i++) {
             ys[i] = pavedY(level, cells.get(i)[0], cells.get(i)[1]);
@@ -704,7 +716,10 @@ public final class WildRoads {
             }
             paved++;
             if (first < 0 && i >= 2) first = i;
-            if (prev != Integer.MIN_VALUE) step = Math.max(step, Math.abs(ys[i] - prev));
+            if (prev != Integer.MIN_VALUE) {
+                step = Math.max(step, Math.abs(ys[i] - prev));
+                if (ys[i] != prev) steps++;
+            }
             prev = ys[i];
         }
         int at = first < 0 ? Math.min(n - 1, 2) : first;
@@ -713,7 +728,7 @@ public final class WildRoads {
         float yaw = (float) Math.toDegrees(Math.atan2(-(ahead[0] - c[0]), ahead[1] - c[1]));
         p.teleportTo(level, c[0] + 0.5, y, c[1] + 0.5, yaw, 12f);
         return Chat.info("ROAD " + best.from() + " to " + best.to() + ", " + best.length() + " blocks, start " + c[0] + " " + y + " " + c[1]
-                + ", paved " + paved + " of " + n + " cells, biggest step " + step + " (" + what + ")");
+                + ", paved " + paved + " of " + n + " cells, biggest step " + step + ", steps " + steps + " (" + what + ")");
     }
 
     /** The height of the road surface in this column (path, bridge planks or ford gravel), or Integer.MIN_VALUE. */

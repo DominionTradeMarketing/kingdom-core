@@ -2064,11 +2064,14 @@ public final class PlaytestClient {
             check(x, () -> chatSince().contains("ROAD ") ? null : "no wild road was built (chat: " + chatSince() + ")");
             // the road must really be there: most cells of the first stretches paved, no step over one block
             check(x, () -> {
-                var m = java.util.regex.Pattern.compile("paved (\\d+) of (\\d+) cells, biggest step (\\d+)").matcher(chatSince());
+                var m = java.util.regex.Pattern.compile("paved (\\d+) of (\\d+) cells, biggest step (\\d+), steps (\\d+)").matcher(chatSince());
                 if (!m.find()) return chatSince().contains("ROAD ") ? "the road report has no paved count (chat: " + chatSince() + ")" : null;
                 int paved = Integer.parseInt(m.group(1)), cells = Integer.parseInt(m.group(2)), step = Integer.parseInt(m.group(3));
                 if (paved * 10 < cells * 7) return "only " + paved + " of " + cells + " road cells are paved (chat: " + chatSince() + ")";
-                return step > 1 ? "the road has a step of " + step + " blocks (chat: " + chatSince() + ")" : null;
+                if (step > 1) return "the road has a step of " + step + " blocks (chat: " + chatSince() + ")";
+                // a step every block or two is a staircase to jump up, not a road
+                int steps = Integer.parseInt(m.group(4));
+                return steps * 5 > paved * 2 ? "the road is a staircase: " + steps + " steps in " + paved + " paved cells (chat: " + chatSince() + ")" : null;
             });
             waitTicks(x, 100);
             shot(x, "road-start");

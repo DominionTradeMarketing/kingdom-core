@@ -182,15 +182,17 @@ public final class HudLayer {
             double ex = explore.get("x").getAsDouble() - me.x, ez = explore.get("z").getAsDouble() - me.z;
             int dist = (int) Math.sqrt(ex * ex + ez * ez);
             float rel = Mth.wrapDegrees((float) Math.toDegrees(Math.atan2(-ex, ez)) - mc.player.getYRot());
-            List<FormattedCharSequence> lines = font.split(Component.literal(ClientState.str(explore, "text") + " · " + dist + " m"), inner - 14);
+            // the whole line shows, wrapped: two lines cut "... and ring its bell ·" short of the distance (person's
+            // screenshots 2026-12-18). The tracker's left edge is x + 18 here, so the width is inner - 18.
+            List<FormattedCharSequence> lines = font.split(Component.literal(ClientState.str(explore, "text") + " · " + dist + " m"), inner - 18);
             int ey = cy[0];
             draw.add(() -> drawArrow(g, x + 9, ey + 5, rel, 0xFF9FE6F0));
-            for (int i = 0; i < lines.size() && i < 2; i++) {
+            for (int i = 0; i < lines.size() && i < 3; i++) {
                 FormattedCharSequence line = lines.get(i);
                 int ly = ey + i * 10;
                 draw.add(() -> g.drawString(font, line, x + 18, ly, 0xFF9FE6F0, true));
             }
-            cy[0] += Math.min(2, lines.size()) * 10;
+            cy[0] += Math.min(3, lines.size()) * 10;
         }
 
         // One quest only.
