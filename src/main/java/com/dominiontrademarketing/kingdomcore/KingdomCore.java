@@ -191,6 +191,7 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.qol.VanillaCuts.register(bus);
         com.dominiontrademarketing.kingdomcore.wild.Wild.register(bus);
         com.dominiontrademarketing.kingdomcore.combat.Combat.register(bus);
+        com.dominiontrademarketing.kingdomcore.qol.Pets.register(bus);
         com.dominiontrademarketing.kingdomcore.level.Levels.register(bus);
         com.dominiontrademarketing.kingdomcore.mining.Mining.register(bus);
         com.dominiontrademarketing.kingdomcore.economy.Bank.register(bus);

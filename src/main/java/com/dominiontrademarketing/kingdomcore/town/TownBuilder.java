@@ -425,14 +425,18 @@ public final class TownBuilder {
 
     /** After the town is placed, dropped items in and around it are swept up for a few minutes. */
     private record Sweep(ServerLevel level, AABB box, long until) {}
+    /** Dropped items this close to a player are left alone by the after-build sweep. */
+    private static final double SWEEP_SPARE = 12;
     private static final List<Sweep> SWEEPS = new ArrayList<>();
 
     private static void sweepTick(MinecraftServer server) {
         if (SWEEPS.isEmpty() || server.getTickCount() % 100 != 0) return;
         SWEEPS.removeIf(sw -> {
             Map<String, Integer> kinds = new java.util.TreeMap<>();
+            // items by a player are theirs (a drop, a kill's loot on its way to the pouch): only stray build drops go
             for (net.minecraft.world.entity.item.ItemEntity it : sw.level().getEntitiesOfClass(
-                    net.minecraft.world.entity.item.ItemEntity.class, sw.box())) {
+                    net.minecraft.world.entity.item.ItemEntity.class, sw.box(),
+                    e -> sw.level().getNearestPlayer(e, SWEEP_SPARE) == null)) {
                 kinds.merge(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(it.getItem().getItem()).getPath()
                         + "@" + it.blockPosition().toShortString(), 1, Integer::sum);
                 it.discard();
@@ -591,7 +595,15 @@ public final class TownBuilder {
         /** Removes old entities; returns how many dropped items it found. */
         private int clearOldEntities() {
             Map<String, Integer> items = new java.util.TreeMap<>();
+            // players' pets (a friend's dogs left sitting in town) are kept, and moved out of anything built on them
             for (Entity e : level.getEntities((Entity) null, area(BLEND + 8), e -> !(e instanceof Player))) {
+                if (com.dominiontrademarketing.kingdomcore.qol.Pets.isPet(e)) {
+                    if (e instanceof Mob pet && !level.noCollision(pet)) {
+                        BlockPos to = TownMobs.dryLand(level, pet.blockPosition(), Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE);
+                        if (to != null) pet.teleportTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5);
+                    }
+                    continue;
+                }
                 if (e instanceof net.minecraft.world.entity.item.ItemEntity it) {
                     items.merge(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(it.getItem().getItem()).getPath()
                             + "@" + it.blockPosition().subtract(origin).toShortString(), 1, Integer::sum);
