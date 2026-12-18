@@ -2059,8 +2059,9 @@ public final class PlaytestClient {
             run(s, () -> Minecraft.getInstance().options.keyShift.setDown(false));
             waitFor(s, "off the " + m, () -> !Minecraft.getInstance().player.isPassenger(), 40);
             // put the mount a few blocks ahead along the street (where the bot rode, so it's clear) and face it
-            cmd(s, "execute as @s at @s run tp @e[type=kingdom_core:mount_" + m + ",limit=1,sort=nearest] ^ ^ ^" + (m.startsWith("roost_") || m.equals("cinder_drake") || m.equals("pale_dire_wolf") ? 6 : 5));
-            waitTicks(s, 10);
+            cmd(s, "execute as @s at @s run tp @e[type=kingdom_core:mount_" + m + ",limit=1,sort=nearest] ^ ^ ^" + (m.equals("roost_dread") || m.equals("roost_arcane") || m.equals("cinder_drake") ? 6 : m.startsWith("roost_") || m.equals("pale_dire_wolf") ? 5 : 4) + " -40 0");
+            // (turned three quarters toward the camera; give its body a moment to follow)
+            waitTicks(s, 25);
             cmd(s, "tp @s ~ ~ ~ facing entity @e[type=kingdom_core:mount_" + m + ",limit=1,sort=nearest] feet");
             waitTicks(s, 10);
             run(s, () -> Minecraft.getInstance().options.hideGui = true);
