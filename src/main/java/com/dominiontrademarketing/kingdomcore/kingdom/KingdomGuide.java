@@ -83,15 +83,14 @@ public final class KingdomGuide {
                             "Only the King picks the clan's free starting theme, in the Kingdom Book's Kingdom tab.", "", "", heart, "in the Kingdom Book");
         }
         if (!clan.has("keep")) {
-            String theme = clan.themes.iterator().next();
             return new Step(5, "keep", "Build the Keep on your Heart (free)",
-                    "Press the button for a Keep blueprint and hold it: a green ghost shows where it goes. Right-click to set it down, slide it with the arrow keys if you like (the Heart moves with it), then right-click again to build.",
-                    "Get the Keep blueprint", "kingdom clan blueprint keep " + theme, heart, "press I, Build tab, Keep");
+                    "Press I for the Kingdom Book. On the Build tab's map, click the glowing plot with the Heart, then press Build. The Keep goes up around the Heart.",
+                    "Open the Build tab", "kingdom clan book build", heart, "press I, Build tab, click the Heart's plot");
         }
         if (ClanNpcs.slotsUsed(clan) == 0 && !clan.has("farm") && !clan.has("lumber_yard") && !clan.has("watchtower")) {
             // workers live in their building: without one, the Steward has nobody to offer (play test 2026-12-18)
             return new Step(6, "steward", "Build a Farm, then hire its Farmer",
-                    "Workers need a building to work in. Press I, Build tab, and put a Farm (or a Lumber Yard or Watchtower) next to your Keep. Then the Steward can hire its worker.",
+                    "Workers need a building to work in. Press I, Build tab: click a green plot next to your Keep, pick the Farm (or a Lumber Yard or Watchtower) and press Build. Then the Steward can hire its worker.",
                     "Open the Build tab", "kingdom clan book build", heart, "press I, Build tab");
         }
         if (ClanNpcs.slotsUsed(clan) == 0) {

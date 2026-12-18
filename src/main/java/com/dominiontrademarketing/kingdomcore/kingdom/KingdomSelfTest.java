@@ -426,6 +426,9 @@ public final class KingdomSelfTest {
             String book = KingdomBook.json(king, clan, "build").toString();
             if (book.length() < 1000) bad.add("book json too small");
             notes.add("modules=" + clan.modules.size() + " book=" + book.length() + "B");
+
+            // the Build tab's plot map, and building and turning a building from it
+            plotCheck(level, king, clan, bad, notes);
         } catch (RuntimeException e) {
             KingdomCore.LOGGER.error("Kingdom build check threw", e);
             bad.add("threw " + e);
@@ -435,6 +438,92 @@ public final class KingdomSelfTest {
             data.player(king.getUUID()).bossClears.clear();
         }
         return (bad.isEmpty() ? "OK" : "FAIL " + bad) + " " + notes;
+    }
+
+    /**
+     * The plot map: the Keep's plot shows a building, the plot inside the north gate shows the gate road and is refused,
+     * a building goes up on an open plot from the map (the plot command), and turning it in place works.
+     */
+    private static void plotCheck(ServerLevel level, FakePlayer king, Clan clan, List<String> bad, List<String> notes) {
+        com.google.gson.JsonObject plots = KingdomPlots.json(level, clan);
+        int n = plots == null ? 0 : plots.get("n").getAsInt();
+        if (n != com.dominiontrademarketing.kingdomcore.rules.KingdomTiers.cells(clan.tier)) {
+            bad.add("plot map is " + n + " plots across at tier " + clan.tier);
+            return;
+        }
+        com.dominiontrademarketing.kingdomcore.rules.Area land = clan.territory();
+        com.google.gson.JsonArray rows = plots.getAsJsonArray("rows");
+        int hi = Math.floorDiv(clan.heart.getX() - land.minX(), 16);
+        int hj = Math.floorDiv(clan.heart.getZ() - land.minZ(), 16);
+        char keepPlot = rows.get(hj).getAsString().charAt(hi);
+        if (keepPlot != 'B') bad.add("plot map: the Keep's plot shows '" + keepPlot + "'");
+        int mid = n / 2;
+        char gate = rows.get(0).getAsString().charAt(mid);
+        if (gate != 'g') bad.add("plot map: the north gate plot shows '" + gate + "'");
+        ModuleBuilder.finishAll();
+        String pick = null;
+        for (ModuleDefinition d : Definitions.modules().values()) {
+            if (d.snap() == ModuleDefinition.Snap.CELL && !d.isCore() && d.sizeX() == 16 && d.sizeZ() == 16
+                    && Kingdoms.lockedReason(clan, d, "stone", 1) == null) {
+                pick = d.id();
+                break;
+            }
+        }
+        if (pick != null) {
+            String refused = KingdomPlots.build(king, mid, 0, 0, pick, "stone", 0).getString();
+            if (!refused.contains("gate")) bad.add("plot map: building on the gate plot gave '" + refused + "'");
+        }
+        String outside = KingdomPlots.build(king, n, 0, 0, "farm", "stone", 0).getString();
+        if (!outside.contains("outside")) bad.add("plot map: a plot off the land gave '" + outside + "'");
+        // an open plot with nothing on it, and a one-plot building the clan may build
+        int pi = -1, pj = -1;
+        for (int j = 0; j < n && pi < 0; j++) {
+            for (int i = 0; i < n; i++) {
+                if (rows.get(j).getAsString().charAt(i) != '.') continue;
+                com.dominiontrademarketing.kingdomcore.rules.Area here = new com.dominiontrademarketing.kingdomcore.rules.Area(land.dim(),
+                        land.minX() + i * 16, land.minZ() + j * 16, land.minX() + i * 16 + 15, land.minZ() + j * 16 + 15);
+                boolean empty = true;
+                for (Clan.PlacedModule m : clan.modules) {
+                    ModuleDefinition d = Definitions.modules().get(m.module);
+                    if (d != null && Planner.footprint(m, d, land.dim()).intersects(here)) empty = false;
+                }
+                if (empty) {
+                    pi = i;
+                    pj = j;
+                    break;
+                }
+            }
+        }
+        if (pi < 0 || pick == null) {
+            notes.add("plot build skipped (open plot " + pi + "," + pj + ", building " + pick + ")");
+            return;
+        }
+        long bankWas = clan.bank;
+        clan.bank += 100_000;
+        try {
+            int before = clan.modules.size();
+            String made = KingdomPlots.build(king, pi, pj, 1, pick, "stone", 0).getString();
+            ModuleBuilder.finishAll();
+            if (clan.modules.size() != before + 1) {
+                bad.add("plot map: building a " + pick + " on plot " + pi + "," + pj + " gave '" + made + "'");
+                return;
+            }
+            Clan.PlacedModule built = clan.modules.get(clan.modules.size() - 1);
+            int[] cell = KingdomPlots.cellOf(clan, built, Definitions.modules().get(pick));
+            if (cell == null || cell[0] != pi || cell[1] != pj || built.rot != 1) {
+                bad.add("plot map: the " + pick + " stands at " + (cell == null ? "?" : cell[0] + "," + cell[1]) + " turned " + built.rot + ", want " + pi + "," + pj + " turned 1");
+            } else {
+                check(level, built, bad);
+            }
+            // turn it in place from the map: door to the north
+            String turned = KingdomPlots.move(king, pi, pj, 2, built.uid).getString();
+            ModuleBuilder.finishAll();
+            if (built.rot != 2) bad.add("plot map: turning the " + pick + " gave '" + turned + "'");
+            else check(level, built, bad);
+            notes.add("plot map " + n + "x" + n + ", built " + pick + " on " + pi + "," + pj);
+        } finally {
+            clan.bank = bankWas;
+        }
     }
 
     private static void check(ServerLevel level, Clan.PlacedModule m, List<String> bad) {

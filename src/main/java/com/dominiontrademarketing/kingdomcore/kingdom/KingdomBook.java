@@ -24,7 +24,14 @@ import net.minecraft.server.level.ServerPlayer;
 public final class KingdomBook {
     private KingdomBook() {}
 
+    /** What the last Build press did, shown on the book's Build tab, with the plot and building still picked. */
+    public record Notice(String text, boolean ok, int i, int j, String module, int rot) {}
+
     public static void open(ServerPlayer player, String tab) {
+        open(player, tab, null);
+    }
+
+    public static void open(ServerPlayer player, String tab, Notice notice) {
         Clan clan = Kingdoms.clanOf(player);
         if (clan == null) {
             // The Kingdom tab of the menu without a clan: what a kingdom is and how to start one.
@@ -45,10 +52,14 @@ public final class KingdomBook {
             return;
         }
         ClientSync.sync(player, true);
-        KingdomPayloads.send(player, new KingdomPayloads.OpenScreen("kingdom", json(player, clan, tab).toString()));
+        KingdomPayloads.send(player, new KingdomPayloads.OpenScreen("kingdom", json(player, clan, tab, notice).toString()));
     }
 
     static JsonObject json(ServerPlayer player, Clan clan, String tab) {
+        return json(player, clan, tab, null);
+    }
+
+    static JsonObject json(ServerPlayer player, Clan clan, String tab, Notice notice) {
         KingdomSettings k = Definitions.kingdom();
         JsonObject o = new JsonObject();
         o.addProperty("tab", tab);
@@ -72,6 +83,18 @@ public final class KingdomBook {
         if (guideStep != null) o.add("guide", guideStep);
         o.addProperty("maxLevel", k.maxLevelAt(clan.tier));
         if (clan.territory() != null) o.addProperty("land", clan.territory().describe());
+        JsonObject plots = KingdomPlots.json(player.serverLevel(), clan);
+        if (plots != null) o.add("plots", plots);
+        if (notice != null) {
+            JsonObject n = new JsonObject();
+            n.addProperty("text", notice.text());
+            n.addProperty("ok", notice.ok());
+            n.addProperty("i", notice.i());
+            n.addProperty("j", notice.j());
+            n.addProperty("module", notice.module());
+            n.addProperty("rot", notice.rot());
+            o.add("notice", n);
+        }
 
         JsonArray themes = new JsonArray();
         for (ThemeDefinition t : Definitions.themes().values()) {
@@ -101,6 +124,8 @@ public final class KingdomBook {
             j.addProperty("tier", def.tier());
             j.addProperty("tierName", KingdomTiers.name(def.tier()));
             j.addProperty("size", Kingdoms.sizeText(def));
+            j.addProperty("sx", def.sizeX());
+            j.addProperty("sz", def.sizeZ());
             j.addProperty("themeOnly", def.themeOnly());
             JsonObject names = new JsonObject();
             def.themeNames().forEach((a, b) -> names.addProperty(a, b));
@@ -140,6 +165,13 @@ public final class KingdomBook {
             j.addProperty("z", m.origin.getZ());
             j.addProperty("core", def.isCore());
             j.addProperty("decor", def.isDecor());
+            j.addProperty("rot", m.rot);
+            int[] cell = KingdomPlots.cellOf(clan, m, def);
+            if (cell != null) {
+                JsonArray c = new JsonArray();
+                for (int v : cell) c.add(v);
+                j.add("cell", c);
+            }
             j.addProperty("signature", !def.themeOnly().isEmpty());
             j.addProperty("station", KingdomStations.isStation(m.module) || m.module.equals("barracks") || m.module.equals("training_grounds"));
             String makes = Production.describe(clan, m);
