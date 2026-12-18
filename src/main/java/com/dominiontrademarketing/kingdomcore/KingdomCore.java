@@ -115,7 +115,6 @@ public class KingdomCore {
         bus.addListener(Passives::onHeal);
         bus.addListener(Passives::onDeath);
         bus.addListener(Passives::onProjectileImpact);
-        bus.addListener(Passives::onEntityJoin);
         // Lowest priority so the inventory is only kept if nothing else cancelled the death (like a totem).
         bus.addListener(EventPriority.LOWEST, DungeonManager::onLivingDeath);
         bus.addListener(DungeonManager::onExperienceDrop);
