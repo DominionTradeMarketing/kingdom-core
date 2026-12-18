@@ -120,6 +120,7 @@ public final class GameplaySelfTest {
         out.add(part("companions", () -> companions(level, hero, center)));
         out.add(part("mounts: whistle, Stablemaster, buy, coats, knock out", () -> com.dominiontrademarketing.kingdomcore.mount.MountSelfTest.run(level, hero, center)));
         out.add(part("bestiary", () -> bestiary(hero)));
+        out.add(part("no kiting: shot melee enemies leap and rush, trolls throw rocks", () -> antiKite(level, hero, center)));
         out.add(part("screens and HUD data", () -> screens(level, hero, center)));
         out.add(part("discord bridge off without a config", GameplaySelfTest::discord));
         out.add(part("pistons and monsters can't grief protected land", () -> landGuards(level, center)));
@@ -1533,6 +1534,39 @@ public final class GameplaySelfTest {
     }
 
     /** An NPC standing two blocks from the player, so "talk to the NPC" checks pass. */
+    private static String antiKite(ServerLevel level, FakePlayer hero, BlockPos center) {
+        List<String> bad = new ArrayList<>();
+        var bandit = com.dominiontrademarketing.kingdomcore.registry.ModEnemies.ROAD_BANDIT.get().create(level);
+        var troll = com.dominiontrademarketing.kingdomcore.registry.ModEnemies.MOSSBACK_TROLL.get().create(level);
+        var arrow = new net.minecraft.world.entity.projectile.Arrow(level, hero, new ItemStack(Items.ARROW), null);
+        try {
+            home(hero, center);
+            bandit.moveTo(center.getX() + 12.5, center.getY(), center.getZ() + 0.5, 0, 0);
+            bandit.setOnGround(true);
+            level.addFreshEntity(bandit);
+            if (!com.dominiontrademarketing.kingdomcore.enemy.AntiKite.reacts(bandit)) bad.add("bandit not covered");
+            var shot = new LivingIncomingDamageEvent(bandit, new DamageContainer(level.damageSources().arrow(arrow, hero), 2f));
+            com.dominiontrademarketing.kingdomcore.enemy.AntiKite.onIncomingDamage(shot);
+            if (bandit.getTarget() != hero) bad.add("shot bandit didn't target the archer");
+            if (!bandit.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED)) bad.add("shot bandit didn't rush");
+            if (bandit.getDeltaMovement().y < 0.3) bad.add("shot bandit didn't leap (dy " + bandit.getDeltaMovement().y + ")");
+            if (bandit.getDeltaMovement().x >= 0) bad.add("bandit leapt away from the archer");
+
+            troll.moveTo(center.getX() + 0.5, center.getY(), center.getZ() + 10.5, 0, 0);
+            level.addFreshEntity(troll);
+            if (!com.dominiontrademarketing.kingdomcore.enemy.AntiKite.throwRock(troll, hero, 16)) bad.add("troll didn't throw a rock at 10 blocks");
+            else if (level.getEntitiesOfClass(com.dominiontrademarketing.kingdomcore.enemy.Trolls.Boulder.class,
+                    new AABB(center).inflate(20)).isEmpty()) bad.add("no boulder in the air");
+        } finally {
+            level.getEntitiesOfClass(com.dominiontrademarketing.kingdomcore.enemy.Trolls.Boulder.class, new AABB(center).inflate(40)).forEach(Entity::discard);
+            bandit.discard();
+            troll.discard();
+            arrow.discard();
+            home(hero, center);
+        }
+        return verdict(bad, "");
+    }
+
     private static String curses(ServerLevel level, FakePlayer hero, BlockPos center) {
         List<String> bad = new ArrayList<>();
         long time = level.getDayTime();

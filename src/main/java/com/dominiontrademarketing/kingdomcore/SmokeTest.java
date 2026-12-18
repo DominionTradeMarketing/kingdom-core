@@ -363,6 +363,11 @@ public final class SmokeTest {
         }
         KingdomCore.LOGGER.info("{}rare bosses: {}", RESULT_PREFIX, bosses);
         check(failures, "rare bosses spawn, die cleanly and have their secret items", bosses.startsWith("OK"));
+        check(failures, "rare boss health bar only shows near the boss (not from 100 blocks away)",
+                com.dominiontrademarketing.kingdomcore.boss.RareBossCore.showsBar(20 * 20, false)
+                        && !com.dominiontrademarketing.kingdomcore.boss.RareBossCore.showsBar(100 * 100, false)
+                        && !com.dominiontrademarketing.kingdomcore.boss.RareBossCore.showsBar(50 * 50, false)
+                        && com.dominiontrademarketing.kingdomcore.boss.RareBossCore.showsBar(50 * 50, true));
 
         String gear = com.dominiontrademarketing.kingdomcore.gear.GearSelfTest.run(server);
         KingdomCore.LOGGER.info("{}gear: {}", RESULT_PREFIX, gear);
@@ -776,6 +781,38 @@ public final class SmokeTest {
         if (!day.contains("spider")) problems.add("no spiders by day just outside town");
         if (!night.contains("spider")) problems.add("no spiders at night just outside town");
         if (day.size() < 2) problems.add("only " + day + " by day just outside town");
+        // Calm wilds (play test 2026-12-18: "15 mobs if I stand still for 10 seconds"): standing still never piles
+        // up more than the ring's cap, and a quest hunter mostly gets their prey.
+        hostiles(level, ring, true);
+        for (int i = 0; i < 60; i++) com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.trySpawn(level, ring, random);
+        int crowd = com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.nearby(level, ring);
+        seen.append(" ring1crowd=").append(crowd);
+        if (crowd > com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.LOCAL_CAP_RING1) problems.add(crowd + " enemies piled up just outside town");
+        hostiles(level, ring, true);
+        int preyGroups = 0, otherGroups = 0, otherCount = 0;
+        for (int i = 0; i < 80 && preyGroups + otherGroups < 20; i++) {
+            int n = com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.trySpawn(level, ring, random,
+                    java.util.Set.of(net.minecraft.world.entity.EntityType.SPIDER));
+            if (n == 0) continue;
+            List<String> got = hostiles(level, ring, true);
+            if (got.contains("spider")) preyGroups++;
+            else {
+                otherGroups++;
+                otherCount += n;
+            }
+        }
+        seen.append(" huntPrey=").append(preyGroups).append(" huntOther=").append(otherGroups);
+        if (preyGroups < 8) problems.add("quest prey only " + preyGroups + " of " + (preyGroups + otherGroups) + " spawns");
+        if (otherCount > otherGroups) problems.add("non-prey enemies came in groups during a hunt");
+        // The vanilla spawner no longer adds wild monsters on top (only this spawner does).
+        var bandit = com.dominiontrademarketing.kingdomcore.registry.ModEnemies.ROAD_BANDIT.get().create(level);
+        var spider = net.minecraft.world.entity.EntityType.SPIDER.create(level);
+        if (!com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.blocksNatural(level, bandit, net.minecraft.world.entity.MobSpawnType.NATURAL)) problems.add("vanilla spawner still places our enemies");
+        if (!com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.blocksNatural(level, spider, net.minecraft.world.entity.MobSpawnType.NATURAL)) problems.add("vanilla spawner still places spiders");
+        if (com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.blocksNatural(level, bandit, net.minecraft.world.entity.MobSpawnType.COMMAND)) problems.add("commands can't summon enemies");
+        if (com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.blocksNatural(level, spider, net.minecraft.world.entity.MobSpawnType.SPAWNER)) problems.add("spider spawners blocked");
+        bandit.discard();
+        spider.discard();
         // Wildlife top-up, by day on grass.
         level.setDayTime(24_000L * 11 + 6_000);
         level.getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class, new net.minecraft.world.phys.AABB(ring).inflate(80))
@@ -905,6 +942,50 @@ public final class SmokeTest {
         List<String> problems = new ArrayList<>();
         net.minecraft.core.BlockPos at = level.getSharedSpawnPos().offset(6, 2, 6);
         int killed = 0;
+        // Spawn spots are dry ground, even for the river troll (play test 2026-12-18: Grimtooth stuck in a river).
+        int dryChecked = 0;
+        for (var boss : com.dominiontrademarketing.kingdomcore.boss.RareBosses.BOSSES) {
+            if (boss.underground()) continue;
+            for (int i = 0; i < 1; i++) {
+                var spot = com.dominiontrademarketing.kingdomcore.boss.RareBosses.findSpot(level, com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns.center(server).offset(1200, 0, 0), boss);
+                if (spot == null) continue;
+                dryChecked++;
+                if (!level.getFluidState(spot).isEmpty() || !level.getFluidState(spot.below()).isEmpty()) problems.add(boss.id() + " spawn spot in water at " + spot.toShortString());
+            }
+        }
+        if (dryChecked == 0) problems.add("no rare boss spawn spot found to check");
+        // Grimtooth's toll bridge over a test river (8 water wide, stone banks), high in the sky.
+        {
+            net.minecraft.core.BlockPos o = level.getSharedSpawnPos().offset(300, 0, 300).atY(200);
+            for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
+                level.setBlock(o.offset(x, -1, z), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 2);
+                level.setBlock(o.offset(x, 0, z), (x >= 4 && x <= 11 ? net.minecraft.world.level.block.Blocks.WATER : net.minecraft.world.level.block.Blocks.STONE).defaultBlockState(), 2);
+            }
+            var stand = com.dominiontrademarketing.kingdomcore.boss.Grimtooth.buildBridge(level, o.offset(3, 1, 8));
+            if (stand == null) problems.add("grimtooth: no bridge over the test river");
+            else {
+                if (!level.getBlockState(stand.below()).is(net.minecraft.world.level.block.Blocks.SPRUCE_PLANKS)) problems.add("grimtooth bridge deck missing under " + stand.toShortString());
+                if (!level.getFluidState(stand).isEmpty()) problems.add("grimtooth bridge spot is wet");
+            }
+            // Stuck under trees (play test 2026-12-18: "having trouble moving"): he tears through leaves, nothing else.
+            for (int x = 2; x <= 4; x++) for (int z = 7; z <= 9; z++) for (int y = 1; y <= 4; y++) {
+                level.setBlock(o.offset(x, y, z), (y == 1 && x == 2 && z == 7 ? net.minecraft.world.level.block.Blocks.OAK_LOG
+                        : net.minecraft.world.level.block.Blocks.OAK_LEAVES).defaultBlockState(), 2);
+            }
+            var troll = com.dominiontrademarketing.kingdomcore.registry.ModBosses.GRIMTOOTH.get().create(level);
+            var dummy = net.minecraft.world.entity.EntityType.ARMOR_STAND.create(level);
+            troll.moveTo(o.getX() + 1.5, o.getY() + 1, o.getZ() + 8.5);
+            dummy.moveTo(o.getX() + 14.5, o.getY() + 1, o.getZ() + 8.5);
+            int broke = troll.clearLeavesToward(dummy);
+            if (broke < 30) problems.add("grimtooth broke only " + broke + " leaves in his way");
+            if (!level.getBlockState(o.offset(2, 1, 7)).is(net.minecraft.world.level.block.Blocks.OAK_LOG)) problems.add("grimtooth broke a log");
+            if (troll.getBbWidth() > 2.0f) problems.add("grimtooth too wide for 2-block gaps");
+            troll.discard();
+            dummy.discard();
+            for (int x = -3; x < 19; x++) for (int z = -3; z < 19; z++) for (int y = -14; y < 5; y++) {
+                level.setBlock(o.offset(x, y, z), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+            }
+        }
         for (var boss : com.dominiontrademarketing.kingdomcore.boss.RareBosses.BOSSES) {
             var mob = com.dominiontrademarketing.kingdomcore.boss.RareBosses.spawn(level, boss, at, false);
             if (mob == null || !mob.isAlive()) {

@@ -30,7 +30,7 @@ public final class ModBosses {
 
     public static final DeferredHolder<EntityType<?>, EntityType<Grimtooth>> GRIMTOOTH =
             TYPES.register("grimtooth", () -> EntityType.Builder.of(Grimtooth::new, MobCategory.MONSTER)
-                    .sized(2.2f, 3.6f).clientTrackingRange(10).build("grimtooth"));
+                    .sized(1.9f, 2.9f).clientTrackingRange(10).build("grimtooth"));
     public static final DeferredHolder<EntityType<?>, EntityType<MotherGloam>> MOTHER_GLOAM =
             TYPES.register("mother_gloam", () -> EntityType.Builder.of(MotherGloam::new, MobCategory.MONSTER)
                     .sized(0.52f, 0.52f).eyeHeight(0.325f).clientTrackingRange(10).build("mother_gloam"));
