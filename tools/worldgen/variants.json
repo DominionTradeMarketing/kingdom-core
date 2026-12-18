@@ -1,5 +1,5 @@
 {
-  "_comment": "World-gen settings the biome map job compares on the same seed ('seed', blank = kingdom-core-ci). 'tectonic' is deep-merged into config/tectonic.json. 'default' is the mods' own defaults. 'live' names the setting server/xelabrain/config/ should match. 'seed' and 'center' are the live xelabrain world and its town (-3960 -1688 since the fresh world).",
+  "_comment": "World-gen settings the biome map job compares on the same seed ('seed', blank = kingdom-core-ci). 'tectonic' is deep-merged into config/tectonic.json. 'default' is the mods' own defaults. 'live' names the setting server/xelabrain/config/ should match. 'seed' and 'center' are the live xelabrain world and its town (-3960 -1688 since the fresh world). 'peaks', 'peaks_varied' and 'high' are terrain retunes for exploration (thread Make the world feel alive): taller land, thicker mountain ranges, more plateaus; compared by relief.py.",
   "live": "biomes_x2_no_ravines",
   "seed": "-3474306486590721355",
   "center": "-3960,-1688",
@@ -21,6 +21,61 @@
         },
         "caves": {
           "carvers_enabled": false
+        }
+      }
+    },
+    "peaks": {
+      "tectonic": {
+        "biomes": {
+          "temperature_scale": 0.125,
+          "vegetation_scale": 0.125
+        },
+        "caves": {
+          "carvers_enabled": false
+        },
+        "global_terrain": {
+          "vertical_scale": 1.5
+        },
+        "continents": {
+          "erosion_scale": 0.18,
+          "flat_terrain_skew": -0.1
+        }
+      }
+    },
+    "peaks_varied": {
+      "tectonic": {
+        "biomes": {
+          "temperature_scale": 0.18,
+          "vegetation_scale": 0.18
+        },
+        "caves": {
+          "carvers_enabled": false
+        },
+        "global_terrain": {
+          "vertical_scale": 1.5
+        },
+        "continents": {
+          "erosion_scale": 0.18,
+          "flat_terrain_skew": -0.1
+        }
+      }
+    },
+    "high": {
+      "tectonic": {
+        "biomes": {
+          "temperature_scale": 0.125,
+          "vegetation_scale": 0.125
+        },
+        "caves": {
+          "carvers_enabled": false
+        },
+        "global_terrain": {
+          "vertical_scale": 2.0,
+          "increased_height": true
+        },
+        "continents": {
+          "erosion_scale": 0.18,
+          "flat_terrain_skew": -0.1
         }
       }
     }
