@@ -10,6 +10,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -61,6 +62,7 @@ public final class RareBossCore {
         if (!done) LIVE.add(this);
         bar.setProgress(boss.getHealth() / boss.getMaxHealth());
         if (level.getGameTime() % 10 == 0) updateBar(level);
+        if (level.getGameTime() % 100 == 0) unstick(level);
         if (leaveAt == 0) leaveAt = level.getGameTime() + LIFETIME_TICKS;
         if (level.getGameTime() > leaveAt && boss.getTarget() == null) leave();
     }
@@ -106,6 +108,26 @@ public final class RareBossCore {
         LIVE.remove(this);
         bar.removeAllPlayers();
         RareBosses.onKilled(level.getServer(), id, helpers, boss, bornAt());
+    }
+
+    private int wetChecks;
+
+    /**
+     * A land boss left standing in water (spawned there before the dry-ground rule, or knocked in) wades out to the
+     * nearest bank after 10 seconds, when it isn't fighting. Its home point moves with it.
+     */
+    private void unstick(ServerLevel level) {
+        if (!boss.isInWater() || boss.getTarget() != null) {
+            wetChecks = 0;
+            return;
+        }
+        if (++wetChecks < 2) return;
+        wetChecks = 0;
+        BlockPos dry = RareBosses.dryGround(level, boss.getBlockX(), boss.getBlockZ(), 24, boss.getType());
+        if (dry == null) return;
+        boss.getNavigation().stop();
+        boss.teleportTo(dry.getX() + 0.5, dry.getY(), dry.getZ() + 0.5);
+        if (boss.hasRestriction()) boss.restrictTo(dry, (int) boss.getRestrictRadius());
     }
 
     /** Whether a player this far away (squared) sees the boss bar. */

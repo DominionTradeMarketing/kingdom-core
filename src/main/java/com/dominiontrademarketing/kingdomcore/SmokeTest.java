@@ -824,6 +824,18 @@ public final class SmokeTest {
         List<String> problems = new ArrayList<>();
         net.minecraft.core.BlockPos at = level.getSharedSpawnPos().offset(6, 2, 6);
         int killed = 0;
+        // Spawn spots are dry ground, even for the river troll (play test 2026-12-18: Grimtooth stuck in a river).
+        int dryChecked = 0;
+        for (var boss : com.dominiontrademarketing.kingdomcore.boss.RareBosses.BOSSES) {
+            if (boss.underground()) continue;
+            for (int i = 0; i < 1; i++) {
+                var spot = com.dominiontrademarketing.kingdomcore.boss.RareBosses.findSpot(level, com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns.center(server).offset(1200, 0, 0), boss);
+                if (spot == null) continue;
+                dryChecked++;
+                if (!level.getFluidState(spot).isEmpty() || !level.getFluidState(spot.below()).isEmpty()) problems.add(boss.id() + " spawn spot in water at " + spot.toShortString());
+            }
+        }
+        if (dryChecked == 0) problems.add("no rare boss spawn spot found to check");
         for (var boss : com.dominiontrademarketing.kingdomcore.boss.RareBosses.BOSSES) {
             var mob = com.dominiontrademarketing.kingdomcore.boss.RareBosses.spawn(level, boss, at, false);
             if (mob == null || !mob.isAlive()) {
