@@ -56,6 +56,8 @@ public final class PlayerRecord {
     public String curse = "";
     /** Fast travel points this player has unlocked by walking to them, like "gate:naga" (travel/FastTravel). */
     public final Set<String> travelSpots = new LinkedHashSet<>();
+    /** Wild sites marked on the map from a watchtower survey, "siteId|x|y|z" (wild/Watchtowers). */
+    public final Set<String> sitesRevealed = new LinkedHashSet<>();
     /** Where to send the player back to after a dungeon. Kept until they are home, so a disconnect or restart still returns them. */
     @Nullable
     public ReturnPoint returnPoint;
@@ -175,6 +177,7 @@ public final class PlayerRecord {
         t.putBoolean("mapShared", mapShared);
         t.putString("curse", curse);
         t.put("travelSpots", strings(travelSpots));
+        t.put("sitesRevealed", strings(sitesRevealed));
         CompoundTag ready = new CompoundTag();
         questReadyAt.forEach(ready::putLong);
         t.put("questReadyAt", ready);
@@ -245,6 +248,7 @@ public final class PlayerRecord {
         r.mapShared = t.getBoolean("mapShared");
         r.curse = t.getString("curse");
         readStrings(t.getList("travelSpots", Tag.TAG_STRING), r.travelSpots);
+        readStrings(t.getList("sitesRevealed", Tag.TAG_STRING), r.sitesRevealed);
         CompoundTag ready = t.getCompound("questReadyAt");
         for (String id : ready.getAllKeys()) r.questReadyAt.put(id, ready.getLong(id));
         CompoundTag pouchTag = t.getCompound("pouch");

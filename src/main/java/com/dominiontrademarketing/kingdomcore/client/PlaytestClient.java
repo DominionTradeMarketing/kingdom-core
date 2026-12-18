@@ -110,6 +110,7 @@ public final class PlaytestClient {
         SECTION_KEYS.put("Wild sites: natural ruins and camps, guards, your own share, the journal", "wild");
         SECTION_KEYS.put("Caves: marked cave entrances you can walk down", "caves");
         SECTION_KEYS.put("World ambience: fireflies, falling leaves, pollen, birds", "ambience");
+        SECTION_KEYS.put("Watchtowers: a tower on a hilltop, the view from the top, ringing the bell", "towers");
     }
     /** Sections that need another one first in a targeted run (fast travel needs the Naga gate visited). */
     private static final Map<String, List<String>> SECTION_NEEDS = Map.of("travel", List.of("naga"));
@@ -336,6 +337,9 @@ public final class PlaytestClient {
 
         section(s, "World ambience: fireflies, falling leaves, pollen, birds");
         later(s, PlaytestClient::ambience);
+
+        section(s, "Watchtowers: a tower on a hilltop, the view from the top, ringing the bell");
+        later(s, PlaytestClient::towers);
 
         section(s, "Finish");
         waitTicks(s, 60);
@@ -1682,6 +1686,37 @@ public final class PlaytestClient {
             run(x, () -> note("ambience: " + Ambience.fireflies + " fireflies, " + Ambience.leaves + " leaves, " + Ambience.motes
                     + " motes, " + Ambience.mists + " mist, " + Ambience.birds + " birds"));
             cmd(x, "time set noon");
+        });
+    }
+
+    /** Builds the watchtower nearest town, looks at it from down the hill, climbs to the top and rings the real bell. */
+    private static void towers(List<Step> s) {
+        cmd(s, "time set noon");
+        cmd(s, "weather clear");
+        cmd(s, "gamemode survival");
+        cmd(s, "kingdom admin wild towers build");
+        waitFor(s, "a watchtower", () -> chatAll().contains("TOWER ") || chatAll().contains("watchtower") && chatAll().contains("can't"), 20 * 90);
+        waitTicks(s, 160);
+        shot(s, "tower-from-the-hill");
+        later(s, x -> {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("TOWER (.+?) bell (-?\\d+) (-?\\d+) (-?\\d+)").matcher(chatAll());
+            if (!m.find()) {
+                check(x, () -> "no watchtower was built (chat: " + chatSince() + ")");
+                return;
+            }
+            String name = m.group(1);
+            net.minecraft.core.BlockPos bell = new net.minecraft.core.BlockPos(Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3)), Integer.parseInt(m.group(4)));
+            cmd(x, "time set 13000");
+            waitTicks(x, 80);
+            shot(x, "tower-dusk-signal-fire");
+            cmd(x, "time set noon");
+            cmd(x, "kingdom admin wild towers top");
+            waitTicks(x, 80);
+            shot(x, "tower-view-from-the-top");
+            useOn(x, bell);
+            waitFor(x, "the survey", () -> chatAll().contains("Surveyed " + name) && chatAll().contains(name + ": "), 20 * 30);
+            check(x, () -> chatAll().contains("Fast travel here is unlocked") ? null : "ringing the bell didn't finish a survey (chat: " + chatSince() + ")");
+            run(x, () -> note("watchtower: " + name + " at " + bell.toShortString()));
         });
     }
 

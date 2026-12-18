@@ -25,7 +25,7 @@ import net.minecraft.server.level.ServerPlayer;
  */
 public final class Landmarks {
     /** Kinds, which the client uses for colour, symbol and how far out the name is shown. */
-    public static final String TOWN = "town", BUILDING = "building", GATE = "gate", KINGDOM = "kingdom", CLAN = "clan", SITE = "site";
+    public static final String TOWN = "town", BUILDING = "building", GATE = "gate", KINGDOM = "kingdom", CLAN = "clan", TOWER = "tower", SITE = "site";
 
     private Landmarks() {}
 
@@ -59,6 +59,30 @@ public final class Landmarks {
             JsonObject gate = entry(id, Kingdoms.bossName(e.getKey()) + " Gate", GATE, g.getX(), g.getY(), g.getZ(), known);
             if (known) gate.addProperty("travel", id);
             out.add(gate);
+        }
+        // watchtowers the player has surveyed, and the wild sites a survey marked (wild/Watchtowers)
+        for (var t : com.dominiontrademarketing.kingdomcore.wild.Watchtowers.towers(player.server)) {
+            BlockPos door = com.dominiontrademarketing.kingdomcore.wild.Watchtowers.door(player.server, t);
+            if (door == null || !r.travelSpots.contains(t.travelId())) continue;
+            JsonObject tower = entry(t.travelId(), t.name(), TOWER, t.x(), door.getY(), t.z(), true);
+            tower.addProperty("travel", t.travelId());
+            out.add(tower);
+        }
+        java.util.Set<String> mappedSpots = new java.util.HashSet<>();
+        for (String s : r.sitesMapped) {
+            String[] p = s.split("\\|");
+            if (p.length == 4) mappedSpots.add(p[1] + "_" + p[3]);
+        }
+        for (String key : r.sitesRevealed) {
+            String[] f = key.split("\\|");
+            if (f.length != 4) continue;
+            try {
+                int x = Integer.parseInt(f[1]), y = Integer.parseInt(f[2]), z = Integer.parseInt(f[3]);
+                if (mappedSpots.contains(x + "_" + z)) continue; // found in person: shown as known below
+                out.add(entry("site_" + x + "_" + z, com.dominiontrademarketing.kingdomcore.wild.WildSites.siteName(f[0]), SITE, x, y, z, false));
+            } catch (NumberFormatException ignored) {
+                // a bad entry: leave it off the map
+            }
         }
         Clan own = data.clanOf(player.getUUID());
         for (Clan clan : data.clans().values()) {
