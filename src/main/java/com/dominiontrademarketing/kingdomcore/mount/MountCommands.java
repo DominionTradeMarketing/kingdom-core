@@ -17,7 +17,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 /**
- * /kingdom mount ...: whistle, journal, claim, choose, coat, buy, heal, upgrade, bags; /kingdom mount give &lt;player&gt; &lt;id&gt; for operators.
+ * /kingdom mount ...: whistle, journal, claim, choose, coat, buy, heal, upgrade, bags, stay on|off; /kingdom mount give &lt;player&gt; &lt;id&gt; for operators.
  * The keys and menu buttons run these.
  */
 public final class MountCommands {
@@ -44,6 +44,9 @@ public final class MountCommands {
                 .then(Commands.literal("claim").executes(c -> reply(c, MountMenus::claim)))
                 .then(Commands.literal("heal").executes(c -> reply(c, MountMenus::heal)))
                 .then(Commands.literal("bags").executes(c -> reply(c, MountBags::open)))
+                .then(Commands.literal("stay")
+                        .then(Commands.literal("on").executes(c -> reply(c, p -> MountMenus.stay(p, true))))
+                        .then(Commands.literal("off").executes(c -> reply(c, p -> MountMenus.stay(p, false)))))
                 .then(Commands.literal("upgrade").then(Commands.argument("upgrade", StringArgumentType.word()).suggests(UPGRADES)
                         .executes(c -> reply(c, p -> MountMenus.upgrade(p, StringArgumentType.getString(c, "upgrade"))))))
                 .then(Commands.literal("choose").then(Commands.argument("id", StringArgumentType.word()).suggests(MOUNTS)

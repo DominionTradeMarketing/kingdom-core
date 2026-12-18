@@ -29,6 +29,7 @@ public final class MountSelfTest {
         s.active = "";
         s.coats.clear();
         s.readyAt = 0;
+        s.stay = false;
         s.ridden.clear();
         s.upgrades.clear();
         java.util.Collections.fill(s.bags, net.minecraft.world.item.ItemStack.EMPTY);
@@ -220,8 +221,48 @@ public final class MountSelfTest {
             }
         }
 
+        // one mount per player: a second copy of the owner's mount (lost chunk, glitch) is removed; the real one stays
+        if (starter != null) {
+            s.owned.add(starter.id());
+            s.active = starter.id();
+            s.readyAt = 0;
+            hero.stopRiding();
+            Mounts.sendHome(hero, false);
+            Mounts.whistle(hero);
+            MountEntity real = Mounts.outFor(hero);
+            MountEntity copy = Mounts.entityTypeFor(starter).create(level);
+            if (real == null) bad.add("whistle gave no mount for the one-mount check");
+            else if (copy != null) {
+                copy.setup(starter, s.coat(starter), hero);
+                copy.summoned = true;
+                copy.moveTo(real.getX() + 2, real.getY(), real.getZ(), 0, 0);
+                level.addFreshEntity(copy);
+                if (!Mounts.isCurrent(real)) bad.add("the whistled mount isn't counted as current");
+                if (Mounts.isCurrent(copy)) bad.add("a second copy counts as the current mount");
+                copy.tick();
+                if (!copy.isRemoved()) {
+                    bad.add("a second copy of the mount stayed in the world");
+                    copy.discard();
+                }
+                if (real.isRemoved()) bad.add("removing the copy removed the real mount");
+                // stepping off: goes home after leave_seconds, unless the player set it to stay
+                long now = level.getGameTime();
+                real.lastRidden = now - Mounts.settings().leaveSeconds() * 20L;
+                if (!Mounts.shouldLeave(real, s, now)) bad.add("mount didn't go home " + Mounts.settings().leaveSeconds() + "s after stepping off");
+                real.lastRidden = now - 1;
+                if (Mounts.shouldLeave(real, s, now)) bad.add("mount went home right after stepping off");
+                MountMenus.stay(hero, true);
+                real.lastRidden = now - 20L * 60 * 60;
+                if (!s.stay || Mounts.shouldLeave(real, s, now)) bad.add("'stay' didn't keep the mount out");
+                MountMenus.stay(hero, false);
+                if (s.stay) bad.add("'stay' didn't turn off");
+            }
+            if (Mounts.settings().leaveSeconds() != 3) bad.add("leave_seconds is " + Mounts.settings().leaveSeconds() + ", expected 3");
+        }
+
         hero.stopRiding();
         Mounts.sendHome(hero, false);
+        s.stay = false;
         s.owned.clear();
         s.active = "";
         s.coats.clear();

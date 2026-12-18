@@ -331,8 +331,7 @@ public final class Mounts {
             }
             if (!riding) {
                 LAST_POS.remove(owner);
-                long idle = now - m.lastRidden;
-                if (idle >= settings.leaveSeconds() * 20L) {
+                if (shouldLeave(m, stable(player), now)) {
                     sendHome(player, true);
                     player.displayClientMessage(Chat.info("Your mount wandered home. Whistle to call it back."), true);
                 }
@@ -433,6 +432,17 @@ public final class Mounts {
     private static void onServerStopped(ServerStoppedEvent event) {
         OUT.clear();
         LAST_POS.clear();
+    }
+
+    /** True when a mount nobody is riding should go home now: left alone for leave_seconds, unless the player set it to stay. */
+    static boolean shouldLeave(MountEntity m, MountData.Stable s, long now) {
+        return !s.stay && now - m.lastRidden >= settings.leaveSeconds() * 20L;
+    }
+
+    /** True if this is the one mount its owner has out. Any other copy (a leftover from a lost chunk, a glitch) goes away. */
+    static boolean isCurrent(MountEntity m) {
+        UUID owner = m.getOwnerUUID();
+        return owner != null && m.getUUID().equals(OUT.get(owner));
     }
 
     /** The player's mount that is out right now, or null. */

@@ -92,7 +92,13 @@ public final class MountMenus {
             d.locked(def.icon(), def.name(), def.how().isEmpty() ? stats(def) : def.how());
         }
         d.after("Alt+R whistles your mount · Ctrl+R opens this journal");
-        d.after("Your mount goes home " + Mounts.settings().leaveSeconds() + "s after you step off, so it is never lost.");
+        if (!s.owned.isEmpty()) {
+            d.section("Settings");
+            if (s.stay) d.action("minecraft:lead", "Mount stays put: ON", "It waits where you step off. Tap to send it home " + Mounts.settings().leaveSeconds() + "s after you step off", "kingdom mount stay off");
+            else d.action("minecraft:lead", "Mount stays put: OFF", "It goes home " + Mounts.settings().leaveSeconds() + "s after you step off. Tap to make it wait for you", "kingdom mount stay on");
+        }
+        d.after(s.stay ? "Your mount waits where you leave it. It still goes home if you go far away or log off, so it is never lost."
+                : "Your mount goes home " + Mounts.settings().leaveSeconds() + "s after you step off, so it is never lost.");
         d.close(stable ? "Goodbye" : "Close");
         ClientSync.openDialog(player, d);
     }
@@ -194,6 +200,17 @@ public final class MountMenus {
         // the one that's out goes home and the new pick comes straight over
         Mounts.sendHome(player, true);
         player.sendSystemMessage(Mounts.summon(player));
+    }
+
+    /** The "stays put" setting: on = the mount waits where you step off; off = it goes home after leave_seconds. */
+    public static Component stay(ServerPlayer player, boolean on) {
+        MountData.Stable s = Mounts.stable(player);
+        s.stay = on;
+        MountEntity out = Mounts.outFor(player);
+        if (out != null) out.lastRidden = player.serverLevel().getGameTime(); // the timer starts fresh either way
+        MountData.get(player.server).setDirty();
+        open(player);
+        return Chat.info(on ? "Your mount will wait where you step off." : "Your mount will go home " + Mounts.settings().leaveSeconds() + "s after you step off.");
     }
 
     public static Component coat(ServerPlayer player, String coatId) {

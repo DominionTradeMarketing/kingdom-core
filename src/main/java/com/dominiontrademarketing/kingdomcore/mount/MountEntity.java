@@ -239,6 +239,12 @@ public class MountEntity extends AbstractHorse {
     public void tick() {
         super.tick();
         if (level().isClientSide) return;
+        // one mount per player: a copy that isn't the owner's current mount leaves at once
+        if (tickCount % 10 == 0 && !Mounts.isCurrent(this)) {
+            ejectPassengers();
+            discard();
+            return;
+        }
         if (flies()) setNoGravity(isVehicle());
         if (isVehicle()) lastRidden = level().getGameTime();
         if (tickCount % 5 == 0) {
