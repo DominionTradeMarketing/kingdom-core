@@ -39,6 +39,8 @@ NICE_NAMES = {
     "geckolib": "GeckoLib",
     "curios": "Curios API",
     "lambdynamiclights": "LambDynamicLights",
+    "fantasy_armor": "Fantasy Armor",
+    "fantasy_weapons": "Fantasy Weapons",
 }
 OPTION_TEXT = {
     "iris": "Shaders support. Untick on a slow PC.",

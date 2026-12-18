@@ -1,0 +1,68 @@
+{
+  "_comment": "Spin-off of the Warrior (person 2026-12-17/18). Skills with \"from\" are the Warrior's own (same code, and what a player bought as a Warrior carries over). Numbers are Draft.",
+  "name": "Berserker",
+  "role": "Reckless melee, stronger when hurt",
+  "icon": "minecraft:netherite_axe",
+  "order": 12,
+  "parent": "warrior",
+  "trait": {
+    "name": "Blood Frenzy",
+    "description": "The lower your health, the harder you hit: up to +40% damage at 10% health or less."
+  },
+  "unlock": {
+    "level": 15,
+    "trial": {"kills": 30, "text": "Finish 30 enemies with Warrior skills"},
+    "hint": "Reach level 15, then prove yourself: finish 30 enemies with Warrior skills (as a Warrior). Progress counts from level 15."
+  },
+  "skills": [
+    {"id": "charge", "from": "warrior"},
+    {"id": "cleave", "from": "warrior"},
+    {
+      "id": "reckless_swing",
+      "name": "Reckless Swing",
+      "tier": 1,
+      "type": "active",
+      "cooldown": 6,
+      "description": "A huge overhead blow on the enemy in front of you: 8 damage plus 1.5x your weapon's. You take 20% more damage for 3s.",
+      "icon": "minecraft:iron_axe"
+    },
+    {"id": "war_cry", "from": "warrior"},
+    {"id": "toughness", "from": "warrior"},
+    {
+      "id": "bloodrush",
+      "name": "Bloodrush",
+      "tier": 2,
+      "type": "active",
+      "cooldown": 25,
+      "description": "Pay 20% of your current health: Strength II and Speed II for 8s, and your hits heal you for 25% of their damage while it lasts.",
+      "icon": "minecraft:fermented_spider_eye"
+    },
+    {"id": "whirlwind", "from": "warrior"},
+    {
+      "id": "unstoppable",
+      "name": "Unstoppable",
+      "tier": 3,
+      "type": "passive",
+      "description": "Below half health you can't be knocked back and take 15% less damage.",
+      "icon": "minecraft:obsidian"
+    },
+    {
+      "id": "rampage",
+      "name": "Rampage",
+      "tier": 3,
+      "type": "passive",
+      "description": "Every kill takes 2s off all your skill cooldowns.",
+      "icon": "minecraft:blaze_powder"
+    },
+    {"id": "weapon_master", "from": "warrior"},
+    {
+      "id": "undying_rage",
+      "name": "Undying Rage",
+      "tier": 4,
+      "type": "active",
+      "cooldown": 90,
+      "description": "For 6s you can't drop below 1 health. When it ends you heal 30% of the damage you dealt during it.",
+      "icon": "minecraft:totem_of_undying"
+    }
+  ]
+}

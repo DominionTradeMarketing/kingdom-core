@@ -28,6 +28,7 @@
   ],
   "none": [
     "**.md",
+    "src/test/**",
     "docs/**",
     "art/**",
     "tools/town/**",
@@ -140,6 +141,7 @@
       "src/main/java/com/dominiontrademarketing/kingdomcore/client/HudLayer.java"
     ],
     "classes": [
+      "src/main/resources/assets/kingdom_core/player_animations/**",
       "src/main/java/com/dominiontrademarketing/kingdomcore/skills/**",
       "src/main/java/com/dominiontrademarketing/kingdomcore/rules/ClassDefinition.java",
       "src/main/java/com/dominiontrademarketing/kingdomcore/rules/SkillTree.java",
@@ -176,6 +178,8 @@
     ],
     "weapons": [
       "src/main/java/com/dominiontrademarketing/kingdomcore/gear/**",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/look/**",
+      "src/main/resources/data/kingdom_core/kingdom_settings/gear_looks.json",
       "src/main/java/com/dominiontrademarketing/kingdomcore/item/**",
       "src/main/java/com/dominiontrademarketing/kingdomcore/registry/ModItems.java",
       "src/main/resources/data/kingdom_core/kingdom_gear/**",
@@ -258,6 +262,7 @@
       "src/main/resources/data/kingdom_core/kingdom_settings/levels.json"
     ],
     "combat": [
+      "src/main/resources/assets/kingdom_core/player_animations/**",
       "src/main/java/com/dominiontrademarketing/kingdomcore/combat/**",
       "src/main/java/com/dominiontrademarketing/kingdomcore/rules/CombatSettings.java",
       "src/main/java/com/dominiontrademarketing/kingdomcore/client/CombatFxClient.java",
@@ -338,7 +343,7 @@
     "Watchtowers: a tower on a hilltop, the view from the top, ringing the bell": "towers",
     "Lighting: how bright the town, the night, the wilds and an unlit cave room look": "lighting"
   },
-  "_shards": "Full runs (main, batches, nightly, PRs that need every section) split the play test into these groups, run side by side. Each group is an unbroken run of sections in the full play test's order, so every section but a group's first starts from the same state as in one long run (a section can count on what the one before it left: class picked, place, level). Keep groups about the same length (about 6 minutes of sections plus 4 of joining). A section missing here goes to the last group.",
+  "_shards": "Full runs (main, batches, nightly, PRs that need every section) split the play test into these groups, run side by side. Each group is an unbroken run of sections in the full play test's order, so every section but a group's first starts from the same state as in one long run (a section can count on what the one before it left: class picked, place, level). Keep groups about the same length (at most about 10 minutes of sections, plus 6 of starting the server and joining): the longest group decides how long a full run takes. A section missing here goes to the last group.",
   "shards": [
     [
       "town",
@@ -362,7 +367,9 @@
     [
       "enemies",
       "bosses",
-      "clan",
+      "clan"
+    ],
+    [
       "caves",
       "wild",
       "ambience",

@@ -129,7 +129,53 @@ def changed_new_lines(base, head, path):
     return lines
 
 
-def select(files, rules, playtest_client=None):
+# a file with one of these registers itself with the game, so nothing has to name it for it to run
+SELF_REGISTERING = re.compile(r"@EventBusSubscriber|@SubscribeEvent|@Mixin\b|@Mod\b")
+
+
+def _named_by(path, head):
+    stem = os.path.basename(path).rsplit(".", 1)[0]
+    if len(stem) < 4:
+        return None
+    out = subprocess.run(["git", "grep", "-l", "-w", "-F", "-e", stem, head, "--", "src/main"],
+                         capture_output=True, text=True).stdout
+    return [u.split(":", 1)[1] for u in out.splitlines() if ":" in u and u.split(":", 1)[1] not in (path, PLAYTEST_CLIENT)]
+
+
+def unlisted_file_sections(path, head, rules):
+    """Sections for a file sections.json doesn't list (usually one a change just added): such a file only
+    matters through the files that name it, so it gets their sections, followed through other unlisted files.
+    Returns (sections, the files that name it), or None when that can't be told safely (it registers itself
+    with the game, nothing names it, or a file that runs in every section names it)."""
+    full = [glob_re(p) for p in rules["full"]]
+    none = [glob_re(p) for p in rules["none"]]
+    sections = {k: [glob_re(p) for p in v] for k, v in rules["sections"].items()}
+    picked, seen, todo, first = set(), {path}, [path], None
+    while todo:
+        x = todo.pop()
+        text = subprocess.run(["git", "show", head + ":" + x], capture_output=True, text=True, errors="replace").stdout
+        if x.endswith(".java") and SELF_REGISTERING.search(text):
+            return None
+        users = _named_by(x, head)
+        if first is None:
+            first = users
+            if not users:
+                return None
+        for u in users or ():
+            if u in seen:
+                continue
+            seen.add(u)
+            if any(r.match(u) for r in full):
+                return None
+            hit = [k for k, rs in sections.items() if any(r.match(u) for r in rs)]
+            if hit:
+                picked.update(hit)
+            elif not any(r.match(u) for r in none):
+                todo.append(u)
+    return (picked, first) if picked else None
+
+
+def select(files, rules, playtest_client=None, new_file=None):
     full = [glob_re(p) for p in rules["full"]]
     none = [glob_re(p) for p in rules["none"]]
     sections = {k: [glob_re(p) for p in v] for k, v in rules["sections"].items()}
@@ -151,7 +197,12 @@ def select(files, rules, playtest_client=None):
         elif any(r.match(f) for r in none):
             why.append("%s -> no section" % f)
         else:
-            return "all", ["%s isn't in tools/playtest/sections.json -> every section" % f]
+            got = new_file(f) if new_file else None
+            if got is None:
+                return "all", ["%s isn't in tools/playtest/sections.json -> every section" % f]
+            picked.update(got[0])
+            why.append("%s (not listed) is used by %s -> %s"
+                       % (f, ", ".join(os.path.basename(u) for u in got[1][:4]), ", ".join(sorted(got[0]))))
     if not picked:
         return "none", why
     return ",".join(k for k in sections if k in picked), why
@@ -159,7 +210,7 @@ def select(files, rules, playtest_client=None):
 
 def main():
     rules = json.load(open(os.path.join(HERE, "sections.json")))
-    pc = None
+    pc = nf = None
     if sys.argv[1:2] == ["--files"]:
         files = sys.argv[2:]
     else:
@@ -171,10 +222,13 @@ def main():
             return
         files = [f for f in out.stdout.splitlines() if f]
 
+        def nf(f):
+            return unlisted_file_sections(f, head, rules)
+
         def pc():
             text = subprocess.run(["git", "show", head + ":" + PLAYTEST_CLIENT], capture_output=True, text=True).stdout
             return playtest_client_sections(text, changed_new_lines(base, head, PLAYTEST_CLIENT), rules) if text else None
-    result, why = select(files, rules, pc)
+    result, why = select(files, rules, pc, nf)
     for w in why:
         print("  " + w, file=sys.stderr)
     print(result)

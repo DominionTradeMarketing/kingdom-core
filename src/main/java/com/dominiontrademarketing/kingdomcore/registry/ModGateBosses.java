@@ -1,0 +1,41 @@
+package com.dominiontrademarketing.kingdomcore.registry;
+
+import java.util.List;
+import java.util.function.Supplier;
+
+import com.dominiontrademarketing.kingdomcore.KingdomCore;
+import com.dominiontrademarketing.kingdomcore.boss.gate.DrownedBishop;
+
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MobCategory;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
+/** Act 2 gate bosses: our own bosses past the Snow Queen (see boss/gate/GateBoss). */
+public final class ModGateBosses {
+    private static final DeferredRegister<EntityType<?>> TYPES = DeferredRegister.create(Registries.ENTITY_TYPE, KingdomCore.MODID);
+
+    public static final DeferredHolder<EntityType<?>, EntityType<DrownedBishop>> DROWNED_BISHOP =
+            TYPES.register("drowned_bishop", () -> EntityType.Builder.of(DrownedBishop::new, MobCategory.MONSTER)
+                    .sized(1.6f, 3.4f).eyeHeight(2.6f).clientTrackingRange(10).build("drowned_bishop"));
+
+    /** Every gate boss, for spawn eggs and the boot check. */
+    public static List<Supplier<? extends EntityType<? extends Mob>>> all() {
+        return List.of(DROWNED_BISHOP);
+    }
+
+    private ModGateBosses() {}
+
+    public static void register(IEventBus modBus) {
+        TYPES.register(modBus);
+        modBus.addListener(ModGateBosses::onAttributes);
+    }
+
+    private static void onAttributes(EntityAttributeCreationEvent event) {
+        event.put(DROWNED_BISHOP.get(), DrownedBishop.createAttributes().build());
+    }
+}

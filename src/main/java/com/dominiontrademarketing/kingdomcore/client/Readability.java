@@ -79,6 +79,7 @@ public final class Readability {
      * until their batch lands (then they join this list, and finally every screen is checked strictly).
      */
     public static boolean strict(Screen screen) {
+        if (screen instanceof KingdomScreen) return true;
         return screen instanceof DialogScreen || screen instanceof BestiaryScreen || screen instanceof TravelScreen || screen instanceof TownMapScreen
                 || screen instanceof PouchScreen || screen instanceof StationScreen || screen instanceof ShopScreen
                 || screen instanceof BossPathScreen || screen instanceof BountyBoardScreen;

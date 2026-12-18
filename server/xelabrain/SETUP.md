@@ -42,9 +42,9 @@ Otherwise, on your Windows PC:
 scp kingdom_core-*.jar funny@192.168.4.129:~/kingdom-core-server/mods/
 ```
 
-`~/kingdom-core-server/mods/` should then hold exactly ten jars: `kingdom_core-…`, `twilightforest-…`,
+`~/kingdom-core-server/mods/` should then hold exactly twelve jars: `kingdom_core-…`, `twilightforest-…`,
 `regions-unexplored-…`, `lithostitched-…`, `tectonic-…`, `geckolib-neoforge-…`, `better-combat-…`,
-`playeranimator-…`, `cloth-config-…` and `curios-…`.
+`playeranimator-…`, `cloth-config-…`, `curios-…`, `fantasy_armor-…` and `fantasy_weapons-…`.
 
 ## 4. Start, stop, check
 
@@ -80,7 +80,8 @@ sudo ufw allow from 192.168.4.0/24 to any port 25565 proto tcp
 
 Every player needs the NeoForge 21.1.268 client with kingdom_core, curios (accessory slots), twilightforest,
 regions-unexplored, lithostitched (Regions Unexplored adds new blocks), geckolib (animated enemies) and
-better-combat with playeranimator and cloth-config (animated swings and combos).
+better-combat with playeranimator and cloth-config (animated swings and combos), and fantasy_armor with
+fantasy_weapons (the 3D armor and big weapon models our class gear wears; approved 2026-12-18).
 Tectonic is server only. The friends' pack also adds client-only AmbientSounds with its library CreativeCore
 (birds, crickets, wind and water sounds; approved 2026-12-18); the server doesn't need them. It also adds client-only
 LambDynamicLights (a held torch lights the ground around you; approved 2026-12-18, see `docs/lighting.md`).

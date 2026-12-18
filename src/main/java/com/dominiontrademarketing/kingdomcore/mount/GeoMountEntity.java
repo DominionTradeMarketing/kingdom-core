@@ -28,14 +28,33 @@ public class GeoMountEntity extends MountEntity implements GeoEntity {
         super(type, level);
     }
 
+    /** Ticks in a row off the ground. The wings only open after a few, so a one-tick "not on the ground" blip can't flap them. */
+    private int airTicks;
+
+    /** True once the mount has really left the ground (used for the wing animation). */
+    public boolean airborne() {
+        return airTicks >= AIR_TICKS;
+    }
+
+    static final int AIR_TICKS = 5;
+
+    @Override
+    public void tick() {
+        super.tick();
+        airTicks = onGround() || isInWater() ? 0 : Math.min(airTicks + 1, 100);
+    }
+
     private PlayState animate(AnimationState<GeoMountEntity> state) {
         double dx = getX() - xo, dz = getZ() - zo;
         double speed = Math.sqrt(dx * dx + dz * dz);
-        if (flies() && !onGround() && !isInWater()) {
+        if (flies() && airborne()) {
             state.getController().setAnimationSpeed(1.0);
             return state.setAndContinue(FLY);
         }
-        if (speed < 0.02) return state.setAndContinue(IDLE);
+        if (speed < 0.02) {
+            state.getController().setAnimationSpeed(1.0);
+            return state.setAndContinue(IDLE);
+        }
         if (speed > 0.2) {
             state.getController().setAnimationSpeed(Math.min(1.6, 0.8 + speed * 1.5));
             return state.setAndContinue(RUN);

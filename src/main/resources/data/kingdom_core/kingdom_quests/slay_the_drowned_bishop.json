@@ -1,0 +1,17 @@
+{
+  "name": "Slay the Drowned Bishop",
+  "giver": "tavern",
+  "requires_quest": "bishop_the_drowned_flock",
+  "description": "You're ready. Follow the arrow to the sunken cathedral. Jump his bell's wave, stay close so his anchor can't haul you in, and strike when the bell cracks. Bring friends.",
+  "objectives": [
+    {
+      "type": "boss",
+      "target": "drowned_bishop",
+      "text": "Defeat the Drowned Bishop",
+      "hint": "Follow the arrow to its gate. Bring friends."
+    }
+  ],
+  "rewards": {
+    "coins": 600
+  }
+}

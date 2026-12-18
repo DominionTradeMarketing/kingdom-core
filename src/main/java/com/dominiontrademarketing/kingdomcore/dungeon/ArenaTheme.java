@@ -68,7 +68,8 @@ public final class ArenaTheme {
         this.lairName = lairName;
     }
 
-    public static final List<String> IDS = List.of("naga", "lich", "minoshroom", "hydra", "knight_phantom", "ur_ghast", "alpha_yeti", "snow_queen");
+    public static final List<String> IDS = List.of("naga", "lich", "minoshroom", "hydra", "knight_phantom", "ur_ghast", "alpha_yeti", "snow_queen",
+            "drowned_bishop");
 
     /** The theme with this id, or the Naga's courtyard if unknown. Built fresh each time so blocks resolve after mods load. */
     public static ArenaTheme get(String id) {
@@ -80,6 +81,7 @@ public final class ArenaTheme {
             case "ur_ghast" -> urGhast();
             case "alpha_yeti" -> alphaYeti();
             case "snow_queen" -> snowQueen();
+            case "drowned_bishop" -> drownedBishop();
             default -> naga();
         };
     }
@@ -359,6 +361,42 @@ public final class ArenaTheme {
         t.sceneryLeaves = new BlockState[] {null, null};
         t.plants = of(b(Blocks.SNOW));
         t.barrierHeight = 40;
+        return t;
+    }
+
+    // ------------------------------------------------------------ Act 2 (bosses past the Snow Queen)
+
+    /** The Drowned Bishop's sunken cathedral: silted mud and prismarine, verdigris copper, mangroves outside. */
+    private static ArenaTheme drownedBishop() {
+        ArenaTheme t = new ArenaTheme("drowned_bishop", "Drowned Bishop's sunken cathedral");
+        BlockState mud = b(Blocks.MUD), packed = b(Blocks.PACKED_MUD), bricks = b(Blocks.PRISMARINE_BRICKS), dark = b(Blocks.DARK_PRISMARINE);
+        t.top = of(mud, mud, mud, packed, packed, b(Blocks.CLAY), bricks, dark, b(Blocks.MUDDY_MANGROVE_ROOTS));
+        t.under = mud;
+        t.base = b(Blocks.DEEPSLATE);
+        t.plaza = of(dark, dark, bricks, b(Blocks.PRISMARINE));
+        t.plazaEdge = b(Blocks.WAXED_OXIDIZED_CUT_COPPER);
+        t.path = of(bricks, b(Blocks.MUD_BRICKS), b(Blocks.MOSSY_COBBLESTONE), packed);
+        t.pillar = b(Blocks.PRISMARINE_WALL);
+        t.pillarAlt = b(Blocks.MOSSY_STONE_BRICK_WALL);
+        t.pillarBroken = b(Blocks.COBBLED_DEEPSLATE_WALL);
+        t.pillarHead = b(Blocks.SEA_LANTERN);
+        t.pillarBase = dark;
+        t.pillarSlabs = of(b(Blocks.PRISMARINE_BRICK_SLAB), b(Blocks.DARK_PRISMARINE_SLAB));
+        t.light = b(Blocks.SEA_LANTERN);
+        t.wallLight = b(Blocks.GLOW_LICHEN);
+        t.wall = of(bricks, dark, b(Blocks.CRACKED_DEEPSLATE_BRICKS), b(Blocks.MOSSY_STONE_BRICKS));
+        t.wallSlab = b(Blocks.DARK_PRISMARINE_SLAB);
+        t.wallCarpet = b(Blocks.MOSS_CARPET);
+        t.bush = b(Blocks.MANGROVE_LEAVES);
+        t.smallTreeLog = b(Blocks.MANGROVE_LOG);
+        t.smallTreeLeaves = t.bush;
+        t.edge = b(Blocks.DEEPSLATE_BRICKS);
+        t.edgeTop = b(Blocks.PRISMARINE_WALL);
+        t.edgeHeight = 6;
+        t.scenery = Scenery.DEAD_TREES;
+        t.sceneryLogs = of(b(Blocks.MANGROVE_LOG), b(Blocks.MANGROVE_LOG), b(Blocks.DARK_OAK_LOG));
+        t.sceneryLeaves = new BlockState[] {b(Blocks.MANGROVE_LEAVES), null, null};
+        t.plants = of(b(Blocks.SEA_PICKLE), b(Blocks.SEA_PICKLE), b(Blocks.BROWN_MUSHROOM), b(Blocks.MOSS_CARPET));
         return t;
     }
 }

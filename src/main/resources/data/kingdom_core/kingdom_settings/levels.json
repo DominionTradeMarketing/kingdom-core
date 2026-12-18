@@ -1,5 +1,5 @@
 {
-  "_comment": "Player levels (Draft, person 2026-12-17: levels yes, skill points no). XP comes from kills, bosses, quests, contracts, events, finding new places and mining ores (xp.ore each, twice for rich ore); nothing to spend. Each level: +damage_per_level damage, +speed_per_level walking speed (a share of base speed; about +30% at level 50) and a heart every heart_every levels (up to cap_level). Milestones hand out coins, a rolled weapon (weapon = lowest rarity) and powers automatically. Pace target: about level 10 the first evening, 30 in a week of play, 50 as the long goal. XP to go from level L to L+1 = min(max, base + step*(L-1) + late_step*max(0, L-late_from)); late levels climb faster so Lv 45 (Snow Queen) is about 25 hours (person 2026-12-18). No hard cap: past cap_level, stats stop growing and every past_cap.every levels pays past_cap.coins.",
+  "_comment": "Player levels (Draft, person 2026-12-17: levels yes, skill points no). XP comes from kills, bosses, quests, contracts, events, finding new places and mining ores (xp.ore each, twice for rich ore); nothing to spend. Each level: +damage_per_level damage, +speed_per_level walking speed (a share of base speed; about +35% at level 60) and a heart every heart_every levels (up to cap_level). Milestones hand out coins, a rolled weapon (weapon = lowest rarity) and powers automatically. Pace target: about level 10 the first evening, 30 in a week of play, 45-50 by the Snow Queen, 60 as the Act 2 goal (cap raised from 50, person 2026-12-18). XP to go from level L to L+1 = min(max, base + step*(L-1) + late_step*max(0, L-late_from)); late levels climb faster so Lv 45 (Snow Queen) is about 25 hours (person 2026-12-18), and max flattens the curve from about Lv 42 so Lv 45 to 60 (Act 2) is about 10-12 hours. No hard cap: past cap_level, stats stop growing and every past_cap.every levels pays past_cap.coins.",
   "_ranks": "Level ranks in front of names in the tab list, chat and name tags: 'Lv 12 [Adventurer] Name' (a worn title takes the rank's place). Picked by the person 2026-12-18. A rank lasts from its level until the next one.",
   "ranks": [
     {"from": 1, "name": "Wanderer", "color": "#AAAAAA"},
@@ -7,10 +7,11 @@
     {"from": 20, "name": "Veteran", "color": "#55FFFF"},
     {"from": 30, "name": "Champion", "color": "#D27CFF"},
     {"from": 40, "name": "Hero", "color": "#FFA030"},
-    {"from": 50, "name": "Legend", "color": "#FFD84A"}
+    {"from": 50, "name": "Legend", "color": "#FFD84A"},
+    {"from": 60, "name": "Mythic", "color": "#FF6E6E"}
   ],
-  "xp_curve": {"base": 150, "step": 50, "max": 8000, "late_from": 10, "late_step": 136},
-  "stats": {"cap_level": 50, "damage_per_level": 0.02, "heart_every": 5, "speed_per_level": 0.006},
+  "xp_curve": {"base": 150, "step": 50, "max": 6500, "late_from": 10, "late_step": 136},
+  "stats": {"cap_level": 60, "damage_per_level": 0.02, "heart_every": 5, "speed_per_level": 0.006},
   "xp": {
     "kill_per_health": 0.5,
     "kill_min": 2,
@@ -59,6 +60,8 @@
     {"level": 35, "name": "Warlord's Arms", "desc": "Another Epic weapon for your class", "coins": 350, "weapon": "epic"},
     {"level": 40, "name": "Heroic Leap", "desc": "Sneak and jump to leap high; landing slams enemies around you, no fall damage", "coins": 400, "power": "heroic_leap"},
     {"level": 45, "name": "King's Purse", "desc": "A big purse of coins and an Epic weapon", "coins": 600, "weapon": "epic"},
-    {"level": 50, "name": "Legend", "desc": "A Legendary weapon, a golden aura and the Legend title", "coins": 1000, "weapon": "legendary", "power": "gold_aura"}
+    {"level": 50, "name": "Legend", "desc": "A Legendary weapon, a golden aura and the Legend title", "coins": 1000, "weapon": "legendary", "power": "gold_aura"},
+    {"level": 55, "name": "Relic Hunter", "desc": "A big purse and another Legendary weapon (Act 2: the bosses past the Snow Queen)", "coins": 1200, "weapon": "legendary"},
+    {"level": 60, "name": "Mythic", "desc": "The top of the ladder: the Mythic rank and the biggest purse", "coins": 1500}
   ]
 }

@@ -88,7 +88,8 @@ public final class AntiKite {
     public static boolean reacts(Mob mob) {
         return mob instanceof Enemy && !(mob instanceof RangedAttackMob) && !mob.isNoGravity()
                 && BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).getNamespace().equals(KingdomCore.MODID)
-                && !(mob instanceof Creatures.Flier) && !(mob instanceof com.dominiontrademarketing.kingdomcore.boss.Cinderwing);
+                && !(mob instanceof Creatures.Flier) && !(mob instanceof com.dominiontrademarketing.kingdomcore.boss.Cinderwing)
+                && !(mob instanceof com.dominiontrademarketing.kingdomcore.boss.gate.GateBoss); // gate bosses have their own pulls
     }
 
     /**
