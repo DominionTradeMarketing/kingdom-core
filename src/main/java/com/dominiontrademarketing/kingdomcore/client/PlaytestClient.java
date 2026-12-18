@@ -28,6 +28,7 @@ import com.google.gson.JsonParser;
 
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.events.GuiEventListener;
@@ -111,6 +112,7 @@ public final class PlaytestClient {
         SECTION_KEYS.put("Caves: marked cave entrances you can walk down", "caves");
         SECTION_KEYS.put("World ambience: fireflies, falling leaves, pollen, birds", "ambience");
         SECTION_KEYS.put("Watchtowers: a tower on a hilltop, the view from the top, ringing the bell", "towers");
+        SECTION_KEYS.put("Lighting: how bright the town, the night, the wilds and an unlit cave room look", "lighting");
     }
     /** Sections that need another one first in a targeted run (fast travel needs the Naga gate visited). */
     private static final Map<String, List<String>> SECTION_NEEDS = Map.of("travel", List.of("naga"));
@@ -373,6 +375,9 @@ public final class PlaytestClient {
 
         section(s, "Watchtowers: a tower on a hilltop, the view from the top, ringing the bell");
         later(s, PlaytestClient::towers);
+
+        section(s, "Lighting: how bright the town, the night, the wilds and an unlit cave room look");
+        later(s, PlaytestClient::lighting);
 
         section(s, "Finish");
         waitTicks(s, 60);
@@ -2805,6 +2810,141 @@ public final class PlaytestClient {
     }
 
     private static double[] glideEnd = {0, 0, 0};
+
+    /**
+     * How much a player can see ("the lighting can be a little off, its hard to actually see things", 2026-12-18). Looks at
+     * the town at noon and midnight, the wilds at midnight and a cave room without and with a torch, and measures how bright
+     * the ground half of each picture is. Each place is measured at Minecraft's 50% brightness too (what the game had
+     * before {@link Brightness}), so the report shows the difference. Runs with the pack's shaders when the play test
+     * has them (Build, "playtest_shaders").
+     */
+    private static void lighting(List<Step> s) {
+        later(s, x -> {
+            int[] sp = pos("spawn");
+            int[] c = pos("center");
+            Minecraft mc0 = Minecraft.getInstance();
+            check(x, () -> mc0.options.gamma().get() >= Brightness.BRIGHT ? null
+                    : "the game didn't start on Bright (brightness " + mc0.options.gamma().get() + ")");
+            run(x, () -> note("shaders: " + (shadersOn() ? "on (the pack's Complementary settings)" : "off (plain Minecraft light)")));
+            cmd(x, "ride @s dismount");
+            cmd(x, "weather clear");
+            cmd(x, "time set noon");
+            tp(x, c[0] + 0.5, c[1] + 2, c[2] + 0.5, c[0], c[1] + 2, c[2] - 20);
+            waitTicks(x, 200); // the town has to be drawn first: a picture taken at once showed only sky
+            lightShot(x, "town-noon", LIGHT_MIN_DAY);
+            cmd(x, "time set midnight");
+            waitTicks(x, 60);
+            lightShot(x, "town-midnight", LIGHT_MIN_NIGHT);
+            // outside the main gate, looking away from town: no lamps, only the moon
+            int dz = Integer.signum(sp[2] - c[2]) == 0 ? 1 : Integer.signum(sp[2] - c[2]);
+            cmd(x, "spreadplayers " + sp[0] + " " + (sp[2] + dz * 90) + " 0 4 false @s");
+            waitTicks(x, 100);
+            waitFor(x, "the land outside the gate", PlaytestClient::landLoaded, 20 * 60);
+            cmd(x, "execute at @s run tp @s ~ ~ ~ facing ~ ~-1 ~" + (dz * 20));
+            waitTicks(x, 200);
+            lightShot(x, "wilds-midnight", LIGHT_MIN_NIGHT);
+            cmd(x, "time set noon");
+            // a closed stone room high above the town: no sky light and no lamp, like a cave before you place a torch
+            int rx = c[0], ry = Math.min(c[1] + 120, 300), rz = c[2];
+            // go there first, flying: the room can only be built where the world is loaded
+            cmd(x, "gamemode spectator");
+            tp(x, rx + 0.5, ry + 1, rz + 4.5, rx + 0.5, ry + 1.5, rz - 6);
+            cmd(x, "fill " + (rx - 6) + " " + ry + " " + (rz - 6) + " " + (rx + 6) + " " + (ry + 6) + " " + (rz + 6) + " minecraft:stone hollow");
+            cmd(x, "fill " + (rx - 5) + " " + ry + " " + (rz - 5) + " " + (rx + 5) + " " + ry + " " + (rz + 5) + " minecraft:stone_bricks");
+            cmd(x, "fill " + (rx - 5) + " " + (ry + 1) + " " + (rz - 6) + " " + (rx + 5) + " " + (ry + 5) + " " + (rz - 6) + " minecraft:oak_planks");
+            cmd(x, "fill " + (rx - 2) + " " + (ry + 1) + " " + (rz - 4) + " " + (rx - 2) + " " + (ry + 2) + " " + (rz - 4) + " minecraft:mossy_cobblestone");
+            cmd(x, "setblock " + (rx + 2) + " " + (ry + 1) + " " + (rz - 4) + " minecraft:chest");
+            cmd(x, "gamemode survival");
+            tp(x, rx + 0.5, ry + 1, rz + 4.5, rx + 0.5, ry + 1.5, rz - 6);
+            check(x, () -> Minecraft.getInstance().level.getBrightness(net.minecraft.world.level.LightLayer.SKY, Minecraft.getInstance().player.blockPosition()) == 0
+                    && Minecraft.getInstance().level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, Minecraft.getInstance().player.blockPosition()) == 0
+                    ? null : "the test room isn't dark (the room wasn't built or we aren't in it)");
+            waitTicks(x, 100);
+            lightShot(x, "cave-room-unlit", LIGHT_MIN_CAVE);
+            // a torch in the hand must light the room too (LambDynamicLights without shaders, the shader's own held light with)
+            cmd(x, "item replace entity @s weapon.offhand with minecraft:torch");
+            waitTicks(x, 40);
+            lightShot(x, "cave-room-held-torch", LIGHT_MIN_CAVE);
+            check(x, () -> LIGHT_SEEN.getOrDefault("cave-room-held-torch", 0.0) >= LIGHT_SEEN.getOrDefault("cave-room-unlit", 0.0) + 5 ? null
+                    : "a held torch doesn't light the room (brightness " + LIGHT_SEEN.get("cave-room-held-torch") + " with it, "
+                            + LIGHT_SEEN.get("cave-room-unlit") + " without)");
+            cmd(x, "item replace entity @s weapon.offhand with minecraft:air");
+            cmd(x, "setblock " + (rx + 4) + " " + (ry + 1) + " " + rz + " minecraft:torch");
+            waitTicks(x, 40);
+            lightShot(x, "cave-room-one-torch", LIGHT_MIN_CAVE);
+            tp(x, sp[0] + 0.5, sp[1], sp[2] + 0.5, c[0], c[1] + 4, c[2]);
+            cmd(x, "fill " + (rx - 6) + " " + ry + " " + (rz - 6) + " " + (rx + 6) + " " + (ry + 6) + " " + (rz + 6) + " minecraft:air");
+        });
+    }
+
+    /**
+     * Lowest brightness (0 to 255, average of the ground half of the picture) a place may have: by day, at night, and in a
+     * room with no light at all. Under these a player can't tell the floor from a wall or see an enemy coming. With
+     * shaders, without shaders. Measured 2026-12-18 with these settings: day 127 and 88, night 48 to 86 and 50 to 84, unlit
+     * room 32 with shaders; before them the wilds at night were 21 with shaders and an unlit room 11 without.
+     */
+    private static final double[] LIGHT_MIN_DAY = {90, 65}, LIGHT_MIN_NIGHT = {35, 35}, LIGHT_MIN_CAVE = {22, 20};
+    /** Brightness measured per place in this run. */
+    private static final Map<String, Double> LIGHT_SEEN = new java.util.HashMap<>();
+
+    /** True when Iris is drawing the world with a shader pack. */
+    private static boolean shadersOn() {
+        try {
+            Object api = Class.forName("net.irisshaders.iris.api.v0.IrisApi").getMethod("getInstance").invoke(null);
+            return (Boolean) api.getClass().getMethod("isShaderPackInUse").invoke(api);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return false;
+        }
+    }
+
+    /**
+     * Takes the picture {@code light-<name>} without the HUD and hand, at 50% brightness ({@code -at-50}) and at the
+     * brightness the game ships with, and checks the second against {@code min} (shaders, no shaders).
+     */
+    private static void lightShot(List<Step> s, String name, double[] min) {
+        run(s, () -> Minecraft.getInstance().options.hideGui = true);
+        double[] old = new double[1];
+        run(s, () -> Minecraft.getInstance().options.gamma().set(0.5));
+        waitTicks(s, 30);
+        run(s, () -> old[0] = measureLight("light-" + name + "-at-50")[0]);
+        run(s, () -> Minecraft.getInstance().options.gamma().set(Brightness.BRIGHT));
+        waitTicks(s, 30);
+        run(s, () -> {
+            double[] now = measureLight("light-" + name);
+            double floor = min[shadersOn() ? 0 : 1];
+            LIGHT_SEEN.put(name, now[0]);
+            note(String.format(Locale.ROOT, "%s: brightness %.0f of 255, %.0f%% of the ground nearly black (at Minecraft's 50%% brightness: %.0f)",
+                    name, now[0], now[1] * 100, old[0]));
+            if (now[0] < floor) problem(String.format(Locale.ROOT, "%s is too dark to see: brightness %.0f, at least %.0f needed", name, now[0], floor));
+            Minecraft.getInstance().options.hideGui = false;
+        });
+    }
+
+    /** Saves the picture and returns {average brightness 0..255, share of nearly black pixels} of its lower half. */
+    private static double[] measureLight(String name) {
+        Minecraft mc = Minecraft.getInstance();
+        String file = String.format(Locale.ROOT, "%02d-%s.png", ++shotCount, name);
+        double sum = 0;
+        int n = 0, black = 0;
+        try (NativeImage img = Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
+            for (int y = img.getHeight() / 2; y < img.getHeight(); y += 4) {
+                for (int x = 0; x < img.getWidth(); x += 4) {
+                    int p = img.getPixelRGBA(x, y);
+                    double l = 0.2126 * (p & 0xFF) + 0.7152 * (p >> 8 & 0xFF) + 0.0722 * (p >> 16 & 0xFF);
+                    sum += l;
+                    n++;
+                    if (l < 16) black++;
+                }
+            }
+            Path dir = mc.gameDirectory.toPath().resolve("screenshots");
+            Files.createDirectories(dir);
+            img.writeToFile(dir.resolve(file));
+            SHOTS.add(section + "|" + file);
+        } catch (java.io.IOException e) {
+            problem("couldn't save " + file + ": " + e);
+        }
+        return new double[] {n == 0 ? 0 : sum / n, n == 0 ? 0 : (double) black / n};
+    }
 
     private static void section(List<Step> s, String name) {
         if (s == STEPS && index == 0 && !finished) SECTION_STARTS.add(Map.entry(name, s.size()));
