@@ -119,15 +119,27 @@ public final class Kingdoms {
     }
 
     /**
-     * Tries to pay coins from the clan bank and materials from the stock, then the player's inventory.
+     * Tries to pay coins from the clan bank, topping up from the builder's own coins when the bank is short,
+     * plus any materials from the stock, then the player's inventory.
+     * Kingdom prices ship coins only; the materials map stays for an optional later item cost (gems, Draft).
      * Returns null when paid, or what is missing.
      */
     @Nullable
     static String pay(ServerPlayer player, Clan clan, long coins, Map<String, Integer> materials) {
-        if (clan.bank < coins) return "The clan bank needs " + coins + " coins (it has " + clan.bank + "). Deposit with the Blueprint book or /kingdom clan bank deposit.";
+        KingdomData data = KingdomData.get(player.server);
+        long purse = data.player(player.getUUID()).coins;
+        long[] split = KingdomCosts.splitCoins(coins, clan.bank, purse);
+        if (split == null) {
+            return "It costs " + coins + " coins: the clan bank has " + clan.bank + " and you have " + purse + ", "
+                    + (coins - clan.bank - purse) + " short. Clan mates can chip in from the Kingdom Book (I), Treasury tab.";
+        }
         Map<String, Integer> missing = KingdomCosts.missing(materials, clan.stock, carried(player));
         if (!missing.isEmpty()) return "Still needed: " + describe(missing) + ". Bring them or put them in the clan stock.";
-        clan.bank -= coins;
+        if (split[1] > 0 && !Coins.spend(player, split[1])) return "You don't have " + split[1] + " coins.";
+        clan.bank -= split[0];
+        if (split[1] > 0) {
+            player.sendSystemMessage(Chat.info("The clan bank had " + split[0] + " coins, so you paid the other " + split[1] + " yourself."));
+        }
         takeFromInventory(player, KingdomCosts.take(materials, clan.stock));
         KingdomData.get(player.server).setDirty();
         return null;
@@ -397,11 +409,15 @@ public final class Kingdoms {
     }
 
     public static Placed placeResult(ServerPlayer player, String moduleId, String themeId, BlockPos target, int rot, int moveUid) {
-        Component msg = placeInner(player, moduleId, themeId, target, rot, moveUid);
+        return placeResult(player, moduleId, themeId, target, rot, moveUid, 0);
+    }
+
+    public static Placed placeResult(ServerPlayer player, String moduleId, String themeId, BlockPos target, int rot, int moveUid, int lift) {
+        Component msg = placeInner(player, moduleId, themeId, target, rot, moveUid, lift);
         return new Placed(msg.getStyle().getColor() != null && msg.getStyle().getColor().equals(net.minecraft.network.chat.TextColor.fromLegacyFormat(ChatFormatting.GREEN)), msg);
     }
 
-    private static Component placeInner(ServerPlayer player, String moduleId, String themeId, BlockPos target, int rot, int moveUid) {
+    private static Component placeInner(ServerPlayer player, String moduleId, String themeId, BlockPos target, int rot, int moveUid, int lift) {
         Clan clan = clanOf(player);
         if (clan == null) return Chat.error("You're not in a clan.");
         ModuleDefinition def = Definitions.modules().get(moduleId);
@@ -418,7 +434,7 @@ public final class Kingdoms {
             if (locked != null) return Chat.error(locked);
         }
         if (ModuleBuilder.busy()) return Chat.error("Builders are busy with another building. Try again in a few seconds.");
-        Planner.Plan plan = Planner.plan(level, clan, def, buildLevel, target, rot, moving);
+        Planner.Plan plan = Planner.plan(level, clan, def, buildLevel, target, rot, moving, lift);
         if (!plan.ok()) return Chat.error(plan.problem());
 
         Clan.PlacedModule placed;

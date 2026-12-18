@@ -168,6 +168,36 @@ class KingdomModulesTest {
     }
 
     @Test
+    void kingdomBuildingCostsCoinsOnly() throws Exception {
+        // person's call 2026-12-18: buildings, upgrades and tier-ups cost clan coins and nothing else (gems maybe later, Draft)
+        try (Stream<Path> files = Files.list(DATA.resolve("kingdom_modules"))) {
+            for (Path p : files.sorted().toList()) {
+                String id = p.getFileName().toString().replace(".json", "");
+                ModuleDefinition m = ModuleDefinition.fromJson(id, read(p));
+                for (int l = 1; l <= m.maxLevel(); l++) {
+                    assertTrue(m.cost(l).materials().isEmpty(), id + " level " + l + " asks for materials " + m.cost(l).materials());
+                    if (!id.equals("keep")) assertTrue(m.cost(l).coins() > 0, id + " level " + l + " should cost coins");
+                }
+            }
+        }
+        KingdomSettings k = KingdomSettings.fromJson("kingdom", read(DATA.resolve("kingdom_settings/kingdom.json")));
+        for (int tier = 1; tier <= 5; tier++) {
+            assertTrue(k.materialsFor(tier).isEmpty(), "tier " + tier + " asks for materials " + k.materialsFor(tier));
+            assertTrue(k.coinsFor(tier) > 0, "tier " + tier + " should cost coins");
+        }
+        assertTrue(KingdomSettings.DEFAULTS.tierMaterials().stream().allMatch(Map::isEmpty));
+    }
+
+    @Test
+    void coinsComeFromTheBankThenTheBuilder() {
+        assertArrayEquals(new long[] {125, 0}, KingdomCosts.splitCoins(125, 500, 0));
+        assertArrayEquals(new long[] {80, 45}, KingdomCosts.splitCoins(125, 80, 50));
+        assertArrayEquals(new long[] {0, 125}, KingdomCosts.splitCoins(125, 0, 125));
+        assertNull(KingdomCosts.splitCoins(125, 80, 44));
+        assertArrayEquals(new long[] {0, 0}, KingdomCosts.splitCoins(0, 0, 0));
+    }
+
+    @Test
     void costsComeFromStockFirst() {
         Map<String, Integer> stock = new HashMap<>(Map.of("a", 5, "b", 1));
         Map<String, Integer> need = Map.of("a", 3, "b", 4);

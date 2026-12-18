@@ -9,21 +9,28 @@ import com.google.gson.JsonObject;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
 
 /**
  * Client only: the Blueprint book, the clan kingdom screen. Tabs: Build, Buildings, Treasury and Kingdom.
  * Buttons run /kingdom clan commands; the server checks everything and sends the book again.
+ *
+ * <p>Layout (redone 2026-12-18 after "Ui is bad", references: RPG guild/kingdom management books and master-detail
+ * screens): it is an open book, so each page holds its own content and nothing crosses the spine. The left page is
+ * the list (pick a row), the right page the chosen row's details and its buttons. Everything is sized from the
+ * space there is, so it fits at every GUI scale; the CI layout check reports text that crosses the spine, runs off
+ * its page, under the footer or over other text.
  */
 public class KingdomScreen extends Screen implements LayoutCheck {
     private static final String[] TABS = {"build", "buildings", "treasury", "kingdom"};
     private static final String[] TAB_NAMES = {"Build", "Buildings", "Treasury", "Kingdom"};
-    private static final int ROW_H = 22;
     /** Tab icons from the Gemini book page (textures/gui/kingdom/tab/&lt;tab&gt;.png). */
     private final int[][] tabAt = new int[TABS.length][];
 
@@ -36,49 +43,67 @@ public class KingdomScreen extends Screen implements LayoutCheck {
     private int panelW;
     private int panelH;
     private int listTop;
-    private int rowsVisible;
-    /** A row's text drawn under its buttons: x, y, text, color, and a tooltip. */
-    private final List<Line> lines = new ArrayList<>();
+    /** The pages: left page x and width, right page x and width. */
+    private int lx;
+    private int lw;
+    private int rx;
+    private int rw;
+    /** The chosen row on the Build tab (module id) and the Buildings tab (building uid). */
+    private String pickedModule = "";
+    private int pickedBuilding;
+    /** Kingdom tab: the right page shows the crest picker instead of the themes. */
+    private boolean crestPicker;
+    /** True when the left page's list has more rows than fit (the footer then says to scroll). */
+    private boolean scrolls;
     /** Demolish needs two clicks. */
     private int confirmDemolish;
 
-    private record Line(int x, int y, String text, int color, String tip, ItemStack icon) {}
+    /** Text on a page: x, y, text, colour, tooltip, an item drawn left of it, and the width it may use. */
+    private record Line(int x, int y, String text, int color, String tip, ItemStack icon, int room) {}
 
-    /** A building's painted icon (textures/gui/kingdom/module/&lt;id&gt;.png, from the Gemini icon sheet) beside its row. */
+    private final List<Line> lines = new ArrayList<>();
+
+    /** A building's painted icon (textures/gui/kingdom/module/&lt;id&gt;.png), a crest or a tier badge. */
     private record Pic(int x, int y, ResourceLocation texture, int size, String command, String tip) {
-        Pic(int x, int y, ResourceLocation texture) {
-            this(x, y, texture, 18, "", "");
-        }
-
         boolean over(double mx, double my) {
             return mx >= x && mx < x + size && my >= y && my < y + size;
         }
     }
 
-    private static ResourceLocation gui(String path) {
-        return ResourceLocation.fromNamespaceAndPath(com.dominiontrademarketing.kingdomcore.KingdomCore.MODID, "textures/gui/kingdom/" + path + ".png");
+    private final List<Pic> pics = new ArrayList<>();
+
+    /** An item with a count drawn over it (costs). */
+    private record Cost(int x, int y, ItemStack item, String count, String tip) {
+        boolean over(double mx, double my) {
+            return mx >= x && mx < x + 16 && my >= y && my < y + 16;
+        }
     }
 
-    private final List<Pic> pics = new ArrayList<>();
-    /** A theme card in the Kingdom tab (art kingdoms/concept/50): owned cards are bright, the rest a little shaded. */
-    private record Card(int x, int y, int w, int h, ResourceLocation texture, String tip, boolean owned) {
+    private final List<Cost> costs = new ArrayList<>();
+
+    /** A clickable list row on the left page. */
+    private record Row(int x, int y, int w, int h, boolean picked, Runnable click) {
         boolean over(double mx, double my) {
             return mx >= x && mx < x + w && my >= y && my < y + h;
         }
     }
 
-    private final List<Card> cards = new ArrayList<>();
+    private final List<Row> rows = new ArrayList<>();
+
     /** The buttons the kingdom's next first step needs (a tab, Choose, the Keep's Blueprint): drawn with a pulsing gold frame. */
-    private final List<net.minecraft.client.gui.components.AbstractWidget> glow = new ArrayList<>();
+    private final List<AbstractWidget> glow = new ArrayList<>();
     /** The next first step's id (heart, theme, keep, steward), or "" once the kingdom is started. */
     private String nextStep = "";
     private int stripY = -1;
+    private static final int STRIP_H = 22;
+
+    private static ResourceLocation gui(String path) {
+        return ResourceLocation.fromNamespaceAndPath(com.dominiontrademarketing.kingdomcore.KingdomCore.MODID, "textures/gui/kingdom/" + path + ".png");
+    }
 
     private static ResourceLocation moduleIcon(String module) {
-        ResourceLocation tex = ResourceLocation.fromNamespaceAndPath(com.dominiontrademarketing.kingdomcore.KingdomCore.MODID,
-                "textures/gui/kingdom/module/" + module + ".png");
-        return Minecraft.getInstance().getResourceManager().getResource(tex).isPresent() ? tex
-                : ResourceLocation.fromNamespaceAndPath(com.dominiontrademarketing.kingdomcore.KingdomCore.MODID, "textures/gui/kingdom/module/unknown.png");
+        ResourceLocation tex = gui("module/" + module);
+        return Minecraft.getInstance().getResourceManager().getResource(tex).isPresent() ? tex : gui("module/unknown");
     }
 
     public KingdomScreen(JsonObject data) {
@@ -100,12 +125,22 @@ public class KingdomScreen extends Screen implements LayoutCheck {
         else onClose();
     }
 
+    private void switchTab(String id) {
+        tab = id;
+        scroll = 0;
+        confirmDemolish = 0;
+        crestPicker = false;
+        rebuildWidgets();
+    }
+
     @Override
     protected void init() {
         lines.clear();
         pics.clear();
-        cards.clear();
+        costs.clear();
+        rows.clear();
         glow.clear();
+        scrolls = false;
         JsonObject next = data.has("guide") ? data.getAsJsonObject("guide") : null;
         nextStep = next == null ? "" : ClientState.str(next, "step");
         stripY = -1;
@@ -120,51 +155,56 @@ public class KingdomScreen extends Screen implements LayoutCheck {
         panelH = Math.min(270, height - inset - 16);
         left = (width - panelW) / 2;
         top = inset + (height - inset - panelH) / 2;
+        int mid = left + panelW / 2;
+        lx = left + 10;
+        lw = mid - 8 - lx;
+        rx = mid + 8;
+        rw = left + panelW - 10 - rx;
+        // tabs: bookmarks across the top of both pages
+        int tabW = Math.min(70, (panelW - 20 - 3 * 4) / 4);
         int tx = left + 10;
         for (int i = 0; i < TABS.length; i++) {
             String id = TABS[i];
             tabAt[i] = new int[] {tx, top + 30};
-            Button b = Button.builder(Component.literal("    " + (id.equals(tab) ? "§6" : "") + TAB_NAMES[i]), btn -> {
-                tab = id;
-                scroll = 0;
-                confirmDemolish = 0;
-                rebuildWidgets();
-            }).bounds(tx, top + 30, 70, 16).build();
+            String label = (id.equals(tab) ? "§6" : "") + TAB_NAMES[i];
+            boolean roomForIcon = font.width(TAB_NAMES[i]) + 24 <= tabW;
+            Button b = Button.builder(Component.literal((roomForIcon ? "    " : "") + label), btn -> switchTab(id))
+                    .bounds(tx, top + 30, tabW, 16).build();
             addRenderableWidget(b);
+            if (!roomForIcon) tabAt[i] = null;
             if (id.equals(stepTab) && !id.equals(tab)) glow.add(b);
-            tx += 74;
+            tx += tabW + 4;
         }
         listTop = top + 52;
         addRenderableWidget(Button.builder(Component.literal("Close"), b -> onClose())
-                .bounds(left + panelW - 60, top + panelH - 22, 52, 16).build());
+                .bounds(left + panelW - 60, top + panelH - 21, 50, 16).build());
         if (next != null) {
             // "Next step 3/6": what to do now and the button that does it, above every tab, until the kingdom is started
             stripY = listTop;
             String detail = ClientState.str(next, "detail");
-            lines.add(new Line(left + 12, listTop + 4, "Next step " + ClientState.integer(next, "number") + "/" + ClientState.integer(next, "of") + ": "
-                    + ClientState.str(next, "text"), 0xFFFFD84A, detail, ItemStack.EMPTY));
-            lines.add(new Line(left + 12, listTop + 15, detail, 0xFFB0B0B0, detail, ItemStack.EMPTY));
             String label = ClientState.str(next, "button");
             String command = ClientState.str(next, "command");
             boolean here = command.startsWith("kingdom clan book ") && command.substring("kingdom clan book ".length()).equals(tab);
+            int bw = 0;
             if (!label.isEmpty() && !command.isEmpty() && !command.endsWith(" ") && !here) {
-                int bw = font.width(label) + 12;
+                bw = Math.min(font.width(label) + 12, rw);
                 Button b = Button.builder(Component.literal(label), btn -> {
-                    if (command.startsWith("kingdom clan book ")) {
-                        tab = command.substring("kingdom clan book ".length());
-                        scroll = 0;
-                        rebuildWidgets();
-                    } else {
-                        run(command, nextStep.equals("heart"));
-                    }
-                }).bounds(left + panelW - 12 - bw, listTop + 4, bw, 16).tooltip(Tooltip.create(Component.literal(detail))).build();
+                    if (command.startsWith("kingdom clan book ")) switchTab(command.substring("kingdom clan book ".length()));
+                    else run(command, nextStep.equals("heart"));
+                }).bounds(left + panelW - 14 - bw, listTop + 3, bw, 16).tooltip(Tooltip.create(Component.literal(detail))).build();
                 addRenderableWidget(b);
                 glow.add(b);
             }
-            listTop += 30;
+            // text from left + 12 to the strip's inner edge (left + panelW - 8), or to 6 short of the button
+            int room = bw > 0 ? panelW - 32 - bw : panelW - 20;
+            lines.add(new Line(left + 12, listTop + 3, "§lNext step " + ClientState.integer(next, "number") + "/" + ClientState.integer(next, "of")
+                    + ":§r " + ClientState.str(next, "text"), 0xFFFFD84A, detail, ItemStack.EMPTY, room));
+            lines.add(new Line(left + 12, listTop + 12, detail, 0xFFB0B0B0, detail, ItemStack.EMPTY, room));
+            listTop += STRIP_H + 4;
         } else if (!ClientState.bool(data, "heart")) {
-            lines.add(new Line(left + 10, listTop + 4, "Plant your Kingdom Heart first: /kingdom clan heart", 0xFFFF7070, "", ItemStack.EMPTY));
-            lines.add(new Line(left + 10, listTop + 16, "(a clan member must have beaten the Naga).", 0xFFB0B0B0, "", ItemStack.EMPTY));
+            lines.add(new Line(lx, listTop + 2, "Plant your Kingdom Heart first:", 0xFFFF7070, "", ItemStack.EMPTY, lw));
+            lines.add(new Line(lx, listTop + 12, "/kingdom clan heart (after the Naga)", 0xFFB0B0B0, "", ItemStack.EMPTY, lw));
+            listTop += 26;
         }
         switch (tab) {
             case "buildings" -> initBuildings();
@@ -175,61 +215,161 @@ public class KingdomScreen extends Screen implements LayoutCheck {
     }
 
     private int listBottom() {
-        return top + panelH - 26;
+        return top + panelH - 24;
+    }
+
+    private Line text(int x, int y, String text, int color, String tip, int room) {
+        Line l = new Line(x, y, text, color, tip, ItemStack.EMPTY, room);
+        lines.add(l);
+        return l;
+    }
+
+    /** Wrapped text on the right page; returns the y below it. Stops at {@code maxY}, with "..." and the whole text on hover. */
+    private int wrap(int x, int y, int w, String text, int color, int maxY) {
+        List<FormattedCharSequence> parts = font.split(Component.literal(text), w);
+        for (int i = 0; i < parts.size(); i++) {
+            if (y + 9 > maxY) break;
+            StringBuilder sb = new StringBuilder();
+            parts.get(i).accept((idx, style, cp) -> {
+                sb.appendCodePoint(cp);
+                return true;
+            });
+            boolean last = i == parts.size() - 1 || y + 18 > maxY;
+            String shown = sb.toString();
+            if (last && i < parts.size() - 1) shown = Panels.fit(font, shown + " ...", w);
+            text(x, y, shown, color, last && i < parts.size() - 1 ? text : "", w);
+            y += 10;
+            if (last) break;
+        }
+        return y;
+    }
+
+    /** A button on the right page. */
+    private Button button(String label, int x, int y, int w, String tip, Runnable click) {
+        Button b = Button.builder(Component.literal(label), btn -> click.run()).bounds(x, y, w, 16)
+                .tooltip(tip.isEmpty() ? null : Tooltip.create(Component.literal(tip))).build();
+        addRenderableWidget(b);
+        return b;
+    }
+
+    /** Rows of the left page's list: how many fit from y, and the first one shown for the current scroll. */
+    private int[] window(int y, int rowH, int count) {
+        int visible = Math.max(1, (listBottom() - y) / rowH);
+        scrolls = count > visible;
+        scroll = Math.max(0, Math.min(scroll, Math.max(0, count - visible)));
+        return new int[] {visible, scroll};
     }
 
     // ------------------------------------------------------------ Build
 
     private void initBuild() {
         int y = listTop;
-        if (!ClientState.bool(data, "heart") && nextStep.isEmpty()) y += 28;
-        int tx = left + 10;
-        boolean any = false;
+        List<JsonObject> themes = new ArrayList<>();
         for (JsonElement e : data.getAsJsonArray("themes")) {
             JsonObject t = e.getAsJsonObject();
-            if (!ClientState.bool(t, "unlocked")) continue;
-            any = true;
-            String id = ClientState.str(t, "id");
-            String label = (id.equals(theme) ? "§b" : "") + ClientState.str(t, "name");
-            int w = font.width(ClientState.str(t, "name")) + 12;
-            addRenderableWidget(Button.builder(Component.literal(label), b -> {
-                theme = id;
-                rebuildWidgets();
-            }).bounds(tx, y, w, 16).tooltip(Tooltip.create(Component.literal(ClientState.str(t, "about")))).build());
-            tx += w + 3;
+            if (ClientState.bool(t, "unlocked")) themes.add(t);
         }
-        if (!any) {
-            lines.add(new Line(left + 10, y + 4, "Pick your clan's free starting theme in the Kingdom tab.", 0xFFFFD84A, "", ItemStack.EMPTY));
+        if (themes.isEmpty()) {
+            text(lx, y + 2, "Pick your clan's free starting theme", 0xFFFFD84A, "", lw);
+            text(lx, y + 12, "in the Kingdom tab first.", 0xFFFFD84A, "", lw);
+            Button b = button("Open the Kingdom tab", lx, y + 26, Math.min(lw, 140), "", () -> switchTab("kingdom"));
+            if (nextStep.equals("theme")) glow.add(b);
             return;
         }
-        y += 20;
         List<JsonObject> mods = new ArrayList<>();
         for (JsonElement e : data.getAsJsonArray("modules")) mods.add(e.getAsJsonObject());
-        rowsVisible = Math.max(1, (listBottom() - y) / ROW_H);
-        scroll = Math.max(0, Math.min(scroll, Math.max(0, mods.size() - rowsVisible)));
-        for (int i = scroll; i < mods.size() && i < scroll + rowsVisible; i++) {
-            JsonObject m = mods.get(i);
-            int ry = y + (i - scroll) * ROW_H;
-            String id = ClientState.str(m, "id");
-            String name = m.getAsJsonObject("names").has(theme) ? m.getAsJsonObject("names").get(theme).getAsString() : ClientState.str(m, "name");
-            JsonObject locked = m.getAsJsonObject("locked");
-            String why = locked.has(theme) ? locked.get(theme).getAsString() : "";
-            int built = ClientState.integer(m, "built");
-            String mats = m.getAsJsonObject("materials").has(theme) ? m.getAsJsonObject("materials").get(theme).getAsString() : "";
-            String cost = ClientState.integer(m, "coins") + " coins" + (mats.isEmpty() ? "" : " + " + mats);
-            String tip = ClientState.str(m, "about") + "\nSize: " + ClientState.str(m, "size") + " blocks"
-                    + "\nCost: " + cost + (built > 0 ? "\nBuilt: " + built : "");
-            pics.add(new Pic(left + 10, ry + 2, moduleIcon(id)));
-            lines.add(new Line(left + 32, ry + 3, name + (built > 0 ? " §7x" + built : ""), why.isEmpty() ? 0xFFFFFFFF : 0xFF808080, tip, ItemStack.EMPTY));
-            lines.add(new Line(left + 32, ry + 12, why.isEmpty() ? cost : why, why.isEmpty() ? 0xFFFFD84A : 0xFFFF7070, tip, ItemStack.EMPTY));
-            if (why.isEmpty()) {
-                Button bp = addRenderableWidget(Button.builder(Component.literal("Blueprint"), b -> run("kingdom clan blueprint " + id + " " + theme, false))
-                        .bounds(left + panelW - 80, ry + 2, 70, 16)
-                        .tooltip(Tooltip.create(Component.literal("Get a blueprint. Hold it, look where it goes, R turns it, right-click builds.")))
-                        .build());
-                if (id.equals("keep") && nextStep.equals("keep")) glow.add(bp);
-            }
+        if (pickedModule.isEmpty() || mods.stream().noneMatch(m -> ClientState.str(m, "id").equals(pickedModule))) {
+            pickedModule = nextStep.equals("keep") || mods.isEmpty() ? "keep" : ClientState.str(mods.get(0), "id");
         }
+        // left page: every building, two lines a row
+        int rowH = 20;
+        int[] win = window(y, rowH, mods.size());
+        for (int i = win[1]; i < mods.size() && i < win[1] + win[0]; i++) {
+            JsonObject m = mods.get(i);
+            int ry = y + (i - win[1]) * rowH;
+            String id = ClientState.str(m, "id");
+            String why = lockedFor(m);
+            int built = ClientState.integer(m, "built");
+            pics.add(new Pic(lx, ry + 1, moduleIcon(id), 18, "", ""));
+            text(lx + 22, ry + 1, nameFor(m) + (built > 0 ? " §7x" + built : ""), why.isEmpty() ? 0xFFFFFFFF : 0xFF808080, "", lw - 22);
+            text(lx + 22, ry + 10, why.isEmpty() ? costFor(m) : why, why.isEmpty() ? affordColor(ClientState.integer(m, "coins"), 0xFFB0B0B0) : 0xFFFF7070,
+                    why.isEmpty() ? affordTip(ClientState.integer(m, "coins")) : "", lw - 22);
+            rows.add(new Row(lx - 2, ry, lw + 4, rowH, id.equals(pickedModule), () -> {
+                pickedModule = id;
+                rebuildWidgets();
+            }));
+        }
+        // right page: the chosen building, the theme to build it in, and its blueprint
+        JsonObject m = mods.stream().filter(x -> ClientState.str(x, "id").equals(pickedModule)).findFirst().orElse(null);
+        int ry = listTop;
+        int bottom = listBottom();
+        if (themes.size() > 1) {
+            int idx = 0;
+            for (int i = 0; i < themes.size(); i++) if (ClientState.str(themes.get(i), "id").equals(theme)) idx = i;
+            String nextTheme = ClientState.str(themes.get((idx + 1) % themes.size()), "id");
+            button("Theme: " + ClientState.str(themes.get(idx), "name") + " ▸", rx, ry, rw, "Build it in another theme your clan owns.", () -> {
+                theme = nextTheme;
+                rebuildWidgets();
+            });
+            ry += 20;
+        }
+        if (m == null) return;
+        String id = ClientState.str(m, "id");
+        pics.add(new Pic(rx, ry, moduleIcon(id), 24, "", ""));
+        text(rx + 28, ry + 2, nameFor(m), 0xFFFFD84A, "", rw - 28);
+        text(rx + 28, ry + 13, ClientState.str(m, "size") + " blocks", 0xFFB0B0B0, "", rw - 28);
+        ry += 28;
+        String why = lockedFor(m);
+        // the button sits at the bottom of the page; the description gets the space above it
+        int buttonY = Math.min(bottom - 16, ry + 64);
+        ry = wrap(rx, ry, rw, ClientState.str(m, "about"), 0xFFFFFFFF, buttonY - 22);
+        ry = wrap(rx, ry + 2, rw, why.isEmpty() ? "Cost: " + costFor(m) : why, why.isEmpty() ? affordColor(ClientState.integer(m, "coins"), 0xFF8A5A0C) : 0xFFFF7070, buttonY - 2);
+        if (why.isEmpty() && ClientState.integer(m, "coins") > 0) ry = wrap(rx, ry, rw, affordTip(ClientState.integer(m, "coins")), 0xFF909090, buttonY - 2);
+        if (why.isEmpty()) {
+            Button bp = button("Get blueprint", rx, buttonY, rw,
+                    "Hold it and look where it goes. Right-click to set it down, arrow keys or scroll to slide it, R to turn, right-click again to build.",
+                    () -> run("kingdom clan blueprint " + id + " " + theme, false));
+            if (id.equals("keep") && nextStep.equals("keep")) glow.add(bp);
+        }
+    }
+
+    private String nameFor(JsonObject m) {
+        JsonObject names = m.getAsJsonObject("names");
+        return names.has(theme) ? names.get(theme).getAsString() : ClientState.str(m, "name");
+    }
+
+    private String lockedFor(JsonObject m) {
+        JsonObject locked = m.getAsJsonObject("locked");
+        return locked.has(theme) ? locked.get(theme).getAsString() : "";
+    }
+
+    /** Kingdom prices are coins only: the clan bank pays first, the builder's own coins cover the rest. */
+    private long bank() {
+        return data.has("bank") ? data.get("bank").getAsLong() : 0;
+    }
+
+    private long purse() {
+        return data.has("coins") ? data.get("coins").getAsLong() : 0;
+    }
+
+    /** {@code normal} when the clan bank covers it, amber when your own coins top it up, red when it's out of reach. */
+    private int affordColor(long price, int normal) {
+        if (price <= bank()) return normal;
+        return price <= bank() + purse() ? 0xFFB07A10 : 0xFFD04040;
+    }
+
+    private String affordTip(long price) {
+        if (price <= 0) return "";
+        if (price <= bank()) return "The clan bank pays.";
+        if (price <= bank() + purse()) return "Bank pays " + bank() + ", you pay " + (price - bank()) + ".";
+        return (price - bank() - purse()) + " coins short. Clan mates can chip in (Treasury).";
+    }
+
+    private String costFor(JsonObject m) {
+        String mats = m.getAsJsonObject("materials").has(theme) ? m.getAsJsonObject("materials").get(theme).getAsString() : "";
+        int coins = ClientState.integer(m, "coins");
+        if (coins == 0 && mats.isEmpty()) return "Free";
+        return coins + " coins" + (mats.isEmpty() ? "" : " + " + mats);
     }
 
     // ------------------------------------------------------------ Buildings
@@ -239,78 +379,96 @@ public class KingdomScreen extends Screen implements LayoutCheck {
         List<JsonObject> built = new ArrayList<>();
         for (JsonElement e : data.getAsJsonArray("built")) built.add(e.getAsJsonObject());
         if (built.isEmpty()) {
-            lines.add(new Line(left + 10, y + 4, "Nothing built yet. Start with the Keep on your Heart, in the Build tab.", 0xFFB0B0B0, "", ItemStack.EMPTY));
+            text(lx, y + 2, "Nothing built yet.", 0xFFB0B0B0, "", lw);
+            text(lx, y + 12, "Start with the Keep in the Build tab.", 0xFFB0B0B0, "", lw);
+            button("Open the Build tab", lx, y + 26, Math.min(lw, 140), "", () -> switchTab("build"));
             return;
         }
+        if (built.stream().noneMatch(m -> ClientState.integer(m, "uid") == pickedBuilding)) pickedBuilding = ClientState.integer(built.get(0), "uid");
+        int rowH = 20;
+        int[] win = window(y, rowH, built.size());
+        for (int i = win[1]; i < built.size() && i < win[1] + win[0]; i++) {
+            JsonObject m = built.get(i);
+            int ry = y + (i - win[1]) * rowH;
+            int uid = ClientState.integer(m, "uid");
+            pics.add(new Pic(lx, ry + 1, moduleIcon(ClientState.str(m, "module")), 18, "", ""));
+            text(lx + 22, ry + 1, ClientState.str(m, "name") + " §7" + roman(ClientState.integer(m, "level")), 0xFFFFFFFF, "", lw - 22);
+            String makes = ClientState.str(m, "makes");
+            text(lx + 22, ry + 10, makes.isEmpty() ? ClientState.str(m, "themeName") : "Makes " + makes, makes.isEmpty() ? 0xFFB0B0B0 : 0xFF8FD18F, "", lw - 22);
+            rows.add(new Row(lx - 2, ry, lw + 4, rowH, uid == pickedBuilding, () -> {
+                pickedBuilding = uid;
+                confirmDemolish = 0;
+                rebuildWidgets();
+            }));
+        }
+        JsonObject m = built.stream().filter(x -> ClientState.integer(x, "uid") == pickedBuilding).findFirst().orElse(built.get(0));
+        buildingDetail(m);
+    }
+
+    private void buildingDetail(JsonObject m) {
         boolean king = ClientState.bool(data, "king");
+        int uid = ClientState.integer(m, "uid");
+        int level = ClientState.integer(m, "level");
+        boolean core = ClientState.bool(m, "core");
+        int ry = listTop;
+        pics.add(new Pic(rx, ry, moduleIcon(ClientState.str(m, "module")), 24, "", ""));
+        text(rx + 28, ry + 2, ClientState.str(m, "name") + " " + roman(level), 0xFFFFD84A, "", rw - 28);
+        text(rx + 28, ry + 13, ClientState.str(m, "themeName") + " · at " + ClientState.integer(m, "x") + " " + ClientState.integer(m, "z"), 0xFFB0B0B0, "", rw - 28);
+        ry += 28;
+        String makes = ClientState.str(m, "makes");
+        if (!makes.isEmpty()) ry = wrap(rx, ry, rw, "Makes " + makes + " for the clan stock, offline too.", 0xFF8FD18F, ry + 20);
+        if (core) ry = wrap(rx, ry, rw, "Holds the Kingdom Heart. Grows by itself when the kingdom rises.", 0xFFB0B0B0, ry + 20);
+        // the actions, two to a row
+        List<Button> actions = new ArrayList<>();
+        int bw = (rw - 4) / 2;
+        if (m.has("upgradeCost")) {
+            String locked = ClientState.str(m, "upgradeLocked");
+            Button up = Button.builder(Component.literal("Upgrade"), b -> run("kingdom clan module " + uid + " upgrade", true)).size(bw, 16)
+                    .tooltip(Tooltip.create(Component.literal(locked.isEmpty()
+                            ? "To level " + roman(level + 1) + ": " + ClientState.str(m, "upgradeCost") + ". " + affordTip(ClientState.integer(m, "upgradeCoins"))
+                                    + " Your own blocks are kept." : locked)))
+                    .build();
+            up.active = locked.isEmpty();
+            actions.add(up);
+        }
+        if (ClientState.bool(m, "station")) {
+            actions.add(Button.builder(Component.literal("Use"), b -> run("kingdom clan module " + uid + " use", false)).size(bw, 16)
+                    .tooltip(Tooltip.create(Component.literal("Open its crafting station. You need to be near it. "
+                            + "You can also right-click its anvil, brewing stand or enchanting table."))).build());
+        }
+        actions.add(Button.builder(Component.literal("Repair"), b -> run("kingdom clan module " + uid + " repair", true)).size(bw, 16)
+                .tooltip(Tooltip.create(Component.literal("Free. Puts back missing or broken walls, floors and roofs and clears dirt or plants "
+                        + "in the way. Your chests and furniture stay."))).build());
         List<String> unlocked = new ArrayList<>();
         for (JsonElement e : data.getAsJsonArray("themes")) {
             if (ClientState.bool(e.getAsJsonObject(), "unlocked")) unlocked.add(ClientState.str(e.getAsJsonObject(), "id"));
         }
-        rowsVisible = Math.max(1, (listBottom() - y) / ROW_H);
-        scroll = Math.max(0, Math.min(scroll, Math.max(0, built.size() - rowsVisible)));
-        for (int i = scroll; i < built.size() && i < scroll + rowsVisible; i++) {
-            JsonObject m = built.get(i);
-            int ry = y + (i - scroll) * ROW_H;
-            int uid = ClientState.integer(m, "uid");
-            int level = ClientState.integer(m, "level");
-            String title = ClientState.str(m, "name") + " §7" + roman(level);
-            String where = ClientState.str(m, "themeName") + " at " + ClientState.integer(m, "x") + " " + ClientState.integer(m, "z");
-            pics.add(new Pic(left + 10, ry + 2, moduleIcon(ClientState.str(m, "module"))));
-            lines.add(new Line(left + 32, ry + 3, title, 0xFFFFFFFF, "", ItemStack.EMPTY));
-            String makes = ClientState.str(m, "makes");
-            if (!makes.isEmpty()) where = "Makes " + makes;
-            lines.add(new Line(left + 32, ry + 12, where, makes.isEmpty() ? 0xFF909090 : 0xFF8FD18F, makes.isEmpty() ? "" : "Goes into the clan stock, offline too. Crystal Pylons add more.", ItemStack.EMPTY));
-            int bx = left + panelW - 10;
-            if (ClientState.bool(m, "station")) {
-                bx -= 40;
-                addRenderableWidget(Button.builder(Component.literal("§bUse"), b -> run("kingdom clan module " + uid + " use", false))
-                        .bounds(bx, ry + 2, 38, 16).tooltip(Tooltip.create(Component.literal("Open its crafting station. You need to be near it. "
-                                + "You can also right-click its anvil, brewing stand or enchanting table."))).build());
-            }
-            boolean core = ClientState.bool(m, "core");
-            if (core) {
-                bx -= 50;
-                addRenderableWidget(Button.builder(Component.literal("Repair"), b -> run("kingdom clan module " + uid + " repair", true))
-                        .bounds(bx, ry + 2, 48, 16).tooltip(Tooltip.create(Component.literal("Free. Puts back missing or broken walls, floors "
-                                + "and roofs and clears dirt or plants in the way. Your chests and furniture stay."))).build());
-            }
-            if (!core && king) {
-                bx -= 56;
-                boolean confirming = confirmDemolish == uid;
-                addRenderableWidget(Button.builder(Component.literal(confirming ? "§cSure?" : "Demolish"), b -> {
-                    if (confirmDemolish == uid) run("kingdom clan module " + uid + " demolish confirm", true);
-                    else {
-                        confirmDemolish = uid;
-                        rebuildWidgets();
-                    }
-                }).bounds(bx, ry + 2, 54, 16).tooltip(Tooltip.create(Component.literal("Take it down. Refund now: "
-                        + ClientState.integer(m, "refund") + "% of what it cost. Your own blocks inside are kept."))).build());
-                bx -= 44;
-                addRenderableWidget(Button.builder(Component.literal("Move"), b -> run("kingdom clan module " + uid + " move", false))
-                        .bounds(bx, ry + 2, 42, 16).tooltip(Tooltip.create(Component.literal("Get a free move blueprint for it."))).build());
-            }
-            if (!core && !ClientState.bool(m, "signature") && unlocked.size() > 1) {
-                String current = ClientState.str(m, "theme");
-                int idx = unlocked.indexOf(current);
-                String next = unlocked.get((idx + 1) % unlocked.size());
-                bx -= 64;
-                addRenderableWidget(Button.builder(Component.literal("Theme ▸"), b -> run("kingdom clan module " + uid + " theme " + next, true))
-                        .bounds(bx, ry + 2, 62, 16).tooltip(Tooltip.create(Component.literal("Rebuild it in " + themeName(next) + " for "
-                                + ClientState.integer(m, "rethemeCost") + " clan coins. Your own blocks are kept."))).build());
-            }
-            if (m.has("upgradeCost")) {
-                String locked = ClientState.str(m, "upgradeLocked");
-                bx -= 60;
-                Button up = Button.builder(Component.literal("Upgrade"), b -> run("kingdom clan module " + uid + " upgrade", true))
-                        .bounds(bx, ry + 2, 58, 16)
-                        .tooltip(Tooltip.create(Component.literal(locked.isEmpty()
-                                ? "To level " + roman(level + 1) + ": " + ClientState.str(m, "upgradeCost") + ". Your own blocks are kept."
-                                : locked)))
-                        .build();
-                up.active = locked.isEmpty();
-                addRenderableWidget(up);
-            }
+        if (!core && !ClientState.bool(m, "signature") && unlocked.size() > 1) {
+            String current = ClientState.str(m, "theme");
+            String nextTheme = unlocked.get((unlocked.indexOf(current) + 1) % unlocked.size());
+            actions.add(Button.builder(Component.literal("Theme ▸"), b -> run("kingdom clan module " + uid + " theme " + nextTheme, true)).size(bw, 16)
+                    .tooltip(Tooltip.create(Component.literal("Rebuild it in " + themeName(nextTheme) + " for "
+                            + ClientState.integer(m, "rethemeCost") + " clan coins. Your own blocks are kept."))).build());
+        }
+        if (!core && king) {
+            actions.add(Button.builder(Component.literal("Move"), b -> run("kingdom clan module " + uid + " move", false)).size(bw, 16)
+                    .tooltip(Tooltip.create(Component.literal("Get a free move blueprint for it."))).build());
+            boolean confirming = confirmDemolish == uid;
+            actions.add(Button.builder(Component.literal(confirming ? "§cSure?" : "Demolish"), b -> {
+                if (confirmDemolish == uid) run("kingdom clan module " + uid + " demolish confirm", true);
+                else {
+                    confirmDemolish = uid;
+                    rebuildWidgets();
+                }
+            }).size(bw, 16).tooltip(Tooltip.create(Component.literal("Take it down. Refund now: "
+                    + ClientState.integer(m, "refund") + "% of what it cost. Your own blocks inside are kept."))).build());
+        }
+        int rowsNeeded = (actions.size() + 1) / 2;
+        int by = Math.max(ry + 2, listBottom() - rowsNeeded * 18 + 2);
+        for (int i = 0; i < actions.size(); i++) {
+            Button b = actions.get(i);
+            b.setPosition(rx + (i % 2) * (bw + 4), by + (i / 2) * 18);
+            if (b.getY() + 16 <= listBottom() + 2) addRenderableWidget(b);
         }
     }
 
@@ -334,47 +492,58 @@ public class KingdomScreen extends Screen implements LayoutCheck {
 
     private void initTreasury() {
         int y = listTop;
-        lines.add(new Line(left + 10, y + 4, "Clan bank: " + data.get("bank").getAsLong() + " coins", 0xFFFFD84A, "", ItemStack.EMPTY));
-        lines.add(new Line(left + 10, y + 16, "Your coins: " + data.get("coins").getAsLong(), 0xFFB0B0B0,
-                "Production fills the stock up to " + ClientState.integer(data, "stockCap") + " of each item. A bigger Storehouse holds more.", ItemStack.EMPTY));
-        int bx = left + 160;
-        for (int amount : new int[] {10, 100, 1000}) {
-            Button b = Button.builder(Component.literal("+" + amount), btn -> run("kingdom clan bank deposit " + amount, true))
-                    .bounds(bx, y + 2, 48, 16).tooltip(Tooltip.create(Component.literal("Put " + amount + " of your coins in the clan bank."))).build();
-            b.active = data.get("coins").getAsLong() >= amount;
-            addRenderableWidget(b);
-            bx += 52;
+        long coins = data.get("coins").getAsLong();
+        text(lx, y + 2, "Clan bank: " + data.get("bank").getAsLong() + " coins", 0xFFFFD84A,
+                "Buildings, upgrades, new tiers, themes and wages are paid from here, in coins only. When the bank is short for a building, "
+                        + "upgrade or new tier, whoever builds pays the rest from their own coins.", lw);
+        text(lx, y + 12, "Your coins: " + coins, 0xFFB0B0B0, "", lw);
+        int bw = (lw - 8) / 3;
+        int[] amounts = {10, 100, 1000};
+        for (int i = 0; i < amounts.length; i++) {
+            int amount = amounts[i];
+            Button b = button("+" + amount, lx + i * (bw + 4), y + 24, bw, "Put " + amount + " of your coins in the clan bank.",
+                    () -> run("kingdom clan bank deposit " + amount, true));
+            b.active = coins >= amount;
         }
-        addRenderableWidget(Button.builder(Component.literal("Deposit my building materials"), b -> run("kingdom clan stock deposit", true))
-                .bounds(left + 10, y + 30, 180, 16)
-                .tooltip(Tooltip.create(Component.literal("Moves every block and boss material that kingdom buildings and stations use from your inventory into the clan stock. Building costs and crafting take from the stock first.")))
-                .build());
+        button("Deposit my materials", lx, y + 44, lw,
+                "Moves every boss material and item that kingdom stations craft with from your inventory into the clan stock. "
+                        + "Station crafting takes from the stock first. Building never needs materials, only coins.", () -> run("kingdom clan stock deposit", true));
         boolean unpaid = ClientState.bool(data, "unpaid");
-        addRenderableWidget(Button.builder(Component.literal((unpaid ? "§c" : "") + "NPCs " + ClientState.integer(data, "npcUsed") + "/"
-                        + ClientState.integer(data, "npcSlots") + ", wages " + ClientState.integer(data, "wages") + "/wk"), b -> run("kingdom clan npc", false))
-                .bounds(left + 196, y + 30, 150, 16)
-                .tooltip(Tooltip.create(Component.literal((unpaid ? "Wages are unpaid: your NPCs stopped working until the bank can pay.\n" : "")
-                        + "Wages come out of the clan bank every Monday, and are free in weeks nobody played. Talk to the Steward in the Keep to hire NPCs. Click to list them all in chat.")))
-                .build());
-        lines.add(new Line(left + 10, y + 52, "Clan stock", 0xFFFFD84A, "", ItemStack.EMPTY));
+        button((unpaid ? "§c" : "") + "NPCs " + ClientState.integer(data, "npcUsed") + "/" + ClientState.integer(data, "npcSlots")
+                        + " · wages " + ClientState.integer(data, "wages") + "/wk", lx, y + 64, lw,
+                (unpaid ? "Wages are unpaid: your NPCs stopped working until the bank can pay.\n" : "")
+                        + "Wages come out of the clan bank every Monday, and are free in weeks nobody played. Talk to the Steward in the Keep "
+                        + "to hire NPCs. Click to list them all in chat.", () -> run("kingdom clan npc", false));
+        // kingdom building is coins only: say so where the coins go in
+        if (y + 106 <= listBottom()) {
+            text(lx, y + 86, "Building costs coins only.", 0xFF8A5A0C, "", lw);
+            text(lx, y + 96, "Bank pays first, the builder tops up.", 0xFF909090,
+                    "When the bank is short, whoever builds pays the rest from their own coins.", lw);
+        }
+        // right page: the clan stock
+        text(rx, y + 2, "Clan stock", 0xFFFFD84A, "Production fills the stock up to " + ClientState.integer(data, "stockCap")
+                + " of each item. A bigger Storehouse holds more.", rw);
         List<JsonObject> stock = new ArrayList<>();
         for (JsonElement e : data.getAsJsonArray("stock")) stock.add(e.getAsJsonObject());
-        int sy = y + 64;
+        int sy = y + 14;
         if (stock.isEmpty()) {
-            lines.add(new Line(left + 10, sy + 2, "Empty.", 0xFF909090, "", ItemStack.EMPTY));
+            text(rx, sy + 2, "Empty. Deposit materials, or build a Farm,", 0xFF909090, "", rw);
+            text(rx, sy + 12, "Lumber Yard or Mine to fill it.", 0xFF909090, "", rw);
             return;
         }
-        rowsVisible = Math.max(1, (listBottom() - sy) / 18);
-        scroll = Math.max(0, Math.min(scroll, Math.max(0, stock.size() - rowsVisible)));
-        for (int i = scroll; i < stock.size() && i < scroll + rowsVisible; i++) {
+        int rowH = 18;
+        int visible = Math.max(1, (listBottom() - sy) / rowH);
+        scrolls = stock.size() > visible;
+        scroll = Math.max(0, Math.min(scroll, Math.max(0, stock.size() - visible)));
+        for (int i = scroll; i < stock.size() && i < scroll + visible; i++) {
             JsonObject s = stock.get(i);
-            int ry = sy + (i - scroll) * 18;
+            int ry = sy + (i - scroll) * rowH;
             String item = ClientState.str(s, "item");
             ItemStack icon = ClientState.icon(item);
             String name = icon.isEmpty() ? item : icon.getHoverName().getString();
-            lines.add(new Line(left + 30, ry + 4, ClientState.integer(s, "count") + " " + name, 0xFFFFFFFF, "", icon));
-            addRenderableWidget(Button.builder(Component.literal("Take 64"), b -> run("kingdom clan stock take " + item + " 64", true))
-                    .bounds(left + panelW - 70, ry, 60, 16).build());
+            int takeW = 44;
+            lines.add(new Line(rx + 20, ry + 4, ClientState.integer(s, "count") + " " + name, 0xFFFFFFFF, "", icon, rw - 20 - takeW - 4));
+            button("Take 64", rx + rw - takeW, ry, takeW, "", () -> run("kingdom clan stock take " + item + " 64", true));
         }
     }
 
@@ -383,109 +552,115 @@ public class KingdomScreen extends Screen implements LayoutCheck {
     private void initKingdom() {
         int y = listTop;
         boolean king = ClientState.bool(data, "king");
-        lines.add(new Line(left + 10, y + 2, "Tier: " + ClientState.str(data, "tierName") + "   Land: "
-                + ClientState.integer(data, "cells") + "x" + ClientState.integer(data, "cells") + " cells", 0xFFFFD84A, ClientState.str(data, "land"), ItemStack.EMPTY));
+        int avail = listBottom() - y;
+        // left page: the kingdom's tier and land, what it takes to rise, and the crest
+        int badge = avail >= 120 ? 32 : 24;
+        String tierName = ClientState.str(data, "tierName");
+        pics.add(new Pic(lx, y, gui("tier/" + Math.max(0, Math.min(5, ClientState.integer(data, "tier")))), badge, "", tierName));
+        int cells = ClientState.integer(data, "cells");
+        text(lx + badge + 6, y + badge / 2 - 9, tierName, 0xFFFFD84A, "", lw - badge - 6);
+        text(lx + badge + 6, y + badge / 2 + 1, "Land " + cells + "x" + cells + " chunks · " + cells * 16 + " blocks", 0xFFB0B0B0,
+                ClientState.str(data, "land"), lw - badge - 6);
+        int ly = y + badge + 4;
         if (data.has("next")) {
             JsonObject n = data.getAsJsonObject("next");
             boolean beaten = ClientState.bool(n, "bossBeaten");
-            lines.add(new Line(left + 10, y + 14, "Next: " + ClientState.str(n, "name") + " (" + ClientState.integer(n, "cells") + "x"
-                    + ClientState.integer(n, "cells") + ")  Boss: " + ClientState.str(n, "boss") + (beaten ? " §a✔" : " §c✘"), 0xFFFFFFFF, "", ItemStack.EMPTY));
-            lines.add(new Line(left + 10, y + 25, "Cost: " + ClientState.str(n, "cost"), 0xFFB0B0B0, ClientState.str(n, "cost"), ItemStack.EMPTY));
-            String problem = ClientState.str(n, "problem");
-            Button b = Button.builder(Component.literal("Rise to " + ClientState.str(n, "name")), btn -> run("kingdom clan tierup", true))
-                    .bounds(left + panelW - 130, y + 10, 120, 16)
-                    .tooltip(Tooltip.create(Component.literal(!king ? "Only the King can do this." : problem.isEmpty() ? "Pay and grow the kingdom." : problem)))
-                    .build();
-            b.active = king && problem.isEmpty();
-            addRenderableWidget(b);
-        } else {
-            lines.add(new Line(left + 10, y + 14, "Your kingdom is a Crown. Nothing above it.", 0xFFFFFFFF, "", ItemStack.EMPTY));
-        }
-        // the tier badge (art kingdoms/concept/45)
-        pics.add(new Pic(left + panelW - 44, y + 28, gui("tier/" + Math.max(0, Math.min(5, ClientState.integer(data, "tier")))), 32, "",
-                ClientState.str(data, "tierName")));
-        // the clan crest (art kingdoms/concept/47): the King clicks one to fly it
-        String crest = ClientState.str(data, "crest");
-        lines.add(new Line(left + 10, y + 44, "Crest", 0xFFFFD84A, king ? "Click a crest to fly it. Free to change." : "Only the King picks the crest.", ItemStack.EMPTY));
-        int cx = left + 46;
-        int cy = y + 39;
-        for (JsonElement e : data.getAsJsonArray("crests")) {
-            String id = e.getAsString();
-            if (cx + 16 > left + panelW - 50) {
-                cx = left + 46;
-                cy += 18;
+            String boss = ClientState.str(n, "boss");
+            text(lx, ly, "Next: " + ClientState.str(n, "name") + (boss.isEmpty() ? "" : " · " + boss + (beaten ? " §a✔" : " §c✘")), 0xFFFFFFFF,
+                    boss.isEmpty() ? "" : (beaten ? "A clan member has beaten the " : "A clan member must beat the ") + boss + " first.", lw);
+            ly += 11;
+            // the cost as coins and item icons, never a cut-off line
+            String coins = ClientState.integer(n, "coins") + " coins";
+            long price = ClientState.integer(n, "coins");
+            text(lx, ly + 4, coins, affordColor(price, 0xFF8A5A0C), "Coins are all it takes. " + affordTip(price), font.width(coins) + 2);
+            int ix = lx + font.width(coins) + 6;
+            if (n.has("items")) {
+                for (JsonElement e : n.getAsJsonArray("items")) {
+                    JsonObject it = e.getAsJsonObject();
+                    if (ix + 16 > lx + lw) break;
+                    ItemStack stack = ClientState.icon(ClientState.str(it, "item"));
+                    int need = ClientState.integer(it, "count");
+                    int have = ClientState.integer(it, "have");
+                    costs.add(new Cost(ix, ly, stack, String.valueOf(need), need + " " + stack.getHoverName().getString()
+                            + "\nClan stock has " + have + ". Your bag counts too."));
+                    ix += 18;
+                }
             }
-            pics.add(new Pic(cx, cy, gui("crest/" + id), 16, king ? "kingdom clan crest " + id : "", (id.equals(crest) ? "Your crest: " : "") + id));
-            cx += 18;
+            ly += 18;
+            String problem = ClientState.str(n, "problem");
+            Button b = button("Rise to " + ClientState.str(n, "name"), lx, ly, lw,
+                    !king ? "Only the King can do this." : problem.isEmpty() ? "Pay and grow the kingdom." : problem, () -> run("kingdom clan tierup", true));
+            b.active = king && problem.isEmpty();
+            ly += 20;
+        } else {
+            text(lx, ly, "Your kingdom is a Crown.", 0xFFFFFFFF, "", lw);
+            text(lx, ly + 10, "Nothing above it.", 0xFFB0B0B0, "", lw);
+            ly += 22;
         }
-        int ty = cy + 32;
-        lines.add(new Line(left + 10, ty - 10, "Themes", 0xFFFFD84A, "", ItemStack.EMPTY));
-        if (themeCards(ty, king)) return;
-        for (JsonElement e : data.getAsJsonArray("themes")) {
-            JsonObject t = e.getAsJsonObject();
+        String crest = ClientState.str(data, "crest");
+        if (ly + 18 <= listBottom()) {
+            text(lx, ly + 5, "Crest", 0xFFFFD84A, king ? "Fly your clan's crest. Free to change." : "Only the King picks the crest.", 30);
+            if (!crest.isEmpty()) pics.add(new Pic(lx + 34, ly + 1, gui("crest/" + crest), 16, "", "Your crest: " + crest));
+            if (king) {
+                int cbx = lx + (crest.isEmpty() ? 34 : 56);
+                button(crestPicker ? "Show themes" : crest.isEmpty() ? "Pick a crest" : "Change", cbx, ly, Math.min(lx + lw - cbx, 90), "", () -> {
+                    crestPicker = !crestPicker;
+                    rebuildWidgets();
+                });
+            }
+        }
+        // right page: the themes, or the crest picker
+        if (crestPicker) {
+            crestGrid(king);
+            return;
+        }
+        int ty = y;
+        text(rx, ty + 1, "Themes", 0xFFFFD84A, "Every building can be built in any theme your clan owns.", rw);
+        ty += 12;
+        List<JsonObject> themes = new ArrayList<>();
+        for (JsonElement e : data.getAsJsonArray("themes")) themes.add(e.getAsJsonObject());
+        int rowH = Math.max(16, Math.min(22, (listBottom() - ty) / Math.max(1, themes.size())));
+        boolean twoLines = rowH >= 20;
+        int bw = 50;
+        for (JsonObject t : themes) {
+            if (ty + 16 > listBottom()) break;
             String id = ClientState.str(t, "id");
             boolean have = ClientState.bool(t, "unlocked");
-            lines.add(new Line(left + 30, ty + 4, ClientState.str(t, "name") + (have ? " §a(unlocked)" : ""), 0xFFFFFFFF,
-                    ClientState.str(t, "about"), ClientState.icon(ClientState.str(t, "icon"))));
-            if (!have && ty + 20 <= listBottom()) {
-                int cost = ClientState.integer(t, "cost");
-                String locked = ClientState.str(t, "locked");
-                Button b = Button.builder(Component.literal(cost == 0 ? "Choose (free)" : "Unlock " + cost), btn -> run("kingdom clan theme " + id, true))
-                        .bounds(left + panelW - 110, ty, 100, 16)
-                        .tooltip(Tooltip.create(Component.literal(!king ? "Only the King can pick themes." : !locked.isEmpty() ? locked
-                                : cost == 0 ? "Your clan's free starting theme." : cost + " clan coins.")))
-                        .build();
+            int cost = ClientState.integer(t, "cost");
+            String locked = ClientState.str(t, "locked");
+            String status = have ? "§aYours" : !locked.isEmpty() ? "§c" + locked : cost == 0 ? "Free to start" : cost + " clan coins";
+            String about = ClientState.str(t, "about");
+            int room = rw - 20 - (have ? 0 : bw + 4);
+            // short rows: just the name (a tick when it's yours); the price is on the button's tooltip
+            lines.add(new Line(rx + 20, ty + (twoLines ? 1 : 4), ClientState.str(t, "name") + (twoLines || !have ? "" : " §a✔"), 0xFFFFFFFF,
+                    about + "\n" + status.replaceAll("§.", ""),
+                    ClientState.icon(ClientState.str(t, "icon")), room));
+            if (twoLines) text(rx + 20, ty + 10, status, 0xFFB0B0B0, about, room);
+            if (!have) {
+                Button b = button(cost == 0 ? "Choose" : "Unlock", rx + rw - bw, ty + (rowH - 16) / 2, bw,
+                        ClientState.str(t, "name") + ": " + (!king ? "only the King can pick themes." : !locked.isEmpty() ? locked
+                                : cost == 0 ? "your clan's free starting theme." : cost + " clan coins."), () -> run("kingdom clan theme " + id, true));
                 b.active = king && locked.isEmpty();
-                addRenderableWidget(b);
                 if (nextStep.equals("theme") && b.active) glow.add(b);
             }
-            ty += 20;
+            ty += rowH;
         }
     }
 
-    /**
-     * The themes as a row of painted cards, each with its button underneath. Returns false when the screen is too
-     * small for cards that can be seen, and the plain list is used instead.
-     */
-    private boolean themeCards(int ty, boolean king) {
-        List<JsonObject> themes = new ArrayList<>();
-        for (JsonElement e : data.getAsJsonArray("themes")) themes.add(e.getAsJsonObject());
-        if (themes.isEmpty()) return false;
-        for (JsonObject t : themes) {
-            if (Minecraft.getInstance().getResourceManager().getResource(gui("card/" + ClientState.str(t, "id"))).isEmpty()) return false;
+    private void crestGrid(boolean king) {
+        text(rx, listTop + 1, "Pick your crest", 0xFFFFD84A, "", rw);
+        String crest = ClientState.str(data, "crest");
+        int size = 18;
+        int per = Math.max(1, (rw + 2) / (size + 2));
+        int i = 0;
+        for (JsonElement e : data.getAsJsonArray("crests")) {
+            String id = e.getAsString();
+            int cx = rx + (i % per) * (size + 2);
+            int cy = listTop + 14 + (i / per) * (size + 2);
+            if (cy + size > listBottom()) break;
+            pics.add(new Pic(cx, cy, gui("crest/" + id), size, king ? "kingdom clan crest " + id : "", (id.equals(crest) ? "Your crest: " : "") + id));
+            i++;
         }
-        int gap = 6;
-        int cardH = Math.min(120, listBottom() - ty - 20);
-        int cardW = Math.round(cardH * 80f / 138f);
-        int room = (panelW - 20 - gap * (themes.size() - 1)) / themes.size();
-        if (cardW > room) {
-            cardW = room;
-            cardH = Math.round(cardW * 138f / 80f);
-        }
-        if (cardH < 60 || cardW < 40) return false;
-        int x = left + (panelW - (themes.size() * cardW + (themes.size() - 1) * gap)) / 2;
-        for (JsonObject t : themes) {
-            String id = ClientState.str(t, "id");
-            boolean have = ClientState.bool(t, "unlocked");
-            ResourceLocation tex = gui("card/" + id);
-            cards.add(new Card(x, ty, cardW, cardH, tex, ClientState.str(t, "name") + (have ? " (unlocked)" : "") + "\n" + ClientState.str(t, "about"), have));
-            if (have) {
-                lines.add(new Line(x + (cardW - font.width("✔ Yours")) / 2, ty + cardH + 5, "✔ Yours", 0xFF2E7D32, "", ItemStack.EMPTY));
-            } else {
-                int cost = ClientState.integer(t, "cost");
-                String locked = ClientState.str(t, "locked");
-                Button b = Button.builder(Component.literal(cost == 0 ? "Choose" : "Unlock"), btn -> run("kingdom clan theme " + id, true))
-                        .bounds(x, ty + cardH + 2, cardW, 16)
-                        .tooltip(Tooltip.create(Component.literal(ClientState.str(t, "name") + ": " + (!king ? "only the King can pick themes." : !locked.isEmpty() ? locked
-                                : cost == 0 ? "your clan's free starting theme." : cost + " clan coins."))))
-                        .build();
-                b.active = king && locked.isEmpty();
-                addRenderableWidget(b);
-                if (nextStep.equals("theme") && b.active) glow.add(b);
-            }
-            x += cardW + gap;
-        }
-        return true;
     }
 
     // ------------------------------------------------------------ drawing
@@ -494,15 +669,26 @@ public class KingdomScreen extends Screen implements LayoutCheck {
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.renderBackground(g, mouseX, mouseY, partialTick);
         Panels.book(g, left, top, panelW, panelH);
+        // drawn with the pages, under the buttons and text
+        if (stripY >= 0) {
+            // the next-step strip: a note card pinned across the top of the pages, over the spine
+            g.fill(left + 8, stripY, left + panelW - 8, stripY + STRIP_H, 0xFFF6E7B8);
+            g.renderOutline(left + 8, stripY, panelW - 16, STRIP_H, 0xFFC9A04A);
+        }
+        // list rows: the chosen one is marked, the one under the mouse lit
+        for (Row r : rows) {
+            if (r.picked()) {
+                g.fill(r.x(), r.y(), r.x() + r.w(), r.y() + r.h(), 0x40C9A04A);
+                g.fill(r.x(), r.y(), r.x() + 2, r.y() + r.h(), 0xFFC9A04A);
+            } else if (r.over(mouseX, mouseY)) {
+                g.fill(r.x(), r.y(), r.x() + r.w(), r.y() + r.h(), 0x20603010);
+            }
+        }
     }
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
-        if (stripY >= 0) {
-            // the next-step strip: a soft gold box behind its two lines
-            g.renderOutline(left + 8, stripY, panelW - 16, 26, 0xFFC9A04A);
-        }
         // the buttons the next step needs pulse with a gold frame (like a tutorial highlight)
         float pulse = 0.5f + 0.5f * (float) Math.sin(System.currentTimeMillis() / 220.0);
         int glowColor = ((int) (90 + 165 * pulse) << 24) | 0xFFD84A;
@@ -513,72 +699,61 @@ public class KingdomScreen extends Screen implements LayoutCheck {
         }
         for (int i = 0; i < TABS.length; i++) {
             if (tabAt[i] == null) continue;
-            ResourceLocation icon = ResourceLocation.fromNamespaceAndPath(com.dominiontrademarketing.kingdomcore.KingdomCore.MODID,
-                    "textures/gui/kingdom/tab/" + TABS[i] + ".png");
-            g.blit(icon, tabAt[i][0] + 4, tabAt[i][1], 0, 0, 16, 16, 16, 16);
+            g.blit(gui("tab/" + TABS[i]), tabAt[i][0] + 4, tabAt[i][1], 0, 0, 16, 16, 16, 16);
         }
-        // the clan's crest, or its tier badge until it picks one
+        // header: the clan's crest (or tier badge), its name, and the bank
         String crest = ClientState.str(data, "crest");
         g.blit(crest.isEmpty() ? gui("tier/" + Math.max(0, Math.min(5, ClientState.integer(data, "tier")))) : gui("crest/" + crest),
                 left + 8, top + 4, 0, 0, 20, 20, 20, 20);
-        g.drawString(font, "Kingdom of " + ClientState.str(data, "clan") + " · " + ClientState.str(data, "tierName"), left + 32, top + 12, 0xFF6B2E0A, false);
         String bank = data.get("bank").getAsLong() + " clan coins";
-        g.blit(ResourceLocation.fromNamespaceAndPath(com.dominiontrademarketing.kingdomcore.KingdomCore.MODID, "textures/gui/kingdom/tab/treasury.png"),
-                left + panelW - 28 - font.width(bank), top + 8, 0, 0, 16, 16, 16, 16);
-        g.drawString(font, bank, left + panelW - 10 - font.width(bank), top + 12, 0xFF8A5A0C, false);
+        int bankX = left + panelW - 10 - font.width(bank);
+        String title = Panels.fit(font, "Kingdom of " + ClientState.str(data, "clan") + " · " + ClientState.str(data, "tierName"), bankX - 22 - (left + 32));
+        g.drawString(font, title, left + 32, top + 12, 0xFF6B2E0A, false);
+        g.blit(gui("tab/treasury"), bankX - 18, top + 8, 0, 0, 16, 16, 16, 16);
+        g.drawString(font, bank, bankX, top + 12, 0xFF8A5A0C, false);
         // a gold flourish under the title
         g.fill(left + 10, top + 26, left + panelW - 10, top + 27, 0xFFC9A04A);
         g.fill(left + panelW / 2 - 20, top + 25, left + panelW / 2 + 20, top + 28, 0xFFC9A04A);
-        Card cardTip = null;
-        for (Card c : cards) {
-            boolean over = c.over(mouseX, mouseY);
-            if (over) g.fill(c.x() - 2, c.y() - 2, c.x() + c.w() + 2, c.y() + c.h() + 2, 0xFFC9A04A);
-            g.blit(c.texture(), c.x(), c.y(), c.w(), c.h(), 0f, 0f, 80, 138, 80, 138);
-            // themes the clan doesn't have yet are shaded until hovered
-            if (!c.owned() && !over) g.fill(c.x(), c.y(), c.x() + c.w(), c.y() + c.h(), 0x58000000);
-            if (over) cardTip = c;
-        }
         Pic picTip = null;
         for (Pic p : pics) {
-            if (!p.command().isEmpty() || p.tip().startsWith("Your crest")) {
-                boolean chosen = p.tip().startsWith("Your crest");
-                if (chosen || p.over(mouseX, mouseY)) g.fill(p.x() - 1, p.y() - 1, p.x() + p.size() + 1, p.y() + p.size() + 1, chosen ? 0xFFC9A04A : 0x60603010);
+            boolean chosen = p.tip().startsWith("Your crest") && crestPicker;
+            if (chosen || (!p.command().isEmpty() && p.over(mouseX, mouseY))) {
+                g.fill(p.x() - 1, p.y() - 1, p.x() + p.size() + 1, p.y() + p.size() + 1, chosen ? 0xFFC9A04A : 0x60603010);
             }
             g.blit(p.texture(), p.x(), p.y(), 0, 0, p.size(), p.size(), p.size(), p.size());
             if (!p.tip().isEmpty() && p.over(mouseX, mouseY)) picTip = p;
         }
+        Cost costTip = null;
+        for (Cost c : costs) {
+            g.renderItem(c.item(), c.x(), c.y());
+            g.renderItemDecorations(font, c.item(), c.x(), c.y(), c.count());
+            if (c.over(mouseX, mouseY)) costTip = c;
+        }
         Line hovered = null;
         for (Line l : lines) {
             if (!l.icon().isEmpty()) g.renderItem(l.icon(), l.x() - 20, l.y() - 4);
-            // text runs up to the first button on its row, or the panel edge; cut text ends in "..." and shows whole on hover
-            int room = left + panelW - 10 - l.x();
-            for (var child : children()) {
-                if (child instanceof net.minecraft.client.gui.components.AbstractWidget w && w.visible && w.getX() > l.x()
-                        && w.getY() < l.y() + 9 && w.getY() + w.getHeight() > l.y() - 1) {
-                    room = Math.min(room, w.getX() - 6 - l.x());
-                }
-            }
             String shown = l.text();
-            boolean cut = font.width(shown) > room;
-            if (cut) shown = font.plainSubstrByWidth(shown, Math.max(0, room - font.width("..."))) + "...";
+            boolean cut = font.width(shown) > l.room();
+            if (cut) shown = Panels.fit(font, shown, l.room());
             g.drawString(font, Panels.inkCodes(shown), l.x(), l.y(), Panels.ink(l.color()), false);
-            boolean over = mouseX >= l.x() && mouseX < l.x() + Math.max(room, 40) && mouseY >= l.y() - 1 && mouseY < l.y() + 9;
+            boolean over = mouseX >= l.x() && mouseX < l.x() + Math.max(Math.min(l.room(), font.width(shown)), 20) && mouseY >= l.y() - 1 && mouseY < l.y() + 9;
             if (over && !l.tip().isEmpty()) hovered = l;
-            else if (over && cut) hovered = new Line(l.x(), l.y(), l.text(), l.color(), l.text(), l.icon());
-        }
-        if (hovered == null && cardTip != null) {
-            List<Component> tip = new ArrayList<>();
-            for (String part : cardTip.tip().split("\n")) tip.add(Component.literal(part));
-            g.renderTooltip(font, tip, Optional.empty(), mouseX, mouseY);
-        } else if (hovered == null && picTip != null) {
-            g.renderTooltip(font, List.of(Component.literal(picTip.tip())), Optional.empty(), mouseX, mouseY);
+            else if (over && cut) hovered = new Line(l.x(), l.y(), l.text(), l.color(), l.text(), l.icon(), l.room());
         }
         if (hovered != null) {
             List<Component> tip = new ArrayList<>();
             for (String part : hovered.tip().split("\n")) tip.add(Component.literal(part));
             g.renderTooltip(font, tip, Optional.empty(), mouseX, mouseY);
+        } else if (costTip != null) {
+            List<Component> tip = new ArrayList<>();
+            for (String part : costTip.tip().split("\n")) tip.add(Component.literal(part));
+            g.renderTooltip(font, tip, Optional.empty(), mouseX, mouseY);
+        } else if (picTip != null) {
+            g.renderTooltip(font, List.of(Component.literal(picTip.tip())), Optional.empty(), mouseX, mouseY);
         }
-        g.drawString(font, "Scroll for more  ·  " + KingdomPreview.bookKeyName() + " opens this book", left + 10, top + panelH - 18, Panels.ink(0xFF707070), false);
+        // footer, below the pages' content: only says "scroll" when the list really scrolls
+        String foot = (scrolls ? "Scroll for more · " : "") + KingdomPreview.bookKeyName() + " opens this book";
+        g.drawString(font, Panels.fit(font, foot, panelW - 80), left + 10, top + panelH - 17, Panels.ink(0xFF707070), false);
     }
 
     @Override
@@ -586,14 +761,28 @@ public class KingdomScreen extends Screen implements LayoutCheck {
         if (button == 0) {
             for (Pic p : pics) {
                 if (!p.command().isEmpty() && p.over(mouseX, mouseY)) {
-                    Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
-                            net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                    click();
+                    crestPicker = false;
                     run(p.command(), true);
                     return true;
                 }
             }
+            if (super.mouseClicked(mouseX, mouseY, button)) return true;
+            for (Row r : rows) {
+                if (r.over(mouseX, mouseY)) {
+                    click();
+                    r.click().run();
+                    return true;
+                }
+            }
+            return false;
         }
         return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    private static void click() {
+        Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+                net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0F));
     }
 
     @Override
@@ -612,5 +801,47 @@ public class KingdomScreen extends Screen implements LayoutCheck {
     @Override
     public int[] layoutPanel() {
         return new int[] {left, top, panelW, panelH};
+    }
+
+    /**
+     * For the CI layout check: text that runs off its page or across the spine, sits under the footer, or lies on
+     * other text, and buttons (below the tabs) that cross the spine.
+     */
+    @Override
+    public List<String> textProblems() {
+        List<String> out = new ArrayList<>();
+        int mid = left + panelW / 2;
+        int[][] boxes = new int[lines.size()][];
+        for (int i = 0; i < lines.size(); i++) {
+            Line l = lines.get(i);
+            int w = Math.min(font.width(l.text()), l.room());
+            int x0 = l.icon().isEmpty() ? l.x() : l.x() - 20;
+            boxes[i] = new int[] {x0, l.y(), l.x() + w, l.y() + 8};
+            boolean strip = stripY >= 0 && l.y() >= stripY && l.y() < stripY + STRIP_H;
+            if (!strip && x0 < mid - 2 && l.x() + w > mid - 2) out.add("text crosses the book's spine: '" + l.text() + "'");
+            if (l.x() + w > left + panelW - 8) out.add("text runs off the page: '" + l.text() + "'");
+            if (l.y() + 9 > listBottom() + 1) out.add("text under the footer: '" + l.text() + "'");
+        }
+        for (int i = 0; i < boxes.length; i++) {
+            for (int j = i + 1; j < boxes.length; j++) {
+                int[] a = boxes[i];
+                int[] b = boxes[j];
+                if (a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]) {
+                    out.add("text overlaps: '" + lines.get(i).text() + "' and '" + lines.get(j).text() + "'");
+                }
+            }
+        }
+        for (var child : children()) {
+            if (!(child instanceof AbstractWidget w) || !w.visible || w.getY() < listTop - 1) continue;
+            boolean strip = stripY >= 0 && w.getY() < stripY + STRIP_H;
+            if (!strip && w.getX() < mid - 2 && w.getX() + w.getWidth() > mid + 2 && w.getY() < listBottom())
+                out.add("button crosses the book's spine: '" + w.getMessage().getString() + "'");
+            for (Line l : lines) {
+                int tw = Math.min(font.width(l.text()), l.room());
+                if (l.x() < w.getX() + w.getWidth() && w.getX() < l.x() + tw && l.y() < w.getY() + w.getHeight() && w.getY() < l.y() + 8)
+                    out.add("text under a button: '" + l.text() + "'");
+            }
+        }
+        return out;
     }
 }
