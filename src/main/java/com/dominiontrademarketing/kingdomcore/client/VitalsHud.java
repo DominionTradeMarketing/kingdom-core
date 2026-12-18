@@ -78,7 +78,7 @@ public final class VitalsHud {
     /** Where the bottom of the chat goes when it has to clear the bars. */
     static int chatY(int guiHeight) {
         var p = Minecraft.getInstance().player;
-        int top = HUD_TOP_FROM_BOTTOM + (p != null && p.getVehicle() instanceof LivingEntity ? MOUNT_ROW_H + 1 : 0);
+        int top = HUD_TOP_FROM_BOTTOM + 12 + (p != null && p.getVehicle() instanceof LivingEntity ? MOUNT_ROW_H + 1 : 0);
         return guiHeight - (int) Math.ceil(top * Nav.bottomScale());
     }
 
@@ -109,6 +109,13 @@ public final class VitalsHud {
         // the Tab player list hangs from the top; the person found its rows too small as well
         if (event.getName().equals(VanillaGuiLayers.TAB_LIST)) Nav.pushTop(event.getGuiGraphics());
         else Nav.pushBottom(event.getGuiGraphics());
+        // vanilla puts the held item's name where our counter and coin chips are: lift it clear above them
+        // (person, 2026-12-18: "Hungry Tollbreaker Maul" ran across the coin box)
+        if (event.getName().equals(VanillaGuiLayers.SELECTED_ITEM_NAME) && active(Minecraft.getInstance())) {
+            var p = Minecraft.getInstance().player;
+            int lift = HUD_TOP_FROM_BOTTOM + 3 - 59 + (p != null && p.getVehicle() instanceof LivingEntity ? MOUNT_ROW_H + 1 : 0);
+            event.getGuiGraphics().pose().translate(0, -lift, 0);
+        }
         pushed = true;
     }
 

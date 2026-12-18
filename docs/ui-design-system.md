@@ -93,6 +93,8 @@ rebuilt; until then their problems are reported as notes.
   name, mount bars and the player list rows. They are what a player reads mid-fight, and at 2 px they were too small
   (person, 2026-12-18). Always a whole number of screen pixels, never more than the player's own GUI scale. Code:
   `Nav.bottomScale`, `Nav.pushBottom`, `Nav.pushTop`.
+- **The held item's name sits above the chips**, not across them (vanilla's spot is where the counter and coin chips
+  are). Chat lifts above that line too.
 - **Riding keeps our HUD.** Health, level bar, chips and skill slots stay; vanilla's hearts, armor, mount icons and jump
   meter never come back. The mount gets one row above the chips: "Mount" health on the left and "Wings" (flying
   mounts) or "Jump" charge (the others) on the right. Code: `VitalsHud.mountRow`.
