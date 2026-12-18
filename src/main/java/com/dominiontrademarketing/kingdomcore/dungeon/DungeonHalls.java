@@ -970,7 +970,7 @@ final class DungeonHalls {
     }
 
     static void title(ServerPlayer p, Component title, Component subtitle) {
-        p.connection.send(new ClientboundSetTitlesAnimationPacket(8, 50, 12));
+        p.connection.send(new ClientboundSetTitlesAnimationPacket(5, 30, 10));
         p.connection.send(new ClientboundSetSubtitleTextPacket(subtitle));
         p.connection.send(new ClientboundSetTitleTextPacket(title));
     }

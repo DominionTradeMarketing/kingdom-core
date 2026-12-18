@@ -385,6 +385,11 @@ public final class PlaytestClient {
         shot(s, "first-join-guide");
         close(s);
         waitTicks(s, 20);
+        // the HUD stays small (2 screen px per font px at 1080p) even on GUI scale Auto, like other RPGs' HUDs
+        check(s, () -> {
+            double gs = Minecraft.getInstance().getWindow().getGuiScale();
+            return gs <= Nav.hudScale() ? null : "the HUD is drawn at GUI scale " + gs + " (should be at most " + Nav.hudScale() + ")";
+        });
         shot(s, "hud-after-join");
         run(s, () -> {
             Minecraft mc = Minecraft.getInstance();
