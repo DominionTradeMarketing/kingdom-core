@@ -28,6 +28,11 @@ public class BountyBoardScreen extends Screen implements LayoutCheck {
     private static final int GAP = 6;
     private static final int HEADER = 20;
     private static final int INK = 0xFF3A2A1A;
+    private static final String[] HELP = {
+        "Side jobs for coins and XP. The main story is at the Tavern.",
+        "Side jobs. The main story is at the Tavern.",
+        "Side jobs for coins and XP.",
+        "Side jobs"};
     private static final int INK_SOFT = 0xFF54432C;
 
     private final JsonObject data;
@@ -114,8 +119,14 @@ public class BountyBoardScreen extends Screen implements LayoutCheck {
         long held = data.has("held") ? data.get("held").getAsLong() : 0;
         long max = data.has("max") ? data.get("max").getAsLong() : 3;
         String heldText = "Bounties held: " + held + " / " + max;
-        g.drawString(font, heldText, left + panelW - 8 - font.width(heldText), top + 6, held >= max ? 0xFFFF8060 : 0xFFE0E0E0, true);
-        g.drawString(font, "Side jobs for coins and XP. The main story is at the Tavern.", left + 8, top + 6, 0xFFE0C898, true);
+        int heldX = left + panelW - 8 - font.width(heldText);
+        g.drawString(font, heldText, heldX, top + 6, held >= max ? 0xFFFFB8A0 : 0xFFE0E0E0, true);
+        // the help line never runs into the count: the longest wording that fits is the one shown
+        for (String help : HELP) {
+            if (left + 8 + font.width(help) + 10 > heldX) continue;
+            g.drawString(font, help, left + 8, top + 6, 0xFFE0C898, true);
+            break;
+        }
 
         actions.clear();
         int viewTop = top + HEADER;
