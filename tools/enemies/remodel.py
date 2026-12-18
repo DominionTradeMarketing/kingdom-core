@@ -16,18 +16,22 @@ MUSH_BROWN = Ramp("3e2618", "5e3c24", "7e5634", "a07650")
 STEM = Ramp("8a7e66", "b8ab8c", "ddd2b4", "f2ead2")
 
 
-def make_mossback_troll(name="mossback_troll", stone=STONE, moss=MOSS, eye=AMBER, seed=11):
+def make_mossback_troll(name="mossback_troll", stone=STONE, moss=MOSS, eye=AMBER, seed=11, loin=None, decor="garden",
+                        tusks="both", nose=(2.4, 3, 1.5), smooth=False):
     """Mossback Troll, matched to the Gemini concept (enemies/concept/mossback-troll.png) with brute proportions from
     Mowzie's Frostmaw and Alex's gorilla: hunched, head low and forward, huge mossy shoulders, long arms with heavy
     forearms and big hands that almost drag, short bowed legs, a garden growing on its back."""
     g = S.Model(name, 256, 256, seed)
-    skin = Mat(stone, seed=seed, scale=2.2, lo=0.2, hi=0.74)
+    skin = Mat(stone, seed=seed, scale=3.2, lo=0.12, hi=0.86) if smooth else Mat(stone, seed=seed, scale=2.2, lo=0.2, hi=0.74)
     skin_dark = Mat(stone, mid=2, seed=seed + 1, scale=2.0, lo=0.3, hi=0.85)
-    mossm = Mat(moss, seed=seed + 2, scale=2.0, lo=0.3, hi=0.66)
+    # moss: the cover material lapping over the top of the body (moss, snow, river weed). None = bare skin.
+    mossm = Mat(moss, seed=seed + 2, scale=2.0, lo=0.3, hi=0.66) if moss else None
     moss_shadow = stone[1]
-    mossy = overlay(skin, S.drip(mossm, band=1, var=3, shadow=moss_shadow, seed=seed))
-    mossy_deep = overlay(skin, S.drip(mossm, band=3, var=3, shadow=moss_shadow, seed=seed + 7))
-    drape = S.ragged_plane(Mat(moss, mid=2, seed=seed + 3, scale=1.6, ao=False), var=4, holes=0.05, seed=seed)
+    mossy = overlay(skin, S.drip(mossm, band=1, var=3, shadow=moss_shadow, seed=seed)) if moss else skin
+    mossy_deep = overlay(skin, S.drip(mossm, band=3, var=3, shadow=moss_shadow, seed=seed + 7)) if moss else skin
+    loin = loin or moss
+    drape = S.ragged_plane(Mat(loin, mid=2, seed=seed + 3, scale=1.6, ao=False), var=4, holes=0.05, seed=seed)
+    cap_mat = overlay(mossm, S.drip(mossm, band=1, var=1)) if moss else skin
     grass = S.blades(moss, seed=seed)
     fern = S.blades(Ramp("1a3418", "2a5a22", "3f7a2a", "6aa03a"), seed=seed + 1, density=0.7)
 
@@ -60,7 +64,8 @@ def make_mossback_troll(name="mossback_troll", stone=STONE, moss=MOSS, eye=AMBER
         rect(geo, f, "north", 0, h - 1, w, 1, stone[1])
         rect(geo, f, "north", w // 2 - 1, h - 1, 2, 1, stone[2])
         rect(geo, f, "bottom", 0, 0, f["bottom"][2], f["bottom"][3], stone[0])
-        S.drip(mossm, band=1, var=1, sides=("south", "east", "west"), seed=seed + 4)(geo, f)
+        if mossm:
+            S.drip(mossm, band=1, var=1, sides=("south", "east", "west"), seed=seed + 4)(geo, f)
 
     def jaw_paint(geo, f):
         skin(geo, f)
@@ -88,21 +93,23 @@ def make_mossback_troll(name="mossback_troll", stone=STONE, moss=MOSS, eye=AMBER
     root = g.bone("root", (0, 0, 0))
     body = g.bone("body", (0, 15, 2), root)
     g.cube(body, (-7.5, 12, -3.5), (15, 10, 10), skin)                                   # gut and hips
-    g.plane(body, (-6.5, 4, -3.7), 13, 10, drape)                                       # moss loincloth front
+    g.plane(body, (-6.5, 4, -3.7), 13, 10, drape)                                       # loincloth front (moss/hide)
     g.plane(body, (-6.5, 5, 6.7), 13, 9, drape)                                         # and back
-    g.cube(body, (-7.8, 11.5, -3.8), (15.6, 3, 10.6), overlay(mossm, S.drip(mossm, band=2, var=1)))  # moss belt
+    belt = Mat(loin, mid=1, seed=seed + 5, scale=1.5)
+    g.cube(body, (-7.8, 11.5, -3.8), (15.6, 3, 10.6), overlay(belt, S.drip(belt, band=2, var=1)))  # belt
 
     chest = g.bone("chest", (0, 21, 2), body, rotation=(22, 0, 0))
     g.cube(chest, (-11, 21, -5.5), (22, 12, 13), mossy)                                  # barrel chest
     g.cube(chest, (-10.5, 32, -4.5), (21, 5, 12), mossy_deep)                            # mossy hump
-    g.cube(chest, (-7, 36.5, -2.5), (14, 2.5, 8), overlay(mossm, S.drip(mossm, band=1, var=1)))  # top of the garden
-    g.plane(chest, (-8, 26, 7.6), 16, 7, drape)                                       # moss hanging down the back
-    for i, (x, z, w, h, t) in enumerate(((-6, -1, 5, 6, 10), (3, 2, 6, 7, 30), (-1, 4, 4, 5, 0), (7, -2, 4, 4, 15),
-                                         (-8, 5, 4, 5, 20), (1, -3, 5, 4, 40))):
+    if moss:
+        g.cube(chest, (-7, 36.5, -2.5), (14, 2.5, 8), cap_mat)                              # top of the hump
+        g.plane(chest, (-8, 26, 7.6), 16, 7, drape)                                     # moss hanging down the back
+    for i, (x, z, w, h, t) in ([] if decor != "garden" else enumerate(((-6, -1, 5, 6, 10), (3, 2, 6, 7, 30), (-1, 4, 4, 5, 0), (7, -2, 4, 4, 15),
+                                         (-8, 5, 4, 5, 20), (1, -3, 5, 4, 40)))):
         g.tuft(chest, (x, 37 if abs(x) < 7 else 36, z), w, h, grass if i % 2 == 0 else fern, turn=t)
     # mushrooms: two red, two brown
-    for (x, z, hgt, cap, ramp) in ((-4, 1, 3, 4, MUSH_RED), (5, 4, 2, 3, MUSH_RED), (-9, 3, 2, 3, MUSH_BROWN),
-                                   (8, 0, 2, 3, MUSH_BROWN)):
+    for (x, z, hgt, cap, ramp) in ([] if decor != "garden" else ((-4, 1, 3, 4, MUSH_RED), (5, 4, 2, 3, MUSH_RED),
+                                                                (-9, 3, 2, 3, MUSH_BROWN), (8, 0, 2, 3, MUSH_BROWN))):
         base = 39 if abs(x) < 7 else 37
         g.cube(chest, (x - 0.5, base, z - 0.5), (1, hgt, 1), Mat(STEM, seed=seed))
         g.cube(chest, (x - cap / 2, base + hgt, z - cap / 2), (cap, 1.5, cap), mushroom_cap(ramp))
@@ -110,9 +117,11 @@ def make_mossback_troll(name="mossback_troll", stone=STONE, moss=MOSS, eye=AMBER
     head = g.bone("head", (0, 29, -5), chest, rotation=(-30, 0, 0))
     g.cube(head, (-5, 24, -15), (10, 9, 10), face_paint)                                   # skull
     g.cube(head, (-5.5, 31, -15.8), (11, 2.5, 4), brow_paint)                            # heavy brow ridge
-    g.cube(head, (-1.2, 27.5, -16.2), (2.4, 3, 1.5), skin)                                # nose
-    g.cube(head, (-4, 33, -12), (8, 1.5, 6), overlay(mossm, S.drip(mossm, band=1, var=1)))  # moss cap
-    g.tuft(head, (1, 34.5, -9), 4, 4, grass)
+    g.cube(head, (-nose[0] / 2, 27.5, -15 - nose[2] + 0.3), nose, skin)                 # nose
+    if moss:
+        g.cube(head, (-4, 33, -12), (8, 1.5, 6), cap_mat)                                  # moss cap
+    if decor == "garden":
+        g.tuft(head, (1, 34.5, -9), 4, 4, grass)
     for sx in (-1, 1):
         g.cube(head, (5 if sx > 0 else -7, 28, -11), (2, 3, 1.5), skin, rot=(0, 20 * sx, -25 * sx),
                pivot=(5 * sx, 29, -10.5))                                                  # ears
@@ -120,18 +129,25 @@ def make_mossback_troll(name="mossback_troll", stone=STONE, moss=MOSS, eye=AMBER
     g.cube(jaw, (-5.5, 22, -16.5), (11, 4, 10), jaw_paint)                              # underbite jaw
     for sx in (-1, 1):
         x = 3 if sx > 0 else -5
-        g.cube(jaw, (x, 25, -16.6), (2, 4, 2), tusk_paint, rot=(0, 0, -12 * sx), pivot=(x + 1, 25, -15.6))
+        th = 2 if (tusks == "broken" and sx > 0) else 4                                    # Grimtooth's broken tusk
+        if tusks:
+            g.cube(jaw, (x, 25, -16.6), (2, th, 2), tusk_paint, rot=(0, 0, -12 * sx), pivot=(x + 1, 25, -15.6))
+    troll_decor(g, decor, chest, head, jaw, seed)
 
     for side, sx in (("right", -1), ("left", 1)):
         arm = g.bone(f"{side}_arm", (11 * sx, 30, 1), chest, rotation=(-14, 0, -6 * sx))
         xo = lambda a, w: (a if sx > 0 else -a - w)  # noqa: E731  mirror an x origin for the right side
         g.cube(arm, (xo(9.5, 10), 26, -4.5), (10, 8, 10), mossy_deep)                   # boulder shoulder
         g.cube(arm, (xo(10.5, 7), 14, -3), (7, 13, 8), skin)                              # upper arm
-        g.plane(arm, (xo(9.5, 10), 23, -4.7), 10, 4, drape)                              # moss over the shoulder front
-        g.tuft(arm, (14 * sx, 35, 0), 4, 4, grass, turn=20 * sx)
+        if moss:
+            g.plane(arm, (xo(9.5, 10), 23, -4.7), 10, 4, drape)                          # moss over the shoulder front
+        if decor == "garden":
+            g.tuft(arm, (14 * sx, 35, 0), 4, 4, grass, turn=20 * sx)
+        troll_shoulder_decor(g, decor, arm, sx, seed)
         fore = g.bone(f"{side}_forearm", (14 * sx, 15, 1), arm, rotation=(-10, 0, 0))
-        g.cube(fore, (xo(9.5, 10), 3, -4), (10, 13, 10), overlay(skin, S.drip(mossm, band=2, var=2,
-                                                                               sides=("south", "east", "west"), top=False, seed=seed + 9 * sx)))
+        fore_mat = overlay(skin, S.drip(mossm, band=2, var=2, sides=("south", "east", "west"), top=False,
+                                        seed=seed + 9 * sx)) if moss else skin
+        g.cube(fore, (xo(9.5, 10), 3, -4), (10, 13, 10), fore_mat)
         hand = g.bone(f"{side}_hand", (14 * sx, 4, 1), fore)
         g.cube(hand, (xo(10, 9), -2, -4.5), (9, 6, 10), hand_paint)
         for i, fxo in enumerate((0.3, 3.3, 6.3)):
@@ -521,8 +537,114 @@ def make_moss_wolf(name="moss_wolf", fur=WOLF_FUR, moss=MOSS, eye="5cff5c", eye_
     return g.img
 
 
+ICE = Ramp("3a5a7a", "5a86b0", "86b4dc", "b4d8f2", "e2f2fc", "ffffff")
+CRYSTAL_BLUE = Ramp("2a4a8a", "4a7ac8", "7ab0f0", "a8d4ff", "d8eeff", "ffffff")
+CRYSTAL_VIOLET = Ramp("3a2068", "6440a8", "9470d8", "bca0f4", "e0d0ff", "ffffff")
+RUST = Ramp("3a1c10", "5e2e18", "8a4a26", "b06a36", "d0904a")
+IRON = Ramp("1e1e22", "34343a", "4e4e56", "6e6e78", "9090a0")
+
+
+def _shard(ramp, seed):
+    """Paint fn for a crystal/ice shard: bright facet edge on the front, glinting tip, darker back."""
+    def fn(geo, f):
+        Mat(ramp, mid=3, seed=seed, scale=1.0, lo=0.2, hi=0.85)(geo, f)
+        for face in ("north", "east"):
+            fx, fy, w, h = f[face]
+            for y in range(h):
+                put(geo, f, face, 0, y, ramp[4])
+            put(geo, f, face, 0, 0, ramp[5])
+        for face in ("south", "west"):
+            fx, fy, w, h = f[face]
+            for y in range(h):
+                put(geo, f, face, w - 1, y, ramp[1])
+    return fn
+
+
+def _shards(g, bone, spots, ramps, seed):
+    for i, (x, y, z, w, h, rx, rz) in enumerate(spots):
+        g.cube(bone, (x - w / 2, y, z - w / 2), (w, h, w), _shard(ramps[i % len(ramps)], seed + i), rot=(rx, 0, rz),
+               pivot=(x, y, z))
+
+
+def troll_decor(g, decor, chest, head, jaw, seed):
+    """Variant extras on the back/head of the troll body."""
+    if decor in ("ice", "crystals"):
+        ramps = [ICE] if decor == "ice" else [CRYSTAL_BLUE, CRYSTAL_VIOLET]
+        _shards(g, chest, ((-5, 35, 0, 3, 9, -10, 12), (1, 36, 2, 4, 11, 5, -6), (6, 35, -1, 3, 8, -14, -20),
+                           (-1, 35, 5, 3, 7, 20, 8), (-8, 33, 4, 2, 6, 15, 35), (8, 33, 4, 2, 5, 18, -32),
+                           (3, 34, -3, 2, 5, -25, -10)), ramps, seed)
+        _shards(g, head, ((-2, 32.5, -11, 2, 3, -10, 20), (2.5, 32.5, -10, 2, 4, -5, -15)), ramps, seed + 20)
+    if decor == "grimtooth":
+        weed = Ramp("1a2a16", "2a4024", "3e5a30", "56763e", "729450")
+        g.plane(jaw, (-5, 14, -16.8), 10, 9, S.ragged_plane(Mat(weed, seed=seed, scale=1.3, streak=True, ao=False),
+                                                             var=5, seed=seed + 3))              # dripping weed beard
+        box = Mat(RUST, mid=2, seed=seed, scale=1.4)
+
+        def chest_box(geo, f):
+            box(geo, f)
+            fx, fy, w, h = f["north"]
+            rect(geo, f, "north", 0, 2, w, 1, IRON[2])                                    # iron band
+            rect(geo, f, "north", w // 2 - 1, 2, 2, 2, "d8b040")                          # padlock
+            put(geo, f, "north", w // 2 - 1, 3, "6a5010")
+        g.cube(chest, (-4, 22, -7.5), (8, 6, 3), chest_box)                                 # the toll chest
+        chain = Mat(IRON, mid=2, seed=seed, scale=1.0, lo=0.45, hi=0.55)
+        for sx in (-1, 1):
+            g.cube(chest, (-0.5, 27, -6.6), (1, 9, 1), chain, rot=(0, 0, 38 * sx), pivot=(0, 27.5, -6.1))
+
+
+def troll_shoulder_decor(g, decor, arm, sx, seed):
+    x = 14 * sx
+    if decor == "ice":
+        _shards(g, arm, ((x, 33.5, -1, 3, 7, -8, -25 * sx), (x + 3 * sx, 32, 2, 2, 5, 10, -45 * sx)), [ICE], seed + 40)
+    if decor == "crystals":
+        _shards(g, arm, ((x, 33.5, -1, 3, 8, -8, -25 * sx), (x + 3 * sx, 32, 2, 2, 5, 10, -45 * sx),
+                         (x + 5 * sx, 14, 0, 2, 4, 0, -70 * sx)), [CRYSTAL_BLUE, CRYSTAL_VIOLET], seed + 40)
+    if decor == "grimtooth":
+        shell = Ramp("6a6458", "9a9484", "c8c2b0", "e6e0d0", "f8f4ea")
+        for i, (dx, y, z) in enumerate(((1, 33.5, -2), (-1, 33.5, 2), (3, 31, 0), (4, 28, -3), (2, 20, -3.5))):
+            g.cube(arm, (x + dx * sx - 1, y, z - 1), (2, 2, 2), Mat(shell, seed=seed + i, scale=1.0))  # barnacles
+
+
+# Troll family palettes
+HILL_SKIN = Ramp("4e3220", "76502e", "9e7444", "c09460", "dab47e", "eccc9c")
+HIDE = Ramp("2a1c12", "44301e", "5e4428", "7a5a36", "967246")
+FROST_SKIN = Ramp("2e4660", "48688a", "6a8eb2", "92b4d4", "bcd6ec", "e2eef8")
+SNOW = Ramp("8aa4bc", "b0c6d8", "d4e2ee", "eaf2f8", "ffffff")
+GRIM_SKIN = Ramp("26302a", "3a463c", "52604e", "6c7a64", "8a967e", "a6b098")
+RIVER_WEED = Ramp("16261a", "24402a", "365a36", "4e7a44", "6c9a52", "8cb466")
+GOLEM_STONE = Ramp("1a1a20", "2a2a32", "3c3c46", "52525e", "6c6c7a", "8a8a98")
+GLOW_BLUE = Ramp("103060", "2060b0", "50a0f0", "a0e0ff", "e8f8ff")
+
+
+def make_hill_troll():
+    """Hill Troll (enemies/concept/12-plains-hills.png, right): tan, bald, big nose and pointed ears, hide loincloth;
+    hurls boulders. Same brute body as the Mossback Troll, no moss."""
+    return make_mossback_troll("hill_troll", stone=HILL_SKIN, moss=None, loin=HIDE, eye=Ramp("1a0e08", "2a1a10", "3a2a1a", "f0e0c0", "ffffff"),
+                               seed=51, decor="none", nose=(4, 3.5, 2), smooth=True)
+
+
+def make_frost_troll():
+    """Frost Troll (13-mountains-snow.png, middle): pale blue skin, snow lying on its back and shoulders, ice shards
+    growing out of the hump and shoulders, icy blue eyes."""
+    return make_mossback_troll("frost_troll", stone=FROST_SKIN, moss=SNOW, eye=GLOW_BLUE, seed=61, decor="ice", smooth=True)
+
+
+def make_grimtooth():
+    """Grimtooth, the river toll troll (boss-grimtooth.png): river-weed green, dripping weed beard, barnacles on the
+    shoulders, chains holding a rusty padlocked toll chest on his chest, one broken tusk."""
+    return make_mossback_troll("grimtooth", stone=GRIM_SKIN, moss=RIVER_WEED, eye=AMBER, seed=31, decor="grimtooth",
+                               tusks="broken")
+
+
+def make_crystal_golem():
+    """Crystal Golem (15-caves.png, right): dark stone body with blue and violet crystals growing out of the back,
+    head and shoulders, glowing blue eyes, no tusks."""
+    return make_mossback_troll("crystal_golem", stone=GOLEM_STONE, moss=None, loin=GOLEM_STONE, eye=GLOW_BLUE, seed=81,
+                               decor="crystals", tusks=None, nose=(2, 2, 1))
+
+
 # enemies already redone in the reference style; make_enemies.py runs these after the older generators
-REMODELED = ["mossback_troll", "cliff_harpy", "moss_wolf"]
+REMODELED = ["mossback_troll", "cliff_harpy", "moss_wolf", "hill_troll", "frost_troll", "grimtooth", "crystal_golem"]
 
 
 if __name__ == "__main__":
