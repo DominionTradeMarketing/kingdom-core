@@ -113,6 +113,7 @@ public final class KingdomCommand {
                         .then(Commands.literal("abandon").then(Commands.argument("id", StringArgumentType.word()).suggests(QUESTS)
                                 .executes(c -> reply(c, p -> QuestManager.abandon(p, StringArgumentType.getString(c, "id")))))))
                 .then(Commands.literal("companion")
+                        .executes(c -> reply(c, p -> { CompanionManager.openScreen(p); return Component.empty(); }))
                         .then(Commands.literal("summon")
                                 .executes(c -> reply(c, p -> CompanionManager.summon(p, "")))
                                 .then(Commands.argument("id", StringArgumentType.word()).suggests(COMPANIONS)

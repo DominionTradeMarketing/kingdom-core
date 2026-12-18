@@ -1,11 +1,22 @@
 {
-  "_comment": "Strength (amount = level) on the owner and everyone near.",
+  "_comment": "Support. Strength (amount = level) on everyone near every interval, and throws flasks that weaken monsters (they hit softer). Draft numbers.",
   "name": "Alchemist",
+  "role": "Support",
+  "summary": "Gives you and everyone near Strength, and throws flasks that weaken monsters so they hit you softer.",
   "ability": "strength",
   "amount": 1,
   "interval_seconds": 8,
-  "radius": 8,
+  "radius": 10,
   "recall_seconds": 60,
   "max_health": 26,
-  "skin": "minecraft:textures/entity/player/wide/noor.png"
+  "attack": "ranged",
+  "attack_damage": 3,
+  "attack_seconds": 2.0,
+  "hand": "minecraft:splash_potion",
+  "skin": "minecraft:textures/entity/player/wide/noor.png",
+  "barks": {
+    "call": ["Fresh brews, still warm.", "Mind the fumes."],
+    "fight": ["Catch!", "Bottoms up!", "Try this one!"],
+    "down": ["Wrong... mixture..."]
+  }
 }

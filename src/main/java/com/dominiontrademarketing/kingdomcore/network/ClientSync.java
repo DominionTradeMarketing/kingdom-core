@@ -515,7 +515,10 @@ public final class ClientSync {
         for (int id : com.dominiontrademarketing.kingdomcore.quest.QuestHunt.marked(player)) prey.add(id);
         o.add("prey", prey);
         o.add("contracts", com.dominiontrademarketing.kingdomcore.qol.Contracts.json(player));
-        o.add("party", PartyManager.hud(player));
+        JsonArray partyHud = PartyManager.hud(player);
+        JsonObject companionHud = com.dominiontrademarketing.kingdomcore.companion.CompanionManager.hud(player);
+        if (companionHud != null) partyHud.add(companionHud);
+        o.add("party", partyHud);
         com.dominiontrademarketing.kingdomcore.data.Clan clan = data.clanOf(player.getUUID());
         if (clan != null) {
             JsonObject c = new JsonObject();

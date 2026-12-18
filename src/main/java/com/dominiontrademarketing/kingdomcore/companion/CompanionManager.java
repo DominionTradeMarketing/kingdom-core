@@ -1,16 +1,21 @@
 package com.dominiontrademarketing.kingdomcore.companion;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 import com.dominiontrademarketing.kingdomcore.data.Definitions;
+import com.dominiontrademarketing.kingdomcore.network.ClientSync;
 import com.dominiontrademarketing.kingdomcore.data.KingdomData;
 import com.dominiontrademarketing.kingdomcore.data.PlayerRecord;
 import com.dominiontrademarketing.kingdomcore.registry.ModEntities;
 import com.dominiontrademarketing.kingdomcore.rules.CompanionDefinition;
 import com.dominiontrademarketing.kingdomcore.rules.Cooldowns;
 import com.dominiontrademarketing.kingdomcore.util.Chat;
+
+import com.google.gson.JsonObject;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -39,8 +44,13 @@ public final class CompanionManager {
         }
         if (record.activeCompanion.isEmpty()) record.activeCompanion = companionId;
         data.setDirty();
-        return Component.literal("The " + name + " joins you! ").withStyle(ChatFormatting.AQUA)
-                .append(Chat.button("Call " + name, "/kingdom companion summon " + companionId, "Call your companion", ChatFormatting.GREEN));
+        Component msg = Component.literal("The " + name + " joins you! ").withStyle(ChatFormatting.AQUA);
+        if (def != null && !def.summary().isEmpty()) {
+            msg = msg.copy().append(Component.literal(def.role() + ": ").withStyle(ChatFormatting.GOLD))
+                    .append(Component.literal(def.summary() + " ").withStyle(ChatFormatting.GRAY));
+        }
+        return msg.copy().append(Chat.button("Call " + name, "/kingdom companion summon " + companionId, "Call your companion (G key)", ChatFormatting.GREEN))
+                .append(" ").append(Chat.button("Companions", "/kingdom companion", "What each companion does", ChatFormatting.AQUA));
     }
 
     /** Makes {@code companionId} active (if given) and calls it out next to the player. */
@@ -60,8 +70,10 @@ public final class CompanionManager {
         record.activeCompanion = id;
         record.companionOut = true;
         data.setDirty();
-        spawnNear(player, def);
-        return Component.literal("Your " + def.name() + " is with you.").withStyle(ChatFormatting.AQUA);
+        CompanionEntity c = spawnNear(player, def);
+        if (c != null) c.bark(player, def, "call", true);
+        return Component.literal("Your " + def.name() + " (" + def.role() + ") is with you. ").withStyle(ChatFormatting.AQUA)
+                .append(Component.literal(def.summary()).withStyle(ChatFormatting.GRAY));
     }
 
     public static Component dismiss(ServerPlayer player) {
@@ -120,14 +132,84 @@ public final class CompanionManager {
         removeEntity(player.server, player.getUUID());
     }
 
-    private static void spawnNear(ServerPlayer player, CompanionDefinition def) {
+    private static CompanionEntity spawnNear(ServerPlayer player, CompanionDefinition def) {
         ServerLevel level = player.serverLevel();
         CompanionEntity companion = ModEntities.COMPANION.get().create(level);
-        if (companion == null) return;
+        if (companion == null) return null;
         companion.moveTo(player.getX() + 1, player.getY(), player.getZ() + 1, player.getYRot(), 0);
         companion.setup(def, player);
         level.addFreshEntity(companion);
         OUT.put(player.getUUID(), companion.getUUID());
+        return companion;
+    }
+
+    /** The companion out with this player, or null. */
+    public static CompanionEntity out(ServerPlayer player) {
+        return find(player.server, player.getUUID()) instanceof CompanionEntity c && c.isAlive() ? c : null;
+    }
+
+    /**
+     * The companion's row for the party frame (like a party member: name, health, and what it's doing, such as
+     * "Healing you"), or null when none is out.
+     */
+    public static JsonObject hud(ServerPlayer player) {
+        CompanionEntity c = out(player);
+        CompanionDefinition def = c == null ? null : c.definition();
+        if (def == null) return null;
+        JsonObject m = new JsonObject();
+        m.addProperty("name", def.name());
+        m.addProperty("companion", true);
+        m.addProperty("icon", def.hand().isEmpty() ? "minecraft:totem_of_undying" : def.hand());
+        m.addProperty("hp", Math.round(c.getHealth() * 2) / 2.0);
+        m.addProperty("max", c.getMaxHealth());
+        m.addProperty("status", c.status());
+        return m;
+    }
+
+    /**
+     * Companions page (Party tab, /kingdom companion): every companion, its role and what it does, where to get the ones
+     * you don't have, and buttons to call one. Like a Guild Wars hero panel or FFXIV's Trust list.
+     */
+    public static void openScreen(ServerPlayer player) {
+        PlayerRecord r = KingdomData.get(player.server).player(player.getUUID());
+        ClientSync.Dialog d = new ClientSync.Dialog("Companions", "minecraft:totem_of_undying");
+        d.tab("party");
+        d.subtitle("Allies who fight beside you");
+        d.chip("One out at a time", "info").chip("G: call / send home", "info").chip("Fights what you fight", "good");
+        CompanionEntity outNow = out(player);
+        if (outNow != null && outNow.definition() != null) d.chip("Out: " + outNow.definition().name(), "good");
+        d.section("Your companions");
+        List<CompanionDefinition> locked = new ArrayList<>();
+        for (CompanionDefinition def : Definitions.companions().values()) {
+            if (!r.companions.contains(def.id())) {
+                locked.add(def);
+                continue;
+            }
+            int lv = r.companionLevel(def.id());
+            boolean isOut = outNow != null && def.id().equals(outNow.companionId());
+            String icon = def.hand().isEmpty() ? "minecraft:totem_of_undying" : def.hand();
+            if (isOut) d.action(icon, def.name() + " \u00b7 " + def.role() + " (out now)", def.summary() + " Click to send home.", "kingdom companion dismiss").tag("Out");
+            else d.action(icon, "Call the " + def.name() + " \u00b7 " + def.role(), def.summary(), "kingdom companion summon " + def.id())
+                    .tag(lv > 1 ? "Lv " + lv : "Call");
+        }
+        if (r.companions.isEmpty()) d.line("You have no companions yet. Beat the Naga, then take The Wandering Cleric quest at the Tavern.");
+        if (!locked.isEmpty()) {
+            d.section("Still to find");
+            for (CompanionDefinition def : locked) {
+                String where = "Tavern quest";
+                for (var q : Definitions.quests().values()) {
+                    if (!def.id().equals(q.rewardCompanion())) continue;
+                    var boss = q.requiresBoss().isEmpty() ? null : Definitions.dungeons().get(q.requiresBoss());
+                    where = "Tavern quest \"" + q.name() + "\"" + (boss != null ? ", after the " + boss.name() : "");
+                }
+                d.locked(def.hand().isEmpty() ? "minecraft:totem_of_undying" : def.hand(), def.name() + " \u00b7 " + def.role(),
+                        def.summary() + " " + where + ".");
+            }
+        }
+        d.after("Companions attack what you hit, or what hits you, and stay near you. Train them at your kingdom's Barracks for more health and power.");
+        d.after("If one is knocked out it goes back to town; call it again after a minute.");
+        d.close("Close");
+        ClientSync.openDialog(player, d);
     }
 
     private static Entity find(MinecraftServer server, UUID owner) {
