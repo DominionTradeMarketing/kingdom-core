@@ -1225,7 +1225,35 @@ public final class PlaytestClient {
         // slimes split when they die, and the small ones aren't tagged; clear everything but players around the yard
         cmd(s, "kill @e[type=!minecraft:player,distance=..64]");
         cmd(s, "time set noon");
+        lookbook(s, w, ids);
         cmd(s, "forceload remove " + x1 + " " + z1 + " " + x2 + " " + z2);
+    }
+
+    /** One close-up per enemy type (look-<id>.png), so art changes can be judged from real game pictures.
+     * HUD and chat hidden, camera 4 blocks away at the mob's middle, death puffs of the last one gone. */
+    private static void lookbook(List<Step> s, int[] w, List<String> ids) {
+        double mx = w[0] + 0.5, mz = w[2] - 8.5;
+        tp(s, mx, w[1], mz + 4.5, mx, w[1] + 0.9, mz);
+        cmd(s, "gamerule sendCommandFeedback false");
+        run(s, () -> {
+            Minecraft.getInstance().options.hideGui = true;
+            Minecraft.getInstance().gui.getChat().clearMessages(false);
+        });
+        for (String id : ids) {
+            // Size:1 makes slimes medium; other mobs ignore it. Rotation 20 shows a little of the side.
+            cmd(s, "summon " + id + " " + mx + " " + w[1] + " " + mz
+                    + " {NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,Size:1,Tags:[\"pt_look\"],Rotation:[20f,0f]}");
+            waitTicks(s, 20);
+            shot(s, "look-" + id.substring(id.indexOf(':') + 1));
+            cmd(s, "kill @e[tag=pt_look]");
+            cmd(s, "kill @e[type=!minecraft:player,distance=..16]");
+            // a dead slime splits a moment later; clear the little ones too so they don't show in the next picture
+            waitTicks(s, 30);
+            cmd(s, "kill @e[type=!minecraft:player,distance=..16]");
+            waitTicks(s, 20);
+        }
+        run(s, () -> Minecraft.getInstance().options.hideGui = false);
+        cmd(s, "gamerule sendCommandFeedback true");
     }
 
     /** Stone floor at y, air above it; retried while the server says the area isn't loaded yet. */
