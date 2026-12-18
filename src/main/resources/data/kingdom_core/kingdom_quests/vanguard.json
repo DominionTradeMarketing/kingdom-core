@@ -8,7 +8,8 @@
       "type": "kill",
       "target": "kingdom_core:grave_knight",
       "count": 6,
-      "text": "Grave Knights laid to rest"
+      "text": "Grave Knights laid to rest",
+      "hint": "At night, 1000+ blocks from town."
     },
     {
       "type": "deliver",

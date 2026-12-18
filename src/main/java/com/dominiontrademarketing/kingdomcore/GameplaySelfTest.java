@@ -399,7 +399,8 @@ public final class GameplaySelfTest {
                     continue;
                 }
                 // Kill-only bounties pay out on the last kill, in the field (QuestManager.autoComplete).
-                boolean auto = QuestManager.autoFinishes(quest);
+                boolean auto = QuestManager.autoFinishes(quest)
+                        && quest.objectives().stream().allMatch(o -> o.type() == QuestDefinition.ObjectiveType.KILL);
                 QuestDefinition.Objective lastObjective = quest.objectives().isEmpty() ? null : quest.objectives().get(quest.objectives().size() - 1);
                 for (QuestDefinition.Objective o : quest.objectives()) {
                     switch (o.type()) {
@@ -456,6 +457,9 @@ public final class GameplaySelfTest {
                 for (QuestDefinition.Objective o : quest.objectives()) {
                     if (o.type() == QuestDefinition.ObjectiveType.DELIVER && QuestManager.countItem(hero, o.target()) != 0) bad.add(quest.id() + " items not taken");
                 }
+                // Main story: handing in a part starts the next one by itself (quest/StoryChains).
+                QuestDefinition nextPart = com.dominiontrademarketing.kingdomcore.quest.StoryChains.after(quest.id());
+                if (nextPart != null && !r.activeQuests.containsKey(nextPart.id())) bad.add(quest.id() + " handed in but the next story part " + nextPart.id() + " didn't start");
                 var after = QuestManager.status(hero, r, quest);
                 var want = quest.repeatable() && quest.cooldownMinutes() > 0 ? QuestDefinition.Status.COOLDOWN
                         : quest.repeatable() ? QuestDefinition.Status.AVAILABLE : QuestDefinition.Status.DONE;
@@ -569,6 +573,9 @@ public final class GameplaySelfTest {
                 String want = venom.objectives().get(0).hint();
                 if (want.isEmpty()) bad.add("venom_tracks objective has no hint");
                 String got = goal.get("text").getAsString();
+                // the main story step is labelled with its place in the chain (quest/StoryChains)
+                if (!got.startsWith("Naga story 1/")) bad.add("HUD step on venom_tracks has no story label: '" + got + "'");
+                got = got.replaceFirst("^Naga story \\d+/\\d+: ", "");
                 // Near town the tracker points out to the spiders' lands instead (quest/QuestHunt), with an arrow.
                 boolean outward = got.startsWith("Leave town") || got.startsWith("Head out");
                 if (!want.equals(got) && !outward) bad.add("HUD step on venom_tracks is '" + got + "', expected '" + want + "'");
@@ -577,7 +584,11 @@ public final class GameplaySelfTest {
                 r.activeQuests.clear();
             }
             String idle = hudGoal(hero).get("text").getAsString();
-            if (idle.contains("Naga")) bad.add("HUD suggests the Naga before its story: '" + idle + "'");
+            if (idle.contains("Defeat the Naga")) bad.add("HUD sends a new player at the Naga before its story: '" + idle + "'");
+            if (!idle.contains("Venom Tracks")) bad.add("HUD doesn't point a player with no quests at the main story: '" + idle + "'");
+            var chains = com.dominiontrademarketing.kingdomcore.quest.StoryChains.chains();
+            if (chains.isEmpty() || !chains.get(0).quests().equals(List.of("venom_tracks", "swamp_scout_recon", "the_poison_coil", "slay_the_naga")))
+                bad.add("Naga story chain is " + chains);
             QuestDefinition naga = Definitions.quests().get("slay_the_naga");
             if (naga != null) {
                 r.activeQuests.put(naga.id(), new int[naga.objectives().size()]);
