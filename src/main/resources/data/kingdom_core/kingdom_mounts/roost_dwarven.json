@@ -18,7 +18,7 @@
   "coats": {
     "dwarven": {
       "name": "Clockwork Hawk",
-      "texture": "kingdom_core:textures/entity/beast_dwarven.png"
+      "texture": "kingdom_core:textures/entity/mount_roost_dwarven.png"
     }
   }
 }

@@ -20,7 +20,7 @@
   "coats": {
     "sylvan": {
       "name": "Moss Owl",
-      "texture": "kingdom_core:textures/entity/beast_sylvan.png"
+      "texture": "kingdom_core:textures/entity/mount_roost_sylvan.png"
     }
   }
 }

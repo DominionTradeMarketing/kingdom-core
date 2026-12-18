@@ -74,32 +74,42 @@ public final class Mounts {
     public static final Map<String, DeferredHolder<EntityType<?>, EntityType<GeoMountEntity>>> GEO = new LinkedHashMap<>();
     /** Beast Roost themes (RoostBeast's variants). */
     public static final java.util.List<String> ROOST_THEMES = java.util.List.of("stone", "dread", "sylvan", "dwarven", "arcane");
-    /** The model/texture/animation name for a mount model: mount_&lt;model&gt;, or the Roost beast's own beast_&lt;theme&gt;. */
+    /** The model/texture/animation name for a mount model: mount_&lt;model&gt; (tools/mounts/remodel_mounts.py). */
     public static String modelAsset(String model) {
-        return model.startsWith("roost_") ? "beast_" + model.substring("roost_".length()) : "mount_" + model;
+        return "mount_" + model;
     }
 
-    /** Roost mounts are drawn at this scale of the Roost beast's model. */
-    public static final float ROOST_SCALE = 1.9f;
+    /** How much bigger than modelled each GeckoLib mount is drawn (seat height and hitbox already include it). */
+    private static final Map<String, Float> SCALE = new java.util.HashMap<>();
+
+    public static float renderScale(String model) {
+        return SCALE.getOrDefault(model, 1f);
+    }
 
     static {
-        geo("moss_wolf", 1.2f, 1.4f, 23);
-        geo("thorn_boar", 1.4f, 1.45f, 24);
-        geo("ridge_ram", 1.3f, 1.6f, 26);
-        geo("dune_strider", 1.2f, 1.6f, 25);
-        geo("ghost_stag", 1.3f, 1.9f, 28);
-        geo("pale_dire_wolf", 1.4f, 1.6f, 25);
-        geo("cinder_drake", 1.5f, 1.7f, 27);
-        // clan Beast Roost beasts: the Roost's own models (beast_<theme>), drawn 1.9x as big so they can carry a rider
-        for (String theme : ROOST_THEMES) geo("roost_" + theme, 1.4f, 2.0f, 30);
+        // seat = the saddle's top in the model (remodel_mounts.SEAT), in pixels before scaling
+        geo("moss_wolf", 1.3f, 1.7f, 23, 1.2f);
+        geo("thorn_boar", 1.5f, 1.7f, 23, 1.2f);
+        geo("ridge_ram", 1.3f, 1.9f, 25, 1.15f);
+        geo("dune_strider", 1.2f, 1.9f, 25, 1.15f);
+        geo("ghost_stag", 1.4f, 2.4f, 32, 1.15f);
+        geo("pale_dire_wolf", 1.6f, 2.0f, 23, 1.45f);
+        geo("cinder_drake", 1.8f, 2.1f, 20, 1.6f);
+        // clan Beast Roost flyers: Griffin, Moss Owl, Clockwork Hawk (feathered) and two dragons
+        geo("roost_stone", 1.6f, 2.0f, 24, 1.35f);
+        geo("roost_sylvan", 1.6f, 2.0f, 24, 1.35f);
+        geo("roost_dwarven", 1.6f, 2.0f, 24, 1.35f);
+        geo("roost_dread", 1.8f, 2.1f, 20, 1.6f);
+        geo("roost_arcane", 1.8f, 2.1f, 20, 1.6f);
     }
 
-    private static void geo(String model, float width, float height, int seatPixels) {
+    private static void geo(String model, float width, float height, int seatPixels, float scale) {
         String id = "mount_" + model;
+        SCALE.put(model, scale);
         GEO.put(model, ENTITY_TYPES.register(id, () -> EntityType.Builder.<GeoMountEntity>of(GeoMountEntity::new, MobCategory.MISC)
                 .sized(width, height)
                 .eyeHeight(height * 0.85f)
-                .passengerAttachments(seatPixels / 16f)
+                .passengerAttachments(seatPixels * scale / 16f)
                 .clientTrackingRange(10)
                 .build(id)));
     }
@@ -155,6 +165,8 @@ public final class Mounts {
     public static boolean give(ServerPlayer player, String mountId) {
         MountData data = MountData.get(player.server);
         MountData.Stable s = data.of(player.getUUID());
+        MountDefinition def = get(mountId);
+        if (def != null && !def.fromRoost().isEmpty()) s.given.add(mountId);   // an operator's gift outlives the clan check
         if (!s.owned.add(mountId)) return false;
         if (s.active.isEmpty() || get(s.active) == null) s.active = mountId;
         data.setDirty();
@@ -373,7 +385,7 @@ public final class Mounts {
         boolean changed = false;
         for (MountDefinition def : all().values()) {
             if (def.fromRoost().isEmpty()) continue;
-            boolean may = themes.contains(def.fromRoost());
+            boolean may = themes.contains(def.fromRoost()) || s.given.contains(def.id());
             if (may && s.owned.add(def.id())) {
                 changed = true;
                 player.sendSystemMessage(Component.literal("Your clan's Beast Roost lends you its " + def.name() + "! " + def.about() + " ")

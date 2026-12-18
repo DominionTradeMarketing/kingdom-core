@@ -55,9 +55,9 @@ public final class MountSelfTest {
             for (String f : new String[] {"geo/entity/" + a + ".geo.json", "animations/entity/" + a + ".animation.json", "textures/entity/" + a + ".png"}) {
                 if (MountSelfTest.class.getResource("/assets/kingdom_core/" + f) == null) bad.add("missing " + f);
             }
-            // the animations the mount plays: idle and fly for Roost beasts, idle/walk/run for the rest (+ fly for flyers)
+            // the animations the mount plays: idle/walk/run (+ fly for flyers)
             String anims = resourceText("/assets/kingdom_core/animations/entity/" + a + ".animation.json");
-            List<String> need = new ArrayList<>(model.startsWith("roost_") ? List.of("idle", "fly") : List.of("idle", "walk", "run"));
+            List<String> need = new ArrayList<>(List.of("idle", "walk", "run"));
             for (MountDefinition def : Mounts.all().values()) if (def.model().equals(model) && def.flies() && !need.contains("fly")) need.add("fly");
             for (String n : need) if (!anims.contains("\"" + n + "\"")) bad.add(a + " has no " + n + " animation");
         }
@@ -304,6 +304,7 @@ public final class MountSelfTest {
                 if (!Mounts.ROOST_THEMES.contains(def.fromRoost())) bad.add(def.id() + " has unknown Roost theme " + def.fromRoost());
                 if (!def.flies()) bad.add(def.id() + " (a Roost beast) doesn't fly");
                 s.owned.remove(def.id());
+                s.given.remove(def.id());
             }
             if (roostMounts != Mounts.ROOST_THEMES.size()) bad.add(roostMounts + " Roost mounts for " + Mounts.ROOST_THEMES.size() + " themes");
             Mounts.syncRoost(hero);
@@ -323,6 +324,13 @@ public final class MountSelfTest {
             if (s.owned.contains("roost_sylvan")) bad.add("kept the Roost beast after the Roost was gone");
             if ("roost_sylvan".equals(s.active)) bad.add("the whistle still calls a beast that went home to the Roost");
             if (Mounts.outFor(hero) != null && "roost_sylvan".equals(Mounts.outFor(hero).mountId())) bad.add("the lent beast stayed out");
+            // an operator's /kingdom mount give keeps a Roost flyer without any Roost (for trying mounts out)
+            Mounts.give(hero, "roost_dread");
+            Mounts.syncRoost(hero);
+            if (!s.owned.contains("roost_dread")) bad.add("a Roost flyer given by an operator was taken back");
+            s.owned.remove("roost_dread");
+            s.given.remove("roost_dread");
+            if ("roost_dread".equals(s.active)) s.active = s.owned.isEmpty() ? "" : s.owned.iterator().next();
         } finally {
             clan.modules.remove(roost);
             if (existing == null) kd.clans().remove(clan.id);

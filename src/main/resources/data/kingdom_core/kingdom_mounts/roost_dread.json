@@ -20,7 +20,7 @@
   "coats": {
     "dread": {
       "name": "Crimson Drake",
-      "texture": "kingdom_core:textures/entity/beast_dread.png"
+      "texture": "kingdom_core:textures/entity/mount_roost_dread.png"
     }
   }
 }

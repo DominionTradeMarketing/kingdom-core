@@ -18,7 +18,7 @@
   "coats": {
     "arcane": {
       "name": "Crystal Dragon",
-      "texture": "kingdom_core:textures/entity/beast_arcane.png"
+      "texture": "kingdom_core:textures/entity/mount_roost_arcane.png"
     }
   }
 }

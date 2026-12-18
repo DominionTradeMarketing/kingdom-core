@@ -2,7 +2,8 @@
 limbs, rotated cubes, cutout planes). make_mounts.py runs these after its older generators; same file names
 (mount_<name>), same bones the Java side needs (none by name) and the animations idle, walk, run (+ fly).
 
-Seat heights must stay what Mounts.java registers (passengerAttachments): the saddle's top is at SEAT[name] px.
+Seat heights must match Mounts.java's geo(model, w, h, seatPixels, scale): the saddle's top is at SEAT[name] px in
+the model, and the game draws the model SCALE[name] times bigger (seat = SEAT x SCALE).
   python3 tools/mounts/remodel_mounts.py [names...]
 """
 import math
@@ -12,11 +13,13 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "enemies"))
 import sculpt as S  # noqa: E402
-from sculpt import Mat, Ramp, keys, osc, put, rect  # noqa: E402
+from sculpt import Mat, Ramp, keys, osc, overlay, put, rect  # noqa: E402
 
-SEAT = {"dune_strider": 25, "cinder_drake": 27}
-# mounts drawn bigger than modelled (GeoMountRenderer withScale); seat px in Mounts.java = saddle top * scale
-SCALE = {"cinder_drake": 1.35}
+SEAT = {"moss_wolf": 23, "pale_dire_wolf": 23, "thorn_boar": 23, "ridge_ram": 25, "dune_strider": 25, "ghost_stag": 32,
+        "cinder_drake": 20, "roost_stone": 24, "roost_sylvan": 24, "roost_dwarven": 24, "roost_dread": 20, "roost_arcane": 20}
+# drawn this much bigger in game (Mounts.renderScale); keep in step with Mounts.java
+SCALE = {"moss_wolf": 1.2, "pale_dire_wolf": 1.45, "thorn_boar": 1.2, "ridge_ram": 1.15, "dune_strider": 1.15, "ghost_stag": 1.15,
+         "cinder_drake": 1.6, "roost_stone": 1.35, "roost_sylvan": 1.35, "roost_dwarven": 1.35, "roost_dread": 1.6, "roost_arcane": 1.6}
 
 LEATHER = Ramp("2a160a", "422412", "5e361a", "7a4a26", "966236", "b07c48")
 BRASS = Ramp("5a4012", "7c5a1a", "a07a26", "c49c38", "e0c050")
@@ -174,16 +177,54 @@ def make_dune_strider():
 
 # ---- Cinder Drake (Cinderwing's reward) ----------------------------------------------------------------------
 
+DRAGONS = {
+    # Cinder Drake (Cinderwing's reward): Cinderwing's own red scales and orange wings
+    "cinder_drake": dict(blanket=Ramp("1a0a06", "2a120a", "3e1c10", "5a2a18", "c49c38")),
+    # Crimson Drake (dread Roost): black scales, blood-red wings, bone horns and spikes
+    "roost_dread": dict(
+        scale=Ramp("0a0808", "141012", "201a1e", "2e262c", "40343c", "54464e"),
+        belly=Ramp("3a0a0a", "5a1010", "7e1a16", "a0281e", "c03c2a"),
+        wing=Ramp("2a0404", "4a0808", "70100c", "981e14", "c03a22"),
+        horn=Ramp("6e6250", "9a8c70", "c8bb98", "e8dfc4", "fbf6e6"),
+        blanket=Ramp("0a0a0c", "16161a", "26262c", "3a3a42", "8e2020")),
+    # Crystal Dragon (arcane Roost): violet scales, glowing blue-violet wings, crystal spikes
+    "roost_arcane": dict(
+        scale=Ramp("1e1036", "2e1a52", "442a74", "5e3e96", "7c58b6", "9c78d0"),
+        belly=Ramp("3a2a6a", "50408c", "6a5aae", "8a7cd0", "b0a4ec"),
+        wing=Ramp("2a3a8a", "3a5ab0", "5a86d8", "86b4f2", "c0e0ff"),
+        horn=Ramp("3a2068", "6440a8", "9470d8", "bca0f4", "e0d0ff", "ffffff"),
+        blanket=Ramp("10102a", "1a1a44", "28286a", "3a3a8e", "c4a04a"), crystals=True),
+}
+
+
 def make_cinder_drake():
-    """Cinder Drake: Cinderwing's own model (red dragon, membrane wings, horned head) standing on its legs, with a
-    saddle on the back. Wings fold back along the body on the ground and flap when it flies."""
+    return make_dragon("cinder_drake")
+
+
+def make_dragon(key):
+    """A riding dragon on Cinderwing's model (remodel.make_cinderwing: membrane wings on arm and finger bones, horned
+    head, long neck and spiked tail) standing on its legs with a saddle on the back. Wings fold along the body on
+    the ground and flap when it flies. Other palettes swap Cinderwing's ramps for the Roost dragons; the Crystal
+    Dragon also grows crystal clusters along its back. Refs: Ice and Fire dragons, Dragon Mounts: Legacy."""
     import remodel
+    d = DRAGONS[key]
+    saved = (remodel.DRAKE, remodel.DRAKE_BELLY, remodel.DRAKE_WING, remodel.HORN)
+    remodel.DRAKE = d.get("scale", remodel.DRAKE)
+    remodel.DRAKE_BELLY = d.get("belly", remodel.DRAKE_BELLY)
+    remodel.DRAKE_WING = d.get("wing", remodel.DRAKE_WING)
+    remodel.HORN = d.get("horn", remodel.HORN)
 
     def mount(g, body, flap):
-        top = saddle(g, body, 18, -8, 10, 9, blanket=S.ragged_plane(Mat(Ramp("1a0a06", "2a120a", "3e1c10", "5a2a18", "c49c38"), mid=2, seed=21, ao=False), var=1, seed=3))
-        assert abs(top * SCALE["cinder_drake"] - SEAT["cinder_drake"]) < 0.01, top
-        fold = {"right_wing": {"rotation": {"0.0": [0, 70, 25]}}, "left_wing": {"rotation": {"0.0": [0, -70, -25]}},
-                "right_wingtip": {"rotation": {"0.0": [0, 0, -150]}}, "left_wingtip": {"rotation": {"0.0": [0, 0, 150]}}}
+        top = saddle(g, body, 18, -8, 10, 9, blanket=S.ragged_plane(Mat(d["blanket"], mid=2, seed=21, ao=False), var=1, seed=3))
+        assert top == SEAT[key], top
+        if d.get("crystals"):
+            cr = Ramp("3a2068", "6440a8", "9470d8", "bca0f4", "e0d0ff", "ffffff")
+            for i, (x, z, h, rx, rz) in enumerate(((-2, -11, 5, -20, 15), (1.5, -11.5, 4, -25, -20), (0, 6, 6, 25, 0),
+                                                   (-2.5, 7, 4, 30, 25), (2.5, 7.5, 4, 30, -25))):
+                g.cube(body, (x - 1, 17, z - 1), (2, h, 2), Mat(cr, mid=3, seed=30 + i, scale=1.0), rot=(rx, 0, rz), pivot=(x, 17, z))
+        fold = {"right_wing": {"rotation": {"0.0": [0, 90, 70]}, "scale": {"0.0": [0.9, 1, 0.5]}},
+                "left_wing": {"rotation": {"0.0": [0, -90, -70]}, "scale": {"0.0": [0.9, 1, 0.5]}},
+                "right_wingtip": {"rotation": {"0.0": [0, -165, 0]}}, "left_wingtip": {"rotation": {"0.0": [0, 165, 0]}}}
 
         def ground(length, amp, bob):
             b = dict(fold)
@@ -206,10 +247,649 @@ def make_cinder_drake():
                 "walk": {"loop": True, "animation_length": 0.9, "bones": ground(0.9, 28, 0.5)},
                 "run": {"loop": True, "animation_length": 0.5, "bones": ground(0.5, 42, 1.0)},
                 "fly": {"loop": True, "animation_length": 1.2, "bones": fly}}
-    return remodel.make_cinderwing("mount_cinder_drake", mount=mount)
+    try:
+        return remodel.make_cinderwing("mount_" + key, mount=mount)
+    finally:
+        remodel.DRAKE, remodel.DRAKE_BELLY, remodel.DRAKE_WING, remodel.HORN = saved
 
 
-MAKERS = {"dune_strider": make_dune_strider, "cinder_drake": make_cinder_drake}
+
+# ---- shared quadruped animation --------------------------------------------------------------------------------
+
+LEGS = ("front_right", "front_left", "back_right", "back_left")
+
+
+def quad_anims(W=0.8, R=0.45, I=3.0, walk_amp=28, run_amp=46, knee=24, lows=True, extra=None):
+    """idle / walk / run for a four-legged mount with bones body, head (neck optional), tail(+tail2), the four legs
+    and <leg>_low. Walk is a 4-beat walk; run is a gallop (fronts together, backs together, body rocking)."""
+    def legs(length, amp, kn, phases):
+        out = {}
+        for name, ph in phases.items():
+            back = name.startswith("back")
+            out[name] = {"rotation": osc(length, (amp * (0.8 if back else 1), 0, 0), phase=ph)}
+            if lows:
+                out[name + "_low"] = {"rotation": osc(length, (kn * (-1 if back else 1), 0, 0), (kn * 0.45 * (-1 if back else 1), 0, 0), ph - 1.4)}
+        return out
+    walk = legs(W, walk_amp, knee, {"front_right": 0.0, "back_left": 0.35, "front_left": math.pi, "back_right": math.pi + 0.35})
+    walk.update({"body": {"position": osc(W, (0, 0.5, 0), freq=2), "rotation": osc(W, (0, 0, 1.5))},
+                 "head": {"rotation": osc(W, (3, 0, 0), freq=2, phase=0.6)},
+                 "tail": {"rotation": osc(W, (3, 10, 0))}, "tail2": {"rotation": osc(W, (0, 12, 0), phase=0.8)}})
+    run = legs(R, run_amp, knee * 1.4, {"front_right": 0.0, "front_left": 0.45, "back_right": math.pi, "back_left": math.pi + 0.45})
+    run.update({"body": {"position": osc(R, (0, 1.3, 0), phase=0.4), "rotation": osc(R, (5, 0, 0), phase=-0.6)},
+                "head": {"rotation": osc(R, (-6, 0, 0), (6, 0, 0), phase=-0.2)},
+                "tail": {"rotation": osc(R, (8, 4, 0), (-12, 0, 0))}, "tail2": {"rotation": osc(R, (6, 0, 0), phase=0.8)}})
+    idle = {"body": {"position": osc(I, (0, 0.35, 0))}, "head": {"rotation": osc(I, (3, 12, 0), phase=1.0)},
+            "tail": {"rotation": osc(I, (2, 9, 0))}, "tail2": {"rotation": osc(I, (0, 10, 0), phase=0.8)},
+            "jaw": {"rotation": osc(I / 2, (3, 0, 0), (3, 0, 0))}}
+    anims = {"idle": idle, "walk": walk, "run": run}
+    for k, v in (extra or {}).items():
+        anims[k].update(v)
+    lengths = {"idle": I, "walk": W, "run": R}
+    return {k: {"loop": True, "animation_length": lengths[k], "bones": b} for k, b in anims.items()}
+
+
+def xo(sx, a, w):
+    """x origin of a w-wide cube whose inner edge is a px from the centre line on side sx (+1 left, -1 right)."""
+    return a if sx > 0 else -a - w
+
+
+IVORY = Ramp("6e6250", "9a8c70", "c8bb98", "e8dfc4", "fbf6e6")
+IRON = Ramp("16161a", "26262c", "3a3a42", "54545e", "767682", "9a9aa8")
+MOSS = Ramp("1f3a1c", "2f5424", "45742c", "5f9433", "82b240", "a6cc5c")
+
+
+def eyes(geo, f, side_faces, col, core, y=2, w2=2):
+    for side in side_faces:
+        fx, fy, w, h = f[side]
+        if side == "north":
+            rect(geo, f, side, 0, y, w2, 1, col); rect(geo, f, side, w - w2, y, w2, 1, col)
+            put(geo, f, side, w2 - 1, y, core); put(geo, f, side, w - w2, y, core)
+        else:
+            ex = 0 if side == "east" else w - w2
+            rect(geo, f, side, ex, y, w2, 1, col); put(geo, f, side, ex + (0 if side == "east" else w2 - 1), y, core)
+
+
+# ---- Dire wolves: Moss Wolf (Stable) and Pale Dire Wolf (Pale Alpha's reward) ----------------------------------
+
+WOLF_FUR = Ramp("1e2420", "2e3630", "46504a", "606c62", "7c887c", "9aa496")
+PALE_FUR = Ramp("5a6270", "7e8694", "a4aab4", "c6cad2", "e2e4e8", "f8f9fa")
+MOSS_BLANKET = Ramp("1c2a14", "2c4020", "3e582c", "56743a", "c4a04a")
+BLOOD_CLOTH = Ramp("2a0606", "480c0c", "6a1414", "8e2020", "d4c8b0")
+
+
+def make_dire_wolf(name, fur, eye, eye_core, seed, pale=False):
+    """A dire wolf big enough to ride: huge shaggy shoulders and ruff, the back sloping to lean hips, a long
+    snarling muzzle, legs with elbows and hocks, a bushy tail. Moss Wolf: moss and white flowers on the
+    shoulders and rump, a green blanket. Pale Dire Wolf: snow-white with dark scars and stripes, red eyes, bone
+    pauldrons with spikes, a spiked iron collar and a blood-red war blanket with a skull. Refs: Mythic Mounts
+    wolves, Alex's Mobs froststalker, Born in Chaos dire hounds."""
+    g = S.Model(name, 256, 128, seed)
+    pelt = Mat(fur, seed=seed, scale=1.3, streak=True, lo=0.3, hi=0.72)
+    pelt_d = Mat(fur, mid=1, seed=seed + 1, scale=1.3, streak=True)
+    shag = S.ragged_plane(Mat(fur, mid=2, seed=seed + 3, scale=1.2, streak=True, ao=False), var=3, seed=seed)
+    shag_top = S.ragged_plane(Mat(fur, mid=3, seed=seed + 4, scale=1.2, streak=True, ao=False), edge="top", var=3, seed=seed + 2)
+    mossm = Mat(MOSS, seed=seed + 2, scale=1.8)
+    bone = Mat(IVORY, mid=3, seed=seed, scale=1.0)
+    iron = Mat(IRON, mid=3, seed=seed + 5, scale=1.2)
+
+    def striped(mat):
+        def fn(geo, f):
+            mat(geo, f)
+            if not pale:
+                return
+            for face in ("east", "west", "top"):
+                fx, fy, w, h = f[face]
+                for x in range(1, w, 5):
+                    for y in range(0, max(1, h - 2)):
+                        if (x + y) % 5 < 2:
+                            put(geo, f, face, x + (y // 3), y, fur[1])
+        return fn
+
+    body_paint = overlay(striped(pelt), S.drip(mossm, band=2, var=3, shadow=fur[1], seed=seed)) if not pale else striped(pelt)
+
+    def head_paint(geo, f):
+        striped(pelt)(geo, f)
+        fx, fy, w, h = f["north"]
+        rect(geo, f, "north", 0, 0, w, 2, fur[1])                                  # heavy brow
+        eyes(geo, f, ("north", "east", "west"), eye, eye_core, y=2)
+        rect(geo, f, "north", 0, 3, w, 1, fur[2])
+        if pale:
+            for y in range(0, h):                                                  # scar across the left eye
+                put(geo, f, "north", w - 2 + (y % 2) - 1, y, "5a1a1a")
+
+    def snout_paint(geo, f):
+        pelt(geo, f)
+        rect(geo, f, "top", 1, 0, f["top"][2] - 2, 2, "101010")                     # nose
+        for side in ("north", "east", "west"):
+            sx_, sy_, sw, sh = f[side]
+            for x in range(sw):
+                put(geo, f, side, x, sh - 1, IVORY[3] if x % 2 == 0 else "3a1414")    # upper fangs
+            rect(geo, f, side, 0, 0, sw, 1, fur[1])                                 # snarl wrinkles
+
+    def jaw_paint(geo, f):
+        pelt_d(geo, f)
+        for side in ("north", "east", "west"):
+            sx_, sy_, sw, sh = f[side]
+            for x in range(sw):
+                put(geo, f, side, x, 0, IVORY[4] if x % 2 == 1 else "3a1414")
+        rect(geo, f, "top", 0, 0, f["top"][2], f["top"][3], "5a1c1e")
+
+    def paw_paint(geo, f):
+        pelt_d(geo, f)
+        fx, fy, w, h = f["north"]
+        for x in range(0, w, 2):
+            put(geo, f, "north", x, h - 1, "e8e0d0" if pale else "141414")         # claws
+
+    def flower(geo, f):
+        for face, (fx, fy, w, h) in f.items():
+            for y in range(h):
+                for x in range(w):
+                    geo.img.putpixel((fx + x, fy + y), S.rgba("f4f0e6"))
+        if f["top"][2] >= 2:
+            put(geo, f, "top", f["top"][2] // 2, f["top"][3] // 2, "f0c830")
+
+    root = g.bone("root", (0, 0, 0))
+    body = g.bone("body", (0, 15, 0), root)
+    g.cube(body, (-6.5, 10, -13), (13, 12, 12), body_paint)                               # massive shoulders
+    g.cube(body, (-5, 11, -2), (10, 9, 13), body_paint, rot=(-4, 0, 0), pivot=(0, 20, -2))  # lean hips
+    g.cube(body, (-4, 9, -10), (8, 2, 14), pelt_d)                                         # belly
+    g.plane(body, (-6, 4, -13.2), 12, 8, shag)                                             # throat ruff
+    for sx in (-1, 1):
+        g.cube(body, (6.4 * sx, 8, -12.5), (0, 12, 10), shag, rot=(0, 0, 8 * sx), pivot=(6.4 * sx, 20, -8))  # side ruff
+    g.plane(body, (-6.8, 17, -13.4), 13.6, 7, shag_top, rot=(-30, 0, 0), pivot=(0, 22, -13.4))           # mane over neck
+    top = saddle(g, body, 21, -8, 11, 11,
+                 blanket=S.ragged_plane(Mat(BLOOD_CLOTH if pale else MOSS_BLANKET, mid=2, seed=seed + 6, ao=False), var=1, seed=4))
+    assert top == SEAT[name.replace("mount_", "")], (name, top)
+    if pale:
+        for sx in (-1, 1):                                                                 # bone pauldrons + spikes
+            pb = g.bone(f"pauldron_{'l' if sx > 0 else 'r'}", (6 * sx, 20, -9), body, rotation=(0, 0, -18 * sx))
+            g.cube(pb, (xo(sx, 4.5, 4), 17, -12), (4, 4, 7), bone)
+            for k, z in enumerate((-11, -8.5)):
+                g.cube(pb, (xo(sx, 6, 1), 21, z), (1, 4 + k, 1), bone, rot=(-15, 0, -25 * sx), pivot=(7 * sx, 21, z))
+        g.cube(body, (-5.5, 12, -14), (11, 2, 1), iron, inflate=0.3)                        # collar
+        for x in (-4, -1, 2):
+            g.cube(body, (x, 12.5, -15.5), (1, 1, 2), Mat(IRON, mid=4, seed=3))             # collar spikes
+        g.cube(body, (-1.5, 6.5, -14.2), (3, 3, 1), bone)                                   # skull badge on the chest
+    else:
+        for (x, y, z, t) in ((-3.5, 22, -11, 0), (3.5, 22, -12, 30), (-3, 20, 5, 15), (2.5, 19.8, 8, 40), (0, 19.5, 9.5, 60)):
+            g.tuft(body, (x, y, z), 4, 4, S.blades(MOSS, seed=seed, density=0.4), turn=t)
+        for (x, y, z) in ((-5, 22, -5), (4.5, 22, -10), (-2, 19.8, 7), (3, 19.6, 5)):
+            g.cube(body, (x - 1, y - 0.4, z - 1), (2, 1, 2), flower)
+
+    head = g.bone("head", (0, 19, -12), body)
+    g.cube(head, (-4, 15, -20), (8, 7, 8), head_paint)
+    g.cube(head, (-2.5, 15.5, -26.5), (5, 4, 7), snout_paint)
+    for sx in (-1, 1):
+        g.cube(head, (xo(sx, 1.5, 2), 21.5, -16), (2, 5, 2), pelt_d, rot=(-12, 0, -16 * sx), pivot=(2.5 * sx, 21.5, -15))   # ears
+        g.cube(head, (xo(sx, 3.5, 1), 14, -18), (1, 6, 5), shag, rot=(0, -12 * sx, -14 * sx), pivot=(4 * sx, 20, -16))   # cheek fur
+        if pale:
+            g.cube(head, (xo(sx, 2, 1), 21, -19), (1, 1, 6), bone, rot=(30, 0, 8 * sx), pivot=(2.5 * sx, 21.5, -19))      # bone brow horns
+    jaw = g.bone("jaw", (0, 15.5, -19), head, rotation=(6, 0, 0))
+    g.cube(jaw, (-2.2, 13.5, -26), (4.4, 2, 7), jaw_paint)
+    for sx in (-1, 1):
+        g.cube(head, (sx * 1.6 - 0.5, 13.5, -26), (1, 2, 1), Mat(IVORY, mid=4, seed=1))     # lower fangs poke up
+
+    for name_, sx, front in (("front_right", -1, True), ("front_left", 1, True), ("back_right", -1, False), ("back_left", 1, False)):
+        if front:
+            leg = g.bone(name_, (4 * sx, 15, -8), root)
+            g.cube(leg, (xo(sx, 2, 4.5), 7, -10.5), (4.5, 9, 5), pelt)                       # thick upper foreleg
+            low = g.bone(name_ + "_low", (4.2 * sx, 7.5, -8), leg)
+            g.cube(low, (xo(sx, 2.4, 3.5), 1.5, -9.8), (3.5, 6.5, 3.5), pelt_d)
+            g.cube(low, (xo(sx, 2.2, 4), 0, -11), (4, 2, 4.5), paw_paint)
+        else:
+            leg = g.bone(name_, (3.6 * sx, 17, 6), root)
+            g.cube(leg, (xo(sx, 1.4, 4.5), 9, 3), (4.5, 9, 7), pelt, rot=(16, 0, 0), pivot=(3.6 * sx, 17, 6))   # haunch
+            low = g.bone(name_ + "_low", (3.6 * sx, 9.5, 9), leg)
+            g.cube(low, (xo(sx, 2, 3), 1.5, 8), (3, 8, 3), pelt_d, rot=(-24, 0, 0), pivot=(3.6 * sx, 9.5, 9))   # hock
+            g.cube(low, (xo(sx, 1.9, 3.5), 0, 4.5), (3.5, 2, 4), paw_paint)
+    tail = g.bone("tail", (0, 19, 11), body, rotation=(40, 0, 0))
+    g.cube(tail, (-2, 9.5, 10), (4, 10, 4), overlay(pelt, S.drip(mossm, band=1, var=2, seed=seed + 5)) if not pale else pelt)
+    tail2 = g.bone("tail2", (0, 9.5, 12), tail)
+    g.plane(tail2, (-3, 2.5, 12), 6, 8, shag)
+    g.plane(tail2, (-3, 2.5, 12), 6, 8, shag, rot=(0, 90, 0), pivot=(0, 2.5, 12))
+
+    anims = quad_anims(W=0.8, R=0.42, I=2.8, walk_amp=30, run_amp=48, knee=22,
+                       extra={"idle": {"head": {"rotation": osc(2.8, (4, 12, 0), (2, 0, 0), 1.0)}}})
+    g.write(anims, bounds=(4, 4))
+    return g.img
+
+
+def make_moss_wolf():
+    return make_dire_wolf("mount_moss_wolf", WOLF_FUR, "5cff5c", "d8ffd0", 401)
+
+
+def make_pale_dire_wolf():
+    return make_dire_wolf("mount_pale_dire_wolf", PALE_FUR, "ff3a2a", "ffd0c0", 402, pale=True)
+
+
+
+# ---- Thorn Boar: armoured war boar ----------------------------------------------------------------------------
+
+BOAR_HIDE = Ramp("1e120a", "331f12", "4e321c", "6a4626", "885c32", "a47442")
+BARK = Ramp("2a1a10", "44301c", "604428", "7e5c36", "9c7646")
+THORN_LEAF = Ramp("1a2a10", "2a4018", "3e5a22", "567a2e", "74983c")
+
+
+def make_thorn_boar():
+    """Thorn Boar: a huge humped war boar. Head held low under an iron face plate, four tusks curling up past the
+    snout, a bristle crest from the brow over the hump, thorny branches with leaves growing out of its rump behind
+    the saddle, thick short legs and cloven hooves. Refs: Mythic Mounts' war boar, Alex's Mobs bison hump,
+    Warcraft orc war boars."""
+    g = S.Model("mount_thorn_boar", 256, 128, 410)
+    hide = Mat(BOAR_HIDE, seed=410, scale=1.3, streak=True, lo=0.3, hi=0.72)
+    hide_d = Mat(BOAR_HIDE, mid=1, seed=411, scale=1.3, streak=True)
+    bristle = S.ragged_plane(Mat(BOAR_HIDE, mid=1, seed=412, scale=1.1, streak=True, ao=False), edge="top", var=4, seed=3)
+    bark = Mat(BARK, seed=413, scale=1.2, streak=True)
+    tusk = Mat(IVORY, mid=3, seed=414, scale=1.0)
+    iron = Mat(IRON, mid=3, seed=415, scale=1.4)
+    hoof = Mat(Ramp("100a08", "1e1612", "2e241e", "423630"), mid=2, seed=416, scale=1.0)
+    leaf = S.ragged_plane(Mat(THORN_LEAF, mid=3, seed=417, scale=1.2, ao=False), edge="top", var=2, holes=0.15, seed=7)
+
+    def head_paint(geo, f):
+        hide(geo, f)
+        eyes(geo, f, ("east", "west"), "ffb020", "fff0a0", y=3)
+
+    def snout_paint(geo, f):
+        Mat(Ramp("2a1a16", "3e2822", "543830", "6c4a40"), mid=2, seed=72, scale=1.5)(geo, f)
+        fx, fy, w, h = f["north"]
+        rect(geo, f, "north", 1, 1, 1, 2, "120806"); rect(geo, f, "north", w - 2, 1, 1, 2, "120806")   # nostrils
+
+    def plate_paint(geo, f):
+        iron(geo, f)
+        for face in ("north", "top"):
+            fx, fy, w, h = f[face]
+            rect(geo, f, face, 0, 0, w, 1, IRON[5])
+            for x in (0, w - 1):
+                put(geo, f, face, x, h // 2, "c49c38")                               # rivets
+
+    root = g.bone("root", (0, 0, 0))
+    body = g.bone("body", (0, 14, 0), root)
+    g.cube(body, (-7, 9, -11), (14, 12, 21), hide)                                         # barrel
+    g.cube(body, (-6, 20, -13), (12, 3, 8), hide)                                          # shoulder hump
+    g.cube(body, (-5.5, 8, -9), (11, 2, 16), hide_d)                                        # belly
+    g.cube(body, (0, 22, -15), (0, 6, 10), bristle, rot=(10, 0, 0), pivot=(0, 22, -10))     # bristle crest on the hump
+    top = saddle(g, body, 21, -5, 10, 12, blanket=S.ragged_plane(Mat(Ramp("2a1a0a", "4a2e12", "6a4418", "8a5c22", "c49c38"), mid=2, seed=418, ao=False), var=1, seed=5))
+    assert top == SEAT["thorn_boar"], top
+    for i, (x, z, h, rx, rz) in enumerate(((-4, 6, 10, 20, 25), (3.5, 6.5, 11, 18, -28), (0, 8.5, 9, 35, 5),
+                                           (-5, 2, 7, 5, 40), (5, 2.5, 7, 8, -40))):
+        tb = g.bone(f"thorn{i}", (x, 20, z), body, rotation=(rx, 0, rz))
+        g.cube(tb, (x - 1, 19, z - 1), (2, 3, 2), bark)
+        g.cube(tb, (x - 0.5, 22, z - 0.5), (1, h - 2, 1), bark)
+        g.cube(tb, (x, 20 + h * 0.5, z - 0.5), (3, 1, 1), bark, rot=(0, 0, 40), pivot=(x, 20 + h * 0.5, z))
+        g.cube(tb, (x - 3, 20 + h * 0.75, z - 0.5), (3, 1, 1), bark, rot=(0, 0, -40), pivot=(x, 20 + h * 0.75, z))
+        g.plane(tb, (x - 2, 20 + h - 3, z), 4, 4, leaf, rot=(0, 45 * (i % 2 * 2 - 1), 0), pivot=(x, 20 + h - 3, z))
+
+    head = g.bone("head", (0, 16, -13), body, rotation=(14, 0, 0))
+    g.cube(head, (-5, 9, -21), (10, 9, 9), head_paint)
+    g.cube(head, (-3.5, 9, -27), (7, 5, 6), snout_paint)
+    g.cube(head, (-5.5, 13, -22), (11, 6, 6), plate_paint, inflate=0.2)                     # iron face plate
+    g.cube(head, (-0.5, 18.5, -22), (1, 3, 5), Mat(IRON, mid=4, seed=2), rot=(-25, 0, 0), pivot=(0, 18.5, -20))  # plate crest
+    g.cube(head, (0, 17, -14), (0, 5, 6), bristle)                                          # bristles behind the ears
+    jaw = g.bone("jaw", (0, 10, -19), head, rotation=(4, 0, 0))
+    g.cube(jaw, (-3, 7.5, -24), (6, 2, 6), hide_d)
+    for sx in (-1, 1):
+        g.cube(head, (xo(sx, 4.5, 2), 16, -16), (2, 4, 1), hide_d, rot=(-15, 0, -40 * sx), pivot=(5 * sx, 16, -15.5))   # ears
+        # big tusk: three ivory pieces arcing out of the jaw corner, up past the snout and back towards the eye
+        x = 4.2 * sx
+        for (y0, z0, sz, h, rx) in ((8, -26, 2.5, 4, 25), (11.2, -27.6, 2, 4, 0), (14.6, -27.4, 1.5, 3, -35), (16.8, -25.6, 1, 2, -70)):
+            g.cube(head, (x - sz / 2, y0, z0 - sz / 2), (sz, h, sz), tusk, rot=(rx, 0, -18 * sx), pivot=(x, y0, z0))
+        g.cube(jaw, (3 * sx - 0.5, 9, -23.5), (1, 3, 1), tusk, rot=(10, 0, -10 * sx), pivot=(3 * sx, 9, -23))   # small lower tusk
+
+    for name_, sx, z in (("front_right", -1, -7), ("front_left", 1, -7), ("back_right", -1, 6), ("back_left", 1, 6)):
+        leg = g.bone(name_, (4.5 * sx, 11, z), root)
+        g.cube(leg, (xo(sx, 2.5, 4), 5, z - 2), (4, 7, 4.5), hide)
+        low = g.bone(name_ + "_low", (4.5 * sx, 5.5, z), leg)
+        g.cube(low, (xo(sx, 2.8, 3.4), 1.5, z - 1.7), (3.4, 4.5, 3.4), hide_d)
+        g.cube(low, (xo(sx, 2.6, 3.8), 0, z - 2.2), (3.8, 1.5, 4), hoof)
+    tail = g.bone("tail", (0, 20, 10), body, rotation=(25, 0, 0))
+    g.cube(tail, (-0.5, 13, 9.5), (1, 7, 1), hide_d)
+    tail2 = g.bone("tail2", (0, 13, 10), tail)
+    g.plane(tail2, (-1.5, 9, 10), 3, 4, bristle)
+
+    anims = quad_anims(W=0.7, R=0.4, I=2.4, walk_amp=26, run_amp=40, knee=18,
+                       extra={"idle": {"head": {"rotation": osc(2.4, (5, 8, 0), (3, 0, 0))}},
+                              "run": {"head": {"rotation": osc(0.4, (5, 0, 0), (8, 0, 0))}}})
+    g.write(anims, bounds=(4, 4))
+    return g.img
+
+
+# ---- Ridge Ram: shaggy mountain ram -----------------------------------------------------------------------------
+
+WOOL = Ramp("5e5446", "7e735e", "a09478", "beb294", "d8ceb2", "ece4cc")
+RAM_FACE = Ramp("1e1814", "2e2620", "42382e", "584c40", "706252")
+RAM_HORN = Ramp("3a2e22", "584634", "7a644a", "9c8462", "bca47e", "d8c49c")
+CLOTH_BLUE = Ramp("101a2e", "1a2a48", "28406a", "3a5a8e", "c4a04a")
+
+
+def make_ridge_ram():
+    """Ridge Ram: a big mountain ram. Shaggy cream wool hanging in tiers off the flanks and chest, a dark face with
+    gold eyes and a beard, two massive ridged horns spiralling back, down and forward around the ears, long legs
+    with dark socks and hooves, a blue mountain blanket with a bell. Refs: Mythic Mounts rams, Alex's Mobs bison
+    wool fringes, Skyrim/WoW mountain rams."""
+    g = S.Model("mount_ridge_ram", 256, 128, 420)
+    wool = Mat(WOOL, mid=3, seed=420, scale=1.6, lo=0.35, hi=0.68)
+    wool_d = Mat(WOOL, mid=2, seed=421, scale=1.6)
+    fringe = S.ragged_plane(Mat(WOOL, mid=2, seed=422, scale=1.3, streak=True, ao=False), var=3, seed=5)
+    face = Mat(RAM_FACE, mid=2, seed=423, scale=1.2)
+    hoof = Mat(Ramp("100c08", "1c1610", "2c241c", "3e342a"), mid=2, seed=424)
+
+    def horn_paint(geo, f):
+        Mat(RAM_HORN, mid=3, seed=425, scale=1.0)(geo, f)
+        for face_ in ("north", "south", "east", "west", "top"):
+            fx, fy, w, h = f[face_]
+            for y in range(0, h, 2):
+                rect(geo, f, face_, 0, y, w, 1, RAM_HORN[1])                          # ridges
+
+    def head_paint(geo, f):
+        face(geo, f)
+        eyes(geo, f, ("east", "west"), "e8b020", "1a1008", y=1, w2=2)
+
+    root = g.bone("root", (0, 0, 0))
+    body = g.bone("body", (0, 18, 0), root)
+    g.cube(body, (-6, 13, -11), (12, 10, 21), wool)
+    g.cube(body, (-6.5, 14, -12.5), (13, 9, 5), wool_d)                                    # deep chest
+    for sx in (-1, 1):
+        g.cube(body, (6.1 * sx, 9, -11), (0, 6, 20), fringe, rot=(0, 0, 8 * sx), pivot=(6 * sx, 15, 0))   # wool fringe
+    g.plane(body, (-6, 7, -12.6), 12, 7, fringe)                                            # chest fringe
+    top = saddle(g, body, 23, -6, 11, 12, blanket=S.ragged_plane(Mat(CLOTH_BLUE, mid=2, seed=426, ao=False), var=1, seed=6))
+    assert top == SEAT["ridge_ram"], top
+    g.cube(body, (-1, 10, -14), (2, 3, 2), Mat(Ramp("5a4012", "7c5a1a", "a07a26", "c49c38", "e0c050"), mid=3, seed=1))   # bell
+
+    neck = g.bone("neck", (0, 21, -12), body, rotation=(-20, 0, 0))
+    g.cube(neck, (-3.5, 17, -17), (7, 8, 7), wool)
+    head = g.bone("head", (0, 25, -16), neck, rotation=(35, 0, 0))
+    g.cube(head, (-3, 20, -21), (6, 7, 6), head_paint)
+    g.cube(head, (-2.5, 18.5, -24), (5, 5, 4), face)                                       # muzzle
+    g.cube(head, (-1.5, 14.5, -23), (3, 4, 0), fringe)                                     # beard
+    for sx in (-1, 1):
+        g.cube(head, (xo(sx, 3, 3), 23, -18), (3, 1, 2), face, rot=(0, 0, 25 * sx), pivot=(3 * sx, 23.5, -17))   # ears
+        # spiral horn: 6 segments, each turning back, down and out
+        prev, y, z = head, 26.5, -19
+        hb = g.bone(f"horn_{'l' if sx > 0 else 'r'}", (3 * sx, y, z), head, rotation=(-10, 35 * sx, -20 * sx))
+        prev = hb
+        for j, (sz, ln) in enumerate(((3, 3), (3, 3), (2.5, 3), (2.5, 3), (2, 3), (1.5, 2.5), (1, 2))):
+            seg = g.bone(f"horn{j}_{'l' if sx > 0 else 'r'}", (3 * sx, y, z), prev, rotation=(0 if j == 0 else 52, 0, 0))
+            g.cube(seg, (3 * sx - sz / 2, y - sz / 2, z), (sz, sz, ln), horn_paint)
+            prev, z = seg, z + ln - 0.4
+
+    for name_, sx, z in (("front_right", -1, -8), ("front_left", 1, -8), ("back_right", -1, 7), ("back_left", 1, 7)):
+        leg = g.bone(name_, (3.8 * sx, 15, z), root)
+        g.cube(leg, (xo(sx, 1.8, 4), 8, z - 2), (4, 8, 4), wool_d)
+        low = g.bone(name_ + "_low", (3.8 * sx, 8.5, z), leg)
+        g.cube(low, (xo(sx, 2.3, 3), 1.5, z - 1.5), (3, 7.5, 3), face)
+        g.cube(low, (xo(sx, 2.1, 3.4), 0, z - 1.9), (3.4, 1.5, 3.8), hoof)
+    tail = g.bone("tail", (0, 21, 10), body, rotation=(30, 0, 0))
+    g.cube(tail, (-1.5, 17, 9.5), (3, 4, 2), wool)
+    tail2 = g.bone("tail2", (0, 17, 10.5), tail)
+
+    anims = quad_anims(W=0.75, R=0.42, I=3.0, walk_amp=26, run_amp=44, knee=22,
+                       extra={"idle": {"neck": {"rotation": osc(3.0, (3, 6, 0))}}})
+    g.write(anims, bounds=(4, 4))
+    return g.img
+
+
+
+# ---- Ghost Stag: Hollow Stag's reward ---------------------------------------------------------------------------
+
+STAG_BONE = Ramp("7a8894", "9caab4", "bcc8d0", "d8e0e6", "eef2f6", "ffffff")
+GHOST = Ramp("2a5a8a", "4a80b4", "6eaadc", "9cccf2", "cceaff")
+SPIRIT_CLOTH = Ramp("0e1a2a", "182a44", "243e62", "345684", "9cd8ff")
+
+
+def make_ghost_stag():
+    """Ghost Stag: a huge spectral elk. Ivory skeleton (spine, ribs, pelvis, skull with glowing sockets, long jointed
+    legs) inside a see-through glowing blue body, a mane of ghost wisps streaming back off the neck, giant branching
+    antlers with glowing tips, and a dark spirit-cloth saddle with silver trim. Drawn see-through and full-bright
+    in game (translucent mount renderer). Refs: the Hollow Stag boss, Ice and Fire ghosts, Mythic Mounts' spectral
+    stag, WoW spectral elk."""
+    g = S.Model("mount_ghost_stag", 256, 128, 430)
+    bone = Mat(STAG_BONE, mid=3, seed=430, scale=1.2, lo=0.4, hi=0.62)
+    bone_d = Mat(STAG_BONE, mid=2, seed=431, scale=1.2)
+    ghost = Mat(GHOST, mid=2, seed=432, scale=2.0, ao=False, alpha=95)
+    ghost_l = Mat(GHOST, mid=3, seed=433, scale=2.0, ao=False, alpha=120)
+    wisp = S.ragged_plane(Mat(GHOST, mid=3, seed=434, scale=1.5, ao=False, alpha=140), var=4, holes=0.1, seed=6)
+    antler = Mat(STAG_BONE, mid=4, seed=435, scale=1.0)
+    glow_tip = Mat(Ramp("7ae8ff", "a8f4ff", "d0faff", "f0ffff", "ffffff"), mid=2, seed=436)
+    silver = Ramp("3a4450", "5a6674", "8a96a4", "bcc6d0", "e8eef4")
+
+    def skull_paint(geo, f):
+        bone(geo, f)
+        eyes(geo, f, ("north", "east", "west"), "2a6a9a", "c8ffff", y=1)
+
+    def snout_paint(geo, f):
+        bone(geo, f)
+        fx, fy, w, h = f["north"]
+        put(geo, f, "north", 1, 0, STAG_BONE[0]); put(geo, f, "north", w - 2, 0, STAG_BONE[0])
+        for side in ("east", "west"):
+            fx, fy, w, h = f[side]
+            for x in range(0, w, 2):
+                put(geo, f, side, x, h - 1, STAG_BONE[1])
+
+    root = g.bone("root", (0, 0, 0))
+    body = g.bone("body", (0, 24, 0), root)
+    for z in range(-10, 11, 3):
+        g.cube(body, (-1, 28, z), (2, 2, 2), bone)                                         # spine
+    for i, z in enumerate((-8, -5, -2, 1)):
+        for sx in (-1, 1):
+            g.cube(body, (3.5 * sx - 0.5, 20, z), (1, 9, 1), bone_d if i % 2 else bone, rot=(0, 0, 14 * sx), pivot=(1.5 * sx, 29, z + 0.5))
+    g.cube(body, (-3, 25, 6), (6, 3, 4), bone)                                             # pelvis
+    g.cube(body, (-6, 19, -11), (12, 11, 22), ghost, inflate=0.5)                          # ghost flesh
+    top = saddle(g, body, 30, -6, 10, 12, leather=SPIRIT_CLOTH, trim=silver,
+                 blanket=S.ragged_plane(Mat(SPIRIT_CLOTH, mid=2, seed=437, ao=False), var=2, seed=8))
+    assert top == SEAT["ghost_stag"], top
+    for i, (x, z, rz) in enumerate(((-2.5, 6, 20), (2.5, 8, -25), (0, 10, 10))):
+        g.plane(body, (x - 3, 29, z), 6, 9, wisp, rot=(-75, 0, rz), pivot=(x, 29, z))        # wisps streaming back
+    tail = g.bone("tail", (0, 28, 11), body, rotation=(30, 0, 0))
+    g.cube(tail, (-1, 24, 10.5), (2, 4, 1), bone_d)
+    tail2 = g.bone("tail2", (0, 24, 11), tail)
+    g.plane(tail2, (-2, 19, 11), 4, 6, wisp)
+
+    neck = g.bone("neck", (0, 28, -9), body, rotation=(30, 0, 0))
+    for y in (29, 32, 35):
+        g.cube(neck, (-1, y, -10), (2, 3, 2), bone)
+    g.cube(neck, (-3, 28, -12), (6, 12, 6), ghost_l)
+    for k, y in enumerate((31, 35, 38)):
+        g.plane(neck, (-3, y - 7, -9), 6, 8, wisp, rot=(-55, 0, (k - 1) * 15), pivot=(0, y, -9))   # ghost mane
+    head = g.bone("head", (0, 39, -9), neck, rotation=(-42, 0, 0))
+    g.cube(head, (-3, 38, -12), (6, 5, 6), skull_paint)
+    g.cube(head, (-2, 37.5, -18), (4, 4, 6), snout_paint)
+    jaw = g.bone("jaw", (0, 37.5, -13), head)
+    g.cube(jaw, (-1.5, 36.5, -17), (3, 1, 5), bone_d)
+    g.cube(head, (-3.5, 37, -13), (7, 7, 8), ghost, inflate=0.3)
+    for side, sx in (("right", -1), ("left", 1)):
+        ab = g.bone(f"{side}_antler", (2 * sx, 43, -9), head, rotation=(-15, 0, -32 * sx))
+        g.cube(ab, (2 * sx - 0.5, 43, -9.5), (1, 18, 1), antler)                           # main beam
+        for k, (h, n, rx, rz) in enumerate(((3, 6, 60, 0), (6, 7, 45, 12), (10, 6, -35, -25), (13, 5, 40, 30), (16, 5, -20, 35), (18, 4, 10, -10))):
+            g.cube(ab, (2 * sx - 0.5, 43 + h, -9.5), (1, n, 1), antler, rot=(rx, 0, rz * sx), pivot=(2 * sx, 43 + h, -9))
+            g.cube(ab, (2 * sx - 0.5, 43 + h + n - 1, -9.5), (1, 1, 1), glow_tip, rot=(rx, 0, rz * sx), pivot=(2 * sx, 43 + h, -9))
+        g.cube(ab, (2 * sx - 0.5, 43, -9.5), (1, 2, 1), bone_d, inflate=0.4)
+
+    for name_, x, z, back in (("front_right", -3.5, -7, False), ("front_left", 3.5, -7, False),
+                              ("back_right", -3.5, 7, True), ("back_left", 3.5, 7, True)):
+        leg = g.bone(name_, (x, 23, z), root, rotation=(-14 if back else 0, 0, 0))
+        g.cube(leg, (x - 1, 13, z - 1), (2, 10, 2), bone)
+        g.cube(leg, (x - 2, 14, z - 2), (4, 9, 4), ghost)
+        low = g.bone(name_ + "_low", (x, 13, z), leg, rotation=(22 if back else 0, 0, 0))
+        g.cube(low, (x - 0.5, 2, z - 0.5), (1, 11, 1), bone_d)
+        g.cube(low, (x - 1.5, 2, z - 1.5), (3, 11, 3), ghost)
+        g.cube(low, (x - 1, 13, z - 1), (2, 1, 2), bone, inflate=0.3)
+        g.cube(low, (x - 1, 0, z - 1.5), (2, 2, 3), Mat(Ramp("2a323a", "3a444e", "4e5a66", "64707c")))
+
+    anims = quad_anims(W=1.0, R=0.5, I=3.0, walk_amp=24, run_amp=32, knee=20,
+                       extra={"idle": {"neck": {"rotation": osc(3.0, (4, 6, 0))}, "head": {"rotation": osc(3.0, (4, 8, 0), phase=1)}},
+                              "run": {"neck": {"rotation": osc(0.5, (5, 0, 0), (-10, 0, 0))}}})
+    g.write(anims, bounds=(4, 6))
+    return g.img
+
+
+
+# ---- Clan Beast Roost flyers: Griffin, Moss Owl, Clockwork Hawk (feathered) ------------------------------------
+
+ROOST_KINDS = {
+    "stone": dict(  # Griffin: eagle front, lion back
+        title="Griffin", seed=440,
+        head=Ramp("6a645a", "8e887c", "b4ae9e", "d6d0c0", "eeeadc", "fcfaf2"),
+        feather=Ramp("2e1c10", "4a2e1a", "6a4426", "8c5e34", "ae7c46", "d0a066"),
+        body=Ramp("4a3016", "6a4620", "8e622e", "b08040", "cca058", "e2bc78"),
+        beak=Ramp("6a4a0a", "9a7012", "c89a20", "e8c040", "f8e080"), eye=("ffb020", "1a0a00"),
+        cloth=Ramp("1a2030", "2a3448", "404e66", "5a6a84", "c4a04a"), lion=True),
+    "sylvan": dict(  # Moss Owl: owl head with a face disc and leaf ear tufts, mossy feathers
+        title="Moss Owl", seed=450,
+        head=Ramp("3a3020", "5a4a30", "7c6a46", "a08c62", "c4b088", "e2d4b0"),
+        feather=Ramp("1c2a14", "2c401c", "3e5a26", "567632", "74943e", "98b45a"),
+        body=Ramp("3a2c1a", "54402a", "6e573a", "8c704a", "aa8c60", "c8aa80"),
+        beak=Ramp("2a2018", "3e3226", "564636", "6e5c48", "8a7660"), eye=("ffc020", "100800"),
+        cloth=Ramp("142010", "22341a", "325026", "466c34", "d8c070"), owl=True),
+    "dwarven": dict(  # Clockwork Hawk: brass plates, iron frame, glowing blue eyes, gears
+        title="Clockwork Hawk", seed=460,
+        head=Ramp("4a3010", "6e4a18", "9a6e24", "c49836", "e0bc52", "f4dc84"),
+        feather=Ramp("2a1808", "4a2a10", "6e4018", "9a5a22", "c27a30", "e09a48"),
+        body=Ramp("16161a", "26262c", "3a3a42", "54545e", "767682", "9a9aa8"),
+        beak=Ramp("16161a", "26262c", "3a3a42", "54545e", "767682"), eye=("40c8ff", "e0f8ff"),
+        cloth=Ramp("2a0e08", "461a0e", "6a2a16", "8e3e20", "c49c38"), clock=True),
+}
+
+
+def make_roost_flyer(theme):
+    k = ROOST_KINDS[theme]
+    seed = k["seed"]
+    name = f"mount_roost_{theme}"
+    g = S.Model(name, 256, 128, seed)
+    headm = Mat(k["head"], mid=3, seed=seed, scale=1.3, streak=True)
+    feat = Mat(k["feather"], mid=3, seed=seed + 1, scale=1.4, streak=True)
+    feat_d = Mat(k["feather"], mid=2, seed=seed + 2, scale=1.4, streak=True)
+    bodym = Mat(k["body"], mid=3, seed=seed + 3, scale=1.4, streak=not k.get("clock"))
+    body_d = Mat(k["body"], mid=2, seed=seed + 4, scale=1.4)
+    beak = Mat(k["beak"], mid=3, seed=seed + 5, scale=1.0)
+    talon = Mat(Ramp("120e0a", "1e1812", "2e261e", "40362c"), mid=2, seed=seed + 6)
+    wingf = S.feathers_plane(k["feather"], tip_ramp=Ramp(*(["1a1410"] * 2 + ["2a2018", "3a2e22", "4a3c2e"])) if theme != "stone" else
+                             Ramp("e6e0d0", "f0ece0", "f8f6ee", "fcfbf6", "ffffff"), length_var=3, seed=seed, slope=0.35, bar_every=3)
+    covert = S.feathers_plane(k["feather"], length_var=2, seed=seed + 1, bar_every=0)
+    ruff = S.ragged_plane(Mat(k["head"], mid=2, seed=seed + 7, scale=1.2, streak=True, ao=False), var=3, seed=seed)
+    brass = Mat(ROOST_KINDS["dwarven"]["head"], mid=3, seed=3)
+
+    def plated(base):
+        def fn(geo, f):
+            base(geo, f)
+            if k.get("clock"):
+                for face in ("east", "west", "top", "north"):
+                    fx, fy, w, h = f[face]
+                    for y in range(0, h, 3):
+                        rect(geo, f, face, 0, y, w, 1, k["body"][1])
+                    for x in range(1, w, 4):
+                        put(geo, f, face, x, 1, "c49c38")                             # rivets
+        return fn
+
+    def head_paint(geo, f):
+        headm(geo, f)
+        ec, core = k["eye"]
+        if k.get("owl"):                                                           # owl face disc, huge eyes forward
+            fx, fy, w, h = f["north"]
+            rect(geo, f, "north", 0, 0, w, h, k["head"][4])
+            for ex in (1, w - 4):
+                rect(geo, f, "north", ex, 2, 3, 3, ec); put(geo, f, "north", ex + 1, 3, core)
+            rect(geo, f, "north", w // 2 - 1, 0, 2, h, k["head"][2])
+        else:
+            eyes(geo, f, ("east", "west"), ec, core, y=2)
+            fx, fy, w, h = f["north"]
+            rect(geo, f, "north", 0, 1, w, 1, k["head"][1])                          # fierce brow
+
+    root = g.bone("root", (0, 0, 0))
+    body = g.bone("body", (0, 16, 0), root)
+    g.cube(body, (-6, 12, -12), (12, 10, 11), plated(feat if not k.get("clock") else headm))   # feathered chest
+    g.cube(body, (-5.5, 11, -1), (11, 10, 12), plated(bodym))                                 # back half (lion / owl / iron)
+    g.plane(body, (-6, 7, -12.2), 12, 7, ruff)                                                  # chest ruff
+    top = saddle(g, body, 22, -8, 11, 12, blanket=S.ragged_plane(Mat(k["cloth"], mid=2, seed=seed + 8, ao=False), var=1, seed=4))
+    assert top == SEAT[f"roost_{theme}"], top
+    if k.get("clock"):
+        for sx in (-1, 1):                                                                       # gears on the flanks
+            gb = g.bone(f"gear_{'l' if sx > 0 else 'r'}", (6 * sx, 16, 5), body)
+            g.cube(gb, (xo(sx, 5.5, 1), 13, 2), (1, 6, 6), brass)
+            g.cube(gb, (xo(sx, 5.5, 1), 15, 1), (1, 2, 8), brass)
+            g.cube(gb, (xo(sx, 5.5, 1), 12, 4), (1, 8, 2), brass)
+            g.cube(gb, (xo(sx, 6.5, 1), 15, 4), (1, 2, 2), Mat(Ramp("1a4a6a", "2a7aa8", "40c8ff", "a0e8ff", "e0f8ff"), mid=2, seed=4))
+        g.cube(body, (-1, 21, 8), (2, 5, 2), body_d)                                             # exhaust pipe
+        g.cube(body, (-1.5, 25, 7.5), (3, 1, 3), brass)
+
+    neck = g.bone("neck", (0, 20, -12), body, rotation=(-18, 0, 0))
+    g.cube(neck, (-4, 16, -17), (8, 9, 7), headm)
+    g.plane(neck, (-4.2, 13, -17.2), 8.4, 6, ruff)
+    head = g.bone("head", (0, 24, -16), neck, rotation=(18, 0, 0))
+    if k.get("owl"):
+        g.cube(head, (-5, 20, -22), (10, 9, 8), head_paint)                                       # big round owl head
+        g.cube(head, (-1, 21, -23.5), (2, 3, 2), beak, rot=(-15, 0, 0), pivot=(0, 24, -22))
+        leaf = S.ragged_plane(Mat(k["feather"], mid=3, seed=seed + 9, ao=False), edge="top", var=2, seed=2)
+        for sx in (-1, 1):
+            g.cube(head, (xo(sx, 2.5, 3), 29, -19), (3, 5, 0), leaf, rot=(-10, 0, -20 * sx), pivot=(4 * sx, 29, -19))   # leaf ear tufts
+    else:
+        g.cube(head, (-3.5, 20, -22), (7, 7, 8), head_paint)
+        g.cube(head, (-2, 21.5, -26), (4, 4, 4), beak)                                            # beak
+        g.cube(head, (-1.5, 19.5, -27), (3, 3, 2), beak, rot=(25, 0, 0), pivot=(0, 22, -26))      # hooked tip
+        g.cube(head, (-3.6, 26.5, -20), (7.2, 0, 8), S.ragged_plane(Mat(k["head"], mid=3, seed=seed + 9, ao=False), edge="top", var=2, seed=3),
+               rot=(-25, 0, 0), pivot=(0, 26.5, -14))                                             # crest feathers
+        if k.get("clock"):
+            g.cube(head, (-0.5, 27, -22), (1, 3, 7), brass)                                       # brass crest fin
+    jaw = g.bone("jaw", (0, 21, -22), head)
+
+    # wings: arm + coverts + long flight feathers on the arm and the hand; folded along the back on the ground
+    for side, sx in (("right", -1), ("left", 1)):
+        wing = g.bone(f"{side}_wing", (6 * sx, 21, -9), body)
+        g.cube(wing, (xo(sx, 6, 12), 20, -10), (12, 2, 3), feat_d if not k.get("clock") else body_d)
+        g.cube(wing, (xo(sx, 6, 12), 21, -7), (12, 0, 6), covert)
+        g.cube(wing, (xo(sx, 6, 12), 20.5, -6), (12, 0, 14), wingf)
+        tip = g.bone(f"{side}_wingtip", (18 * sx, 21, -9), wing)
+        g.cube(tip, (xo(sx, 18, 12), 20.2, -9.5), (12, 1.5, 2), feat_d if not k.get("clock") else body_d)
+        g.cube(tip, (xo(sx, 18, 13), 20.6, -8), (13, 0, 16), wingf)
+
+    for name_, sx, front in (("front_right", -1, True), ("front_left", 1, True), ("back_right", -1, False), ("back_left", 1, False)):
+        if front:                                                                                 # bird legs + talons
+            leg = g.bone(name_, (3.8 * sx, 13, -8), root)
+            g.cube(leg, (xo(sx, 2, 4), 7, -10), (4, 7, 4), feat)
+            low = g.bone(name_ + "_low", (3.8 * sx, 7.5, -8), leg)
+            g.cube(low, (xo(sx, 2.8, 2), 1, -9), (2, 7, 2), beak if not k.get("owl") else feat_d)
+            for dx in (-1, 0.5, 2):
+                g.cube(low, (3.8 * sx + dx - 1, 0, -11.5), (1, 1.5, 3), talon)
+        else:                                                                                     # lion / owl / iron haunches
+            leg = g.bone(name_, (3.6 * sx, 15, 6), root)
+            g.cube(leg, (xo(sx, 1.4, 4.5), 7, 3), (4.5, 9, 7), bodym, rot=(14, 0, 0), pivot=(3.6 * sx, 15, 6))
+            low = g.bone(name_ + "_low", (3.6 * sx, 8, 8), leg)
+            g.cube(low, (xo(sx, 2, 3), 1.5, 7), (3, 7, 3), body_d, rot=(-20, 0, 0), pivot=(3.6 * sx, 8, 8))
+            g.cube(low, (xo(sx, 1.9, 3.5), 0, 4), (3.5, 2, 4), body_d if k.get("lion") else talon)
+    tail = g.bone("tail", (0, 19, 11), body, rotation=(30 if k.get("lion") else 75, 0, 0))
+    if k.get("lion"):
+        g.cube(tail, (-1, 7, 10), (2, 12, 2), bodym)
+        tail2 = g.bone("tail2", (0, 7, 11), tail)
+        g.cube(tail2, (-1.5, 3, 9.5), (3, 4, 3), Mat(k["feather"], mid=1, seed=seed + 10))       # tuft
+    else:
+        g.cube(tail, (-4, 18.5, 10), (8, 0, 11), S.feathers_plane(k["feather"], length_var=2, seed=seed + 3, slope=0.0, bar_every=3))
+        tail2 = g.bone("tail2", (0, 18.5, 20), tail)
+
+    fold = {"right_wing": {"rotation": {"0.0": [0, 90, 80]}}, "left_wing": {"rotation": {"0.0": [0, -90, -80]}},
+            "right_wingtip": {"rotation": {"0.0": [0, 0, 0]}}, "left_wingtip": {"rotation": {"0.0": [0, 0, 0]}}}
+    anims = quad_anims(W=0.8, R=0.45, I=3.0, walk_amp=26, run_amp=40, knee=20)
+    for a in ("idle", "walk", "run"):
+        anims[a]["bones"].update(fold)
+    anims["idle"]["bones"]["head"] = {"rotation": osc(3.0, (5, 16, 0), phase=1.0)}            # bird-like look around
+    F = 1.0
+    fly = {"right_wing": {"rotation": osc(F, (0, 0, 38), (0, 0, 4))}, "left_wing": {"rotation": osc(F, (0, 0, -38), (0, 0, -4))},
+           "right_wingtip": {"rotation": osc(F, (0, 0, 26), phase=-0.9)}, "left_wingtip": {"rotation": osc(F, (0, 0, -26), phase=-0.9)},
+           "body": {"position": osc(F, (0, -1.0, 0), phase=0.6)}, "neck": {"rotation": osc(F, (3, 0, 0), (12, 0, 0), phase=1.0)},
+           "head": {"rotation": {"0.0": [-12, 0, 0]}}, "tail": {"rotation": osc(F, (4, 0, 0), (-50 if not k.get("lion") else 40, 0, 0))}}
+    for leg in LEGS:
+        fly[leg] = {"rotation": {"0.0": [55 if leg.startswith("back") else -50, 0, 0]}}
+        fly[leg + "_low"] = {"rotation": {"0.0": [-40 if leg.startswith("back") else 60, 0, 0]}}
+    anims["fly"] = {"loop": True, "animation_length": F, "bones": fly}
+    g.write(anims, bounds=(6, 4))
+    return g.img
+
+
+MAKERS = {"dune_strider": make_dune_strider, "cinder_drake": make_cinder_drake,
+          "moss_wolf": make_moss_wolf, "pale_dire_wolf": make_pale_dire_wolf,
+          "thorn_boar": make_thorn_boar, "ridge_ram": make_ridge_ram,
+          "ghost_stag": make_ghost_stag,
+          "roost_stone": lambda: make_roost_flyer("stone"), "roost_sylvan": lambda: make_roost_flyer("sylvan"),
+          "roost_dwarven": lambda: make_roost_flyer("dwarven"),
+          "roost_dread": lambda: make_dragon("roost_dread"), "roost_arcane": lambda: make_dragon("roost_arcane")}
 
 if __name__ == "__main__":
     for n in sys.argv[1:] or MAKERS:
