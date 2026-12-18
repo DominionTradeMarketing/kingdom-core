@@ -81,6 +81,8 @@ public final class Watchtowers {
     public static final int REVEAL = 500;
     /** Shaft height from the door floor to the lookout floor. */
     static final int HEIGHT = 20;
+    /** Room a tower needs above its base (the tower, its roof, bell and signal fire) below the top of the world. */
+    static final int HEADROOM = HEIGHT + 12;
     static final int PLAYER_GAP = 40;
     static final long BUDGET_NANOS = 3_000_000L;
 
@@ -171,6 +173,8 @@ public final class Watchtowers {
                 int x = cx - radius + j * GRID, z = cz - radius + i * GRID;
                 double d = Math.hypot(x - cx, z - cz);
                 if (d < TOWN_GAP || d > radius || h[i][j] < sea + 6) continue;
+                // a peak near the top of the world has no room for the tower: its bell and signal fire would be cut off
+                if (h[i][j] > level.getMaxBuildHeight() - HEADROOM) continue;
                 int max = Integer.MIN_VALUE, min = Integer.MAX_VALUE;
                 for (int a = Math.max(0, i - w); a <= Math.min(n - 1, i + w); a++) {
                     for (int b = Math.max(0, j - w); b <= Math.min(n - 1, j + w); b++) {
@@ -345,6 +349,7 @@ public final class Watchtowers {
             }
         }
         if (!level.getFluidState(new BlockPos(t.x(), base - 1, t.z())).isEmpty()) return Result.SKIPPED;
+        if (base > level.getMaxBuildHeight() - HEADROOM) return Result.SKIPPED;
         BoundingBox box = new BoundingBox(t.x() - 5, low, t.z() - 5, t.x() + 5, base + HEIGHT + 8, t.z() + 5);
         if (OldLandSites.playerMade(level, box, low, base + 4)) return Result.SKIPPED;
         Direction face = facing(server, t);
