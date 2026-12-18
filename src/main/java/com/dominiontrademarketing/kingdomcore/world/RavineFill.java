@@ -128,6 +128,7 @@ public final class RavineFill {
 
     private static void onTick(ServerTickEvent.Post event) {
         MinecraftServer server = event.getServer();
+        if (!CaveEntrances.UNSAVED.isEmpty()) EntranceBook.tick(server);
         ServerLevel level = server.overworld();
         long t0 = System.nanoTime();
         Zones zones = null;
@@ -404,7 +405,10 @@ public final class RavineFill {
             }
         }
         CaveEntrances.Entrance e = CaveEntrances.place(level, cp, rnd, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, canTouch);
-        if (e != null) CaveEntrances.PLACED.add(e);
+        if (e != null) {
+            CaveEntrances.PLACED.add(e);
+            CaveEntrances.UNSAVED.add(e);
+        }
         return e;
     }
 
@@ -517,7 +521,7 @@ public final class RavineFill {
                 + " columns, " + BLOCKS.get() + " blocks), left alone: " + SKIPPED_BUILT.get() + " with player blocks, "
                 + SKIPPED_PROTECTED.get() + " on protected or kingdom land, " + MISMATCH.get() + " chunks where the terrain didn't match. "
                 + ENTRANCES.get() + " cave entrances added to old land; " + CaveEntrances.PLACED.size() + " entrances built since start. "
-                + QUEUE.size() + " chunks waiting. Entrance " + CaveEntrances.failures() + ".");
+                + QUEUE.size() + " chunks waiting. Entrance " + CaveEntrances.failures() + ". " + OldLandOres.status());
     }
 
     /**

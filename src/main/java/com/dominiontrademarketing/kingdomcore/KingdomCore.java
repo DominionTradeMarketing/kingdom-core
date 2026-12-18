@@ -195,6 +195,7 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.world.BiomeMap.register(bus);
         com.dominiontrademarketing.kingdomcore.world.BiomeRegions.register(bus);
         com.dominiontrademarketing.kingdomcore.world.RavineFill.register(bus);
+        com.dominiontrademarketing.kingdomcore.world.OldLandOres.register(bus);
     }
 
     private static void onServerTick(ServerTickEvent.Post event) {

@@ -18,6 +18,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -203,6 +204,7 @@ public final class Jeweler {
         if (shown == 0 && cuts.isEmpty()) {
             d.line("Bring me ores and gems from the caves. Each gem grows in its own kind of land.");
         }
+        d.line(whereToDig(p));
         d.action("minecraft:compass", "Where are gems found?", "Which land each gem grows in", "kingdom jeweler guide");
         d.action("minecraft:iron_pickaxe", "My mining rank", "Ore Sense, vein mining, rich ore and perks", "kingdom mining");
         d.close("Goodbye");
@@ -273,12 +275,29 @@ public final class Jeweler {
         return out;
     }
 
+    /**
+     * Where to go mining from here (person 2026-12-18: "Where am i supposed to go mining?"): the nearest marked cave
+     * entrance, with its direction and distance, and what is found how deep.
+     */
+    public static String whereToDig(ServerPlayer p) {
+        BlockPos e = com.dominiontrademarketing.kingdomcore.world.EntranceBook.nearest(p.server, p.blockPosition());
+        String depth = "Silver is in caves everywhere; Deepsteel and Onyx below Y 0.";
+        if (e == null) {
+            return "Where to dig: head 300+ blocks out of town and look for two lamp posts by stone stairs going down. That's a cave entrance. " + depth;
+        }
+        int dist = (int) Math.round(Math.sqrt(Math.pow(e.getX() - p.getX(), 2) + Math.pow(e.getZ() - p.getZ(), 2)));
+        String dir = com.dominiontrademarketing.kingdomcore.rules.ChatterSettings.compass(p.getX(), p.getZ(), e.getX(), e.getZ());
+        return "Where to dig: the nearest cave entrance is " + dist + " blocks " + dir + " (x " + e.getX() + ", z " + e.getZ()
+                + "). Look for two lamp posts by stone stairs going down. " + depth;
+    }
+
     /** The guide page: where each gem grows. */
     public static Component guide(ServerPlayer p) {
         if (!NpcManager.isNear(p, ROLE)) return tooFar();
         ClientSync.Dialog d = new ClientSync.Dialog(ROLE.title(), "minecraft:compass");
         d.subtitle("Where gems are found");
         d.greet("Gems grow in veins underground, each in its own kind of land. Silver is in caves everywhere; Deepsteel only deep down, in the dark stone.");
+        d.line(whereToDig(p));
         for (String[] w : WHERE) {
             String rough = MiningSettings.gemId(w[0], "rough");
             d.action(rough, name(rough).replace("Rough ", ""), w[1], "kingdom jeweler");

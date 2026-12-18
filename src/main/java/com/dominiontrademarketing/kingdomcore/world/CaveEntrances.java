@@ -71,6 +71,8 @@ public final class CaveEntrances {
 
     /** Entrances built since the server started (world generation threads add, the main thread reads). */
     static final Queue<Entrance> PLACED = new ConcurrentLinkedQueue<>();
+    /** Built but not yet written into the {@link EntranceBook} (that happens on the main thread). */
+    static final Queue<Entrance> UNSAVED = new ConcurrentLinkedQueue<>();
     /** Why tries failed, for /kingdom admin ravines and the self test. */
     static final AtomicLong NO_GROUND = new AtomicLong(), STEEP = new AtomicLong(), NO_CAVE = new AtomicLong();
 
@@ -90,7 +92,10 @@ public final class CaveEntrances {
             // decoration may write one chunk out from the chunk being decorated
             Entrance e = CaveEntrances.place(level, cp, ctx.random(), Heightmap.Types.OCEAN_FLOOR_WG,
                     p -> Math.abs((p.getX() >> 4) - cp.x) <= 1 && Math.abs((p.getZ() >> 4) - cp.z) <= 1);
-            if (e != null) PLACED.add(e);
+            if (e != null) {
+                PLACED.add(e);
+                UNSAVED.add(e);
+            }
             return e != null;
         }
     }

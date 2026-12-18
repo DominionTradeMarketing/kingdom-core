@@ -26,6 +26,10 @@ public final class WorldGen {
     public static final Supplier<AttachmentType<Integer>> RAVINE_PASS = ATTACHMENTS.register("ravine_pass",
             () -> AttachmentType.builder(() -> 0).serialize(Codec.INT).build());
 
+    /** Saved on each overworld chunk: the {@link OldLandOres#VERSION} that last gave it mining ores. 0 = never. */
+    public static final Supplier<AttachmentType<Integer>> ORE_PASS = ATTACHMENTS.register("ore_pass",
+            () -> AttachmentType.builder(() -> 0).serialize(Codec.INT).build());
+
     private WorldGen() {}
 
     public static void register(IEventBus modBus) {
