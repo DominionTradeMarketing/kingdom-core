@@ -32,10 +32,15 @@ public final class ClientState {
             KingdomCore.LOGGER.warn("Bad Kingdom Core state from server", e);
             return;
         }
-        // A quest just taken becomes the tracked one, like most RPGs.
+        // A quest just taken becomes the tracked one, like most RPGs, except that a new bounty doesn't push the main
+        // story off the screen (play test 2026-12-17: "all it's doing is having me do bounty quests").
         if (!first) {
+            JsonObject current = null;
+            for (JsonObject q : activeQuests()) if (str(q, "id").equals(tracked)) current = q;
+            boolean onStory = current != null && current.has("story");
             for (JsonObject q : activeQuests()) {
-                if (!before.contains(str(q, "id"))) tracked = str(q, "id");
+                if (before.contains(str(q, "id"))) continue;
+                if (q.has("story") || !onStory) tracked = str(q, "id");
             }
         }
         if (Minecraft.getInstance().screen instanceof SkillScreen screen) screen.refresh();
@@ -50,8 +55,17 @@ public final class ClientState {
             KingdomCore.LOGGER.warn("Bad Kingdom Core screen from server", e);
             return;
         }
+        if (screen.equals("toast")) {
+            RewardToasts.show(o);
+            return;
+        }
         if (screen.equals("raid_banner")) {
             RaidBanner.show(o);
+            return;
+        }
+        // biome names for Xaero's world map (world/BiomeRegions), sent once per login: not a screen
+        if (screen.equals("biome_regions")) {
+            com.dominiontrademarketing.kingdomcore.client.map.BiomeLabels.receive(o);
             return;
         }
         if (screen.equals("pouch") && Minecraft.getInstance().screen instanceof PouchScreen open) {
@@ -75,6 +89,7 @@ public final class ClientState {
             case "kingdom" -> new KingdomScreen(o);
             case "station" -> new StationScreen(o);
             case "questlog" -> new QuestLogScreen();
+            case "bosses" -> new BossPathScreen(o);
             case "travel" -> new TravelScreen(o);
             case "pouch" -> new PouchScreen(o);
             default -> null;
@@ -94,7 +109,7 @@ public final class ClientState {
         tracked = questId;
     }
 
-    /** The one quest the HUD shows: the tracked one if it is still active, otherwise the first active one. */
+    /** The one quest the HUD shows: the tracked one if it is still active, otherwise the first active one (main story parts come first). */
     @Nullable
     public static JsonObject shownQuest() {
         java.util.List<JsonObject> active = activeQuests();
@@ -126,6 +141,11 @@ public final class ClientState {
     /** Player level (0 before the server has sent one). */
     public static int level() {
         return state.has("level") ? state.get("level").getAsInt() : 0;
+    }
+
+    /** The highest gear tier the player may use (level and bosses, gear/GearTiers); 0 before the server has sent one. */
+    public static int gearTier() {
+        return state.has("gearTier") ? state.get("gearTier").getAsInt() : 0;
     }
 
     /** Share of the way to the next level, 0..1. */
@@ -180,6 +200,12 @@ public final class ClientState {
 
     public static JsonArray quests() {
         return state.has("quests") ? state.getAsJsonArray("quests") : new JsonArray();
+    }
+
+    /** The quest the log highlights as "do this next": {"id","why"}, or null. */
+    @Nullable
+    public static JsonObject questNext() {
+        return state.has("questNext") && state.get("questNext").isJsonObject() ? state.getAsJsonObject("questNext") : null;
     }
 
     /** Today's daily contracts: {"list":[{text, have, count, coins, done}], "resetIn", "chest", "chestCoins"}, or null. */

@@ -9,7 +9,8 @@
       "type": "kill",
       "target": "kingdom_core:carrion_ghoul",
       "count": 6,
-      "text": "Ghouls slain"
+      "text": "Ghouls slain",
+      "hint": "At night, 600+ blocks from town."
     }
   ],
   "rewards": {

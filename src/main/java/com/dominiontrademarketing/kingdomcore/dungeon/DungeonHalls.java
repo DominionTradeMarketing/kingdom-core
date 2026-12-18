@@ -939,7 +939,6 @@ final class DungeonHalls {
         }
         for (ServerPlayer p : fighters) {
             p.setHealth(p.getMaxHealth());
-            p.getFoodData().eat(6, 0.6f);
             p.removeEffect(MobEffects.POISON);
             p.removeEffect(MobEffects.WITHER);
             if (room.coinReward() > 0) Coins.give(p, room.coinReward(), room.name() + " cleared");

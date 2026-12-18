@@ -40,6 +40,9 @@ public final class Jeweler {
     static LongSupplier clock = System::currentTimeMillis;
     /** Most sell rows shown at once. */
     static final int MAX_ROWS = 10;
+    /** Most geodes cracked by one button press. */
+    static final int MAX_CRACK = 64;
+    static final String GEODE = "kingdom_core:geode";
     private static final NpcManager.Role ROLE = NpcManager.Role.JEWELER;
 
     /** Where each gem is found, for the guide page (matches neoforge/biome_modifier/mining_*.json). */
@@ -156,6 +159,15 @@ public final class Jeweler {
                     bulkCoins + " coins · keeps ingots and cut gems", "kingdom jeweler sell all");
         }
 
+        socketRows(p, d);
+
+        long geodes = count(p, GEODE);
+        if (geodes > 0) {
+            int cost = s.perks().crackCost();
+            d.action(GEODE, "Crack " + Math.min(geodes, MAX_CRACK) + " geode" + (geodes == 1 ? "" : "s"),
+                    (cost > 0 ? cost + " coins each · " : "Free · ") + "gems, silver, deepsteel or diamonds inside", "kingdom jeweler crack");
+        }
+
         List<String[]> cuts = cuts(p);
         if (!cuts.isEmpty()) {
             d.section("Cut gems (" + s.cutCount() + " make 1 better gem, free)");
@@ -192,9 +204,60 @@ public final class Jeweler {
             d.line("Bring me ores and gems from the caves. Each gem grows in its own kind of land.");
         }
         d.action("minecraft:compass", "Where are gems found?", "Which land each gem grows in", "kingdom jeweler guide");
+        d.action("minecraft:iron_pickaxe", "My mining rank", "Ore Sense, vein mining, rich ore and perks", "kingdom mining");
         d.close("Goodbye");
         ClientSync.openDialog(p, d);
         return Component.empty();
+    }
+
+    /** The sockets of the item in the player's main hand: gems in it (take out) and gems to set. */
+    static void socketRows(ServerPlayer p, ClientSync.Dialog d) {
+        ItemStack held = p.getMainHandItem();
+        int slots = Sockets.slots(held);
+        if (slots <= 0) return;
+        boolean weapon = !Sockets.isArmor(held);
+        List<String> in = Sockets.gems(held);
+        d.section("Sockets: " + held.getHoverName().getString() + " (" + in.size() + "/" + slots + ")");
+        for (int i = 0; i < in.size(); i++) {
+            String g = in.get(i);
+            d.action(g, "Take out " + name(g), Sockets.effect(g, weapon) + " · free, you keep the gem", "kingdom jeweler unsocket " + i);
+        }
+        if (in.size() >= slots) return;
+        var owned = Sockets.owned(p);
+        if (owned.isEmpty()) {
+            d.line("Bring gems to set in it. Better cut gems are stronger.");
+            return;
+        }
+        for (var e : owned.entrySet()) {
+            d.action(e.getKey(), "Set " + name(e.getKey()), Sockets.effect(e.getKey(), weapon) + " · you have " + e.getValue(),
+                    "kingdom jeweler socket " + e.getKey());
+        }
+    }
+
+    /** Sets one gem from the player's stock into the held item. */
+    public static Component socket(ServerPlayer p, String gem) {
+        if (!NpcManager.isNear(p, ROLE)) return tooFar();
+        ItemStack held = p.getMainHandItem();
+        if (Sockets.slots(held) <= 0) return Chat.error("Hold the weapon or armor piece you want a gem in.");
+        if (MiningSettings.parseGem(gem) == null) return Chat.error("That isn't a gem.");
+        if (Sockets.gems(held).size() >= Sockets.slots(held)) return Chat.error("Every socket is full. Take a gem out first.");
+        if (take(p, gem, 1) < 1) return Chat.error("You have no " + name(gem) + ".");
+        Sockets.add(held, gem);
+        p.level().playSound(null, p.blockPosition(), SoundEvents.SMITHING_TABLE_USE, SoundSource.PLAYERS, 0.8f, 1.3f);
+        p.level().playSound(null, p.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.0f, 1.2f);
+        open(p);
+        return Component.literal("Set " + name(gem) + ": " + Sockets.effect(gem, !Sockets.isArmor(held)) + ".").withStyle(ChatFormatting.GREEN);
+    }
+
+    /** Takes a gem out of the held item and gives it back. */
+    public static Component unsocket(ServerPlayer p, int index) {
+        if (!NpcManager.isNear(p, ROLE)) return tooFar();
+        String gem = Sockets.remove(p.getMainHandItem(), index);
+        if (gem == null) return Chat.error("There's no gem there.");
+        give(p, item(gem), 1);
+        p.level().playSound(null, p.blockPosition(), SoundEvents.GRINDSTONE_USE, SoundSource.PLAYERS, 0.5f, 1.6f);
+        open(p);
+        return Component.literal("Took out " + name(gem) + ".").withStyle(ChatFormatting.GREEN);
     }
 
     /** Gems the player has at least cut_count of (and that can go up a quality): {gem, quality}. */
@@ -220,6 +283,9 @@ public final class Jeweler {
             String rough = MiningSettings.gemId(w[0], "rough");
             d.action(rough, name(rough).replace("Rough ", ""), w[1], "kingdom jeweler");
         }
+        d.section("What gems are for");
+        d.line("Set gems into weapons and armor here: hold the item and talk to me. Better cut gems are stronger, and I take them out for free.");
+        d.line("Gemforged gear: craft it from Deepsteel ingots and a polished gem. Made for mining, with a crystal punch in a fight.");
         d.action("minecraft:arrow", "Back", "Sell and cut gems", "kingdom jeweler");
         d.close("Goodbye");
         ClientSync.openDialog(p, d);
@@ -286,6 +352,52 @@ public final class Jeweler {
         cutEffects(p);
         open(p);
         return Component.literal("Cut " + total + " better gem" + (total == 1 ? "" : "s") + ".").withStyle(ChatFormatting.GREEN);
+    }
+
+    /** Cracks up to {@value #MAX_CRACK} geodes and gives what was inside. */
+    public static Component crack(ServerPlayer p) {
+        if (!NpcManager.isNear(p, ROLE)) return tooFar();
+        MiningSettings.Perks perks = settings().perks();
+        long have = count(p, GEODE);
+        if (have <= 0) return Chat.info("You have no geodes. Ore sometimes drops one, rich ore more often.");
+        int cost = perks.crackCost();
+        long n = Math.min(have, MAX_CRACK);
+        if (cost > 0) {
+            long afford = KingdomData.get(p.server).player(p.getUUID()).coins / cost;
+            n = Math.min(n, afford);
+            if (n <= 0) return Chat.error("Cracking a geode costs " + cost + " coins.");
+        }
+        n = take(p, GEODE, n);
+        if (n <= 0) return Chat.info("You have no geodes.");
+        if (cost > 0) Coins.spend(p, n * cost);
+        java.util.Map<Item, Integer> got = new java.util.LinkedHashMap<>();
+        for (long i = 0; i < n; i++) {
+            MiningSettings.GeodeLoot loot = perks.pick(p.getRandom().nextInt(Math.max(1, perks.totalWeight())));
+            Item item = item(lootItem(loot.item(), p.getRandom().nextInt(MiningSettings.GEMS.size())));
+            if (item == Items.AIR) continue;
+            int amount = loot.min() + (loot.max() > loot.min() ? p.getRandom().nextInt(loot.max() - loot.min() + 1) : 0);
+            got.merge(item, amount, Integer::sum);
+        }
+        List<String> parts = new ArrayList<>();
+        for (var e : got.entrySet()) {
+            give(p, e.getKey(), e.getValue());
+            parts.add(e.getValue() + " " + new ItemStack(e.getKey()).getHoverName().getString());
+        }
+        var r = KingdomData.get(p.server).player(p.getUUID());
+        r.geodesCracked += (int) n;
+        KingdomData.get(p.server).setDirty();
+        p.level().playSound(null, p.blockPosition(), SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.PLAYERS, 1.0f, 0.8f);
+        p.level().playSound(null, p.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.0f, 1.4f);
+        open(p);
+        return Component.literal("Cracked " + n + " geode" + (n == 1 ? "" : "s") + ": " + String.join(", ", parts) + ".")
+                .withStyle(ChatFormatting.LIGHT_PURPLE);
+    }
+
+    /** A geode loot item: "gem:quality" becomes one gem (picked by {@code gemRoll}) of that quality. */
+    static String lootItem(String item, int gemRoll) {
+        if (!item.startsWith("gem:")) return item;
+        String q = item.substring(4);
+        return MiningSettings.gemId(MiningSettings.GEMS.get(Math.floorMod(gemRoll, MiningSettings.GEMS.size())), q);
     }
 
     /** Returns how many better gems were made, or -1 if that isn't a gem that can be cut. */
@@ -386,6 +498,58 @@ public final class Jeweler {
             for (String id : s.buys()) if (item(id) == Items.AIR) bad.add("the Jeweler buys a missing item " + id);
             for (String id : s.wantedPool()) if (item(id) == Items.AIR) bad.add("wanted list has a missing item " + id);
             for (String id : s.sellAll()) if (s.basePrice(id) <= 0) bad.add("sell all lists " + id + " with no price");
+
+            // geodes: cracking takes them all, counts them and gives something for each
+            inv.clearContent();
+            r.pouch.keySet().removeIf(key -> key.startsWith("kingdom_core:"));
+            r.pouchAuto = false;
+            int cracked = r.geodesCracked;
+            inv.setItem(2, new ItemStack(item(GEODE), 5));
+            crack(hero);
+            if (count(hero, GEODE) != 0 || r.geodesCracked - cracked != 5) bad.add("cracking 5 geodes left " + count(hero, GEODE)
+                    + " and counted " + (r.geodesCracked - cracked));
+            int got = 0;
+            for (int i = 0; i < 36; i++) got += inv.getItem(i).getCount();
+            if (got < 5) bad.add("5 geodes gave only " + got + " items");
+            r.geodesCracked = cracked;
+            for (MiningSettings.GeodeLoot g : s.perks().geode()) {
+                for (int gem = 0; gem < MiningSettings.GEMS.size(); gem++) {
+                    if (item(lootItem(g.item(), gem)) == Items.AIR) bad.add("geode loot has a missing item " + lootItem(g.item(), gem));
+                }
+            }
+
+            // sockets: set a gem in a weapon, the second won't fit (1 socket), take it out and get it back
+            inv.clearContent();
+            r.pouch.keySet().removeIf(key -> key.startsWith("kingdom_core:"));
+            String fRuby = MiningSettings.gemId("ruby", "flawless");
+            String rJade = MiningSettings.gemId("jade", "rough");
+            ItemStack sword = new ItemStack(Items.IRON_SWORD);
+            hero.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, sword);
+            inv.setItem(4, new ItemStack(item(fRuby), 1));
+            inv.setItem(6, new ItemStack(item(rJade), 2));
+            int swordSlots = Sockets.slots(hero.getMainHandItem());
+            socket(hero, fRuby);
+            ItemStack held = hero.getMainHandItem();
+            if (!Sockets.gems(held).equals(List.of(fRuby)) || count(hero, fRuby) != 0) bad.add("socketing a flawless ruby left gems "
+                    + Sockets.gems(held) + " and " + count(hero, fRuby) + " in the bag");
+            if (Math.abs(Sockets.sum(held, "ruby", true) - s.sockets().value(fRuby, true)) > 1e-9) bad.add("socketed ruby gives the wrong damage");
+            if (swordSlots == 1) {
+                socket(hero, rJade);
+                if (Sockets.gems(held).size() != 1 || count(hero, rJade) != 2) bad.add("a second gem went into a 1-socket weapon");
+            }
+            unsocket(hero, 0);
+            if (!Sockets.gems(held).isEmpty() || count(hero, fRuby) != 1) bad.add("taking the ruby out didn't give it back");
+            unsocket(hero, 3);
+            // armor: one socket per piece; dirt has none
+            ItemStack helmet = new ItemStack(Items.IRON_HELMET);
+            if (Sockets.slots(helmet) != s.sockets().armorSlots() || Sockets.slots(new ItemStack(Items.DIRT)) != 0) bad.add("wrong socket counts");
+            if (!Sockets.add(helmet, rJade) || Sockets.add(helmet, rJade) == (s.sockets().armorSlots() < 2)) bad.add("helmet socket count not kept");
+            for (String gem : MiningSettings.GEMS) {
+                for (boolean w : new boolean[] {true, false}) {
+                    if (Sockets.effect(MiningSettings.gemId(gem, "royal"), w).isEmpty()) bad.add(gem + " has no " + (w ? "weapon" : "armor") + " effect");
+                }
+            }
+            hero.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
             open(hero);
             guide(hero);
         } finally {

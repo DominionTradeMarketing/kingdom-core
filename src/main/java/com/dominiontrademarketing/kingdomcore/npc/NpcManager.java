@@ -40,11 +40,11 @@ public final class NpcManager {
     public static final String ROLE_TAG = "kingdom_core_npc";
 
     public enum Role {
-        TAVERN("Tavern Keeper", "Companions and their quests",
+        TAVERN("Tavern Keeper", "Main story and boss quests",
                 "kingdom_core:textures/entity/npc/tavern.png", 0x6B4226, Items.HONEY_BOTTLE, Items.LEATHER_BOOTS),
         CLASS_MASTER("Class Master", "Classes and skills",
                 "kingdom_core:textures/entity/npc/class_master.png", 0x7A1F1F, Items.IRON_SWORD, Items.IRON_BOOTS),
-        QUEST_BOARD("Bounty Master", "Repeatable bounties for coins",
+        QUEST_BOARD("Bounty Master", "Bounties: farm coins and XP",
                 "minecraft:textures/entity/player/wide/kai.png", 0x2F3B2A, Items.WRITABLE_BOOK, Items.CHAINMAIL_BOOTS),
         MARKET_TRADER("Market Trader", "Gear, potions and supplies for coins",
                 "minecraft:textures/entity/player/wide/alex.png", 0x8A6D1E, Items.EMERALD, Items.LEATHER_BOOTS),
@@ -54,7 +54,7 @@ public final class NpcManager {
                 "kingdom_core:textures/entity/npc/clan_registrar.png", 0x2A4A7A, Items.WRITABLE_BOOK, Items.LEATHER_BOOTS),
         DUNGEON_SCOUT("Dungeon Scout", "Boss gates and the bestiary",
                 "kingdom_core:textures/entity/npc/dungeon_scout.png", 0x3B5323, Items.SPYGLASS, Items.CHAINMAIL_BOOTS),
-        BLACKSMITH("Blacksmith", "Sells class weapons and armor",
+        BLACKSMITH("Blacksmith", "Gear for your class: buy and forge",
                 "kingdom_core:textures/entity/npc/blacksmith.png", 0x3A3A3A, Items.MACE, Items.IRON_BOOTS),
         ALCHEMIST("Alchemist", "Potions and cures",
                 "kingdom_core:textures/entity/npc/alchemist.png", 0x4B2D6B, Items.POTION, Items.LEATHER_BOOTS),
@@ -63,7 +63,9 @@ public final class NpcManager {
         STABLEMASTER("Stablemaster", "Mounts, coats and care",
                 "kingdom_core:textures/entity/npc/stablemaster.png", 0x5A3A22, Items.SADDLE, Items.LEATHER_BOOTS),
         JEWELER("Jeweler", "Buys ores and gems, cuts gems",
-                "kingdom_core:textures/entity/npc/jeweler.png", 0x2A3A6A, Items.AMETHYST_SHARD, Items.LEATHER_BOOTS);
+                "kingdom_core:textures/entity/npc/jeweler.png", 0x2A3A6A, Items.AMETHYST_SHARD, Items.LEATHER_BOOTS),
+        BANKER("Banker", "Keeps your coins safe, pays interest",
+                "kingdom_core:textures/entity/npc/banker.png", 0x1E3A2A, Items.GOLD_INGOT, Items.LEATHER_BOOTS);
 
         private final String title;
         private final String job;
@@ -220,8 +222,9 @@ public final class NpcManager {
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.SUCCESS);
         if (event.getHand() != InteractionHand.MAIN_HAND || !(event.getEntity() instanceof ServerPlayer player)) return;
-        if (role == Role.CLASS_MASTER || role == Role.TAVERN) {
-            // Their screens have no room for small talk, so they greet you in chat.
+        if (role == Role.CLASS_MASTER) {
+            // The skill screen has no room for small talk, so the Class Master greets you in chat. (The Tavern
+            // Keeper's quest dialog greets you itself; a chat line too was a duplicate, play test 2026-12-18.)
             String hello = TownNpcs.greeting(role, player);
             if (!hello.isEmpty()) player.sendSystemMessage(com.dominiontrademarketing.kingdomcore.util.Chat.npc(role.title(), hello));
         }

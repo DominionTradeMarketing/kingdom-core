@@ -18,14 +18,17 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 
 /**
- * Client only: classes and skill trees. Left: the five classes. Right: the viewed class's skills by tier.
+ * Client only: classes and skill trees. Top: the five classes as tabs. Below: the viewed class's skills, one row per
+ * tier (I-IV in the left margin, so labels never sit on the icons), each name shown in full.
  * Click a skill to see it, learn it (at the Class Master) or put it on a key. Opened by talking to the
  * Class Master, or anywhere with K (to look and change keys, not to buy).
  */
 public class SkillScreen extends Screen implements LayoutCheck {
     private static final int TILE = 20;
-    private static final int CLASS_ROW = 26;
-    private static final int TIER_ROW = 30;
+    private static final int CLASS_TAB_H = 20;
+    private static final int TIER_ROW = 24;
+    private static final int GUTTER = 18;
+    private static final String[] ROMAN = {"I", "II", "III", "IV"};
 
     private final boolean atMaster;
     private String viewClass = "";
@@ -38,6 +41,10 @@ public class SkillScreen extends Screen implements LayoutCheck {
     private int treeY;
     private int cellW;
     private int detailY;
+    private int tabsY;
+    /** Class tabs laid out: {x, width} per class; names hidden when the row would be too wide. */
+    private final List<int[]> classTabs = new ArrayList<>();
+    private boolean tabNames;
 
     public SkillScreen(boolean atMaster) {
         super(Component.literal("Skills"));
@@ -71,10 +78,12 @@ public class SkillScreen extends Screen implements LayoutCheck {
         panelH = Math.min(262, height - inset - 12);
         left = (width - panelW) / 2;
         top = inset + (height - inset - panelH) / 2;
-        treeX = left + 124;
-        treeY = top + 34;
+        tabsY = top + 32;
+        layoutClassTabs();
+        treeX = left + 8 + GUTTER;
+        treeY = tabsY + CLASS_TAB_H + 8;
         cellW = Math.max(60, (left + panelW - 8 - treeX) / 3);
-        detailY = treeY + 4 * TIER_ROW + 4;
+        detailY = treeY + 4 * TIER_ROW + 2;
 
         JsonObject cls = viewed();
         if (cls == null) return;
@@ -129,6 +138,44 @@ public class SkillScreen extends Screen implements LayoutCheck {
         }
     }
 
+    /** Class tabs in one row: icon and name, or icons only if the names don't fit. */
+    private void layoutClassTabs() {
+        classTabs.clear();
+        JsonArray classes = ClientState.classes();
+        int avail = panelW - 16;
+        int total = 0;
+        for (JsonElement e : classes) total += 26 + font.width(ClientState.str(e.getAsJsonObject(), "name")) + 4;
+        tabNames = total <= avail;
+        int x = left + 8;
+        for (JsonElement e : classes) {
+            int w = tabNames ? 26 + font.width(ClientState.str(e.getAsJsonObject(), "name")) : 22;
+            classTabs.add(new int[] {x, w});
+            x += w + 4;
+        }
+    }
+
+    @Override
+    public List<String> textProblems() {
+        List<String> out = new ArrayList<>();
+        for (JsonElement c : ClientState.classes()) {
+            JsonObject cls = ClientState.classDef(ClientState.str(c.getAsJsonObject(), "id"));
+            if (cls == null) continue;
+            for (JsonElement e : cls.getAsJsonArray("skills")) {
+                String name = ClientState.str(e.getAsJsonObject(), "name");
+                if (font.width(name) > nameW()) out.add("skill name '" + name + "' is cut off (" + font.width(name) + " > " + nameW() + " px)");
+            }
+        }
+        if (!classTabs.isEmpty()) {
+            int[] last = classTabs.get(classTabs.size() - 1);
+            if (last[0] + last[1] > left + panelW - 6) out.add("class tabs run out of the panel");
+        }
+        return out;
+    }
+
+    private int nameW() {
+        return cellW - TILE - 8;
+    }
+
     private static boolean tierOpen(JsonObject cls, int tier) {
         JsonArray tiers = cls.getAsJsonArray("tierOpen");
         return tier >= 1 && tier <= tiers.size() && tiers.get(tier - 1).getAsBoolean();
@@ -145,9 +192,8 @@ public class SkillScreen extends Screen implements LayoutCheck {
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (super.mouseClicked(mouseX, mouseY, button)) return true;
         JsonArray classes = ClientState.classes();
-        for (int i = 0; i < classes.size(); i++) {
-            int y = treeY + i * CLASS_ROW;
-            if (inside(mouseX, mouseY, left + 6, y, 112, CLASS_ROW - 2)) {
+        for (int i = 0; i < classes.size() && i < classTabs.size(); i++) {
+            if (inside(mouseX, mouseY, classTabs.get(i)[0], tabsY, classTabs.get(i)[1], CLASS_TAB_H)) {
                 viewClass = ClientState.str(classes.get(i).getAsJsonObject(), "id");
                 selected = "";
                 rebuildWidgets();
@@ -174,7 +220,7 @@ public class SkillScreen extends Screen implements LayoutCheck {
         for (JsonElement e : cls.getAsJsonArray("skills")) {
             int tier = Math.max(1, Math.min(4, ClientState.integer(e.getAsJsonObject(), "tier")));
             int col = perTier[tier]++;
-            out.add(new int[] {treeX + col * cellW, treeY + (tier - 1) * TIER_ROW + 10});
+            out.add(new int[] {treeX + col * cellW, treeY + (tier - 1) * TIER_ROW});
         }
         return out;
     }
@@ -199,8 +245,8 @@ public class SkillScreen extends Screen implements LayoutCheck {
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.renderBackground(g, mouseX, mouseY, partialTick);
         Panels.panel(g, left, top, panelW, panelH);
-        g.fill(left + 120, top + 30, left + 121, top + panelH - 6, 0x60E0B040);
         g.fill(left + 6, top + 28, left + panelW - 6, top + 29, 0x60E0B040);
+        g.fill(left + 6, tabsY + CLASS_TAB_H + 3, left + panelW - 6, tabsY + CLASS_TAB_H + 4, 0x40E0B040);
     }
 
     @Override
@@ -218,8 +264,10 @@ public class SkillScreen extends Screen implements LayoutCheck {
             g.drawString(font, "No classes loaded.", treeX, treeY, 0xFFFF8080, true);
             return;
         }
-        String title = ClientState.str(cls, "name") + "  §7" + ClientState.str(cls, "role");
-        g.drawString(font, title, treeX, top + 10 + 0, 0xFFFFFFFF, true);
+        String title = "§f" + ClientState.str(cls, "name") + "  §7" + ClientState.str(cls, "role");
+        int tx = left + 10 + font.width(header) + 12;
+        int tw = left + panelW - 30 - font.width(coins) - tx;
+        if (tw > 30) g.drawString(font, Panels.fit(font, title, tw), tx, top + 10, 0xFFFFFFFF, false);
         String tooltipSkill = renderTree(g, cls, mouseX, mouseY);
         renderDetail(g, cls);
         if (tooltipSkill != null) {
@@ -230,26 +278,23 @@ public class SkillScreen extends Screen implements LayoutCheck {
 
     private void renderClasses(GuiGraphics g, int mouseX, int mouseY) {
         JsonArray classes = ClientState.classes();
-        for (int i = 0; i < classes.size(); i++) {
+        String tip = null;
+        for (int i = 0; i < classes.size() && i < classTabs.size(); i++) {
             JsonObject c = classes.get(i).getAsJsonObject();
             String id = ClientState.str(c, "id");
-            int y = treeY + i * CLASS_ROW;
+            int x = classTabs.get(i)[0];
+            int w = classTabs.get(i)[1];
             boolean viewing = id.equals(viewClass);
             boolean mine = id.equals(ClientState.classId());
-            boolean hover = inside(mouseX, mouseY, left + 6, y, 112, CLASS_ROW - 2);
-            g.fill(left + 6, y, left + 118, y + CLASS_ROW - 2, viewing ? 0x60E0B040 : hover ? 0x30FFFFFF : 0x20000000);
-            g.renderItem(ClientState.icon(ClientState.str(c, "icon")), left + 9, y + 3);
-            g.drawString(font, ClientState.str(c, "name"), left + 28, y + 3, mine ? 0xFF7CFC7C : 0xFFFFFFFF, true);
-            String sub = mine ? "Your class" : ClientState.str(c, "role");
-            g.drawString(font, Panels.fit(font, sub, 88), left + 28, y + 13, mine ? 0xFF7CFC7C : 0xFF9A9A9A, false);
+            boolean hover = inside(mouseX, mouseY, x, tabsY, w, CLASS_TAB_H);
+            g.fill(x, tabsY, x + w, tabsY + CLASS_TAB_H, viewing ? 0xFFE0B040 : hover ? 0xFF6A6A70 : 0xFF3A3842);
+            g.fill(x + 1, tabsY + 1, x + w - 1, tabsY + CLASS_TAB_H - 1, viewing ? 0xFF4A3A18 : 0xFF24222A);
+            g.renderItem(ClientState.icon(ClientState.str(c, "icon")), x + 3, tabsY + 2);
+            if (tabNames) g.drawString(font, ClientState.str(c, "name"), x + 22, tabsY + 6, mine ? 0xFF7CFC7C : viewing ? 0xFFFFE080 : 0xFFD0D0D8, false);
+            else if (hover) tip = ClientState.str(c, "name") + (mine ? " (your class)" : "");
+            if (mine) g.fill(x + 2, tabsY + CLASS_TAB_H - 3, x + w - 2, tabsY + CLASS_TAB_H - 2, 0xFF7CFC7C);
         }
-        if (ClientState.classId().isEmpty()) {
-            int y = treeY + classes.size() * CLASS_ROW + 4;
-            for (FormattedCharSequence line : font.split(Component.literal("Pick a class to start. Your first one is free."), 108)) {
-                g.drawString(font, line, left + 8, y, 0xFFFFE080, false);
-                y += 10;
-            }
-        }
+        if (tip != null) g.renderTooltip(font, Component.literal(tip), mouseX, mouseY);
     }
 
     /** Draws the skill tiles. Returns the id of the skill under the mouse, if any. */
@@ -259,8 +304,10 @@ public class SkillScreen extends Screen implements LayoutCheck {
         for (int tier = 1; tier <= 4; tier++) {
             boolean open = tierOpen(cls, tier);
             int y = treeY + (tier - 1) * TIER_ROW;
-            String label = "Tier " + tier + (own && !open ? "  (locked)" : "");
-            g.drawString(font, label, treeX, y, own && !open ? 0xFF707070 : 0xFFE0B040, false);
+            // the tier number sits in the margin, level with its row of icons
+            String label = ROMAN[tier - 1];
+            g.drawString(font, label, left + 8 + (GUTTER - 4 - font.width(label)) / 2, y + 6, own && !open ? 0xFF606068 : 0xFFE0B040, false);
+            if (own && !open) g.fill(left + 9, y + 16, left + 8 + GUTTER - 5, y + 17, 0xFF606068);
         }
         String hovered = null;
         JsonArray skills = cls.getAsJsonArray("skills");
@@ -288,7 +335,7 @@ public class SkillScreen extends Screen implements LayoutCheck {
             int keyIndex = -1;
             for (int k = 0; k < slots.size(); k++) if (own && id.equals(slots.get(k).getAsString())) keyIndex = k;
             int nameColor = owned ? 0xFFFFFFFF : open ? 0xFFB0B0B0 : 0xFF6A6A6A;
-            g.drawString(font, Panels.fit(font, ClientState.str(s, "name"), cellW - TILE - 8), x + TILE + 4, y + 1, nameColor, false);
+            g.drawString(font, Panels.fit(font, ClientState.str(s, "name"), nameW()), x + TILE + 4, y + 1, nameColor, false);
             String sub;
             int subColor;
             if (owned) {
@@ -298,7 +345,7 @@ public class SkillScreen extends Screen implements LayoutCheck {
                 sub = (cost == 0 ? "Free" : cost + "c") + (ClientState.bool(s, "active") ? "" : " · passive");
                 subColor = buyable ? 0xFFFFD84A : 0xFF7A7A7A;
             }
-            g.drawString(font, Panels.fit(font, sub, cellW - TILE - 8), x + TILE + 4, y + 11, subColor, false);
+            g.drawString(font, Panels.fit(font, sub, nameW()), x + TILE + 4, y + 11, subColor, false);
             if (inside(mouseX, mouseY, x - 1, y - 1, cellW - 4, TILE + 2)) hovered = id;
         }
         return hovered;
@@ -311,7 +358,8 @@ public class SkillScreen extends Screen implements LayoutCheck {
         g.fill(x - 2, y - 2, x + w, y - 1, 0x40E0B040);
         JsonObject s = ClientState.skill(cls, selected);
         if (s == null) {
-            String hint = viewingOwnClass()
+            String hint = ClientState.classId().isEmpty() ? "Pick a class to start. Your first one is free. Click a class above to look at its skills."
+                    : viewingOwnClass()
                     ? (atMaster ? "Click a skill to see it and learn it." : "Click a skill to put it on a key. Learn new skills at the Class Master.")
                     : "Look through this class's skills. " + (atMaster ? "Pick it with the button below." : "Pick classes at the Class Master.");
             int ly = y + 2;

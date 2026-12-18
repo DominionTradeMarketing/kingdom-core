@@ -18,7 +18,7 @@ GECKOLIB_VERSION="4.7.1"      # same as gradle.properties (animated enemies)
 BETTER_COMBAT_VERSION="VhIOvcXP"   # Better Combat 2.4.0 (Modrinth version id, same as gradle.properties)
 PLAYERANIMATOR_VERSION="HJZB6bmA"  # Player Animator 2.0.4, needed by Better Combat
 CLOTH_CONFIG_VERSION="hKRoaPL6"    # Cloth Config 15.0.166, needed by Better Combat
-REPO="DominionTradeMarketing/kingdom-core"
+REPO="xelaton/kingdom-core"
 SERVER_DIR="${1:-$HOME/kingdom-core-server}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 

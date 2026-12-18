@@ -92,6 +92,13 @@ public final class KingdomSelfTest {
     }
 
     /** Builds real modules with a fake King and checks the blocks. */
+    /** The kingdom guide is on the step {@code want} for this player. */
+    private static void guideStep(net.minecraft.server.level.ServerPlayer player, String want, List<String> bad) {
+        KingdomGuide.Step s = KingdomGuide.step(player);
+        String got = s == null ? "done" : s.id();
+        if (!got.equals(want)) bad.add("guide step for " + player.getGameProfile().getName() + ": " + got + ", want " + want);
+    }
+
     public static String buildCheck(MinecraftServer server) {
         ServerLevel level = server.overworld();
         KingdomData data = KingdomData.get(server);
@@ -119,6 +126,18 @@ public final class KingdomSelfTest {
             data.player(king.getUUID()).bossClears.add("naga");
             for (String id : Kingdoms.materialIds(clan)) clan.stock.put(id, 100_000);
 
+            // the kingdom guide: a player who beat the Naga without a clan is told to found one, and gets the guide
+            FakePlayer loner = FakePlayerFactory.get(level, new GameProfile(UUID.fromString("00000000-0000-0000-0000-00000000c1b2"), "SmokeLoner"));
+            data.player(loner.getUUID()).bossClears.add("naga");
+            guideStep(loner, "clan", bad);
+            KingdomGuide.onBossClear(loner, "naga", true);
+            if (!KingdomGuide.pending(loner.getUUID())) bad.add("guide not queued after the first Naga clear");
+            KingdomGuide.open(loner);
+            if (KingdomGuide.goal(loner) == null) bad.add("guide: no HUD step for a player with no clan");
+            // the King with a Heart and no theme: choose the free theme, in the Kingdom Book
+            guideStep(king, "theme", bad);
+            if (!KingdomBook.json(king, clan, "build").has("guide")) bad.add("guide: Kingdom Book has no next step");
+
             // themes: the first is free, the rest cost coins
             long before = clan.bank;
             Kingdoms.unlockTheme(king, "stone");
@@ -132,6 +151,7 @@ public final class KingdomSelfTest {
             Kingdoms.setCrest(king, "unicorn");
             if (!clan.crest.equals("wolf")) bad.add("crest: " + clan.crest);
 
+            guideStep(king, "keep", bad);
             // the Keep snaps to the Heart's cell even when aimed one cell over (the play test slid off the Heart)
             Planner.Plan aimed = Planner.plan(level, clan, Definitions.modules().get("keep"), 1, new BlockPos(baseX + 3 - 16, Y, baseZ + 3 + 16), 0, null);
             if (!aimed.area(clan.heartDim).contains(clan.heartDim, clan.heart.getX(), clan.heart.getZ()))
@@ -147,6 +167,7 @@ public final class KingdomSelfTest {
             ModuleBuilder.finishAll();
             if (!keep.ok()) bad.add("keep: " + keep.message().getString());
             else {
+                if (ClanNpcs.slotsUsed(clan) == 0) guideStep(king, "steward", bad);
                 if (!level.getBlockState(clan.heart).is(HeartPedestal.BLOCK.get())) bad.add("heart pedestal not in keep at " + clan.heart + ": " + level.getBlockState(clan.heart));
                 if (!clan.heart.equals(new BlockPos(baseX + 8, Y + 1, baseZ + 8)) && clan.heart.getX() >> 4 != cx) bad.add("heart left its cell");
                 check(level, clan.firstOf("keep"), bad);
@@ -160,6 +181,62 @@ public final class KingdomSelfTest {
                     var cmd = shown.get(net.minecraft.core.component.DataComponents.CUSTOM_MODEL_DATA);
                     if (!shown.is(KingdomItems.KINGDOM_HEART.get()) || cmd == null || cmd.value() != KingdomItems.look("stone"))
                         bad.add("heart crystal shows " + shown);
+                }
+            }
+
+            // Repair: a knocked-out wall comes back, dirt in the hall goes, a player's own block stays
+            Clan.PlacedModule keepM = clan.firstOf("keep");
+            if (keepM != null) {
+                BlockPos wallAt = null;
+                BlockPos airAt = null;
+                BlockPos airAt2 = null;
+                for (var e : ModuleBlocks.blocks(keepM).entrySet()) {
+                    if (e.getKey().getY() != keepM.origin.getY() + 2) continue;
+                    BlockState t = e.getValue();
+                    if (wallAt == null && !t.isAir() && !t.hasBlockEntity() && t.isCollisionShapeFullBlock(level, e.getKey())) wallAt = e.getKey();
+                    else if (t.isAir() && airAt == null) airAt = e.getKey();
+                    else if (t.isAir() && airAt2 == null) airAt2 = e.getKey();
+                }
+                if (wallAt == null || airAt2 == null) bad.add("repair: no wall or open space found in the Keep");
+                else {
+                    BlockState wallWas = level.getBlockState(wallAt);
+                    level.setBlock(wallAt, Blocks.AIR.defaultBlockState(), 2);
+                    level.setBlock(airAt, Blocks.DIRT.defaultBlockState(), 2);
+                    level.setBlock(airAt2, Blocks.DIAMOND_BLOCK.defaultBlockState(), 2);
+                    net.minecraft.network.chat.Component msg = Kingdoms.repair(king, keepM.uid);
+                    ModuleBuilder.finishAll();
+                    if (!level.getBlockState(wallAt).equals(wallWas)) bad.add("repair: wall not restored (" + msg.getString() + ")");
+                    if (!level.getBlockState(airAt).isAir()) bad.add("repair: dirt in the hall not cleared");
+                    if (!level.getBlockState(airAt2).is(Blocks.DIAMOND_BLOCK)) bad.add("repair: removed a player's block");
+                    level.setBlock(airAt2, Blocks.AIR.defaultBlockState(), 2);
+                    if (!Kingdoms.repairOps(level, keepM, Definitions.modules().get("keep"), Definitions.themes().get(keepM.theme)).isEmpty())
+                        bad.add("repair: still blocks to fix after repairing");
+                }
+                // anyone standing inside is sent out of the front door before builders start
+                net.minecraft.world.entity.monster.Zombie inside = net.minecraft.world.entity.EntityType.ZOMBIE.create(level);
+                if (inside != null) {
+                    inside.setPersistenceRequired();
+                    inside.moveTo(clan.heart.getX() + 1.5, clan.heart.getY() + 1, clan.heart.getZ() + 1.5);
+                    level.addFreshEntity(inside);
+                    BlockPos exit = Kingdoms.clearOut(level, keepM, Definitions.modules().get("keep"));
+                    var fp = Planner.footprint(keepM, Definitions.modules().get("keep"), clan.heartDim);
+                    if (fp.contains(clan.heartDim, inside.getBlockX(), inside.getBlockZ())) bad.add("evacuate: still inside at " + inside.blockPosition());
+                    if (fp.contains(clan.heartDim, exit.getX(), exit.getZ())) bad.add("evacuate: exit inside the Keep " + exit);
+                    // and kingdom land is monster free: no wild spawns on it, wanderers sent away
+                    if (!KingdomEvents.blocksSpawn(level, inside, net.minecraft.world.entity.MobSpawnType.NATURAL, clan.heart.getX(), clan.heart.getZ()))
+                        bad.add("monsters may spawn on kingdom land");
+                    if (KingdomEvents.blocksSpawn(level, inside, net.minecraft.world.entity.MobSpawnType.NATURAL, clan.heart.getX() + 3000, clan.heart.getZ()))
+                        bad.add("monster spawns blocked far from the kingdom");
+                    if (KingdomEvents.blocksSpawn(level, inside, net.minecraft.world.entity.MobSpawnType.SPAWNER, clan.heart.getX(), clan.heart.getZ()))
+                        bad.add("spawner mobs blocked on kingdom land");
+                    inside.discard();
+                }
+                net.minecraft.world.entity.monster.Zombie wanderer = net.minecraft.world.entity.EntityType.ZOMBIE.create(level);
+                if (wanderer != null) {
+                    wanderer.moveTo(baseX - 20.5, Y + 1, baseZ - 20.5);
+                    level.addFreshEntity(wanderer);
+                    KingdomEvents.clearLand(level);
+                    if (wanderer.isAlive()) bad.add("a wild monster on kingdom land wasn't sent away");
                 }
             }
 

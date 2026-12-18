@@ -1,0 +1,16 @@
+{
+  "type": "kingdom_core:gear_upgrade",
+  "template": {
+    "item": "kingdom_core:wolf_pelt"
+  },
+  "base": {
+    "item": "kingdom_core:gloomspun_boots"
+  },
+  "addition": {
+    "item": "kingdom_core:lichbound_silver"
+  },
+  "result": {
+    "id": "kingdom_core:lichbound_mage_boots",
+    "count": 1
+  }
+}
