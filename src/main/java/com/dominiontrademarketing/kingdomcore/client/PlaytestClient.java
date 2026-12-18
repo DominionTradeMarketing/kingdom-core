@@ -1791,6 +1791,13 @@ public final class PlaytestClient {
         bookTab(s, "kingdom", "kingdom-book-step-theme", new int[] {4});
         // build the Keep from a blueprint, looking at the ground next to the Heart
         cmd(s, "kingdom clan theme stone");
+        // the crest the King picks reaches the client for the party frames, name tags, profile and maps
+        cmd(s, "kingdom clan crest lion");
+        waitFor(s, "the clan's lion crest on the client", () -> {
+            Minecraft mc = Minecraft.getInstance();
+            return Crest.ofClan("Playtesters").equals("lion") && Crest.of(mc.player.getGameProfile().getName()).equals("lion")
+                    && Crest.glyph("lion") != null && mc.getResourceManager().getResource(Crest.texture("lion")).isPresent();
+        }, 100);
         bookTab(s, "build", "kingdom-book-step-keep", new int[] {4});
         // empty bag first: the starter weapons from trying every class fill the hotbar, and the blueprint must land in it
         cmd(s, "clear @s");
