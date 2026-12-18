@@ -102,26 +102,34 @@ public final class EnemyAiSelfTest {
         return null;
     }
 
-    /** Four knights on one hero: at most two hold a turn, swings come after a wind-up, the others circle. */
+    /**
+     * Four knights on one target: at most two hold a turn, swings land only after a wind-up, the others circle.
+     * The target is a still iron golem, because nothing can hurt a fake player (FakePlayer.isInvulnerableTo).
+     */
     private static String turns(List<String> bad, ServerLevel level, FakePlayer hero, BlockPos center, List<Mob> mobs) {
+        net.minecraft.world.entity.animal.IronGolem dummy = spawn(level, net.minecraft.world.entity.EntityType.IRON_GOLEM, center, 0, 4, mobs);
+        dummy.setNoAi(true);
+        dummy.setHealth(dummy.getMaxHealth());
         List<Mob> pack = new ArrayList<>();
-        double[][] at = {{2.2, 0}, {-2.2, 0}, {0, 2.2}, {0, -2.2}};
+        double[][] at = {{2.6, 4}, {-2.6, 4}, {0, 6.6}, {0, 1.4}};
         for (double[] p : at) {
             Wilds.GraveKnight k = spawn(level, ModEnemies.GRAVE_KNIGHT.get(), center, p[0], p[1], mobs);
-            k.setTarget(hero);
+            k.setTarget(dummy);
             pack.add(k);
             if (melee(k) == null) bad.add("grave knight has no smart melee goal");
         }
-        long now = level.getGameTime();
         int maxTurns = 0, firstHit = -1, hits = 0;
+        float last = dummy.getHealth();
         for (int t = 0; t < 100; t++) {
             for (Mob m : pack) tick(m);
-            maxTurns = Math.max(maxTurns, AttackTokens.count(hero, now));
-            if (hero.getHealth() < hero.getMaxHealth()) {
+            maxTurns = Math.max(maxTurns, AttackTokens.count(dummy, level.getGameTime()));
+            if (dummy.getHealth() < last) {
                 hits++;
                 if (firstHit < 0) firstHit = t;
             }
-            reset(hero, center);
+            dummy.invulnerableTime = 0;
+            dummy.setDeltaMovement(0, 0, 0);
+            last = dummy.getHealth();
         }
         int swings = 0;
         for (Mob m : pack) {
@@ -131,12 +139,13 @@ public final class EnemyAiSelfTest {
         if (maxTurns > EnemyPower.ATTACKERS_PER_TARGET) bad.add(maxTurns + " knights had a turn at once");
         if (maxTurns < 1) bad.add("no knight took a turn");
         if (swings < 2) bad.add("only " + swings + " swings in 5 s");
-        if (hits < 1) bad.add("no swing landed on a hero standing still");
+        if (hits < 1) bad.add("no swing landed on a target standing still");
         if (firstHit >= 0 && firstHit < 4) bad.add("first hit landed with no wind-up (tick " + firstHit + ")");
         for (Mob m : pack) {
-            AttackTokens.release(m, hero);
+            AttackTokens.release(m, dummy);
             m.discard();
         }
+        dummy.discard();
         return "turns " + maxTurns + ", swings " + swings + ", landed " + hits + ", first at tick " + firstHit;
     }
 
