@@ -48,6 +48,12 @@ public final class Ambience {
     static final int TRIES = 8, RANGE = 20;
 
     static int alive;
+    /**
+     * The ambient particles made and not yet gone. Counted by looking, not by remove() calls alone: the particle engine
+     * can drop a particle without calling remove() (its per-type queue overflowing, a clear), and a leaked count
+     * stopped all ambience for the rest of a session (agent play test 2026-12-18).
+     */
+    static final java.util.List<AmbientParticle> LIVE = new java.util.ArrayList<>();
     /** Particles made since the game started, by kind (the agent play test reads them). */
     public static int fireflies, leaves, motes, mists, birds;
     private static ClientLevel lastLevel;
@@ -91,9 +97,11 @@ public final class Ambience {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level != lastLevel) {
-            alive = 0; // the particle engine drops everything on a level change without telling the particles
+            LIVE.clear(); // the particle engine drops everything on a level change without telling the particles
             lastLevel = level;
         }
+        LIVE.removeIf(AmbientParticle::gone);
+        alive = LIVE.size();
         if (level == null || mc.player == null || mc.isPaused() || fireflySprites == null) return;
         if (!level.dimension().equals(Level.OVERWORLD)) return;
         ParticleStatus status = mc.options.particles().get();
@@ -225,18 +233,21 @@ public final class Ambience {
             this.fade = fade;
             this.xd = this.yd = this.zd = 0;
             this.alpha = 0;
-            alive++;
+            this.born = System.currentTimeMillis();
+            LIVE.add(this);
+            alive = LIVE.size();
+        }
+
+        final long born;
+
+        /** Removed, or older than its lifetime by 5 s (no longer ticked: dropped by the engine). */
+        boolean gone() {
+            return removed || System.currentTimeMillis() - born > lifetime * 50L + 5000L;
         }
 
         float fadeAlpha() {
             float in = Math.min(1f, age / (float) fade), out = Math.min(1f, (lifetime - age) / (float) fade);
             return maxAlpha * Math.max(0f, Math.min(in, out));
-        }
-
-        @Override
-        public void remove() {
-            if (!removed) alive = Math.max(0, alive - 1);
-            super.remove();
         }
 
         @Override

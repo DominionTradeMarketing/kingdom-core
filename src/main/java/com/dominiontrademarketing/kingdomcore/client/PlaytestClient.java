@@ -1718,7 +1718,19 @@ public final class PlaytestClient {
                 return e != null && ClientState.str(e, "text").contains(name);
             }, 20 * 10);
             shot(x, "tower-hud-explore-line");
-            useOn(x, bell);
+            // strike the bell on the side that faces the player, the way a player rings it
+            run(x, () -> {
+                Minecraft mc = Minecraft.getInstance();
+                var state = mc.level.getBlockState(bell);
+                var me = mc.player.position();
+                double dx = me.x - (bell.getX() + 0.5), dz = me.z - (bell.getZ() + 0.5);
+                net.minecraft.core.Direction side = net.minecraft.core.Direction.getNearest(dx, 0, dz);
+                note("bell at " + bell.toShortString() + " is " + state + ", player " + String.format("%.1f", Math.sqrt(dx * dx + dz * dz))
+                        + " blocks away at y " + String.format("%.1f", me.y) + ", striking its " + side + " side");
+                mc.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, net.minecraft.world.phys.Vec3.atCenterOf(bell));
+                var hit = net.minecraft.world.phys.Vec3.atCenterOf(bell).add(side.getStepX() * 0.3, -0.1, side.getStepZ() * 0.3);
+                mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, new net.minecraft.world.phys.BlockHitResult(hit, side, bell, false));
+            });
             waitFor(x, "the survey", () -> chatAll().contains("Surveyed " + name) && chatAll().contains(name + ": "), 20 * 30);
             check(x, () -> chatAll().contains("Fast travel here is unlocked") ? null : "ringing the bell didn't finish a survey (chat: " + chatSince() + ")");
             run(x, () -> note("watchtower: " + name + " at " + bell.toShortString()));
