@@ -5,7 +5,7 @@
   "theme_cost": 1000,
   "theme_unlock_tier": 1,
   "tier_bosses": ["naga", "lich", "hydra", "ur_ghast", "snow_queen", "all_gates"],
-  "tier_coins": [0, 400, 900, 1800, 3000, 5000],
+  "tier_coins": [0, 200, 450, 900, 1500, 2500],
   "tier_materials": [{}, {}, {}, {}, {}, {}],
   "npc_slots": [1, 2, 3, 4, 5, 6],
   "level_tiers": [0, 2, 4],

@@ -30,7 +30,7 @@ public record KingdomSettings(int themeCost, int themeUnlockTier, List<String> t
                               int fullRefundMinutes, double lateRefund, double rethemeShare, int maxFoundation) {
     public static final KingdomSettings DEFAULTS = new KingdomSettings(1000, 1,
             List.of("naga", "lich", "hydra", "ur_ghast", "snow_queen", "all_gates"),
-            new long[] {0, 400, 900, 1800, 3000, 5000},
+            new long[] {0, 200, 450, 900, 1500, 2500},
             List.of(Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of()),
             new int[] {1, 2, 3, 4, 5, 6}, new int[] {0, 2, 4}, 10, 0.5, 0.25, 8);
 

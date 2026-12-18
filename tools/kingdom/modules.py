@@ -3712,7 +3712,8 @@ def costs(mid, m):
         base = 40
     else:
         base = (300 + tier * 75) if big else (100 + tier * 25)
-    return [{"coins": base * lvl, "materials": {}} for lvl in (1, 2, 3)]
+    # levels II and III cost 1.5x and 2x level I (decision 2026-12-18: was 2x and 3x, too grindy for a small clan)
+    return [{"coins": int(round(base * mult)), "materials": {}} for mult in (1, 1.5, 2)]
 
 
 def main():
