@@ -49,6 +49,8 @@ public final class CaveEntrances {
     /** Switchbacks: first flight lengths tried, landing length, sideways gap between the flights, longest second flight. */
     static final int[] FIRST_FLIGHTS = {18, 12};
     static final int LANDING = 3, GAP = 4, SECOND_MAX = 32;
+    /** No entrance this close to the town centre: the outskirts ring belongs to the town (same gap as the wild sites). */
+    static final int TOWN_GAP = 320;
 
     /**
      * Where a player stands outside the entrance, facing in ({@code dir}), and the first flight's steps. For a
@@ -140,6 +142,10 @@ public final class CaveEntrances {
         int sx = cp.getMinBlockX() + 6 + rnd.nextInt(4), sz = cp.getMinBlockZ() + 6 + rnd.nextInt(4);
         BlockPos start = new BlockPos(sx, 0, sz);
         if (!canTouch.test(start)) return null;
+        if (level.getServer() != null) {
+            BlockPos town = com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns.center(level.getServer());
+            if (Math.hypot(sx - town.getX(), sz - town.getZ()) < TOWN_GAP) return null;
+        }
         int gy = level.getHeight(hm, sx, sz) - 1;
         BlockPos ground = new BlockPos(sx, gy, sz);
         BlockState top = level.getBlockState(ground);
