@@ -366,6 +366,9 @@ public final class SmokeTest {
         String bows = bowArtSelfTest();
         KingdomCore.LOGGER.info("{}bow art: {}", RESULT_PREFIX, bows);
         check(failures, "bow icons face the vanilla way (limbs top left), so they sit right in the hand", bows.startsWith("OK"));
+        String skillAnims = com.dominiontrademarketing.kingdomcore.anim.SkillAnims.selfTest();
+        KingdomCore.LOGGER.info("{}skill animations: {}", RESULT_PREFIX, skillAnims);
+        check(failures, "every animated class's active skills have a readable animation", skillAnims.startsWith("OK"));
 
         // Play the main loops with fake players, then let the server tick so delayed skill effects run.
         for (GameplaySelfTest.Result r : GameplaySelfTest.run(server)) {

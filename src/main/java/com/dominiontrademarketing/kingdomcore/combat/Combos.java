@@ -46,7 +46,7 @@ final class Combos {
             level.sendParticles(ParticleTypes.SNOWFLAKE, victim.getX(), victim.getY(0.5), victim.getZ(), 30, 0.4, 0.5, 0.4, 0.15);
             level.playSound(null, victim.getX(), victim.getY(), victim.getZ(), SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1f, 0.8f);
         }
-        if (s.burstSkill(skill) && victim.isOnFire()) {
+        if (s.burstSkill(skill) && com.dominiontrademarketing.kingdomcore.registry.ModEffects.burning(victim)) {
             bonus += s.combos().combust();
             if (label == null) label = "COMBUST!";
             level.sendParticles(ParticleTypes.FLAME, victim.getX(), victim.getY(0.5), victim.getZ(), 25, 0.4, 0.5, 0.4, 0.08);

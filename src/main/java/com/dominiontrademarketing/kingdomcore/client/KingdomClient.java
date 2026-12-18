@@ -64,12 +64,14 @@ public final class KingdomClient {
         modBus.addListener(KingdomClient::onRegisterGuiLayers);
         TownClient.init(modBus);
         VitalsHud.init(modBus);
+        RewardToasts.init();
         TravelClient.init(modBus);
         KingdomMenu.init(modBus);
         com.dominiontrademarketing.kingdomcore.client.map.MapLandmarks.init(modBus);
         KingdomPreview.init(modBus);
         LootBeams.init();
         CombatFxClient.init();
+        OreSenseClient.init();
         NeoForge.EVENT_BUS.addListener(KingdomClient::onKey);
         NeoForge.EVENT_BUS.addListener(KingdomClient::onScreenInit);
         NeoForge.EVENT_BUS.addListener(KingdomClient::onScreenClick);

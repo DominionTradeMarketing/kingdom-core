@@ -141,7 +141,7 @@ public class MossbackTroll extends Monster implements GeoEntity {
     public void tick() {
         super.tick();
         if (level().isClientSide) return;
-        if (isOnFire()) lastBurned = tickCount;
+        if (com.dominiontrademarketing.kingdomcore.registry.ModEffects.burning(this)) lastBurned = tickCount;
         LivingEntity target = getTarget();
         if (isAsleep()) {
             if (target != null) wake();

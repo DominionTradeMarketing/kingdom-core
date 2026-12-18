@@ -256,6 +256,37 @@ def ingot_image(colour, light, dark):
 
 # ---------------------------------------------------------------- data
 
+def geode_image():
+    """A round grey rock, cracked open on the front to show a ring of purple and blue crystals."""
+    rnd = random.Random(77)
+    im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    px = im.load()
+    rock_hi, rock, rock_lo = (172, 164, 156, 255), (128, 120, 114, 255), (70, 64, 62, 255)
+    for y in range(16):
+        for x in range(16):
+            d = math.hypot(x - 7.5, (y - 8.5) * 1.08)
+            if d <= 6.6 + rnd.uniform(-0.3, 0.2):
+                t = min(1, max(0, (x + y - 6) / 18.0 + rnd.uniform(-0.1, 0.1)))
+                c = mix(rock_hi, rock_lo, t)
+                if d > 5.8:
+                    c = mix(c, rock_lo, 0.6)
+                px[x, y] = c
+    # the open hollow: crystal ring, dark middle
+    crystals = [(0x9A5AE0, 0xE0C0FF), (0x5A8AF0, 0xC0E0FF), (0xC060D0, 0xF8C8F8)]
+    for y in range(16):
+        for x in range(16):
+            d = math.hypot(x - 8.5, y - 9.0)
+            if d <= 3.6:
+                if d <= 1.6:
+                    px[x, y] = (40, 24, 60, 255)
+                else:
+                    base, hi = crystals[(x * 3 + y) % 3]
+                    px[x, y] = mix(rgb(base), rgb(hi), 0.6 if (x + y) % 2 else 0.1)
+    for x, y in ((6, 7), (11, 8), (8, 12)):
+        px[x, y] = (255, 255, 255, 255)
+    return im
+
+
 def ore_ids():
     out = []
     for g in GEMS:
@@ -385,7 +416,17 @@ def main():
             write_json(os.path.join(recipes, f"{m}_ingot_from_blasting_{short}.json"), cooking("blasting", src, result, 0.7, 100))
         preview.append([raw, ingot, overlays[m], overlays[m]])
 
+    geode = geode_image()
+    geode.save(os.path.join(tex_item, "geode.png"))
+    write_json(os.path.join(ASSETS, "models", "item", "geode.json"),
+               {"parent": "minecraft:item/generated", "textures": {"layer0": f"{MOD}:item/geode"}})
+    lang[f"item.{MOD}.geode"] = "Geode"
+    items_made.append(f"{MOD}:geode")
+    preview.append([geode])
+
     # tags
+    gem_ores = [f"{MOD}:{o}" for o, w, _, k in ore_ids() if k == "gem"]
+    merge_tag(os.path.join(DATA, "tags", "block", "gem_ores.json"), gem_ores)
     tags = os.path.join(RES, "data", "minecraft", "tags", "block")
     merge_tag(os.path.join(tags, "mineable", "pickaxe.json"), pickaxe)
     merge_tag(os.path.join(tags, "needs_iron_tool.json"), iron)
@@ -440,7 +481,7 @@ def main():
         for ry, row in enumerate(preview):
             for cx, im in enumerate(row):
                 tile = im
-                if cx >= len(row) - 2:
+                if cx >= len(row) - 2 and len(row) > 1:
                     tile = (stone if cx == len(row) - 2 else deep).copy()
                     tile.alpha_composite(im)
                 sheet.alpha_composite(tile.resize((16 * scale, 16 * scale), Image.NEAREST), ((cx * 18 + 1) * scale, (ry * 18 + 1) * scale))

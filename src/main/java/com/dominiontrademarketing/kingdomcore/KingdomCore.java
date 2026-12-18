@@ -82,6 +82,7 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.wild.WildBlocks.register(modEventBus);
         SkillRegistry.init();
         modEventBus.addListener(KingdomPayloads::register);
+        com.dominiontrademarketing.kingdomcore.anim.SkillAnims.register(modEventBus);
         if (FMLEnvironment.dist == Dist.CLIENT) {
             KingdomClient.init(modEventBus);
         }
@@ -172,12 +173,16 @@ public class KingdomCore {
         bus.addListener(KingdomCore::onServerTick);
         bus.addListener(KingdomCore::onServerStopped);
         DiscordBridge.register(bus);
+        com.dominiontrademarketing.kingdomcore.update.ClientVersion.register(bus);
+        if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) com.dominiontrademarketing.kingdomcore.client.ClientVersionClient.init();
         com.dominiontrademarketing.kingdomcore.travel.FastTravel.register(bus);
+        com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.register(bus);
         com.dominiontrademarketing.kingdomcore.qol.Qol.register(bus);
         com.dominiontrademarketing.kingdomcore.wild.Wild.register(bus);
         com.dominiontrademarketing.kingdomcore.combat.Combat.register(bus);
         com.dominiontrademarketing.kingdomcore.level.Levels.register(bus);
         com.dominiontrademarketing.kingdomcore.mining.Mining.register(bus);
+        com.dominiontrademarketing.kingdomcore.economy.Bank.register(bus);
 
         if (SmokeTest.isEnabled()) {
             bus.register(SmokeTest.class);
@@ -234,6 +239,7 @@ public class KingdomCore {
     private static void onServerStopped(ServerStoppedEvent event) {
         DungeonManager.reset();
         com.dominiontrademarketing.kingdomcore.travel.FastTravel.reset();
+        com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.reset();
         com.dominiontrademarketing.kingdomcore.dungeon.BossGates.reset();
         TownBuilder.reset();
         ModuleBuilder.reset();
