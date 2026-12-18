@@ -302,7 +302,8 @@ public final class PlaytestClient {
         click(s, "the Wolfhound's row", l -> l.startsWith("Wolfhound"));
         waitFor(s, "the Wolfhound's page", () -> widget(Minecraft.getInstance().screen, l -> l.equals("Give a name")) != null, 60);
         check(s, () -> KingdomMenu.tabOf(Minecraft.getInstance().screen) == KingdomMenu.Tab.COMPANIONS ? null : "a companion's page lost the menu tabs");
-        check(s, () -> widget(Minecraft.getInstance().screen, l -> l.equals("Snow")) != null ? null
+        // (the look rows can be below the fold on a small window, so this looks at every row, shown or not)
+        check(s, () -> ("| " + widgetsText(Minecraft.getInstance().screen) + " |").contains("| Snow |") ? null
                 : "no Snow look on the Wolfhound's page (buttons: " + widgetsText(Minecraft.getInstance().screen) + ")");
         layout(s, "companion page");
         shot(s, "companion-page");

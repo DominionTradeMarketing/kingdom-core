@@ -416,8 +416,8 @@ public final class CompanionManager {
                     var boss = q.requiresBoss().isEmpty() ? null : Definitions.dungeons().get(q.requiresBoss());
                     where = "Tavern quest \"" + q.name() + "\"" + (boss != null ? ", after the " + boss.name() : "");
                 }
-                d.locked(def.iconItem(), def.name() + " \u00b7 " + kindLabel(def) + def.role(),
-                        def.summary() + " " + where + ".");
+                // only where to get it: what it does is on its page once you have it (a row holds 3 lines at most)
+                d.locked(def.iconItem(), def.name() + " \u00b7 " + kindLabel(def) + def.role(), where + ".");
             }
         }
         d.after("Companions attack what you hit, or what hits you, and stay near you. Train them at your kingdom's Barracks for more health and power.");
@@ -455,8 +455,9 @@ public final class CompanionManager {
         long wait = r.companionReadyAt - player.server.overworld().getGameTime();
         if (isOut) d.chip("Out with you", "good");
         else if (wait > 0 && id.equals(r.activeCompanion)) d.chip("Recovering: " + Cooldowns.ticksToSeconds(wait) + "s", "warn");
+        d.line(def.summary());     // what it does, as text: too long for a row
         if (isOut) d.action("minecraft:red_bed", "Send home", "Back to the tavern until you call again (G key).", "kingdom companion dismiss");
-        else d.action(TAB_ICON, "Call to your side", def.summary(), "kingdom companion summon " + id).tag("Call");
+        else d.action(TAB_ICON, "Call to your side", "Fights beside you until you send it home (G key).", "kingdom companion summon " + id).tag("Call");
 
         d.section("Name");
         // a command that ends in a space opens the chat with it typed in, ready for the name
