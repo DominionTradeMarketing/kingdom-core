@@ -28,6 +28,8 @@ public class BossPathScreen extends Screen implements LayoutCheck {
     private final List<JsonObject> bosses = new ArrayList<>();
     private String selected;
     private int left, top, panelW, panelH;
+    /** How far the road and unlock lists are scrolled (small screens: GUI scale 4 on 1080p with the menu's two tab rows). */
+    private int scroll, maxScroll;
     /** Node boxes: {x, y} per boss, in order. */
     private final List<int[]> nodes = new ArrayList<>();
     private final List<String> problems = new ArrayList<>();
@@ -96,6 +98,7 @@ public class BossPathScreen extends Screen implements LayoutCheck {
             int[] p = nodes.get(i);
             if (mouseX >= p[0] - 4 && mouseX < p[0] + NODE + 4 && mouseY >= p[1] - 4 && mouseY < p[1] + NODE + 14) {
                 selected = ClientState.str(bosses.get(i), "id");
+                scroll = 0;
                 rebuildWidgets();
                 return true;
             }
@@ -184,14 +187,7 @@ public class BossPathScreen extends Screen implements LayoutCheck {
         if (font.width(sub) > right - x) problems.add("boss path sub line cut: " + sub);
         g.drawString(font, Panels.fit(font, sub, right - x), x, y, 0xFF9AB8D0, false);
         y += 11;
-        int ready = ClientState.integer(b, "ready");
-        if (ready > 0 && !state.equals("beaten")) {
-            int lv = ClientState.integer(data, "level");
-            String readyText = lv >= ready ? "Ready at Lv " + ready + " · you're Lv " + lv + ", good to go"
-                    : "Ready at Lv " + ready + " · you're Lv " + lv + ", it will hit hard";
-            g.drawString(font, Panels.fit(font, readyText, right - x), x, y, lv >= ready ? 0xFF8CD880 : 0xFFE0A050, false);
-            y += 11;
-        }
+        // the ready level is the first step of the road ("Get to Lv 10"), so it isn't repeated up here
         String needs = ClientState.str(b, "needs");
         if (state.equals("locked") && !needs.isEmpty()) {
             g.drawString(font, Panels.fit(font, needs + ".", right - x), x, y, 0xFFD08070, false);
@@ -199,9 +195,13 @@ public class BossPathScreen extends Screen implements LayoutCheck {
         }
         y += 4;
         int bottom = top + panelH - 32;
-        int sy = y;
-        g.drawString(font, state.equals("beaten") ? "HOW YOU GOT THERE" : "ROAD TO THE FIGHT", x, sy, 0xFFD8B060, false);
-        sy += 12;
+        String roadHeader = state.equals("beaten") ? "HOW YOU GOT THERE" : "ROAD TO THE FIGHT";
+        g.drawString(font, roadHeader, x, y, 0xFFD8B060, false);
+        g.drawString(font, state.equals("beaten") ? "UNLOCKED" : "BEATING IT UNLOCKS", ux, y, 0xFFD8B060, false);
+        int listTop = y + 12;
+        // both lists as wrapped lines first, so a short screen can scroll them instead of cutting them off
+        List<FormattedCharSequence> stepLines = new ArrayList<>();
+        List<Integer> stepColors = new ArrayList<>();
         if (b.has("steps")) {
             for (JsonElement e : b.getAsJsonArray("steps")) {
                 JsonObject s = e.getAsJsonObject();
@@ -209,29 +209,37 @@ public class BossPathScreen extends Screen implements LayoutCheck {
                 String mark = st.equals("done") ? "✔ " : st.equals("now") ? "▶ " : "○ ";
                 int color = st.equals("done") ? 0xFF7CFC7C : st.equals("now") ? 0xFFFFE070 : 0xFF8A8A8A;
                 for (FormattedCharSequence line : font.split(Component.literal(mark + ClientState.str(s, "text")), colW - 4)) {
-                    if (sy + 9 > bottom) {
-                        problems.add("boss path steps don't fit for " + name);
-                        break;
-                    }
-                    g.drawString(font, line, x + 2, sy, color, false);
-                    sy += 10;
+                    stepLines.add(line);
+                    stepColors.add(color);
                 }
             }
         }
-        int uy = y;
-        g.drawString(font, state.equals("beaten") ? "UNLOCKED" : "BEATING IT UNLOCKS", ux, uy, 0xFFD8B060, false);
-        uy += 12;
+        List<FormattedCharSequence> unlockLines = new ArrayList<>();
         JsonArray unlocks = b.has("unlocks") ? b.getAsJsonArray("unlocks") : new JsonArray();
-        for (JsonElement e : unlocks) {
-            for (FormattedCharSequence line : font.split(Component.literal("• " + e.getAsString()), uw)) {
-                if (uy + 9 > bottom) {
-                    problems.add("boss path unlocks don't fit for " + name);
-                    break;
-                }
-                g.drawString(font, line, ux, uy, 0xFFD8D8DE, false);
-                uy += 10;
-            }
+        for (JsonElement e : unlocks) unlockLines.addAll(font.split(Component.literal("• " + e.getAsString()), uw));
+        int view = bottom - listTop;
+        int content = Math.max(stepLines.size(), unlockLines.size()) * 10;
+        maxScroll = Math.max(0, content - view);
+        scroll = Math.max(0, Math.min(scroll, maxScroll));
+        if (view < 30) problems.add("boss path has no room for its road and unlocks for " + name);
+        g.enableScissor(left + 4, listTop, left + panelW - 4, bottom);
+        for (int i = 0; i < stepLines.size(); i++) g.drawString(font, stepLines.get(i), x + 2, listTop + i * 10 - scroll, stepColors.get(i), false);
+        for (int i = 0; i < unlockLines.size(); i++) g.drawString(font, unlockLines.get(i), ux, listTop + i * 10 - scroll, 0xFFD8D8DE, false);
+        g.disableScissor();
+        if (maxScroll > 0) {
+            // like a quest log: a small arrow says there is more, the mouse wheel scrolls
+            String more = scroll < maxScroll ? "▼ scroll" : "▲ scroll";
+            g.drawString(font, more, x + font.width(roadHeader) + 8, y, 0xFF9AB8D0, false);
         }
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (maxScroll > 0) {
+            scroll = Math.max(0, Math.min(maxScroll, scroll - (int) Math.round(scrollY * 10)));
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
     @Override
