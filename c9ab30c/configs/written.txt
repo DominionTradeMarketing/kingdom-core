@@ -1,0 +1,13 @@
+config/bettercombat/fallback_compatibility.json
+config/bettercombat/server.json5
+config/bettercombat/weapon_trails.json
+config/fml.toml
+config/kingdom_core-discord.json
+config/kingdom_core-player-commands.txt
+config/lithostitched.json
+config/neoforge-common.toml
+config/neoforge-server.toml
+config/regions_unexplored/client.json
+config/regions_unexplored/common.json
+config/tectonic.json
+config/twilightforest-common.toml
