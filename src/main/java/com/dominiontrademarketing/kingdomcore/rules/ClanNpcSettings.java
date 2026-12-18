@@ -158,7 +158,7 @@ public record ClanNpcSettings(Map<String, Role> roles, Map<String, Double> merch
      * @param hiredOfRole   how many of this role are hired already
      * @param slotsUsed     NPC slots taken
      * @param slots         NPC slots at the clan's tier
-     * @param bank          clan coins
+     * @param bank          coins that can pay: the clan bank plus the hiring King's own coins
      */
     public String hireProblem(String roleId, int buildingLevel, int hiredOfRole, int slotsUsed, int slots, long bank,
                               java.util.function.Function<String, String> buildingName) {
@@ -168,8 +168,9 @@ public record ClanNpcSettings(Map<String, Role> roles, Map<String, Double> merch
         if (buildingLevel <= 0) return "Build a " + buildingName.apply(r.building()) + " first.";
         if (buildingLevel < r.level()) return "The " + r.name() + " needs a level " + KingdomRomans.of(r.level()) + " " + buildingName.apply(r.building()) + ".";
         if (hiredOfRole >= r.max()) return r.max() == 1 ? "You already have a " + r.name() + "." : "You already have " + r.max() + " " + r.name() + "s.";
-        if (slotsUsed >= slots) return "All " + slots + " NPC slots are taken. Raise the kingdom's tier for more.";
-        if (bank < r.hire()) return "Hiring a " + r.name() + " costs " + r.hire() + " clan coins. The bank has " + bank + ".";
+        if (slotsUsed >= slots) return "All " + slots + " NPC slots are taken. Each kingdom tier adds one.";
+        if (bank < r.hire()) return "Hiring a " + r.name() + " costs " + r.hire() + " coins: the bank and your own coins have " + bank
+                + ". Deposit with the Steward or earn " + (r.hire() - bank) + " more.";
         return null;
     }
 

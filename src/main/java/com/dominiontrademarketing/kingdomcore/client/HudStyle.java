@@ -83,6 +83,25 @@ public final class HudStyle {
     // ------------------------------------------------------------ screen parts (docs/ui-design-system.md)
 
     /**
+     * A colour the server picked, made light enough to read on the panel (4.5:1): blended toward white until it is.
+     * Keeps the hue, so green still means good and red bad.
+     */
+    public static int readableColor(int color) {
+        int c = color & 0xFFFFFF;
+        double panel = Readability.luminance(0x16141A);
+        for (int i = 0; i < 10; i++) {
+            double l = Readability.luminance(c);
+            if ((l + 0.05) / (panel + 0.05) >= 4.6) break;
+            int r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
+            r += (255 - r) / 5;
+            g += (255 - g) / 5;
+            b += (255 - b) / 5;
+            c = (r << 16) | (g << 8) | b;
+        }
+        return (color & 0xFF000000) | c;
+    }
+
+    /**
      * Server text made readable on the dark panels: the dark formatting codes (black, dark grey, dark blue, blue, dark
      * green, dark aqua, dark red, dark purple) become their light versions. Dark grey (2.5:1) and blue (3.6:1) fail
      * the 4.5:1 rule.
@@ -179,6 +198,18 @@ public final class HudStyle {
         String t = fit(font, label, w - 6);
         int color = !active ? DISABLED : primary ? GOLD : hover ? 0xFFFFE080 : TEXT;
         g.drawString(font, t, x + (w - font.width(t)) / 2, y + (h - 8) / 2, color, false);
+    }
+
+    /**
+     * A tab face (Buy / Sell / Buyback, item categories): the chosen tab is dark gold with gold text and a gold line
+     * under it, the others are dark with secondary text that lights up on hover.
+     */
+    public static void tab(GuiGraphics g, Font font, String label, int x, int y, int w, int h, boolean selected, boolean hover) {
+        g.fill(x, y, x + w, y + h, OUTLINE);
+        g.fill(x + 1, y + 1, x + w - 1, y + h - 1, selected ? ROW_SELECTED : hover ? ROW_HOVER : ROW);
+        if (selected) g.fill(x + 1, y + h - 3, x + w - 1, y + h - 1, GOLD);
+        String t = fit(font, label, w - 6);
+        g.drawString(font, t, x + (w - font.width(t)) / 2, y + (h - 8) / 2 - (selected ? 1 : 0), selected ? GOLD : hover ? TEXT : MUTED, false);
     }
 
     /** A selectable list row: dark, lighter on hover, dark gold with a gold bar on the left when selected. */
