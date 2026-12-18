@@ -1931,7 +1931,11 @@ public final class PlaytestClient {
         cmd(s, "time set noon");
         // the clan section's raid can still be on, and the nearest entrance may be on the clan's land: raiders
         // following us down the stairs pushed us off the steps
+        // (the kill alone wasn't enough: the siege went on and its next wave stood in the cave mouth and pushed us off
+        // the path, runs 2026-12-18 at 807 111 -23: "0 blocks down", "spot at 111.43")
+        cmd(s, "kingdom admin raidstop");
         cmd(s, "kill @e[tag=kingdom_core_raider]");
+        waitTicks(s, 10);
         cmd(s, "kingdom admin caves find");
         waitFor(s, "a cave entrance", () -> chatAll().contains("CAVE_ENTRANCE ") || chatAll().contains("No cave entrance"), 20 * 120);
         // run on its own this section starts at the town gate, and no entrance is ever built within 320 blocks of
@@ -1961,22 +1965,34 @@ public final class PlaytestClient {
             tp(x, ox - e[3] * 4, e[1] + 2, oz - e[4] * 4, ox + e[3] * 5, e[1] - 2, oz + e[4] * 5);
             shot(x, "cave-entrance");
             tp(x, ox, e[1], oz, ox + e[3] * 10, e[1] - 3, oz + e[4] * 10);
-            // the spot in front of the mouth is level with the path (2026-12-18, entrance 968 179 9: it was a block
-            // lower, and W alone can't climb a full block)
             waitFor(x, "the land around the entrance to load", PlaytestClient::landLoaded, 20 * 60);
-            run(x, () -> {
-                // a worn path block is a little lower than a full block
-                double at = Minecraft.getInstance().player.getY();
-                if (at < e[1] - 0.2 || at > e[1] + 0.2) {
-                    problem("the spot in front of the cave mouth is at " + String.format(Locale.ROOT, "%.2f", at) + ", the path is at " + e[1] + " (not a level way in)");
-                }
-            });
             // nothing to push us off the steps: a 2026-12-18 run drifted sideways onto the ground beside the cut with
             // 8 creatures (clan helpers, animals) around
             cmd(x, "kill @e[type=!minecraft:player,type=!minecraft:item_frame,distance=..32]");
             // back on the middle of the path: siege raiders around us had pushed us two blocks sideways before they
             // were killed, and W then walked along the ground beside the cut (batch 2026-12-18 at 807 111 -23)
             tp(x, ox, e[1], oz, ox + e[3] * 10, e[1] - 3, oz + e[4] * 10);
+            // the server has caught up with us before the walk: it answers commands in order, so an answer to this one
+            // means the kill and the move above are done. (Batch 2026-12-18 21:28 UTC, caves first in its group, on
+            // land made seconds before: 7 seconds of W from this spot ended on the top step, 968 179 9.)
+            cmd(x, "kingdom admin caves find");
+            waitFor(x, "the server to answer before the walk in", () -> chatAll().contains("CAVE_ENTRANCE ") || chatAll().contains("No cave entrance"), 20 * 90);
+            // the spot in front of the mouth is level with the path (2026-12-18, entrance 968 179 9: it was a block
+            // lower, and W alone can't climb a full block). Checked here, after the mobs are gone and we are back on
+            // the spot: before that, siege raiders shoved us off it and down the slope (807 111 -23: "at 109.50")
+            waitTicks(x, 10);
+            run(x, () -> {
+                var p = Minecraft.getInstance().player;
+                boolean onSpot = Math.abs(p.getX() - ox) < 0.7 && Math.abs(p.getZ() - oz) < 0.7;
+                // a worn path block is a little lower than a full block
+                double at = p.getY();
+                // within the 0.6 a player steps up without a jump is a level way in (a few snow layers read 0.4 high)
+                if (onSpot && (at < e[1] - 0.6 || at > e[1] + 0.6)) {
+                    problem("the spot in front of the cave mouth is at " + String.format(Locale.ROOT, "%.2f", at) + " (" + p.blockPosition().toShortString()
+                            + "), the path is at " + e[1] + " (not a level way in)");
+                }
+                if (!onSpot) note("pushed off the spot in front of the mouth to " + p.blockPosition().toShortString() + " before the walk");
+            });
             // in: down the first flight, along the landing, down the second flight
             walk(x, e[3], e[4], (e[5] + 6) * 5 + 20);
             if (e[8] > 0) {
@@ -1987,7 +2003,8 @@ public final class PlaytestClient {
                 var p = Minecraft.getInstance().player;
                 int down = e[1] - p.getBlockY();
                 note("walked in " + down + " blocks down, now at " + p.blockPosition().toShortString());
-                if (down < depth - 2) problem("walking in only got " + down + " blocks down of " + depth + " (stuck at " + p.blockPosition().toShortString() + ")");
+                if (down < depth - 2) problem("walking in only got " + down + " blocks down of " + depth + " (stuck at " + p.blockPosition().toShortString()
+                        + String.format(Locale.ROOT, ", exactly %.2f %.2f %.2f", p.getX(), p.getY(), p.getZ()) + ";" + blocksAround(p.blockPosition()) + ")");
                 if (Minecraft.getInstance().level.canSeeSky(p.blockPosition().above())) problem("still under the open sky after walking in");
             });
             shot(x, "cave-inside");
@@ -2068,6 +2085,20 @@ public final class PlaytestClient {
         int cx = mc.player.getBlockX() >> 4, cz = mc.player.getBlockZ() >> 4;
         for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) if (!mc.level.hasChunk(cx + dx, cz + dz)) return false;
         return true;
+    }
+
+    /** " feet=block north=low/high ..." around a spot: says what is in the way when a walk stops. */
+    private static String blocksAround(net.minecraft.core.BlockPos at) {
+        var lv = Minecraft.getInstance().level;
+        StringBuilder out = new StringBuilder(" feet=")
+                .append(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(lv.getBlockState(at.below()).getBlock()).getPath());
+        for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            net.minecraft.core.BlockPos f = at.relative(d);
+            out.append(' ').append(d.getName()).append('=')
+                    .append(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(lv.getBlockState(f).getBlock()).getPath()).append('/')
+                    .append(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(lv.getBlockState(f.above()).getBlock()).getPath());
+        }
+        return out.toString();
     }
 
     /** "CAVE_ENTRANCE x y z dx dz steps tx tz steps2" from the find command's reply, or null. */
