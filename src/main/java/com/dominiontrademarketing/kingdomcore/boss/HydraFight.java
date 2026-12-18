@@ -164,6 +164,9 @@ public final class HydraFight {
         Player target = target(level, hydra);
         boolean enraged = enraged(hydra);
         if (s.sweepCooldown > 0) s.sweepCooldown--;
+        // Hiding under its body (play test 2026-12-18: a friend stood under it and nothing could reach him) brings
+        // the tail sweep back three times as fast, so the safe spot is a dodge away, not a free hiding place.
+        if (s.sweepCooldown > 0 && underBody(level, hydra)) s.sweepCooldown = Math.max(0, s.sweepCooldown - 2);
         if (s.chargeCooldown > 0) s.chargeCooldown--;
         if (s.ticks > 0) s.ticks--;
 
@@ -318,6 +321,20 @@ public final class HydraFight {
         double dx = a.getX() - b.getX();
         double dz = a.getZ() - b.getZ();
         return Math.sqrt(dx * dx + dz * dz);
+    }
+
+    static final double UNDER_BODY = 4.5;
+
+    /** Someone is standing under (or right against) its body, where the heads can't bite. */
+    static boolean underBody(ServerLevel level, Entity hydra) {
+        Vec3 c = bodyCenter(hydra);
+        for (ServerPlayer p : level.players()) {
+            if (!fair(p)) continue;
+            double dx = p.getX() - c.x;
+            double dz = p.getZ() - c.z;
+            if (dx * dx + dz * dz <= UNDER_BODY * UNDER_BODY && Math.abs(p.getY() - c.y) < 4) return true;
+        }
+        return false;
     }
 
     static List<ServerPlayer> inSweep(ServerLevel level, Entity hydra) {
