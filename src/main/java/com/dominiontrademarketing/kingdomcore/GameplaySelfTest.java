@@ -1130,7 +1130,8 @@ public final class GameplaySelfTest {
     private static String townLabels(ServerLevel level) {
         List<String> bad = new ArrayList<>();
         AABB box = new AABB(299_000, level.getMinBuildHeight(), 299_000, 301_000, level.getMaxBuildHeight(), 301_000);
-        List<Entity> labels = level.getEntities((Entity) null, box, e -> e.getTags().contains(com.dominiontrademarketing.kingdomcore.town.TownLabels.TAG));
+        List<Entity> labels = level.getEntities((Entity) null, box, e -> e.getTags().contains(com.dominiontrademarketing.kingdomcore.town.TownLabels.TAG)
+                && !e.getTags().contains(com.dominiontrademarketing.kingdomcore.town.TownLabels.POSTER_TAG));
         if (labels.isEmpty()) return "OK none near the boot-check town (not built here)";
         int i = 0;
         for (Entity e : labels) {

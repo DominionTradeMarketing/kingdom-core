@@ -317,7 +317,19 @@ public final class KingdomCommand {
                                             IntegerArgumentType.getInteger(c, "x"), IntegerArgumentType.getInteger(c, "z"));
                                     c.getSource().sendSuccess(() -> msg, true);
                                     return 1;
-                                })))))
+                                }))))
+                        // Re-places one part of the placed town (e.g. "market") from the current tiles; console too.
+                        .then(Commands.literal("redo").then(Commands.argument("part", StringArgumentType.word())
+                                .suggests((c, b) -> {
+                                    TownBuilder.Meta meta = TownBuilder.loadMeta(c.getSource().getServer());
+                                    return net.minecraft.commands.SharedSuggestionProvider.suggest(
+                                            meta == null ? java.util.List.of() : meta.regions().keySet(), b);
+                                })
+                                .executes(c -> {
+                                    Component msg = TownBuilder.redo(c.getSource().getServer(), StringArgumentType.getString(c, "part"));
+                                    c.getSource().sendSuccess(() -> msg, true);
+                                    return 1;
+                                }))))
                 // Biome map around town from the world generator (no chunks generated); tools/worldgen/biomemap.py draws it.
                 .then(Commands.literal("biomemap")
                         .executes(c -> server(c, s -> com.dominiontrademarketing.kingdomcore.world.BiomeMap.command(s, 4096, 8)))

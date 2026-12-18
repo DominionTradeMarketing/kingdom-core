@@ -234,7 +234,8 @@ public final class SmokeTest {
             // building names floating over the town, and each town NPC exactly once even after re-placing them
             var area = new net.minecraft.world.phys.AABB(o).inflate(m.sizeX() + 40, 400, m.sizeZ() + 40);
             var labelEntities = lvl.getEntities((net.minecraft.world.entity.Entity) null, area,
-                    e -> e.getTags().contains(com.dominiontrademarketing.kingdomcore.town.TownLabels.TAG));
+                    e -> e.getTags().contains(com.dominiontrademarketing.kingdomcore.town.TownLabels.TAG)
+                            && !e.getTags().contains(com.dominiontrademarketing.kingdomcore.town.TownLabels.POSTER_TAG));
             int labels = labelEntities.size();
             java.util.Set<String> shown = new java.util.TreeSet<>();
             for (var e : labelEntities) shown.add(com.dominiontrademarketing.kingdomcore.town.TownLabels.savedText(e));
@@ -277,12 +278,14 @@ public final class SmokeTest {
                 if (text.replace("|", "").isBlank()) blankSigns.add(sg.pos().toShortString());
             }
             boolean signsOk = blankSigns.isEmpty() && !m.signs().isEmpty();
+            String market = marketSelfTest(lvl, m, o, area);
+            signsOk = signsOk && market.startsWith("OK");
             boolean labelsOk = labels == m.labels().size() && labels > 0 && textsOk;
             real = (placed.startsWith("OK") && edges.startsWith("OK") && items == 0 && dropped == 0 && once && labelsOk && logged.isEmpty()
                     && mobsOk && signsOk ? "OK" : "FAIL")
                     + " townMobs=" + mobsNow + "/" + m.mobs().size() + " staleMobs=" + mobsStale + " refilledRightAway=" + mobsRefilled
                     + " pens=[" + pens + "]"
-                    + " signs=" + m.signs().size() + (blankSigns.isEmpty() ? "" : " blankSigns=" + blankSigns)
+                    + " signs=" + m.signs().size() + (blankSigns.isEmpty() ? "" : " blankSigns=" + blankSigns) + " market=[" + market + "]"
                     + " ground=" + gy + " town=[" + placed + "] edges=[" + edges + "] droppedItems=" + items + " droppedWhileBuilding=" + dropped
                     + " labels=" + labels + "/" + m.labels().size() + (textsOk ? "" : " labelProblems=" + labelProblems + " texts=" + shown) + " npcsPerRole=" + roles
                     + " errorsLogged=" + logged.size() + (logged.isEmpty() ? "" : " e.g. " + logged.subList(0, Math.min(3, logged.size())));
@@ -378,6 +381,80 @@ public final class SmokeTest {
      * Farm animals: every pen animal stands inside its pen, one that got out is put back, and wild animals don't
      * spawn in town (play test 2026-12-17: animals stood outside the pens).
      */
+    /**
+     * Market square (play test 2026-12-17): the bounty board posters are up with readable text (no vanilla
+     * monsters that never spawn), the fountain is closed in by a parapet a villager can't path over, and
+     * "town redo fountain" re-places it without dropping anything.
+     */
+    private static String marketSelfTest(net.minecraft.server.level.ServerLevel lvl, com.dominiontrademarketing.kingdomcore.town.TownBuilder.Meta m,
+            net.minecraft.core.BlockPos o, net.minecraft.world.phys.AABB area) {
+        java.util.List<String> problems = new java.util.ArrayList<>();
+        var posters = lvl.getEntities((net.minecraft.world.entity.Entity) null, area,
+                e -> e.getTags().contains(com.dominiontrademarketing.kingdomcore.town.TownLabels.POSTER_TAG));
+        StringBuilder all = new StringBuilder();
+        for (var e : posters) all.append(com.dominiontrademarketing.kingdomcore.town.TownLabels.savedText(e));
+        if (posters.size() != m.posters().size() || m.posters().size() < 3) problems.add("posters " + posters.size() + "/" + m.posters().size());
+        if (!all.toString().contains("BOUNTY BOARD")) problems.add("no board title");
+        if (all.toString().contains("Zombie")) problems.add("posters name zombies");
+        int[] f = m.regions().get("fountain");
+        if (f == null) return "FAIL no fountain region";
+        net.minecraft.core.BlockPos c = o.offset((f[0] + f[2]) / 2, m.groundY(), (f[1] + f[3]) / 2);
+        String redo = com.dominiontrademarketing.kingdomcore.town.TownBuilder.redo(lvl, m, o, "fountain").getString();
+        if (!redo.startsWith("Rebuilt")) problems.add("redo: " + redo);
+        int items = lvl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(c).inflate(12)).size();
+        if (items > 0) problems.add(items + " items dropped by redo");
+        // walk around the basin: every water cell's open neighbours must be water or a wall (no step-in edge)
+        int water = 0, walls = 0, openEdges = 0;
+        for (int dx = -7; dx <= 7; dx++) {
+            for (int dz = -7; dz <= 7; dz++) {
+                var p = c.offset(dx, 1, dz);
+                var st = lvl.getBlockState(p);
+                if (st.getBlock() instanceof net.minecraft.world.level.block.WallBlock) walls++;
+                if (!st.getFluidState().is(net.minecraft.tags.FluidTags.WATER)) continue;
+                water++;
+                for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                    var q = p.relative(d);
+                    var n = lvl.getBlockState(q);
+                    // a wall touching the water gets waterlogged when the tiles are placed and spills it out
+                    boolean held = n.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock || n.isCollisionShapeFullBlock(lvl, q);
+                    if (!held) openEdges++;
+                }
+            }
+        }
+        // play test 2026-12-18: the square flooded. Any waterlogged block (or water) beside open air must spill
+        // straight down into the basin, never onto the paving.
+        int spills = 0;
+        for (int dx = -10; dx <= 10; dx++) {
+            for (int dz = -10; dz <= 10; dz++) {
+                for (int dy = 0; dy <= 7; dy++) {
+                    var p = c.offset(dx, dy, dz);
+                    var st = lvl.getBlockState(p);
+                    if (!st.getFluidState().isSource()) continue;
+                    for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                        var q = p.relative(d);
+                        if (!lvl.getBlockState(q).isAir()) continue;
+                        var down = q.mutable();
+                        while (lvl.getBlockState(down).isAir() && down.getY() > c.getY() - 3) down.move(net.minecraft.core.Direction.DOWN);
+                        if (!lvl.getBlockState(down).getFluidState().is(net.minecraft.tags.FluidTags.WATER)) spills++;
+                    }
+                }
+            }
+        }
+        if (water < 50 || walls < 30 || openEdges > 0 || spills > 0)
+            problems.add("basin water=" + water + " walls=" + walls + " openEdges=" + openEdges + " spills=" + spills);
+        // a villager just outside the parapet can't find a way into the water
+        var v = net.minecraft.world.entity.EntityType.VILLAGER.create(lvl);
+        if (v != null) {
+            v.moveTo(c.getX() + 0.5, c.getY() + 1, c.getZ() - 9.5, 0f, 0f);
+            lvl.addFreshEntity(v);
+            var path = v.getNavigation().createPath(c.offset(3, 1, 0), 0);
+            boolean reaches = path != null && path.canReach();
+            if (reaches) problems.add("villager can path into the fountain");
+            v.discard();
+        }
+        return (problems.isEmpty() ? "OK" : "FAIL " + problems) + " posters=" + posters.size() + " basinWater=" + water + " parapet=" + walls;
+    }
+
     private static String penSelfTest(net.minecraft.server.level.ServerLevel lvl,
             com.dominiontrademarketing.kingdomcore.town.TownBuilder.Meta m, net.minecraft.core.BlockPos o) {
         var data = com.dominiontrademarketing.kingdomcore.data.KingdomData.get(lvl.getServer());
