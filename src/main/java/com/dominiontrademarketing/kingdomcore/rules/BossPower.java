@@ -22,7 +22,7 @@ import java.util.Map;
 public final class BossPower {
     private BossPower() {}
 
-    public static final int MAX_LEVEL = 50;
+    public static final int MAX_LEVEL = 60;
 
     /** Sword hits one player at the ready level needs to kill the boss (each knight, for the six Knight Phantoms). */
     private static final Map<String, Integer> HITS = Map.of(
@@ -39,9 +39,13 @@ public final class BossPower {
             // HydraFight's sweep and charge were tuned assuming x1.3.
             "hydra", 1.3);
 
-    /** The dungeon's ready level: Lv 5 x tier + 5 (Naga Lv 10 ... Snow Queen Lv 45). */
+    /**
+     * The dungeon's ready level: Lv 5 x tier + 5 up to the Snow Queen (Naga Lv 10 ... Snow Queen Lv 45), then
+     * 30 + 2 x tier for the second act (tier 9 Lv 48 ... tier 15, the final boss, Lv 60).
+     */
     public static int readyLevel(int tier) {
-        return 5 * Math.max(1, tier) + 5;
+        int t = Math.max(1, tier);
+        return t <= 8 ? 5 * t + 5 : 30 + 2 * t;
     }
 
     /** The level the boss and enemies fight at: the strongest fighter, never below ready, at most {@link #MAX_LEVEL}. */

@@ -11,13 +11,15 @@ class BossPowerTest {
         assertEquals(10, BossPower.readyLevel(1));
         assertEquals(20, BossPower.readyLevel(3));
         assertEquals(45, BossPower.readyLevel(8));
+        assertEquals(48, BossPower.readyLevel(9)); // second act
+        assertEquals(60, BossPower.readyLevel(15)); // the final boss
     }
 
     @Test
     void powerFollowsTheStrongestButNeverDropsBelowReady() {
         assertEquals(20, BossPower.powerLevel(3, 17)); // the person's Minoshroom run: Lv 17 + Lv 10
         assertEquals(30, BossPower.powerLevel(3, 30));
-        assertEquals(BossPower.MAX_LEVEL, BossPower.powerLevel(3, 80));
+        assertEquals(60, BossPower.powerLevel(3, 80));
     }
 
     @Test
