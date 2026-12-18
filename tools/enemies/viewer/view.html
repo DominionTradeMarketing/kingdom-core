@@ -6,13 +6,15 @@
 import * as THREE from 'three';
 // Renders a Bedrock/GeckoLib geo the way Blockbench does (Java space: x mirrored, rot [-x,-y,z], order ZYX).
 window.renderModel = async function (opts) {
-  const {geo, tex, anims, anim, time, yaw, pitch, w, h, bg, ground} = opts;
+  const {geo, tex, anims, anim, time, yaw, pitch, w, h, bg, ground, glow} = opts;
   const g = geo['minecraft:geometry'][0];
   const TW = g.description.texture_width, TH = g.description.texture_height;
   const img = new Image(); img.src = tex; await img.decode();
   const texture = new THREE.Texture(img); texture.magFilter = THREE.NearestFilter; texture.minFilter = THREE.NearestFilter;
   texture.colorSpace = THREE.SRGBColorSpace; texture.needsUpdate = true; texture.flipY = false;
-  const mat = new THREE.MeshLambertMaterial({map: texture, alphaTest: 0.1, side: THREE.DoubleSide});
+  // glow: like the mod's GlowGeoRenderer (entityTranslucent, full-bright) for ghosts and wisps
+  const mat = glow ? new THREE.MeshBasicMaterial({map: texture, transparent: true, depthWrite: false, side: THREE.DoubleSide})
+                   : new THREE.MeshLambertMaterial({map: texture, alphaTest: 0.1, side: THREE.DoubleSide});
   const renderer = new THREE.WebGLRenderer({antialias: true, preserveDrawingBuffer: true, alpha: true});
   renderer.setPixelRatio(1); renderer.setSize(w, h); document.body.appendChild(renderer.domElement);
   renderer.outputColorSpace = THREE.SRGBColorSpace;

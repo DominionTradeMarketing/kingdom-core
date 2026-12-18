@@ -1228,6 +1228,33 @@ def _maw_top(geo, f):
                 put(geo, f, "top", xx, yy, c)
 
 
+def wing_membrane(skin, fingers, scallop=3):
+    """Paint fn for a flat (zero-height) wing membrane: the leading edge (north) is the arm, finger bones run
+    back to scallop points on the trailing edge, membrane darker towards the back. skin: 5-step ramp."""
+    def fn(geo, f):
+        for face, (fx, fy, w, h) in f.items():
+            if w == 0 or h == 0:
+                continue
+            for x in range(w):
+                u = x / max(1, w - 1)
+                uu = u if face in ("north", "east") else 1 - u
+                ph = (uu * fingers) % 1
+                cut = int((1 - abs(ph - 0.5) * 2) * scallop)
+                for y in range(h):
+                    if y >= h - cut:
+                        geo.img.putpixel((fx + x, fy + y), (0, 0, 0, 0))
+                        continue
+                    k = 3 if y < h * 0.2 else (2 if y < h * 0.6 else 1)      # light near the arm, dark trailing edge
+                    c = skin[k]
+                    for fi in range(1, fingers + 1):                       # finger bones fan out from the joint
+                        if abs(uu - fi / fingers * (y + 1) / h) < 0.6 / max(1, w - 1):
+                            c = skin[0]
+                    if y == 0:
+                        c = skin[4]
+                    geo.img.putpixel((fx + x, fy + y), c)
+    return fn
+
+
 BAT_FUR = Ramp("140e12", "221820", "34262e", "4a3640", "604852")
 BAT_SKIN = Ramp("1a1016", "2c1a24", "42283a", "5a3a50", "6e4a62")
 
@@ -1240,28 +1267,6 @@ def make_night_bat():
     fur = Mat(BAT_FUR, seed=42, scale=1.1, streak=True)
     fur_l = Mat(BAT_FUR, mid=3, seed=43, scale=1.1, streak=True)
     bonec = Mat(BAT_SKIN, mid=3, seed=44)
-
-    def wing(span, fingers):
-        def fn(geo, f):
-            for face, (fx, fy, w, h) in f.items():
-                if w == 0 or h == 0:
-                    continue
-                for x in range(w):
-                    u = x / max(1, w - 1)
-                    uu = u if face in ("north", "east") else 1 - u          # 0 at the body on both sides
-                    ph = (uu * fingers) % 1
-                    cut = int((1 - abs(ph - 0.5) * 2) * 3)
-                    for y in range(h):
-                        if y >= h - cut:
-                            geo.img.putpixel((fx + x, fy + y), (0, 0, 0, 0)); continue
-                        k = 2 if y < 2 else (1 if y < h * 0.6 else 0)
-                        c = BAT_SKIN[k]
-                        if abs(ph) < 0.08 or abs(ph - 1) < 0.08:
-                            c = BAT_SKIN[3]                                 # finger bone
-                        if y == 0:
-                            c = BAT_SKIN[4]
-                        geo.img.putpixel((fx + x, fy + y), c)
-        return fn
 
     def head_paint(geo, f):
         fur(geo, f)
@@ -1284,10 +1289,10 @@ def make_night_bat():
         xo = lambda a, w: (a if sx > 0 else -a - w)  # noqa: E731
         w1 = g.bone(f"{side}_wing", (2 * sx, 9.5, 0), body)
         g.cube(w1, (xo(2, 6), 9, -0.5), (6, 1, 1), bonec)                                    # arm bone
-        g.cube(w1, (xo(2, 6), 9.5, -0.5), (6, 0, 7), wing(6, 2))                                # membrane, spread flat
+        g.cube(w1, (xo(2, 6), 9.5, -0.5), (6, 0, 7), wing_membrane(BAT_SKIN, 2))                                # membrane, spread flat
         w2 = g.bone(f"{side}_wingtip", (8 * sx, 9.5, 0), w1)
         g.cube(w2, (xo(8, 7), 9, -0.5), (7, 1, 1), bonec, rot=(0, 0, 10 * sx), pivot=(8 * sx, 9.5, 0))
-        g.cube(w2, (xo(8, 8), 9.5, -0.5), (8, 0, 8), wing(8, 3), rot=(0, 0, 10 * sx), pivot=(8 * sx, 9.5, 0))
+        g.cube(w2, (xo(8, 8), 9.5, -0.5), (8, 0, 8), wing_membrane(BAT_SKIN, 3), rot=(0, 0, 10 * sx), pivot=(8 * sx, 9.5, 0))
 
     F = 0.32
     flap = {"right_wing": {"rotation": osc(F, (0, 0, 50), (0, 0, 10))}, "left_wing": {"rotation": osc(F, (0, 0, -50), (0, 0, -10))},
@@ -1302,10 +1307,243 @@ def make_night_bat():
     return g.img
 
 
+# ---- batch 5: rare bosses Hollow Stag + Cinderwing -----------------------------------------------------------------
+
+STAG_BONE = Ramp("7a8894", "9caab4", "bcc8d0", "d8e0e6", "eef2f6", "ffffff")
+GHOST = Ramp("3a6a9a", "5a8cc0", "7eb0e0", "a6d0f4", "d0ecff")
+
+
+def make_hollow_stag():
+    """Hollow Stag (18-boss-hollow-stag.png): a skeletal stag inside a faint glowing ghost body. Opaque ivory bones
+    (spine, ribcage, pelvis, long jointed legs, skull with glowing eye sockets) wrapped in see-through blue flesh,
+    huge branching antlers, wisps trailing off the back. Drawn see-through and full-bright (GlowGeoRenderer).
+    Refs: concept art; Mowzie's/Alex's Mobs deer leg proportions (thin shins, hocks)."""
+    g = S.Model("hollow_stag", 128, 128, 18)
+    bone = Mat(STAG_BONE, mid=3, seed=18, scale=1.2, lo=0.4, hi=0.62)
+    bone_d = Mat(STAG_BONE, mid=2, seed=19, scale=1.2)
+    ghost = Mat(GHOST, mid=2, seed=20, scale=2.0, ao=False, alpha=70)
+    ghost_l = Mat(GHOST, mid=3, seed=21, scale=2.0, ao=False, alpha=90)
+    wisp = S.ragged_plane(Mat(GHOST, mid=3, seed=22, scale=1.5, ao=False, alpha=110), var=4, holes=0.1, seed=6)
+    antler = Mat(STAG_BONE, mid=4, seed=23, scale=1.0)
+
+    def skull_paint(geo, f):
+        bone(geo, f)
+        fx, fy, w, h = f["north"]                                       # 6 x 5: two glowing sockets
+        for x in (0, w - 2):
+            rect(geo, f, "north", x, 1, 2, 2, "2a4a6a"); put(geo, f, "north", x + (1 if x == 0 else 0), 2, "c8f8ff")
+        for side in ("east", "west"):
+            fx, fy, w, h = f[side]
+            ex = 0 if side == "east" else w - 2
+            rect(geo, f, side, ex, 1, 2, 2, "2a4a6a"); put(geo, f, side, ex + (0 if side == "east" else 1), 2, "e8ffff")
+
+    def snout_paint(geo, f):
+        bone(geo, f)
+        fx, fy, w, h = f["north"]
+        put(geo, f, "north", 1, 0, STAG_BONE[0]); put(geo, f, "north", w - 2, 0, STAG_BONE[0])   # nasal holes
+        for side in ("east", "west"):
+            fx, fy, w, h = f[side]
+            for x in range(0, w, 2):
+                put(geo, f, side, x, h - 1, STAG_BONE[1])               # tooth line
+
+    root = g.bone("root", (0, 0, 0))
+    body = g.bone("body", (0, 26, 0), root)
+    for z in range(-9, 10, 3):
+        g.cube(body, (-1, 29, z), (2, 2, 2), bone)                                         # spine
+    for i, z in enumerate((-7, -4, -1, 2)):
+        for sx in (-1, 1):
+            g.cube(body, (3.5 * sx - 0.5, 21, z), (1, 9, 1), bone_d if i % 2 else bone,
+                   rot=(0, 0, 14 * sx), pivot=(1.5 * sx, 30, z + 0.5))                     # ribs
+    g.cube(body, (-1, 20.5, -8), (2, 1, 11), bone_d)                                       # sternum
+    g.cube(body, (-3, 26, 6), (6, 3, 4), bone)                                             # pelvis
+    g.cube(body, (-5.5, 20, -10), (11, 11, 20), ghost, inflate=0.5)                        # ghost flesh
+    for i, (x, z, rz) in enumerate(((-2, -4, 20), (2, 2, -25), (0, 7, 10))):
+        g.plane(body, (x - 3, 31, z), 6, 9, wisp, rot=(-70, 0, rz), pivot=(x, 31, z))       # wisps streaming back
+    tail = g.bone("tail", (0, 29, 10), body, rotation=(30, 0, 0))
+    g.cube(tail, (-1, 25, 9.5), (2, 4, 1), bone_d)
+
+    neck = g.bone("neck", (0, 29, -8), body, rotation=(28, 0, 0))
+    for y in (30, 33, 36):
+        g.cube(neck, (-1, y, -9), (2, 3, 2), bone)
+    g.cube(neck, (-2.5, 29, -10.5), (5, 11, 5), ghost_l)
+    head = g.bone("head", (0, 39, -8), neck, rotation=(-40, 0, 0))
+    g.cube(head, (-3, 38, -11), (6, 5, 6), skull_paint)
+    g.cube(head, (-2, 37.5, -17), (4, 4, 6), snout_paint)
+    g.cube(head, (-1.5, 36.5, -16), (3, 1, 5), bone_d)                                     # jaw
+    for side, sx in (("right", -1), ("left", 1)):
+        ab = g.bone(f"{side}_antler", (2 * sx, 43, -8), head, rotation=(-10, 0, -28 * sx))
+        g.cube(ab, (2 * sx - 0.5, 43, -8.5), (1, 15, 1), antler)                           # main beam
+        for k, (h, n, rx, rz) in enumerate(((3, 5, 55, 0), (7, 6, 40, 10), (10, 5, -30, -25), (13, 4, 35, 30), (15, 4, -15, 35))):
+            g.cube(ab, (2 * sx - 0.5, 43 + h, -8.5), (1, n, 1), antler, rot=(rx, 0, rz * sx), pivot=(2 * sx, 43 + h, -8))
+        g.cube(ab, (2 * sx - 0.5, 43, -8.5), (1, 2, 1), bone_d, inflate=0.4)              # burr
+
+    for name, x, z, back in (("front_right", -3, -6, False), ("front_left", 3, -6, False),
+                             ("back_right", -3, 7, True), ("back_left", 3, 7, True)):
+        leg = g.bone(name, (x, 24, z), root, rotation=(-14 if back else 0, 0, 0))
+        g.cube(leg, (x - 1, 14, z - 1), (2, 10, 2), bone)
+        g.cube(leg, (x - 2, 15, z - 2), (4, 9, 4), ghost)
+        low = g.bone(name + "_low", (x, 14, z), leg, rotation=(22 if back else 0, 0, 0))
+        g.cube(low, (x - 0.5, 2, z - 0.5), (1, 12, 1), bone_d)
+        g.cube(low, (x - 1, 14, z - 1), (2, 1, 2), bone, inflate=0.3)                     # knee knob
+        g.cube(low, (x - 1, 0, z - 1.5), (2, 2, 3), Mat(Ramp("2a323a", "3a444e", "4e5a66", "64707c")))   # hoof
+
+    W = 1.2
+    gait = {"front_right": 0.0, "back_left": 0.4, "front_left": math.pi, "back_right": math.pi + 0.4}
+    walk = {"body": {"position": osc(W, (0, 0.6, 0), freq=2)}, "neck": {"rotation": osc(W, (4, 0, 0), freq=2)},
+            "tail": {"rotation": osc(W, (0, 10, 0))}}
+    for leg, ph in gait.items():
+        walk[leg] = {"rotation": osc(W, (24, 0, 0), phase=ph)}
+        walk[leg + "_low"] = {"rotation": osc(W, (18, 0, 0), (10, 0, 0), ph - 1.2)}
+    I = 3.0
+    idle = {"neck": {"rotation": osc(I, (4, 6, 0))}, "head": {"rotation": osc(I, (4, 8, 0), phase=1)},
+            "body": {"position": osc(I, (0, 0.4, 0))}, "tail": {"rotation": osc(I / 2, (0, 12, 0))}}
+    attack = {  # rear up, then drive the antlers down and forward
+        "body": {"rotation": keys((0, [0, 0, 0]), (0.3, [-22, 0, 0]), (0.55, [10, 0, 0]), (0.9, [0, 0, 0])),
+                 "position": keys((0, [0, 0, 0]), (0.3, [0, 3, 2]), (0.55, [0, 0, -2]), (0.9, [0, 0, 0]))},
+        "neck": {"rotation": keys((0, [0, 0, 0]), (0.3, [-15, 0, 0]), (0.55, [35, 0, 0]), (0.9, [0, 0, 0]))},
+        "head": {"rotation": keys((0, [0, 0, 0]), (0.3, [-10, 0, 0]), (0.55, [30, 0, 0]), (0.9, [0, 0, 0]))},
+        "front_right": {"rotation": keys((0, [0, 0, 0]), (0.3, [-55, 0, 0]), (0.55, [10, 0, 0]), (0.9, [0, 0, 0]))},
+        "front_left": {"rotation": keys((0, [0, 0, 0]), (0.3, [-45, 0, 0]), (0.55, [10, 0, 0]), (0.9, [0, 0, 0]))},
+    }
+    g.write({"idle": {"loop": True, "animation_length": I, "bones": idle},
+             "walk": {"loop": True, "animation_length": W, "bones": walk},
+             "attack": {"loop": False, "animation_length": 0.9, "bones": attack}}, bounds=(4, 5))
+    return g.img
+
+
+DRAKE = Ramp("2e0a08", "4e120e", "781c16", "a02a1e", "c2422a", "dc6036")
+DRAKE_BELLY = Ramp("5e3a18", "84582a", "aa7c3a", "cc9e50", "e4bc6a")
+DRAKE_WING = Ramp("6a1a0a", "9a3410", "c85a18", "e88a2a", "f6b450")
+HORN = Ramp("1e1612", "342a24", "524438", "746250", "9a8670")
+
+
+def make_cinderwing():
+    """Cinderwing (20-boss-cinderwing.png): a red badlands dragon. Scaled body with a cream-gold belly, row of dark
+    back spikes, long neck, horned head with glowing eyes and an opening jaw, a long spiked tail, clawed legs
+    tucked in flight, and huge orange membrane wings on real arm and finger bones. Refs: Ice and Fire / Alex's
+    Mobs dragon proportions (wing span ~3x body length, neck and tail as bone chains)."""
+    g = S.Model("cinderwing", 256, 128, 20)
+    scale = Mat(DRAKE, mid=3, seed=20, scale=1.2, lo=0.38, hi=0.64)
+    scale_d = Mat(DRAKE, mid=2, seed=21, scale=1.2)
+    belly = Mat(DRAKE_BELLY, mid=3, seed=22, scale=1.0)
+    horn = Mat(HORN, mid=2, seed=23, scale=1.0)
+
+    def plated(mat):
+        def fn(geo, f):
+            mat(geo, f)
+            fx, fy, w, h = f["bottom"]
+            for y in range(h):
+                for x in range(w):
+                    geo.img.putpixel((fx + x, fy + y), DRAKE_BELLY[2 if y % 2 else 3])
+        return fn
+
+    def head_paint(geo, f):
+        scale(geo, f)
+        for side in ("east", "west"):
+            fx, fy, w, h = f[side]
+            ex = 0 if side == "east" else w - 2
+            rect(geo, f, side, ex, 2, 2, 1, "ffd23a"); put(geo, f, side, ex + (0 if side == "east" else 1), 2, "fff6b0")
+        fx, fy, w, h = f["north"]
+        rect(geo, f, "north", 0, 1, 1, 1, "ffd23a"); rect(geo, f, "north", w - 1, 1, 1, 1, "ffd23a")
+        rect(geo, f, "north", 0, 0, w, 1, DRAKE[1])                      # brow ridge
+
+    def snout_paint(geo, f):
+        scale(geo, f)
+        fx, fy, w, h = f["north"]
+        put(geo, f, "north", 1, 0, "1a0604"); put(geo, f, "north", w - 2, 0, "1a0604")
+        for side in ("north", "east", "west"):
+            fx, fy, w, h = f[side]
+            for x in range(0, w, 2):
+                put(geo, f, side, x, h - 1, IVORY[4])                   # upper teeth
+        fx, fy, w, h = f["bottom"]
+        rect(geo, f, "bottom", 0, 0, w, h, "5a1410")
+
+    def jaw_paint(geo, f):
+        plated(scale_d)(geo, f)
+        for side in ("north", "east", "west"):
+            fx, fy, w, h = f[side]
+            for x in range(1, w, 2):
+                put(geo, f, side, x, 0, IVORY[4])
+        fx, fy, w, h = f["top"]
+        rect(geo, f, "top", 0, 0, w, h, "6a1a14"); rect(geo, f, "top", 1, 1, max(1, w - 2), max(1, h - 2), "ff8a2a")   # fire glow
+
+    root = g.bone("root", (0, 0, 0))
+    body = g.bone("body", (0, 14, 0), root)
+    g.cube(body, (-5, 9, -8), (10, 9, 16), plated(scale))
+    g.cube(body, (-5.5, 9.5, -12), (11, 8, 5), plated(scale))                                # chest
+    for i, z in enumerate(range(-11, 8, 3)):
+        g.cube(body, (-0.5, 17.5, z), (1, 3 + (i % 2), 2), horn, rot=(-30, 0, 0), pivot=(0, 17.5, z + 1))   # back spikes
+    neck = g.bone("neck", (0, 15, -12), body, rotation=(-22, 0, 0))
+    g.cube(neck, (-3, 12, -19), (6, 6, 8), plated(scale))
+    for z in (-14, -17):
+        g.cube(neck, (-0.5, 18, z), (1, 2, 2), horn, rot=(-30, 0, 0), pivot=(0, 18, z + 1))
+    neck2 = g.bone("neck2", (0, 15, -19), neck, rotation=(-14, 0, 0))
+    g.cube(neck2, (-2.5, 12.5, -25), (5, 5, 7), plated(scale_d))
+    head = g.bone("head", (0, 15, -25), neck2, rotation=(36, 0, 0))
+    g.cube(head, (-3.5, 12, -31), (7, 6, 7), head_paint)
+    g.cube(head, (-2.5, 13, -37), (5, 4, 6), snout_paint)
+    for sx in (-1, 1):
+        g.cube(head, (2 * sx - 0.5, 17, -27), (1, 2, 7), horn, rot=(28, 0, 12 * sx), pivot=(2 * sx, 17, -27))   # swept horns
+        g.cube(head, (3.5 * sx - 0.5, 14, -28), (1, 1, 4), horn, rot=(10, 0, 0), pivot=(3.5 * sx, 14, -28))     # cheek spike
+    jaw = g.bone("jaw", (0, 13, -30), head, rotation=(8, 0, 0))
+    g.cube(jaw, (-2.5, 11, -37), (5, 2, 7), jaw_paint)
+
+    prev, z, w = body, 8, 7
+    for i in range(5):
+        tb = g.bone(f"tail{i}", (0, 14, z), prev, rotation=(4, 0, 0))
+        g.cube(tb, (-w / 2, 14 - w / 2 + 0.5, z), (w, w - 1, 7), plated(scale if i % 2 == 0 else scale_d))
+        g.cube(tb, (-0.5, 14 + w / 2 - 0.5, z + 2), (1, 2, 2), horn, rot=(-30, 0, 0), pivot=(0, 14 + w / 2 - 0.5, z + 3))
+        prev, z, w = tb, z + 7, max(2, w - 1)
+    for side, sx in (("right", -1), ("left", 1)):
+        xo = lambda a, wd: (a if sx > 0 else -a - wd)  # noqa: E731
+        fl = g.bone(f"{side}_arm", (4.5 * sx, 11, -9), body, rotation=(40, 0, 0))
+        g.cube(fl, (xo(3, 3), 5, -10.5), (3, 6, 3), scale_d)
+        g.cube(fl, (xo(3.5, 2), 1, -10), (2, 4, 2), scale, rot=(-50, 0, 0), pivot=(4.5 * sx, 5, -9))
+        rl = g.bone(f"{side}_leg", (4.5 * sx, 11, 5), body, rotation=(50, 0, 0))
+        g.cube(rl, (xo(2.5, 4), 4, 3), (4, 7, 5), scale)
+        g.cube(rl, (xo(3, 3), 0, 4), (3, 4, 3), scale_d, rot=(-40, 0, 0), pivot=(4.5 * sx, 4, 5))
+        for dx in (0, 1, 2):
+            g.cube(rl, (xo(3 + dx, 1), -1, 2), (1, 1, 2), horn)                                 # talons
+
+        wing = g.bone(f"{side}_wing", (5 * sx, 17, -6), body)
+        g.cube(wing, (xo(5, 14), 16, -7), (14, 2, 2), scale_d)                                   # arm
+        g.cube(wing, (xo(5, 14), 17, -6), (14, 0, 15), wing_membrane(DRAKE_WING, 2, 4))
+        tip = g.bone(f"{side}_wingtip", (19 * sx, 17, -6), wing)
+        g.cube(tip, (xo(19, 1), 16, -8), (1, 3, 2), horn, rot=(-30, 0, 0), pivot=(19 * sx, 17, -6))   # thumb claw
+        g.cube(tip, (xo(19, 17), 16.5, -6.5), (17, 1, 1), scale_d)
+        g.cube(tip, (xo(19, 17), 17, -6), (17, 0, 18), wing_membrane(DRAKE_WING, 3, 4))
+
+    F = 1.2
+    flap = {"right_wing": {"rotation": osc(F, (0, 0, 40), (0, 0, 5))}, "left_wing": {"rotation": osc(F, (0, 0, -40), (0, 0, -5))},
+            "right_wingtip": {"rotation": osc(F, (0, 0, 30), phase=-0.9)}, "left_wingtip": {"rotation": osc(F, (0, 0, -30), phase=-0.9)},
+            "body": {"position": osc(F, (0, -1.2, 0), phase=0.6)}, "neck": {"rotation": osc(F, (3, 0, 0), phase=1.0)},
+            "jaw": {"rotation": osc(F * 2, (4, 0, 0))}}
+    for i in range(5):
+        flap[f"tail{i}"] = {"rotation": osc(F * 2, (3, 6, 0), phase=i * 0.5)}
+    G = 1.8
+    glide = {"right_wing": {"rotation": osc(G, (0, 0, 18), (0, 0, -6))}, "left_wing": {"rotation": osc(G, (0, 0, -18), (0, 0, 6))},
+             "right_wingtip": {"rotation": osc(G, (0, 0, 12), phase=-0.9)}, "left_wingtip": {"rotation": osc(G, (0, 0, -12), phase=-0.9)},
+             "body": {"rotation": osc(G, (0, 0, 4))}}
+    for i in range(5):
+        glide[f"tail{i}"] = {"rotation": osc(G, (2, 8, 0), phase=i * 0.5)}
+    attack = {  # rear the head back, then lunge the neck forward with the jaw open (fire breath / bite)
+        "neck": {"rotation": keys((0, [0, 0, 0]), (0.25, [-25, 0, 0]), (0.5, [20, 0, 0]), (0.9, [0, 0, 0]))},
+        "neck2": {"rotation": keys((0, [0, 0, 0]), (0.25, [-15, 0, 0]), (0.5, [15, 0, 0]), (0.9, [0, 0, 0]))},
+        "head": {"rotation": keys((0, [0, 0, 0]), (0.25, [-10, 0, 0]), (0.5, [-20, 0, 0]), (0.9, [0, 0, 0]))},
+        "jaw": {"rotation": keys((0, [0, 0, 0]), (0.25, [10, 0, 0]), (0.45, [38, 0, 0]), (0.75, [38, 0, 0]), (0.9, [0, 0, 0]))},
+        "right_wing": {"rotation": keys((0, [0, 0, 0]), (0.25, [0, 0, -30]), (0.5, [0, 0, 35]), (0.9, [0, 0, 0]))},
+        "left_wing": {"rotation": keys((0, [0, 0, 0]), (0.25, [0, 0, 30]), (0.5, [0, 0, -35]), (0.9, [0, 0, 0]))},
+    }
+    g.write({"idle": {"loop": True, "animation_length": F, "bones": flap},
+             "walk": {"loop": True, "animation_length": G, "bones": glide},
+             "attack": {"loop": False, "animation_length": 0.9, "bones": attack}}, bounds=(6, 4))
+    return g.img
+
+
 # enemies already redone in the reference style; make_enemies.py runs these after the older generators
 REMODELED = ["mossback_troll", "cliff_harpy", "moss_wolf", "hill_troll", "frost_troll", "grimtooth", "crystal_golem",
               "werewolf_beast", "pale_alpha", "spirit_wolf", "thorn_boar",
-              "thornling", "marsh_wisp", "mire_grabber", "dune_scorpion", "dune_burrower", "night_bat"]
+              "thornling", "marsh_wisp", "mire_grabber", "dune_scorpion", "dune_burrower", "night_bat",
+              "hollow_stag", "cinderwing"]
 
 
 if __name__ == "__main__":
