@@ -3,7 +3,7 @@ name: Batch merge
 # Tests several finished pull requests together in ONE full run, then merges them all.
 #
 # How to use: when a pull request is finished and its own checks are green, add the label "ready"
-# (instead of merging it). Right away (and every 15 minutes as a backup) this workflow:
+# (instead of merging it). When any Build finishes, and every 5 minutes, this workflow:
 #   1. takes every open, non-draft "ready" pull request whose own checks are green,
 #   2. merges them on top of main in the `batch` branch (one that conflicts is left out and labeled),
 #   3. runs the full Build on `batch` (every play test section),
@@ -14,17 +14,15 @@ name: Batch merge
 # workflow files), so merge those by hand.
 
 on:
-  # Right away when a pull request gets the "ready" label. pull_request_target runs this file as it is on
-  # main, and the job never runs code from the pull request (it only git-merges and calls the API).
-  pull_request_target:
-    types: [labeled]
   # When any Build finishes: a "ready" pull request whose checks just went green gets picked up.
   workflow_run:
     workflows: [Build]
     types: [completed]
-  # Backup (GitHub's scheduler can run late or skip).
+  # A pull request labeled when no Build is about to finish waits for this (GitHub's scheduler can run late).
+  # There is no "label added" trigger: as pull_request_target it failed to start every time (startup_failure
+  # on each label, from 2026-12-17 on), so it never started a batch and only left a failed run behind.
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: '*/5 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -40,7 +38,6 @@ concurrency:
 
 jobs:
   batch:
-    if: github.event_name != 'pull_request_target' || github.event.label.name == 'ready'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
@@ -254,7 +251,7 @@ jobs:
             done
             echo "Suspects split: testing #${FIRST// / #} now; waiting: #${SECOND// / #}" | tee -a "$GITHUB_STEP_SUMMARY"
           fi
-          # start the next batch right away instead of waiting up to 15 minutes
+          # start the next batch right away instead of waiting for the next Build or the 5-minute timer
           gh api -X POST "repos/$REPO/actions/workflows/batch-merge.yml/dispatches" -f ref=main || true
           echo "::error::The batch failed: $RUN_URL"
           exit 1

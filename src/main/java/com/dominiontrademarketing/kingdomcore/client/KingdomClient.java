@@ -81,11 +81,12 @@ public final class KingdomClient {
         RangedFeelClient.init();
         OreSenseClient.init();
         Ambience.init(modBus);
+        Brightness.init();
         NeoForge.EVENT_BUS.addListener(KingdomClient::onKey);
         NeoForge.EVENT_BUS.addListener(KingdomClient::onScreenInit);
         NeoForge.EVENT_BUS.addListener(KingdomClient::onScreenClick);
         com.dominiontrademarketing.kingdomcore.skills.ArcherAmmo.clientIsArcher =
-                p -> p == net.minecraft.client.Minecraft.getInstance().player && com.dominiontrademarketing.kingdomcore.skills.ArcherAmmo.ARCHER.equals(ClientState.classId());
+                p -> p == net.minecraft.client.Minecraft.getInstance().player && com.dominiontrademarketing.kingdomcore.skills.ArcherAmmo.ARCHER.equals(ClientState.family());
         LayoutTest.register();
         PlaytestClient.register();
         NeoForge.EVENT_BUS.addListener(KingdomClient::onClientTick);

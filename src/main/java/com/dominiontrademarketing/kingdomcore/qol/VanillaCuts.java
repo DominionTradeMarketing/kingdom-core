@@ -89,12 +89,18 @@ public final class VanillaCuts {
             "netherite_helmet_smithing", "netherite_chestplate_smithing", "netherite_leggings_smithing", "netherite_boots_smithing",
             "netherite_upgrade_smithing_template", "mace").map(ResourceLocation::withDefaultNamespace).collect(java.util.stream.Collectors.toUnmodifiableSet());
 
+    /**
+     * Mods we use only for their looks (card 2026-12-18: our gear wears the Fantasy Armor and Fantasy Weapons models,
+     * look/GearLooks): none of their own items can be crafted, or they would skip the gear ladder.
+     */
+    public static final java.util.Set<String> CUT_RECIPE_MODS = java.util.Set.of("fantasy_armor", "fantasy_weapons");
+
     static int removeRecipes(MinecraftServer server) {
         var manager = server.getRecipeManager();
         List<net.minecraft.world.item.crafting.RecipeHolder<?>> keep = new ArrayList<>();
         int removed = 0;
         for (var holder : manager.getRecipes()) {
-            if (CUT_RECIPES.contains(holder.id())) removed++;
+            if (CUT_RECIPES.contains(holder.id()) || CUT_RECIPE_MODS.contains(holder.id().getNamespace())) removed++;
             else keep.add(holder);
         }
         if (removed > 0) manager.replaceRecipes(keep);
@@ -233,6 +239,8 @@ public final class VanillaCuts {
         for (ResourceLocation r : CUT_RECIPES) {
             if (recipes.byKey(r).isPresent()) bad.add("recipe " + r.getPath() + " still on");
         }
+        long looks = recipes.getRecipes().stream().filter(h -> CUT_RECIPE_MODS.contains(h.id().getNamespace())).count();
+        if (looks > 0) bad.add(looks + " recipes of the looks-only mods still on");
         if (recipes.byKey(ResourceLocation.withDefaultNamespace("diamond_pickaxe")).isEmpty()) bad.add("diamond pickaxe recipe gone (mining tool)");
         if (recipes.byKey(ResourceLocation.withDefaultNamespace("iron_sword")).isEmpty()) bad.add("iron sword recipe gone");
         if (!new ItemStack(Items.DIAMOND_CHESTPLATE).is(CUT) || !new ItemStack(Items.TOTEM_OF_UNDYING).is(CUT) || new ItemStack(Items.DIAMOND_PICKAXE).is(CUT)) {

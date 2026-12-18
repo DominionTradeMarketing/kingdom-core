@@ -62,7 +62,14 @@ public final class QuestGuide {
         int tier = tier(q);
         if (tier == 9) return "Boss dungeon (Travel menu)";
         if (discover(q)) return "In town";
-        if (tier == 0) return "Gather or buy the items";
+        if (tier == 0) {
+            // gathering or buying: where the first item comes from (shop NPC, ore, trees, grazing animals)
+            for (QuestDefinition.Objective o : q.objectives()) {
+                QuestWhere.Plan plan = QuestWhere.plan(o);
+                if (plan != null) return plan.where();
+            }
+            return "Gather or buy the items";
+        }
         boolean night = false, caves = false;
         for (QuestDefinition.Objective o : q.objectives()) {
             EntityType<?> type = QuestHunt.type(o.hunt());
