@@ -172,7 +172,8 @@ public final class RewardToasts {
         }
         String head = t.head().toUpperCase(java.util.Locale.ROOT);
         int titleW = font.width(t.title());
-        float scale = titleW * 1.25f <= inner ? 1.25f : 1f;
+        float big = HudStyle.crispScale(1.25f);
+        float scale = titleW * big <= inner ? big : 1f;
         // a long name wraps onto a second row at normal size; more than that is a problem
         List<FormattedCharSequence> title = new ArrayList<>(font.split(Component.literal(t.title()), inner));
         if (title.size() > MAX_LINE_ROWS) {

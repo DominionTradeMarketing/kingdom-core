@@ -288,7 +288,10 @@ public final class ArenaBuilder {
         }
     }
 
-    /** Four Twilight Forest ghast traps on the ring path. Killing the Ur-Ghast's little ghasts next to them charges them up. */
+    /**
+     * Four Twilight Forest ghast traps on the ring path. Killing the Ur-Ghast's little ghasts next to them charges them
+     * up; flipping the lever on top then fires the trap at the Ur-Ghast.
+     */
     private void ghastTraps() {
         BlockState trap = ArenaTheme.tf("ghast_trap", Blocks.REDSTONE_LAMP);
         int ring = radius * 45 / 100;
@@ -298,6 +301,10 @@ public final class ArenaBuilder {
             int z = (int) Math.round(Math.sin(a) * ring);
             set(x, FLOOR_Y - 1, z, trap);
             for (Direction d : Direction.Plane.HORIZONTAL) set(x + d.getStepX(), FLOOR_Y - 1, z + d.getStepZ(), t.plazaEdge);
+            // A charged trap only fires with a redstone signal, and nobody can place blocks in the dungeon: a lever on top.
+            set(x, FLOOR_Y, z, Blocks.LEVER.defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.LeverBlock.FACE, net.minecraft.world.level.block.state.properties.AttachFace.FLOOR)
+                    .setValue(net.minecraft.world.level.block.LeverBlock.FACING, Direction.NORTH));
         }
     }
 

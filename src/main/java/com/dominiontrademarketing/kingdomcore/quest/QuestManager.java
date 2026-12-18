@@ -1,5 +1,7 @@
 package com.dominiontrademarketing.kingdomcore.quest;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 import com.dominiontrademarketing.kingdomcore.companion.CompanionManager;
@@ -446,7 +448,16 @@ public final class QuestManager {
     public static void onLivingDrops(net.neoforged.neoforge.event.entity.living.LivingDropsEvent event) {
         ServerPlayer player = killer(event.getSource());
         if (player == null) return;
-        String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(event.getEntity().getType()).toString();
+        var e = event.getEntity();
+        for (Item item : questDrops(player, e)) {
+            if (event.getDrops().stream().anyMatch(d -> d.getItem().is(item))) continue;
+            event.getDrops().add(new net.minecraft.world.entity.item.ItemEntity(e.level(), e.getX(), e.getY() + 0.3, e.getZ(), new ItemStack(item)));
+        }
+    }
+
+    /** Quest items {@code player} still needs that a kill of {@code dead} gives them (also for shared party loot). */
+    public static List<Item> questDrops(ServerPlayer player, net.minecraft.world.entity.Entity dead) {
+        String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(dead.getType()).toString();
         java.util.Set<String> drops = new java.util.LinkedHashSet<>();
         String fixed = QUEST_DROPS.get(entityId);
         if (fixed != null) drops.add(fixed);
@@ -459,18 +470,18 @@ public final class QuestManager {
                 if (o.type() == QuestDefinition.ObjectiveType.DELIVER && o.from().equals(entityId)) drops.add(o.target());
             }
         }
-        var e = event.getEntity();
+        List<Item> out = new ArrayList<>();
         for (String drop : drops) {
             if (!needs(player, drop)) continue;
             Item item = item(drop);
-            if (item == Items.AIR || event.getDrops().stream().anyMatch(d -> d.getItem().is(item))) continue;
-            event.getDrops().add(new net.minecraft.world.entity.item.ItemEntity(e.level(), e.getX(), e.getY() + 0.3, e.getZ(), new ItemStack(item)));
+            if (item != Items.AIR) out.add(item);
         }
+        return out;
     }
 
     /** The player behind a kill: the player themself, or the owner of the companion that landed it. */
     @javax.annotation.Nullable
-    static ServerPlayer killer(net.minecraft.world.damagesource.DamageSource source) {
+    public static ServerPlayer killer(net.minecraft.world.damagesource.DamageSource source) {
         if (source.getEntity() instanceof ServerPlayer p) return p;
         if (source.getEntity() instanceof com.dominiontrademarketing.kingdomcore.companion.CompanionEntity c) return c.owner();
         return null;

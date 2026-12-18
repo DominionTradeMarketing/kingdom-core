@@ -120,6 +120,8 @@ public final class GameplaySelfTest {
         out.add(part("wild sites: all 10 generate, guards lock the cache, own share each, journal pages", () -> com.dominiontrademarketing.kingdomcore.wild.WildSelfTest.run(level, hero, friend, center)));
         out.add(part("player levels: XP, level ups, rewards, stats, powers, name badge, Level screen", () -> com.dominiontrademarketing.kingdomcore.level.LevelSelfTest.run(level, hero)));
         out.add(part("companions", () -> companions(level, hero, center)));
+        out.add(part("companions fight: each one attacks in real AI ticks; Cleric heals and blesses, Vanguard taunts, Alchemist weakens; peaceful mobs left alone",
+                () -> companionsFight(level, hero, center)));
         out.add(part("mounts: whistle, Stablemaster, buy, coats, knock out", () -> com.dominiontrademarketing.kingdomcore.mount.MountSelfTest.run(level, hero, center)));
         out.add(part("bestiary", () -> bestiary(hero)));
         out.add(part("no kiting: shot melee enemies leap and rush, trolls throw rocks", () -> antiKite(level, hero, center)));
@@ -965,6 +967,29 @@ public final class GameplaySelfTest {
             }
         }
 
+        // shared loot: a friend gets their own roll of a kill straight into their bag, once per kill
+        {
+            var cow = net.minecraft.world.entity.EntityType.COW.create(a.serverLevel());
+            if (cow == null) {
+                bad.add("no cow for the shared loot check");
+            } else {
+                cow.moveTo(a.getX() + 2, a.getY(), a.getZ(), 0, 0);
+                int before = b.getInventory().countItem(net.minecraft.world.item.Items.BEEF);
+                var source = a.damageSources().playerAttack(a);
+                com.dominiontrademarketing.kingdomcore.qol.SharedLoot.claim(cow, a.getUUID());
+                com.dominiontrademarketing.kingdomcore.qol.SharedLoot.share(cow, source, a);
+                com.dominiontrademarketing.kingdomcore.qol.SharedLoot.share(cow, source, b);
+                int got = b.getInventory().countItem(net.minecraft.world.item.Items.BEEF) - before;
+                com.dominiontrademarketing.kingdomcore.qol.SharedLoot.share(cow, source, b);
+                int again = b.getInventory().countItem(net.minecraft.world.item.Items.BEEF) - before - got;
+                cow.discard();
+                if (got < 1) bad.add("party mate got no shared loot from a kill");
+                if (again != 0) bad.add("party mate rolled the same kill twice");
+                if (a.getInventory().countItem(net.minecraft.world.item.Items.BEEF) > 0) bad.add("killer got a shared roll on top of the drops");
+                b.getInventory().clearOrCountMatchingItems(st -> st.is(net.minecraft.world.item.Items.BEEF), -1, b.inventoryMenu.getCraftSlots());
+            }
+        }
+
         // no friendly fire, from a hit or a skill projectile
         var hit = new LivingIncomingDamageEvent(b, new DamageContainer(a.damageSources().playerAttack(a), 4f));
         NeoForge.EVENT_BUS.post(hit);
@@ -1045,6 +1070,8 @@ public final class GameplaySelfTest {
                     case "heal" -> hero.getHealth() > heroBefore ? null : "did not heal";
                     case "strength" -> hero.hasEffect(net.minecraft.world.effect.MobEffects.DAMAGE_BOOST) ? null : "gave no strength";
                     case "resistance" -> hero.hasEffect(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE) ? null : "gave no resistance";
+                    case "taunt" -> !hero.hasEffect(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE) ? "gave no resistance"
+                            : zombie != null && zombie.getTarget() != c ? "did not pull the zombie off the hero" : null;
                     case "lightning", "burst" -> zombie != null && (!zombie.isAlive() || zombie.getHealth() < before) ? null : "did not hurt the zombie";
                     default -> "unknown ability " + ability;
                 };
@@ -1059,6 +1086,86 @@ public final class GameplaySelfTest {
             count++;
         }
         return verdict(bad, "companions=" + count);
+    }
+
+    /**
+     * Each companion, with its real AI ticking for 12 seconds next to a zombie that is after the hero (play test
+     * 2026-12-18: "I have a cleric and he's doing nothing"). Every companion must hurt the zombie on its own; the Cleric
+     * must heal the hurt hero and bless them; the Vanguard must pull the zombie onto itself; the Alchemist must weaken it
+     * and give the hero Strength. A cow nobody is fighting must be left alone.
+     */
+    private static String companionsFight(ServerLevel level, FakePlayer hero, BlockPos center) {
+        List<String> bad = new ArrayList<>();
+        StringBuilder notes = new StringBuilder();
+        PlayerRecord r = KingdomData.get(level.getServer()).player(hero.getUUID());
+        for (String id : Definitions.companions().keySet()) {
+            home(hero, center);
+            var def = Definitions.companions().get(id);
+            r.companions.add(id);
+            r.companionReadyAt = 0;
+            CompanionManager.summon(hero, id);
+            List<Entity> out = level.getEntities((Entity) null, hero.getBoundingBox().inflate(6), e -> e.getType() == ModEntities.COMPANION.get());
+            if (out.size() != 1 || !(out.get(0) instanceof com.dominiontrademarketing.kingdomcore.companion.CompanionEntity c)) {
+                bad.add(id + " not summoned");
+                CompanionManager.dismiss(hero);
+                continue;
+            }
+            boolean healer = "heal".equals(def.ability());
+            if (healer) hero.setHealth(hero.getMaxHealth() * 0.5f);
+            var zombie = net.minecraft.world.entity.EntityType.ZOMBIE.create(level);
+            var cow = net.minecraft.world.entity.EntityType.COW.create(level);
+            if (zombie == null || cow == null) {
+                bad.add("could not make test mobs");
+                break;
+            }
+            zombie.moveTo(center.getX() + 0.5, center.getY(), center.getZ() + 7.5, 180, 0);
+            zombie.setNoAi(true);
+            zombie.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1000);
+            zombie.setHealth(1000);
+            zombie.setTarget(hero);
+            level.addFreshEntity(zombie);
+            cow.moveTo(center.getX() - 5.5, center.getY(), center.getZ() + 0.5, 0, 0);
+            cow.setNoAi(true);
+            level.addFreshEntity(cow);
+            float heroStart = hero.getHealth();
+            boolean blessed = false, taunted = false, weakened = false, strength = false;
+            String seen = "";
+            for (int t = 0; t < 240 && c.isAlive(); t++) {
+                zombie.invulnerableTime = 0;
+                c.tickCount++; // the level does this when it ticks entities
+                c.tick();
+                if (hero.hasEffect(net.minecraft.world.effect.MobEffects.ABSORPTION)) blessed = true;
+                if (zombie.getTarget() == c) taunted = true;
+                if (zombie.hasEffect(net.minecraft.world.effect.MobEffects.WEAKNESS)) weakened = true;
+                if (hero.hasEffect(net.minecraft.world.effect.MobEffects.DAMAGE_BOOST)) strength = true;
+                if (!c.status().equals("Following") && !seen.contains(c.status())) seen += (seen.isEmpty() ? "" : "/") + c.status();
+            }
+            float dealt = 1000 - zombie.getHealth();
+            float healed = hero.getHealth() - heroStart;
+            if (!c.isAlive()) bad.add(id + " died or vanished in the test");
+            if (dealt <= 0) bad.add(id + " never hurt the zombie");
+            if (cow.getHealth() < cow.getMaxHealth()) bad.add(id + " hit a peaceful cow");
+            if (healer && healed <= 0) bad.add(id + " did not heal the hurt hero");
+            if (healer && !blessed) bad.add(id + " gave no blessing in the fight");
+            if ("taunt".equals(def.ability()) && !taunted) bad.add(id + " did not taunt the zombie");
+            if ("strength".equals(def.ability()) && !weakened) bad.add(id + " flasks did not weaken the zombie");
+            if ("strength".equals(def.ability()) && !strength) bad.add(id + " gave no Strength");
+            if (CompanionManager.hud(hero) == null) bad.add(id + " has no party frame row");
+            if (CompanionManager.allOf(hero).size() != 1) bad.add(id + ": " + CompanionManager.allOf(hero).size() + " companions out");
+            notes.append(id).append(": ").append(Math.round(dealt)).append(" dmg")
+                    .append(healer ? ", healed " + Math.round(healed) : "").append(" [").append(seen).append("] ");
+            zombie.discard();
+            cow.discard();
+            CompanionManager.dismiss(hero);
+            hero.removeAllEffects();
+            hero.setHealth(hero.getMaxHealth());
+        }
+        String first = Definitions.companions().keySet().stream().findFirst().orElse("");
+        if (!first.isEmpty()) {
+            home(hero, center);
+            for (String b : CompanionManager.selfTestOnlyOne(hero, first)) bad.add("one per player: " + b);
+        }
+        return verdict(bad, notes.toString().trim());
     }
 
     // ------------------------------------------------------------ bestiary
