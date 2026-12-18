@@ -121,7 +121,8 @@ public final class TargetPlate {
         float partial = delta.getGameTimeDeltaPartialTick(false);
         Vec3 head = e.getPosition(partial).add(0, e.getBbHeight() + 0.3, 0);
         float[] at = WorldToScreen.project(head, g.guiWidth(), g.guiHeight());
-        if (at == null) return;
+        // only over an enemy that's on screen: never parked on the screen edge after it walks out of view
+        if (at == null || !onScreen(at, g.guiWidth(), g.guiHeight())) return;
         Font font = mc.font;
         boolean boss = e.getMaxHealth() >= BOSS_HEALTH;
         String name = e.getDisplayName().getString();
@@ -152,6 +153,11 @@ public final class TargetPlate {
         lastName = name;
         lastPlate = new int[] {x, y, w, PLATE_H, g.guiWidth(), g.guiHeight()};
         lastDrawnTick = ticks;
+    }
+
+    /** True when a head spot is on screen (a little past the top is fine: the plate is pushed down to fit). */
+    static boolean onScreen(float[] at, int w, int h) {
+        return at[0] >= 0 && at[0] <= w && at[1] >= -PLATE_H && at[1] <= h;
     }
 
     /** Plate box {x, y, width} for a name and health text over a head at (sx, sy): never cut, kept on screen. */
