@@ -76,23 +76,53 @@ public final class VanillaCuts {
         bus.addListener(VanillaCuts::onLogin);
         bus.addListener(VanillaCuts::onPlayerTick);
         bus.addListener(VanillaCuts::onTrade);
+        bus.addListener(VanillaCuts::onOpenMenu);
+        bus.addListener(VanillaCuts::onAnvil);
+    }
+
+    /** Removes vanilla enchantments from an item (card 2026-12-18: remove enchanting). Returns whether it had any. */
+    public static boolean disenchant(ItemStack stack) {
+        var ench = stack.get(net.minecraft.core.component.DataComponents.ENCHANTMENTS);
+        if (ench == null || ench.isEmpty()) return false;
+        stack.remove(net.minecraft.core.component.DataComponents.ENCHANTMENTS);
+        return true;
+    }
+
+    /** The vanilla enchanting table screen never opens (the Enchanter's Altar opens its own rune screen). */
+    private static void onOpenMenu(net.neoforged.neoforge.event.entity.player.PlayerContainerEvent.Open event) {
+        if (!(event.getContainer() instanceof net.minecraft.world.inventory.EnchantmentMenu)) return;
+        if (event.getEntity() instanceof ServerPlayer p && !p.isCreative()) {
+            p.closeContainer();
+            p.displayClientMessage(Component.literal("Vanilla enchanting is off. Gear magic comes from runes at a kingdom Enchanter's Altar.")
+                    .withStyle(ChatFormatting.GRAY), true);
+        }
+    }
+
+    /** No enchanting through the anvil either (books or enchanted gear as the second item). */
+    private static void onAnvil(net.neoforged.neoforge.event.AnvilUpdateEvent event) {
+        ItemStack right = event.getRight();
+        if (right.has(net.minecraft.core.component.DataComponents.STORED_ENCHANTMENTS) || right.isEnchanted()) event.setCanceled(true);
     }
 
     /** Removes every item with a tag from a loot roll. */
     public static final class StripTag extends LootModifier {
         public static final MapCodec<StripTag> CODEC = RecordCodecBuilder.mapCodec(inst -> codecStart(inst)
                 .and(TagKey.codec(Registries.ITEM).fieldOf("tag").forGetter(m -> m.tag))
+                .and(com.mojang.serialization.Codec.BOOL.optionalFieldOf("disenchant", false).forGetter(m -> m.disenchant))
                 .apply(inst, StripTag::new));
         private final TagKey<Item> tag;
+        private final boolean disenchant;
 
-        public StripTag(LootItemCondition[] conditions, TagKey<Item> tag) {
+        public StripTag(LootItemCondition[] conditions, TagKey<Item> tag, boolean disenchant) {
             super(conditions);
             this.tag = tag;
+            this.disenchant = disenchant;
         }
 
         @Override
         protected ObjectArrayList<ItemStack> doApply(ObjectArrayList<ItemStack> loot, LootContext context) {
             loot.removeIf(s -> s.is(tag));
+            if (disenchant) loot.forEach(VanillaCuts::disenchant);
             return loot;
         }
 
@@ -131,7 +161,15 @@ public final class VanillaCuts {
     }
 
     private static void onPlayerTick(PlayerTickEvent.Post event) {
-        if (event.getEntity() instanceof ServerPlayer p && p.tickCount % 100 == 0) rescue(p);
+        if (!(event.getEntity() instanceof ServerPlayer p) || p.tickCount % 100 != 0) return;
+        rescue(p);
+        if (p.isCreative()) return;
+        // Gear enchanted before enchanting was removed loses it.
+        boolean any = false;
+        var inv = p.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) any |= disenchant(inv.getItem(i));
+        if (any) p.displayClientMessage(Component.literal("Vanilla enchantments faded from your gear. Runes are the Kingdom's gear magic.")
+                .withStyle(ChatFormatting.GRAY), true);
     }
 
     /** Sends a player out of the Nether or the End to world spawn. */
@@ -154,6 +192,7 @@ public final class VanillaCuts {
     static int strip(MerchantOffers offers) {
         int before = offers.size();
         offers.removeIf(o -> o.getResult().is(CUT));
+        offers.forEach(o -> disenchant(o.getResult()));
         return before - offers.size();
     }
 
@@ -193,17 +232,28 @@ public final class VanillaCuts {
             LootTable table = server.reloadableRegistries().getLootTable(ResourceKey.create(Registries.LOOT_TABLE, ResourceLocation.withDefaultNamespace(chest)));
             LootParams params = new LootParams.Builder(level).withParameter(LootContextParams.ORIGIN, Vec3.ZERO).create(LootContextParamSets.CHEST);
             for (int i = 0; i < 40; i++) {
-                if (table.getRandomItems(params).stream().anyMatch(s -> s.is(CUT))) { bad.add(chest + " still has cut items"); break; }
+                if (table.getRandomItems(params).stream().anyMatch(s -> s.is(CUT) || s.isEnchanted())) { bad.add(chest + " still has cut or enchanted items"); break; }
             }
         }
 
         MerchantOffers offers = new MerchantOffers();
         offers.add(new MerchantOffer(new ItemCost(Items.EMERALD, 20), new ItemStack(Items.DIAMOND_SWORD), 3, 10, 0.2f));
         offers.add(new MerchantOffer(new ItemCost(Items.EMERALD, 1), new ItemStack(Items.BREAD, 6), 16, 1, 0.05f));
-        if (strip(offers) != 1 || offers.size() != 1) bad.add("villager trade strip wrong");
+        ItemStack bow = new ItemStack(Items.BOW);
+        bow.enchant(server.registryAccess().registryOrThrow(Registries.ENCHANTMENT).getHolderOrThrow(net.minecraft.world.item.enchantment.Enchantments.POWER), 3);
+        offers.add(new MerchantOffer(new ItemCost(Items.EMERALD, 5), bow, 3, 10, 0.2f));
+        offers.add(new MerchantOffer(new ItemCost(Items.EMERALD, 5), new ItemStack(Items.ENCHANTED_BOOK), 3, 10, 0.2f));
+        if (strip(offers) != 2 || offers.size() != 2 || offers.stream().anyMatch(o -> o.getResult().isEnchanted())) bad.add("villager trade strip wrong");
+        // Fishing treasure and chest gear come out unenchanted.
+        LootTable fishing = server.reloadableRegistries().getLootTable(ResourceKey.create(Registries.LOOT_TABLE, ResourceLocation.withDefaultNamespace("gameplay/fishing/treasure")));
+        LootParams fishParams = new LootParams.Builder(level).withParameter(LootContextParams.ORIGIN, Vec3.ZERO)
+                .withParameter(LootContextParams.TOOL, new ItemStack(Items.FISHING_ROD)).create(LootContextParamSets.FISHING);
+        for (int i = 0; i < 40; i++) {
+            if (fishing.getRandomItems(fishParams).stream().anyMatch(s -> s.isEnchanted() || s.is(Items.ENCHANTED_BOOK))) { bad.add("fishing treasure still enchanted"); break; }
+        }
 
         if (!closed(Level.NETHER) || !closed(Level.END) || !closed(TWILIGHT) || closed(Level.OVERWORLD)) bad.add("closed realms wrong");
-        return bad.isEmpty() ? "OK diamond/netherite/mace/totem cut from recipes, loot and trades; Nether, End and Twilight dimension closed"
+        return bad.isEmpty() ? "OK diamond/netherite/mace/totem/enchanting cut from recipes, loot and trades; Nether, End and Twilight dimension closed"
                 : "FAIL " + String.join("; ", bad);
     }
 }
