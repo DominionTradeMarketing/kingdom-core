@@ -917,6 +917,10 @@ public final class GameplaySelfTest {
             if (r.coins != 100_000) bad.add("charged for a repair");
             hero.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
             bad.addAll(com.dominiontrademarketing.kingdomcore.qol.Salvage.selfTest(hero));
+            var silverWolf = com.dominiontrademarketing.kingdomcore.registry.ModEnemies.WEREWOLF.get().create(level);
+            var silverBandit = com.dominiontrademarketing.kingdomcore.registry.ModEnemies.ROAD_BANDIT.get().create(level);
+            if (silverWolf == null || silverBandit == null) bad.add("silver bane: could not make test enemies");
+            else bad.addAll(com.dominiontrademarketing.kingdomcore.enemy.SilverBane.selfTest(hero, silverWolf, silverBandit));
         } finally {
             smith.discard();
             hero.getInventory().clearContent();
@@ -1919,6 +1923,7 @@ public final class GameplaySelfTest {
         try {
             List<String> bad = new ArrayList<>(com.dominiontrademarketing.kingdomcore.mining.Jeweler.selfTest(hero));
             bad.addAll(com.dominiontrademarketing.kingdomcore.mining.MiningPerks.selfTest(level, hero, center));
+            bad.addAll(com.dominiontrademarketing.kingdomcore.accessory.AccessoryShop.selfTest(hero));
             return verdict(bad, "");
         } finally {
             jeweler.discard();

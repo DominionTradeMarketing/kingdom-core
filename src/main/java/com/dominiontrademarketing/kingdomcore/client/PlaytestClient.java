@@ -385,6 +385,11 @@ public final class PlaytestClient {
         shot(s, "first-join-guide");
         close(s);
         waitTicks(s, 20);
+        // the HUD stays small (2 screen px per font px at 1080p) even on GUI scale Auto, like other RPGs' HUDs
+        check(s, () -> {
+            double gs = Minecraft.getInstance().getWindow().getGuiScale();
+            return gs <= Nav.hudScale() ? null : "the HUD is drawn at GUI scale " + gs + " (should be at most " + Nav.hudScale() + ")";
+        });
         shot(s, "hud-after-join");
         run(s, () -> {
             Minecraft mc = Minecraft.getInstance();
@@ -1960,7 +1965,7 @@ public final class PlaytestClient {
         cmd(s, "weather clear");
         cmd(s, "gamemode survival");
         cmd(s, "kingdom admin wild towers build");
-        waitFor(s, "a watchtower", () -> chatAll().contains("TOWER ") || chatAll().contains("watchtower") && chatAll().contains("can't"), 20 * 90);
+        waitFor(s, "a watchtower", () -> chatAll().contains("TOWER ") || chatAll().contains("No hilltops"), 20 * 180);
         waitTicks(s, 160);
         shot(s, "tower-from-the-hill");
         later(s, x -> {
@@ -3025,7 +3030,6 @@ public final class PlaytestClient {
         JsonArray shots = new JsonArray();
         SHOTS.forEach(shots::add);
         json.add("screenshots", shots);
-        Readability.awaitPictures();
         try {
             File dir = mc.gameDirectory;
             Files.writeString(dir.toPath().resolve("playtest-report.md"), md.toString(), StandardCharsets.UTF_8);
