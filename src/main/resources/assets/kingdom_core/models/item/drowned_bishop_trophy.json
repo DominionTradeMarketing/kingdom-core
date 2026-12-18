@@ -1,3 +1,11 @@
 {
-  "parent": "kingdom_core:block/drowned_bishop_trophy"
+  "loader": "neoforge:separate_transforms",
+  "base": {
+    "parent": "kingdom_core:block/drowned_bishop_trophy"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "kingdom_core:item/drowned_bishop_trophy_icon"
+    }
+  }
 }

@@ -55,25 +55,39 @@ def build(boss, bone, neck, mid):
         elements.append(el)
     out.save(ASSETS / f"textures/block/{boss}_trophy.png")
     top = max(e["to"][1] for e in elements)
-    # the icon: turned like a block in a slot, sized so the whole head (hat and all) fits
-    # (a full block is about 25 px tall on screen at this tilt; a head is narrower, so its height counts for most)
-    s = round(min(0.625, 0.625 * 25 / (top * 0.866 + 6)), 3)
-    down = round(-(top / 2 - 8) * s, 2)
+    hand = {
+        "ground": {"rotation": [0, 0, 0], "translation": [0, 3, 0], "scale": [0.3, 0.3, 0.3]},
+        "fixed": {"rotation": [0, 180, 0], "translation": [0, round(-(top / 2 - 8) * 0.5, 2), 0], "scale": [0.5, 0.5, 0.5]},
+        "head": {"rotation": [0, 180, 0], "translation": [0, 8, 0], "scale": [1, 1, 1]},
+        "thirdperson_righthand": {"rotation": [75, 45, 0], "translation": [0, 2.5, 0], "scale": [0.375, 0.375, 0.375]},
+        "firstperson_righthand": {"rotation": [0, 225, 0], "translation": [0, 0, 0], "scale": [0.4, 0.4, 0.4]},
+        "firstperson_lefthand": {"rotation": [0, 225, 0], "translation": [0, 0, 0], "scale": [0.4, 0.4, 0.4]}}
+    tex = {"all": f"kingdom_core:block/{boss}_trophy", "particle": f"kingdom_core:block/{boss}_trophy"}
     model = {
         "_comment": "Made by tools/enemies/boss_trophy.py from the boss's own model and texture.",
-        "parent": "minecraft:block/block", "render_type": "minecraft:cutout",
-        "textures": {"all": f"kingdom_core:block/{boss}_trophy", "particle": f"kingdom_core:block/{boss}_trophy"},
-        "elements": elements,
-        "display": {
-            "gui": {"rotation": [30, 225, 0], "translation": [0, down, 0], "scale": [s, s, s]},
-            "ground": {"rotation": [0, 0, 0], "translation": [0, 3, 0], "scale": [0.3, 0.3, 0.3]},
-            "fixed": {"rotation": [0, 180, 0], "translation": [0, down, 0], "scale": [s, s, s]},
-            "head": {"rotation": [0, 180, 0], "translation": [0, 8, 0], "scale": [1, 1, 1]},
-            "thirdperson_righthand": {"rotation": [75, 45, 0], "translation": [0, 2.5, 0], "scale": [0.375, 0.375, 0.375]},
-            "firstperson_righthand": {"rotation": [0, 225, 0], "translation": [0, 0, 0], "scale": [0.4, 0.4, 0.4]},
-            "firstperson_lefthand": {"rotation": [0, 225, 0], "translation": [0, 0, 0], "scale": [0.4, 0.4, 0.4]}}}
+        "parent": "minecraft:block/block", "render_type": "minecraft:cutout", "textures": tex,
+        "elements": elements, "display": hand}
     (ASSETS / f"models/block/{boss}_trophy.json").write_text(json.dumps(model, indent=1) + "\n")
-    (ASSETS / f"models/item/{boss}_trophy.json").write_text(json.dumps({"parent": f"kingdom_core:block/{boss}_trophy"}, indent=2) + "\n")
+
+    # The icon in a slot, like the Twilight Forest trophies: the head turned 45 degrees in front of a gold ring.
+    # The ring is a sheet behind the head, turned to face the screen (the slot view turns the model by 225 degrees).
+    s = round(15.5 / top, 3)
+    r = round(7.75 / s, 2)
+    mid_y = round(top / 2, 2)
+    ring = {"from": [8 - r, mid_y - r, 17], "to": [8 + r, mid_y + r, 17.02], "shade": False,
+            "rotation": {"origin": [8, 8, 8], "axis": "y", "angle": -45},
+            "faces": {"north": {"uv": [0, 0, 16, 16], "texture": "#ring"}, "south": {"uv": [16, 0, 0, 16], "texture": "#ring"}}}
+    icon = {
+        "_comment": "Made by tools/enemies/boss_trophy.py: the slot icon (head in front of a gold ring).",
+        "parent": "minecraft:block/block", "render_type": "minecraft:cutout", "gui_light": "front",
+        "textures": dict(tex, ring="kingdom_core:item/trophy_ring"),
+        "elements": [ring] + elements,
+        "display": {"gui": {"rotation": [0, 225, 0], "translation": [0, round(-(mid_y - 8) * s, 2), 0], "scale": [s, s, s]}}}
+    (ASSETS / f"models/item/{boss}_trophy_icon.json").write_text(json.dumps(icon, indent=1) + "\n")
+    item = {"loader": "neoforge:separate_transforms",
+            "base": {"parent": f"kingdom_core:block/{boss}_trophy"},
+            "perspectives": {"gui": {"parent": f"kingdom_core:item/{boss}_trophy_icon"}}}
+    (ASSETS / f"models/item/{boss}_trophy.json").write_text(json.dumps(item, indent=2) + "\n")
     turns = {"north": 0, "east": 90, "south": 180, "west": 270}
     state = {"variants": {f"facing={f}": ({"model": f"kingdom_core:block/{boss}_trophy", "y": t} if t else {"model": f"kingdom_core:block/{boss}_trophy"})
                           for f, t in turns.items()}}
@@ -81,5 +95,19 @@ def build(boss, bone, neck, mid):
     print(f"{boss}: {len(elements)} cubes, {top} px tall, icon scale {s}")
 
 
+def ring():
+    """The gold ring behind every trophy icon (textures/item/trophy_ring.png), in the crest art's golds."""
+    im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    edge, gold, light, dark = (58, 38, 10, 255), (214, 168, 56, 255), (250, 220, 120, 255), (150, 104, 30, 255)
+    for y in range(16):
+        for x in range(16):
+            d = ((x - 7.5) ** 2 + (y - 7.5) ** 2) ** 0.5
+            if 4.6 <= d <= 8.1:
+                c = edge if d > 7.3 or d < 5.2 else light if (x + y) < 12 else dark if (x + y) > 19 else gold
+                im.putpixel((x, y), c)
+    im.save(ASSETS / "textures/item/trophy_ring.png")
+
+
+ring()
 for boss, (bone, neck, mid) in BOSSES.items():
     build(boss, bone, neck, mid)
