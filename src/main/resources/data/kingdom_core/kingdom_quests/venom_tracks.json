@@ -7,7 +7,7 @@
       "type": "deliver",
       "target": "minecraft:spider_eye",
       "text": "Spider eyes",
-      "hint": "Day or night, past the safe ring (300+ blocks from town). Each spider drops an eye.",
+      "hint": "300+ blocks out, day or night. Follow the arrow.",
       "count": 3,
       "from": "minecraft:spider"
     }

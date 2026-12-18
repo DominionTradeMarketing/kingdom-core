@@ -10,6 +10,7 @@ import com.dominiontrademarketing.kingdomcore.npc.NpcManager;
 import com.dominiontrademarketing.kingdomcore.npc.TownNpcs;
 import com.dominiontrademarketing.kingdomcore.npc.Waypoints;
 import com.dominiontrademarketing.kingdomcore.party.PartyManager;
+import com.dominiontrademarketing.kingdomcore.shop.Merchant;
 import com.dominiontrademarketing.kingdomcore.shop.ShopManager;
 import com.dominiontrademarketing.kingdomcore.town.TownNpcSpots;
 import com.dominiontrademarketing.kingdomcore.util.Chat;
@@ -66,7 +67,18 @@ public final class TownCommands {
         d.register(Commands.literal("kingdom")
                 .then(Commands.literal("shop")
                         .then(Commands.literal("open").then(Commands.argument("shop", StringArgumentType.word()).suggests(SHOPS)
-                                .executes(c -> reply(c, p -> ShopManager.open(p, StringArgumentType.getString(c, "shop"))))))
+                                .executes(c -> reply(c, p -> ShopManager.open(p, StringArgumentType.getString(c, "shop"))))
+                                .then(Commands.literal("sell").executes(c -> reply(c, p -> ShopManager.open(p, StringArgumentType.getString(c, "shop"), "sell"))))
+                                .then(Commands.literal("buyback").executes(c -> reply(c, p -> ShopManager.open(p, StringArgumentType.getString(c, "shop"), "buyback"))))))
+                        .then(Commands.literal("sell").then(Commands.argument("shop", StringArgumentType.word()).suggests(SHOPS)
+                                .then(Commands.literal("junk").executes(c -> reply(c, p -> Merchant.sellJunk(p, StringArgumentType.getString(c, "shop")))))
+                                .then(Commands.argument("key", IntegerArgumentType.integer(0))
+                                        .executes(c -> reply(c, p -> Merchant.sell(p, StringArgumentType.getString(c, "shop"), IntegerArgumentType.getInteger(c, "key"), false)))
+                                        .then(Commands.literal("all").executes(c -> reply(c, p -> Merchant.sell(p, StringArgumentType.getString(c, "shop"),
+                                                IntegerArgumentType.getInteger(c, "key"), true)))))))
+                        .then(Commands.literal("buyback").then(Commands.argument("shop", StringArgumentType.word()).suggests(SHOPS)
+                                .then(Commands.argument("index", IntegerArgumentType.integer(0, 99))
+                                        .executes(c -> reply(c, p -> Merchant.buyBack(p, StringArgumentType.getString(c, "shop"), IntegerArgumentType.getInteger(c, "index")))))))
                         .then(Commands.literal("buy").then(Commands.argument("shop", StringArgumentType.word()).suggests(SHOPS)
                                 .then(Commands.argument("item", IntegerArgumentType.integer(0))
                                         .executes(c -> reply(c, p -> ShopManager.buy(p, StringArgumentType.getString(c, "shop"),
@@ -76,10 +88,24 @@ public final class TownCommands {
                                                         IntegerArgumentType.getInteger(c, "item"), IntegerArgumentType.getInteger(c, "times")))))))))
                 .then(Commands.literal("town")
                         .then(Commands.literal("map").executes(c -> reply(c, com.dominiontrademarketing.kingdomcore.town.TownLabels::shareWaypoints)))
+                        .then(Commands.literal("gear")
+                                .then(Commands.literal("buy").then(Commands.argument("index", IntegerArgumentType.integer(0))
+                                        .executes(c -> reply(c, p -> TownNpcs.buyGear(p, IntegerArgumentType.getInteger(c, "index"))))))
+                                .then(Commands.literal("forge").then(Commands.argument("item", StringArgumentType.greedyString())
+                                        .executes(c -> reply(c, p -> com.dominiontrademarketing.kingdomcore.npc.GearPath.forge(p, StringArgumentType.getString(c, "item")))))))
                         .then(Commands.literal("cleanse").executes(c -> reply(c, TownNpcs::cleanse)))
                         .then(Commands.literal("curecurse").executes(c -> reply(c, TownNpcs::cureCurse)))
                         .then(Commands.literal("salvage").executes(c -> reply(c, com.dominiontrademarketing.kingdomcore.qol.Salvage::open))
                                 .then(Commands.literal("all").executes(c -> reply(c, com.dominiontrademarketing.kingdomcore.qol.Salvage::salvageAll)))
+                                .then(Commands.literal("armor")
+                                        .then(Commands.literal("all").executes(c -> reply(c, com.dominiontrademarketing.kingdomcore.qol.ArmorSalvage::salvageOutgrown)))
+                                        .then(Commands.argument("slot", IntegerArgumentType.integer(0, 35))
+                                                .then(Commands.argument("check", IntegerArgumentType.integer(0))
+                                                        .executes(c -> reply(c, p -> com.dominiontrademarketing.kingdomcore.qol.ArmorSalvage.salvage(p, IntegerArgumentType.getInteger(c, "slot"),
+                                                                IntegerArgumentType.getInteger(c, "check"), false)))
+                                                        .then(Commands.literal("confirm")
+                                                                .executes(c -> reply(c, p -> com.dominiontrademarketing.kingdomcore.qol.ArmorSalvage.salvage(p, IntegerArgumentType.getInteger(c, "slot"),
+                                                                        IntegerArgumentType.getInteger(c, "check"), true)))))))
                                 .then(Commands.argument("slot", IntegerArgumentType.integer(0, 40))
                                         .then(Commands.argument("check", IntegerArgumentType.integer(0))
                                                 .executes(c -> reply(c, p -> com.dominiontrademarketing.kingdomcore.qol.Salvage.salvage(p, IntegerArgumentType.getInteger(c, "slot"),

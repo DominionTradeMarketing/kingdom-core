@@ -191,7 +191,7 @@ public final class StarterPath {
         };
         if (step.kind() == StarterSteps.Kind.HUNT) {
             text = text + " " + r.starterKills + "/" + StarterSteps.HUNT_KILLS;
-            if (where == null) text = text + ". Spiders and slimes roam the fields";
+            if (where == null) text = text + ". Spiders and slimes roam the wilds"; // keep it to two HUD lines
         }
         JsonObject g = ClientSync.goalJson(text, where, player);
         g.addProperty("path", StarterSteps.title(r.starterStep));

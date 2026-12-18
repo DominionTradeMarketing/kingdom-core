@@ -8,7 +8,7 @@ itself to match the server every time you start it from the desktop shortcut.
 1. Have the normal **Minecraft Launcher** installed (minecraft.net), and open it once and sign in.
    Then **close it**.
 2. Download **`Install Kingdom Core.bat`** (from the Discord channel, or
-   [here](https://github.com/DominionTradeMarketing/kingdom-core/raw/pack/Install%20Kingdom%20Core.bat))
+   [here](https://github.com/xelaton/kingdom-core/raw/pack/Install%20Kingdom%20Core.bat))
    and double-click it.
    - If Windows says "Windows protected your PC", click **More info**, then **Run anyway**.
      It's a small script that sets everything up ([what it does](windows/install.ps1)).
@@ -28,7 +28,7 @@ Not on the whitelist yet? Send your Minecraft name to the server owner.
 
 Use Prism Launcher: install it from https://prismlauncher.org/download, sign in under **Accounts**,
 then **Add Instance**, **Import**, and paste
-`https://github.com/DominionTradeMarketing/kingdom-core/raw/pack/KingdomCore-Prism.zip`.
+`https://github.com/xelaton/kingdom-core/raw/pack/KingdomCore-Prism.zip`.
 It updates itself every time you press Play.
 
 ## Problems

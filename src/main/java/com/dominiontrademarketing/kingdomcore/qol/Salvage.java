@@ -24,7 +24,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Weapon salvage at the town Blacksmith: rolls make lots of spare weapons, so unwanted ones turn into coins
+ * Weapon salvage at the town Blacksmith (armor: {@link ArmorSalvage}, same list): rolls make lots of spare weapons, so unwanted ones turn into coins
  * (Diablo/Borderlands style vendoring). One click per weapon from a list, "are you sure?" for Epic and better,
  * and a "salvage all" button that only takes the lowest rarities and never the weapon in your hand.
  * Each row carries the slot and a fingerprint of the item, so a stale list can never salvage the wrong thing.
@@ -101,9 +101,9 @@ public final class Salvage {
         if (!NpcManager.isNear(p, NpcManager.Role.BLACKSMITH)) return tooFar();
         List<Entry> list = entries(p);
         ClientSync.Dialog d = new ClientSync.Dialog(NpcManager.Role.BLACKSMITH.title(), "minecraft:grindstone");
-        d.subtitle("Salvage weapons for coins");
-        if (list.isEmpty()) {
-            d.greet("You've no spare weapons on you. Bring me the ones you don't want.");
+        d.subtitle("Salvage weapons and armor for coins");
+        if (list.isEmpty() && !ArmorSalvage.any(p)) {
+            d.greet("You've no spare weapons or armor on you. Bring me the ones you don't want.");
             d.action("minecraft:iron_sword", "Buy gear", "Class weapons and armor sets", "kingdom shop open blacksmith");
             d.close("Goodbye");
             ClientSync.openDialog(p, d);
@@ -122,7 +122,7 @@ public final class Salvage {
             d.action("minecraft:grindstone", "Salvage all " + rarityName(Definitions.salvage().bulkUpTo()) + " (" + bulk + ")",
                     bulkCoins + " coins · keeps the weapon in your hand", "kingdom town salvage all");
         }
-        d.section("Your weapons");
+        if (!list.isEmpty()) d.section("Your weapons");
         int shown = 0;
         for (Entry e : list) {
             if (shown++ >= MAX_ROWS) break;
@@ -132,6 +132,7 @@ public final class Salvage {
                     "kingdom town salvage " + e.slot() + " " + e.check());
         }
         if (list.size() > MAX_ROWS) d.line((list.size() - MAX_ROWS) + " more after these.");
+        ArmorSalvage.rows(p, d);
         d.close("Done");
         ClientSync.openDialog(p, d);
         return Component.empty();
@@ -161,7 +162,7 @@ public final class Salvage {
         p.getInventory().setItem(slot, ItemStack.EMPTY);
         Coins.give(p, e.coins(), "salvaged " + name);
         effects(p);
-        if (!entries(p).isEmpty()) open(p);
+        if (anything(p)) open(p);
         return Component.literal("Salvaged " + name + ".").withStyle(ChatFormatting.GREEN);
     }
 
@@ -179,8 +180,13 @@ public final class Salvage {
         if (count == 0) return Chat.info("Nothing to salvage.");
         Coins.give(p, coins, "salvaged " + count + " weapon" + (count == 1 ? "" : "s"));
         effects(p);
-        if (!entries(p).isEmpty()) open(p);
+        if (anything(p)) open(p);
         return Component.literal("Salvaged " + count + " weapon" + (count == 1 ? "" : "s") + ".").withStyle(ChatFormatting.GREEN);
+    }
+
+    /** True while the player still carries a weapon or armor piece the Blacksmith would take. */
+    static boolean anything(ServerPlayer p) {
+        return !entries(p).isEmpty() || ArmorSalvage.any(p);
     }
 
     private static void effects(ServerPlayer p) {
@@ -244,6 +250,8 @@ public final class Salvage {
         if (inv.getItem(8).getCount() != 5) bad.add("salvaged dirt");
         data.setDirty();
         inv.clearContent();
+        bad.addAll(ArmorSalvage.selfTest(hero));
+        data.setDirty();
         return bad;
     }
 

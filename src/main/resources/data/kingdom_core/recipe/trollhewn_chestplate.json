@@ -1,22 +1,14 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "category": "equipment",
-  "key": {
-    "M": {
-      "item": "kingdom_core:troll_hide"
-    },
-    "F": {
-      "item": "minecraft:iron_ingot"
-    },
-    "N": {
-      "item": "kingdom_core:naga_steel"
-    }
+  "type": "kingdom_core:gear_upgrade",
+  "template": {
+    "item": "kingdom_core:troll_hide"
   },
-  "pattern": [
-    "M M",
-    "FNF",
-    "FMF"
-  ],
+  "base": {
+    "item": "kingdom_core:steel_warrior_chestplate"
+  },
+  "addition": {
+    "item": "kingdom_core:naga_steel"
+  },
   "result": {
     "id": "kingdom_core:trollhewn_chestplate",
     "count": 1

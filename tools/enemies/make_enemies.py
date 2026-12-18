@@ -187,11 +187,65 @@ def extra_skin_details(role, img):
     return img
 
 
+SKIN_PARTS = {  # (u, v, w, h, d) of every box on a 64x64 player skin, base and outer layers
+    "head": (0, 0, 8, 8, 8), "hat": (32, 0, 8, 8, 8), "body": (16, 16, 8, 12, 4), "jacket": (16, 32, 8, 12, 4),
+    "rarm": (40, 16, 4, 12, 4), "rsleeve": (40, 32, 4, 12, 4), "larm": (32, 48, 4, 12, 4), "lsleeve": (48, 48, 4, 12, 4),
+    "rleg": (0, 16, 4, 12, 4), "rpant": (0, 32, 4, 12, 4), "lleg": (16, 48, 4, 12, 4), "lpant": (0, 48, 4, 12, 4),
+}
+
+
+def restyle_skin(img):
+    """Takes the per-pixel noise out of a painted skin and shades it like the style guide asks:
+    each face's colours are snapped to a few clean tones, then side faces get light at the top and shadow
+    at the bottom (legs and arms darker toward the feet and hands), tops lighter, bottoms darker.
+    Small deliberate details (eyes, belts, trims) are far from the main tones and survive untouched."""
+    import paint as P
+    out_img = img.copy()
+    for part, (u, v, w, h, d) in SKIN_PARTS.items():
+        for fname, (x, y, fw, fh) in faces(u, v, w, h, d).items():
+            px = [(xx, yy, img.getpixel((xx, yy))) for yy in range(y, y + fh) for xx in range(x, x + fw)]
+            px = [p for p in px if p[2][3] > 0]
+            if not px:
+                continue
+            # greedy clusters: a colour joins the first cluster within 34 (sum of channel differences)
+            clusters = []
+            for _, _, c in sorted(px, key=lambda p: -sum(p[2][:3])):
+                for cl in clusters:
+                    if sum(abs(a - b) for a, b in zip(cl[0], c[:3])) < 34:
+                        cl[1].append(c)
+                        break
+                else:
+                    clusters.append([c[:3], [c]])
+            reps = []
+            for cl in clusters:
+                n = len(cl[1])
+                reps.append((tuple(sum(c[i] for c in cl[1]) // n for i in range(3)), cl[0]))
+            for xx, yy, c in px:
+                rep = c[:3]
+                for avg, seed in reps:
+                    if sum(abs(a - b) for a, b in zip(seed, c[:3])) < 34:
+                        rep = avg
+                        break
+                if fname == "top":
+                    k = 1
+                elif fname == "bottom":
+                    k = -2
+                else:
+                    t = (yy - y) / max(1, fh - 1)
+                    k = 1 if (fh >= 8 and t < 0.1 and part in ("head", "hat")) else (-1 if t > 0.8 else 0)
+                    if part in ("rleg", "lleg", "rpant", "lpant") and t > 0.6:
+                        k = -1
+                rr = P.ramp(rep)
+                out_img.putpixel((xx, yy), rr[P._clamp(k)][:3] + (c[3],))
+    return out_img
+
+
 def paint_skins():
     done = {}
     for role, spec in SKINS.items():
         img = make_skins.paint(spec)
         img = extra_skin_details(role, img)
+        img = restyle_skin(img)
         img.save(out("textures", "entity", "enemy", role + ".png"))
         done[role] = img
     return done
@@ -216,50 +270,80 @@ def noise_rect(img, rnd, x, y, w, h, c, jitter=0.1, alpha=None):
             img.putpixel((xx, yy), col)
 
 
-def paint_slime(name, outer, inner, eye, mouth, outer_alpha, seed, cracks=None, bubbles=None):
-    rnd = random.Random(seed)
+def paint_slime(name, outer, inner, eye, mouth, outer_alpha, seed, cracks=None, bubbles=None, style="jelly",
+                specks=None, core_pattern="flat", save=True):
+    """Vanilla slime layout (64x32): see-through jelly shell with a lighter glassy rim and a shine,
+    a shaded core inside, glowing eyes. style "shale" puts an opaque slate-plate shell over the jelly."""
+    import paint as P
     img = Image.new("RGBA", (64, 32), (0, 0, 0, 0))
-    for fc in faces(0, 0, 8, 8, 8).values():  # outer body
-        noise_rect(img, rnd, *fc, outer, 0.12, outer_alpha)
-        if cracks:
-            x, y, w, h = fc
-            for _ in range(5):
-                cx, cy = rnd.randrange(x, x + w), rnd.randrange(y, y + h)
-                img.putpixel((cx, cy), cracks)
+    jr = P.ramp(outer)
+    for fname, (x, y, w, h) in faces(0, 0, 8, 8, 8).items():  # outer body
+        for yy in range(h):
+            for xx in range(w):
+                edge = xx in (0, w - 1) or yy in (0, h - 1)
+                k = {"top": 1, "bottom": -2}.get(fname, 1 if yy < 2 else 0 if yy < 6 else -1)
+                a = outer_alpha
+                if edge:
+                    k, a = k + 1, min(255, outer_alpha + 60)
+                if style == "shale":
+                    cell = (xx + (yy // 3) * 2) % 4
+                    plate = not (fname == "north" and 2 <= yy <= 5) and P._h(xx // 2, yy // 3, len(fname)) > 0.35
+                    if plate:
+                        k2 = k + (1 if yy % 3 == 0 else -1 if (yy % 3 == 2 or cell == 3) else 0)
+                        img.putpixel((x + xx, y + yy), P.ramp(cracks or (90, 92, 100))[P._clamp(k2)])
+                        continue
+                img.putpixel((x + xx, y + yy), jr[P._clamp(k)][:3] + (a,))
+        if specks:
+            for i, (sx, sy) in enumerate(((2, 3), (5, 1), (6, 5), (1, 6), (4, 4))):
+                if P._h(sx, sy, len(fname), seed) > 0.4:
+                    img.putpixel((x + sx, y + sy), hexc(specks[i % len(specks)])[:3] + (255,))
         if bubbles:
-            x, y, w, h = fc
-            for _ in range(2):
-                img.putpixel((rnd.randrange(x, x + w), rnd.randrange(y, y + h)), bubbles)
-    for fc in faces(0, 16, 6, 6, 6).values():  # inner body
-        noise_rect(img, rnd, *fc, inner, 0.1)
-    for fc in faces(32, 0, 2, 2, 2).values():  # right eye
-        noise_rect(img, rnd, *fc, eye, 0)
-    for fc in faces(32, 4, 2, 2, 2).values():  # left eye
-        noise_rect(img, rnd, *fc, eye, 0)
-    for fc in faces(32, 8, 1, 1, 1).values():  # mouth
-        noise_rect(img, rnd, *fc, mouth, 0)
-    img.save(out("textures", "entity", "enemy", name + ".png"))
+            for bx, by in ((5, 5), (2, 6), (6, 2)):
+                if P._h(bx, by, len(fname), seed) > 0.45:
+                    img.putpixel((x + bx, y + by), bubbles)
+        if fname in ("north", "west", "east", "south", "top") and style != "shale":
+            for sx, sy in ((1, 1), (2, 1), (1, 2)):  # glassy shine, top-left
+                img.putpixel((x + sx, y + sy), (255, 255, 255, 170))
+    cr = P.ramp(inner)
+    for fname, (x, y, w, h) in faces(0, 16, 6, 6, 6).items():  # inner core
+        for yy in range(h):
+            for xx in range(w):
+                k = {"top": 1, "bottom": -2}.get(fname, 1 if yy < 2 else 0 if yy < 4 else -1)
+                if core_pattern == "glow":
+                    k += 1 if 1 <= xx <= 4 and 1 <= yy <= 4 else -1
+                elif core_pattern == "pebbles":
+                    k += -2 if P._h(xx, yy, seed) > 0.75 else 0
+                img.putpixel((x + xx, y + yy), cr[P._clamp(k)])
+    er = P.ramp(eye)
+    for ox, oy in ((32, 0), (32, 4)):
+        for fname, (x, y, w, h) in faces(ox, oy, 2, 2, 2).items():
+            for yy in range(h):
+                for xx in range(w):
+                    img.putpixel((x + xx, y + yy), er[1 if (xx, yy) == (0, 0) else 0])
+    for fname, (x, y, w, h) in faces(32, 8, 1, 1, 1).items():  # mouth
+        img.putpixel((x, y), tuple(mouth)[:3] + (255,))
+    if save:
+        img.save(out("textures", "entity", "enemy", name + ".png"))
     return img
 
 
 def paint_slimes():
     return {
-        # Murky see-through green cube with bubbles.
-        "bog_slime": paint_slime("bog_slime", hexc("5a7a2a"), hexc("3e5a1c"), hexc("22300e"), hexc("22300e"), 170, 1,
-                                 bubbles=(150, 190, 90, 200)),
-        # Pitch black cube with glowing purple eyes.
-        "gloom_slime": paint_slime("gloom_slime", hexc("141018"), hexc("0a080e"), hexc("b040f0"), hexc("2a1a3a"), 235, 2,
-                                   bubbles=(60, 30, 80, 235)),
-        # Looks like a cobblestone block, rock chips falling off.
-        "shale_slime": paint_slime("shale_slime", hexc("8a8a8a"), hexc("5a5a5a"), hexc("2a2a2a"), hexc("2a2a2a"), 255, 3,
-                                   cracks=(70, 70, 70, 255)),
-        # Sandy yellow cube, grains on top.
-        "sand_slime": paint_slime("sand_slime", hexc("d8c078"), hexc("b8a060"), hexc("5a4a2a"), hexc("5a4a2a"), 230, 4,
-                                  cracks=(190, 160, 90, 255)),
+        # Murky swamp jelly with bubbles; dark peat core.
+        "bog_slime": paint_slime("bog_slime", hexc("5a8a34"), hexc("3a4a1c"), hexc("e8f070"), hexc("1a2a0a"), 150, 1,
+                                 bubbles=(190, 230, 120, 220), specks=("2a3a12", "8a6a3a"), core_pattern="pebbles"),
+        # Near-black violet jelly full of star specks, glowing violet core and eyes.
+        "gloom_slime": paint_slime("gloom_slime", hexc("2a1838"), hexc("9040d8"), hexc("e090ff"), hexc("12081a"), 215, 2,
+                                   specks=("c080ff", "ffffff", "8040c0"), core_pattern="glow"),
+        # Slate plates over dark jelly, with an ember-amber core glowing through the gaps.
+        "shale_slime": paint_slime("shale_slime", hexc("3a3c46"), hexc("f09a30"), hexc("ffc850"), hexc("1a1a20"), 190, 3,
+                                   style="shale", cracks=(104, 106, 116), core_pattern="glow"),
+        # Honey-gold desert jelly with pebbles inside.
+        "sand_slime": paint_slime("sand_slime", hexc("e0b860"), hexc("a8865a"), hexc("5a3a1a"), hexc("5a3a1a"), 170, 4,
+                                  specks=("f8e8b0", "8a6a42"), core_pattern="pebbles"),
     }
 
 
-# --------------------------------------------------------------------------- GeckoLib models
 class Geo:
     """Builds a Bedrock/GeckoLib model with box UV and paints its texture.
     Model units are pixels (16 = one block). The front of the model faces north (-z)."""
@@ -304,12 +388,33 @@ class Geo:
         paint(self, faces(u, v, w, h, d))
 
     def fill(self, rect, c, jitter=0.1):
-        noise_rect(self.img, self.rnd, *rect, c, jitter)
+        """Smooth fill shaded from light (top rows) to dark (bottom rows) on a hue-shifted ramp.
+        jitter > 0 adds a calm, structured strand texture instead of per-pixel noise."""
+        import paint as P
+        x, y, w, h = rect
+        rp = P.ramp(c)
+        for yy in range(h):
+            t = yy / max(1, h - 1)
+            base = 1 if (h >= 6 and t < 0.15) else (-1 if (h >= 3 and t > 0.75) else 0)
+            for xx in range(w):
+                k = base
+                if jitter >= 0.08:
+                    seg = int(P._h(x + xx, 7) * 5)
+                    if (yy + seg) % 5 == 0:
+                        k -= 1
+                col = rp[P._clamp(k)]
+                self.img.putpixel((x + xx, y + yy), col[:3] + ((c[3] if len(c) > 3 else 255),))
 
     def speckle(self, rect, c, n):
+        """Deterministic short strokes (two pixels, vertical) instead of random single-pixel noise."""
+        import paint as P
         x, y, w, h = rect
-        for _ in range(n):
-            self.img.putpixel((self.rnd.randrange(x, x + w), self.rnd.randrange(y, y + h)), shade(c, 1 + self.rnd.uniform(-0.1, 0.1)))
+        for i in range(max(1, n // 2)):
+            px = x + int(P._h(i, x, y, 1) * w)
+            py = y + int(P._h(i, x, y, 2) * max(1, h - 1))
+            for dy in (0, 1):
+                if py + dy < y + h:
+                    self.img.putpixel((px, py + dy), tuple(c[:3]) + (255,))
 
     def write(self, anims):
         geo = {
@@ -348,23 +453,21 @@ def make_troll(name="mossback_troll", stone_c="7a8070", stone_d="5a6052", moss_c
                decor="mushrooms", belly="8a8e7a", eye="f0a020"):
     """Mossback Troll: grey stone-skinned troll, tusks, amber eyes, moss and red mushrooms on its back.
     Grimtooth (rare boss) reuses it: river-weed green, barnacles, a broken tusk and a rusty toll chest."""
-    g = Geo(name, 256 if grimtooth else 128, 128, seed)
+    g = Geo(name, 256 if grimtooth or decor == "crystals" else 128, 128, seed)
     STONE = hexc(stone_c)
     STONE_D = hexc(stone_d)
     MOSS = hexc(moss_c)
     MOSS_L = hexc(moss_l)
 
+    import paint as P
+    stone_skin = P.mat(stone_c, "plates", cell=9, cell_h=7, seed=seed, soft=True)
+    moss_fur = P.mat(moss_c, "fur", seed=seed)
+
     def stone(geo, f):
-        for name, r in f.items():
-            geo.fill(r, STONE if name != "bottom" else STONE_D, 0.12)
-            geo.speckle(r, STONE_D, r[2] * r[3] // 6)
-            geo.speckle(r, MOSS, r[2] * r[3] // 14)
+        stone_skin(geo, f)
 
     def mossy(geo, f):
-        for name, r in f.items():
-            geo.fill(r, MOSS if name != "bottom" else STONE_D, 0.15)
-            geo.speckle(r, MOSS_L, r[2] * r[3] // 4)
-            geo.speckle(r, hexc("3a5a1e"), r[2] * r[3] // 6)
+        moss_fur(geo, f)
 
     def torso(geo, f):
         stone(geo, f)
@@ -448,8 +551,12 @@ def make_troll(name="mossback_troll", stone_c="7a8070", stone_d="5a6052", moss_c
             geo.speckle(r, hexc("b080f0"), max(1, r[2] * r[3] // 3))
 
     if decor == "crystals":                                            # crystal golem: crystals out of shoulders and back
-        for cx, cz, ch in ((-8, -2, 6), (5, -1, 7), (-3, 3, 9), (2, 6, 5), (-7, 6, 4)):
-            g.cube(body, (cx, 35, cz), (3, ch, 3), crystal)
+        shard = P.detail(P.mat("9ac8f0", "flat"), ("north", 1, 0, "f0faff"), ("north", 1, 1, "d0ecff"), ("top", 1, 1, "ffffff"))
+        shard2 = P.detail(P.mat("b890f0", "flat"), ("north", 1, 0, "f4ecff"), ("north", 1, 1, "dcc8ff"), ("top", 1, 1, "ffffff"))
+        for i, (cx, cz, ch, rx, rz) in enumerate(((-8, -2, 7, -10, 25), (5, -1, 8, 5, -20), (-3, 3, 10, 15, 5), (2, 6, 6, 25, -10),
+                                                  (-7, 6, 5, 20, 30), (7, 4, 4, 10, -35), (-1, -3, 5, -20, 0))):
+            cb = g.bone(f"crystal{i}", (cx + 1.5, 34, cz + 1.5), body, rotation=(rx, 0, rz))
+            g.cube(cb, (cx, 33, cz), (3, ch, 3), shard if i % 2 == 0 else shard2)
     if decor == "mushrooms" and not grimtooth:
         g.cube(body, (-4, 35, 3), (1, 2, 1), stem)                     # mushrooms
         g.cube(body, (-5, 37, 2), (3, 1, 3), cap)
@@ -521,11 +628,11 @@ def make_werewolf(name="werewolf_beast", fur="7a7a7a", fur_d="4e4e50", fur_l="a8
     FUR_L = hexc(fur_l)
     CLOAK = hexc(cloak) if cloak else None
 
-    def fur(geo, f):
-        for name, r in f.items():
-            geo.fill(r, FUR if name not in ("bottom",) else FUR_D, 0.15)
-            geo.speckle(r, FUR_D, r[2] * r[3] // 4)
-            geo.speckle(r, FUR_L, r[2] * r[3] // 8)
+    import paint as P
+    fur_paint = P.mat(fur, "fur", seed=seed)
+
+    def fur(geo, f):  # noqa: F811  (the colour string above is only needed for the ramp)
+        fur_paint(geo, f)
 
     def chest(geo, f):
         fur(geo, f)
@@ -790,6 +897,7 @@ def paint_boss_skins():
     x, y, w, h = hf["front"]
     s2.px(x + 3, y + 2, hexc("b080f0"), 0)
     s2.px(x + 4, y + 2, hexc("b080f0"), 0)
+    img = restyle_skin(img)
     img.save(out("textures", "entity", "enemy", "ilvrae.png"))
     done["ilvrae"] = img
     # The Crimson Countess: black hair, tiara, red and black ballgown (her mirror copies use the same skin).
@@ -812,6 +920,7 @@ def paint_boss_skins():
     for leg in (make_skins.RLEG, make_skins.LLEG):  # gown layers
         s.band(*leg, 4, 5, hexc("1a1a1a"))
         s.band(*leg, 9, 10, hexc("1a1a1a"))
+    img = restyle_skin(img)
     img.save(out("textures", "entity", "enemy", "crimson_countess.png"))
     done["crimson_countess"] = img
     # Mother Gloam: towering see-through green slime with bones and little slimes floating inside.
@@ -1008,6 +1117,8 @@ if __name__ == "__main__":
               "frost_troll": make_troll("frost_troll", "a8c8e0", "7898b8", "d8ecfa", "f4faff", seed=61, decor="icicles",
                                         belly="c8e0f0", eye="60c0f8")}
     import creatures  # noqa: E402  (batch 2b creature models)
+    import slime_decor  # noqa: E402  (shards, lily pad, cactus, horns on the slimes)
+    slime_decor.make_all()
     models.update(creatures.make_all())
     boss_skins = paint_boss_skins()
     secret = make_secret_items()

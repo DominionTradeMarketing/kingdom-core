@@ -27,7 +27,8 @@ public record DungeonDefinition(
         int gateDistance,
         int gateBearing,
         String gateBiome,
-        java.util.List<HallRoom> halls) {
+        java.util.List<HallRoom> halls,
+        int poolPicks) {
 
     public static DungeonDefinition fromJson(String id, JsonObject json) {
         DungeonDefinition def = new DungeonDefinition(
@@ -47,12 +48,14 @@ public record DungeonDefinition(
                 json.has("gate_distance") ? json.get("gate_distance").getAsInt() : 0,
                 json.has("gate_bearing") ? json.get("gate_bearing").getAsInt() : 0,
                 QuestDefinition.string(json, "gate_biome", ""),
-                parseHalls(id, json));
+                parseHalls(id, json),
+                json.has("pool_picks") ? json.get("pool_picks").getAsInt() : Integer.MAX_VALUE);
         if (def.arenaRadius < 8 || def.arenaRadius > 60) throw new IllegalArgumentException("Dungeon " + id + ": arena_radius must be 8 to 60");
         if (def.maxPlayers < 1) throw new IllegalArgumentException("Dungeon " + id + ": max_players must be at least 1");
         if (def.bossCount < 1 || def.bossCount > 8) throw new IllegalArgumentException("Dungeon " + id + ": boss_count must be 1 to 8");
         if (def.gateDistance < 0 || def.gateDistance > 10_000) throw new IllegalArgumentException("Dungeon " + id + ": gate_distance must be 0 to 10000");
-        if (def.halls.size() > 5) throw new IllegalArgumentException("Dungeon " + id + ": at most 5 halls");
+        if (def.halls.size() > 10) throw new IllegalArgumentException("Dungeon " + id + ": at most 10 rooms");
+        if (def.hasHalls() && def.pickHalls(new java.util.Random(0)).size() > 6) throw new IllegalArgumentException("Dungeon " + id + ": a run may have at most 6 rooms");
         return def;
     }
 
@@ -61,6 +64,25 @@ public record DungeonDefinition(
         java.util.List<HallRoom> out = new java.util.ArrayList<>();
         for (var e : json.getAsJsonArray("halls")) out.add(HallRoom.fromJson(id, e.getAsJsonObject()));
         return java.util.List.copyOf(out);
+    }
+
+    /**
+     * The rooms one run fights through, in order: the fixed rooms before the pool, {@code poolPicks} rooms picked
+     * from the pool in random order, then the fixed rooms after the pool (so every run is a little different).
+     */
+    public java.util.List<HallRoom> pickHalls(java.util.Random random) {
+        java.util.List<HallRoom> before = new java.util.ArrayList<>();
+        java.util.List<HallRoom> pool = new java.util.ArrayList<>();
+        java.util.List<HallRoom> after = new java.util.ArrayList<>();
+        for (HallRoom r : halls) {
+            if (r.pool()) pool.add(r);
+            else (pool.isEmpty() ? before : after).add(r);
+        }
+        java.util.Collections.shuffle(pool, random);
+        java.util.List<HallRoom> out = new java.util.ArrayList<>(before);
+        out.addAll(pool.subList(0, Math.min(pool.size(), Math.max(0, poolPicks))));
+        out.addAll(after);
+        return out;
     }
 
     /** True when the party fights through halls before reaching the boss (a dungeon raid). */

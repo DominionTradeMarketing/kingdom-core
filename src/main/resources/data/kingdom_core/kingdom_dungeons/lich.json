@@ -1,5 +1,5 @@
 {
-  "_comment": "Draft numbers. theme = arena + gate look. gate_distance (blocks from town), gate_bearing (compass degrees, 0 = north) and gate_biome (biome tag, optional) are used by /kingdom admin gates build.",
+  "_comment": "Draft numbers. theme = arena + gate look. gate_distance (blocks from town), gate_bearing (compass degrees, 0 = north) and gate_biome (biome tag, optional) are used by /kingdom admin gates build. halls = the rooms fought through before the boss room (Draft): kind = room shape (hall, great_hall, pit, ambush, flooded, guardian); waves = enemies (and elites: tougher, glowing, one random trick) for one player, the next wave comes when the last is nearly down; per_extra_player = extra enemies per wave for each extra player; guardian = a named tougher enemy (guardian_health = health multiplier for one player, +0.5 per extra player); coin_reward per fighter on clear; supplies = a chest of food/arrows/healing. pool = rooms a run picks from at random; pool_picks = how many it picks.",
   "name": "Twilight Lich",
   "boss": "twilightforest:lich",
   "tier": 2,
@@ -17,33 +17,171 @@
   "halls": [
     {
       "name": "Bone Yard",
-      "enemies": {
-        "kingdom_core:carrion_ghoul": 3
-      },
-      "per_extra_player": 1,
+      "kind": "hall",
+      "waves": [
+        {
+          "enemies": {
+            "kingdom_core:carrion_ghoul": 3,
+            "kingdom_core:night_bat": 1
+          }
+        },
+        {
+          "enemies": {
+            "kingdom_core:carrion_ghoul": 3
+          },
+          "elites": {
+            "kingdom_core:carrion_ghoul": 1
+          }
+        }
+      ],
+      "per_extra_player": 2,
       "coin_reward": 15
     },
     {
       "name": "Crypt Walk",
-      "enemies": {
-        "kingdom_core:carrion_ghoul": 2,
-        "kingdom_core:wailing_banshee": 1,
-        "kingdom_core:night_bat": 2
-      },
-      "per_extra_player": 1,
+      "kind": "ambush",
+      "pool": true,
+      "waves": [
+        {
+          "enemies": {
+            "kingdom_core:carrion_ghoul": 3,
+            "kingdom_core:night_bat": 1
+          }
+        },
+        {
+          "enemies": {
+            "kingdom_core:carrion_ghoul": 2,
+            "kingdom_core:wailing_banshee": 1
+          },
+          "elites": {
+            "kingdom_core:carrion_ghoul": 1
+          }
+        }
+      ],
+      "per_extra_player": 2,
       "coin_reward": 15
     },
     {
+      "name": "Ossuary Nave",
+      "kind": "great_hall",
+      "pool": true,
+      "waves": [
+        {
+          "enemies": {
+            "kingdom_core:bone_caller": 2,
+            "kingdom_core:carrion_ghoul": 2
+          }
+        },
+        {
+          "enemies": {
+            "kingdom_core:night_bat": 2,
+            "kingdom_core:carrion_ghoul": 2
+          },
+          "elites": {
+            "kingdom_core:bone_caller": 1
+          }
+        }
+      ],
+      "per_extra_player": 2,
+      "coin_reward": 15
+    },
+    {
+      "name": "Drowned Vault",
+      "kind": "flooded",
+      "pool": true,
+      "waves": [
+        {
+          "enemies": {
+            "kingdom_core:carrion_ghoul": 3,
+            "kingdom_core:wailing_banshee": 1
+          }
+        },
+        {
+          "enemies": {
+            "kingdom_core:carrion_ghoul": 3
+          },
+          "elites": {
+            "kingdom_core:wailing_banshee": 1
+          }
+        }
+      ],
+      "per_extra_player": 2,
+      "coin_reward": 15
+    },
+    {
+      "name": "Candle Hall",
+      "kind": "hall",
+      "pool": true,
+      "waves": [
+        {
+          "enemies": {
+            "kingdom_core:wailing_banshee": 2,
+            "kingdom_core:carrion_ghoul": 2
+          }
+        },
+        {
+          "enemies": {
+            "kingdom_core:night_bat": 3,
+            "kingdom_core:carrion_ghoul": 1
+          },
+          "elites": {
+            "kingdom_core:carrion_ghoul": 1
+          }
+        }
+      ],
+      "per_extra_player": 2,
+      "coin_reward": 15
+    },
+    {
+      "name": "Grave Pit",
+      "kind": "pit",
+      "guardian": "kingdom_core:bone_caller",
+      "guardian_name": "Gravedigger",
+      "guardian_health": 2.0,
+      "waves": [
+        {
+          "enemies": {
+            "kingdom_core:carrion_ghoul": 3
+          }
+        },
+        {
+          "enemies": {
+            "kingdom_core:night_bat": 2,
+            "kingdom_core:carrion_ghoul": 2
+          }
+        }
+      ],
+      "per_extra_player": 2,
+      "coin_reward": 20,
+      "supplies": true
+    },
+    {
       "name": "Sepulchre",
+      "kind": "guardian",
       "guardian": "kingdom_core:grave_knight",
       "guardian_name": "Tomb Warden",
-      "guardian_health": 2.0,
-      "enemies": {
-        "kingdom_core:carrion_ghoul": 2
-      },
-      "per_extra_player": 1,
-      "coin_reward": 25,
+      "guardian_health": 3.0,
+      "waves": [
+        {
+          "enemies": {
+            "kingdom_core:carrion_ghoul": 2,
+            "kingdom_core:bone_caller": 1
+          }
+        },
+        {
+          "enemies": {
+            "kingdom_core:carrion_ghoul": 2,
+            "kingdom_core:wailing_banshee": 1
+          },
+          "elites": {
+            "kingdom_core:carrion_ghoul": 1
+          }
+        }
+      ],
+      "per_extra_player": 2,
+      "coin_reward": 30,
       "supplies": true
     }
-  ]
+  ],
+  "pool_picks": 2
 }

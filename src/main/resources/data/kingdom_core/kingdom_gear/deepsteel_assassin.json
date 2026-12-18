@@ -1,0 +1,30 @@
+{
+  "_comment": "Draft numbers, written by tools/gear/make_tiers.py (edit the curve there). Item stats are read when the game starts; set_bonus.amount also reloads with /reload. damage and speed are what the tooltip shows.",
+  "name": "Deepsteel",
+  "class": "assassin",
+  "tier": 7,
+  "armor": {
+    "helmet": 3,
+    "chestplate": 6,
+    "leggings": 5,
+    "boots": 2,
+    "toughness": 1.5,
+    "health": 2,
+    "durability": 40,
+    "enchantability": 18,
+    "sound": "leather",
+    "repair": "kingdom_core:deepsteel_ingot"
+  },
+  "weapon": {
+    "id": "deepsteel_dagger",
+    "type": "dagger",
+    "damage": 7,
+    "speed": 2.4,
+    "durability": 1900
+  },
+  "set_bonus": {
+    "type": "speed",
+    "amount": 0.13,
+    "text": "13% faster movement"
+  }
+}
