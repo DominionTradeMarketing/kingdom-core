@@ -137,14 +137,14 @@ public class ShopScreen extends Screen implements LayoutCheck {
                 if (row.key() == select) selSell = row;
             }
             if (selSell == null && !sellRows.isEmpty()) selSell = sellRows.get(0);
-            int i = 0;
+            int bi = 0;
             for (JsonElement e : data.getAsJsonArray("buyback")) {
                 JsonObject o = e.getAsJsonObject();
                 ItemStack stack = ShopItems.stack(ClientState.str(o, "item"), 1, "");
                 if (!stack.isEmpty()) {
-                    backRows.add(new BackRow(i, stack, ClientState.str(o, "name"), o.get("count").getAsLong(), o.get("cost").getAsLong()));
+                    backRows.add(new BackRow(bi, stack, ClientState.str(o, "name"), o.get("count").getAsLong(), o.get("cost").getAsLong()));
                 }
-                i++;
+                bi++;
             }
             selBack = backRows.isEmpty() ? null : backRows.get(0);
             junkItems = data.get("junkItems").getAsLong();
