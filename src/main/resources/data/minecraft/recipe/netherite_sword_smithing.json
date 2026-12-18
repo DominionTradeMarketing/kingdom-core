@@ -1,0 +1,5 @@
+{
+  "_comment": "Kingdom Core: cut, it skips our 10-tier gear ladder (person 2026-12-18: cut anything vanilla that could disturb things).",
+  "neoforge:conditions": [{"type": "neoforge:false"}],
+  "type": "minecraft:crafting_shaped"
+}

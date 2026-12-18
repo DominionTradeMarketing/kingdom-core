@@ -26,3 +26,19 @@ To update one part of a town that is already placed (after changing it here), wi
 `/kingdom admin town redo <part>` (console too). Parts are town.json `regions`: `market` (the whole market square)
 and `fountain`. It clears that part, places it again from the tiles, puts the names, signs and bounty board
 posters back up and moves any townsfolk out of new walls or water.
+
+## Outskirts (roads, signposts, farmstead, lumber camp, quarry yard)
+
+`town.json` `outskirts` holds three roads out of the south, west and east gates to 150 blocks past the walls
+(`roads`, `road_ends` where the wild roads carry on), `signposts`, and three `places` with their own templates
+(`town/outskirts_<name>.nbt`, written by `build_outskirts`). The game lays them over the real land as the last
+step of every town build (`town/OutskirtsBuilder.java`): a smoothed 3-wide dirt path with edging in the land's
+own look, plank bridges with rails over water, lantern posts every `lamp_every` blocks, each place on a levelled
+pad (nudged if the spot is wet or rough) and protected like the town, and signposts listing the town and boss
+gates that lie each way. Re-lay them on a placed town with `/kingdom admin town outskirts` (console too).
+`check_outskirts` fails the generator if a place sits on a road or too close to the walls.
+
+## Windows
+
+`check_windows` fails the generator if any glass pane is beside a door, at a corner or where another wall meets
+it, or not flush in a straight wall. `fix_windows` fills stray panes with the wall around them.

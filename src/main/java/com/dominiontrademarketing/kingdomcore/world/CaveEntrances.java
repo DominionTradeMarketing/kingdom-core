@@ -296,8 +296,28 @@ public final class CaveEntrances {
         }
         if (portal < 0) portal = Math.min(4, r.a());
 
+        // no powder snow in or around the way in: on snowy peaks the ground in front of the mouth was powder snow, you
+        // sank two blocks into it and froze to half speed (play test 2026-12-18 at 968 179 9: "speed 0.050")
         for (Slice s : slices) {
-            if (s.i() < -1 && s.kind() == OUTSIDE) continue; // the lamp post row stays as it is
+            for (int w = s.wFrom() - 2; w <= s.wTo() + 2; w++) {
+                for (int y = s.fy() - 3; y <= s.fy() + 5; y++) {
+                    at(m, sx, sz, d, side, s.i(), w, y);
+                    if (canTouch.test(m) && level.getBlockState(m).is(Blocks.POWDER_SNOW)) set(level, m, Blocks.SNOW_BLOCK.defaultBlockState());
+                }
+            }
+        }
+        for (int i = -5; i <= -4; i++) {
+            for (int w = -3; w <= 3; w++) {
+                for (int y = gy - 3; y <= gy + 2; y++) {
+                    at(m, sx, sz, d, side, i, w, y);
+                    if (canTouch.test(m) && level.getBlockState(m).is(Blocks.POWDER_SNOW)) set(level, m, Blocks.SNOW_BLOCK.defaultBlockState());
+                }
+            }
+        }
+        for (Slice s : slices) {
+            // the three rows in front of the mouth are built too (a level, clear forecourt): left as they were, the spot
+            // you stand on to walk in could be a block below the path with no step up (play tests 2026-12-18 at
+            // 968 179 9: W alone never got past the ledge)
             int fy = s.fy();
             for (int w = s.wFrom(); w <= s.wTo(); w++) {
                 // floor: a worn path outside, stone brick stairs from ground level down (some mossy), a brick landing
@@ -386,6 +406,33 @@ public final class CaveEntrances {
                 if (surf == Integer.MIN_VALUE || surf < gy - 1 || surf > gy + 1) continue;
                 at(m, sx, sz, d, side, i, w, surf + 1);
                 if (level.getBlockState(m).canBeReplaced()) set(level, m, fence);
+            }
+        }
+        // nothing hollow under the forecourt
+        for (int i = -3; i <= -1; i++) {
+            for (int w = -1; w <= 1; w++) {
+                for (int y = gy - 2; y >= gy - 5; y--) {
+                    at(m, sx, sz, d, side, i, w, y);
+                    if (!canTouch.test(m)) break;
+                    BlockState st = level.getBlockState(m);
+                    if (st.isSolid() && !st.is(Blocks.POWDER_SNOW)) break;
+                    if (!st.getFluidState().isEmpty()) break;
+                    set(level, m, Blocks.DIRT.defaultBlockState());
+                }
+            }
+        }
+        // walking up to the forecourt: ground just in front of it that is lower gets one earth step, so the path is
+        // never a ledge you have to jump twice to reach
+        for (int w = -1; w <= 1; w++) {
+            at(m, sx, sz, d, side, -4, w, 0);
+            if (!canTouch.test(m)) continue;
+            int surf = surface(level, hm, m, canTouch);
+            int want = gy - 1;
+            if (surf == Integer.MIN_VALUE || surf >= want || surf < want - 4) continue;
+            for (int y = surf + 1; y <= want; y++) {
+                at(m, sx, sz, d, side, -4, w, y);
+                if (!level.getBlockState(m).canBeReplaced() || !level.getFluidState(m).isEmpty()) break;
+                set(level, m, y == want ? Blocks.DIRT_PATH.defaultBlockState() : Blocks.DIRT.defaultBlockState());
             }
         }
         // two lamp posts either side of the way in

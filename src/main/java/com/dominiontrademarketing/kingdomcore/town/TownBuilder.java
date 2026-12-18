@@ -58,7 +58,7 @@ public final class TownBuilder {
      * and an update mid-build would knock off blocks whose support or light isn't there yet (old ladders,
      * crops before the light is worked out) and drop them as items.
      */
-    private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
+    static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
 
     private static Job job;
 
@@ -425,14 +425,18 @@ public final class TownBuilder {
 
     /** After the town is placed, dropped items in and around it are swept up for a few minutes. */
     private record Sweep(ServerLevel level, AABB box, long until) {}
+    /** Dropped items this close to a player are left alone by the after-build sweep. */
+    private static final double SWEEP_SPARE = 12;
     private static final List<Sweep> SWEEPS = new ArrayList<>();
 
     private static void sweepTick(MinecraftServer server) {
         if (SWEEPS.isEmpty() || server.getTickCount() % 100 != 0) return;
         SWEEPS.removeIf(sw -> {
             Map<String, Integer> kinds = new java.util.TreeMap<>();
+            // items by a player are theirs (a drop, a kill's loot on its way to the pouch): only stray build drops go
             for (net.minecraft.world.entity.item.ItemEntity it : sw.level().getEntitiesOfClass(
-                    net.minecraft.world.entity.item.ItemEntity.class, sw.box())) {
+                    net.minecraft.world.entity.item.ItemEntity.class, sw.box(),
+                    e -> sw.level().getNearestPlayer(e, SWEEP_SPARE) == null)) {
                 kinds.merge(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(it.getItem().getItem()).getPath()
                         + "@" + it.blockPosition().toShortString(), 1, Integer::sum);
                 it.discard();
@@ -493,13 +497,13 @@ public final class TownBuilder {
         return y;
     }
 
-    private static boolean isTree(BlockState s) {
+    static boolean isTree(BlockState s) {
         return s.is(net.minecraft.tags.BlockTags.LOGS) || s.is(net.minecraft.tags.BlockTags.LEAVES)
                 || s.is(Blocks.VINE) || s.is(Blocks.BEE_NEST) || s.is(Blocks.COCOA);
     }
 
     /** Removes a block without dropping anything (containers are emptied first). */
-    private static void remove(ServerLevel level, BlockPos pos) {
+    static void remove(ServerLevel level, BlockPos pos) {
         net.minecraft.world.level.block.entity.BlockEntity be = level.getBlockEntity(pos);
         if (be != null) emptyQuietly(be);
         level.setBlock(pos, Blocks.AIR.defaultBlockState(), FLAGS);
@@ -512,7 +516,7 @@ public final class TownBuilder {
     }
 
     /** Sets a block without the old one dropping anything (a chest from a ruin would spill its loot). */
-    private static void setQuiet(ServerLevel level, BlockPos pos, BlockState state) {
+    static void setQuiet(ServerLevel level, BlockPos pos, BlockState state) {
         if (level.getBlockState(pos).hasBlockEntity()) {
             net.minecraft.world.level.block.entity.BlockEntity be = level.getBlockEntity(pos);
             if (be != null) emptyQuietly(be);
@@ -521,7 +525,7 @@ public final class TownBuilder {
     }
 
     /** Removes the rest of a tree we cut into, so its leaves don't hang in the air and decay into drops. */
-    private static int removeTree(ServerLevel level, BlockPos start) {
+    static int removeTree(ServerLevel level, BlockPos start) {
         ArrayDeque<BlockPos> q = new ArrayDeque<>();
         java.util.HashSet<BlockPos> seen = new java.util.HashSet<>();
         q.add(start);
@@ -547,7 +551,7 @@ public final class TownBuilder {
         final Meta meta;
         final BlockPos origin;
         @javax.annotation.Nullable final CommandSourceStack source;
-        int phase;      // 0 clear + foundation, 1 blend the land around, 2 tiles, 3 edges, 4 floating trees, 5 plants, 6 npcs + spawn
+        int phase;      // 0 clear + foundation, 1 blend the land around, 2 tiles, 3 edges, 4 floating trees, 5 plants, 6 npcs + spawn, 7 outskirts
         int column;
         int tileIndex;
         final int ringX0, ringZ0, ringW, ringD;
@@ -556,6 +560,10 @@ public final class TownBuilder {
         int droppedWhileBuilding;
         /** Columns outside the walls whose height was changed (BlockPos.asLong(x, 0, z)); planted afterwards. */
         final java.util.Set<Long> reshaped = new java.util.HashSet<>();
+        /** Phase 7: the outskirts, built a piece at a time. */
+        List<Runnable> outskirts = List.of();
+        int outskirtsStep;
+        final List<OutskirtsBuilder.Built> outskirtsBuilt = new ArrayList<>();
 
         Job(ServerLevel level, Meta meta, BlockPos origin, @javax.annotation.Nullable CommandSourceStack source) {
             this.level = level;
@@ -587,7 +595,15 @@ public final class TownBuilder {
         /** Removes old entities; returns how many dropped items it found. */
         private int clearOldEntities() {
             Map<String, Integer> items = new java.util.TreeMap<>();
+            // players' pets (a friend's dogs left sitting in town) are kept, and moved out of anything built on them
             for (Entity e : level.getEntities((Entity) null, area(BLEND + 8), e -> !(e instanceof Player))) {
+                if (com.dominiontrademarketing.kingdomcore.qol.Pets.isPet(e)) {
+                    if (e instanceof Mob pet && !level.noCollision(pet)) {
+                        BlockPos to = TownMobs.dryLand(level, pet.blockPosition(), Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE);
+                        if (to != null) pet.teleportTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5);
+                    }
+                    continue;
+                }
                 if (e instanceof net.minecraft.world.entity.item.ItemEntity it) {
                     items.merge(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(it.getItem().getItem()).getPath()
                             + "@" + it.blockPosition().subtract(origin).toShortString(), 1, Integer::sum);
@@ -822,6 +838,16 @@ public final class TownBuilder {
                 }
                 TownLabels.place(level, meta, origin);
                 SWEEPS.add(new Sweep(level, area(BLEND + 8), level.getGameTime() + 20 * 60 * 5));
+                outskirts = OutskirtsBuilder.steps(level, meta, origin, OutskirtsBuilder.load(level.getServer()), outskirtsBuilt);
+                phase = 7;
+                return false;
+            }
+            if (phase == 7) {
+                // roads, signposts and the farmstead, lumber camp and quarry yard: one piece per tick
+                if (outskirtsStep < outskirts.size()) {
+                    outskirts.get(outskirtsStep++).run();
+                    return false;
+                }
                 return true;
             }
             return false;

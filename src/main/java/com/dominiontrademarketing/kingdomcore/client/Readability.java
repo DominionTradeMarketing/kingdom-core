@@ -45,6 +45,30 @@ public final class Readability {
     /** One string drawn: GUI rect after the pose, its scale, colour and text. */
     record Drawn(String text, float x, float y, float w, float h, float scale, int color, boolean shadow) {}
 
+    private static final java.util.concurrent.ExecutorService WRITERS = java.util.concurrent.Executors.newFixedThreadPool(
+            Math.max(1, Runtime.getRuntime().availableProcessors() - 1), r -> {
+                Thread th = new Thread(r, "kingdom_core picture writer");
+                th.setDaemon(true);
+                return th;
+            });
+    private static final List<java.util.concurrent.Future<?>> PENDING = java.util.Collections.synchronizedList(new ArrayList<>());
+
+    /** Waits until every picture {@link #check} handed off has been saved. */
+    public static void awaitPictures() {
+        List<java.util.concurrent.Future<?>> all;
+        synchronized (PENDING) {
+            all = new ArrayList<>(PENDING);
+            PENDING.clear();
+        }
+        for (var f : all) {
+            try {
+                f.get();
+            } catch (Exception e) {
+                KingdomCore.LOGGER.error("Saving a picture failed", e);
+            }
+        }
+    }
+
     private static boolean active;
     private static final List<Drawn> drawn = new ArrayList<>();
 
@@ -55,8 +79,10 @@ public final class Readability {
      * until their batch lands (then they join this list, and finally every screen is checked strictly).
      */
     public static boolean strict(Screen screen) {
+        if (screen instanceof KingdomScreen) return true;
         return screen instanceof DialogScreen || screen instanceof BestiaryScreen || screen instanceof TravelScreen || screen instanceof TownMapScreen
-                || screen instanceof PouchScreen || screen instanceof StationScreen || screen instanceof ShopScreen;
+                || screen instanceof PouchScreen || screen instanceof StationScreen || screen instanceof ShopScreen
+                || screen instanceof BossPathScreen || screen instanceof BountyBoardScreen;
     }
 
     public static boolean active() {
@@ -145,7 +171,17 @@ public final class Readability {
             audit(screen, img, scale, at, problems, notes);
             if (shots != null) {
                 Files.createDirectories(shots);
-                img.writeToFile(shots.resolve(name.replaceAll("[^A-Za-z0-9_.-]", "_") + "@" + scale + "x.png"));
+                // PNG encoding of a full-window picture is the slow part: do it on other cores, the image is closed there
+                NativeImage pic = img;
+                Path to = shots.resolve(name.replaceAll("[^A-Za-z0-9_.-]", "_") + "@" + scale + "x.png");
+                img = null;
+                PENDING.add(WRITERS.submit(() -> {
+                    try (pic) {
+                        pic.writeToFile(to);
+                    } catch (Exception e) {
+                        KingdomCore.LOGGER.error("Saving {} failed", to, e);
+                    }
+                }));
             }
         } catch (Exception e) {
             KingdomCore.LOGGER.error("Readability check of {} threw", at, e);

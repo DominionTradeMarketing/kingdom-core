@@ -68,6 +68,7 @@ public final class KingdomClient {
         TravelClient.init(modBus);
         KingdomMenu.init(modBus);
         Nav.init();
+        TitleBanner.init();
         com.dominiontrademarketing.kingdomcore.client.map.MapLandmarks.init(modBus);
         MatesClient.init(modBus);
         WorldToScreen.init();
@@ -77,12 +78,14 @@ public final class KingdomClient {
         QuestMarkers.init(modBus);
         LootBeams.init();
         CombatFxClient.init();
+        RangedFeelClient.init();
         OreSenseClient.init();
+        Ambience.init(modBus);
         NeoForge.EVENT_BUS.addListener(KingdomClient::onKey);
         NeoForge.EVENT_BUS.addListener(KingdomClient::onScreenInit);
         NeoForge.EVENT_BUS.addListener(KingdomClient::onScreenClick);
         com.dominiontrademarketing.kingdomcore.skills.ArcherAmmo.clientIsArcher =
-                p -> p == net.minecraft.client.Minecraft.getInstance().player && com.dominiontrademarketing.kingdomcore.skills.ArcherAmmo.ARCHER.equals(ClientState.classId());
+                p -> p == net.minecraft.client.Minecraft.getInstance().player && com.dominiontrademarketing.kingdomcore.skills.ArcherAmmo.ARCHER.equals(ClientState.family());
         LayoutTest.register();
         PlaytestClient.register();
         NeoForge.EVENT_BUS.addListener(KingdomClient::onClientTick);
@@ -116,11 +119,13 @@ public final class KingdomClient {
 
     private static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ModEntities.COMPANION.get(), SkinnedHumanoidRenderer::new);
+        event.registerEntityRenderer(ModEntities.ANIMAL_COMPANION.get(), AnimalCompanionRenderer::new);
         event.registerEntityRenderer(ModEntities.NPC.get(), SkinnedHumanoidRenderer::new);
         event.registerEntityRenderer(ModEntities.GUARDIAN.get(), GuardianRenderer::new);
         event.registerEntityRenderer(ModEntities.RAID_CAPTAIN.get(), CaptainRenderer::new);
         event.registerEntityRenderer(ModEntities.ROOST_BEAST.get(), BeastRenderer::new);
         event.registerEntityRenderer(ModEntities.RAID_TROOPER.get(), SkinnedHumanoidRenderer::new);
+        event.registerEntityRenderer(ModEntities.TRAINING_DUMMY.get(), SkinnedHumanoidRenderer::new);
         EnemyRenderers.register(event);
     }
 
@@ -225,6 +230,24 @@ public final class KingdomClient {
                         + "in your pouch in one click. Junk in your hotbar stays. Tip: Alt-click any stack to send just that one ("
                         + pouchKeyName() + " opens the pouch).")));
         event.addListener(b);
+        // The menu row above the panel now shows the six groups, so the pouch would be two clicks away
+        // (Character, then Pouch). A Pouch button next to Stash keeps it one click, like SkyBlock's sack button.
+        int pw = 44;
+        net.minecraft.client.gui.components.Button pouch = new net.minecraft.client.gui.components.Button(0, 0, pw, 14,
+                net.minecraft.network.chat.Component.literal("Pouch"), btn -> KingdomMenu.open(KingdomMenu.Tab.POUCH),
+                java.util.function.Supplier::get) {
+            @Override
+            protected void renderWidget(net.minecraft.client.gui.GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+                setX(inv.getGuiLeft() + inv.getXSize() - w - 2 - pw);
+                setY(inv.getGuiTop() + inv.getYSize() + 2);
+                super.renderWidget(g, mouseX, mouseY, partialTick);
+            }
+        };
+        pouch.setX(inv.getGuiLeft() + inv.getXSize() - w - 2 - pw);
+        pouch.setY(inv.getGuiTop() + inv.getYSize() + 2);
+        pouch.setTooltip(net.minecraft.client.gui.components.Tooltip.create(net.minecraft.network.chat.Component.literal(
+                "Open your loot pouch (" + pouchKeyName() + ").")));
+        event.addListener(pouch);
     }
 
     /**

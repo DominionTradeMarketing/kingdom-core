@@ -1,0 +1,19 @@
+{
+  "name": "Howl of the Moon",
+  "giver": "tavern",
+  "requires_boss": "ur_ghast",
+  "description": "Under the full moon a silver ghost wolf hunts the werewolves that killed its pack. Hunt them with it and it'll take you as its new pack.",
+  "objectives": [
+    {
+      "type": "kill",
+      "target": "kingdom_core:werewolf",
+      "count": 3,
+      "text": "Werewolves hunted",
+      "hint": "At night, 1000+ blocks from town."
+    }
+  ],
+  "rewards": {
+    "companion": "moonwolf",
+    "coins": 90
+  }
+}

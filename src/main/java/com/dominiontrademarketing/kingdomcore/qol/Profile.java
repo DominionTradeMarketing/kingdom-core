@@ -38,10 +38,9 @@ public final class Profile {
     private Profile() {}
 
     /** Level ranks, the same names as the tab list badges (picked by the person 2026-12-18). */
-    private static final String[] RANKS = {"Wanderer", "Adventurer", "Veteran", "Champion", "Hero", "Legend"};
-
+    /** The level rank name (kingdom_settings/levels.json "ranks"), the same one shown in chat and the tab list. */
     static String rank(int level) {
-        return RANKS[Math.max(0, Math.min(RANKS.length - 1, level / 10))];
+        return Definitions.levels().rank(level).name();
     }
 
     private static PlayerRecord record(ServerPlayer p) {
@@ -252,8 +251,8 @@ public final class Profile {
     /** The boot check: own and friend's profile build, show the right things, and coins stay private. */
     public static String selfTest(ServerPlayer hero, ServerPlayer friend) {
         List<String> bad = new ArrayList<>();
-        if (!rank(1).equals("Wanderer") || !rank(10).equals("Adventurer") || !rank(49).equals("Hero") || !rank(80).equals("Legend")) {
-            bad.add("ranks wrong: " + rank(1) + "/" + rank(10) + "/" + rank(49) + "/" + rank(80));
+        if (!rank(1).equals("Wanderer") || !rank(10).equals("Adventurer") || !rank(49).equals("Hero") || !rank(59).equals("Legend") || !rank(80).equals("Mythic")) {
+            bad.add("ranks wrong: " + rank(1) + "/" + rank(10) + "/" + rank(49) + "/" + rank(59) + "/" + rank(80));
         }
         PlayerRecord r = record(hero);
         String savedTitle = r.title;

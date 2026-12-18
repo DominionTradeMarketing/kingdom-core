@@ -118,6 +118,29 @@ public final class Planner {
         return ModuleBlocks.toWorld(def, plan.origin(), plan.rot(), h[0], h[1], h[2]);
     }
 
+    /**
+     * Where a new building may go so the kingdom grows as one town (like Anno or Manor Lords, not plots dotted over the
+     * land): touching another building's plot or one plot away from it, and never on the plot just inside a gate,
+     * which the road from that gate runs through.
+     */
+    @Nullable
+    static String townProblem(Clan clan, Area land, Area here, @Nullable Clan.PlacedModule moving, String dim) {
+        for (Area gate : com.dominiontrademarketing.kingdomcore.rules.WallLayout.gatePlots(land)) {
+            if (gate.intersects(here)) return "Keep the plot inside the gate open: the road from the gate runs through it.";
+        }
+        boolean near = false;
+        for (Clan.PlacedModule m : clan.modules) {
+            if (m == moving) continue;
+            ModuleDefinition other = Definitions.modules().get(m.module);
+            if (other == null || other.snap() != ModuleDefinition.Snap.CELL) continue;
+            if (footprint(m, other, dim).grow(KingdomTiers.CELL).intersects(here)) {
+                near = true;
+                break;
+            }
+        }
+        return near ? null : "Build closer to your town: next to another building, or at most one plot away.";
+    }
+
     @Nullable
     private static String problem(ServerLevel level, Clan clan, ModuleDefinition def, Plan plan, @Nullable Clan.PlacedModule moving) {
         if (!clan.hasHeart()) return "Plant your Kingdom Heart first.";
@@ -136,6 +159,10 @@ public final class Planner {
             if (bad != null) return bad;
         }
         if (!def.isCore() && coversHeart) return "That's where the Kingdom Heart stands.";
+        if (def.snap() == ModuleDefinition.Snap.CELL && !def.isCore()) {
+            String where = townProblem(clan, land, here, moving, dim);
+            if (where != null) return where;
+        }
         // Buildings own whole cells. Walls, towers and roads may share cells with each other (the newer one wins
         // where they meet) but not with a building. Decor goes anywhere its blocks fit.
         boolean mineCell = def.snap() == ModuleDefinition.Snap.CELL;
@@ -179,6 +206,8 @@ public final class Planner {
                     if (p.equals(clan.heart)) continue;
                     if (old != null && old.contains(dim, x, z)) continue;
                     if (inAny(overwrite, dim, x, z)) continue;
+                    // roads and lamp posts the builders laid move out of the way by themselves
+                    if (clan.roads.containsKey(p.asLong())) continue;
                     BlockState s = level.getBlockState(p);
                     if (!ModuleBuilder.natural(s)) {
                         blocked++;

@@ -1,0 +1,16 @@
+{
+  "name": "Discover: Selling",
+  "giver": "market_trader",
+  "description": "Bag full? The Market Trader buys your loot, and Sell junk sells everything you don't need in one click.",
+  "objectives": [
+    {
+      "type": "visit",
+      "target": "market_trader",
+      "text": "Talk to the Market Trader",
+      "hint": "Follow the arrow to the Market Trader in town."
+    }
+  ],
+  "rewards": {
+    "coins": 25
+  }
+}

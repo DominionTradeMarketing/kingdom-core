@@ -95,33 +95,43 @@ public final class Nav {
 
     /** GUI scale our screens use at least (3 screen px per font px), when the window has room for it. */
     static final int MIN_SCALE = 3;
-    private static boolean scaled;
 
     /**
-     * Our screens never draw smaller than GUI scale 3 (letters 24 px tall at 1080p; XAG 101 asks 18 px at least). A player
-     * on GUI scale 2 or 1 gets scale 3 while a Kingdom screen is open, if the window is big enough; the HUD and vanilla
-     * screens keep their setting. Returns true when it changed the scale.
+     * Screen pixels per font pixel for the in-game HUD: 2 at 1080p (letters 16 px tall, about the size of WoW's and
+     * FFXIV's HUD text), 3 at 1440p, 4 at 4K. GUI scale "Auto" picks 4 at 1080p, which made the tracker, chat, titles and
+     * bars twice that size and covered the world.
      */
-    private static boolean raiseScale() {
-        Minecraft mc = Minecraft.getInstance();
-        var win = mc.getWindow();
-        int fits = win.calculateScale(0, mc.isEnforceUnicode());
-        int target = Math.min(MIN_SCALE, fits);
-        if (win.getGuiScale() >= target) return false;
-        win.setGuiScale(target);
-        scaled = true;
-        return true;
+    static int hudScale() {
+        var win = Minecraft.getInstance().getWindow();
+        return Math.max(2, (int) Math.round(win.getHeight() / 540.0));
     }
 
-    private static void restoreScale() {
-        if (!scaled) return;
-        scaled = false;
-        Minecraft.getInstance().resizeDisplay();
+    /**
+     * The GUI scale for what is on show. Our screens: the player's scale, but never under 3 (XAG 101 asks 18 px letters at
+     * least). Playing (no screen, or chat): the player's scale, but no bigger than {@link #hudScale()}, so the HUD stays a
+     * thin frame round the world like other RPGs. Vanilla screens (inventory, options): the player's own scale.
+     */
+    static int wantedScale(Screen screen) {
+        Minecraft mc = Minecraft.getInstance();
+        var win = mc.getWindow();
+        int own = win.calculateScale(mc.options.guiScale().get(), mc.isEnforceUnicode());
+        if (screen != null && ours(screen)) return Math.max(own, Math.min(MIN_SCALE, win.calculateScale(0, mc.isEnforceUnicode())));
+        if (screen == null || screen instanceof net.minecraft.client.gui.screens.ChatScreen) return Math.min(own, hudScale());
+        return own;
+    }
+
+    /** Puts the GUI scale for {@code screen} in place. Returns true when it changed. */
+    private static boolean applyScale(Screen screen) {
+        var win = Minecraft.getInstance().getWindow();
+        int want = wantedScale(screen);
+        if (win.getGuiScale() == want) return false;
+        win.setGuiScale(want);
+        return true;
     }
 
     private static void onOpening(ScreenEvent.Opening event) {
         Screen next = event.getNewScreen();
-        if (next != null && ours(next)) raiseScale();
+        applyScale(next);
         if (goingBack || next == null || !ours(next)) return;
         Screen current = event.getCurrentScreen();
         Screen parent = null;
@@ -146,12 +156,8 @@ public final class Nav {
 
     private static void onTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.screen != null && ours(mc.screen)) {
-            // a window resize puts the player's own scale back: raise it again and lay the screen out anew
-            if (raiseScale()) mc.screen.resize(mc, mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
-        } else {
-            restoreScale();
-        }
+        // a window resize or the options screen puts the player's own scale back: set ours again and lay the screen out anew
+        if (applyScale(mc.screen) && mc.screen != null) mc.screen.resize(mc, mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
         if (mc.screen != null) {
             closedAt = -1;
             return;

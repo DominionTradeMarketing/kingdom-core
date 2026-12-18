@@ -1,0 +1,104 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "kingdom_core:item/crest/lion"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "custom_model_data": 1
+      },
+      "model": "kingdom_core:item/crest_lion"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 2
+      },
+      "model": "kingdom_core:item/crest_wolf"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 3
+      },
+      "model": "kingdom_core:item/crest_dragon"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 4
+      },
+      "model": "kingdom_core:item/crest_griffin"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 5
+      },
+      "model": "kingdom_core:item/crest_eagle"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 6
+      },
+      "model": "kingdom_core:item/crest_stag"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 7
+      },
+      "model": "kingdom_core:item/crest_bear"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8
+      },
+      "model": "kingdom_core:item/crest_serpent"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 9
+      },
+      "model": "kingdom_core:item/crest_raven"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 10
+      },
+      "model": "kingdom_core:item/crest_tower"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 11
+      },
+      "model": "kingdom_core:item/crest_swords"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 12
+      },
+      "model": "kingdom_core:item/crest_anvil"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 13
+      },
+      "model": "kingdom_core:item/crest_tree"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 14
+      },
+      "model": "kingdom_core:item/crest_sun"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 15
+      },
+      "model": "kingdom_core:item/crest_moon"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 16
+      },
+      "model": "kingdom_core:item/crest_skull"
+    }
+  ]
+}

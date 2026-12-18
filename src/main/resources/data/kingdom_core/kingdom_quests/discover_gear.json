@@ -1,0 +1,16 @@
+{
+  "name": "Discover: Better Gear",
+  "giver": "blacksmith",
+  "description": "The Blacksmith makes class gear, one tier at a time, from parts that enemies and bosses drop.",
+  "objectives": [
+    {
+      "type": "visit",
+      "target": "blacksmith",
+      "text": "Talk to the Blacksmith",
+      "hint": "Follow the arrow to the Blacksmith in town."
+    }
+  ],
+  "rewards": {
+    "coins": 25
+  }
+}

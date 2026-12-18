@@ -28,7 +28,12 @@ public class BountyBoardScreen extends Screen implements LayoutCheck {
     private static final int GAP = 6;
     private static final int HEADER = 20;
     private static final int INK = 0xFF3A2A1A;
-    private static final int INK_SOFT = 0xFF6E5A40;
+    private static final String[] HELP = {
+        "Side jobs for coins and XP. The main story is at the Tavern.",
+        "Side jobs. The main story is at the Tavern.",
+        "Side jobs for coins and XP.",
+        "Side jobs"};
+    private static final int INK_SOFT = 0xFF54432C;
 
     private final JsonObject data;
     private final List<JsonObject> cards = new ArrayList<>();
@@ -114,8 +119,14 @@ public class BountyBoardScreen extends Screen implements LayoutCheck {
         long held = data.has("held") ? data.get("held").getAsLong() : 0;
         long max = data.has("max") ? data.get("max").getAsLong() : 3;
         String heldText = "Bounties held: " + held + " / " + max;
-        g.drawString(font, heldText, left + panelW - 8 - font.width(heldText), top + 6, held >= max ? 0xFFFF8060 : 0xFFE0E0E0, true);
-        g.drawString(font, "Side jobs for coins and XP. The main story is at the Tavern.", left + 8, top + 6, 0xFFE0C898, true);
+        int heldX = left + panelW - 8 - font.width(heldText);
+        g.drawString(font, heldText, heldX, top + 6, held >= max ? 0xFFFFB8A0 : 0xFFE0E0E0, true);
+        // the help line never runs into the count: the longest wording that fits is the one shown
+        for (String help : HELP) {
+            if (left + 8 + font.width(help) + 10 > heldX) continue;
+            g.drawString(font, help, left + 8, top + 6, 0xFFE0C898, true);
+            break;
+        }
 
         actions.clear();
         int viewTop = top + HEADER;
@@ -191,8 +202,13 @@ public class BountyBoardScreen extends Screen implements LayoutCheck {
         return textTop() + textHeight(c) + FOOTER;
     }
 
-    private static String rewardText(JsonObject c) {
-        return ClientState.integer(c, "coins") + " coins" + (c.has("companion") ? " + " + ClientState.str(c, "companion") : "");
+    private String rewardText(JsonObject c) {
+        String base = ClientState.integer(c, "coins") + " coins" + (c.has("companion") ? " + " + ClientState.str(c, "companion") : "");
+        int level = ClientState.integer(c, "level");
+        if (level <= 1) return base;
+        // the level it's meant for, when it fits beside the reward
+        String withLevel = base + " \u00b7 Lv " + level + "+";
+        return font.width(withLevel) <= textWidth() - 12 ? withLevel : base;
     }
 
     private String actionLabel(JsonObject c) {
@@ -202,8 +218,17 @@ public class BountyBoardScreen extends Screen implements LayoutCheck {
             case "active" -> "In progress · press J";
             case "full" -> "Bounty limit reached (" + data.get("max").getAsInt() + ")";
             case "resting" -> "Back in " + ClientState.integer(c, "minutes") + " min";
-            default -> "Locked: " + ClientState.str(c, "locked");
+            default -> lockedLabel(ClientState.str(c, "locked"));
         };
+    }
+
+    /** "Locked: beat the Naga first" doesn't fit a card button: "After the Naga", or just "Locked" if even that's too wide. */
+    private String lockedLabel(String reason) {
+        String label = "Locked: " + reason;
+        if (reason.startsWith("beat the ") && reason.endsWith(" first")) {
+            label = "After the " + reason.substring("beat the ".length(), reason.length() - " first".length());
+        }
+        return font.width(label) > textWidth() - 6 ? "Locked" : label;
     }
 
     /**
@@ -247,7 +272,7 @@ public class BountyBoardScreen extends Screen implements LayoutCheck {
                 JsonObject o = oe.getAsJsonObject();
                 boolean done = showProgress && ClientState.integer(o, "have") >= ClientState.integer(o, "count");
                 for (FormattedCharSequence line : objectiveLines(c, o)) {
-                    g.drawString(font, line, tx, ty, done ? 0xFF2E7A2E : INK, false);
+                    g.drawString(font, line, tx, ty, done ? 0xFF1B5A1B : INK, false);
                     ty += 10;
                 }
             }
@@ -256,7 +281,7 @@ public class BountyBoardScreen extends Screen implements LayoutCheck {
         // Reward line.
         int rewardY = y + cardH - 36;
         HudArt.icon(g, "coin", tx - 1, rewardY - 1, 10);
-        g.drawString(font, Panels.fit(font, rewardText(c), textWidth() - 12), tx + 11, rewardY, 0xFF8A6A00, false);
+        g.drawString(font, Panels.fit(font, rewardText(c), textWidth() - 12), tx + 11, rewardY, 0xFF5E4600, false);
 
         // One action.
         int bx = tx;
@@ -266,18 +291,18 @@ public class BountyBoardScreen extends Screen implements LayoutCheck {
         String label = actionLabel(c);
         boolean clickable = state.equals("ready") || state.equals("open");
         int color = switch (state) {
-            case "ready" -> 0xFF2E8A2E;
-            case "open" -> 0xFFB0761E;
-            case "active" -> 0xFF5A6A80;
-            case "full" -> 0xFF8A5A5A;
-            default -> 0xFF7A7060;
+            case "ready" -> 0xFF1F6A1F;
+            case "open" -> 0xFF86560F;
+            case "active" -> 0xFF465468;
+            case "full" -> 0xFF744242;
+            default -> 0xFF5C5446;
         };
         boolean hover = clickable && mouseX >= bx && mouseX < bx + bw && mouseY >= by && mouseY < by + bh
                 && mouseY >= viewTop && mouseY < viewBottom;
         g.fill(bx, by, bx + bw, by + bh, hover ? lighten(color) : color);
         g.fill(bx, by + bh - 1, bx + bw, by + bh, 0x60000000);
         String fitted = Panels.fit(font, label, bw - 6);
-        g.drawString(font, fitted, bx + (bw - font.width(fitted)) / 2, by + 3, clickable ? 0xFFFFFFFF : 0xFFE8E0D0, clickable);
+        g.drawString(font, fitted, bx + (bw - font.width(fitted)) / 2, by + 3, clickable ? 0xFFFFFFFF : 0xFFF0E8D8, false);
         if (clickable) actions.add(new int[] {bx, by, bw, bh, index});
     }
 

@@ -12,6 +12,7 @@ Run: python3 humanoid_decor.py [ids...]   (make_enemies.py runs all of them)
 Preview: python3 humanoid_decor.py --preview <id> <out.png> builds a mannequin + decor model for viewer/.
 """
 import json
+import math
 import os
 import sys
 
@@ -44,6 +45,8 @@ class Decor(S.Model):
         with open(p, "w") as f:
             json.dump(geo, f, indent=1)
         self.img.save(me.out("textures", "entity", "decor", self.name + ".png"))
+        if getattr(self, "glow_img", None) is not None:
+            self.glow_img.save(me.out("textures", "entity", "decor", self.name + "_glow.png"))
 
 
 # ---- part helpers ----------------------------------------------------------------------------------------------
@@ -338,9 +341,120 @@ def blizzard_wraith():
     g.save()
 
 
+# ---- rare bosses (player-model ones): bigger, darker silhouettes and glowing eyes ------------------------------
+
+OBSIDIAN = Ramp("08060c", "120e1a", "1e1828", "2c2438", "3e3450", "5a4c70")
+SILVER = Ramp("4a4a56", "6e6e7c", "9696a4", "bcbcc8", "e0e0ea")
+BLOOD = Ramp("3a0004", "6a0008", "a00c14", "e02030", "ff6070")
+DUSK = Ramp("120a1c", "1e122e", "2c1a44", "3e265c", "543478", "6e4896")
+DUSK_GLOW = Ramp("5a2a9a", "8a50d8", "b080f0", "d8b8ff", "f4ecff")
+
+
+def glow_eyes(g, skin_id, test):
+    """Glowing planes over the eye pixels painted on the skin's face (found by colour), just in front of the hat layer."""
+    from PIL import Image
+    skin = Image.open(me.out("textures", "entity", "enemy", skin_id + ".png")).convert("RGBA")
+    for j in range(8):
+        for i in range(8):
+            c = skin.getpixel((8 + i, 8 + j))
+            if c[3] and test(c):
+                col = "%02x%02x%02x" % c[:3]
+                g.cube("head", (-4 + i, 31 - j, -4.6), (1, 1, 0), g.glowing(lambda geo, f, col=col: [rect(geo, f, k, 0, 0, 1, 1, col) for k in f]))
+
+
+def bat_wing(g, ramp, rib, sx, seed, span=9, drop=20):
+    """One bat-wing half of a cape: a membrane plane fanned out from the shoulder blade with dark finger ribs and a
+    scalloped hem."""
+    def fn(geo, f):
+        M(ramp, 2, seed, ao=False)(geo, f)
+        for face in ("north", "south"):
+            fx, fy, w, h = f[face]
+            for y in range(h):
+                for x in range(w):
+                    # scallops: three bites out of the hem, deeper between the ribs
+                    bite = round(1.5 - 1.5 * math.cos(2 * math.pi * x / (w / 3)))
+                    if y >= h - max(0, bite):
+                        geo.img.putpixel((fx + x, fy + y), (0, 0, 0, 0))
+            for k in range(3):                                   # finger ribs from the top inner corner
+                for y in range(h - 2):
+                    x = (k * w // 3 + w // 3) * y // max(1, h) if face == "north" else w - 1 - (k * w // 3 + w // 3) * y // max(1, h)
+                    if 0 <= x < w:
+                        geo.img.putpixel((fx + x, fy + y), S.rgba(rib))
+    g.cube("body", (0 if sx > 0 else -span, 29 - drop, 2.8), (span, drop, 0), fn,
+           rot=(8, -38 * sx, -8 * sx), pivot=(0, 24, 2.8))
+
+
+def crimson_countess(name="crimson_countess"):
+    """Vampire queen: a fan collar rising behind the head, spiked silver crown with a blood gem, a great bat-wing cape
+    and a wide ball-gown skirt. Eyes and gem glow red in the dark."""
+    g = Decor(name, seed=151)
+    for i, (a, h) in enumerate(((-34, 11), (-14, 13), (0, 14), (14, 13), (34, 11))):        # fan collar, 5 blades
+        g.cube("body", (-1.5, 23, 2.4), (3, h, 0), rag(CRIMSON, 2 + (i % 2), 151 + i, var=2),
+               rot=(-14, 0, a), pivot=(0, 23, 2.4))
+    for sx in (-1, 1):
+        g.cube("body", (4.8 * sx, 22, -2), (0, 7, 4), M(BLACK_HAIR, 3, 157), rot=(0, 0, 16 * sx), pivot=(4.8 * sx, 22, 0))
+    crown = M(SILVER, 3, 158)
+    g.cube("head", (-4.5, 32, -4.5), (9, 1, 9), crown)
+    for x, h in ((-4, 2), (-2, 3), (0, 4), (2, 3), (4, 2)):                                 # spikes on the front
+        g.cube("head", (x - 0.5, 33, -4.5), (1, h, 1), crown)
+    g.cube("head", (-0.5, 33, -4.8), (1, 1, 1), g.glowing(M(BLOOD, 3, 159)))                 # blood gem
+    hair_back(g, M(BLACK_HAIR, 2, 160), length=14, cap=False, locks=6)
+    for sx in (-1, 1):
+        bat_wing(g, CRIMSON, "120206", sx, 161 + sx, span=13, drop=27)
+    gown = rag(Ramp("0a0a0e", "141418", "2a0608", "44090e", "640e16"), 3, 163, var=2)
+    for sx, z, rx in ((0, -3.2, -12), (0, 3.2, 14)):
+        g.cube("body", (-6, 0, z), (12, 13, 0), gown, rot=(rx, 0, 0), pivot=(0, 13, z))
+    for sx in (-1, 1):
+        g.cube("body", (5.2 * sx, 0, -3), (0, 13, 6), gown, rot=(0, 0, -14 * sx), pivot=(5.2 * sx, 13, 0))
+    glow_eyes(g, "crimson_countess", lambda c: c[0] > 140 and c[1] < 80 and c[2] < 90)
+    g.save()
+
+
+def ilvrae(name="ilvrae"):
+    """The Dusk Matriarch: a tall jagged obsidian crown with a violet heart-gem, long white hair, spiked obsidian
+    shoulders, a dusk-violet shroud and a long trailing robe. Gem, trim runes and eyes glow."""
+    g = Decor(name, seed=171)
+    crown = M(OBSIDIAN, 3, 171)
+    g.cube("head", (-4.5, 32, -4.5), (9, 1, 9), crown, inflate=0.15)
+    for i, (x, z, h, rz) in enumerate(((-4, -4, 5, 12), (-1, -4.5, 7, 0), (3, -4, 5, -12), (-4.2, 0, 4, 20),
+                                       (3.2, 0, 4, -20), (-1, 3.5, 5, 0))):
+        g.cube("head", (x, 32.5, z), (1 if i % 3 else 2, h, 1), crown, rot=(0, 0, rz), pivot=(x + 0.5, 33, z + 0.5))
+    g.cube("head", (-0.5, 32.5, -5.2), (1, 2, 1), g.glowing(M(DUSK_GLOW, 3, 172)))         # heart-gem
+    hair_back(g, rag(WHITE_HAIR, 3, 173, var=3), length=18, cap=False, locks=9)
+    spike = M(OBSIDIAN, 3, 174)
+    for arm, (x0, x1) in ARM_X.items():
+        sx = 1 if x0 > 0 else -1
+        g.cube(arm, (x0 - 0.75, 21.5, -2.75), (5, 3, 5), M(DUSK, 2, 175), inflate=0.1)
+        for k, (dz, h, a) in enumerate(((-1.5, 5, 25), (0, 7, 35), (1.5, 5, 45))):
+            g.cube(arm, ((x0 + x1) / 2 - 0.5, 24, dz - 0.5), (1, h, 1), spike, rot=(dz * 8, 0, -a * sx),
+                   pivot=((x0 + x1) / 2, 24, dz))
+    def shroud(geo, f):
+        rag(DUSK, 2, 176, var=4)(geo, f)
+        for face in ("north", "south"):
+            fx, fy, w, h = f[face]
+            for x in range(1, w - 1, 3):                                                       # trim runes
+                if geo.img.getpixel((fx + x, fy + 1))[3]:
+                    put(geo, f, face, x, 1, DUSK_GLOW[2])
+    g.cube("body", (-5, 0, 3), (10, 24, 0), shroud, rot=(9, 0, 0), pivot=(0, 24, 3))        # shroud down the back
+    trim = M(DUSK_GLOW, 2, 177)
+    for sx in (-1, 1):
+        g.cube("body", (1.2 * sx - 0.5, 12, -2.7), (1, 11, 0), g.glowing(trim))              # glowing robe seams
+    skirt(g, rag(DUSK, 2, 178, var=3), length=13)
+    glow_eyes(g, "ilvrae", lambda c: c[0] > 150 and c[1] < 90 and c[2] < 120)
+    g.save()
+
+
+def countess_mirror():
+    crimson_countess("countess_mirror")
+
+
+def ilvrae_shade():
+    ilvrae("ilvrae_shade")
+
+
 ALL = ["greenwood_archer", "greenwood_warden", "duskblade", "vampire_noble", "bloodthrall", "road_bandit",
        "tunnel_goblin", "carrion_ghoul", "bog_crone", "grave_knight", "bone_caller", "sun_cursed",
-       "wailing_banshee", "blizzard_wraith"]
+       "wailing_banshee", "blizzard_wraith", "crimson_countess", "countess_mirror", "ilvrae", "ilvrae_shade"]
 
 
 def make_all():

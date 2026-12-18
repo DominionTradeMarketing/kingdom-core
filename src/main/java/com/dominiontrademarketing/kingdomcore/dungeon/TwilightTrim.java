@@ -29,7 +29,7 @@ public final class TwilightTrim {
     /** Whether a boss loot item is a trophy (the placeable boss head). */
     public static boolean isTrophy(ItemStack stack) {
         ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
-        return id.getNamespace().equals("twilightforest") && id.getPath().endsWith("_trophy");
+        return (id.getNamespace().equals("twilightforest") || id.getNamespace().equals("kingdom_core")) && id.getPath().endsWith("_trophy");
     }
 
     /** Drops the trophy from a repeat clear, so bags don't fill with heads. */
