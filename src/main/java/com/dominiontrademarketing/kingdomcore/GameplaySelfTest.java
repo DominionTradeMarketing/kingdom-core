@@ -1024,7 +1024,7 @@ public final class GameplaySelfTest {
             if (out.size() == 1 && out.get(0) instanceof com.dominiontrademarketing.kingdomcore.companion.CompanionEntity c) {
                 String ability = Definitions.companions().get(id).ability();
                 hero.removeAllEffects();
-                hero.setHealth(hero.getMaxHealth() - 6);
+                hero.setHealth(hero.getMaxHealth() * 0.5f); // under the Cleric's 70% heal line
                 var zombie = net.minecraft.world.entity.EntityType.ZOMBIE.create(level);
                 if (zombie != null) {
                     zombie.moveTo(c.getX() + 3, c.getY(), c.getZ());
