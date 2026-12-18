@@ -3,12 +3,12 @@ name: Biome maps
 # Compares world-gen settings (tools/worldgen/variants.json) on the same seed with the real server mods,
 # draws biome maps and measures them (tools/worldgen/biomemap.py). Results are uploaded as the
 # "biome-maps" artifact and, on pushes, to the worldgen-results branch (folder = commit).
+# Only pushes that change the world-gen tools run it (each run holds a test machine ~20 minutes, and
+# every thread's push of setup.sh or world/ code used to start one). Run it by hand for anything else.
 on:
   push:
     paths:
       - 'tools/worldgen/**'
-      - 'server/xelabrain/**'
-      - 'src/main/java/com/dominiontrademarketing/kingdomcore/world/**'
       - '.github/workflows/worldgen.yml'
   workflow_dispatch:
     inputs:
@@ -19,6 +19,11 @@ on:
 
 permissions:
   contents: read
+
+# a newer push to the same branch replaces an older run
+concurrency:
+  group: worldgen-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   maps:
