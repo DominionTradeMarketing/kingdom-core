@@ -1215,8 +1215,8 @@ public final class PlaytestClient {
     private static int heavyMark = 0;
 
     /**
-     * Archer and Mage feel (RangedFeel, person 2026-12-18 "easy to get rushed ... clunky to aim"): an Archer walks at a
-     * real pace while drawing, an arrow aimed 4 degrees off a dummy 12 blocks out still hits it (aim help), and a
+     * Archer and Mage feel (RangedFeel, person 2026-12-18 "easy to get rushed ... clunky to aim"): an Archer walks at 60%
+     * speed while drawing, an arrow aimed 4 degrees off a dummy 12 blocks out still hits it (aim help), and a
      * Mage's 4th staff bolt bursts onto a second dummy next to the target. On the stone pad {@link #combat} built.
      */
     private static void rangedFeel(List<Step> s, double[] home) {
@@ -1229,7 +1229,8 @@ public final class PlaytestClient {
         waitTicks(s, 10);
         later(s, x -> cmd(x, String.format(Locale.ROOT, "tp @s %.1f 181 %.1f 0 0", home[0], home[2])));
         waitTicks(s, 10);
-        // walk forward while drawing: vanilla crawls at about 0.04 blocks/tick, an Archer should keep about 0.13
+        // walk forward while drawing. Delta movement is read after ground friction (x0.546), so plain walking reads
+        // about 0.118, vanilla drawing (20%) about 0.024 and an Archer's 60% about 0.071.
         final double[] walk = new double[2];
         run(s, () -> {
             Minecraft.getInstance().player.getInventory().selected = 0;
@@ -1253,7 +1254,7 @@ public final class PlaytestClient {
         check(s, () -> {
             double avg = walk[1] == 0 ? 0 : walk[0] / walk[1];
             note("archer speed while drawing " + String.format(Locale.ROOT, "%.3f", avg) + " blocks/tick over " + (int) walk[1] + " ticks");
-            return walk[1] == 0 ? "the bow wasn't drawn while walking" : avg >= 0.09 ? null : "archer still crawls while drawing (" + avg + ")";
+            return walk[1] == 0 ? "the bow wasn't drawn while walking" : avg >= 0.05 ? null : "archer still crawls while drawing (" + avg + ")";
         });
         // aim help: a dummy 12 blocks ahead, the shot aimed 4 degrees to the side
         later(s, x -> {
