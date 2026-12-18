@@ -61,7 +61,9 @@ public final class NpcManager {
         GATE_GUARD("Gate Guard", "Directions around town",
                 "minecraft:textures/entity/player/wide/steve.png", 0x7A1F1F, Items.CROSSBOW, Items.IRON_BOOTS),
         STABLEMASTER("Stablemaster", "Mounts, coats and care",
-                "kingdom_core:textures/entity/npc/stablemaster.png", 0x5A3A22, Items.SADDLE, Items.LEATHER_BOOTS);
+                "kingdom_core:textures/entity/npc/stablemaster.png", 0x5A3A22, Items.SADDLE, Items.LEATHER_BOOTS),
+        JEWELER("Jeweler", "Buys ores and gems, cuts gems",
+                "kingdom_core:textures/entity/npc/jeweler.png", 0x2A3A6A, Items.AMETHYST_SHARD, Items.LEATHER_BOOTS);
 
         private final String title;
         private final String job;
