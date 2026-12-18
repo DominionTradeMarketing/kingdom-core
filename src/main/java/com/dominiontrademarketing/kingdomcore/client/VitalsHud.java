@@ -126,11 +126,8 @@ public final class VitalsHud {
             outlined(g, font, lvl, w / 2 - font.width(lvl) / 2, xpY + 1, 0xFFFFD34A);
             if (p.experienceLevel > 0) {
                 String ench = String.valueOf(p.experienceLevel);
-                g.pose().pushPose();
-                g.pose().translate(left + 182 + 3, xpY + 2, 0);
-                g.pose().scale(0.75f, 0.75f, 1f);
-                outlined(g, font, ench, 0, 0, 0xFF80FF20);
-                g.pose().popPose();
+                // full size: shrunken pixel text smears (docs/ui-design-system.md)
+                outlined(g, font, ench, left + 182 + 4, xpY + 1, 0xFF80FF20);
             }
         } else if (p.experienceLevel > 0) {
             String lvl = String.valueOf(p.experienceLevel);

@@ -53,9 +53,7 @@ import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.IronBarsBlock;
-import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -122,7 +120,7 @@ final class DungeonHalls {
     /** The current room's enemies. Kept as references so a check works even where nobody has the chunk loaded. */
     private final Map<UUID, Mob> mobs = new HashMap<>();
     private int total;
-    private final BlockPos[] chests;
+    private final boolean[] supplied;
     private final ServerBossEvent bar;
     private final RandomSource random;
 
@@ -135,7 +133,7 @@ final class DungeonHalls {
         List<Kind> kinds = new ArrayList<>();
         for (HallRoom r : rooms) kinds.add(r.kind());
         this.layout = new HallLayout(def.arenaRadius(), kinds, HallLayout.randomShifts(rooms.size(), pick));
-        this.chests = new BlockPos[rooms.size()];
+        this.supplied = new boolean[rooms.size()];
         this.random = RandomSource.create(pick.nextLong());
         this.bar = new ServerBossEvent(Component.literal(def.name()), BossEvent.BossBarColor.GREEN, BossEvent.BossBarOverlay.PROGRESS);
     }
@@ -937,7 +935,7 @@ final class DungeonHalls {
             entranceShut = false;
         }
         boolean last = current == rooms.size() - 1;
-        if (room.supplies()) supplies(level, Math.max(1, fighters.size()));
+        if (room.supplies()) supplies(fighters);
         for (ServerPlayer p : watchers) {
             title(p, Component.literal(room.name() + " cleared").withStyle(ChatFormatting.GREEN),
                     Component.literal(last ? "The way to the " + def.name() + " is open" : "The gate opens").withStyle(ChatFormatting.GRAY));
@@ -948,7 +946,7 @@ final class DungeonHalls {
             p.removeEffect(MobEffects.POISON);
             p.removeEffect(MobEffects.WITHER);
             if (room.coinReward() > 0) Coins.give(p, room.coinReward(), room.name() + " cleared");
-            if (room.supplies()) p.sendSystemMessage(Chat.info("A supply chest was left in " + room.name() + ". Take what you need."));
+            if (room.supplies()) p.sendSystemMessage(Chat.info("Supplies from " + room.name() + " are in your bag: a healing potion, food and arrows."));
         }
         current++;
         bar.removeAllPlayers();
@@ -960,24 +958,15 @@ final class DungeonHalls {
         }
     }
 
-    /** A chest in the room: a healing potion, food and arrows for each fighter. */
-    private void supplies(ServerLevel level, int players) {
-        Rect r = layout.room(current);
-        BlockPos at = null;
-        for (int tries = 0; tries < 12 && at == null; tries++) {
-            at = stand(level, r.cx() + (tries == 0 ? 0 : random.nextInt(5) - 2), r.cz() + (tries == 0 ? 0 : random.nextInt(5) - 2));
+    /** Supplies for each fighter, straight into their bag (no shared chest to fight over): healing, food, arrows. */
+    private void supplies(Collection<ServerPlayer> fighters) {
+        supplied[current] = true;
+        for (ServerPlayer p : fighters) {
+            com.dominiontrademarketing.kingdomcore.qol.SharedLoot.give(p, List.of(
+                    PotionContents.createItemStack(Items.SPLASH_POTION, Potions.HEALING),
+                    new ItemStack(Items.COOKED_BEEF, 4),
+                    new ItemStack(Items.ARROW, 16)));
         }
-        if (at == null) at = new BlockPos(c.getX() + r.cx(), FLOOR, c.getZ() + r.cz());
-        level.setBlock(at, Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.SOUTH), Block.UPDATE_ALL);
-        chests[current] = at;
-        if (!(level.getBlockEntity(at) instanceof ChestBlockEntity chest)) return;
-        int slot = 0;
-        for (int i = 0; i < players && slot + 3 <= chest.getContainerSize(); i++) {
-            chest.setItem(slot++, PotionContents.createItemStack(Items.SPLASH_POTION, Potions.HEALING));
-            chest.setItem(slot++, new ItemStack(Items.COOKED_BEEF, 4));
-            chest.setItem(slot++, new ItemStack(Items.ARROW, 16));
-        }
-        level.sendParticles(ParticleTypes.HAPPY_VILLAGER, at.getX() + 0.5, at.getY() + 1, at.getZ() + 0.5, 20, 0.6, 0.6, 0.6, 0.05);
     }
 
     static void title(ServerPlayer p, Component title, Component subtitle) {
@@ -1085,10 +1074,9 @@ final class DungeonHalls {
         return level.getBlockState(new BlockPos(c.getX() + layout.room(i).cx(), FLOOR + 1, c.getZ() + layout.entranceZ(i))).is(Blocks.IRON_BARS);
     }
 
-    /** Where room {@code i}'s supply chest went, or null (for checks). */
-    @Nullable
-    BlockPos supplyChest(int i) {
-        return chests[i];
+    /** True once room {@code i} handed out its supplies (for checks). */
+    boolean supplied(int i) {
+        return supplied[i];
     }
 
     /**

@@ -1,0 +1,9 @@
+{
+  "_comment": "Kingdom Core: Twilight Forest gear is off. Our 10-tier gear ladder is the only gear path.",
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:false"
+    }
+  ],
+  "type": "minecraft:crafting_shaped"
+}

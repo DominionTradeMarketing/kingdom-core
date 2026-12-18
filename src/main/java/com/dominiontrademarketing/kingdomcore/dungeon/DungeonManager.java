@@ -419,6 +419,17 @@ public final class DungeonManager {
         return out;
     }
 
+    /**
+     * The fighters of the raid a room enemy belongs to (for shared loot), or nobody. The boss isn't included: its loot
+     * is rolled for every fighter by {@link BossLoot}.
+     */
+    public static List<ServerPlayer> raidMates(Entity dead) {
+        if (!dead.getTags().contains(RUN_TAG) || !(dead.level() instanceof ServerLevel level)) return List.of();
+        ActiveRun ar = runByToken(dead);
+        if (ar == null || EntityType.getKey(dead.getType()).toString().equals(ar.def.boss())) return List.of();
+        return fightersIn(level.getServer(), ar);
+    }
+
     /** Everyone in a run who is in the dungeon right now (fighters and spirits). */
     private static List<ServerPlayer> watchersIn(MinecraftServer server, ActiveRun ar) {
         List<ServerPlayer> out = new ArrayList<>();
@@ -643,7 +654,7 @@ public final class DungeonManager {
         switch (ar.run.result()) {
             case WIPE -> tellFought(server, ar, byLeaving
                     ? Chat.info("Nobody is left fighting, so the " + ar.def.name() + " run is over and the arena resets.")
-                    : Chat.error("Everyone fell. The " + ar.def.name() + " run is over and the arena resets. No items were lost."));
+                    : Chat.error("Everyone is down, so the " + ar.def.name() + " run is over. You keep all your items and everything you picked up."));
             case CANCELLED -> server.getPlayerList().broadcastSystemMessage(Chat.info("The " + ar.def.name() + " challenge was called off."), false);
             case ABORTED -> tellFought(server, ar, Chat.error("The " + ar.def.name() + " run was stopped."));
             default -> { }
@@ -1057,11 +1068,43 @@ public final class DungeonManager {
                 for (ItemStack stack : BossLoot.roll(level, boss, level.damageSources().playerAttack(fake), fake, def.bossCount())) loot[i] += stack.getCount();
             }
         }
+        // Dungeon protection mustn't block boss mechanics: knocking projectiles back (the Lich's orbs) and hitting a
+        // boss's parts (the Naga's body, the Hydra's heads, the Snow Queen's shields). Ghast traps need their lever.
+        List<String> blocked = new ArrayList<>();
+        var tester = net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(level);
+        tester.moveTo(center.getX() + 0.5, center.getY(), center.getZ() + 2.5);
+        Entity orb = EntityType.byString("twilightforest:lich_bolt").orElse(EntityType.SNOWBALL).create(level);
+        if (orb != null) {
+            orb.moveTo(center.getX() + 0.5, center.getY() + 1, center.getZ() + 1.5);
+            var hit = new net.neoforged.neoforge.event.entity.player.AttackEntityEvent(tester, orb);
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(hit);
+            if (hit.isCanceled()) blocked.add("projectile");
+            orb.discard();
+        }
+        int parts = 0;
+        for (Entity boss : bosses) {
+            if (!boss.isMultipartEntity() || boss.getParts() == null) continue;
+            for (var part : boss.getParts()) {
+                parts++;
+                var hit = new net.neoforged.neoforge.event.entity.player.AttackEntityEvent(tester, part);
+                net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(hit);
+                if (hit.isCanceled()) blocked.add("part " + EntityType.getKey(part.getType()));
+                break;
+            }
+        }
+        if (ArenaTheme.get(def.theme()).ghastTraps) {
+            int levers = 0;
+            for (BlockPos p : BlockPos.betweenClosed(center.offset(-def.arenaRadius(), 0, -def.arenaRadius()), center.offset(def.arenaRadius(), 0, def.arenaRadius()))) {
+                if (level.getBlockState(p).is(net.minecraft.world.level.block.Blocks.LEVER)) levers++;
+            }
+            if (levers < 4) blocked.add("only " + levers + " ghast trap levers");
+        }
         String result = "boss=" + EntityType.getKey(bosses.get(0).getType()) + " x" + bosses.size() + " homePos=" + allHome + " scaled=" + scaled
+                + " mechanics=" + (blocked.isEmpty() ? "ok(parts " + parts + ")" : "blocked" + blocked)
                 + " loot=" + loot[0] + "+" + loot[1]
                 + " floor=" + floor.getBlock() + " barrier=" + barrier.getBlock();
         bosses.forEach(Entity::discard);
-        boolean ok = allHome && scaled && loot[0] > 0 && loot[1] > 0 && !floor.isAir() && barrier.is(net.minecraft.world.level.block.Blocks.BARRIER) && bosses.size() == def.bossCount();
+        boolean ok = allHome && scaled && blocked.isEmpty() && loot[0] > 0 && loot[1] > 0 && !floor.isAir() && barrier.is(net.minecraft.world.level.block.Blocks.BARRIER) && bosses.size() == def.bossCount();
         if (def.hasHalls()) {
             String halls = hallsSelfTest(server, level, def, center, token);
             result += " halls=" + halls;
@@ -1130,10 +1173,7 @@ public final class DungeonManager {
             if (ambush && halls.entranceSealed(level, i)) bad.add(room.name() + " way back stayed shut after clearing");
             if (halls.current != i + 1) bad.add(room.name() + " didn't count as cleared");
             if (room.supplies()) {
-                BlockPos chest = halls.supplyChest(i);
-                if (chest == null || !(level.getBlockEntity(chest) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity c) || c.isEmpty()) {
-                    bad.add(room.name() + " left no supplies");
-                }
+                if (!halls.supplied(i)) bad.add(room.name() + " handed out no supplies");
             }
         }
         halls.wake(level);
