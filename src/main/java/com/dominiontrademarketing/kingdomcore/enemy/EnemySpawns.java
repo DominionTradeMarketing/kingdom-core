@@ -63,7 +63,9 @@ public final class EnemySpawns {
     @javax.annotation.Nullable
     public static SpawnInfo info(EntityType<?> type) {
         if (type == EntityType.SPIDER || type == EntityType.SLIME) return new SpawnInfo(1, false, false);
-        if (type == EntityType.CAVE_SPIDER) return new SpawnInfo(1, true, false);
+        // Cave spiders only come from mineshaft spawners naturally, but for quests they're brought to the player
+        // anywhere in the wilds (play test 2026-12-18: "It didn't take me to a cave. This is bad gameplay").
+        if (type == EntityType.CAVE_SPIDER) return new SpawnInfo(1, false, false);
         return INFO.get(type);
     }
 

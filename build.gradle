@@ -191,6 +191,8 @@ dependencies {
     localRuntime "maven.modrinth:better-combat:${better_combat_version}"
     localRuntime "maven.modrinth:playeranimator:${playeranimator_version}"
     localRuntime "maven.modrinth:cloth-config:${cloth_config_version}"
+    // Player Animator: our class skill animations (anim/) call its API; client code checks it is loaded first.
+    compileOnly "maven.modrinth:playeranimator:${playeranimator_version}"
 
     // GeckoLib: we compile against it (animated enemies), so it's a real dependency.
     implementation "software.bernie.geckolib:geckolib-neoforge-${minecraft_version}:${geckolib_version}"

@@ -20,7 +20,8 @@
     "gate_found": 75,
     "biome_found": 40,
     "collection_tier": 60,
-    "starter_step": 60
+    "starter_step": 60,
+    "mining_rank": 150
   },
   "ring_levels": [1, 10, 20, 30, 40],
   "past_cap": {"every": 5, "coins": 250},

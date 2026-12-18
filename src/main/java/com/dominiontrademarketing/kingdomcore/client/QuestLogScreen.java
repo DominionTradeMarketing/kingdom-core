@@ -17,13 +17,22 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 
 /**
- * Client only: the quest log (J). Left: every quest, grouped by active, available, waiting and done.
- * Right: the picked quest's story, objectives and reward, with Track and Drop buttons for active quests.
+ * Client only: the quest log (J). Left: a "Next" row with the one quest to do now, then the main story, quests in
+ * progress, daily contracts, and the rest grouped by kind (bounties, town requests, companions, mounts) under headers
+ * that fold away, like FFXIV's journal and WoW's quest log (play test 2026-12-17: "idk what's important or not").
+ * Right: the picked quest's story, where to go, objectives and reward, with Accept / Hand in / Track / Drop buttons.
  */
 public class QuestLogScreen extends Screen implements LayoutCheck {
     private static final int ROW = 13;
+    /** Groups in order; "daily" is the daily contracts row. Story and in-progress first, then available by kind. */
     private static final String[][] GROUPS = {
-            {"story", "★ Main story"}, {"active", "Active"}, {"available", "Available"}, {"cooldown", "Coming back soon"}, {"locked", "Locked"}, {"done", "Done"}};
+            {"story", "★ Main story"}, {"active", "In progress"}, {"daily", ""}, {"bounty", "Bounties"}, {"request", "Town requests"},
+            {"companion", "Companions"}, {"mount", "Mounts"}, {"side", "Side quests"},
+            {"cooldown", "Coming back soon"}, {"locked", "Locked"}, {"done", "Done"}};
+    /** Folded groups, kept while the game runs. Waiting, locked and done start folded so the list shows what you can do. */
+    private static final java.util.Set<String> FOLDED = new java.util.HashSet<>(java.util.List.of("cooldown", "locked", "done"));
+    /** Row ids starting with this are group headers (click to fold or unfold). */
+    private static final String HEADER = "#";
 
     /** The list row for today's daily contracts. */
     private static final String DAILY = "__daily";
@@ -46,7 +55,9 @@ public class QuestLogScreen extends Screen implements LayoutCheck {
     public QuestLogScreen() {
         super(Component.literal("Quest log"));
         JsonObject shown = ClientState.shownQuest();
-        if (shown != null) selected = ClientState.str(shown, "id");
+        JsonObject next = ClientState.questNext();
+        if (next != null) selected = ClientState.str(next, "id");
+        else if (shown != null) selected = ClientState.str(shown, "id");
         else selected = DAILY;
     }
 
@@ -146,7 +157,13 @@ public class QuestLogScreen extends Screen implements LayoutCheck {
             int y = (int) row[1];
             if (mouseX >= left + 6 && mouseX < left + listW && mouseY >= y - 1 && mouseY < y + ROW - 1
                     && mouseY >= listTop() && mouseY < listBottom()) {
-                selected = (String) row[0];
+                String id = (String) row[0];
+                if (id.startsWith(HEADER)) {
+                    String group = id.substring(HEADER.length());
+                    if (!FOLDED.remove(group)) FOLDED.add(group);
+                    return true;
+                }
+                selected = id;
                 confirmDrop = false;
                 rebuildWidgets();
                 return true;
@@ -199,49 +216,62 @@ public class QuestLogScreen extends Screen implements LayoutCheck {
         rows.clear();
         int y0 = listTop() + 2;
         int y = y0 - listScroll;
-        int bottom = Integer.MAX_VALUE; // the list scrolls; the scissor below hides what's out of view
         g.enableScissor(left + 2, listTop(), left + listW + 2, listBottom());
         boolean overList = mouseY >= listTop() && mouseY < listBottom();
-        JsonObject daily = ClientState.contracts();
-        if (daily != null && daily.has("list") && daily.getAsJsonArray("list").size() > 0) {
-            int done = 0;
-            for (JsonElement e : daily.getAsJsonArray("list")) if (ClientState.bool(e.getAsJsonObject(), "done")) done++;
-            int total = daily.getAsJsonArray("list").size();
-            boolean sel = DAILY.equals(selected);
+        String nextId = ClientState.questNext() == null ? "" : ClientState.str(ClientState.questNext(), "id");
+        JsonObject nextQ = quest(nextId);
+        if (nextQ != null) {
+            // The one thing to do now, pinned on top (like a "recommended" quest in MMO logs).
+            boolean sel = nextId.equals(selected);
             boolean hover = overList && mouseX >= left + 6 && mouseX < left + listW && mouseY >= y - 1 && mouseY < y + ROW - 1;
-            if (sel || hover) g.fill(left + 6, y - 2, left + listW, y + ROW - 2, sel ? 0x60E0B040 : 0x30FFFFFF);
-            g.drawString(font, Panels.fit(font, "Daily contracts " + done + "/" + total, listW - 6), left + 8, y,
-                    done == total ? 0xFF7CFC7C : 0xFFFFB040, false);
-            rows.add(new Object[] {DAILY, y});
-            y += ROW + 3;
+            g.fill(left + 6, y - 2, left + listW, y + ROW - 2, sel ? 0x80E0B040 : hover ? 0x60C09030 : 0x40C09030);
+            g.drawString(font, Panels.fit(font, "▶ Next: " + shortName(ClientState.str(nextQ, "name")), listW - 6), left + 8, y,
+                    0xFFFFE070, true);
+            rows.add(new Object[] {nextId, y});
+            y += ROW + 4;
         }
         for (String[] group : GROUPS) {
+            if (group[0].equals("daily")) {
+                y = dailyRow(g, mouseX, mouseY, overList, y);
+                continue;
+            }
             List<JsonObject> in = new ArrayList<>();
             for (JsonElement e : ClientState.quests()) {
                 if (inGroup(e.getAsJsonObject(), group[0])) in.add(e.getAsJsonObject());
             }
-            if (in.isEmpty() || y + ROW > bottom) continue;
-            String head = (group[1] + " " + in.size()).toUpperCase(java.util.Locale.ROOT);
-            g.drawString(font, head, left + 8, y + 2, 0xFFD8B060, false);
+            if (in.isEmpty()) continue;
+            boolean folded = FOLDED.contains(group[0]);
+            boolean hoverHead = overList && mouseX >= left + 6 && mouseX < left + listW && mouseY >= y - 1 && mouseY < y + ROW - 1;
+            if (hoverHead) g.fill(left + 6, y - 2, left + listW, y + ROW - 2, 0x20FFFFFF);
+            String head = (folded ? "▸ " : "▾ ") + (group[1] + " " + in.size()).toUpperCase(java.util.Locale.ROOT);
+            g.drawString(font, head, left + 8, y + 2, group[0].equals("story") ? 0xFFFFD84A : 0xFFD8B060, false);
             g.fill(left + 12 + font.width(head), y + 6, left + listW - 2, y + 7, 0x50C8A050);
+            rows.add(new Object[] {HEADER + group[0], y});
             y += ROW + 2;
-            for (JsonObject q : in) {
-                if (y + ROW > bottom) break;
-                String id = ClientState.str(q, "id");
-                boolean sel = id.equals(selected);
-                boolean hover = overList && mouseX >= left + 6 && mouseX < left + listW && mouseY >= y - 1 && mouseY < y + ROW - 1;
-                if (sel || hover) g.fill(left + 6, y - 2, left + listW, y + ROW - 2, sel ? 0x60E0B040 : 0x30FFFFFF);
-                String status = ClientState.str(q, "status");
-                int color = switch (status) {
-                    case "active" -> ClientState.bool(q, "ready") ? 0xFF7CFC7C : 0xFFFFFFFF;
-                    case "available" -> 0xFFFFE080;
-                    default -> 0xFF808080;
-                };
-                JsonObject shownQ = ClientState.shownQuest();
-                String prefix = shownQ != null && id.equals(ClientState.str(shownQ, "id")) ? "» " : "";
-                g.drawString(font, Panels.fit(font, prefix + shortName(ClientState.str(q, "name")), listW - 14), left + 12, y, color, false);
-                rows.add(new Object[] {id, y});
-                y += ROW;
+            if (!folded) {
+                for (JsonObject q : in) {
+                    String id = ClientState.str(q, "id");
+                    boolean sel = id.equals(selected);
+                    boolean hover = overList && mouseX >= left + 6 && mouseX < left + listW && mouseY >= y - 1 && mouseY < y + ROW - 1;
+                    if (sel || hover) g.fill(left + 6, y - 2, left + listW, y + ROW - 2, sel ? 0x60E0B040 : 0x30FFFFFF);
+                    String status = ClientState.str(q, "status");
+                    int color = switch (status) {
+                        case "active" -> ClientState.bool(q, "ready") ? 0xFF7CFC7C : 0xFFFFFFFF;
+                        case "available" -> 0xFFFFE080;
+                        default -> 0xFF808080;
+                    };
+                    JsonObject shownQ = ClientState.shownQuest();
+                    String prefix = id.equals(nextId) ? "▶ " : shownQ != null && id.equals(ClientState.str(shownQ, "id")) ? "» " : "";
+                    // reward on the right so players can weigh quests at a glance
+                    int coins = ClientState.integer(q, "rewardCoins");
+                    String reward = !ClientState.str(q, "rewardCompanion").isEmpty() ? "ally" : coins > 0 ? coins + "c" : "";
+                    int rw = reward.isEmpty() ? 0 : font.width(reward) + 4;
+                    g.drawString(font, Panels.fit(font, prefix + shortName(ClientState.str(q, "name")), listW - 14 - rw), left + 12, y, color, false);
+                    if (rw > 0) g.drawString(font, reward, left + listW - 2 - font.width(reward), y,
+                            status.equals("available") || status.equals("active") ? 0xFFC8A040 : 0xFF707070, false);
+                    rows.add(new Object[] {id, y});
+                    y += ROW;
+                }
             }
             y += 5;
         }
@@ -255,7 +285,25 @@ public class QuestLogScreen extends Screen implements LayoutCheck {
             int ty = listTop() + (int) ((long) (vh - th) * listScroll / maxListScroll());
             g.fill(left + listW, listTop(), left + listW + 2, listBottom(), 0x40000000);
             g.fill(left + listW, ty, left + listW + 2, ty + th, 0xFFE0B040);
+        } else {
+            listScroll = 0;
         }
+    }
+
+    /** Today's daily contracts as one row; returns the next y. */
+    private int dailyRow(GuiGraphics g, int mouseX, int mouseY, boolean overList, int y) {
+        JsonObject daily = ClientState.contracts();
+        if (daily == null || !daily.has("list") || daily.getAsJsonArray("list").size() == 0) return y;
+        int done = 0;
+        for (JsonElement e : daily.getAsJsonArray("list")) if (ClientState.bool(e.getAsJsonObject(), "done")) done++;
+        int total = daily.getAsJsonArray("list").size();
+        boolean sel = DAILY.equals(selected);
+        boolean hover = overList && mouseX >= left + 6 && mouseX < left + listW && mouseY >= y - 1 && mouseY < y + ROW - 1;
+        if (sel || hover) g.fill(left + 6, y - 2, left + listW, y + ROW - 2, sel ? 0x60E0B040 : 0x30FFFFFF);
+        g.drawString(font, Panels.fit(font, "☀ Daily contracts " + done + "/" + total, listW - 6), left + 8, y,
+                done == total ? 0xFF7CFC7C : 0xFFFFB040, false);
+        rows.add(new Object[] {DAILY, y});
+        return y + ROW + 5;
     }
 
     /** "Alchemist: Glowing Cave-shrooms" -> "Glowing Cave-shrooms" for the narrow list; the giver shows on the right. */
@@ -264,12 +312,29 @@ public class QuestLogScreen extends Screen implements LayoutCheck {
         return colon > 0 && colon < 14 ? name.substring(colon + 2) : name;
     }
 
-    /** Main story parts you're on or can take sit in their own group on top; the rest group by status. */
-    private static boolean inGroup(JsonObject q, String group) {
+    /**
+     * Main story parts you're on or can take sit on top, then quests in progress; quests you can take group by kind
+     * (bounty, request, companion, mount, side); the rest by status (cooldown, locked, done).
+     */
+    static boolean inGroup(JsonObject q, String group) {
         String status = ClientState.str(q, "status");
-        boolean mainStory = q.has("story") && (status.equals("active") || status.equals("available"));
+        boolean open = status.equals("active") || status.equals("available");
+        boolean mainStory = q.has("story") && open;
         if (group.equals("story")) return mainStory;
-        return !mainStory && status.equals(group);
+        if (mainStory) return false;
+        if (status.equals("available")) return group.equals(ClientState.str(q, "category").isEmpty() ? "side" : ClientState.str(q, "category"));
+        return status.equals(group);
+    }
+
+    /** "Bounty", "Town request"... for the detail line under the name. */
+    private static String kind(JsonObject q) {
+        return switch (ClientState.str(q, "category")) {
+            case "bounty" -> "Bounty";
+            case "request" -> "Town request";
+            case "companion" -> "Companion quest";
+            case "mount" -> "Mount quest";
+            default -> "Side quest";
+        };
     }
 
     private void renderDetail(GuiGraphics g) {
@@ -294,9 +359,25 @@ public class QuestLogScreen extends Screen implements LayoutCheck {
         y += 11;
         String sub = q.has("story")
                 ? "★ " + ClientState.str(q, "story") + ", part " + ClientState.integer(q, "part") + " of " + ClientState.integer(q, "parts")
-                : "From the " + ClientState.str(q, "giver") + (ClientState.bool(q, "repeatable") ? " · repeatable bounty" : "");
+                : kind(q) + " · from the " + ClientState.str(q, "giver") + (ClientState.bool(q, "repeatable") ? " · repeats" : "");
         g.drawString(font, Panels.fit(font, sub, w), x, y, 0xFF9A9A9A, false);
-        y += 13;
+        y += 11;
+        String area = ClientState.str(q, "area");
+        if (!area.isEmpty() && !status.equals("done")) {
+            g.drawString(font, Panels.fit(font, "Where: " + area, w), x, y, 0xFF9AB8D0, false);
+            y += 11;
+        }
+        JsonObject next = ClientState.questNext();
+        if (next != null && selected.equals(ClientState.str(next, "id"))) {
+            // why this one matters, in one line (wraps to two at most)
+            int lines = 0;
+            for (FormattedCharSequence line : font.split(Component.literal("▶ Do this next. " + ClientState.str(next, "why")), w)) {
+                if (lines++ == 2) break;
+                g.drawString(font, line, x, y, 0xFFFFE070, false);
+                y += 10;
+            }
+        }
+        y += 3;
         String desc = ClientState.str(q, "description");
         if (!desc.isEmpty()) {
             for (FormattedCharSequence line : font.split(Component.literal(desc), w)) {

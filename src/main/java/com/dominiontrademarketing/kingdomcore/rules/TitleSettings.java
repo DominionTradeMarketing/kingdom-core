@@ -62,7 +62,9 @@ public record TitleSettings(List<Collection> collections, List<Title> titles) {
         /** Find every page of the traveler's journal. */
         LORE,
         /** Reach player level {@code count}. */
-        LEVEL
+        LEVEL,
+        /** Mine {@code count} ores with a pickaxe. */
+        ORES_MINED
     }
 
     /** @param color a Minecraft text color name */

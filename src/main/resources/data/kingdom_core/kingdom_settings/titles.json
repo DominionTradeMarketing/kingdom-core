@@ -35,6 +35,9 @@
     {"id": "wayfarer", "name": "Wayfarer", "color": "green", "desc": "Find 10 wild sites", "type": "sites_found", "count": 10},
     {"id": "pathfinder", "name": "Pathfinder", "color": "aqua", "desc": "Find 40 wild sites", "type": "sites_found", "count": 40},
     {"id": "ruin_raider", "name": "Ruin Raider", "color": "gold", "desc": "Open 25 wild caches", "type": "sites_looted", "count": 25},
-    {"id": "loremaster", "name": "Loremaster", "color": "light_purple", "desc": "Find every page of the traveler's journal", "type": "lore"}
+    {"id": "loremaster", "name": "Loremaster", "color": "light_purple", "desc": "Find every page of the traveler's journal", "type": "lore"},
+    {"id": "rockbreaker", "name": "Rockbreaker", "color": "yellow", "desc": "Mine 100 ores", "type": "ores_mined", "count": 100},
+    {"id": "gemcutter", "name": "Gemcutter", "color": "aqua", "desc": "Mine 1,000 ores", "type": "ores_mined", "count": 1000},
+    {"id": "deepmaster", "name": "Deepmaster", "color": "dark_purple", "desc": "Mine 2,500 ores", "type": "ores_mined", "count": 2500}
   ]
 }
