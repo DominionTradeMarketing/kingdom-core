@@ -139,6 +139,7 @@ public final class TownNpcs {
         if (!curse.isEmpty()) {
             d.action("minecraft:golden_apple", "Lift my curse", com.dominiontrademarketing.kingdomcore.curse.Curses.CURE_COST + " coins · ends the " + curseName.toLowerCase() + " curse", "kingdom town curecurse");
         }
+        com.dominiontrademarketing.kingdomcore.accessory.AccessoryShop.charmRow(player, NpcManager.Role.ALCHEMIST, d);
         d.close("Goodbye");
         ClientSync.openDialog(player, d);
     }
@@ -197,6 +198,7 @@ public final class TownNpcs {
             d.section("More");
             d.action("minecraft:iron_sword", "Browse every class's gear", "All tier 1 weapons and armor for coins", "kingdom shop open blacksmith");
         }
+        com.dominiontrademarketing.kingdomcore.accessory.AccessoryShop.blacksmithRows(player, d);
         d.action("minecraft:grindstone", "Salvage weapons and armor", "Coins for what you don't want · armor from tier 3 gives a part back", "kingdom town salvage");
         d.close("Goodbye");
         ClientSync.openDialog(player, d);
@@ -349,6 +351,7 @@ public final class TownNpcs {
             }
         }
         if (!any) d.chip("No boss gates yet", "warn");
+        com.dominiontrademarketing.kingdomcore.accessory.AccessoryShop.charmRow(player, NpcManager.Role.DUNGEON_SCOUT, d);
         d.close("Goodbye");
         ClientSync.openDialog(player, d);
     }

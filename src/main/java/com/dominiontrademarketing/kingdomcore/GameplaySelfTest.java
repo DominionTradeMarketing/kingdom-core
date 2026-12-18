@@ -1799,7 +1799,7 @@ public final class GameplaySelfTest {
         try {
             List<String> bad = new ArrayList<>(com.dominiontrademarketing.kingdomcore.mining.Jeweler.selfTest(hero));
             bad.addAll(com.dominiontrademarketing.kingdomcore.mining.MiningPerks.selfTest(level, hero, center));
-            bad.addAll(com.dominiontrademarketing.kingdomcore.mining.Rings.selfTest(hero));
+            bad.addAll(com.dominiontrademarketing.kingdomcore.accessory.AccessoryShop.selfTest(hero));
             return verdict(bad, "");
         } finally {
             jeweler.discard();

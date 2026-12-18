@@ -88,7 +88,7 @@ public final class MiningContent {
         ITEMS.register(modBus);
         modBus.addListener(MiningContent::onCreativeTabs);
         Gemforged.registerContent(modBus);
-        Rings.register(modBus);
+        com.dominiontrademarketing.kingdomcore.accessory.Accessories.register(modBus);
     }
 
     private static void onCreativeTabs(BuildCreativeModeTabContentsEvent event) {
