@@ -115,7 +115,8 @@
       "src/main/resources/data/kingdom_core/kingdom_settings/mounts.json",
       "src/main/java/com/dominiontrademarketing/kingdomcore/client/Mount*.java",
       "src/main/java/com/dominiontrademarketing/kingdomcore/client/GeoMountRenderer.java",
-      "src/main/java/com/dominiontrademarketing/kingdomcore/client/MountClient.java"
+      "src/main/java/com/dominiontrademarketing/kingdomcore/client/MountClient.java",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/qol/Swimming.java"
     ],
     "screens": [
       "src/main/java/com/dominiontrademarketing/kingdomcore/client/QuestLogScreen.java",
