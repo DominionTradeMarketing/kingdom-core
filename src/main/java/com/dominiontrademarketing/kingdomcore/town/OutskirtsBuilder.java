@@ -58,8 +58,8 @@ public final class OutskirtsBuilder {
     /** Furthest a road's cut or fill slopes back out to the land on each side (one block up or down per block). */
     private static final int SHOULDER = 24;
     /**
-     * Columns (BlockPos.asLong(x, 0, z)) holding a lamp post or signpost: built posts, not land, so the town's
-     * edge check doesn't take them for a pillar left in the slope.
+     * Columns (BlockPos.asLong(x, 0, z)) holding a lamp post, signpost or one of the places' buildings: built, not
+     * land, so the town's edge check doesn't take them for a pillar left in the slope.
      */
     static final Set<Long> POSTS = java.util.concurrent.ConcurrentHashMap.newKeySet();
     /** Pad search: offsets tried (in blocks) when the spot from town.json is wet or rough. */
@@ -435,6 +435,8 @@ public final class OutskirtsBuilder {
             }
             if (bestScore == Integer.MAX_VALUE) return;
             pad(bx, bz, p.w(), p.d(), ground);
+            // built, not land: the windmill tower is no pillar left in the slope
+            for (int x = bx; x < bx + p.w(); x++) for (int z = bz; z < bz + p.d(); z++) POSTS.add(BlockPos.asLong(x, 0, z));
             BlockPos at = new BlockPos(bx, ground - p.groundY(), bz);
             StructurePlaceSettings settings = new StructurePlaceSettings().setIgnoreEntities(true).setKnownShape(true);
             tpl.get().placeInWorld(level, at, at, settings, RandomSource.create(1216), TownBuilder.FLAGS);
