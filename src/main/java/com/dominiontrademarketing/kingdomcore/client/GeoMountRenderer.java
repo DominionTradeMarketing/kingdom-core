@@ -27,7 +27,24 @@ public class GeoMountRenderer extends GeoEntityRenderer<GeoMountEntity> {
                 });
             }
         });
-        this.shadowRadius = shadow;
-        if (model.startsWith("roost_")) withScale(com.dominiontrademarketing.kingdomcore.mount.Mounts.ROOST_SCALE);
+        float scale = com.dominiontrademarketing.kingdomcore.mount.Mounts.renderScale(model);
+        this.shadowRadius = shadow * scale;
+        this.ghost = GHOSTS.contains(model);
+        withScale(scale);
+    }
+
+    /** Spectral mounts: drawn see-through and full-bright, like the Hollow Stag boss they come from. */
+    private static final java.util.Set<String> GHOSTS = java.util.Set.of("ghost_stag");
+    private final boolean ghost;
+
+    @Override
+    public net.minecraft.client.renderer.RenderType getRenderType(GeoMountEntity animatable, ResourceLocation texture,
+            net.minecraft.client.renderer.MultiBufferSource bufferSource, float partialTick) {
+        return ghost ? net.minecraft.client.renderer.RenderType.entityTranslucent(texture) : super.getRenderType(animatable, texture, bufferSource, partialTick);
+    }
+
+    @Override
+    protected int getBlockLightLevel(GeoMountEntity entity, net.minecraft.core.BlockPos pos) {
+        return ghost ? 15 : super.getBlockLightLevel(entity, pos);
     }
 }
