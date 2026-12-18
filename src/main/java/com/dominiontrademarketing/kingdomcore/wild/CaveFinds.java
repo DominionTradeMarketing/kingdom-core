@@ -431,7 +431,8 @@ public final class CaveFinds {
                 if (lanterns < 2) bad.add("miner_camp: " + lanterns + " lanterns");
             }
         }
-        if (EnemySpawns.ringTierAt(level.getServer(), center) >= 1) bad.add("town center isn't ring 0");
+        BlockPos town = EnemySpawns.center(level.getServer());
+        if (EnemySpawns.ringTierAt(level.getServer(), town) >= 1) bad.add("town " + town.toShortString() + " isn't ring 0");
         return bad.isEmpty() ? "OK " + s.underground().size() + " underground finds, picks " + seen : "FAIL " + bad;
     }
 }
