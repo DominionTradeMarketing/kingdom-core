@@ -13,6 +13,7 @@ import com.dominiontrademarketing.kingdomcore.kingdom.Chronicles;
 import com.dominiontrademarketing.kingdomcore.kingdom.ClanNpcs;
 import com.dominiontrademarketing.kingdomcore.kingdom.Raids;
 import com.dominiontrademarketing.kingdomcore.kingdom.KingdomBook;
+import com.dominiontrademarketing.kingdomcore.kingdom.KingdomPlots;
 import com.dominiontrademarketing.kingdomcore.kingdom.KingdomStations;
 import com.dominiontrademarketing.kingdomcore.kingdom.Kingdoms;
 import com.dominiontrademarketing.kingdomcore.land.Clans;
@@ -113,6 +114,7 @@ public final class KingdomCommand {
                         .then(Commands.literal("abandon").then(Commands.argument("id", StringArgumentType.word()).suggests(QUESTS)
                                 .executes(c -> reply(c, p -> QuestManager.abandon(p, StringArgumentType.getString(c, "id")))))))
                 .then(Commands.literal("companion")
+                        .executes(c -> reply(c, p -> { CompanionManager.openScreen(p); return Component.empty(); }))
                         .then(Commands.literal("summon")
                                 .executes(c -> reply(c, p -> CompanionManager.summon(p, "")))
                                 .then(Commands.argument("id", StringArgumentType.word()).suggests(COMPANIONS)
@@ -175,6 +177,7 @@ public final class KingdomCommand {
                         .then(Commands.argument("tab", StringArgumentType.word()).suggests(BOOK_TABS)
                                 .executes(c -> reply(c, p -> { KingdomBook.open(p, StringArgumentType.getString(c, "tab")); return Component.empty(); }))))
                 .then(blueprintCommand())
+                .then(plotCommand())
                 .then(moduleCommand())
                 .then(Commands.literal("bank").then(Commands.literal("deposit").then(Commands.argument("amount", IntegerArgumentType.integer(1))
                         .executes(c -> reply(c, p -> Kingdoms.deposit(p, IntegerArgumentType.getInteger(c, "amount")))))))
@@ -193,6 +196,7 @@ public final class KingdomCommand {
                                 .executes(c -> reply(c, p -> Chronicles.complete(p, StringArgumentType.getString(c, "theme"))))))
                 .then(Commands.literal("expedition").then(Commands.argument("boss", StringArgumentType.word()).suggests(DUNGEONS)
                         .executes(c -> reply(c, p -> ClanNpcs.expedition(p, StringArgumentType.getString(c, "boss"))))))
+                .then(Commands.literal("drill").executes(c -> reply(c, ClanNpcs::drill)))
                 .then(Commands.literal("train")
                         .executes(c -> reply(c, p -> { ClanNpcs.openTraining(p); return Component.empty(); }))
                         .then(Commands.argument("companion", StringArgumentType.word()).suggests(COMPANIONS)
@@ -217,6 +221,22 @@ public final class KingdomCommand {
         return Commands.literal("blueprint").then(Commands.argument("module", StringArgumentType.word()).suggests(MODULES)
                 .then(Commands.argument("theme", StringArgumentType.word()).suggests(THEMES)
                         .executes(c -> reply(c, p -> Blueprints.give(p, StringArgumentType.getString(c, "module"), StringArgumentType.getString(c, "theme"))))));
+    }
+
+    /** Build or move a building onto a plot of the land, from the Kingdom Book's plot map: plot <i> <j> <rot> build <module> <theme> | move <uid>. */
+    private static LiteralArgumentBuilder<CommandSourceStack> plotCommand() {
+        return Commands.literal("plot").then(Commands.argument("i", IntegerArgumentType.integer(0, 64))
+                .then(Commands.argument("j", IntegerArgumentType.integer(0, 64))
+                        .then(Commands.argument("rot", IntegerArgumentType.integer(0, 3))
+                                .then(Commands.literal("build").then(Commands.argument("module", StringArgumentType.word()).suggests(MODULES)
+                                        .then(Commands.argument("theme", StringArgumentType.word()).suggests(THEMES)
+                                                .executes(c -> reply(c, p -> KingdomPlots.build(p, IntegerArgumentType.getInteger(c, "i"),
+                                                        IntegerArgumentType.getInteger(c, "j"), IntegerArgumentType.getInteger(c, "rot"),
+                                                        StringArgumentType.getString(c, "module"), StringArgumentType.getString(c, "theme"), 0))))))
+                                .then(Commands.literal("move").then(Commands.argument("uid", IntegerArgumentType.integer(1))
+                                        .executes(c -> reply(c, p -> KingdomPlots.move(p, IntegerArgumentType.getInteger(c, "i"),
+                                                IntegerArgumentType.getInteger(c, "j"), IntegerArgumentType.getInteger(c, "rot"),
+                                                IntegerArgumentType.getInteger(c, "uid")))))))));
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> moduleCommand() {
@@ -299,6 +319,12 @@ public final class KingdomCommand {
         return Commands.literal("admin").requires(s -> s.hasPermission(2))
                 .then(protect())
                 .then(matesDemo())
+                // spin-off classes: unlock or lock one for yourself (testing, or making up for a lost unlock)
+                .then(Commands.literal("class")
+                        .then(Commands.literal("unlock").then(Commands.argument("id", StringArgumentType.word()).suggests(CLASSES)
+                                .executes(c -> reply(c, p -> com.dominiontrademarketing.kingdomcore.skills.SpinOffs.adminSet(p, StringArgumentType.getString(c, "id"), true)))))
+                        .then(Commands.literal("lock").then(Commands.argument("id", StringArgumentType.word()).suggests(CLASSES)
+                                .executes(c -> reply(c, p -> com.dominiontrademarketing.kingdomcore.skills.SpinOffs.adminSet(p, StringArgumentType.getString(c, "id"), false))))))
                 .then(Commands.literal("clan").then(Commands.literal("bank").then(Commands.argument("clan", StringArgumentType.word()).suggests(CLANS)
                         .then(Commands.argument("amount", IntegerArgumentType.integer(0))
                                 .executes(c -> server(c, s -> {
@@ -325,6 +351,12 @@ public final class KingdomCommand {
                                     c.getSource().sendSuccess(() -> msg, true);
                                     return 1;
                                 }))))
+                        // Lays the roads, signposts and outskirts places around the placed town again; console too.
+                        .then(Commands.literal("outskirts").executes(c -> {
+                            Component msg = com.dominiontrademarketing.kingdomcore.town.OutskirtsBuilder.rebuild(c.getSource().getServer());
+                            c.getSource().sendSuccess(() -> msg, true);
+                            return 1;
+                        }))
                         // Re-places one part of the placed town (e.g. "market") from the current tiles; console too.
                         .then(Commands.literal("redo").then(Commands.argument("part", StringArgumentType.word())
                                 .suggests((c, b) -> {
@@ -344,6 +376,11 @@ public final class KingdomCommand {
                                 .then(Commands.argument("step", IntegerArgumentType.integer(4, 64))
                                         .executes(c -> server(c, s -> com.dominiontrademarketing.kingdomcore.world.BiomeMap.command(s,
                                                 IntegerArgumentType.getInteger(c, "radius"), IntegerArgumentType.getInteger(c, "step")))))))
+                // Old land's ravines: how many chunks were checked and holes filled (world/RavineFill).
+                .then(Commands.literal("ravines").executes(c -> server(c, s -> com.dominiontrademarketing.kingdomcore.world.RavineFill.status())))
+                // Marked cave entrances: the nearest one ("CAVE_ENTRANCE x y z dx dz steps"), built near you if there is none.
+                .then(Commands.literal("caves").then(Commands.literal("find").executes(c -> server(c, s -> com.dominiontrademarketing.kingdomcore.world.RavineFill.findEntrance(
+                        c.getSource().getLevel(), net.minecraft.core.BlockPos.containing(c.getSource().getPosition()))))))
                 // Boss gate sites: build all missing ones (works from the console), move one, or build one where you stand.
                 .then(Commands.literal("gates")
                         .executes(c -> server(c, BossGates::list))
@@ -381,6 +418,8 @@ public final class KingdomCommand {
                             com.dominiontrademarketing.kingdomcore.economy.Coins.give(p, IntegerArgumentType.getInteger(c, "amount"), "admin");
                             return Component.empty();
                         }))))
+                .then(Commands.literal("class").then(Commands.argument("id", StringArgumentType.word()).suggests(CLASSES)
+                        .executes(c -> reply(c, p -> Skills.adminSetClass(p, StringArgumentType.getString(c, "id"))))))
                 // Test helpers for play testing the quest without fighting the boss again.
                 .then(Commands.literal("grantclear").then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)
                         .executes(c -> reply(c, p -> editRecord(p, r -> r.bossClears.add(StringArgumentType.getString(c, "id")), "Clear granted.")))))

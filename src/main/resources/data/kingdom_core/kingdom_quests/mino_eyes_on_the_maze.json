@@ -1,0 +1,19 @@
+{
+  "name": "Eyes on the Maze",
+  "giver": "tavern",
+  "requires_quest": "mino_horns_in_the_hills",
+  "description": "We need a map of that maze. Harpies circle above it all day. Their feathers carry the shape of the walls; the Alchemist can read them.",
+  "objectives": [
+    {
+      "type": "deliver",
+      "target": "kingdom_core:harpy_feather",
+      "from": "kingdom_core:cliff_harpy",
+      "text": "Harpy feathers",
+      "hint": "Day or night, 600+ blocks from town. Every one drops it while you need it.",
+      "count": 4
+    }
+  ],
+  "rewards": {
+    "coins": 110
+  }
+}

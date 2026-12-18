@@ -5,10 +5,16 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "client.EntityTeamColorMixin",
+    "client.GuiGraphicsTextAuditMixin",
+    "client.GuiTitleAccessor",
     "client.MinecraftGlowMixin",
     "client.PlayerTabOverlayMixin"
   ],
   "injectors": {
     "defaultRequire": 1
-  }
+  },
+  "mixins": [
+    "server.ChunkMapAccess",
+    "server.TrackedEntityAccess"
+  ]
 }

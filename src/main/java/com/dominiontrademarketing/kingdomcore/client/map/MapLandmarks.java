@@ -18,15 +18,23 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
 /**
- * Client only: the named places the server sends ("landmarks": town, buildings, boss gates, kingdoms) and how they
- * look on the maps. They go on Xaero's minimap and world map as waypoints (XaeroLandmarks) and get their names
- * written on both maps (LandmarkMinimapRenderer, WorldMapLabels), the way Xaero's own Waystones support and the
- * Open Parties and Claims mod add their places. Without Xaero's installed nothing here does anything.
+ * Client only: the named places the server sends ("landmarks": town, buildings, boss gates, kingdoms, wild sites) and
+ * how they look on the maps. Play test 2026-12-18: Xaero's letter pins were "so annoying" (big pins stacked over the
+ * town, long names everywhere, letters floating in the world with distances). So, after how WoW, ESO, Breath of the
+ * Wild and Wynncraft maps do it, we draw our own markers and no longer make Xaero's waypoints: one small icon per kind
+ * (MapIcons), the town's buildings folded into one town icon until you zoom in, names only where they fit or on hover,
+ * nothing in the world except the HUD's goal arrow, and a Map key to turn kinds off (MapPrefs). World map:
+ * WorldMapLabels; minimap: LandmarkMinimapRenderer. Without Xaero's installed nothing here does anything.
  */
 public final class MapLandmarks {
-    public record Landmark(String id, String name, String kind, int x, int y, int z, boolean known) {
+    /** {@code travel} is the fast travel point id this place opens on a right-click, or "". */
+    public record Landmark(String id, String name, String kind, int x, int y, int z, boolean known, String travel) {
         public boolean isBuilding() {
             return kind.equals("building");
+        }
+
+        public boolean isGoal() {
+            return kind.equals("goal");
         }
     }
 
@@ -54,14 +62,23 @@ public final class MapLandmarks {
         return version;
     }
 
-    /** Our waypoints on Xaero's maps right now, -1 without Xaero's Minimap (play test). */
+    /** Our waypoints in Xaero's waypoint list: always 0 now (we draw our own icons), -1 without Xaero's (play test). */
     public static int xaeroWaypoints() {
-        return minimapLoaded() && !xaeroBroken ? XaeroLandmarks.count() : -1;
+        if (!minimapLoaded() || xaeroBroken) return -1;
+        try {
+            return XaeroLandmarks.ourWaypoints();
+        } catch (LinkageError | RuntimeException e) {
+            return -1;
+        }
     }
 
-    /** Names written on the minimap last frame and their text scale, or null without Xaero's Minimap (play test). */
-    public static float[] minimapNames() {
-        return minimapLoaded() && !xaeroBroken ? new float[] {LandmarkMinimapRenderer.lastDrawn, LandmarkMinimapRenderer.lastScale} : null;
+    /**
+     * Minimap last frame: {icons drawn, names drawn, goal drawn (1/0), goal at the edge (1/0)}, or null without
+     * Xaero's Minimap (play test).
+     */
+    public static int[] minimapMarkers() {
+        return minimapLoaded() && !xaeroBroken ? new int[] {LandmarkMinimapRenderer.lastIcons, LandmarkMinimapRenderer.lastDrawn,
+                LandmarkMinimapRenderer.lastGoal, LandmarkMinimapRenderer.lastGoalEdge} : null;
     }
 
     public static boolean minimapLoaded() {
@@ -102,7 +119,8 @@ public final class MapLandmarks {
             for (JsonElement e : arr.getAsJsonArray()) {
                 JsonObject o = e.getAsJsonObject();
                 out.add(new Landmark(o.get("id").getAsString(), o.get("name").getAsString(), o.get("kind").getAsString(),
-                        o.get("x").getAsInt(), o.get("y").getAsInt(), o.get("z").getAsInt(), o.get("known").getAsBoolean()));
+                        o.get("x").getAsInt(), o.get("y").getAsInt(), o.get("z").getAsInt(), o.get("known").getAsBoolean(),
+                        o.has("travel") ? o.get("travel").getAsString() : ""));
             }
         }
         list = List.copyOf(out);
@@ -118,33 +136,45 @@ public final class MapLandmarks {
             case "building" -> 0xFFFFFF;
             case "gate" -> l.known() ? 0xFF7A6B : 0xB8B8B8;
             case "kingdom" -> 0xE29BFF;
+            case "site" -> l.known() ? 0x8FE0B0 : 0xB8B8B8;
+            case "tower" -> 0x9FE6F0;
+            case "goal" -> 0xFFE680;
             default -> 0x8FC8FF; // other clans' kingdoms
         };
     }
 
-    /** One or two letters on the Xaero's waypoint icon. */
-    public static String symbol(Landmark l) {
-        return switch (l.kind()) {
-            case "town" -> "T";
-            case "kingdom" -> "K";
-            default -> l.name().isEmpty() ? "?" : l.name().substring(0, 1).toUpperCase(java.util.Locale.ROOT);
-        };
+    /**
+     * The HUD's current goal (the quest target, a grave, a "show me the way" place) as a map marker, or null when it
+     * has no place in this dimension. The only marker that also shows at the minimap's edge when it's off the map.
+     */
+    @javax.annotation.Nullable
+    public static Landmark goal() {
+        JsonObject g = ClientState.goal();
+        if (g == null || !g.has("x") || !g.has("z") || ClientState.bool(g, "elsewhere")) return null;
+        String text = ClientState.str(g, "text");
+        return new Landmark("goal", text.isEmpty() ? "Quest target" : text, "goal", (int) Math.floor(g.get("x").getAsDouble()),
+                g.has("y") ? g.get("y").getAsInt() : 64, (int) Math.floor(g.get("z").getAsDouble()), true, "");
     }
 
     /** Which comes first when names would overlap: town, your kingdom, gates, clans, then buildings. */
     public static int priority(Landmark l) {
         return switch (l.kind()) {
+            case "goal" -> -1;
             case "town" -> 0;
             case "kingdom" -> 1;
             case "gate" -> 2;
             case "clan" -> 3;
-            default -> 4;
+            case "tower" -> 4;
+            case "site" -> 5;
+            default -> 6;
         };
     }
 
-    /** The list in drawing order: most important first, nearest first within a kind. */
+    /** The list in drawing order, the goal included: most important first, nearest first within a kind. */
     public static List<Landmark> byPriority(double fromX, double fromZ) {
         List<Landmark> out = new ArrayList<>(list);
+        Landmark goal = goal();
+        if (goal != null) out.add(goal);
         out.sort((a, b) -> {
             int c = Integer.compare(priority(a), priority(b));
             if (c != 0) return c;

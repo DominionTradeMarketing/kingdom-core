@@ -57,7 +57,7 @@ public final class KingdomItems {
     private static final Map<String, String> MATERIAL_LORE = new LinkedHashMap<>();
     static {
         String[] tiers = {"Camp", "Outpost", "Keep", "Castle", "Citadel", "Crown"};
-        for (int i = 0; i < ALLOYS.size(); i++) MATERIAL_LORE.put(ALLOYS.get(i), tiers[i] + " alloy, made at a kingdom Forge");
+        for (int i = 0; i < ALLOYS.size(); i++) MATERIAL_LORE.put(ALLOYS.get(i), tiers[i] + " alloy: a clan Forge makes it, or the Blacksmith for a fee");
         String[] themes = {"Stone Castle", "Dread", "Sylvan", "Dwarven Forge", "Arcane"};
         for (int i = 0; i < COMPONENTS.size(); i++) MATERIAL_LORE.put(COMPONENTS.get(i), themes[i] + " component, made at the theme workshop");
         MATERIAL_LORE.put("ley_crystal", "Raw magic. Enchanter's Altars turn it into runes");
@@ -86,6 +86,9 @@ public final class KingdomItems {
     public static final DeferredItem<Item> BLUEPRINT = ITEMS.register("blueprint", () -> new Item(new Item.Properties().stacksTo(1)));
     /** The Kingdom Heart's crystal: floats over the Heart block, in the Keep's theme (art kingdoms/concept/42). */
     public static final DeferredItem<Item> KINGDOM_HEART = ITEMS.register("kingdom_heart", () -> new Item(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
+
+    /** A clan's crest as a banner on its gates and Keep (shown by an item display; nobody holds one). Model number = the crest's place in Kingdoms.CRESTS + 1. */
+    public static final DeferredItem<Item> CREST = ITEMS.register("crest", () -> new Item(new Item.Properties().stacksTo(1)));
 
     /** Model number for a theme's look (1-5; 1 for an unknown theme). */
     public static int look(String theme) {

@@ -32,6 +32,7 @@ public class SkinnedHumanoidRenderer<T extends Mob & Skinned> extends HumanoidMo
                 new HumanoidArmorModel<>(context.bakeLayer(ModelLayers.PLAYER_INNER_ARMOR)),
                 new HumanoidArmorModel<>(context.bakeLayer(ModelLayers.PLAYER_OUTER_ARMOR)),
                 context.getModelManager()));
+        addLayer(new HumanoidDecor<>(this));   // 3D hoods, capes, robes... for enemies that have decor/<id>.json
     }
 
     /** Bow drawn while fighting; items held out rather than hanging by the side. */
@@ -43,6 +44,33 @@ public class SkinnedHumanoidRenderer<T extends Mob & Skinned> extends HumanoidMo
                 : entity.getMainHandItem().isEmpty() ? HumanoidModel.ArmPose.EMPTY : HumanoidModel.ArmPose.ITEM;
         model.leftArmPose = entity.getOffhandItem().isEmpty() ? HumanoidModel.ArmPose.EMPTY : HumanoidModel.ArmPose.ITEM;
         super.render(entity, yaw, partialTicks, pose, buffers, light);
+    }
+
+    /** Draft: companion name tag size, a bit over half of vanilla's 0.025. */
+    static final float COMPANION_TAG_SCALE = 0.016f;
+
+    /**
+     * Companions get a small, crisp name tag (play test 2026-12-18: big and blurry). Vanilla draws name tags twice,
+     * once see-through with a dark box; shader packs blur that see-through pass. This draws the text once, normal
+     * depth-tested text with a shadow and no box, smaller, and only within 24 blocks.
+     */
+    @Override
+    protected void renderNameTag(T entity, net.minecraft.network.chat.Component name, PoseStack pose, MultiBufferSource buffers,
+                                 int light, float partialTick) {
+        if (!(entity instanceof com.dominiontrademarketing.kingdomcore.companion.CompanionEntity)) {
+            super.renderNameTag(entity, name, pose, buffers, light, partialTick);
+            return;
+        }
+        if (entityRenderDispatcher.distanceToSqr(entity) > 24 * 24) return;
+        pose.pushPose();
+        pose.translate(0, entity.getBbHeight() + 0.35, 0);
+        pose.mulPose(entityRenderDispatcher.cameraOrientation());
+        pose.scale(COMPANION_TAG_SCALE, -COMPANION_TAG_SCALE, COMPANION_TAG_SCALE);
+        net.minecraft.client.gui.Font font = getFont();
+        float x = -font.width(name) / 2f;
+        font.drawInBatch(name, x, 0, 0xFF9FE8FF, true, pose.last().pose(), buffers,
+                net.minecraft.client.gui.Font.DisplayMode.NORMAL, 0, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT);
+        pose.popPose();
     }
 
     @Override

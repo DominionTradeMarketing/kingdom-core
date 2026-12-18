@@ -1,10 +1,51 @@
 {
+  "_comment": "Healer. Rebalanced 2026-12-18 (\"the cleric literally heals 24/7\"): amount = % of max health per quick heal, only on allies under heal_below (70%), at most every interval_seconds. A big save (save_share) under save_below at most every save_seconds, a small shield + cleanse when a fight starts at most every bless_seconds. About 1% of max health a second at most: it covers mistakes, it doesn't make you unkillable. Draft numbers.",
   "name": "Cleric",
+  "role": "Healer",
+  "summary": "Patches you and your party up when you're hurt and saves anyone near death (once in a while), and shields everyone with a blessing when a fight starts. Smites monsters between heals, double on undead. You still need to dodge.",
   "ability": "heal",
-  "amount": 4.0,
-  "interval_seconds": 5,
-  "radius": 8,
+  "amount": 6,
+  "interval_seconds": 6,
+  "radius": 14,
   "recall_seconds": 60,
   "max_health": 30,
-  "skin": "minecraft:textures/entity/player/wide/sunny.png"
+  "attack": "ranged",
+  "attack_damage": 3,
+  "attack_seconds": 1.6,
+  "hand": "minecraft:golden_hoe",
+  "offhand": "minecraft:totem_of_undying",
+  "skin": "minecraft:textures/entity/player/wide/sunny.png",
+  "barks": {
+    "call": [
+      "Light keep you. I'm here.",
+      "Ready when you are. I'll keep you standing."
+    ],
+    "fight": [
+      "Stay close, I'll mend you!",
+      "I see them. Light, guide my hand!"
+    ],
+    "heal": [
+      "Mend!",
+      "Hold still, I've got you.",
+      "Light, close these wounds."
+    ],
+    "save": [
+      "Not today! Stay with me!",
+      "Don't you dare fall!"
+    ],
+    "bless": [
+      "Blessing on you all!",
+      "Be shielded!"
+    ],
+    "down": [
+      "I... must rest. Call me soon."
+    ]
+  },
+  "tuning": {
+    "heal_below": 0.7,
+    "save_below": 0.35,
+    "save_share": 0.25,
+    "save_seconds": 45,
+    "bless_seconds": 60
+  }
 }

@@ -99,6 +99,7 @@ public final class MountMenus {
         }
         d.after(s.stay ? "Your mount waits where you leave it. It still goes home if you go far away or log off, so it is never lost."
                 : "Your mount goes home " + Mounts.settings().leaveSeconds() + "s after you step off, so it is never lost.");
+        if (stable) com.dominiontrademarketing.kingdomcore.accessory.AccessoryShop.charmRow(player, NpcManager.Role.STABLEMASTER, d);
         d.close(stable ? "Goodbye" : "Close");
         ClientSync.openDialog(player, d);
     }

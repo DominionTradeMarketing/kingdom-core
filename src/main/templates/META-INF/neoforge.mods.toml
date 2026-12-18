@@ -95,6 +95,14 @@ config="${mod_id}.mixins.json"
     ordering="AFTER"
     side="BOTH"
 
+# Curios: the ring slot for Jeweler class rings (mining/Rings calls its API).
+[[dependencies.${mod_id}]]
+    modId="curios"
+    type="required"
+    versionRange="[9.6,)"
+    ordering="NONE"
+    side="BOTH"
+
 # Features are specific properties of the game environment, that you may want to declare you require. This example declares
 # that your mod requires GL version 3.2 or higher. Other features will be added. They are side aware so declaring this won't
 # stop your mod loading on the server for example.

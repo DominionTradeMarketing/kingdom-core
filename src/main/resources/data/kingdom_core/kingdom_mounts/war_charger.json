@@ -2,17 +2,17 @@
   "_comment": "Draft. Slow and tough: the fighter's horse.",
   "name": "War Charger",
   "order": 3,
-  "model": "horse",
+  "model": "war_charger",
   "source": "stable",
   "about": "Big, armored and hard to knock out. A little slower than the others.",
   "icon": "minecraft:iron_horse_armor",
-  "health": 46,
-  "speed": 0.27,
+  "health": 44,
+  "speed": 0.25,
   "jump": 0.7,
-  "armor": 6,
+  "armor": 4,
   "coats": {
-    "black": {"name": "Black", "texture": "minecraft:textures/entity/horse/horse_black.png"},
-    "brown": {"name": "Brown", "texture": "minecraft:textures/entity/horse/horse_brown.png"},
-    "grey": {"name": "Iron Grey", "texture": "minecraft:textures/entity/horse/horse_gray.png"}
+    "black": {"name": "Black", "texture": "kingdom_core:textures/entity/mount_war_charger_black.png"},
+    "brown": {"name": "Brown", "texture": "kingdom_core:textures/entity/mount_war_charger_brown.png"},
+    "grey": {"name": "Iron Grey", "texture": "kingdom_core:textures/entity/mount_war_charger_grey.png"}
   }
 }

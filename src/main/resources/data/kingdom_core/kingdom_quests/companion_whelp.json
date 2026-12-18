@@ -1,0 +1,19 @@
+{
+  "name": "The Stolen Egg",
+  "giver": "tavern",
+  "requires_boss": "snow_queen",
+  "description": "Cliff harpies stole a cinder drake's egg and it's about to hatch. Get it back and the whelp will think you're its mother. Mind your eyebrows.",
+  "objectives": [
+    {
+      "type": "kill",
+      "target": "kingdom_core:cliff_harpy",
+      "count": 8,
+      "text": "Harpy thieves beaten",
+      "hint": "Day or night, 600+ blocks from town. Follow the arrow."
+    }
+  ],
+  "rewards": {
+    "companion": "whelp",
+    "coins": 100
+  }
+}

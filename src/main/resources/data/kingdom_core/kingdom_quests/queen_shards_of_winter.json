@@ -1,0 +1,19 @@
+{
+  "name": "Shards of Winter",
+  "giver": "tavern",
+  "requires_quest": "queen_frozen_court",
+  "description": "The King gives you his own seal: end the winter and the realm is yours to help rule. Frost shards will open the way into her palace.",
+  "objectives": [
+    {
+      "type": "deliver",
+      "target": "kingdom_core:frost_shard",
+      "from": "kingdom_core:blizzard_wraith",
+      "text": "Frost shards",
+      "hint": "Day or night, 1,000+ blocks from town. Every one drops it while you need it.",
+      "count": 6
+    }
+  ],
+  "rewards": {
+    "coins": 220
+  }
+}

@@ -69,11 +69,18 @@ public final class LayoutTest {
         List<String> problems = new ArrayList<>();
         java.util.Map<String, Integer> kinds = new java.util.TreeMap<>();
         int checked = 0;
+        int same = 0;
+        java.util.Set<String> seen = new java.util.HashSet<>();
         for (String raw : lines) {
             if (raw.isBlank()) continue;
             JsonObject rec = JsonParser.parseString(raw).getAsJsonObject();
             String kind = ClientState.str(rec, "screen");
             String label = kind + ":" + ClientState.str(rec, "name");
+            // the same screen with the same data and HUD state lays out and draws exactly the same: check it once
+            if (!seen.add(kind + "\n" + ClientState.str(rec, "sync") + "\n" + ClientState.str(rec, "json"))) {
+                same++;
+                continue;
+            }
             ClientState.receive(ClientState.str(rec, "sync"));
             JsonObject data = JsonParser.parseString(ClientState.str(rec, "json")).getAsJsonObject();
             kinds.merge(kind, 1, Integer::sum);
@@ -108,21 +115,20 @@ public final class LayoutTest {
                 }
                 checked++;
             }
-            // draw it once at the real window size, so drawing code runs too
+            // draw it for real at GUI scale 2, 3 and 4 and check it reads well (client/Readability): a crash in drawing
+            // code fails too, and each picture is saved in layout-shots/
             Screen screen = ClientState.create(kind, data);
             if (screen != null) {
-                try {
-                    screen.init(mc, mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
-                    GuiGraphics g = new GuiGraphics(mc, mc.renderBuffers().bufferSource());
-                    screen.render(g, 0, 0, 0f);
-                    g.flush();
-                } catch (RuntimeException e) {
-                    KingdomCore.LOGGER.error("Drawing {} threw", label, e);
-                    problems.add(label + " draw threw " + e);
+                for (int scale : Readability.SCALES) {
+                    Readability.Result r = Readability.check(mc, screen, label, scale, Path.of("layout-shots"));
+                    if (Readability.strict(screen)) problems.addAll(r.problems());
+                    else r.problems().forEach(p -> KingdomCore.LOGGER.warn("{}readability (not yet strict): {}", PREFIX, p));
+                    r.notes().forEach(p -> KingdomCore.LOGGER.warn("{}readability: {}", PREFIX, p));
                 }
             }
         }
-        KingdomCore.LOGGER.info("{}screens={} layouts={} problems={}", PREFIX, kinds, checked, problems.size());
+        Readability.awaitPictures();
+        KingdomCore.LOGGER.info("{}screens={} layouts={} repeats skipped={} problems={}", PREFIX, kinds, checked, same, problems.size());
         for (String p : problems) KingdomCore.LOGGER.error("{}{}", PREFIX, p);
         return !kinds.isEmpty() && problems.isEmpty();
     }

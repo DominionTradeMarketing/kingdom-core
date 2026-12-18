@@ -18,7 +18,6 @@ import com.dominiontrademarketing.kingdomcore.KingdomCore;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.mojang.math.Axis;
 
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
@@ -50,8 +49,8 @@ import net.neoforged.neoforge.common.NeoForge;
  * <ul>
  * <li>A coloured outline (party blue, clan violet) on a mate you can't plainly see: behind a wall or more than
  * {@link #OUTLINE_FROM} blocks away. It shows through walls, like the Glowing effect, but only on your screen.</li>
- * <li>A marker over a mate's head with their face, name and distance, when they are far, hidden or past render
- * distance. A mate off screen gets the marker at the screen edge with an arrow pointing their way.</li>
+ * <li>A small coloured pip over a mate's head when they are far, hidden or past render distance; their name and
+ * distance show only when you aim near it. A mate off screen gets a small arrow at the screen edge.</li>
  * <li>Their faces and names on Xaero's minimap and world map (client/map/MapMates), at any distance.</li>
  * </ul>
  * Positions come from the server twice a second (party/MatesSync); a mate close enough to be loaded uses their real,
@@ -65,7 +64,6 @@ public final class MatesClient {
     /** Draft: a mate in plain view closer than this needs no marker (their name tag says it), blocks. */
     static final double MARKER_FROM = 24;
 
-    private static final int TEXT = 0xFFF0ECE4;
     private static final int MUTED = 0xFFA8A298;
     private static final int OUTLINE_DARK = 0xFF15120E;
 
@@ -111,7 +109,7 @@ public final class MatesClient {
     private static volatile Set<UUID> outlined = Set.of();
 
     private static Matrix4f projection;
-    private static int lastMarkers, lastEdge;
+    private static int lastMarkers, lastEdge, lastLabels;
 
     private MatesClient() {}
 
@@ -206,9 +204,15 @@ public final class MatesClient {
     @Nullable
     public static Component icon(UUID player) {
         Mate m = BY_ID.get(player);
-        if (m == null) return null;
-        return Component.literal(m.party() ? "\ue000" : "\ue001").withStyle(st -> st.withFont(ICON_FONT))
+        // anyone whose clan flies a crest shows it; your party mates get the swords too
+        Minecraft mc = Minecraft.getInstance();
+        PlayerInfo info = mc.getConnection() == null ? null : mc.getConnection().getPlayerInfo(player);
+        Component crest = info == null ? null : Crest.glyph(Crest.of(info.getProfile().getName()));
+        if (m == null) return crest;
+        if (!m.party() && crest != null) return crest;
+        Component own = Component.literal(m.party() ? "\ue000" : "\ue001").withStyle(st -> st.withFont(ICON_FONT))
                 .append(Component.literal(" "));
+        return crest == null ? own : Component.empty().append(own).append(crest);
     }
 
     /**
@@ -225,9 +229,9 @@ public final class MatesClient {
         event.setContent(icon == null ? name : Component.empty().append(icon).append(name));
     }
 
-    /** Play test: mates in the last update, outlined now, markers drawn last frame, of them at the screen edge. */
+    /** Play test: mates in the last update, outlined now, markers drawn last frame, of them at the screen edge, with a name shown. */
     public static int[] counts() {
-        return new int[] {mates.size(), outlined.size(), lastMarkers, lastEdge};
+        return new int[] {mates.size(), outlined.size(), lastMarkers, lastEdge, lastLabels};
     }
 
     @Nullable
@@ -304,6 +308,7 @@ public final class MatesClient {
         Minecraft mc = Minecraft.getInstance();
         lastMarkers = 0;
         lastEdge = 0;
+        lastLabels = 0;
         if (mc.player == null || mc.level == null || projection == null || mc.options.hideGui || mates.isEmpty()) return;
         float partial = delta.getGameTimeDeltaPartialTick(false);
         Camera camera = mc.gameRenderer.getMainCamera();
@@ -324,10 +329,10 @@ public final class MatesClient {
                 ny = -ny;
             }
             float sx = (nx * 0.5f + 0.5f) * w, sy = (1 - (ny * 0.5f + 0.5f)) * h;
-            int margin = 18;
+            int margin = 8;
             boolean onScreen = !behind && sx >= margin && sx <= w - margin && sy >= margin && sy <= h - margin;
             if (onScreen) {
-                drawMarker(g, mc.font, m, Math.round(sx), Math.round(sy), dist);
+                drawMarker(g, mc.font, m, Math.round(sx), Math.round(sy), dist, w, h);
             } else {
                 drawEdge(g, mc.font, m, w, h, nx, ny, behind, margin, dist);
                 lastEdge++;
@@ -336,25 +341,38 @@ public final class MatesClient {
         }
     }
 
-    /** Face with a coloured frame, a small health bar for party mates, and "Name 120m" under it. */
-    private static void drawMarker(GuiGraphics g, Font font, Mate m, int cx, int cy, double dist) {
-        int size = 10;
-        int fx = cx - size / 2, fy = cy - size;
-        face(g, m, fx, fy, size);
+    /**
+     * The on-screen marker is a small pip, like the squad pips in Apex Legends, Destiny or Valorant: a coloured
+     * diamond (party blue, clan violet, red when down), a hair-thin health line under it for a hurt party mate,
+     * and nothing else until you aim near it. Then "Name 1.2km" fades in under it in small text (play test
+     * 2026-12-18: the old face + name + distance box took too much of the screen). Far mates fade so a mate 1 km
+     * off doesn't compete with what's in front of you.
+     */
+    private static void drawMarker(GuiGraphics g, Font font, Mate m, int cx, int cy, double dist, int w, int h) {
+        int alpha = farAlpha(dist);
+        int color = m.dead ? 0xE05050 : m.color();
+        diamond(g, cx, cy, PIP + 1, (alpha << 24) | (OUTLINE_DARK & 0xFFFFFF));
+        diamond(g, cx, cy, PIP, (alpha << 24) | color);
+        if (m.party() && !m.dead && m.hp < 0.995) {
+            int bw = PIP * 2 + 1, bx = cx - PIP, by = cy + PIP + 2;
+            g.fill(bx, by, bx + bw, by + 1, (alpha << 24) | 0x301010);
+            int fill = (int) Math.round(bw * Math.max(0, Math.min(1, m.hp)));
+            int c = m.hp > 0.5 ? 0x3CC83C : m.hp > 0.25 ? 0xE0B040 : 0xE03C3C;
+            g.fill(bx, by, bx + fill, by + 1, (alpha << 24) | c);
+        }
+        int label = labelAlpha(cx, cy, w, h);
+        if (label < 8) return;
+        lastLabels++;
         String text = (m.leader ? "★ " : "") + m.name;
         String d = distance(dist);
-        g.pose().pushPose();
-        g.pose().translate(cx, fy + size + 3, 0);
-        g.pose().scale(0.75f, 0.75f, 1);
+        // 1x outlined text (HudStyle): fractional scales smear the pixel font
         int tw = font.width(text), dw = font.width(d), total = tw + 4 + dw;
-        int left = -total / 2;
-        g.fill(left - 3, -2, left + total + 3, font.lineHeight, 0x90000000);
-        g.drawString(font, text, left, 0, m.dead ? 0xFFE05050 : 0xFF000000 | m.color(), true);
-        g.drawString(font, d, left + tw + 4, 0, MUTED, true);
-        g.pose().popPose();
+        int left = cx - total / 2, ty = cy + PIP + 5;
+        HudStyle.outlined(g, font, text, left, ty, (label << 24) | color);
+        HudStyle.outlined(g, font, d, left + tw + 4, ty, (label << 24) | (MUTED & 0xFFFFFF));
     }
 
-    /** At the screen edge: the face and an arrow pointing toward the mate, and the distance. */
+    /** Off screen: only a small arrow in the mate's colour at the screen edge, pointing their way. */
     private static void drawEdge(GuiGraphics g, Font font, Mate m, int w, int h, float nx, float ny, boolean behind, int margin, double dist) {
         // direction from screen centre, pushed out to the edge of a box inset by margin
         float dx = nx * w / 2f, dy = -ny * h / 2f;
@@ -362,23 +380,57 @@ public final class MatesClient {
         float hw = w / 2f - margin, hh = h / 2f - margin;
         float k = Math.min(hw / Math.max(1e-4f, Math.abs(dx)), hh / Math.max(1e-4f, Math.abs(dy)));
         float ex = w / 2f + dx * k, ey = h / 2f + dy * k;
-        int size = 10;
-        int fx = Math.round(ex) - size / 2, fy = Math.round(ey) - size / 2;
-        face(g, m, fx, fy, size);
-        // arrow just outside the face, pointing away from the centre
-        float ang = (float) Math.atan2(dy, dx);
-        g.pose().pushPose();
-        g.pose().translate(ex + Math.cos(ang) * 10, ey + Math.sin(ang) * 10, 0);
-        g.pose().mulPose(Axis.ZP.rotation(ang + (float) Math.PI / 2));
-        g.drawString(font, "▲", -font.width("▲") / 2, -4, 0xFF000000 | m.color(), true);
-        g.pose().popPose();
-        String d = distance(dist);
-        g.pose().pushPose();
-        float ty = ey - size / 2f - 8 < 2 ? ey + size / 2f + 2 : ey - size / 2f - 8;
-        g.pose().translate(ex, ty, 0);
-        g.pose().scale(0.75f, 0.75f, 1);
-        g.drawString(font, d, -font.width(d) / 2, 0, TEXT, true);
-        g.pose().popPose();
+        int alpha = farAlpha(dist);
+        arrow(g, Math.round(ex), Math.round(ey), (float) Math.atan2(dy, dx), (alpha << 24) | (m.dead ? 0xE05050 : m.color()));
+    }
+
+    /**
+     * A small arrow (a 9 px triangle with a dark rim) pointing at angle {@code ang}, drawn pixel by pixel so it stays
+     * crisp at any angle (a rotated font glyph smears).
+     */
+    private static void arrow(GuiGraphics g, int cx, int cy, float ang, int argb) {
+        float c = (float) Math.cos(ang), sn = (float) Math.sin(ang);
+        int rim = (argb & 0xFF000000) | (OUTLINE_DARK & 0xFFFFFF);
+        for (int pass = 0; pass < 2; pass++) {
+            float tip = pass == 0 ? 5.5f : 4.5f, back = pass == 0 ? 3.5f : 2.5f, half = pass == 0 ? 4.5f : 3.5f;
+            for (int y = -6; y <= 6; y++) {
+                for (int x = -6; x <= 6; x++) {
+                    // into the arrow's own frame: u along the pointing direction, v across it
+                    float u = x * c + y * sn, v = -x * sn + y * c;
+                    if (u < -back || u > tip) continue;
+                    float width = half * (tip - u) / (tip + back);
+                    if (Math.abs(v) > width) continue;
+                    g.fill(cx + x, cy + y, cx + x + 1, cy + y + 1, pass == 0 ? rim : argb);
+                }
+            }
+        }
+    }
+
+    /** Half-width of the marker diamond, GUI pixels (so it is 7 wide). */
+    static final int PIP = 3;
+    /** Draft: the name shows when the marker is this close to the crosshair, GUI pixels; fully at {@link #LABEL_FULL}. */
+    static final int LABEL_NEAR = 36, LABEL_FULL = 20;
+
+    /** Opacity of a marker by distance: full to 150 blocks, then fading to 45% at 1,500 blocks. */
+    static int farAlpha(double dist) {
+        double t = Math.max(0, Math.min(1, (dist - 150) / 1350));
+        return (int) Math.round(255 * (1 - 0.55 * t));
+    }
+
+    /** Opacity of the name under a marker: shown only when you aim near it. */
+    static int labelAlpha(int cx, int cy, int w, int h) {
+        double off = Math.hypot(cx - w / 2.0, cy - h / 2.0);
+        if (off >= LABEL_NEAR) return 0;
+        double t = off <= LABEL_FULL ? 1 : (LABEL_NEAR - off) / (LABEL_NEAR - LABEL_FULL);
+        return (int) Math.round(255 * t);
+    }
+
+    /** A filled diamond centred on (cx, cy), {@code r} pixels from centre to tip. */
+    private static void diamond(GuiGraphics g, int cx, int cy, int r, int argb) {
+        for (int dy = -r; dy <= r; dy++) {
+            int half = r - Math.abs(dy);
+            g.fill(cx - half, cy + dy, cx + half + 1, cy + dy + 1, argb);
+        }
     }
 
     /** A player's face with a dark rim and a coloured frame; red-tinted when they're down. */

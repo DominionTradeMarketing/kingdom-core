@@ -8,8 +8,8 @@
   "how": "Your clan builds a Moss Owl Roost and upgrades it to the top level",
   "about": "A silent giant owl. You see in the dark on it. It flies: hold jump to climb, let go to glide.",
   "icon": "minecraft:oak_leaves",
-  "health": 44,
-  "speed": 0.31,
+  "health": 48,
+  "speed": 0.32,
   "jump": 0.7,
   "armor": 2,
   "step": 1.1,
@@ -20,7 +20,7 @@
   "coats": {
     "sylvan": {
       "name": "Moss Owl",
-      "texture": "kingdom_core:textures/entity/beast_sylvan.png"
+      "texture": "kingdom_core:textures/entity/mount_roost_sylvan.png"
     }
   }
 }

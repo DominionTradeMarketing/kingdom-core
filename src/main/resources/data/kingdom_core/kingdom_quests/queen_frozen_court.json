@@ -1,0 +1,18 @@
+{
+  "name": "The Frozen Court",
+  "giver": "tavern",
+  "requires_quest": "slay_the_alpha_yeti",
+  "description": "The yeti served a queen. Her frost trolls march south, and if they reach the town, the winter never ends. Stop the march.",
+  "objectives": [
+    {
+      "type": "kill",
+      "target": "kingdom_core:frost_troll",
+      "text": "Frost trolls stopped",
+      "hint": "Day or night, 1,700+ blocks from town. They come to you; follow the arrow.",
+      "count": 6
+    }
+  ],
+  "rewards": {
+    "coins": 200
+  }
+}

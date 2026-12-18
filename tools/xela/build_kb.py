@@ -212,7 +212,10 @@ def controls_chunk(repo: Path, lang: dict[str, str]) -> list[dict]:
     rows = sorted(set(rows), key=lambda r: r.lower())
     text = ("Default keys for Kingdom Core (players can change them in Options > Controls > Key Binds, "
             "category Kingdom Core). These are the real keys; trust this list over any other mention of a key.\n"
-            + "\n".join(rows))
+            + "\n".join(rows)
+            + "\nAbility 1 to 4 are the four skill slots. Which skill sits on which slot is the player's own choice "
+              "(set on the skills screen), so never say a named skill is on a certain key. "
+              "Keys open screens or do actions; you talk to an NPC by right-clicking them, not with a key.")
     return [{"id": "controls", "title": "Controls and hotkeys", "kind": "controls", "text": text}]
 
 
@@ -262,12 +265,202 @@ def system_chunks(repo: Path) -> list[dict]:
                 continue
             if not m or m.group(2) != f.stem:
                 continue
+            src = f.read_text(encoding="utf-8", errors="replace")
             text = javadoc_text(m.group(1))
-            if len(text) < 160:
+            # the notes on the class's parts (rules, limits, numbers) that are long enough to say something
+            extra = []
+            for d in re.finditer(r"/\*\*(.*?)\*/", src[m.end():], re.S):
+                t = javadoc_text(d.group(1)).replace("\n", " ")
+                if len(t) >= 90 and "KINGDOM_CORE" not in t and "@param" not in d.group(1)[:20]:
+                    extra.append("- " + t)
+            if len(text) < 160 and not extra:
                 continue
+            if extra:
+                text += "\nMore detail:\n" + "\n".join(dict.fromkeys(extra))
             words_ = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", f.stem)
             out += split(f"How it works: {words_} ({pkg})", "system", f"system/{pkg}/{f.stem}", text.splitlines())
     return out
+
+
+# ---------------------------------------------------------------- screens and messages (from the code's own text)
+
+def _split_args(src: str, start: int) -> tuple[list[str], int]:
+    """Top-level arguments of the call whose '(' is at src[start]; returns (args, index after ')')."""
+    depth, i, n = 0, start, len(src)
+    args, cur, quote = [], [], ""
+    while i < n:
+        ch = src[i]
+        if quote:
+            cur.append(ch)
+            if ch == "\\":
+                i += 1
+                if i < n:
+                    cur.append(src[i])
+            elif ch == quote:
+                quote = ""
+        elif ch in "\"'":
+            quote = ch
+            cur.append(ch)
+        elif ch in "([{":
+            depth += 1
+            if depth > 1:
+                cur.append(ch)
+        elif ch in ")]}":
+            depth -= 1
+            if depth == 0:
+                args.append("".join(cur).strip())
+                return [a for a in args if a], i + 1
+            cur.append(ch)
+        elif ch == "," and depth == 1:
+            args.append("".join(cur).strip())
+            cur = []
+        else:
+            cur.append(ch)
+        i += 1
+    return [], n
+
+
+LIT = re.compile(r'"((?:[^"\\]|\\.)*)"')
+
+
+def _text(arg: str) -> str:
+    """The readable text of a Java string expression: literals kept, computed parts become '…'."""
+    lits = [m for m in LIT.finditer(arg)]
+    if not lits:
+        return ""
+    out, pos = [], 0
+    for m in lits:
+        between = arg[pos:m.start()].strip(" +()")
+        if between and pos > 0 or (pos == 0 and arg[:m.start()].strip(" +(")):
+            out.append("…")
+        out.append(m.group(1))
+        pos = m.end()
+    if arg[pos:].strip(" +)"):
+        out.append("…")
+    t = "".join(out).replace('\\"', '"').replace("\\n", " ").replace("\\u00a7", "")
+    t = re.sub(r"§.", "", t)
+    t = re.sub(r"(…\s*)+", "… ", t)
+    return re.sub(r"\s+", " ", t).strip()
+
+
+DIALOG_NEW = re.compile(r"new\s+(?:ClientSync\.)?Dialog\(")
+DIALOG_CALL = re.compile(r"\b(\w+)\.(subtitle|greet|section|action|locked|info|line|chip|after)\(")
+METHOD_END = re.compile(r"^    \}", re.M)
+
+
+def screen_chunks(repo: Path) -> list[dict]:
+    """One page per in-game dialog screen: its title, sections and every button with what it says.
+    This is what players literally see, so answers can name the real buttons."""
+    out, seen = [], {}
+    npc = repo / JAVA / "npc" / "NpcManager.java"
+    roles = {k: t for k, t, _ in ROLE_RE.findall(npc.read_text(encoding="utf-8"))} if npc.exists() else {}
+    for f in sorted((repo / JAVA).rglob("*.java")):
+        if "Test" in f.stem or f.stem.startswith("Playtest"):
+            continue
+        src = f.read_text(encoding="utf-8", errors="replace")
+        for m in DIALOG_NEW.finditer(src):
+            args, after = _split_args(src, m.end() - 1)
+            title = _text(args[0]).strip("… ") if args else ""
+            who = ""
+            if len(title) < 3 and args:
+                # the title is computed: an NPC's name (Role.X.title()), or the screen is named by its method
+                r = re.search(r"Role\.([A-Z_]+)\.title", args[0])
+                if not r and "ROLE.title" in args[0]:
+                    r = re.search(r"ROLE\s*=\s*(?:NpcManager\.)?Role\.([A-Z_]+)", src)
+                method = re.findall(r"\b(\w+)\s*\([^;{}]*\)\s*(?:throws [\w., ]+)?\{", src[:m.start()])
+                method = [x for x in method if x not in ("if", "for", "while", "switch", "catch", "else", "try")]
+                method = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", method[-1]).lower() if method else ""
+                if r and r.group(1) in roles:
+                    title = f"{roles[r.group(1)]} ({method})" if method not in ("", "open", "talk") else roles[r.group(1)]
+                    who = f"You get it by talking to the {roles[r.group(1)]} in town. "
+                else:
+                    title = f"{re.sub(r'(?<=[a-z])(?=[A-Z])', ' ', f.stem)} ({method})"
+            if len(title) < 3:
+                continue
+            end = METHOD_END.search(src, after)
+            body = src[after:end.start() if end else len(src)]
+            lines = []
+            for c in DIALOG_CALL.finditer(body):
+                a, _ = _split_args(body, c.end() - 1)
+                kind = c.group(2)
+                t = [_text(x) for x in a]
+                if kind in ("subtitle", "greet", "line", "after") and t and t[0]:
+                    lines.append(t[0])
+                elif kind == "section" and t and t[0]:
+                    lines.append(f"Section \"{t[0]}\":")
+                elif kind == "chip" and t and t[0]:
+                    lines.append(f"(shows: {t[0]})")
+                elif kind in ("action", "locked", "info") and len(t) >= 2 and (t[1] or (len(t) > 2 and t[2])):
+                    label, detail = t[1], (t[2] if len(t) > 2 else "")
+                    cmd = t[3] if kind == "action" and len(t) > 3 and t[3] else ""
+                    what = {"action": "Button", "locked": "Locked row (not available yet)", "info": "Row"}[kind]
+                    if label:
+                        row = f"- {what} \"{label}\"" + (f": {detail}" if detail else "")
+                    else:  # the label is each entry's own name (a title, a mount, a gem...)
+                        row = f"- One {what.lower()} for each entry, named after it: {detail}"
+                    if cmd and not cmd.startswith("…"):
+                        row += f" (same as typing /{cmd})"
+                    lines.append(row)
+            lines = list(dict.fromkeys(l for l in lines if len(l) > 2))
+            if len(lines) < 2:
+                continue
+            n = seen.get(title, 0)
+            seen[title] = n + 1
+            cid = "screen/" + re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-") + (f"-{n + 1}" if n else "")
+            head = who + f"The \"{title}\" screen in game ({re.sub(r'(?<=[a-z])(?=[A-Z])', ' ', f.stem)}). What it shows, top to bottom:"
+            out += split(f"Screen: {title}", "screen", cid, [head] + lines)
+    return out
+
+
+MSG_CALL = re.compile(r"\b(?:Chat\.(?:info|error|npc)|Toasts\.show|Component\.literal|displayClientMessage)\(")
+
+
+def message_chunks(repo: Path) -> list[dict]:
+    """What the game tells players in chat, per system: these lines state the real rules and limits
+    ("You can't whistle in a fight")."""
+    out = []
+    root = repo / JAVA
+    for pkg in SYSTEM_PACKAGES + ("command",):
+        for f in sorted((root / pkg).glob("*.java")):
+            if f.stem.endswith(("SelfTest", "Test")):
+                continue
+            src = f.read_text(encoding="utf-8", errors="replace")
+            msgs = []
+            for m in MSG_CALL.finditer(src):
+                args, _ = _split_args(src, m.end() - 1)
+                t = _text(args[0]) if args else ""
+                if len(t) >= 24 and t.count(" ") >= 3 and not t.startswith(("KINGDOM_CORE", "…")):
+                    msgs.append("- " + t)
+            msgs = list(dict.fromkeys(msgs))
+            if len(msgs) < 2:
+                continue
+            words_ = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", f.stem)
+            head = f"Messages the game shows players about {words_.lower()} ({pkg}). They state the real rules:"
+            out += split(f"In-game messages: {words_} ({pkg})", "messages", f"messages/{pkg}/{f.stem}", [head] + msgs)
+    return out
+
+
+TAB_RE = re.compile(r'^\s*([A-Z_]+)\("([^"]+)",\s*"[^"]*",\s*"([^"]*)"\)', re.M)
+
+
+def menu_chunk(repo: Path, lang: dict[str, str]) -> list[dict]:
+    f = repo / JAVA / "client" / "KingdomMenu.java"
+    if not f.exists():
+        return []
+    src = f.read_text(encoding="utf-8")
+    rows = []
+    for _, label, key in TAB_RE.findall(src):
+        rows.append(f"- {label}" + (f" (old shortcut: {lang.get(key, '')})" if key and lang.get(key) else ""))
+    if not rows:
+        return []
+    groups = re.findall(r'new Group\("([^"]+)"', src)
+    text = ("The Kingdom menu holds every screen. Open it with the ` key (the key under Esc); press it again to close. "
+            "Tabs run along the top; click one to switch screen. These are ALL the tabs; nothing else has a tab of "
+            "its own (shops, the bank, mining and companions are reached through an NPC, a key or a chat command)."
+            "\nTabs:\n" + "\n".join(rows))
+    if groups:
+        text += "\nTab groups: " + ", ".join(dict.fromkeys(groups))
+    return [{"id": "menu", "title": "The Kingdom menu (all screens and tabs)", "kind": "menu", "text": text}]
 
 
 def guide_chunks(repo: Path) -> list[dict]:
@@ -330,7 +523,8 @@ def build(repo: Path, commands: Path | None = None) -> list[dict]:
     lang_path = repo / LANG
     lang = json.loads(lang_path.read_text(encoding="utf-8")) if lang_path.exists() else {}
     names = Names(lang)
-    chunks = guide_chunks(repo) + controls_chunk(repo, lang) + npc_chunk(repo) + commands_chunk(commands) \
+    chunks = guide_chunks(repo) + controls_chunk(repo, lang) + menu_chunk(repo, lang) + npc_chunk(repo) \
+        + commands_chunk(commands) + screen_chunks(repo) + message_chunks(repo) \
         + overview_chunks(repo) + data_chunks(repo, names) + system_chunks(repo)
     seen = set()
     for c in chunks:

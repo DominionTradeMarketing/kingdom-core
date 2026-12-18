@@ -16,11 +16,11 @@ import xaero.hud.minimap.element.render.MinimapElementRenderProvider;
 import xaero.hud.minimap.element.render.MinimapElementRenderer;
 
 /**
- * Client only, needs Xaero's Minimap. Writes landmark names on the minimap, under their icons (Xaero's draws only a
- * letter there). Registered with the minimap's "over map" elements, the same list Xaero's waypoints use, so Xaero's
- * places each name for us, rotation and zoom included. Town buildings have no Xaero's icon on the minimap, so they
- * get a small dot. Names for places past the minimap's edge are left out (their icon at the edge shows the way),
- * and a name that would cover another is skipped, nearest and most important first.
+ * Client only, needs Xaero's Minimap. Our markers on the minimap (we no longer make Xaero's waypoints): one small icon
+ * per place inside the minimap, no names, except the town's building names while you're in town (Place names on).
+ * Places past the minimap's edge are left off, like WoW's minimap, except the HUD goal (quest target), which sits on
+ * the edge to show the way. Registered with the minimap's "over map" elements, so Xaero's places each one for us,
+ * rotation and zoom included. Types turned off in the world map's Map key (MapPrefs) are skipped here too.
  */
 final class LandmarkMinimapRenderer extends MinimapElementRenderer<MapLandmarks.Landmark, LandmarkMinimapRenderer.Context> {
     static final class Context {
@@ -28,12 +28,11 @@ final class LandmarkMinimapRenderer extends MinimapElementRenderer<MapLandmarks.
         Iterator<MapLandmarks.Landmark> it;
         final List<float[]> taken = new ArrayList<>();
         boolean playerInTown;
-        int drawn;
+        int drawn, icons, goal, goalEdge;
     }
 
-    /** Names drawn on the minimap last frame, and the minimap text scale then (play test). */
-    static volatile int lastDrawn;
-    static volatile float lastScale;
+    /** Names and icons drawn on the minimap last frame, and whether the goal was drawn / on the edge (play test). */
+    static volatile int lastDrawn, lastIcons, lastGoal, lastGoalEdge;
 
     private LandmarkMinimapRenderer(Reader reader, Provider provider, Context context) {
         super(reader, provider, context);
@@ -46,43 +45,60 @@ final class LandmarkMinimapRenderer extends MinimapElementRenderer<MapLandmarks.
     @Override
     public boolean renderElement(MapLandmarks.Landmark l, boolean highlighted, boolean outOfBounds, double depth, float optionalScale,
             double partialX, double partialY, MinimapElementRenderInfo info, GuiGraphics g, MultiBufferSource.BufferSource buffers) {
-        if (outOfBounds) return false;
-        if (l.kind().equals("town") && context.playerInTown) return false;
-        Minecraft mc = Minecraft.getInstance();
+        if (outOfBounds && !l.isGoal()) return false;
+        if (l.kind().equals("town") && context.playerInTown) return false; // in town its buildings show instead
+        if (l.isBuilding() && !context.playerInTown) return false;
         float px = (float) partialX, py = (float) partialY;
-        if (l.isBuilding()) {
-            g.fill(Math.round(px) - 1, Math.round(py) - 1, Math.round(px) + 2, Math.round(py) + 2, 0xFF000000);
-            g.fill(Math.round(px), Math.round(py), Math.round(px) + 1, Math.round(py) + 1, 0xFF7FE3E3);
-        }
-        float textScale = Math.max(0.5f, optionalScale * 0.75f);
-        lastScale = textScale;
-        float top = py + (l.isBuilding() ? 3 : 6) * Math.max(1f, optionalScale);
-        String text = l.kind().equals("gate") && !l.known() ? l.name() + " ?" : l.name();
-        if (MapLandmarks.label(g, mc.font, text, MapLandmarks.textColor(l), px, top, textScale, context.taken)) {
-            context.drawn++;
+        float unit = 0.5f * Math.max(1f, optionalScale);
+        g.pose().pushPose();
+        g.pose().translate(0, 0, l.isGoal() ? 2 : 1); // the goal on top of the place icons
+        String crest = l.kind().equals("kingdom") || l.kind().equals("clan") ? com.dominiontrademarketing.kingdomcore.client.Crest.ofClan(l.name()) : "";
+        if (!crest.isEmpty()) com.dominiontrademarketing.kingdomcore.client.Crest.drawCentered(g, crest, px, py, 14 * unit);
+        else MapIcons.draw(g, l.kind(), l.known(), px, py, l.isBuilding() ? unit * 0.8f : unit, 255);
+        g.pose().popPose();
+        context.icons++;
+        if (l.isGoal()) {
+            context.goal = 1;
+            if (outOfBounds) context.goalEdge = 1;
             return true;
         }
-        return false;
+        if (!l.isBuilding() || !MapPrefs.shown("names")) return true;
+        Minecraft mc = Minecraft.getInstance();
+        float textScale = Math.max(0.5f, optionalScale * 0.6f);
+        if (MapLandmarks.label(g, mc.font, l.name(), MapLandmarks.textColor(l), px, py + 3 * Math.max(1f, optionalScale), textScale, context.taken)) {
+            context.drawn++;
+        }
+        return true;
     }
 
     @Override
     public void preRender(MinimapElementRenderInfo info, MultiBufferSource.BufferSource buffers, MultiTextureRenderTypeRendererProvider multi) {
         context.taken.clear();
         context.drawn = 0;
+        context.icons = 0;
+        context.goal = 0;
+        context.goalEdge = 0;
         double x = info.renderPos.x, z = info.renderPos.z;
-        context.order = MapLandmarks.byPriority(x, z);
+        List<MapLandmarks.Landmark> order = new ArrayList<>();
         context.playerInTown = false;
-        for (MapLandmarks.Landmark l : context.order) {
+        for (MapLandmarks.Landmark l : MapLandmarks.byPriority(x, z)) {
             if (l.kind().equals("town")) {
                 double dx = l.x() - x, dz = l.z() - z;
                 context.playerInTown = dx * dx + dz * dz < 200 * 200;
             }
+            if (MapPrefs.shown(l.kind())) order.add(l);
         }
+        // Xaero's draws in list order, so the most important go last (on top)
+        java.util.Collections.reverse(order);
+        context.order = order;
     }
 
     @Override
     public void postRender(MinimapElementRenderInfo info, MultiBufferSource.BufferSource buffers, MultiTextureRenderTypeRendererProvider multi) {
         lastDrawn = context.drawn;
+        lastIcons = context.icons;
+        lastGoal = context.goal;
+        lastGoalEdge = context.goalEdge;
     }
 
     @Override

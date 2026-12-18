@@ -48,6 +48,12 @@ public final class Cooldowns {
         readyAt.remove(key);
     }
 
+    /** Brings {@code key} forward by {@code ticks} (never below ready). Does nothing if it isn't cooling down. */
+    public void shorten(String key, long ticks) {
+        Long ready = readyAt.get(key);
+        if (ready != null) readyAt.put(key, ready - Math.max(0, ticks));
+    }
+
     public void clear() {
         readyAt.clear();
         length.clear();
@@ -56,5 +62,12 @@ public final class Cooldowns {
     /** Whole seconds left, rounded up, for messages. */
     public static long ticksToSeconds(long ticks) {
         return (ticks + 19) / 20;
+    }
+
+    /** Takes {@code ticks} off every cooldown still running (never below ready). */
+    public void shorten(long ticks, long now) {
+        for (Map.Entry<String, Long> e : readyAt.entrySet()) {
+            if (e.getValue() > now) e.setValue(Math.max(now, e.getValue() - ticks));
+        }
     }
 }

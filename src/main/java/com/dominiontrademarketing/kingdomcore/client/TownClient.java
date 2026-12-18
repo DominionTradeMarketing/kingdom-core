@@ -103,12 +103,21 @@ public final class TownClient {
         boolean away = ClientState.bool(m, "away");
         boolean leader = ClientState.bool(m, "leader");
         int lv = ClientState.integer(m, "lv");
+        boolean companion = ClientState.bool(m, "companion");
 
         // face: their skin's head, framed like an item slot; greyed when offline
         Panels.slot(g, x + 1, y + 1, 20, offline ? 0xFF3A3842 : HudStyle.TRIM, 0xFF101018);
-        var info = mc.getConnection() == null ? null : mc.getConnection().getPlayerInfo(name);
-        if (info != null) net.minecraft.client.gui.components.PlayerFaceRenderer.draw(g, info.getSkin(), x + 3, y + 3, 16);
+        var info = companion || mc.getConnection() == null ? null : mc.getConnection().getPlayerInfo(name);
+        if (companion) g.renderItem(ClientState.icon(ClientState.str(m, "icon")), x + 3, y + 3);
+        else if (info != null) net.minecraft.client.gui.components.PlayerFaceRenderer.draw(g, info.getSkin(), x + 3, y + 3, 16);
         else g.renderItem(ClientState.icon("minecraft:player_head"), x + 3, y + 3);
+        // their clan's crest, small, on the corner of the face
+        if (!companion) {
+            g.pose().pushPose();
+            g.pose().translate(0, 0, 150);
+            Crest.draw(g, Crest.of(name), x + 13, y + 13, 10);
+            g.pose().popPose();
+        }
         if (offline || dead) {
             g.pose().pushPose();
             g.pose().translate(0, 0, 200);
@@ -120,7 +129,8 @@ public final class TownClient {
         // name line: crown for the leader, name cut to fit, level on the right
         int tx = x + 25;
         int right = x + w;
-        String lvText = lv > 0 ? "Lv " + lv : "";
+        // a companion shows what it's doing ("Healing you", "Taunting 3") where a player shows their level
+        String lvText = companion ? HudStyle.fit(font, ClientState.str(m, "status"), right - tx - font.width(name) - 4) : lv > 0 ? "Lv " + lv : "";
         int nameW = right - tx - (lvText.isEmpty() ? 0 : font.width(lvText) + 4);
         int nx = tx;
         if (leader) {
@@ -129,7 +139,7 @@ public final class TownClient {
             nameW -= 10;
         }
         g.drawString(font, HudStyle.fit(font, name, nameW), nx, y + 1, offline ? HudStyle.MUTED : HudStyle.TEXT, true);
-        if (!lvText.isEmpty()) g.drawString(font, lvText, right - font.width(lvText), y + 1, HudStyle.GOLD, true);
+        if (!lvText.isEmpty()) g.drawString(font, lvText, right - font.width(lvText), y + 1, companion ? 0xFF8FE39A : HudStyle.GOLD, true);
 
         // health: the painted bar, small, with the number (or state) inside
         int bw = right - tx;

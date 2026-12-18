@@ -215,6 +215,11 @@ public final class PartyManager {
                 .chip("Within " + Definitions.town().partyShareRange() + " blocks", "info").chip("No friendly fire", "info");
         intro.forEach(d::line);
         partyRows(d, player);
+        d.section("Companions");
+        var r = com.dominiontrademarketing.kingdomcore.data.KingdomData.get(player.server).player(player.getUUID());
+        d.action("minecraft:totem_of_undying", "Companions", r.companions.isEmpty()
+                ? "Allies who fight beside you. Your first: the Cleric, after the Naga"
+                : "What each one does, and call one (G key)", "kingdom companion");
         d.close("Close");
         ClientSync.openDialog(player, d);
     }
@@ -389,11 +394,12 @@ public final class PartyManager {
         }
     }
 
-    /** Gives {@code mate} their share of {@code killer}'s kill: quest kill credit, XP and coins, with one action bar line. */
+    /**
+     * Gives {@code mate} their share of {@code killer}'s kill: quest kill credit and coins, with one action bar line.
+     * Level XP is shared by {@link com.dominiontrademarketing.kingdomcore.level.Levels}; vanilla XP is gone (lean loot, 2026-12-18).
+     */
     public static void shareKill(ServerPlayer killer, LivingEntity dead, ServerPlayer mate) {
         var town = Definitions.town();
-        int baseXp = dead.level() instanceof net.minecraft.server.level.ServerLevel sl ? dead.getExperienceReward(sl, killer) : 0;
-        int xp = (int) Math.round(baseXp * town.partyXpShare());
         int coins = (int) Math.round(com.dominiontrademarketing.kingdomcore.economy.Coins.killReward(dead, killer) * town.partyCoinShare());
         String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(dead.getType()).toString();
         KingdomData data = KingdomData.get(killer.server);
@@ -412,10 +418,8 @@ public final class PartyManager {
             data.setDirty();
             com.dominiontrademarketing.kingdomcore.quest.QuestManager.autoComplete(mate);
         }
-        if (xp > 0) mate.giveExperiencePoints(xp);
         if (coins > 0) com.dominiontrademarketing.kingdomcore.economy.Coins.give(mate, coins, null);
         List<String> got = new ArrayList<>();
-        if (xp > 0) got.add("+" + xp + " XP");
         if (coins > 0) got.add("+" + coins + " coin" + (coins == 1 ? "" : "s"));
         if (!moved.isEmpty()) got.add("counts for " + String.join(", ", moved));
         if (!got.isEmpty()) {

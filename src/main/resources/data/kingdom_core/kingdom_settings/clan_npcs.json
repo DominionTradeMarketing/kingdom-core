@@ -25,12 +25,17 @@
   "blessing_minutes": 10,
   "blessing_cooldown_minutes": 30,
   "_expeditions_map": "map = where the expedition flag sits on the painted map (textures/gui/kingdom/expedition_map.png, concept 51), 0..1 across and down.",
+  "_expeditions_loot": "Loot goes to the clan stock and is what the kingdom Forge's alloys for that boss's gear tier take (kingdom_recipes/forge.json), so expeditions feed personal gear (fix #15). Draft.",
   "expeditions": [
-    {"boss": "naga", "map": [0.61, 0.85], "name": "Naga Courtyard", "hours": 2, "loot": {"twilightforest:naga_scale": 4, "twilightforest:liveroot": 4}},
-    {"boss": "lich", "map": [0.83, 0.68], "name": "Lich Tower", "hours": 3, "loot": {"twilightforest:ironwood_ingot": 4, "twilightforest:steeleaf_ingot": 4, "minecraft:ender_pearl": 2}},
-    {"boss": "hydra", "map": [0.175, 0.34], "name": "Fire Swamp", "hours": 4, "loot": {"twilightforest:fiery_blood": 2, "twilightforest:torchberries": 6}},
-    {"boss": "ur_ghast", "map": [0.75, 0.26], "name": "Dark Tower", "hours": 6, "loot": {"twilightforest:fiery_tears": 2, "twilightforest:carminite": 3}},
-    {"boss": "snow_queen", "map": [0.513, 0.13], "name": "Aurora Palace", "hours": 8, "loot": {"twilightforest:arctic_fur": 6, "twilightforest:alpha_yeti_fur": 1, "twilightforest:ice_bomb": 2}}
+    {"boss": "naga", "map": [0.61, 0.85], "name": "Naga Courtyard", "hours": 2, "loot": {"twilightforest:naga_scale": 4, "minecraft:iron_ingot": 6, "minecraft:coal": 4, "twilightforest:liveroot": 4}},
+    {"boss": "lich", "map": [0.83, 0.68], "name": "Lich Tower", "hours": 3, "loot": {"twilightforest:exanimate_essence": 3, "minecraft:ender_pearl": 3, "minecraft:iron_ingot": 6}},
+    {"boss": "minoshroom", "map": [0.47, 0.8], "name": "Labyrinth", "hours": 3, "loot": {"minecraft:copper_ingot": 12, "minecraft:iron_ingot": 8, "minecraft:gold_ingot": 3}},
+    {"boss": "hydra", "map": [0.175, 0.34], "name": "Fire Swamp", "hours": 4, "loot": {"twilightforest:fiery_blood": 3, "twilightforest:fiery_ingot": 3, "minecraft:copper_ingot": 8, "twilightforest:torchberries": 6}},
+    {"boss": "knight_phantom", "map": [0.66, 0.44], "name": "Knight Stronghold", "hours": 5, "loot": {"minecraft:gold_ingot": 4, "minecraft:iron_ingot": 8, "minecraft:diamond": 1}},
+    {"boss": "ur_ghast", "map": [0.75, 0.26], "name": "Dark Tower", "hours": 6, "loot": {"twilightforest:fiery_tears": 3, "twilightforest:carminite": 3, "minecraft:gold_ingot": 2}},
+    {"boss": "alpha_yeti", "map": [0.4, 0.17], "name": "Yeti Lair", "hours": 7, "loot": {"twilightforest:alpha_yeti_fur": 2, "minecraft:blue_ice": 2, "minecraft:diamond": 2, "twilightforest:arctic_fur": 6}},
+    {"boss": "snow_queen", "map": [0.513, 0.13], "name": "Aurora Palace", "hours": 8, "loot": {"minecraft:packed_ice": 16, "minecraft:gold_block": 2, "twilightforest:alpha_yeti_fur": 1, "twilightforest:arctic_fur": 6}},
+    {"boss": "drowned_bishop", "map": [0.86, 0.9], "name": "Sunken Cathedral", "hours": 9, "loot": {"kingdom_core:tideglass": 2, "minecraft:prismarine_shard": 12, "minecraft:gold_ingot": 4}}
   ],
   "training": {"max_level": 5, "minutes_per_level": 20, "coins_per_level": 100, "grounds_speed": 2, "health_per_level": 0.2, "power_per_level": 0.2, "empowered_level": 3}
 }

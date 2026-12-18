@@ -37,6 +37,8 @@ public final class PlayerRecord {
     public String training = "";
     /** Real time (ms) the training ends. */
     public long trainingDoneAt = 0;
+    /** Day (contracts clock) of the player's last Barracks drill, -1 = never. One drill a day gives XP (fix #15). */
+    public long drillDay = -1;
     /** Active quests: quest id to per-objective counts. */
     public final Map<String, int[]> activeQuests = new LinkedHashMap<>();
     public final Set<String> completedQuests = new LinkedHashSet<>();
@@ -56,6 +58,8 @@ public final class PlayerRecord {
     public String curse = "";
     /** Fast travel points this player has unlocked by walking to them, like "gate:naga" (travel/FastTravel). */
     public final Set<String> travelSpots = new LinkedHashSet<>();
+    /** Wild sites marked on the map from a watchtower survey, "siteId|x|y|z" (wild/Watchtowers). */
+    public final Set<String> sitesRevealed = new LinkedHashSet<>();
     /** Where to send the player back to after a dungeon. Kept until they are home, so a disconnect or restart still returns them. */
     @Nullable
     public ReturnPoint returnPoint;
@@ -79,6 +83,8 @@ public final class PlayerRecord {
     public int eventsWon = 0;
     /** Wild sites found and looted, and the journal pages found (ids in kingdom_settings/wild.json). */
     public int sitesFound = 0;
+    /** Wild sites this player found, for their map: "siteId|x|y|z" (overworld). */
+    public final Set<String> sitesMapped = new LinkedHashSet<>();
     public int sitesLooted = 0;
     /** Mining (mining/MiningPerks): ores mined with a pickaxe (not silk touch), the best mining rank paid out, geodes cracked. */
     public long oresMined = 0;
@@ -91,6 +97,9 @@ public final class PlayerRecord {
     public int[] contractProgress = new int[0];
     public int contractPaid = 0;
     public boolean contractChest = false;
+    /** Silver Edge bought at the Blacksmith (enemy/SilverBane), and whether the "silver burns them" hint was shown. */
+    public boolean silverEdge = false;
+    public boolean silverHinted = false;
     /** Player level (1 and up) and XP toward the next level. */
     public int level = 1;
     public long xp = 0;
@@ -98,6 +107,12 @@ public final class PlayerRecord {
     public final Set<String> biomes = new LinkedHashSet<>();
     /** Level powers the player switched off: "aura", "heroic_leap". */
     public final Set<String> powersOff = new LinkedHashSet<>();
+    /** Spin-off classes this player has unlocked (skills/SpinOffs). Kept forever. */
+    public final Set<String> classUnlocks = new LinkedHashSet<>();
+    /** Spin-off trial progress: enemies finished with the parent class's skills, per spin-off id. */
+    public final Map<String, Integer> trialKills = new LinkedHashMap<>();
+    /** Rare world bosses this player slew or helped slay, as entity ids (for spin-off unlocks). */
+    public final Set<String> rareKills = new LinkedHashSet<>();
 
     public record ReturnPoint(String dimension, double x, double y, double z, float yaw, float pitch) {
         CompoundTag save() {
@@ -131,7 +146,12 @@ public final class PlayerRecord {
 
     /** True if the player's current class has this skill bought. */
     public boolean has(String classId, String skillId) {
-        return classId.equals(this.classId) && skills.getOrDefault(classId, Set.of()).contains(skillId);
+        if (classId.equals(this.classId)) return skills.getOrDefault(classId, Set.of()).contains(skillId);
+        // a spin-off runs the skills it keeps from its parent: "warrior:toughness" counts for a Werewolf who owns it
+        var current = Definitions.classes().get(this.classId);
+        if (current == null || !current.spinOff()) return false;
+        var skill = current.skill(skillId);
+        return skill != null && classId.equals(skill.from()) && skills.getOrDefault(this.classId, Set.of()).contains(skillId);
     }
 
     CompoundTag save() {
@@ -173,6 +193,7 @@ public final class PlayerRecord {
         t.putBoolean("mapShared", mapShared);
         t.putString("curse", curse);
         t.put("travelSpots", strings(travelSpots));
+        t.put("sitesRevealed", strings(sitesRevealed));
         CompoundTag ready = new CompoundTag();
         questReadyAt.forEach(ready::putLong);
         t.put("questReadyAt", ready);
@@ -190,6 +211,7 @@ public final class PlayerRecord {
         t.putString("title", title);
         t.putInt("eventsWon", eventsWon);
         t.putInt("sitesFound", sitesFound);
+        t.put("sitesMapped", strings(sitesMapped));
         t.putInt("sitesLooted", sitesLooted);
         t.putLong("oresMined", oresMined);
         t.putInt("miningRank", miningRank);
@@ -197,13 +219,21 @@ public final class PlayerRecord {
         t.put("lore", strings(lore));
         t.putInt("chestsEarned", chestsEarned);
         t.putLong("contractDay", contractDay);
+        t.putLong("drillDay", drillDay);
         t.putIntArray("contractProgress", contractProgress);
         t.putInt("contractPaid", contractPaid);
         t.putBoolean("contractChest", contractChest);
+        t.putBoolean("silverEdge", silverEdge);
+        t.putBoolean("silverHinted", silverHinted);
         t.putInt("level", level);
         t.putLong("xp", xp);
         t.put("biomes", strings(biomes));
         t.put("powersOff", strings(powersOff));
+        t.put("classUnlocks", strings(classUnlocks));
+        t.put("rareKills", strings(rareKills));
+        CompoundTag trials = new CompoundTag();
+        trialKills.forEach(trials::putInt);
+        t.put("trialKills", trials);
         return t;
     }
 
@@ -242,6 +272,7 @@ public final class PlayerRecord {
         r.mapShared = t.getBoolean("mapShared");
         r.curse = t.getString("curse");
         readStrings(t.getList("travelSpots", Tag.TAG_STRING), r.travelSpots);
+        readStrings(t.getList("sitesRevealed", Tag.TAG_STRING), r.sitesRevealed);
         CompoundTag ready = t.getCompound("questReadyAt");
         for (String id : ready.getAllKeys()) r.questReadyAt.put(id, ready.getLong(id));
         CompoundTag pouchTag = t.getCompound("pouch");
@@ -259,6 +290,7 @@ public final class PlayerRecord {
         r.title = t.getString("title");
         r.eventsWon = t.getInt("eventsWon");
         r.sitesFound = t.getInt("sitesFound");
+        readStrings(t.getList("sitesMapped", Tag.TAG_STRING), r.sitesMapped);
         r.sitesLooted = t.getInt("sitesLooted");
         r.oresMined = t.getLong("oresMined");
         r.miningRank = t.getInt("miningRank");
@@ -266,13 +298,20 @@ public final class PlayerRecord {
         readStrings(t.getList("lore", Tag.TAG_STRING), r.lore);
         r.chestsEarned = t.getInt("chestsEarned");
         r.contractDay = t.contains("contractDay") ? t.getLong("contractDay") : -1;
+        r.drillDay = t.contains("drillDay") ? t.getLong("drillDay") : -1;
         r.contractProgress = t.getIntArray("contractProgress");
         r.contractPaid = t.getInt("contractPaid");
         r.contractChest = t.getBoolean("contractChest");
+        r.silverEdge = t.getBoolean("silverEdge");
+        r.silverHinted = t.getBoolean("silverHinted");
         r.level = Math.max(1, t.getInt("level"));
         r.xp = Math.max(0, t.getLong("xp"));
         readStrings(t.getList("biomes", Tag.TAG_STRING), r.biomes);
         readStrings(t.getList("powersOff", Tag.TAG_STRING), r.powersOff);
+        readStrings(t.getList("classUnlocks", Tag.TAG_STRING), r.classUnlocks);
+        readStrings(t.getList("rareKills", Tag.TAG_STRING), r.rareKills);
+        CompoundTag trials = t.getCompound("trialKills");
+        for (String k : trials.getAllKeys()) r.trialKills.put(k, trials.getInt(k));
         return r;
     }
 

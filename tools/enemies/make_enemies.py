@@ -168,9 +168,17 @@ def extra_skin_details(role, img):
         for (dx, dy) in ((1, 2), (5, 4), (2, 7), (6, 9)):              # rust
             s.px(bx + dx, by + dy, hexc("a0582a"), 0)
     if role == "bone_caller":
-        s.rect(fx + 1, fy + 2, 6, 6, hexc("101014"), 0)                # face in the hood's shadow
+        # a gaunt, bone-pale face under the hood (never a black void): sunken sockets with green pupils,
+        # hollow cheeks and a thin mouth in a darker tone of the same skin
+        s.rect(fx, fy + 2, 8, 6, hexc("c8c4b8"), 0)
+        s.rect(fx + 1, fy + 3, 2, 2, hexc("6a6a70"), 0)
+        s.rect(fx + 5, fy + 3, 2, 2, hexc("6a6a70"), 0)
         s.px(fx + 2, fy + 4, hexc("60f060"), 0)
         s.px(fx + 5, fy + 4, hexc("60f060"), 0)
+        s.rect(fx + 3, fy + 5, 2, 1, hexc("a8a49a"), 0)                # nose shadow
+        s.px(fx + 1, fy + 6, hexc("a8a49a"), 0)                        # hollow cheeks
+        s.px(fx + 6, fy + 6, hexc("a8a49a"), 0)
+        s.rect(fx + 3, fy + 6, 2, 1, hexc("8a857c"), 0)                # mouth
     if role == "sun_cursed":
         for part in (make_skins.HEAD, make_skins.BODY):                # bandage stripes
             for name, (x, y, w, h) in s.faces(*part).items():
@@ -888,15 +896,7 @@ def paint_boss_skins():
     img = make_skins.paint(ispec)
     s2 = make_skins.Skin("ilvrae-x")
     s2.img = img
-    hf = s2.faces(*make_skins.HAT)
-    for name in ("front", "right", "left", "back"):                    # spiked obsidian crown
-        x, y, w, h = hf[name]
-        for i in range(0, w, 2):
-            s2.rect(x + i, y, 1, 2, hexc("1a1420"), 0)
-        s2.rect(x, y + 2, w, 1, hexc("2a1a3a"), 0)
-    x, y, w, h = hf["front"]
-    s2.px(x + 3, y + 2, hexc("b080f0"), 0)
-    s2.px(x + 4, y + 2, hexc("b080f0"), 0)
+    # (the obsidian crown is a 3D part now: humanoid_decor.ilvrae)
     img = restyle_skin(img)
     img.save(out("textures", "entity", "enemy", "ilvrae.png"))
     done["ilvrae"] = img
@@ -907,12 +907,7 @@ def paint_boss_skins():
     img = make_skins.paint(spec)
     s = make_skins.Skin("countess-x")
     s.img = img
-    hf = s.faces(*make_skins.HAT)
-    x, y, w, h = hf["front"]
-    for i in range(0, 8, 2):  # silver tiara
-        s.px(x + i, y + 1, hexc("d8d8e0"), 0)
-    s.px(x + 3, y, hexc("c01818"), 0)
-    s.px(x + 4, y, hexc("d8d8e0"), 0)
+    # (the crown is a 3D part now: humanoid_decor.crimson_countess)
     bx, by, bw, bh = s.faces(*make_skins.BODY)["front"]
     for i in range(0, 8, 2):  # black lace bodice
         s.rect(bx + i, by + 2, 1, 5, hexc("1a1a1a"))
@@ -1120,6 +1115,13 @@ if __name__ == "__main__":
     import slime_decor  # noqa: E402  (shards, lily pad, cactus, horns on the slimes)
     slime_decor.make_all()
     models.update(creatures.make_all())
+    import remodel  # noqa: E402  (round 3: reference-based remodels replace the older models of the same name)
+    models.update({n: getattr(remodel, "make_" + n)() for n in remodel.REMODELED})
+    import act2  # noqa: E402  (Act 2 gate bosses past the Snow Queen)
+    models.update({n: getattr(act2, "make_" + n)() for n in act2.ACT2})
+    import act2_items  # noqa: E402,F401  (their drop icons, written on import)
+    import humanoid_decor  # noqa: E402  (3D hoods, capes, robes... on the player-model enemies)
+    humanoid_decor.make_all()
     boss_skins = paint_boss_skins()
     secret = make_secret_items()
     icons = make_icons()

@@ -1,11 +1,34 @@
 {
-  "_comment": "Strength (amount = level) on the owner and everyone near.",
+  "_comment": "Support. Every interval gives everyone near Strength (amount = level) for buff_seconds; flasks weaken monsters. Rebalanced 2026-12-18: Strength was on all the time. Draft numbers.",
   "name": "Alchemist",
+  "role": "Support",
+  "summary": "Throws a war tonic every few seconds (Strength for you and your party for a short while) and flasks that weaken monsters so they hit softer.",
   "ability": "strength",
   "amount": 1,
-  "interval_seconds": 8,
-  "radius": 8,
+  "interval_seconds": 14,
+  "radius": 10,
   "recall_seconds": 60,
   "max_health": 26,
-  "skin": "minecraft:textures/entity/player/wide/noor.png"
+  "attack": "ranged",
+  "attack_damage": 3,
+  "attack_seconds": 2.0,
+  "hand": "minecraft:splash_potion",
+  "skin": "minecraft:textures/entity/player/wide/noor.png",
+  "barks": {
+    "call": [
+      "Fresh brews, still warm.",
+      "Mind the fumes."
+    ],
+    "fight": [
+      "Catch!",
+      "Bottoms up!",
+      "Try this one!"
+    ],
+    "down": [
+      "Wrong... mixture..."
+    ]
+  },
+  "tuning": {
+    "buff_seconds": 6
+  }
 }
