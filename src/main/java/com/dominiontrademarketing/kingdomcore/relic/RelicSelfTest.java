@@ -141,7 +141,7 @@ public final class RelicSelfTest {
             for (Relic r : all) {
                 BlockPos at = row.offset(0, 0, (n++ - 3) * 96);
                 ChunkPos c = new ChunkPos(at);
-                for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) level.getChunk(c.x + dx, c.z + dz);
+                for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) level.getChunk(c.x + dx, c.z + dz);
                 int surface = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at.getX(), at.getZ());
                 BlockPos ped = RelicSites.moveSite(level, r, at);
                 peds.put(r.id(), ped);
@@ -154,7 +154,8 @@ public final class RelicSelfTest {
                 if (RelicSites.displays(level, ped).size() != 1) bad.add(r.id() + ": " + RelicSites.displays(level, ped).size() + " relics on show");
                 RelicSites.showRelic(level, r.id(), e);
                 if (RelicSites.displays(level, ped).size() != 1) bad.add(r.id() + ": shown twice");
-                boolean room = false;
+                // only relics with guardians need standing room (the Sword in the Stone is ringed by water)
+                boolean room = r.trial().type() != TrialType.WAVES;
                 for (int tries = 0; tries < 4 && !room; tries++) room = !RelicSites.spot(level, ped, r.underground() ? 4 : 5, r.underground() ? 0 : 4).equals(ped.above());
                 if (!room) bad.add(r.id() + ": nowhere for a guardian to stand");
                 if (r.underground()) {
