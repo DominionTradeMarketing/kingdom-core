@@ -84,6 +84,7 @@
       "src/main/java/com/dominiontrademarketing/kingdomcore/rules/ShopDefinition.java",
       "src/main/resources/data/kingdom_core/kingdom_shops/**",
       "src/main/java/com/dominiontrademarketing/kingdomcore/client/DialogScreen.java",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/client/WorkbenchScreen.java",
       "src/main/java/com/dominiontrademarketing/kingdomcore/client/ShopScreen.java",
       "src/main/java/com/dominiontrademarketing/kingdomcore/client/BountyBoardScreen.java",
       "src/main/java/com/dominiontrademarketing/kingdomcore/client/SkinnedHumanoidRenderer.java",

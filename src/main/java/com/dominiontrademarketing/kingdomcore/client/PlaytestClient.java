@@ -425,6 +425,7 @@ public final class PlaytestClient {
                     return null;
                 });
                 close(s);
+                blacksmithMenu(s, p);
                 talkTo(s, role.title(), p);
             }
             // shops: the button that opens one, or the NPC opens it straight away
@@ -464,6 +465,48 @@ public final class PlaytestClient {
             });
             close(s);
         }
+    }
+
+    /**
+     * With a class the Blacksmith is the tabbed workbench (person 2026-12-18: upgrades "all at the bottom", More rows
+     * "hidden", "remake the blacksmith menu"): Upgrade is the first tab and already open, every other job is one
+     * labelled tab away, and each tab passes the layout and readability checks. The class is cleared again after.
+     */
+    private static void blacksmithMenu(List<Step> s, int[] p) {
+        final String[] classBefore = new String[1];
+        run(s, () -> classBefore[0] = ClientState.classId());
+        cmd(s, "kingdom admin class warrior");
+        waitFor(s, "class warrior to be chosen", () -> "warrior".equals(ClientState.classId()), 100);
+        talkTo(s, NpcManager.Role.BLACKSMITH.title(), p);
+        waitFor(s, "the Blacksmith's workbench", () -> Minecraft.getInstance().screen instanceof WorkbenchScreen, 100);
+        check(s, () -> {
+            if (!(Minecraft.getInstance().screen instanceof WorkbenchScreen w)) return "the Blacksmith didn't open the tabbed workbench for a Warrior";
+            List<String> tabs = w.tabNames();
+            note("Blacksmith tabs: " + tabs + ", rows on the first: " + w.rowCount());
+            if (tabs.isEmpty() || !tabs.get(0).equals("Upgrade")) return "the Blacksmith's first tab isn't Upgrade: " + tabs;
+            for (String need : List.of("Alloys", "Extras", "Salvage", "Shop")) {
+                if (!tabs.contains(need)) return "the Blacksmith has no " + need + " tab: " + tabs;
+            }
+            return w.rowCount() == 0 ? "the Upgrade tab lists no gear pieces" : null;
+        });
+        layout(s, "Blacksmith workbench");
+        shot(s, "npc-blacksmith-workbench");
+        for (String tab : List.of("Alloys", "Extras")) {
+            run(s, () -> {
+                if (Minecraft.getInstance().screen instanceof WorkbenchScreen w) w.openTab(tab);
+            });
+            waitTicks(s, 5);
+            check(s, () -> Minecraft.getInstance().screen instanceof WorkbenchScreen w && w.rowCount() > 0 ? null
+                    : "the Blacksmith's " + tab + " tab is empty");
+            layout(s, "Blacksmith workbench " + tab);
+            shot(s, "npc-blacksmith-workbench-" + tab.toLowerCase(Locale.ROOT));
+        }
+        close(s);
+        later(s, x -> {
+            String back = classBefore[0] == null || classBefore[0].isEmpty() ? "none" : classBefore[0];
+            cmd(x, "kingdom admin class " + back);
+            waitFor(x, "the class to be put back", () -> ClientState.classId().equals("none".equals(back) ? "" : back), 100);
+        });
     }
 
     /**

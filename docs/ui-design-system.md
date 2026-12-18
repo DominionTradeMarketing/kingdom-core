@@ -95,3 +95,10 @@ A clan's crest (picked in the Kingdom Book) is shown small wherever the clan or 
 name tags and in the player list (a 9 px glyph in the `kingdom_core:icons` font), on the corner of the face in party
 frames (10 px), in the header of a player's profile (22 px), in the Kingdom Book header, and as the kingdom's icon on
 the minimap and world map. Code: `client/Crest`; the HUD sync sends `crests` and `clanCrests`.
+
+## Crafting NPC screens (added 2026-12-18)
+- Asked by the person on the Blacksmith: "Why is this all at the bottom?", "This is hidden", "remake the blacksmith menu to be better". The old screen was one long dialog list: ten tiers first, the pieces you can upgrade last, the rest behind "More".
+- An NPC with several jobs gets `client/WorkbenchScreen` instead of a dialog, after the tabbed crafting windows of other RPGs (Diablo 4 blacksmith, WoW crafting): header with coins, one progress strip (a pip per tier), a tab per job, the tab's choices as a list on the left, the chosen one's details and one big button on the right.
+- Rules: the first tab is the thing players come for and opens on the first row that is ready; a number on the tab says how many are ready; nothing is behind "More"; every need shows have / need in green or red and where it comes from; keys 1-9 pick a tab, Up/Down a row, Enter presses the button.
+- The Blacksmith (`npc/BlacksmithMenu`): Upgrade, Alloys, Reforge, Extras (amulet, Silver Edge), Salvage, Shop. Rows that other systems add with `ClientSync.Dialog` are converted as they are, so those systems need no change. Without a class he is still the short dialog that sends you to the Class Master.
+- The play test opens it as a Warrior and runs the layout and readability checks on the Upgrade, Alloys and Extras tabs.

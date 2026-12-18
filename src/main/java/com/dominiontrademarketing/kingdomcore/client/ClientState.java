@@ -91,6 +91,7 @@ public final class ClientState {
         return switch (screen) {
             case "skills" -> new SkillScreen(bool(o, "master"));
             case "dialog" -> new DialogScreen(o);
+            case "workbench" -> new WorkbenchScreen(o);
             case "board" -> new BountyBoardScreen(o);
             case "shop" -> new ShopScreen(o);
             case "bestiary" -> new BestiaryScreen(o);
