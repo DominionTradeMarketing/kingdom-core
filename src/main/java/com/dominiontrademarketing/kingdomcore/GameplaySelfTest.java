@@ -124,6 +124,7 @@ public final class GameplaySelfTest {
         out.add(part("screens and HUD data", () -> screens(level, hero, center)));
         out.add(part("discord bridge off without a config", GameplaySelfTest::discord));
         out.add(part("pistons and monsters can't grief protected land", () -> landGuards(level, center)));
+        out.add(part("cave spiders find cave mouths", () -> caveMouths(level)));
         out.add(part("town building names", () -> townLabels(level)));
         out.add(part("every item, mob and effect has a name, model and icon", GameplaySelfTest::assets));
         out.add(part("kingdom book and station screens", () -> kingdomScreens(level, hero)));
@@ -410,6 +411,18 @@ public final class GameplaySelfTest {
                         && quest.objectives().stream().allMatch(o -> o.type() == QuestDefinition.ObjectiveType.KILL);
                 QuestDefinition.Objective lastObjective = quest.objectives().isEmpty() ? null : quest.objectives().get(quest.objectives().size() - 1);
                 for (QuestDefinition.Objective o : quest.objectives()) {
+                    // Every creature a quest sends you after must spawn in our wilds, so the arrow and the hunt helper can
+                    // lead you to it (play test 2026-12-18: "How do you find this?" for Twilight Forest redcaps), and every
+                    // modded hand-in item must name the creature that drops it.
+                    if (!o.hunt().isEmpty()) {
+                        var huntType = EntityType.byString(o.hunt());
+                        // monsters only: farm animals (the Tanner's cows) live everywhere already
+                        if (huntType.isPresent() && huntType.get().getCategory() == net.minecraft.world.entity.MobCategory.MONSTER
+                                && com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns.info(huntType.get()) == null)
+                            bad.add(quest.id() + " sends players after " + o.hunt() + ", which never spawns in the wilds");
+                    }
+                    if (o.type() == QuestDefinition.ObjectiveType.DELIVER && !o.target().startsWith("minecraft:") && o.from().isEmpty())
+                        bad.add(quest.id() + " asks for " + o.target() + " with no creature that drops it (\"from\")");
                     switch (o.type()) {
                         case KILL -> {
                             var type = EntityType.byString(o.target());
@@ -1091,6 +1104,37 @@ public final class GameplaySelfTest {
     }
 
     // ------------------------------------------------------------ land guards
+
+    /** A pit with a tunnel going in counts as a cave mouth (enemy/CaveSpiders); flat ground and a shallow dip don't. */
+    private static String caveMouths(ServerLevel level) {
+        List<String> bad = new ArrayList<>();
+        int x0 = 430_000, z0 = 430_000;
+        // a block of stone up to y 70, nothing above
+        for (int dx = -7; dx <= 7; dx++) {
+            for (int dz = -7; dz <= 7; dz++) {
+                for (int y = 55; y < level.getMaxBuildHeight(); y++) {
+                    BlockPos p = new BlockPos(x0 + dx, y, z0 + dz);
+                    if (y <= 70) level.setBlock(p, Blocks.STONE.defaultBlockState(), 2);
+                    else if (!level.getBlockState(p).isAir()) level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+                }
+            }
+        }
+        if (com.dominiontrademarketing.kingdomcore.enemy.CaveSpiders.caveMouth(level, x0 + 2, z0 + 2) != null) bad.add("flat ground counted as a cave");
+        // a shaft 6 deep with a tunnel going in at the bottom
+        for (int y = 65; y <= 70; y++) level.setBlock(new BlockPos(x0, y, z0), Blocks.AIR.defaultBlockState(), 2);
+        level.setBlock(new BlockPos(x0 + 1, 65, z0), Blocks.AIR.defaultBlockState(), 2);
+        level.setBlock(new BlockPos(x0 + 2, 65, z0), Blocks.AIR.defaultBlockState(), 2);
+        BlockPos mouth = com.dominiontrademarketing.kingdomcore.enemy.CaveSpiders.caveMouth(level, x0, z0);
+        if (mouth == null || mouth.getY() != 65) bad.add("cave mouth not found in a shaft with a tunnel (got " + mouth + ", surface y "
+                + level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x0, z0) + ", rim y "
+                + level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x0 + 5, z0) + ", floor "
+                + level.getBlockState(new BlockPos(x0, 65, z0)) + ", tunnel " + level.getBlockState(new BlockPos(x0 + 1, 65, z0)) + ")");
+        // a 2-deep dip is just a dip
+        level.setBlock(new BlockPos(x0 - 2, 70, z0 - 2), Blocks.AIR.defaultBlockState(), 2);
+        level.setBlock(new BlockPos(x0 - 2, 69, z0 - 2), Blocks.AIR.defaultBlockState(), 2);
+        if (com.dominiontrademarketing.kingdomcore.enemy.CaveSpiders.caveMouth(level, x0 - 2, z0 - 2) != null) bad.add("a 2-block dip counted as a cave");
+        return bad.isEmpty() ? "OK" : "FAIL " + bad;
+    }
 
     private static String landGuards(ServerLevel level, BlockPos center) {
         List<String> bad = new ArrayList<>();

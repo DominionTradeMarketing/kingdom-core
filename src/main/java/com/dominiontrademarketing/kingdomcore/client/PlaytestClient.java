@@ -1956,6 +1956,9 @@ public final class PlaytestClient {
             String file = String.format(Locale.ROOT, "%02d-%s.png", ++shotCount, name);
             Screenshot.grab(mc.gameDirectory, file, mc.getMainRenderTarget(), msg -> {});
             SHOTS.add(section + "|" + file);
+            // HUD tracker text too long even for two lines (play test 2026-12-18: a cut "Done! Hand it in: quest log (")
+            if (!HudLayer.CLIPPED.isEmpty()) problem(name + ": HUD tracker text doesn't fit: " + HudLayer.CLIPPED);
+            HudLayer.CLIPPED.clear();
         });
     }
 

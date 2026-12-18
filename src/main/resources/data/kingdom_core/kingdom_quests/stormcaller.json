@@ -15,7 +15,9 @@
       "type": "deliver",
       "target": "twilightforest:carminite",
       "count": 4,
-      "text": "Carminite"
+      "text": "Carminite",
+      "from": "kingdom_core:wailing_banshee",
+      "hint": "Every banshee drops carminite while you need it."
     }
   ],
   "rewards": {
