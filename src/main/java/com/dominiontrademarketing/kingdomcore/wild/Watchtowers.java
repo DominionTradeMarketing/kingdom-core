@@ -656,8 +656,10 @@ public final class Watchtowers {
                 it.remove();
                 continue;
             }
+            boolean say = server.getTickCount() % 100 == 0;
             if (!s.planned) {
                 towers(server);
+                if (say) p.sendSystemMessage(Chat.info("Still working out the hilltops" + (planning ? "..." : " (not started)")));
                 continue;
             }
             if (e.getValue() < 0) {
@@ -686,16 +688,16 @@ public final class Watchtowers {
             }
             ChunkPos c = new ChunkPos(new BlockPos(t.x(), 0, t.z()));
             level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.POST_TELEPORT, c, 4, p.getId());
-            boolean loaded = true;
-            for (int dx = -3; dx <= 3 && loaded; dx++) {
+            int have = 0;
+            for (int dx = -3; dx <= 3; dx++) {
                 for (int dz = -3; dz <= 3; dz++) {
-                    if (level.getChunkSource().getChunkNow(c.x + dx, c.z + dz) == null) {
-                        loaded = false;
-                        break;
-                    }
+                    if (level.getChunkSource().getChunkNow(c.x + dx, c.z + dz) != null) have++;
                 }
             }
-            if (!loaded) continue;
+            if (have < 49) {
+                if (say) p.sendSystemMessage(Chat.info("Loading the land at " + t.name() + " (" + t.x() + " " + t.z() + "): " + have + " of 49 chunks"));
+                continue;
+            }
             it.remove();
             ready.add(Map.entry(p, t));
         }
