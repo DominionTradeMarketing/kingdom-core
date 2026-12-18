@@ -9,7 +9,8 @@
       "type": "kill",
       "target": "kingdom_core:bloodthrall",
       "count": 5,
-      "text": "Bloodthralls slain"
+      "text": "Bloodthralls slain",
+      "hint": "At night, 600+ blocks from town."
     }
   ],
   "rewards": {
