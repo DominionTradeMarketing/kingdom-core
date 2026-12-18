@@ -152,12 +152,10 @@ public final class KingdomSelfTest {
             if (!clan.crest.equals("wolf")) bad.add("crest: " + clan.crest);
 
             guideStep(king, "keep", bad);
-            // the first Keep can be moved to another cell of the land: the Heart goes with it
+            // the Keep snaps to the Heart's cell even when aimed one cell over (the play test slid off the Heart)
             Planner.Plan aimed = Planner.plan(level, clan, Definitions.modules().get("keep"), 1, new BlockPos(baseX + 3 - 16, Y, baseZ + 3 + 16), 0, null);
-            if (!aimed.ok() || aimed.origin().getX() != baseX - 16 || aimed.origin().getZ() != baseZ + 16)
-                bad.add("first keep aimed one cell over: " + aimed.origin() + " " + aimed.problem());
-            BlockPos movedHeart = Planner.heartIn(Definitions.modules().get("keep"), aimed);
-            if (!aimed.area(clan.heartDim).contains(clan.heartDim, movedHeart.getX(), movedHeart.getZ())) bad.add("moved keep's heart outside it: " + movedHeart);
+            if (!aimed.area(clan.heartDim).contains(clan.heartDim, clan.heart.getX(), clan.heart.getZ()))
+                bad.add("keep aimed one cell over didn't snap to the Heart: " + aimed.origin());
             // the Waykeeper's landing by a far gate whose chunk isn't loaded is on the ground, not the bottom of the world
             BlockPos farGate = new BlockPos(baseX + 4000, 90, baseZ + 4000);
             boolean wasLoaded = level.hasChunk((farGate.getX() + 12) >> 4, (farGate.getZ() + 12) >> 4);
@@ -253,10 +251,6 @@ public final class KingdomSelfTest {
                 if (!p.ok()) bad.add(mods[i] + ": " + p.message().getString());
                 else check(level, clan.firstOf(mods[i]), bad);
             }
-            // once other buildings stand, the Keep (were it rebuilt) snaps to the Heart's cell again
-            Planner.Plan snapped = Planner.plan(level, clan, Definitions.modules().get("keep"), 1, new BlockPos(baseX + 3 - 16, Y, baseZ + 3 + 16), 0, clan.firstOf("keep"));
-            if (!snapped.area(clan.heartDim).contains(clan.heartDim, clan.heart.getX(), clan.heart.getZ()))
-                bad.add("keep with buildings around didn't snap to the Heart: " + snapped.origin());
             // a wall along the north side of an empty cell, and a tower in its far corner
             Kingdoms.Placed wall = Kingdoms.placeResult(king, "wall", "dread", new BlockPos(baseX - 16 + 8, Y, baseZ - 16 + 1), 0, 0);
             ModuleBuilder.finishAll();
