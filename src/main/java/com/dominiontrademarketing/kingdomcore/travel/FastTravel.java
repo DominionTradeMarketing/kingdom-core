@@ -144,7 +144,7 @@ public final class FastTravel {
     }
 
     /** Built gates in the overworld, in dungeon order (Naga first). */
-    static Map<String, GlobalPos> orderedGates(MinecraftServer server) {
+    public static Map<String, GlobalPos> orderedGates(MinecraftServer server) {
         Map<String, GlobalPos> gates = KingdomData.get(server).gates();
         Map<String, GlobalPos> out = new LinkedHashMap<>();
         for (String id : Definitions.dungeons().keySet()) {
