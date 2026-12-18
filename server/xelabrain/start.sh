@@ -22,6 +22,7 @@ MIN_FREE_GB=7                     # warn if less RAM than this is free at start
 XELA_MODEL="openai/gpt-oss-20b"   # used only if the loaded model can't be read
 XELA_CONTEXT=16384                # Xela's context length (matches what it ran with)
 XELA_RELOAD=1                     # set to 0 to leave Xela off after the server stops
+XELA_HELPER_MODEL="qwen3.5-4b"    # the Discord helper's small model (tools/xela); never mistaken for Xela
 JAVA=""                           # path to Java 21; found automatically if empty
 # -----------------------------------------------------------------------------
 [ -f "$SERVER_DIR/start.conf" ] && . "$SERVER_DIR/start.conf"
@@ -66,12 +67,16 @@ except Exception:
     sys.exit(0)
 if isinstance(data, dict):
     data = data.get("models") or data.get("data") or []
+helper = sys.argv[1] if len(sys.argv) > 1 else ""
 for m in data if isinstance(data, list) else []:
     key = m.get("modelKey") or m.get("path") or m.get("identifier")
-    if key:
-        print(key)
-        break
-' 2>/dev/null)"
+    kind = str(m.get("type", "")).lower()
+    # Not the embedding model, and not the small model the Discord helper loads for itself (tools/xela).
+    if not key or "embed" in kind or "embed" in key.lower() or helper in (key, m.get("identifier")):
+        continue
+    print(key)
+    break
+' "$XELA_HELPER_MODEL" 2>/dev/null)"
   [ -z "$RELOAD_MODEL" ] && RELOAD_MODEL="$XELA_MODEL"
   log "Turning Xela off (lms unload --all)..."
   "$LMS" unload --all || log "WARNING: lms unload failed. Xela may still be using RAM."

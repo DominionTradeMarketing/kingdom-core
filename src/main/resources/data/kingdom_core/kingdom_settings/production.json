@@ -5,6 +5,12 @@
   "pylon_bonus": 0.1,
   "pylon_bonus_max": 0.5,
   "max_hours": 48,
+  "_sell_note": "Goods no kingdom recipe needs: the Steward sells them from the stock into the clan bank as they come in (clan coins each). Recipe goods (coal, raw ores, diamond, amethyst, ley crystal, golden carrot, leather) stay in the stock. Draft: Farm I ~8, III ~28 coins an hour; a worker doubles it.",
+  "sell": {
+    "minecraft:wheat": 0.25, "minecraft:carrot": 0.25, "minecraft:potato": 0.25, "minecraft:beetroot": 0.25,
+    "minecraft:oak_log": 0.25, "minecraft:spruce_log": 0.25, "minecraft:birch_log": 0.25, "minecraft:dark_oak_log": 0.25,
+    "minecraft:cobbled_deepslate": 0.1, "minecraft:feather": 0.25, "minecraft:egg": 0.25
+  },
   "modules": {
     "farm": [
       {"minecraft:wheat": 16, "minecraft:carrot": 8, "minecraft:potato": 8},
