@@ -20,6 +20,10 @@ on:
         description: "Run play test sections each on their own: 'all', or keys like 'travel,bosses' (checks they don't depend on each other)"
         type: string
         default: 
+      playtest_group:
+        description: "Main check: run these play test sections together as ONE group, like 'caves,wild,ambience' (the batch merge uses it to see if a failed group also fails on main without the batch). Nothing is deployed."
+        type: string
+        default: 
       playtest_shaders:
         description: "Play test with the pack's shaders on (Iris + Complementary and the pack's shader settings), as most players see the game. Results go to the playtest-results-shaders branch."
         type: boolean
@@ -30,7 +34,8 @@ permissions:
 
 # A new push to a pull request cancels its older, now pointless run. Main runs are never cancelled.
 concurrency:
-  group: build-${{ github.event.pull_request.number || github.ref }}
+  # A main check (playtest_group) has its own group, so it never waits behind, or replaces, a Build that deploys.
+  group: build-${{ github.event.pull_request.number || github.ref }}${{ inputs.playtest_group && '-check' || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -56,7 +61,7 @@ jobs:
           echo "tree=$TREE" >> "$GITHUB_OUTPUT"
           # main after a merge (push) or after a batch merge (the batch workflow starts this run)
           case "$GITHUB_EVENT_NAME" in push|workflow_dispatch) ;; *) exit 0 ;; esac
-          [ "$GITHUB_REF" = refs/heads/main ] && [ -z "${{ inputs.playtest_each }}" ] || exit 0
+          [ "$GITHUB_REF" = refs/heads/main ] && [ -z "${{ inputs.playtest_each }}${{ inputs.playtest_group }}" ] || exit 0
           for RUN in $(gh api "repos/$REPO/actions/artifacts?name=tested-tree-$TREE&per_page=20" -q '.artifacts[] | select(.expired | not) | .workflow_run.id'); do
             # a pull request run from this repository, or a batch run (batch-merge.yml)
             OK=$(gh api "repos/$REPO/actions/runs/$RUN" -q 'select(.conclusion == "success" and .path == ".github/workflows/build.yml" and .head_repository.full_name == "'"$REPO"'" and (.event == "pull_request" or (.event == "workflow_dispatch" and .head_branch == "batch"))) | .id')
@@ -203,6 +208,7 @@ jobs:
         id: pick
         env:
           EACH: ${{ inputs.playtest_each }}
+          GROUP: ${{ inputs.playtest_group }}
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
@@ -210,6 +216,12 @@ jobs:
             KEYS=$(python3 -c "import json,sys; k=list(json.load(open('tools/playtest/sections.json'))['sections']); e=sys.argv[1]; print(json.dumps(k if e=='all' else [x.strip() for x in e.split(',') if x.strip() in k]))" "$EACH")
             echo "matrix=$KEYS" >> "$GITHUB_OUTPUT"; echo "full=false" >> "$GITHUB_OUTPUT"
             echo "### Play test: every section on its own" >> "$GITHUB_STEP_SUMMARY"; exit 0
+          fi
+          if [ -n "$GROUP" ]; then
+            # main check: these sections as one group, nothing else (no Windows install, no town check)
+            KEYS=$(python3 -c "import json,sys; k=list(json.load(open('tools/playtest/sections.json'))['sections']); print(json.dumps([','.join(x.strip() for x in sys.argv[1].split(',') if x.strip() in k)]))" "$GROUP")
+            { echo "matrix=$KEYS"; echo "full=false"; echo "windows=false"; echo "town=false"; } >> "$GITHUB_OUTPUT"
+            echo "### Main check: play test group \`$GROUP\`" >> "$GITHUB_STEP_SUMMARY"; exit 0
           fi
           SEL=all
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
@@ -358,6 +370,7 @@ jobs:
   # Boot check, screen layout check and backup check: runs beside the play test, not before it.
   boot-check:
     needs: [build, plan]
+    if: ${{ !inputs.playtest_group }}   # a main check only runs its play test group
     runs-on: ubuntu-latest
     # about 15 minutes; a pull request that adds many screens has run to 25, so leave room
     timeout-minutes: 45
@@ -609,6 +622,7 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: write
+      issues: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -820,10 +834,39 @@ jobs:
           git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:playtest-results$SUFFIX"
 
       - name: Verdict
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GROUP: ${{ inputs.playtest_group }}
         run: |
           cat playtest-out/playtest-report.md 2>/dev/null | head -200 || true
           ok=1
-          grep -qE "KINGDOM_CORE_PLAYTEST: PASS\s*$" playtest.log || { echo "::error::The play test failed or didn't finish. See the report above."; ok=0; }
+          if ! grep -qE "KINGDOM_CORE_PLAYTEST: PASS\s*$" playtest.log; then
+            # Red on main: a section that fails on main without any pull request has an open issue with the label
+            # red-on-main, opened by the batch merge (tools/ci/batch_test.py). A play test that finished and failed
+            # ONLY in such sections passes with a warning, so one broken test doesn't hold every update. The section
+            # still runs every time, and a main check (GROUP) never uses this rule.
+            RED=""
+            [ -n "$GROUP" ] || RED=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&labels=red-on-main&per_page=100" \
+              -q '.[] | select(.pull_request | not) | select(.user.login == "github-actions[bot]") | .title' 2>/dev/null \
+              | sed -nE 's/^Red on main: ([a-z_]+).*/\1/p' | tr '\n' ' ') || RED=""
+            ONLY_RED=$(python3 - "$RED" <<'PY'
+          import json, re, sys
+          red = set(sys.argv[1].split())
+          names = json.load(open("tools/playtest/sections.json"))["section_names"]
+          log = open("playtest.log", errors="replace").read()
+          failed = set(re.findall(r"KINGDOM_CORE_PLAYTEST: FAIL in '([^']+)'", log))
+          keys = {names.get(n) for n in failed}
+          finished = re.search(r"KINGDOM_CORE_PLAYTEST: FAIL\s*$", log, re.M) is not None
+          print(" ".join(sorted(keys)) if red and failed and finished and keys <= red else "")
+          PY
+            )
+            if [ -n "$ONLY_RED" ]; then
+              echo "::warning::The play test failed only in sections that already fail on main (open red-on-main issues): $ONLY_RED. Counted as passed."
+              echo "KINGDOM_CORE_PLAYTEST_RED_ON_MAIN: $ONLY_RED"
+            else
+              echo "::error::The play test failed or didn't finish. See the report above."; ok=0
+            fi
+          fi
           if [ -s playtest-out/log-errors.txt ]; then
             echo "::error::Kingdom Core logged errors during the play test:"; cat playtest-out/log-errors.txt | head -60; ok=0
           fi
@@ -891,7 +934,7 @@ jobs:
     needs: [reused-jar, all-passed]
     if: >-
       always() && github.ref == 'refs/heads/main' &&
-      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.playtest_each == '')) &&
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.playtest_each == '' && !inputs.playtest_group)) &&
       (needs.reused-jar.result == 'success' || needs.all-passed.result == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 5
