@@ -148,6 +148,7 @@ public final class KingdomBook {
                 int need = k.tierForLevel(next);
                 ModuleDefinition.Cost c = def.cost(next);
                 j.addProperty("upgradeCost", Kingdoms.costText(c.coins(), ModuleBlocks.materials(c.materials(), t)).getString());
+                j.addProperty("upgradeCoins", c.coins());
                 if (clan.tier < need) j.addProperty("upgradeLocked", "Level " + Kingdoms.roman(next) + " at " + KingdomTiers.name(need));
             }
             j.addProperty("rethemeCost", (long) Math.ceil(m.paidCoins * k.rethemeShare()));

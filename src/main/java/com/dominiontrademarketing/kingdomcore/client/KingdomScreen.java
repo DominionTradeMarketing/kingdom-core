@@ -291,7 +291,8 @@ public class KingdomScreen extends Screen implements LayoutCheck {
             int built = ClientState.integer(m, "built");
             pics.add(new Pic(lx, ry + 1, moduleIcon(id), 18, "", ""));
             text(lx + 22, ry + 1, nameFor(m) + (built > 0 ? " §7x" + built : ""), why.isEmpty() ? 0xFFFFFFFF : 0xFF808080, "", lw - 22);
-            text(lx + 22, ry + 10, why.isEmpty() ? costFor(m) : why, why.isEmpty() ? 0xFFB0B0B0 : 0xFFFF7070, "", lw - 22);
+            text(lx + 22, ry + 10, why.isEmpty() ? costFor(m) : why, why.isEmpty() ? affordColor(ClientState.integer(m, "coins"), 0xFFB0B0B0) : 0xFFFF7070,
+                    why.isEmpty() ? affordTip(ClientState.integer(m, "coins")) : "", lw - 22);
             rows.add(new Row(lx - 2, ry, lw + 4, rowH, id.equals(pickedModule), () -> {
                 pickedModule = id;
                 rebuildWidgets();
@@ -321,7 +322,8 @@ public class KingdomScreen extends Screen implements LayoutCheck {
         // the button sits at the bottom of the page; the description gets the space above it
         int buttonY = Math.min(bottom - 16, ry + 64);
         ry = wrap(rx, ry, rw, ClientState.str(m, "about"), 0xFFFFFFFF, buttonY - 22);
-        ry = wrap(rx, ry + 2, rw, why.isEmpty() ? "Cost: " + costFor(m) : why, why.isEmpty() ? 0xFF8A5A0C : 0xFFFF7070, buttonY - 2);
+        ry = wrap(rx, ry + 2, rw, why.isEmpty() ? "Cost: " + costFor(m) : why, why.isEmpty() ? affordColor(ClientState.integer(m, "coins"), 0xFF8A5A0C) : 0xFFFF7070, buttonY - 2);
+        if (why.isEmpty() && ClientState.integer(m, "coins") > 0) ry = wrap(rx, ry, rw, affordTip(ClientState.integer(m, "coins")), 0xFF909090, buttonY - 2);
         if (why.isEmpty()) {
             Button bp = button("Get blueprint", rx, buttonY, rw,
                     "Hold it and look where it goes. Right-click to set it down, arrow keys or scroll to slide it, R to turn, right-click again to build.",
@@ -338,6 +340,28 @@ public class KingdomScreen extends Screen implements LayoutCheck {
     private String lockedFor(JsonObject m) {
         JsonObject locked = m.getAsJsonObject("locked");
         return locked.has(theme) ? locked.get(theme).getAsString() : "";
+    }
+
+    /** Kingdom prices are coins only: the clan bank pays first, the builder's own coins cover the rest. */
+    private long bank() {
+        return data.has("bank") ? data.get("bank").getAsLong() : 0;
+    }
+
+    private long purse() {
+        return data.has("coins") ? data.get("coins").getAsLong() : 0;
+    }
+
+    /** {@code normal} when the clan bank covers it, amber when your own coins top it up, red when it's out of reach. */
+    private int affordColor(long price, int normal) {
+        if (price <= bank()) return normal;
+        return price <= bank() + purse() ? 0xFFB07A10 : 0xFFD04040;
+    }
+
+    private String affordTip(long price) {
+        if (price <= 0) return "";
+        if (price <= bank()) return "The clan bank pays.";
+        if (price <= bank() + purse()) return "Bank pays " + bank() + ", you pay " + (price - bank()) + ".";
+        return (price - bank() - purse()) + " coins short. Clan mates can chip in (Treasury).";
     }
 
     private String costFor(JsonObject m) {
@@ -400,7 +424,8 @@ public class KingdomScreen extends Screen implements LayoutCheck {
             String locked = ClientState.str(m, "upgradeLocked");
             Button up = Button.builder(Component.literal("Upgrade"), b -> run("kingdom clan module " + uid + " upgrade", true)).size(bw, 16)
                     .tooltip(Tooltip.create(Component.literal(locked.isEmpty()
-                            ? "To level " + roman(level + 1) + ": " + ClientState.str(m, "upgradeCost") + ". Your own blocks are kept." : locked)))
+                            ? "To level " + roman(level + 1) + ": " + ClientState.str(m, "upgradeCost") + ". " + affordTip(ClientState.integer(m, "upgradeCoins"))
+                                    + " Your own blocks are kept." : locked)))
                     .build();
             up.active = locked.isEmpty();
             actions.add(up);
@@ -468,7 +493,8 @@ public class KingdomScreen extends Screen implements LayoutCheck {
         int y = listTop;
         long coins = data.get("coins").getAsLong();
         text(lx, y + 2, "Clan bank: " + data.get("bank").getAsLong() + " coins", 0xFFFFD84A,
-                "Buildings, upgrades, new tiers, themes and wages are all paid from here, in coins only.", lw);
+                "Buildings, upgrades, new tiers, themes and wages are paid from here, in coins only. When the bank is short for a building, "
+                        + "upgrade or new tier, whoever builds pays the rest from their own coins.", lw);
         text(lx, y + 12, "Your coins: " + coins, 0xFFB0B0B0, "", lw);
         int bw = (lw - 8) / 3;
         int[] amounts = {10, 100, 1000};
@@ -489,8 +515,9 @@ public class KingdomScreen extends Screen implements LayoutCheck {
                         + "to hire NPCs. Click to list them all in chat.", () -> run("kingdom clan npc", false));
         // kingdom building is coins only: say so where the coins go in
         if (y + 106 <= listBottom()) {
-            text(lx, y + 86, "Building costs coins only:", 0xFF8A5A0C, "", lw);
-            text(lx, y + 96, "no blocks or boss drops needed.", 0xFF909090, "", lw);
+            text(lx, y + 86, "Building costs coins only.", 0xFF8A5A0C, "", lw);
+            text(lx, y + 96, "Bank pays first, the builder tops up.", 0xFF909090,
+                    "When the bank is short, whoever builds pays the rest from their own coins.", lw);
         }
         // right page: the clan stock
         text(rx, y + 2, "Clan stock", 0xFFFFD84A, "Production fills the stock up to " + ClientState.integer(data, "stockCap")
@@ -543,7 +570,8 @@ public class KingdomScreen extends Screen implements LayoutCheck {
             ly += 11;
             // the cost as coins and item icons, never a cut-off line
             String coins = ClientState.integer(n, "coins") + " coins";
-            text(lx, ly + 4, coins, 0xFF8A5A0C, "From the clan bank. Coins are all it takes.", font.width(coins) + 2);
+            long price = ClientState.integer(n, "coins");
+            text(lx, ly + 4, coins, affordColor(price, 0xFF8A5A0C), "Coins are all it takes. " + affordTip(price), font.width(coins) + 2);
             int ix = lx + font.width(coins) + 6;
             if (n.has("items")) {
                 for (JsonElement e : n.getAsJsonArray("items")) {

@@ -175,7 +175,8 @@ public final class KingdomGuide {
                 d.locked(all[i][1], n + ". " + all[i][2], "After step " + (n - 1) + ".");
             }
         }
-        d.after("Building costs clan coins only, no blocks or boss drops: put coins in the clan bank from the Kingdom Book's Treasury tab. "
+        d.after("Building costs coins only, no blocks or boss drops. The clan bank pays first and the builder covers the rest; "
+                + "anyone can chip in from the Kingdom Book's Treasury tab. "
                 + "The box on the right of your screen shows the current step too. Press I any time for the Kingdom Book.");
         d.close("Close");
         ClientSync.openDialog(player, d);

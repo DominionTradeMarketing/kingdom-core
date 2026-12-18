@@ -189,6 +189,15 @@ class KingdomModulesTest {
     }
 
     @Test
+    void coinsComeFromTheBankThenTheBuilder() {
+        assertArrayEquals(new long[] {125, 0}, KingdomCosts.splitCoins(125, 500, 0));
+        assertArrayEquals(new long[] {80, 45}, KingdomCosts.splitCoins(125, 80, 50));
+        assertArrayEquals(new long[] {0, 125}, KingdomCosts.splitCoins(125, 0, 125));
+        assertNull(KingdomCosts.splitCoins(125, 80, 44));
+        assertArrayEquals(new long[] {0, 0}, KingdomCosts.splitCoins(0, 0, 0));
+    }
+
+    @Test
     void costsComeFromStockFirst() {
         Map<String, Integer> stock = new HashMap<>(Map.of("a", 5, "b", 1));
         Map<String, Integer> need = Map.of("a", 3, "b", 4);
