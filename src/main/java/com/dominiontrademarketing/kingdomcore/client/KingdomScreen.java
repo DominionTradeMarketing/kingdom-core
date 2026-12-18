@@ -203,17 +203,18 @@ public class KingdomScreen extends Screen implements LayoutCheck {
         for (int i = 0; i < TABS.length; i++) {
             String id = TABS[i];
             tabAt[i] = new int[] {tx, top + 30};
-            String label = (id.equals(tab) ? "§6" : "") + TAB_NAMES[i];
+            String label = TAB_NAMES[i];
             boolean roomForIcon = font.width(TAB_NAMES[i]) + 24 <= tabW;
-            Button b = Button.builder(Component.literal((roomForIcon ? "    " : "") + label), btn -> switchTab(id))
-                    .bounds(tx, top + 30, tabW, 16).build();
+            // the shared tab look (docs/ui-design-system.md): the open tab is gold with a gold underline
+            Button b = ((UiButton) UiButton.builder(Component.literal((roomForIcon ? "    " : "") + label), btn -> switchTab(id))
+                    .bounds(tx, top + 30, tabW, 16).build()).tab(id.equals(tab));
             addRenderableWidget(b);
             if (!roomForIcon) tabAt[i] = null;
             if (id.equals(stepTab) && !id.equals(tab)) glow.add(b);
             tx += tabW + 4;
         }
         listTop = top + 52;
-        addRenderableWidget(Button.builder(Component.literal("Close"), b -> onClose())
+        addRenderableWidget(UiButton.builder(Component.literal("Close"), b -> onClose())
                 .bounds(left + panelW - 60, top + panelH - 21, 50, 16).build());
         if (next != null) {
             // "Next step 3/6": what to do now and the button that does it, above every tab, until the kingdom is started
@@ -225,7 +226,7 @@ public class KingdomScreen extends Screen implements LayoutCheck {
             int bw = 0;
             if (!label.isEmpty() && !command.isEmpty() && !command.endsWith(" ") && !here) {
                 bw = Math.min(font.width(label) + 12, rw);
-                Button b = Button.builder(Component.literal(label), btn -> {
+                Button b = UiButton.builder(Component.literal(label), btn -> {
                     if (command.startsWith("kingdom clan book ")) switchTab(command.substring("kingdom clan book ".length()));
                     else run(command, nextStep.equals("heart"));
                 }).bounds(left + panelW - 14 - bw, listTop + 3, bw, 16).tooltip(Tooltip.create(Component.literal(detail))).build();
@@ -283,7 +284,7 @@ public class KingdomScreen extends Screen implements LayoutCheck {
 
     /** A button on the right page. */
     private Button button(String label, int x, int y, int w, String tip, Runnable click) {
-        Button b = Button.builder(Component.literal(label), btn -> click.run()).bounds(x, y, w, 16)
+        Button b = UiButton.builder(Component.literal(label), btn -> click.run()).bounds(x, y, w, 16)
                 .tooltip(tip.isEmpty() ? null : Tooltip.create(Component.literal(tip))).build();
         addRenderableWidget(b);
         return b;
@@ -482,7 +483,7 @@ public class KingdomScreen extends Screen implements LayoutCheck {
         }
         if (facing < 0) facing = first ? 0 : facingToKeep(selI, selJ);
         String head = (first ? "The Heart's plot" : "Plot " + (selI + 1) + ", " + (selJ + 1)) + (c == 's' ? " · steep" : "");
-        text(rx, ry + 2, head, c == 's' ? 0xFFB07A10 : 0xFFFFD84A, c == 's' ? "The ground here rises or drops a lot. The builders level what they can." : "", rw);
+        text(rx, ry + 2, head, c == 's' ? 0xFF7A4E08 : 0xFFFFD84A, c == 's' ? "The ground here rises or drops a lot. The builders level what they can." : "", rw);
         ry += 14;
         if (themes.size() > 1) {
             int idx = 0;
@@ -593,7 +594,7 @@ public class KingdomScreen extends Screen implements LayoutCheck {
         String why = lockedFor(m);
         int buttonY = Math.min(bottom - 16, ry + 64);
         ry = wrap(rx, ry, rw, ClientState.str(m, "about"), 0xFFFFFFFF, buttonY - 22);
-        ry = wrap(rx, ry + 2, rw, why.isEmpty() ? "Cost: " + costFor(m) : why, why.isEmpty() ? affordColor(ClientState.integer(m, "coins"), 0xFF8A5A0C) : 0xFFFF7070, buttonY - 2);
+        ry = wrap(rx, ry + 2, rw, why.isEmpty() ? "Cost: " + costFor(m) : why, why.isEmpty() ? affordColor(ClientState.integer(m, "coins"), 0xFF7A4E08) : 0xFFFF7070, buttonY - 2);
         if (why.isEmpty()) {
             button("Get blueprint", rx, buttonY, rw,
                     "Hold it and look where it goes. Right-click to set it down, arrow keys or scroll to slide it, R to turn, right-click again to build.",
@@ -764,7 +765,7 @@ public class KingdomScreen extends Screen implements LayoutCheck {
     /** {@code normal} when the clan bank covers it, amber when your own coins top it up, red when it's out of reach. */
     private int affordColor(long price, int normal) {
         if (price <= bank()) return normal;
-        return price <= bank() + purse() ? 0xFFB07A10 : 0xFFD04040;
+        return price <= bank() + purse() ? 0xFF7A4E08 : 0xFFD04040;
     }
 
     private String affordTip(long price) {
@@ -832,7 +833,7 @@ public class KingdomScreen extends Screen implements LayoutCheck {
         int bw = (rw - 4) / 2;
         if (m.has("upgradeCost")) {
             String locked = ClientState.str(m, "upgradeLocked");
-            Button up = Button.builder(Component.literal("Upgrade"), b -> run("kingdom clan module " + uid + " upgrade", true)).size(bw, 16)
+            Button up = UiButton.builder(Component.literal("Upgrade"), b -> run("kingdom clan module " + uid + " upgrade", true)).size(bw, 16)
                     .tooltip(Tooltip.create(Component.literal(locked.isEmpty()
                             ? "To level " + roman(level + 1) + ": " + ClientState.str(m, "upgradeCost") + ". " + affordTip(ClientState.integer(m, "upgradeCoins"))
                                     + " Your own blocks are kept." : locked)))
@@ -841,11 +842,11 @@ public class KingdomScreen extends Screen implements LayoutCheck {
             actions.add(up);
         }
         if (ClientState.bool(m, "station")) {
-            actions.add(Button.builder(Component.literal("Use"), b -> run("kingdom clan module " + uid + " use", false)).size(bw, 16)
+            actions.add(UiButton.builder(Component.literal("Use"), b -> run("kingdom clan module " + uid + " use", false)).size(bw, 16)
                     .tooltip(Tooltip.create(Component.literal("Open its crafting station. You need to be near it. "
                             + "You can also right-click its anvil, brewing stand or enchanting table."))).build());
         }
-        actions.add(Button.builder(Component.literal("Repair"), b -> run("kingdom clan module " + uid + " repair", true)).size(bw, 16)
+        actions.add(UiButton.builder(Component.literal("Repair"), b -> run("kingdom clan module " + uid + " repair", true)).size(bw, 16)
                 .tooltip(Tooltip.create(Component.literal("Free. Puts back missing or broken walls, floors and roofs and clears dirt or plants "
                         + "in the way. Your chests and furniture stay."))).build());
         List<String> unlocked = new ArrayList<>();
@@ -855,12 +856,12 @@ public class KingdomScreen extends Screen implements LayoutCheck {
         if (!core && !ClientState.bool(m, "signature") && unlocked.size() > 1) {
             String current = ClientState.str(m, "theme");
             String nextTheme = unlocked.get((unlocked.indexOf(current) + 1) % unlocked.size());
-            actions.add(Button.builder(Component.literal("Theme ▸"), b -> run("kingdom clan module " + uid + " theme " + nextTheme, true)).size(bw, 16)
+            actions.add(UiButton.builder(Component.literal("Theme ▸"), b -> run("kingdom clan module " + uid + " theme " + nextTheme, true)).size(bw, 16)
                     .tooltip(Tooltip.create(Component.literal("Rebuild it in " + themeName(nextTheme) + " for "
                             + ClientState.integer(m, "rethemeCost") + " clan coins. Your own blocks are kept."))).build());
         }
         if (!core && king) {
-            actions.add(Button.builder(Component.literal("Move"), b -> {
+            actions.add(UiButton.builder(Component.literal("Move"), b -> {
                 switchTab("build");
                 moveUid = uid;
                 facing = ClientState.integer(m, "rot");
@@ -868,7 +869,7 @@ public class KingdomScreen extends Screen implements LayoutCheck {
                 rebuildWidgets();
             }).size(bw, 16).tooltip(Tooltip.create(Component.literal("Free. Pick a new plot for it on the map, and turn it if you like."))).build());
             boolean confirming = confirmDemolish == uid;
-            actions.add(Button.builder(Component.literal(confirming ? "§cSure?" : "Demolish"), b -> {
+            actions.add(UiButton.builder(Component.literal(confirming ? "§cSure?" : "Demolish"), b -> {
                 if (confirmDemolish == uid) run("kingdom clan module " + uid + " demolish confirm", true);
                 else {
                     confirmDemolish = uid;
@@ -937,7 +938,7 @@ public class KingdomScreen extends Screen implements LayoutCheck {
                         + "to hire NPCs. Click to list them all in chat.", () -> run("kingdom clan npc", false));
         // kingdom building is coins only: say so where the coins go in
         if (y + 106 <= listBottom()) {
-            text(lx, y + 86, "Building costs coins only.", 0xFF8A5A0C, "", lw);
+            text(lx, y + 86, "Building costs coins only.", 0xFF7A4E08, "", lw);
             text(lx, y + 96, "Bank pays first, the builder tops up.", 0xFF909090,
                     "When the bank is short, whoever builds pays the rest from their own coins.", lw);
         }
@@ -994,7 +995,7 @@ public class KingdomScreen extends Screen implements LayoutCheck {
             // the cost as coins and item icons, never a cut-off line
             String coins = ClientState.integer(n, "coins") + " coins";
             long price = ClientState.integer(n, "coins");
-            text(lx, ly + 4, coins, affordColor(price, 0xFF8A5A0C), "Coins are all it takes. " + affordTip(price), font.width(coins) + 2);
+            text(lx, ly + 4, coins, affordColor(price, 0xFF7A4E08), "Coins are all it takes. " + affordTip(price), font.width(coins) + 2);
             int ix = lx + font.width(coins) + 6;
             if (n.has("items")) {
                 for (JsonElement e : n.getAsJsonArray("items")) {
@@ -1137,7 +1138,7 @@ public class KingdomScreen extends Screen implements LayoutCheck {
         String title = Panels.fit(font, "Kingdom of " + ClientState.str(data, "clan") + " · " + ClientState.str(data, "tierName"), bankX - 22 - (left + 32));
         g.drawString(font, title, left + 32, top + 12, 0xFF6B2E0A, false);
         g.blit(gui("tab/treasury"), bankX - 18, top + 8, 0, 0, 16, 16, 16, 16);
-        g.drawString(font, bank, bankX, top + 12, 0xFF8A5A0C, false);
+        g.drawString(font, bank, bankX, top + 12, 0xFF7A4E08, false);
         // a gold flourish under the title
         g.fill(left + 10, top + 26, left + panelW - 10, top + 27, 0xFFC9A04A);
         g.fill(left + panelW / 2 - 20, top + 25, left + panelW / 2 + 20, top + 28, 0xFFC9A04A);

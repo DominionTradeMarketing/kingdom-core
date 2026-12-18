@@ -55,10 +55,11 @@ final class Panels {
         return switch (color) {
             case 0xFFFFFFFF -> 0xFF3B2614;
             case 0xFFFFD84A -> 0xFF8A3F0C;
-            case 0xFFB0B0B0, 0xFF909090 -> 0xFF6E5A40;
-            case 0xFF808080, 0xFF707070 -> 0xFF8C7A5E;
-            case 0xFFFF7070 -> 0xFFA42A1E;
-            case 0xFF8FD18F -> 0xFF2E6B1E;
+            // every ink reads at 4.5:1 or better on the parchment (0xFFEADBB8), also on a tinted row
+            case 0xFFB0B0B0, 0xFF909090, 0xFF808080, 0xFF707070 -> 0xFF5E4C34;
+            case 0xFFFF7070, 0xFFD04040 -> 0xFF9A2418;
+            case 0xFF8FD18F, 0xFF3C8C3C -> 0xFF28601A;
+            case 0xFF8A5A0C, 0xFFB07A10 -> 0xFF7A4E08;
             default -> color;
         };
     }
