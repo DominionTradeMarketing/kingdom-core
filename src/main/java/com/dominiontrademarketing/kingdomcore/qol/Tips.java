@@ -124,6 +124,26 @@ public final class Tips {
         return null;
     }
 
+    /**
+     * Tips that lead to a town NPC also start a short "Discover" quest (benchmark 2026-12-18, like FFXIV's feature
+     * quests): it sits in the quest log (J), the HUD arrow points at the NPC, and talking to them pays a small reward.
+     */
+    public static final java.util.Map<String, String> DISCOVER = java.util.Map.of(
+            "bank", "discover_banker", "mount", "discover_stable", "ores", "discover_jeweler",
+            "bag", "discover_market", "skills", "discover_skills", "gear", "discover_gear");
+
+    /** Starts the tip's Discover quest if it has one the player hasn't done. Returns true if it started. */
+    static boolean startDiscover(ServerPlayer p, Tip t) {
+        String id = DISCOVER.get(t.id());
+        var quest = id == null ? null : com.dominiontrademarketing.kingdomcore.data.Definitions.quests().get(id);
+        if (quest == null) return false;
+        PlayerRecord r = record(p);
+        if (r.activeQuests.containsKey(id) || r.completedQuests.contains(id)) return false;
+        r.activeQuests.put(id, new int[quest.objectives().size()]);
+        KingdomData.get(p.server).setDirty();
+        return true;
+    }
+
     /** Shows a tip once: a gold line with a button, a soft chime, and remembers it. */
     public static void show(ServerPlayer p, Tip t) {
         CompoundTag data = data(p);
@@ -132,10 +152,12 @@ public final class Tips {
         data.putString(SHOWN_KEY, String.join(",", ids));
         data.putLong(LAST_KEY, p.server.getTickCount());
         p.getPersistentData().put(Player.PERSISTED_NBT_TAG, data);
-        p.sendSystemMessage(Component.literal("Tip: ").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
-                .append(Component.literal(t.text() + " ").withStyle(ChatFormatting.YELLOW))
+        boolean quest = startDiscover(p, t);
+        p.sendSystemMessage(Component.literal(quest ? "New Discover quest: " : "Tip: ").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
+                .append(Component.literal(t.text() + (quest ? " (Quest log: J) " : " ")).withStyle(ChatFormatting.YELLOW))
                 .append(Chat.button("[" + t.button() + "]", "/" + t.command(), t.hover(), ChatFormatting.AQUA)));
         p.level().playSound(null, p.blockPosition(), SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.PLAYERS, 0.5f, 1.4f);
+        if (quest) com.dominiontrademarketing.kingdomcore.network.ClientSync.sync(p, true);
     }
 
     /** Shows a tip by id right away if this player hasn't seen it (for events like a first death). */

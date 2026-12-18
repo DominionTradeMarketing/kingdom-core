@@ -458,6 +458,9 @@ public final class ClientSync {
         for (QuestDefinition q : Definitions.quests().values()) if (!ordered.contains(q)) ordered.add(q);
         for (QuestDefinition quest : ordered) {
             QuestDefinition.Status status = QuestManager.status(player, r, quest);
+            // Discover quests show only once a tip started them
+            if (com.dominiontrademarketing.kingdomcore.quest.QuestGuide.discover(quest)
+                    && (status == QuestDefinition.Status.AVAILABLE || status == QuestDefinition.Status.LOCKED)) continue;
             int[] counts = r.activeQuests.get(quest.id());
             JsonObject q = new JsonObject();
             q.addProperty("id", quest.id());
@@ -620,6 +623,7 @@ public final class ClientSync {
         if (kingdom != null) return kingdom;
         for (QuestDefinition quest : Definitions.quests().values()) {
             if (quest.repeatable() || QuestManager.status(player, r, quest) != QuestDefinition.Status.AVAILABLE) continue;
+            if (com.dominiontrademarketing.kingdomcore.quest.QuestGuide.discover(quest)) continue;
             // The Tavern Keeper is the main quest giver; the Bounty Master's jobs are optional farming (person 2026-12-18).
             if (quest.giver().equals(NpcManager.Role.QUEST_BOARD.id())) continue;
             NpcManager.Role role = NpcManager.Role.byId(quest.giver());
@@ -683,6 +687,11 @@ public final class ClientSync {
                         hint = "Hunt: " + type.map(t -> t.getDescription().getString()).orElse(ob.text());
                     }
                     return huntStep(player, ob, hint);
+                }
+                case VISIT -> {
+                    NpcManager.Role role = NpcManager.Role.byId(ob.target());
+                    String who = role != null ? role.title() : ob.target();
+                    return goalJson(hint.isEmpty() ? "Talk to the " + who : hint, role != null ? npc(data, role) : null, player);
                 }
                 case DELIVER -> {
                     if (hint.isEmpty()) {

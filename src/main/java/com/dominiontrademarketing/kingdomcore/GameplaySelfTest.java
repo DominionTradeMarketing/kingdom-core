@@ -425,7 +425,8 @@ public final class GameplaySelfTest {
                 }
                 // Kill-only bounties pay out on the last kill, in the field (QuestManager.autoComplete).
                 boolean auto = QuestManager.autoFinishes(quest)
-                        && quest.objectives().stream().allMatch(o -> o.type() == QuestDefinition.ObjectiveType.KILL);
+                        && quest.objectives().stream().allMatch(o -> o.type() == QuestDefinition.ObjectiveType.KILL
+                                || o.type() == QuestDefinition.ObjectiveType.VISIT);
                 QuestDefinition.Objective lastObjective = quest.objectives().isEmpty() ? null : quest.objectives().get(quest.objectives().size() - 1);
                 for (QuestDefinition.Objective o : quest.objectives()) {
                     switch (o.type()) {
@@ -456,6 +457,12 @@ public final class GameplaySelfTest {
                         case BOSS -> {
                             if (Definitions.dungeon(o.target()) == null) bad.add(quest.id() + " boss " + o.target() + " doesn't exist");
                             r.bossClears.add(o.target());
+                        }
+                        case VISIT -> {
+                            // a Discover quest: talking to the NPC finishes it on the spot
+                            NpcManager.Role who = NpcManager.Role.byId(o.target());
+                            if (who == null) bad.add(quest.id() + " visit target " + o.target() + " is not an NPC");
+                            else QuestManager.visited(hero, who);
                         }
                     }
                 }
@@ -1780,6 +1787,22 @@ public final class GameplaySelfTest {
             if (com.dominiontrademarketing.kingdomcore.qol.Tips.shown(hero, "death")
                     && hero.getPersistentData().getCompound(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG)
                             .getString("kingdom_core_tips").split(",").length != 1) bad.add("death tip saved twice");
+            // Discover quests: every one exists, the bank tip starts its quest, talking to the Banker finishes it
+            for (var e : com.dominiontrademarketing.kingdomcore.qol.Tips.DISCOVER.entrySet()) {
+                var q = Definitions.quests().get(e.getValue());
+                if (q == null) bad.add("tip " + e.getKey() + " starts missing quest " + e.getValue());
+                else if (q.objectives().isEmpty() || q.objectives().get(0).type() != QuestDefinition.ObjectiveType.VISIT
+                        || NpcManager.Role.byId(q.objectives().get(0).target()) == null) bad.add(e.getValue() + " doesn't send you to a town NPC");
+            }
+            PlayerRecord pr = KingdomData.get(hero.server).player(hero.getUUID());
+            pr.activeQuests.remove("discover_banker");
+            pr.completedQuests.remove("discover_banker");
+            com.dominiontrademarketing.kingdomcore.qol.Tips.trigger(hero, "bank");
+            if (!pr.activeQuests.containsKey("discover_banker")) bad.add("bank tip didn't start the Discover quest");
+            QuestManager.visited(hero, NpcManager.Role.BANKER);
+            if (pr.activeQuests.containsKey("discover_banker") || !pr.completedQuests.contains("discover_banker"))
+                bad.add("talking to the Banker didn't finish the Discover quest");
+            pr.completedQuests.remove("discover_banker");
         } finally {
             com.dominiontrademarketing.kingdomcore.qol.Tips.reset(hero);
         }
