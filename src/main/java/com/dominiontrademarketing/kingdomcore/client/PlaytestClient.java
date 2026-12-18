@@ -1142,7 +1142,24 @@ public final class PlaytestClient {
             var picked = TargetPlate.pick(Minecraft.getInstance());
             note("target plate: '" + name + "', under the crosshair: " + (picked == null ? "nothing" : picked.getName().getString())
                     + ", target: " + TargetPlate.targetName() + ", look " + Minecraft.getInstance().player.getYRot() + "/" + Minecraft.getInstance().player.getXRot());
-            return name.isEmpty() ? "no name plate over the bandit you're looking at" : null;
+            if (name.isEmpty()) return "no name plate over the bandit you're looking at";
+            // the plate is HUD art: the whole name fits inside it, and it's on screen
+            Minecraft mc = Minecraft.getInstance();
+            int[] p = TargetPlate.lastPlate();
+            note("plate at " + p[0] + "," + p[1] + " size " + p[2] + "x" + p[3] + " on " + p[4] + "x" + p[5] + ", shaders: " + shadersInUse());
+            if (p[2] < mc.font.width(name) + 10) return "the plate (" + p[2] + " px) is narrower than the name '" + name + "'";
+            if (p[0] < 0 || p[1] < 0 || p[0] + p[2] > p[4] || p[1] + p[3] > p[5]) return "the plate is off screen";
+            // the red outline: every enemy near you, through walls, red (not the white of a teamless Glowing effect)
+            List<String> bad = new ArrayList<>();
+            var bandits = mc.level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, mc.player.getBoundingBox().inflate(32),
+                    e -> e instanceof net.minecraft.world.entity.monster.Enemy);
+            note("enemies outlined: " + EnemyOutline.count() + " of " + bandits.size() + " near");
+            if (bandits.isEmpty()) bad.add("no enemies near to outline");
+            for (var b : bandits) {
+                if (!mc.shouldEntityAppearGlowing(b)) bad.add(b.getName().getString() + " has no outline");
+                if (b.getTeamColor() != EnemyOutline.RED) bad.add(b.getName().getString() + " outline colour is " + Integer.toHexString(b.getTeamColor()) + ", not red");
+            }
+            return bad.isEmpty() ? null : String.join("; ", bad);
         });
         shot(s, "enemy-name-plate");
         cmd(s, "tp @s ~ ~ ~ facing " + (x + 300) + " " + y + " " + (z + 300));
@@ -2015,6 +2032,17 @@ public final class PlaytestClient {
     private static void problem(String p) {
         PROBLEMS.computeIfAbsent(section, k -> new ArrayList<>()).add(p);
         KingdomCore.LOGGER.error("{}FAIL in '{}': {}", PREFIX, section, p);
+    }
+
+    /** Whether a shader pack (Iris) is on, for play test notes; "no Iris" when Iris isn't installed. */
+    private static String shadersInUse() {
+        try {
+            Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+            Object inst = api.getMethod("getInstance").invoke(null);
+            return String.valueOf(api.getMethod("isShaderPackInUse").invoke(inst));
+        } catch (ReflectiveOperationException | LinkageError e) {
+            return "no Iris";
+        }
     }
 
     private static void note(String n) {

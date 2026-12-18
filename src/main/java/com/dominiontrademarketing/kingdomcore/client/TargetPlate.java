@@ -2,17 +2,13 @@ package com.dominiontrademarketing.kingdomcore.client;
 
 import javax.annotation.Nullable;
 
-import org.joml.Matrix4f;
+import com.dominiontrademarketing.kingdomcore.KingdomCore;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.network.chat.Component;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Enemy;
@@ -22,16 +18,18 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.RenderLivingEvent;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.common.NeoForge;
 
 /**
  * Client only: look at an enemy and its name, a health bar and its health numbers ("18 / 24") show over its head (person 2026-12-18: "make sure the name of
  * enemies is shown when you look at them"). After Neat and Mob Plaques (a name and slim health bar over the mob you
  * look at) and MMO target plates. Works past melee reach (up to {@link #RANGE} blocks, not through walls) and stays
- * {@link #HOLD_TICKS} after you look away, so it doesn't flicker mid-fight. Drawn see-through, so it sits on top of
- * the red enemy outline. Drawn with the enemy (RenderLivingEvent, like a name tag). Bosses' names are gold.
+ * {@link #HOLD_TICKS} after you look away, so it doesn't flicker mid-fight. Drawn as HUD art over the enemy's head,
+ * so shader packs can't smear it, on top of the red enemy outline (client/EnemyOutline). Bosses' names are gold.
  */
 public final class TargetPlate {
     /** Draft: how far you can look at an enemy to see its plate, blocks. */
@@ -48,12 +46,24 @@ public final class TargetPlate {
     /** Plates drawn last frame and the name on it (play test). */
     private static volatile String lastName = "";
     private static volatile int lastDrawnTick = -100;
+    private static int[] lastPlate = new int[6];
+    /** The health bar's "just lost" part, for the enemy it was last drawn on. */
+    private static float ghost = 1;
+    @Nullable
+    private static LivingEntity ghostOf;
+    static final int PLATE_H = 23;
+    static final int MIN_W = 64;
+    static final int NAME_RED = 0xFFFF6A5A;
 
     private TargetPlate() {}
 
-    public static void init() {
+    public static void init(IEventBus modBus) {
         NeoForge.EVENT_BUS.addListener(TargetPlate::onClientTick);
-        NeoForge.EVENT_BUS.addListener(TargetPlate::onRenderLiving);
+        modBus.addListener(TargetPlate::onRegisterGuiLayers);
+    }
+
+    private static void onRegisterGuiLayers(RegisterGuiLayersEvent event) {
+        event.registerBelow(VanillaGuiLayers.CROSSHAIR, ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "target_plate"), TargetPlate::render);
     }
 
     /** Play test: the name on the plate drawn last frame, or "" for none. */
@@ -101,63 +111,67 @@ public final class TargetPlate {
     }
 
     /**
-     * Drawn with the entity itself (like a name tag), so it follows the entity's own render: the pose stack is at
-     * its feet, relative to the camera.
+     * Drawn as HUD art over the enemy's head (client/WorldToScreen), not in the world: in-world text went through the
+     * shader pack and came out smeared and cut ("Road B…", play test 2026-12-18 with Complementary). Same size at any
+     * distance, the full name always fits, and the health numbers sit inside a thick bar, like MMO nameplates.
      */
-    private static void onRenderLiving(RenderLivingEvent.Post<?, ?> event) {
+    private static void render(GuiGraphics g, DeltaTracker delta) {
         LivingEntity e = target;
-        if (e == null || event.getEntity() != e) return;
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || mc.options.hideGui || !e.isAlive()) return;
-        Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
-        double dist = e.getPosition(event.getPartialTick()).add(0, e.getBbHeight(), 0).distanceTo(cam);
-        PoseStack ps = event.getPoseStack();
+        if (e == null || mc.level == null || mc.options.hideGui || !e.isAlive() || e.level() != mc.level) return;
+        float partial = delta.getGameTimeDeltaPartialTick(false);
+        Vec3 head = e.getPosition(partial).add(0, e.getBbHeight() + 0.3, 0);
+        float[] at = WorldToScreen.project(head, g.guiWidth(), g.guiHeight());
+        if (at == null) return;
         Font font = mc.font;
-        MultiBufferSource buffers = event.getMultiBufferSource();
         boolean boss = e.getMaxHealth() >= BOSS_HEALTH;
-        Component name = e.getDisplayName();
-        String hp = Math.max(0, Math.round(e.getHealth())) + " / " + Math.round(e.getMaxHealth());
-
-        ps.pushPose();
-        ps.translate(0, e.getBbHeight() + 0.55, 0);
-        ps.mulPose(mc.getEntityRenderDispatcher().cameraOrientation());
-        // grows a little with distance so it stays readable far off
-        float s = 0.025f * (float) Math.max(1, Math.min(2.5, dist / 10));
-        ps.scale(s, -s, s);
-        Matrix4f m = ps.last().pose();
-        int nameW = font.width(name);
-        int barW = Math.max(40, Math.min(80, nameW));
-        // name: red for enemies, gold for bosses, with a dark backing
-        font.drawInBatch(name, -nameW / 2f, -12, boss ? 0xFFFFD84A : 0xFFFF6A5A, false, m, buffers,
-                Font.DisplayMode.SEE_THROUGH, 0x90000000, LightTexture.FULL_BRIGHT);
-        // health bar: dark rim, dark red track, red (or gold) fill; thick enough to read at a glance
+        String name = e.getDisplayName().getString();
         float frac = Math.max(0, Math.min(1, e.getHealth() / Math.max(1, e.getMaxHealth())));
-        VertexConsumer v = buffers.getBuffer(RenderType.textBackgroundSeeThrough());
-        quad(v, m, -barW / 2f - 1, -2, barW / 2f + 1, 5, 0xE0100808);
-        quad(v, m, -barW / 2f, -1, barW / 2f, 4, 0xFF3A0E0E);
-        quad(v, m, -barW / 2f, -1, -barW / 2f + barW * frac, 4, boss ? 0xFFE8B030 : 0xFFE03C3C);
-        // health numbers under the bar ("18 / 24 ❤"), white on a dark backing
-        String hpText = hp + " ❤";
-        ps.pushPose();
-        ps.translate(0, 7, 0);
-        ps.scale(0.85f, 0.85f, 0.85f);
-        font.drawInBatch(hpText, -font.width(hpText) / 2f, 0, 0xFFFFFFFF, false, ps.last().pose(), buffers,
-                Font.DisplayMode.SEE_THROUGH, 0xA0000000, LightTexture.FULL_BRIGHT);
-        ps.popPose();
-        ps.popPose();
-        lastName = name.getString();
+        String hp = Math.max(0, (int) Math.ceil(e.getHealth())) + " / " + Math.round(e.getMaxHealth());
+        // the "just lost" part of the bar drains after a hit, so you see how hard it landed
+        if (e != ghostOf || frac > ghost) {
+            ghostOf = e;
+            ghost = frac;
+        } else {
+            ghost = Math.max(frac, ghost - 0.6f * delta.getRealtimeDeltaTicks() / 20f);
+        }
+        int[] box = layout(font, name, hp, at[0], at[1], g.guiWidth(), g.guiHeight());
+        int x = box[0], y = box[1], w = box[2];
+        HudStyle.plate(g, x, y, w, PLATE_H);
+        g.drawString(font, name, x + (w - font.width(name)) / 2, y + 2, boss ? HudStyle.GOLD : NAME_RED, true);
+        int bx0 = x + 3, bx1 = x + w - 3, by0 = y + 12, by1 = y + PLATE_H - 2;
+        g.fill(bx0 - 1, by0 - 1, bx1 + 1, by1 + 1, 0xFF050406);
+        g.fill(bx0, by0, bx1, by1, 0xFF2A0C0C);
+        int fill = bx0 + Math.round((bx1 - bx0) * frac);
+        int ghostX = bx0 + Math.round((bx1 - bx0) * ghost);
+        if (ghostX > fill) g.fill(fill, by0, ghostX, by1, 0xFFE8D2A8);
+        if (fill > bx0) {
+            g.fill(bx0, by0, fill, by1, boss ? 0xFFD89A28 : 0xFFC8302C);
+            g.fill(bx0, by0, fill, by0 + 2, boss ? 0xFFF2C860 : 0xFFE86A5A);
+        }
+        HudStyle.outlined(g, font, hp, x + (w - font.width(hp)) / 2, by0 + 1, HudStyle.TEXT);
+        lastName = name;
+        lastPlate = new int[] {x, y, w, PLATE_H, g.guiWidth(), g.guiHeight()};
         lastDrawnTick = ticks;
     }
 
-    private static void quad(VertexConsumer v, Matrix4f m, float x0, float y0, float x1, float y1, int argb) {
-        // both windings, so it shows whichever way the face is culled
-        v.addVertex(m, x0, y0, 0).setColor(argb).setLight(LightTexture.FULL_BRIGHT);
-        v.addVertex(m, x0, y1, 0).setColor(argb).setLight(LightTexture.FULL_BRIGHT);
-        v.addVertex(m, x1, y1, 0).setColor(argb).setLight(LightTexture.FULL_BRIGHT);
-        v.addVertex(m, x1, y0, 0).setColor(argb).setLight(LightTexture.FULL_BRIGHT);
-        v.addVertex(m, x1, y0, 0).setColor(argb).setLight(LightTexture.FULL_BRIGHT);
-        v.addVertex(m, x1, y1, 0).setColor(argb).setLight(LightTexture.FULL_BRIGHT);
-        v.addVertex(m, x0, y1, 0).setColor(argb).setLight(LightTexture.FULL_BRIGHT);
-        v.addVertex(m, x0, y0, 0).setColor(argb).setLight(LightTexture.FULL_BRIGHT);
+    /** Plate box {x, y, width} for a name and health text over a head at (sx, sy): never cut, kept on screen. */
+    static int[] layout(Font font, String name, String hp, float sx, float sy, int screenW, int screenH) {
+        int w = Math.max(MIN_W, Math.max(font.width(name) + 10, font.width(hp) + 14));
+        int x = Math.round(sx - w / 2f);
+        int y = Math.round(sy) - PLATE_H - 4;
+        x = Math.max(4, Math.min(screenW - w - 4, x));
+        y = Math.max(4, Math.min(screenH - PLATE_H - 4, y));
+        return new int[] {x, y, w};
+    }
+
+    /** Play test: the last plate drawn, {x, y, w, h, screen w, screen h}. */
+    public static int[] lastPlate() {
+        return lastPlate.clone();
+    }
+
+    /** Play test / quest marker: the plate's top on screen when it's over {@code e} this frame, else -1. */
+    static int plateTop(LivingEntity e) {
+        return e == target && ticks - lastDrawnTick <= 2 ? lastPlate[1] : -1;
     }
 }
