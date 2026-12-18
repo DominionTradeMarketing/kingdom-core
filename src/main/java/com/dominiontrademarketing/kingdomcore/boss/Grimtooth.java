@@ -63,12 +63,16 @@ import software.bernie.geckolib.util.GeckoLibUtil;
  * In a fight he slams the ground every few seconds, knocking everyone around him back. Out of reach he hurls
  * rocks and leaps at you, landing in a slam (play test 2026-12-18: archers could kite him to death).
  * He guards a toll bridge he throws across the river (built where he appears).
+ * <p>Getting around (play test 2026-12-18: "the troll boss is having trouble moving"): his hitbox is ravager-sized
+ * (1.9 wide, 2.9 tall) so paths fit 2-wide, 3-high gaps; in a fight his leash grows to {@link #FIGHT_LEASH}; and if
+ * he hasn't moved in 2 seconds while chasing, he tears through leaves in his way and hops forward.
  */
 public class Grimtooth extends Monster implements GeoEntity {
     public static final int TOLL = 50;
     private static final int ASK_RANGE = 8;
     private static final int PATIENCE_TICKS = 400;
     private static final int SLAM_COOLDOWN = 140;
+    public static final int HOME_LEASH = 24, FIGHT_LEASH = 48;
 
     private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("idle");
     private static final RawAnimation WALK = RawAnimation.begin().thenLoop("walk");
@@ -83,6 +87,8 @@ public class Grimtooth extends Monster implements GeoEntity {
     private int rockCooldown = 40;
     private int leapCooldown = 100;
     private int airborne = -1;
+    @Nullable private Vec3 stuckCheckPos;
+    private int stuckChecks;
 
     public Grimtooth(EntityType<? extends Monster> type, Level level) {
         super(type, level);
@@ -118,7 +124,7 @@ public class Grimtooth extends Monster implements GeoEntity {
     @Nullable
     public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty, MobSpawnType reason, @Nullable SpawnGroupData data) {
         data = super.finalizeSpawn(level, difficulty, reason, data);
-        restrictTo(blockPosition(), 24);
+        restrictTo(blockPosition(), HOME_LEASH);
         return data;
     }
 
@@ -140,8 +146,16 @@ public class Grimtooth extends Monster implements GeoEntity {
             airborne = -1;
             slam();
         }
-        if (target == null || !target.isAlive()) return;
+        if (hasRestriction()) { // a longer leash while fighting, back to the bridge after
+            int want = target != null && target.isAlive() ? FIGHT_LEASH : HOME_LEASH;
+            if ((int) getRestrictRadius() != want) restrictTo(getRestrictCenter(), want);
+        }
+        if (target == null || !target.isAlive()) {
+            stuckCheckPos = null;
+            return;
+        }
         double dist = distanceTo(target);
+        if (tickCount % 20 == 0 && dist > 4) unstuck(target);
         if (leapCooldown == 0 && dist > 8 && dist < 20 && com.dominiontrademarketing.kingdomcore.enemy.AntiKite.leapAt(this, target, 1.6)) {
             leapCooldown = 160;
             airborne = 0;
@@ -150,6 +164,45 @@ public class Grimtooth extends Monster implements GeoEntity {
             rockCooldown = 60;
             triggerAnim("main", "attack");
         }
+    }
+
+    /** Chasing but not moving for 2 checks: smash the leaves in front and hop toward the target. */
+    private void unstuck(LivingEntity target) {
+        Vec3 now = position();
+        if (stuckCheckPos == null || now.distanceToSqr(stuckCheckPos) > 0.5 * 0.5) {
+            stuckCheckPos = now;
+            stuckChecks = 0;
+            return;
+        }
+        if (++stuckChecks < 2) return;
+        stuckChecks = 0;
+        clearLeavesToward(target);
+        if (onGround()) {
+            Vec3 d = new Vec3(target.getX() - getX(), 0, target.getZ() - getZ()).normalize().scale(0.5);
+            setDeltaMovement(d.x, 0.6, d.z);
+            hasImpulse = true;
+        }
+        getNavigation().moveTo(target, 1.0);
+    }
+
+    /** Breaks leaves (only leaves) in a 3x4 block slab in front of him, toward the target. Returns how many broke. */
+    public int clearLeavesToward(LivingEntity target) {
+        if (!(level() instanceof ServerLevel server)) return 0;
+        int broke = 0;
+        Vec3 dir = new Vec3(target.getX() - getX(), 0, target.getZ() - getZ());
+        if (dir.lengthSqr() < 1.0E-4) return 0;
+        dir = dir.normalize();
+        BlockPos base = BlockPos.containing(getX() + dir.x * 1.5, getY(), getZ() + dir.z * 1.5);
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                for (int dy = 0; dy < 4; dy++) {
+                    BlockPos p = base.offset(dx, dy, dz);
+                    if (server.getBlockState(p).is(net.minecraft.tags.BlockTags.LEAVES) && server.destroyBlock(p, false, this)) broke++;
+                }
+            }
+        }
+        if (broke > 0) playSound(SoundEvents.RAVAGER_STEP, 1.5f, 0.6f);
+        return broke;
     }
 
     private void askToll() {

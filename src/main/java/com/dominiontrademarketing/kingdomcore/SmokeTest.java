@@ -881,6 +881,21 @@ public final class SmokeTest {
                 if (!level.getBlockState(stand.below()).is(net.minecraft.world.level.block.Blocks.SPRUCE_PLANKS)) problems.add("grimtooth bridge deck missing under " + stand.toShortString());
                 if (!level.getFluidState(stand).isEmpty()) problems.add("grimtooth bridge spot is wet");
             }
+            // Stuck under trees (play test 2026-12-18: "having trouble moving"): he tears through leaves, nothing else.
+            for (int x = 2; x <= 4; x++) for (int z = 7; z <= 9; z++) for (int y = 1; y <= 4; y++) {
+                level.setBlock(o.offset(x, y, z), (y == 1 && x == 2 && z == 7 ? net.minecraft.world.level.block.Blocks.OAK_LOG
+                        : net.minecraft.world.level.block.Blocks.OAK_LEAVES).defaultBlockState(), 2);
+            }
+            var troll = com.dominiontrademarketing.kingdomcore.registry.ModBosses.GRIMTOOTH.get().create(level);
+            var dummy = net.minecraft.world.entity.EntityType.ARMOR_STAND.create(level);
+            troll.moveTo(o.getX() + 1.5, o.getY() + 1, o.getZ() + 8.5);
+            dummy.moveTo(o.getX() + 14.5, o.getY() + 1, o.getZ() + 8.5);
+            int broke = troll.clearLeavesToward(dummy);
+            if (broke < 30) problems.add("grimtooth broke only " + broke + " leaves in his way");
+            if (!level.getBlockState(o.offset(2, 1, 7)).is(net.minecraft.world.level.block.Blocks.OAK_LOG)) problems.add("grimtooth broke a log");
+            if (troll.getBbWidth() > 2.0f) problems.add("grimtooth too wide for 2-block gaps");
+            troll.discard();
+            dummy.discard();
             for (int x = -3; x < 19; x++) for (int z = -3; z < 19; z++) for (int y = -14; y < 5; y++) {
                 level.setBlock(o.offset(x, y, z), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
             }
