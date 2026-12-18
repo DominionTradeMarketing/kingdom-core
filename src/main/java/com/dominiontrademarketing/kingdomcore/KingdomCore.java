@@ -94,6 +94,7 @@ public class KingdomCore {
         bus.addListener(com.dominiontrademarketing.kingdomcore.travel.Travel::register);
         bus.addListener(TownCommands::register);
         bus.addListener(PartyManager::onIncomingDamage);
+        com.dominiontrademarketing.kingdomcore.enemy.SilverBane.register(bus);
         bus.addListener(PartyManager::onLivingDeath);
         bus.addListener(PartyManager::onLogin);
         bus.addListener(com.dominiontrademarketing.kingdomcore.skills.ArcherAmmo::onGetProjectile);
