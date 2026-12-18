@@ -53,9 +53,10 @@ public final class SkillTerrainSelfTest {
 
     private static void arrowRain(ServerLevel level, ServerPlayer hero, BlockPos o, List<Entity> made, List<String> bad) {
         // A room 3 blocks high: arrows start under the ceiling and still hit.
+        // The enemy stands mid-room so the whole circle is under the roof.
         room(level, o, 4);
-        Mob dummy = dummy(level, o, 0.5, 3.5, made);
-        stand(hero, o, 0.5, -2.5);
+        Mob dummy = dummy(level, o, 0.5, 0.5, made);
+        stand(hero, o, 0.5, -5.5);
         hero.lookAt(EntityAnchorArgument.Anchor.EYES, dummy.getEyePosition());
         Vec3 target = Abilities.groundTarget(hero, 30);
         if (target.distanceTo(dummy.position()) > 0.2) bad.add("ground target isn't the enemy looked at (" + target + ")");
@@ -135,13 +136,17 @@ public final class SkillTerrainSelfTest {
         Mob dummy = dummy(level, o, 0.5, 4.5, made);
         stand(hero, o, 0.5, -2.5);
         hero.lookAt(EntityAnchorArgument.Anchor.EYES, dummy.getEyePosition());
-        if (!AssassinSkills.shadowStep(hero)) {
-            bad.add("Shadow Step refused with free floor beside the enemy");
+        // A fake player's teleport goes nowhere, so the landing spot itself is checked.
+        Vec3 tight = AssassinSkills.stepSpot(hero, level, dummy);
+        if (tight == null) {
+            bad.add("Shadow Step found no spot with free floor beside the enemy");
         } else {
-            if (!level.noCollision(hero)) bad.add("Shadow Step ended inside a block at " + rel(hero.position(), o));
-            if (Math.abs(hero.getY() - dummy.getY()) > 0.01) bad.add("Shadow Step ended off the floor at " + rel(hero.position(), o));
-            if (hero.distanceTo(dummy) > 2.5) bad.add("Shadow Step ended " + hero.distanceTo(dummy) + " blocks from the enemy");
+            if (!level.noCollision(hero, hero.getBoundingBox().move(tight.subtract(hero.position())))) bad.add("Shadow Step lands inside a block at " + rel(tight, o));
+            if (Math.abs(tight.y - dummy.getY()) > 0.01) bad.add("Shadow Step lands off the floor at " + rel(tight, o));
+            if (tight.distanceTo(dummy.position()) > 2.5) bad.add("Shadow Step lands " + tight.distanceTo(dummy.position()) + " blocks from the enemy");
         }
+        if (!AssassinSkills.shadowStep(hero)) bad.add("Shadow Step refused with free floor beside the enemy");
+        stand(hero, o, 0.5, -2.5);
         // In the open it is still right behind the enemy.
         room(level, o, -1);
         dummy.moveTo(o.getX() + 0.5, o.getY() + 1, o.getZ() + 2.5, 180, 0);
