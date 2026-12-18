@@ -138,7 +138,6 @@ public class KingdomCore {
         bus.addListener(com.dominiontrademarketing.kingdomcore.curse.Curses::onDamageDealt);
         bus.addListener(com.dominiontrademarketing.kingdomcore.curse.Curses::onIncomingDamage);
         bus.addListener(com.dominiontrademarketing.kingdomcore.curse.Curses::onPlayerTick);
-        bus.addListener(com.dominiontrademarketing.kingdomcore.curse.Curses::onFinishEating);
         bus.addListener(com.dominiontrademarketing.kingdomcore.curse.Curses::onRightClickItem);
         bus.addListener(RareBossCommands::register);
         bus.addListener(com.dominiontrademarketing.kingdomcore.curse.CurseCommands::register);

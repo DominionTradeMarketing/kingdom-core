@@ -568,6 +568,14 @@ public final class PlaytestClient {
         check(s, PlaytestClient::keyClashes);
         cmd(s, "clear @s");
         cmd(s, "kill @e[type=minecraft:item,distance=..24]");
+        // bones already in the pouch from earlier sections (enemy loot) count as the baseline
+        long[] bonesBefore = {0};
+        cmd(s, "kingdom pouch");
+        waitFor(s, "the pouch screen (before)", () -> Minecraft.getInstance().screen instanceof PouchScreen, 100);
+        run(s, () -> {
+            if (Minecraft.getInstance().screen instanceof PouchScreen p) bonesBefore[0] = p.count("minecraft:bone");
+            Minecraft.getInstance().setScreen(null);
+        });
         cmd(s, "summon minecraft:item ~4 ~0.5 ~ {Item:{id:\"minecraft:bone\",count:6}}");
         waitTicks(s, 80);
         check(s, () -> Minecraft.getInstance().player.getInventory().countItem(net.minecraft.world.item.Items.BONE) == 0 ? null
@@ -576,8 +584,9 @@ public final class PlaytestClient {
                 Minecraft.getInstance().player.getBoundingBox().inflate(8)).isEmpty() ? null : "the magnet didn't bring the bones over");
         cmd(s, "kingdom pouch");
         waitFor(s, "the pouch screen", () -> Minecraft.getInstance().screen instanceof PouchScreen, 100);
-        check(s, () -> Minecraft.getInstance().screen instanceof PouchScreen p && p.count("minecraft:bone") == 6 ? null
-                : "the pouch screen doesn't show 6 bones");
+        check(s, () -> Minecraft.getInstance().screen instanceof PouchScreen p && p.count("minecraft:bone") == bonesBefore[0] + 6 ? null
+                : "the pouch screen doesn't show 6 more bones (had " + bonesBefore[0] + ", shows "
+                        + (Minecraft.getInstance().screen instanceof PouchScreen q ? q.count("minecraft:bone") : -1) + ")");
         layout(s, "pouch");
         shot(s, "loot-pouch");
         close(s);
