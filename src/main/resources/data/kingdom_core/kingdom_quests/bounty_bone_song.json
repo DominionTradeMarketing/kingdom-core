@@ -3,7 +3,7 @@
   "giver": "quest_board",
   "repeatable": true,
   "cooldown_minutes": 60,
-  "description": "Bone callers raise the dead wherever they sing. Stop the song.",
+  "description": "Bone callers sing the dead awake. Stop the song.",
   "objectives": [
     {
       "type": "kill",
