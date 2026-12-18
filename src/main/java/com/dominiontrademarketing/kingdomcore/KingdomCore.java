@@ -82,6 +82,7 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.wild.WildBlocks.register(modEventBus);
         SkillRegistry.init();
         modEventBus.addListener(KingdomPayloads::register);
+        com.dominiontrademarketing.kingdomcore.anim.SkillAnims.register(modEventBus);
         if (FMLEnvironment.dist == Dist.CLIENT) {
             KingdomClient.init(modEventBus);
         }
