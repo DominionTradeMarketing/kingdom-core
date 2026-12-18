@@ -95,7 +95,7 @@ public final class SheathedWeaponClient {
                     size = 0.85f;
                 }
                 case BACK_STAFF -> {
-                    // Head of the staff up, over the right shoulder.
+                    // Staffs and hammers: the head up, over the right shoulder.
                     pose.translate(-0.02f, 0.25f, out);
                     pose.mulPose(Axis.ZP.rotationDegrees(180 + 20));
                     size = 0.95f;

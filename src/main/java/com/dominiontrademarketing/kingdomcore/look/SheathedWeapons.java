@@ -38,7 +38,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 /**
  * Weapons you can see when they are put away. The weapon a player carries on the hotbar but isn't holding shows on
- * their back (swords, hammers, bows and staffs) or across the lower back (daggers), the way action RPGs and the
+ * their back (swords point down, hammers and staffs head up, bows) or across the lower back (daggers), the way action RPGs and the
  * "weapons on back" mods do it, so a player looks armed while mining, riding or talking in town.
  *
  * <p>A client only knows what another player holds and wears, not what is in their bag, so the server works out the
@@ -79,13 +79,13 @@ public final class SheathedWeapons {
         if (weapon != null) {
             return switch (weapon.type()) {
                 case BOW -> Spot.BACK_BOW;
-                case STAFF -> Spot.BACK_STAFF;
+                case STAFF, HAMMER -> Spot.BACK_STAFF; // heavy end up
                 case DAGGER -> Spot.LOWER_BACK;
                 default -> Spot.BACK_BLADE;
             };
         }
         if (stack.getItem() instanceof BowItem || stack.getItem() instanceof CrossbowItem) return Spot.BACK_BOW;
-        if (stack.getItem() instanceof TridentItem) return Spot.BACK_STAFF;
+        if (stack.getItem() instanceof TridentItem || stack.getItem() instanceof MaceItem) return Spot.BACK_STAFF;
         return Spot.BACK_BLADE;
     }
 
@@ -174,7 +174,7 @@ public final class SheathedWeapons {
                 }
                 Spot want = switch (def.weapon().type()) {
                     case BOW -> Spot.BACK_BOW;
-                    case STAFF -> Spot.BACK_STAFF;
+                    case STAFF, HAMMER -> Spot.BACK_STAFF; // heavy end up
                     case DAGGER -> Spot.LOWER_BACK;
                     default -> Spot.BACK_BLADE;
                 };
