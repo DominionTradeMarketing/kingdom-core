@@ -2296,7 +2296,11 @@ def place_houses():
                         break
             if best == 99:
                 continue
+            yard_rect = yard_spot(x, z, w, d, front)
             cottage(x, z, w, d, front, 2 if two else 1)
+            HOUSES.append((x, z, w, d, front))
+            if yard_rect:
+                house_yard(yard_rect, front)
             # path from door to road
             fx, fz = front_door_pos(x, z, x + w - 1, z + d - 1, front)
             dx, dz = DXZ[front]
@@ -2487,6 +2491,363 @@ def signposts():
     print("signposts:", placed)
 
 
+# ---------------------------------------------------------------- town life: yards, gardens, orchard, wells
+
+# Person 2026-12-18: "add more life to the town ... more stylism and functionality". The play-test town had
+# houses standing alone on wide empty lawns. Reference towns (Skyrim's Whiterun, WoW's Goldshire, Minecraft
+# medieval build guides) read as lived-in because every plot shows what its people do: kitchen gardens, wood
+# piles, wells to gather at, an orchard and herb beds near the alchemist, a tavern garden. Each piece is small
+# and walk-around (fences only, nothing to get stuck in), sits on level ground and is marked used so the tree
+# and flower pass leaves it alone.
+
+HOUSES = []     # (x0, z0, w, d, front) of every cottage
+
+CROPS = ("carrots[age=7]", "potatoes[age=7]", "beetroots[age=3]", "wheat[age=7]")
+YARD_DEPTH = 5
+
+
+def _plot_ok(x0, z0, x1, z1):
+    """Level, unused grass with no road or river in it."""
+    if x0 < 8 or z0 < 8 or x1 > SIZE - 9 or z1 > SIZE - 9:
+        return False
+    sl = (slice(x0, x1 + 1), slice(z0, z1 + 1))
+    return not USED[sl].any() and not ROAD_MASK[sl].any() and not RIVER_MASK[sl].any() \
+        and (HMAP[sl] == GROUND).all()
+
+
+def yard_spot(x, z, w, d, front):
+    """The strip behind a house (the side away from its door), one block clear of the back wall."""
+    back = OPP[front]
+    gap = 3     # cottage() marks 2 around the house; one more so the yard fence doesn't touch the eaves
+    if back == "north":
+        r = (x, z - gap - YARD_DEPTH + 1, x + w - 1, z - gap)
+    elif back == "south":
+        r = (x, z + d - 1 + gap, x + w - 1, z + d - 1 + gap + YARD_DEPTH - 1)
+    elif back == "west":
+        r = (x - gap - YARD_DEPTH + 1, z, x - gap, z + d - 1)
+    else:
+        r = (x + w - 1 + gap, z, x + w - 1 + gap + YARD_DEPTH - 1, z + d - 1)
+    return r if _plot_ok(r[0] - 1, r[1] - 1, r[2] + 1, r[3] + 1) else None
+
+
+def _fence_ring(x0, z0, x1, z1, gate_side, wood="oak"):
+    y = GROUND + 1
+    for x in range(x0, x1 + 1):
+        for z in range(z0, z1 + 1):
+            if x in (x0, x1) or z in (z0, z1):
+                put(x, y, z, f"{wood}_fence")
+    gx, gz = front_door_pos(x0, z0, x1, z1, gate_side)
+    put(gx, y, gz, f"{wood}_fence_gate[facing={gate_side},open=false]")
+    return gx, gz
+
+
+def kitchen_garden(x0, z0, x1, z1, gate_side):
+    """Fenced vegetable rows with a water channel (so the farmland stays wet) and a composter."""
+    _fence_ring(x0, z0, x1, z1, gate_side)
+    along_x = (x1 - x0) >= (z1 - z0)
+    crop = rng.choice(CROPS)
+    for x in range(x0 + 1, x1):
+        for z in range(z0 + 1, z1):
+            mid = (z == (z0 + z1) // 2) if along_x else (x == (x0 + x1) // 2)
+            if mid:
+                put(x, GROUND, z, "water")
+                put(x, GROUND - 1, z, "dirt")
+            else:
+                put(x, GROUND, z, "farmland[moisture=7]")
+                put(x, GROUND + 1, z, crop if rng.random() < 0.9 else rng.choice(CROPS))
+    # a composter in a corner, inside the fence (stands on the corner farmland's neighbour: swap to grass)
+    cx, cz = x0 + 1, z0 + 1
+    put(cx, GROUND, cz, "coarse_dirt")
+    put(cx, GROUND + 1, cz, "composter")
+
+
+def wood_pile(x0, z0, x1, z1):
+    """Split logs stacked under a little slab roof, a chopping stump and a barrel."""
+    along_x = (x1 - x0) >= (z1 - z0)
+    n = min(5, (x1 - x0 + 1) if along_x else (z1 - z0 + 1))
+    for i in range(n):
+        x, z = (x0 + i, z0 + 1) if along_x else (x0 + 1, z0 + i)
+        log = rng.choice(("oak_log", "spruce_log", "birch_log"))
+        axis = "z" if along_x else "x"
+        for y in (GROUND + 1, GROUND + 2):
+            put(x, y, z, f"{log}[axis={axis}]")
+        put(x, GROUND + 3, z, "spruce_slab[type=bottom]")
+    sx, sz = (x0 + n, z0 + 3) if along_x else (x0 + 3, z0 + n)
+    sx, sz = min(sx, x1), min(sz, z1)
+    put(sx, GROUND + 1, sz, "stripped_oak_log[axis=y]")
+    bx, bz = (x0, z0 + 3) if along_x else (x0 + 3, z0)
+    put(bx, GROUND + 1, bz, "barrel[facing=up]")
+    for x in range(x0, x1 + 1):
+        for z in range(z0, z1 + 1):
+            if rng.random() < 0.35 and get(x, GROUND + 1, z) == "minecraft:air":
+                put(x, GROUND, z, "coarse_dirt")
+
+
+def flower_bed(x0, z0, x1, z1):
+    """Rows of flowers between strips of bare soil, a bench and a bee hive."""
+    kinds = rng.sample(["poppy", "dandelion", "cornflower", "oxeye_daisy", "allium", "azure_bluet",
+                        "red_tulip", "orange_tulip", "white_tulip", "pink_tulip", "lily_of_the_valley"], 3)
+    along_x = (x1 - x0) >= (z1 - z0)
+    for x in range(x0, x1 + 1):
+        for z in range(z0, z1 + 1):
+            row = (z - z0) if along_x else (x - x0)
+            if row % 2 == 0:
+                put(x, GROUND + 1, z, kinds[(row // 2) % 3])
+            else:
+                put(x, GROUND, z, "coarse_dirt" if rng.random() < 0.5 else "grass_block")
+    # bench facing the flowers, and a bee hive at the far end
+    if along_x:
+        put(x0, GROUND + 1, z0 + 1, "spruce_stairs[facing=west]")
+        put(x0, GROUND + 1, z0 + 2, "spruce_stairs[facing=west]") if z1 - z0 >= 2 else None
+        put(x1, GROUND + 1, z1 - 1, "beehive[facing=west]")
+    else:
+        put(x0 + 1, GROUND + 1, z0, "spruce_stairs[facing=north]")
+        put(x1 - 1, GROUND + 1, z1, "beehive[facing=north]")
+
+
+def house_yard(r, front):
+    x0, z0, x1, z1 = r
+    kind = mix(("garden", 5), ("wood", 3), ("flowers", 3))
+    if kind == "garden":
+        kitchen_garden(x0, z0, x1, z1, front)       # gate faces the house
+    elif kind == "wood":
+        wood_pile(x0, z0, x1, z1)
+    else:
+        flower_bed(x0, z0, x1, z1)
+    YARDS[kind] = YARDS.get(kind, 0) + 1
+    if kind == "garden" and "house-yard" not in VIEWS:
+        cx, cz = (x0 + x1) // 2, (z0 + z1) // 2
+        dx, dz = DXZ[front]
+        VIEWS["house-yard"] = [cx - dx * 7 + 3, GROUND + 5, cz - dz * 7 + 3, cx, GROUND + 1, cz]
+    mark(x0, z0, x1, z1, 1)
+
+
+YARDS = {}
+
+
+def fruit_tree(x, z):
+    """A short round orchard tree: oak with blossom (flowering azalea) in the crown."""
+    y = GROUND + 1
+    for i in range(3):
+        put(x, y + i, z, "oak_log")
+    for yy in range(y + 2, y + 5):
+        r = 2 if yy < y + 4 else 1
+        for dx in range(-r, r + 1):
+            for dz in range(-r, r + 1):
+                if dx * dx + dz * dz <= r * r + 1 and get(x + dx, yy, z + dz) == "minecraft:air":
+                    put(x + dx, yy, z + dz, mix(("oak_leaves[persistent=true]", 3),
+                                                ("flowering_azalea_leaves[persistent=true]", 1)))
+
+
+def orchard(x0, z0, x1, z1):
+    """Fenced orchard: rows of fruit trees, a mown path down the middle, bee hives, a cart of crates."""
+    if not _plot_ok(x0, z0, x1, z1):
+        return False
+    _fence_ring(x0, z0, x1, z1, "east")
+    gx, gz = front_door_pos(x0, z0, x1, z1, "west")
+    put(gx, GROUND + 1, gz, "oak_fence_gate[facing=west,open=false]")
+    mz = (z0 + z1) // 2
+    for x in range(x0 + 1, x1):
+        put(x, GROUND, mz, "dirt_path")
+    trees = 0
+    for x in range(x0 + 3, x1 - 2, 6):
+        for z in range(z0 + 3, z1 - 2, 6):
+            if abs(z - mz) < 3:
+                continue
+            fruit_tree(x + rng.randint(-1, 1), z)
+            trees += 1
+    for x in range(x0 + 6, x1 - 3, 12):
+        put(x, GROUND + 1, mz - 2, "beehive[facing=south]")
+        put(x + 3, GROUND + 1, mz + 2, "beehive[facing=north]")
+    # picking corner: crates (barrels) and baskets of fruit near the east gate
+    cx = x1 - 3
+    for dz, b in ((-2, "barrel[facing=up]"), (2, "barrel[facing=up]"), (3, "hay_block")):
+        put(cx, GROUND + 1, mz + dz, b)
+    put(cx - 1, GROUND + 1, mz + 3, "composter")
+    for x in range(x0 + 1, x1):
+        for z in range(z0 + 1, z1):
+            if get(x, GROUND + 1, z) == "minecraft:air" and z != mz and rng.random() < 0.18:
+                put(x, GROUND + 1, z, mix(("short_grass", 6), ("dandelion", 1), ("oxeye_daisy", 1), ("poppy", 0.5)))
+    mark(x0, z0, x1, z1, 1)
+    VIEWS["orchard"] = [x1 + 6, GROUND + 6, mz + 6, (x0 + x1) // 2, GROUND + 2, mz]
+    print("orchard trees:", trees)
+    return True
+
+
+def herb_garden(x0, z0, x1, z1):
+    """The Alchemist's herb garden: raised beds of herbs, berries and mushrooms on podzol, a pumpkin and
+    melon patch, a cauldron and brewing table."""
+    if not _plot_ok(x0, z0, x1, z1):
+        return False
+    _fence_ring(x0, z0, x1, z1, "north", wood="spruce")
+    gx, gz = front_door_pos(x0, z0, x1, z1, "west")
+    put(gx, GROUND + 1, gz, "spruce_fence_gate[facing=west,open=false]")
+    herbs = (("fern", 3), ("sweet_berry_bush[age=3]", 2), ("azure_bluet", 1), ("allium", 1),
+             ("lily_of_the_valley", 1), ("blue_orchid", 1), ("brown_mushroom", 1), ("red_mushroom", 1))
+    beds = 0
+    for bx in range(x0 + 2, x1 - 4, 6):
+        for bz in range(z0 + 2, z1 - 6, 5):
+            # 4x3 bed: stripped-log border at ground level, podzol in the middle
+            for x in range(bx, bx + 4):
+                for z in range(bz, bz + 3):
+                    edge = x in (bx, bx + 3) or z in (bz, bz + 2)
+                    if edge:
+                        put(x, GROUND, z, "stripped_spruce_log[axis=x]" if z in (bz, bz + 2) else "stripped_spruce_log[axis=z]")
+                    else:
+                        put(x, GROUND, z, "podzol")
+                        put(x, GROUND + 1, z, mix(*herbs))
+            beds += 1
+    # brewing corner by the gate
+    put(x0 + 2, GROUND + 1, z1 - 2, "water_cauldron[level=3]")
+    put(x0 + 3, GROUND + 1, z1 - 2, "spruce_planks")
+    put(x0 + 3, GROUND + 2, z1 - 2, "brewing_stand")
+    put(x0 + 4, GROUND + 1, z1 - 2, "barrel[facing=up]")
+    # pumpkins and melons along the east fence
+    for z in range(z0 + 2, z1 - 1, 2):
+        put(x1 - 2, GROUND + 1, z, mix(("pumpkin", 1), ("melon", 1), ("carved_pumpkin[facing=west]", 0.2)))
+    mark(x0, z0, x1, z1, 1)
+    VIEWS["herb-garden"] = [x0 - 5, GROUND + 6, z1 + 5, (x0 + x1) // 2, GROUND + 1, (z0 + z1) // 2]
+    print("herb beds:", beds)
+    return True
+
+
+def tavern_garden(x0, z0, x1, z1):
+    """Outdoor tables by the Tavern under strings of lanterns, a little stage for a bard, ale barrels."""
+    if not _plot_ok(x0, z0, x1, z1):
+        return False
+    for x in range(x0, x1 + 1):
+        for z in range(z0, z1 + 1):
+            put(x, GROUND, z, "dirt_path" if (x - x0) % 7 == 0 or (z - z0) % 6 == 1 else "grass_block")
+    # lantern poles at the corners and middle of each long side, joined by a beam of fences
+    poles = [(x0, z0), (x1, z0), (x0, z1), (x1, z1), ((x0 + x1) // 2, z0), ((x0 + x1) // 2, z1)]
+    for px, pz in poles:
+        for y in range(GROUND + 1, GROUND + 5):
+            put(px, y, pz, "spruce_fence")
+    for x in range(x0, x1 + 1):
+        for z in (z0, z1):
+            put(x, GROUND + 4, z, "spruce_fence")
+            if (x - x0) % 3 == 1:
+                put(x, GROUND + 3, z, "lantern[hanging=true]")
+    # tables: fence leg + pressure plate top, stair seats either side
+    tables = 0
+    for tx in range(x0 + 4, x1 - 3, 7):
+        for tz in range(z0 + 4, z1 - 7, 6):
+            put(tx, GROUND + 1, tz, "spruce_fence")
+            put(tx, GROUND + 2, tz, "spruce_pressure_plate")
+            put(tx - 1, GROUND + 1, tz, "spruce_stairs[facing=east]")
+            put(tx + 1, GROUND + 1, tz, "spruce_stairs[facing=west]")
+            tables += 1
+    # stage along the south side: a raised platform, a jukebox and a note block (the bard plays here at night)
+    sx0, sx1, sz = (x0 + x1) // 2 - 3, (x0 + x1) // 2 + 3, z1 - 3
+    for x in range(sx0, sx1 + 1):
+        for z in range(sz, sz + 2):
+            put(x, GROUND + 1, z, "spruce_slab[type=bottom]")
+    put(sx0, GROUND + 1, sz + 1, "jukebox")
+    put(sx1, GROUND + 1, sz + 1, "note_block")
+    # ale barrels stacked by the tavern side
+    for z in range(z0 + 2, z0 + 5):
+        put(x1 - 1, GROUND + 1, z, "barrel[facing=east]")
+    put(x1 - 1, GROUND + 2, z0 + 3, "barrel[facing=east]")
+    mark(x0, z0, x1, z1, 1)
+    NPC_SPOTS_LIFE["bard"] = [(x0 + x1) // 2, GROUND + 2, sz + 1]
+    VIEWS["tavern-garden"] = [x0 + 2, GROUND + 4, z0 - 4, (x0 + x1) // 2, GROUND + 1, (z0 + z1) // 2]
+    print("tavern garden tables:", tables)
+    return True
+
+
+NPC_SPOTS_LIFE = {}   # spots for townsfolk routines (bard stage etc.), written to town.json "life"
+
+
+def well(x, z):
+    """A covered well: water in a full-block rim (no walls touching the water: they'd waterlog and spill),
+    stone wall on top of the rim so nobody walks or wanders in, fence posts and a slab roof with a lantern."""
+    for dx in range(-1, 2):
+        for dz in range(-1, 2):
+            put(x + dx, GROUND - 1, z + dz, "cobblestone")
+            if dx == 0 and dz == 0:
+                put(x, GROUND, z, "water")
+                continue
+            put(x + dx, GROUND, z + dz, "cobblestone")
+            put(x + dx, GROUND + 1, z + dz, mix(("cobblestone", 3), ("mossy_cobblestone", 1)))
+            corner = dx != 0 and dz != 0
+            for y in range(GROUND + 2, GROUND + 5):
+                if corner:
+                    put(x + dx, y, z + dz, "spruce_fence")
+            if not corner:
+                put(x + dx, GROUND + 2, z + dz, "cobblestone_wall")
+    for dx in range(-2, 3):
+        for dz in range(-2, 3):
+            put(x + dx, GROUND + 5, z + dz, "spruce_slab[type=bottom]")
+            if abs(dx) == 2 or abs(dz) == 2:
+                if get(x + dx, GROUND + 1, z + dz) == "minecraft:air":
+                    put(x + dx, GROUND, z + dz, mix(*PATH))
+    put(x, GROUND + 4, z, "lantern[hanging=true]")
+    mark(x - 2, z - 2, x + 2, z + 2, 1)
+    VIEWS.setdefault("well", [x + 6, GROUND + 3, z + 6, x, GROUND + 2, z])
+
+
+def wells(near):
+    placed = 0
+    for nx, nz in near:
+        done = False
+        for r in range(0, 14):
+            for dx in range(-r, r + 1):
+                for dz in range(-r, r + 1):
+                    if done or max(abs(dx), abs(dz)) != r:
+                        continue
+                    x, z = nx + dx, nz + dz
+                    if not _plot_ok(x - 3, z - 3, x + 3, z + 3):
+                        continue
+                    # beside a road so people pass by it
+                    if not ROAD_MASK[x - 5:x + 6, z - 5:z + 6].any():
+                        continue
+                    well(x, z)
+                    placed += 1
+                    done = True
+    print("wells:", placed)
+
+
+def meadow(x0, z0, x1, z1):
+    """Riverside meadow in the north-west: wildflowers, bee hives on posts, two benches facing the river."""
+    if not _plot_ok(x0, z0, x1, z1):
+        return False
+    for x in range(x0, x1 + 1):
+        for z in range(z0, z1 + 1):
+            if rng.random() < 0.3:
+                put(x, GROUND + 1, z, mix(("short_grass", 10), ("fern", 2), ("cornflower", 1), ("oxeye_daisy", 1), ("allium", 0.6),
+                                          ("azure_bluet", 1), ("poppy", 0.6), ("dandelion", 1)))
+    for i, (x, z) in enumerate(((x0 + 4, z0 + 4), (x1 - 4, z0 + 6), (x0 + 7, z1 - 5), (x1 - 5, z1 - 4))):
+        put(x, GROUND + 1, z, "oak_fence")
+        put(x, GROUND + 2, z, f"beehive[facing={('south', 'east', 'north', 'west')[i]}]")
+        put(x + 1, GROUND + 1, z, "air")
+    bz = (z0 + z1) // 2
+    for dz in (-1, 0, 1):
+        put(x1 - 1, GROUND + 1, bz + dz, "spruce_stairs[facing=west]")
+        put(x1 - 1, GROUND + 1, bz + dz + 5, "spruce_stairs[facing=west]") if bz + dz + 5 < z1 else None
+    mark(x0, z0, x1, z1, 1)
+    return True
+
+
+def place_near(fn, x0, z0, w, d, reach=16):
+    """Runs fn(x0, z0, x1, z1) at the first spot near (x0, z0) where the plot is free (closest first)."""
+    for r in range(0, reach + 1, 2):
+        for dx in range(-r, r + 1, 2):
+            for dz in range(-r, r + 1, 2):
+                if max(abs(dx), abs(dz)) == r and fn(x0 + dx, z0 + dz, x0 + dx + w - 1, z0 + dz + d - 1):
+                    return True
+    print("town life: no room for", fn.__name__)
+    return False
+
+
+def town_life():
+    place_near(orchard, 46, 112, 33, 31)
+    place_near(herb_garden, 72, 176, 29, 27)
+    place_near(tavern_garden, 20, 204, 23, 21)
+    place_near(meadow, 12, 66, 31, 31)
+    wells([(200, 236), (96, 236), (220, 170), (104, 136)])
+    print("house yards:", YARDS)
+
+
 def build():
     build_terrain()
     build_river()
@@ -2510,6 +2871,7 @@ def build():
         farm(x, z, w, d)
     n = place_houses()
     pens()
+    town_life()
     signposts()
     decorate()
     entrances()
@@ -3010,6 +3372,7 @@ def export(out_dir):
         "posters": POSTERS,
         "regions": REGIONS,
         "views": VIEWS,
+        "life": NPC_SPOTS_LIFE,
         "spawn": [GATE_X, GROUND + 1, SIZE - 20],
     }
     with open(os.path.join(out_dir, "town.json"), "w") as f:

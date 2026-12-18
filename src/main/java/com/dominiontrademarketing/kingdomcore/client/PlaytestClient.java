@@ -2112,7 +2112,17 @@ public final class PlaytestClient {
         waitFor(s, "back on the mount", () -> Minecraft.getInstance().player.isPassenger(), 60);
         cmd(s, "kingdom mount whistle");
         waitFor(s, "the mount to go home", () -> !Minecraft.getInstance().player.isPassenger(), 60);
-        // default setting: step off and the mount goes home by itself 3 seconds later
+        // default setting: step off and the mount goes home by itself 3 seconds later. First to the main gate road
+        // (open sky, 9 wide): where the glide ends, and even its take-off spot, depend on the town's layout
+        run(s, () -> {
+            int[] sp = pos("spawn");
+            var at = Minecraft.getInstance().player.position();
+            glideEnd = new double[] {at.x, at.y, at.z};
+            KingdomCore.LOGGER.info("{}glide ended at {}, going to the main gate road", PREFIX, at);
+            Minecraft.getInstance().player.connection.sendCommand(
+                    String.format(Locale.ROOT, "tp @s %.1f %d %.1f", sp[0] + 0.5, sp[1], sp[2] + 0.5));
+        });
+        waitTicks(s, 10);
         cmd(s, "kingdom mount stay off");
         waitTicks(s, 5);
         close(s);
@@ -2129,6 +2139,11 @@ public final class PlaytestClient {
             }
             return true;
         }, 140);
+        // back where the glide ended: standing on the main gate puts "You" over the gate's name on the town map,
+        // which the menu's readability check (a later section) rightly calls overlapping text
+        run(s, () -> Minecraft.getInstance().player.connection.sendCommand(
+                String.format(Locale.ROOT, "tp @s %.1f %.1f %.1f", glideEnd[0], glideEnd[1], glideEnd[2])));
+        waitTicks(s, 10);
         waterCrossing(s);
     }
 
@@ -2195,6 +2210,8 @@ public final class PlaytestClient {
                 String.format(Locale.ROOT, "tp @s %.2f %.2f %.2f", waterHome[0], waterHome[1], waterHome[2])));
         waitTicks(s, 20);
     }
+
+    private static double[] glideEnd = {0, 0, 0};
 
     private static void section(List<Step> s, String name) {
         if (s == STEPS && index == 0 && !finished) SECTION_STARTS.add(Map.entry(name, s.size()));
