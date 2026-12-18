@@ -659,6 +659,10 @@ public final class RavineFill {
         List<BlockPos> floors = new ArrayList<>();
         for (int i = -1; i <= e.steps(); i++) floors.add(start.relative(e.dir(), i).atY(gy - Math.max(i, 0)));
         if (e.steps2() > 0) {
+            // the landing: half a step under the first flight, level with the second flight's first stair (no jump)
+            for (int i = e.steps() + 1; i <= e.steps() + CaveEntrances.LANDING; i++) {
+                for (int w : new int[] {0, CaveEntrances.GAP}) floors.add(start.relative(e.dir(), i).relative(e.turn(), w).atY(gy - e.steps() - 1));
+            }
             for (int k = 1; k <= e.steps2(); k++) {
                 floors.add(start.relative(e.dir(), e.steps() + 1 - k).relative(e.turn(), CaveEntrances.GAP).atY(gy - e.steps() - k));
             }

@@ -121,7 +121,10 @@ public final class CaveEntrances {
             for (int i = -3; i < 0; i++) out.add(new Slice(i, -1, 1, gy, d, OUTSIDE));
             for (int i = 0; i <= a; i++) out.add(new Slice(i, -1, 1, gy - i, d, STAIRS));
             if (b > 0) {
-                for (int i = a + 1; i <= a + LANDING; i++) out.add(new Slice(i, -1, GAP + 1, gy - a, null, LANDING_FLOOR));
+                // the landing sits half a step under the first flight's last stair and level with the high side of
+                // the second flight's first one, so you walk on and off it both ways without a jump (a landing level
+                // with the first flight left a full block up from the second flight: play test 2026-12-18)
+                for (int i = a + 1; i <= a + LANDING; i++) out.add(new Slice(i, -1, GAP + 1, gy - a - 1, null, LANDING_FLOOR));
                 for (int k = 1; k <= b; k++) out.add(new Slice(a + 1 - k, GAP - 1, GAP + 1, gy - a - k, d.getOpposite(), STAIRS));
             }
             return out;
@@ -337,15 +340,15 @@ public final class CaveEntrances {
         // the far wall of the landing, and a lantern over its middle
         if (r.b() > 0) {
             for (int w = -1; w <= GAP + 1; w++) {
-                for (int y = gy - r.a(); y <= gy - r.a() + 4; y++) {
+                for (int y = gy - r.a() - 1; y <= gy - r.a() + 3; y++) {
                     at(m, sx, sz, d, side, r.a() + LANDING + 1, w, y);
                     if (!canTouch.test(m)) continue;
                     BlockState st = level.getBlockState(m);
                     if (st.isAir() || st.getBlock() instanceof FallingBlock) set(level, m, solidFor(st));
                 }
             }
-            at(m, sx, sz, d, side, r.a() + 2, GAP / 2, gy - r.a() + 5);
-            if (level.getBlockState(m).isSolid()) set(level, at(m, sx, sz, d, side, r.a() + 2, GAP / 2, gy - r.a() + 4), hanging);
+            at(m, sx, sz, d, side, r.a() + 2, GAP / 2, gy - r.a() + 4);
+            if (level.getBlockState(m).isSolid()) set(level, at(m, sx, sz, d, side, r.a() + 2, GAP / 2, gy - r.a() + 3), hanging);
         }
 
         // the timber portal and a support every 5 steps on each flight, each with a hanging lantern
