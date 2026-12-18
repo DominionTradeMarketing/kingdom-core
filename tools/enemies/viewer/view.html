@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 // Renders a Bedrock/GeckoLib geo the way Blockbench does (Java space: x mirrored, rot [-x,-y,z], order ZYX).
 window.renderModel = async function (opts) {
-  const {geo, tex, anims, anim, time, yaw, pitch, w, h, bg, ground, glow} = opts;
+  const {geo, tex, anims, anim, time, yaw, pitch, w, h, bg, ground, glow, mask, night} = opts;
   const g = geo['minecraft:geometry'][0];
   const TW = g.description.texture_width, TH = g.description.texture_height;
   const img = new Image(); img.src = tex; await img.decode();
@@ -15,13 +15,20 @@ window.renderModel = async function (opts) {
   // glow: like the mod's GlowGeoRenderer (entityTranslucent, full-bright) for ghosts and wisps
   const mat = glow ? new THREE.MeshBasicMaterial({map: texture, transparent: true, depthWrite: false, side: THREE.DoubleSide})
                    : new THREE.MeshLambertMaterial({map: texture, alphaTest: 0.1, side: THREE.DoubleSide});
+  // mask: the <name>_glowmask.png (GeckoLib AutoGlowingGeoLayer), shown as emissive; night: dim the lights to see it
+  if (mask && !glow) {
+    const mi = new Image(); mi.src = mask; await mi.decode();
+    const mt = new THREE.Texture(mi); mt.magFilter = mt.minFilter = THREE.NearestFilter; mt.colorSpace = THREE.SRGBColorSpace;
+    mt.flipY = false; mt.needsUpdate = true; mat.emissiveMap = mt; mat.emissive = new THREE.Color(0xffffff);
+  }
+  const lk = night ? 0.18 : 1;
   const renderer = new THREE.WebGLRenderer({antialias: true, preserveDrawingBuffer: true, alpha: true});
   renderer.setPixelRatio(1); renderer.setSize(w, h); document.body.appendChild(renderer.domElement);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  const scene = new THREE.Scene(); scene.background = new THREE.Color(bg || '#8a96a6');
-  scene.add(new THREE.AmbientLight(0xffffff, 1.35));
-  const l1 = new THREE.DirectionalLight(0xffffff, 1.5); l1.position.set(0.3, 1, -0.6); scene.add(l1);
-  const l2 = new THREE.DirectionalLight(0xffffff, 0.55); l2.position.set(-0.3, 1, 0.7); scene.add(l2);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(bg || (night ? '#10141c' : '#8a96a6'));
+  scene.add(new THREE.AmbientLight(0xffffff, 1.35 * lk));
+  const l1 = new THREE.DirectionalLight(0xffffff, 1.5 * lk); l1.position.set(0.3, 1, -0.6); scene.add(l1);
+  const l2 = new THREE.DirectionalLight(0xffffff, 0.55 * lk); l2.position.set(-0.3, 1, 0.7); scene.add(l2);
   const pose = {};
   function sample(ch, t) {
     const keys = Object.keys(ch).map(parseFloat).sort((a, b) => a - b);

@@ -92,7 +92,8 @@ public final class Bank {
         // boss fights and dungeon raids are hard enough: no coin loss in there
         if (p.level().dimension() == com.dominiontrademarketing.kingdomcore.dungeon.DungeonManager.DUNGEON_DIMENSION) return 0;
         PlayerRecord r = record(p);
-        long loss = settings().deathLoss(r.coins, r.level);
+        long loss = Math.round(settings().deathLoss(r.coins, r.level)
+                * com.dominiontrademarketing.kingdomcore.accessory.Accessories.charmValue(p, "misers_charm", "miser_loss", 1.0));
         if (loss <= 0) return 0;
         r.coins -= loss;
         KingdomData.get(p.server).setDirty();
@@ -196,6 +197,7 @@ public final class Bank {
         } else {
             d.line("You have no coins yet. Bounties, contracts and monsters pay coins; bring them here to keep them safe.");
         }
+        com.dominiontrademarketing.kingdomcore.accessory.AccessoryShop.charmRow(p, ROLE, d);
         d.after("## How the bank works");
         d.after("When you die you drop " + pct(s.deathLossPercent()) + " of the coins you carry (at most " + s.deathLossMax()
                 + ")" + (s.safeBelowLevel() > 1 ? ", from level " + s.safeBelowLevel() : "") + ". Banked coins are always safe.");

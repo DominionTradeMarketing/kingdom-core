@@ -1,0 +1,16 @@
+{
+  "replace": false,
+  "values": [
+    "kingdom_core:warlords_band",
+    "kingdom_core:nightglass_loop",
+    "kingdom_core:galeseeker_ring",
+    "kingdom_core:stormcore_ring",
+    "kingdom_core:wardens_seal",
+    "kingdom_core:ruby_ring",
+    "kingdom_core:sapphire_ring",
+    "kingdom_core:topaz_ring",
+    "kingdom_core:jade_ring",
+    "kingdom_core:onyx_ring",
+    "kingdom_core:moonstone_ring"
+  ]
+}

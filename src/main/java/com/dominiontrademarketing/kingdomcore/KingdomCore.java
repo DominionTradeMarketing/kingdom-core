@@ -71,6 +71,7 @@ public class KingdomCore {
         ModEnemies.register(modEventBus);
         ModBosses.register(modEventBus);
         ModEffects.register(modEventBus);
+        com.dominiontrademarketing.kingdomcore.registry.ModParticles.register(modEventBus);
         ModItems.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.gear.Gear.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.qol.VanillaCuts.registerMod(modEventBus);
@@ -95,6 +96,8 @@ public class KingdomCore {
         bus.addListener(com.dominiontrademarketing.kingdomcore.travel.Travel::register);
         bus.addListener(TownCommands::register);
         bus.addListener(PartyManager::onIncomingDamage);
+        com.dominiontrademarketing.kingdomcore.enemy.SilverBane.register(bus);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.companion.CompanionEntity::onIncomingDamage);
         bus.addListener(PartyManager::onLivingDeath);
         bus.addListener(PartyManager::onLogin);
         bus.addListener(com.dominiontrademarketing.kingdomcore.skills.ArcherAmmo::onGetProjectile);
@@ -172,6 +175,7 @@ public class KingdomCore {
         bus.addListener(com.dominiontrademarketing.kingdomcore.kingdom.ClanNpcs::onEntityJoin);
         bus.addListener(com.dominiontrademarketing.kingdomcore.kingdom.Raids::onEntityJoin);
         bus.addListener(com.dominiontrademarketing.kingdomcore.kingdom.HeartCrystals::onEntityJoin);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.kingdom.KingdomCrests::onEntityJoin);
         bus.addListener(com.dominiontrademarketing.kingdomcore.kingdom.WarCamps::onBreak);
         bus.addListener(com.dominiontrademarketing.kingdomcore.kingdom.WarCamps::onExplode);
         bus.addListener(EventPriority.HIGH, com.dominiontrademarketing.kingdomcore.kingdom.WarCamps::onRightClick);
@@ -189,6 +193,7 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.qol.VanillaCuts.register(bus);
         com.dominiontrademarketing.kingdomcore.wild.Wild.register(bus);
         com.dominiontrademarketing.kingdomcore.combat.Combat.register(bus);
+        com.dominiontrademarketing.kingdomcore.qol.Pets.register(bus);
         com.dominiontrademarketing.kingdomcore.level.Levels.register(bus);
         com.dominiontrademarketing.kingdomcore.mining.Mining.register(bus);
         com.dominiontrademarketing.kingdomcore.economy.Bank.register(bus);
@@ -222,6 +227,7 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.kingdom.ClanNpcs.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.kingdom.Raids.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.kingdom.HeartCrystals.tick(event.getServer());
+        com.dominiontrademarketing.kingdomcore.kingdom.KingdomCrests.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.kingdom.WarCamps.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.kingdom.KingdomGuide.tick(event.getServer());
         Land.tick(event.getServer());
@@ -263,6 +269,7 @@ public class KingdomCore {
         TownBuilder.reset();
         com.dominiontrademarketing.kingdomcore.town.TownAmbience.reset();
         ModuleBuilder.reset();
+        com.dominiontrademarketing.kingdomcore.kingdom.KingdomRoads.reset();
         Land.reset();
         Clans.reset();
         com.dominiontrademarketing.kingdomcore.kingdom.ClanNpcs.reset();

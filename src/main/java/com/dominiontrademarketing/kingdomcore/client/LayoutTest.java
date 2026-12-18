@@ -69,11 +69,18 @@ public final class LayoutTest {
         List<String> problems = new ArrayList<>();
         java.util.Map<String, Integer> kinds = new java.util.TreeMap<>();
         int checked = 0;
+        int same = 0;
+        java.util.Set<String> seen = new java.util.HashSet<>();
         for (String raw : lines) {
             if (raw.isBlank()) continue;
             JsonObject rec = JsonParser.parseString(raw).getAsJsonObject();
             String kind = ClientState.str(rec, "screen");
             String label = kind + ":" + ClientState.str(rec, "name");
+            // the same screen with the same data and HUD state lays out and draws exactly the same: check it once
+            if (!seen.add(kind + "\n" + ClientState.str(rec, "sync") + "\n" + ClientState.str(rec, "json"))) {
+                same++;
+                continue;
+            }
             ClientState.receive(ClientState.str(rec, "sync"));
             JsonObject data = JsonParser.parseString(ClientState.str(rec, "json")).getAsJsonObject();
             kinds.merge(kind, 1, Integer::sum);
@@ -120,7 +127,8 @@ public final class LayoutTest {
                 }
             }
         }
-        KingdomCore.LOGGER.info("{}screens={} layouts={} problems={}", PREFIX, kinds, checked, problems.size());
+        Readability.awaitPictures();
+        KingdomCore.LOGGER.info("{}screens={} layouts={} repeats skipped={} problems={}", PREFIX, kinds, checked, same, problems.size());
         for (String p : problems) KingdomCore.LOGGER.error("{}{}", PREFIX, p);
         return !kinds.isEmpty() && problems.isEmpty();
     }
