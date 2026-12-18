@@ -5,6 +5,7 @@ Called by make_enemies.py. Every model has idle, walk and attack animations; a f
 """
 from make_skins import hexc, shade  # noqa: F401
 import make_enemies as me
+import paint as P
 
 
 def solid(*cols, jitter=0.12, speck=None):
@@ -213,32 +214,78 @@ def make_mire_grabber():
 
 
 def make_cliff_harpy():
-    g = me.Geo("cliff_harpy", 128, 64, 77)
-    skin = solid("d8b090", "c8a080")
-    feather = solid("7a6a58", "6a5a48", speck="4a3e30")
-    hair = solid("2a2018", "1a1410")
-    talon = solid("c8a040")
+    """Cliff Harpy: woman's face and feathered body, big eagle wings with hanging flight feathers,
+    scaly bird legs with black talons, a raised feather crest and a fanned tail."""
+    g = me.Geo("cliff_harpy", 128, 128, 77)
+    brown = P.mat("7b5a3c", "feathers")
+    dark = P.mat("5a4030", "feathers")
+    cream = P.mat("d8c39a", "feathers", row=2)
+    hair = P.mat("2e2420", "strands")
+    scaly = P.mat("a8853a", "scales", accent="c8a450", width=2)
+    face = P.detail(P.mat("c99c78"),
+                    # hair fringe, brows, glowing amber eyes, red war paint, nose shadow, mouth
+                    *[("north", x, 0, "2e2420") for x in range(6)],
+                    ("north", 0, 1, "2e2420"), ("north", 5, 1, "2e2420"), ("north", 1, 1, "3e2a22"), ("north", 4, 1, "3e2a22"),
+                    ("north", 1, 2, "ffc040"), ("north", 4, 2, "ffc040"), ("north", 0, 2, "8a6450"), ("north", 5, 2, "8a6450"),
+                    ("north", 1, 3, "a83a2a"), ("north", 4, 3, "a83a2a"), ("north", 2, 3, "a8805e"), ("north", 3, 3, "a8805e"),
+                    ("north", 2, 4, "5a2e26"), ("north", 3, 4, "5a2e26"))
+    claws = P.detail(scaly, ("north", 0, 1, "1e1a1c"), ("north", 1, 1, "1e1a1c"), ("north", 2, 1, "1e1a1c"),
+                     ("top", 0, 0, "2a2420"), ("top", 2, 0, "2a2420"))
     root = g.bone("root", (0, 0, 0))
     body = g.bone("body", (0, 12, 0), root)
-    g.cube(body, (-4, 12, -2), (8, 10, 4), feather)
+    g.cube(body, (-4, 11, -2.5), (8, 3, 5), dark, 0.2)            # feather skirt over the hips
+    g.cube(body, (-3.5, 14, -2), (7, 8, 4), brown)                 # torso
+    g.cube(body, (-3, 15, -2.5), (6, 6, 1), cream)                 # pale chest plumage
+    g.cube(body, (-4.5, 20, -2.5), (9, 3, 5), dark, 0.25)          # feathered mantle over the shoulders
+    tail = g.bone("tail", (0, 13, 2), body, rotation=(35, 0, 0))
+    g.cube(tail, (-3, 3, 2), (6, 10, 0), P.feather_plane("6a4a32", tip="2e2018", bar="4a3424", tip_x=-1))
+
     head = g.bone("head", (0, 22, 0), body)
-    g.cube(head, (-3.5, 22, -3.5), (7, 7, 7), eyes_on(skin, "e0a020", 3, 1))
-    g.cube(head, (-4, 25, -1), (8, 5, 6), hair, 0.2)
-    for name, x, sign in (("right_wing", -4, -1), ("left_wing", 4, 1)):
-        b = g.bone(name, (x, 21, 0), body)
-        g.cube(b, (x - 14 if sign < 0 else x, 11, -1), (14, 10, 1), feather)
-    for name, x in (("right_leg", -3), ("left_leg", 1)):
-        b = g.bone(name, (x + 1, 12, 0), root)
-        g.cube(b, (x, 3, -1), (2, 9, 2), feather)
-        g.cube(b, (x - 0.5, 0, -2), (3, 3, 3), talon)
-    flap = {"right_wing": {"rotation": me.swing(0.6, 30, 0, 2)}, "left_wing": {"rotation": me.swing(0.6, -30, 0, 2)}}
+    g.cube(head, (-3, 22.5, -3), (6, 6, 6), face)
+    g.cube(head, (-3.5, 27.5, -3.5), (7, 2, 7), hair)               # hair cap
+    g.cube(head, (-3.5, 20, 0.5), (7, 8, 3), hair)                  # hair down the back
+    g.cube(head, (-3.5, 22, -3.5), (1, 5, 3), hair)                 # side locks framing the face
+    g.cube(head, (2.5, 22, -3.5), (1, 5, 3), hair)
+    crest = g.bone("crest", (0, 29, 2), head, rotation=(135, 0, 0))
+    g.cube(crest, (-4, 20, 2), (8, 9, 0), P.feather_plane("8a6a48", tip="e3d2ac", tip_x=-1))
+
+    for side, sx in (("right", -1), ("left", 1)):
+        wing = g.bone(side + "_wing", (3.5 * sx, 21, 0), body, rotation=(0, -20 * sx, 25 * sx))
+        x0 = 3.5 * sx if sx > 0 else -11.5
+        g.cube(wing, (x0, 19, -1), (8, 3, 2), dark)                               # arm coverts
+        g.cube(wing, (x0, 8, 0), (8, 11, 0), P.feather_plane("7b5a3c", tip="3a2a20", bar="5a4030", tip_x=sx))
+        tip = g.bone(side + "_wingtip", (11.5 * sx, 20, 0), wing)
+        x1 = 11.5 if sx > 0 else -19.5
+        g.cube(tip, (x1, 19.5, -0.5), (8, 2, 1), dark)
+        g.cube(tip, (x1 - 0.5 if sx < 0 else x1 + 0.5, 6, 0), (8, 14, 0),
+               P.feather_plane("6a4a32", tip="2a1e18", bar="4a3424", tip_x=sx))
+
+        leg = g.bone(side + "_leg", (2 * sx, 12, 0), root)
+        lx = 0.5 if sx > 0 else -3.5
+        g.cube(leg, (lx, 8, -2), (3, 5, 4), brown, 0.25)                         # feathered thigh
+        g.cube(leg, (lx + 0.5, 2, -1), (2, 6, 2), scaly)                         # scaly shin
+        g.cube(leg, (lx, 0, -4), (3, 2, 4), claws)                               # three forward talons
+        g.cube(leg, (lx + 1, 0, 0.5), (1, 1, 2), scaly)                          # back talon
+
+    flap = lambda L, a, ph=0: me.swing(L, a, ph, 2)  # noqa: E731
+    hover = {
+        "right_wing": {"rotation": flap(0.7, 32)}, "left_wing": {"rotation": flap(0.7, -32)},
+        "right_wingtip": {"rotation": flap(0.7, 20, -0.9)}, "left_wingtip": {"rotation": flap(0.7, -20, -0.9)},
+        "body": {"position": me.keyframes(0.7, 8, lambda t: [0, 0.8 * __import__("math").sin(2 * 3.14159 * t / 0.7 + 1.6), 0])},
+        "right_leg": {"rotation": me.swing(1.4, 6, 0, 0, (10, 0, 0))}, "left_leg": {"rotation": me.swing(1.4, -6, 0, 0, (10, 0, 0))},
+        "tail": {"rotation": me.swing(1.4, 5)},
+        "crest": {"rotation": me.swing(1.4, 4)},
+    }
     anims = {
-        "idle": {"loop": True, "animation_length": 0.6, "bones": flap},
-        "walk": {"loop": True, "animation_length": 0.6, "bones": {**flap,
-                 "right_leg": {"rotation": me.swing(0.6, 20)}, "left_leg": {"rotation": me.swing(0.6, -20)}}},
+        "idle": {"loop": True, "animation_length": 0.7, "bones": hover},
+        "walk": {"loop": True, "animation_length": 0.7, "bones": {**hover,
+                 "body": {"rotation": [15, 0, 0]}}},
         "attack": {"loop": False, "animation_length": 0.5, "bones": {
-            "right_leg": {"rotation": {"0.0": [0, 0, 0], "0.2": [-70, 0, 0], "0.5": [0, 0, 0]}},
-            "left_leg": {"rotation": {"0.0": [0, 0, 0], "0.2": [-70, 0, 0], "0.5": [0, 0, 0]}}}},
+            "right_wing": {"rotation": {"0.0": [0, 0, 0], "0.15": [0, 0, -45], "0.5": [0, 0, 0]}},
+            "left_wing": {"rotation": {"0.0": [0, 0, 0], "0.15": [0, 0, 45], "0.5": [0, 0, 0]}},
+            "body": {"rotation": {"0.0": [0, 0, 0], "0.15": [-20, 0, 0], "0.3": [25, 0, 0], "0.5": [0, 0, 0]}},
+            "right_leg": {"rotation": {"0.0": [0, 0, 0], "0.2": [-80, 0, 0], "0.5": [0, 0, 0]}},
+            "left_leg": {"rotation": {"0.0": [0, 0, 0], "0.25": [-80, 0, 0], "0.5": [0, 0, 0]}}}},
     }
     g.write(anims)
     return g.img

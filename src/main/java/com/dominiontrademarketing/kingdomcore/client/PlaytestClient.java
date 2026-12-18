@@ -1087,7 +1087,22 @@ public final class PlaytestClient {
         // slimes split when they die, and the small ones aren't tagged; clear everything but players around the yard
         cmd(s, "kill @e[type=!minecraft:player,distance=..64]");
         cmd(s, "time set noon");
+        lookbook(s, w, ids);
         cmd(s, "forceload remove " + x1 + " " + z1 + " " + x2 + " " + z2);
+    }
+
+    /** One close-up per enemy type (look-<id>.png), so art changes can be judged from real game pictures. */
+    private static void lookbook(List<Step> s, int[] w, List<String> ids) {
+        tp(s, w[0] + 0.5, w[1], w[2] - 3.5, w[0] + 0.5, w[1] + 1.2, w[2] - 8.5);
+        for (String id : ids) {
+            // Size:1 makes slimes medium; other mobs ignore it. Rotation 0 faces the camera (south).
+            cmd(s, "summon " + id + " " + (w[0] + 0.5) + " " + w[1] + " " + (w[2] - 8.5)
+                    + " {NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,Size:1,Tags:[\"pt_look\"],Rotation:[20f,0f]}");
+            waitTicks(s, 14);
+            shot(s, "look-" + id.substring(id.indexOf(':') + 1));
+            cmd(s, "kill @e[tag=pt_look]");
+            cmd(s, "kill @e[type=!minecraft:player,distance=..16]");
+        }
     }
 
     /** Stone floor at y, air above it; retried while the server says the area isn't loaded yet. */

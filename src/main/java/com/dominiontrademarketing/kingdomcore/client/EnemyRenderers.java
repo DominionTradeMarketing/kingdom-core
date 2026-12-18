@@ -119,6 +119,7 @@ public final class EnemyRenderers {
     static class KingdomSlimeRenderer extends SlimeRenderer {
         KingdomSlimeRenderer(EntityRendererProvider.Context context) {
             super(context);
+            addLayer(new SlimeDecor(this));
         }
 
         @Override
