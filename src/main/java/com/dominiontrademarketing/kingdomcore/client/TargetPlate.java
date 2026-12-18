@@ -53,7 +53,6 @@ public final class TargetPlate {
     private static LivingEntity ghostOf;
     static final int PLATE_H = 23;
     static final int MIN_W = 64;
-    static final int NAME_RED = 0xFFFF6A5A;
 
     private TargetPlate() {}
 
@@ -138,7 +137,7 @@ public final class TargetPlate {
         int[] box = layout(font, name, hp, at[0], at[1], g.guiWidth(), g.guiHeight());
         int x = box[0], y = box[1], w = box[2];
         HudStyle.plate(g, x, y, w, PLATE_H);
-        g.drawString(font, name, x + (w - font.width(name)) / 2, y + 2, boss ? HudStyle.GOLD : NAME_RED, true);
+        g.drawString(font, name, x + (w - font.width(name)) / 2, y + 2, boss ? HudStyle.GOLD : HudStyle.TEXT, true);
         int bx0 = x + 3, bx1 = x + w - 3, by0 = y + 12, by1 = y + PLATE_H - 2;
         g.fill(bx0 - 1, by0 - 1, bx1 + 1, by1 + 1, 0xFF050406);
         g.fill(bx0, by0, bx1, by1, 0xFF2A0C0C);
