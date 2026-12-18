@@ -392,7 +392,8 @@ def make_cliff_harpy(name="cliff_harpy", seed=77):
 WOLF_FUR = Ramp("262c28", "3a423b", "525c52", "6c776a", "889284", "a6ae9e")
 
 
-def make_moss_wolf(name="moss_wolf", fur=WOLF_FUR, moss=MOSS, eye="5cff5c", eye_core="d8ffd0", seed=71, flowers=True):
+def make_moss_wolf(name="moss_wolf", fur=WOLF_FUR, moss=MOSS, eye="5cff5c", eye_core="d8ffd0", seed=71, flowers=True,
+                   alpha=255):
     """Moss Wolf, matched to kingdoms/concept/36-moss-wolf-thorn-boar.png: a dire wolf (big shaggy shoulders and
     ruff, back sloping down to lean hips, long snarling muzzle, legs with real elbows and hocks, low bushy tail)
     with moss and little white flowers growing along its back. Pose/gait refs: Born in Chaos dire hounds,
@@ -534,6 +535,16 @@ def make_moss_wolf(name="moss_wolf", fur=WOLF_FUR, moss=MOSS, eye="5cff5c", eye_
         "walk": {"loop": True, "animation_length": W, "bones": walk},
         "attack": {"loop": False, "animation_length": 0.55, "bones": attack},
     }, bounds=(3, 3))
+    if alpha < 255:  # ghostly variant: every painted pixel gets the same see-through alpha
+        px = g.img.load()
+        for yy in range(g.img.height):
+            for xx in range(g.img.width):
+                r, gg, b, a = px[xx, yy]
+                if a:
+                    lum = (r * 3 + gg * 6 + b) / 2550                    # 0..1 -> spirit ramp (mouth, claws too)
+                    c = fur[min(len(fur.c) - 1, int(lum * len(fur.c) * 0.85))]
+                    px[xx, yy] = c[:3] + (min(a, alpha),)
+        g.img.save(S.me.out("textures", "entity", g.name + ".png"))
     return g.img
 
 
@@ -643,8 +654,249 @@ def make_crystal_golem():
                                decor="crystals", tusks=None, nose=(2, 2, 1))
 
 
+WERE_FUR = Ramp("26262a", "3a3a40", "55565c", "727378", "909296", "b0b2b4")
+PALE_FUR = Ramp("6a7280", "8e96a2", "b2b8c2", "d0d4da", "e8eaee", "fafbfc")
+CLOAK = Ramp("24160e", "3a2616", "543a22", "6e4e30", "8a663e")
+WOLF_EYE_GOLD = "ffd23a"
+
+
+def make_werewolf_beast(name="werewolf_beast", fur=WERE_FUR, eye=WOLF_EYE_GOLD, cloak=CLOAK, seed=21, scars=False):
+    """Werewolf at night (enemies/concept/werewolf-day-night.png): a hunched wolf-man with a shaggy mane, snarling
+    muzzle, long arms ending in hooked claws, digitigrade wolf legs, a bushy tail and the torn cloak of the man it
+    was. The Pale Alpha (17-boss-pale-alpha.png) is the same body in white with ice-blue eyes and scars, no cloak.
+    Refs: Mowzie's / Alex's Mobs hunched bipeds, Born in Chaos dire hounds for the head."""
+    g = S.Model(name, 128, 128, seed)
+    pelt = Mat(fur, seed=seed, scale=1.3, streak=True, lo=0.36, hi=0.68)
+    pelt_l = Mat(fur, mid=3, seed=seed + 1, scale=1.3, streak=True, lo=0.36, hi=0.68)
+    pelt_d = Mat(fur, mid=1, seed=seed + 2, scale=1.3, streak=True, lo=0.36, hi=0.68)
+    shag = S.ragged_plane(Mat(fur, mid=3, seed=seed + 3, scale=1.2, streak=True, ao=False), var=4, seed=seed)
+    shag_d = S.ragged_plane(Mat(fur, mid=2, seed=seed + 4, scale=1.2, streak=True, ao=False), var=3, seed=seed + 1)
+    rag = S.ragged_plane(Mat(cloak, seed=seed, scale=1.6, ao=False), var=5, holes=0.08, seed=seed + 2) if cloak else None
+    claw = Mat(Ramp("0e0c0c", "1c1818", "2e2826", "443c38"), seed=seed, scale=1.0)
+
+    def head_paint(geo, f):
+        pelt(geo, f)
+        fx, fy, w, h = f["north"]                              # 7 x 6
+        rect(geo, f, "north", 0, 0, w, 2, fur[1])               # heavy brow
+        rect(geo, f, "north", 1, 2, 2, 1, eye); rect(geo, f, "north", w - 3, 2, 2, 1, eye)
+        put(geo, f, "north", 2, 2, "1a1208"); put(geo, f, "north", w - 3, 2, "1a1208")
+        if scars:
+            for y in range(0, 5):
+                put(geo, f, "north", 1 + y // 2, y, "8a2424")   # claw scar over the left eye
+
+    def snout_paint(geo, f):
+        pelt_l(geo, f)
+        rect(geo, f, "top", 0, 0, f["top"][2], 1, "121212")      # nose
+        for side in ("north", "east", "west"):
+            sx, sy, sw, sh = f[side]
+            rect(geo, f, side, 0, sh - 1, sw, 1, "4a1c1c")
+            for x in range(0, sw, 2):
+                put(geo, f, side, x, sh - 1, IVORY[3])           # upper fangs
+        rect(geo, f, "north", 0, 0, f["north"][2], 1, "121212")
+
+    def jaw_paint(geo, f):
+        pelt_d(geo, f)
+        for side in ("north", "east", "west"):
+            sx, sy, sw, sh = f[side]
+            for x in range(1, sw, 2):
+                put(geo, f, side, x, 0, IVORY[3])
+        rect(geo, f, "top", 0, 0, f["top"][2], f["top"][3], "5a2224")
+
+    root = g.bone("root", (0, 0, 0))
+    body = g.bone("body", (0, 15, 0), root)
+    g.cube(body, (-4, 13, -2.5), (8, 5, 6), pelt_d)                                         # hips
+    chest = g.bone("chest", (0, 18, 0), body, rotation=(26, 0, 0))
+    g.cube(chest, (-4, 18, -3), (8, 5, 6), pelt)                                             # lean waist
+    g.cube(chest, (-6, 22, -4), (12, 8, 8), pelt)                                            # deep chest
+    g.cube(chest, (-5, 29, -2), (10, 3, 7), pelt_l)                                          # mane hump
+    g.plane(chest, (-5.5, 18, -4.3), 11, 9, shag)                                            # chest mane
+    for sx in (-1, 1):
+        g.plane(chest, (-4, 21, 0), 8, 10, shag_d, rot=(0, 90, 0), pivot=(6.2 * sx, 21, 0))  # side shag
+    g.plane(chest, (-5, 22, 4.2), 10, 10, shag_d)                                            # back shag
+    if rag:
+        g.plane(chest, (-6.5, 14, 4.5), 9, 17, rag, rot=(8, 0, 6), pivot=(-2, 31, 4.5))      # torn cloak over the back
+        g.plane(chest, (-6.5, 22, -4.6), 4, 9, rag, rot=(0, 0, -15), pivot=(-4.5, 31, -4.6))  # cloak strap in front
+
+    head = g.bone("head", (0, 29, -3), chest, rotation=(-28, 0, 0))
+    g.cube(head, (-4, 26.5, -9), (8, 7, 7), head_paint)
+    g.cube(head, (-2.5, 26.5, -14.5), (5, 3, 6), snout_paint)
+    g.plane(head, (-4, 33, -5), 8, 5, shag, rot=(-55, 0, 0), pivot=(0, 33, -5))               # mane over the skull
+    g.plane(head, (-4.5, 22, -6.5), 9, 6, shag)                                              # cheek ruff
+    for sx in (-1, 1):
+        g.cube(head, (1.8 if sx > 0 else -3.8, 33, -7), (2, 4, 1), pelt_d, rot=(-12, 0, -16 * sx),
+               pivot=(2.8 * sx, 33, -6.5))                                                   # ears
+    jaw = g.bone("jaw", (0, 27.5, -8), head, rotation=(14, 0, 0))
+    g.cube(jaw, (-2, 25, -14), (4, 2, 6), jaw_paint)
+
+    for side, sx in (("right", -1), ("left", 1)):
+        xo = lambda a, w: (a if sx > 0 else -a - w)  # noqa: E731
+        arm = g.bone(f"{side}_arm", (6.5 * sx, 28, 0), chest, rotation=(-22, 0, -10 * sx))
+        g.cube(arm, (xo(5.5, 5), 25, -2.5), (5, 5, 5), pelt_l)                               # shaggy shoulder
+        g.cube(arm, (xo(6, 4), 17, -2), (4, 9, 4), pelt)
+        fore = g.bone(f"{side}_forearm", (8 * sx, 17.5, 0), arm, rotation=(-14, 0, 0))
+        g.cube(fore, (xo(5.5, 5), 8, -2.5), (5, 10, 5), pelt_d)
+        g.plane(fore, (xo(5.5, 5), 9, 2.7), 5, 8, shag_d)                                     # forearm fur
+        g.cube(fore, (xo(5.5, 5), 5, -2.5), (5, 3, 5), pelt_d)                               # hand
+        for dz in (-2.5, -0.5, 1.5):
+            g.cube(fore, (xo(6 + (dz + 2.5) * 0.6, 1), 2, dz - 0.5), (1, 3, 1), claw, rot=(-20, 0, 0),
+                   pivot=(8 * sx, 5, dz))                                                    # hooked claws
+
+        leg = g.bone(f"{side}_leg", (2.5 * sx, 15, 0), root)
+        g.cube(leg, (xo(0.5, 5), 8, -3), (5, 8, 6), pelt, rot=(-28, 0, 0), pivot=(2.5 * sx, 15, 0))  # thigh
+        shin = g.bone(f"{side}_shin", (3 * sx, 9.5, -4), leg)
+        g.cube(shin, (xo(1, 4), 3.5, -3.5), (4, 7, 4), pelt_d, rot=(34, 0, 0), pivot=(3 * sx, 9.5, -4))
+        foot = g.bone(f"{side}_foot", (3 * sx, 3.5, 0), shin)
+        g.cube(foot, (xo(1.5, 3), 0.5, -1), (3, 4, 3), pelt_d, rot=(-22, 0, 0), pivot=(3 * sx, 3.5, 0))
+        g.cube(foot, (xo(1, 4), 0, -4.5), (4, 2, 5), pelt_d)                                 # paw
+        for dx in (0, 1.5, 3):
+            g.cube(foot, (xo(1 + dx, 1), 0, -5.5), (1, 1, 1), claw)
+
+    tail = g.bone("tail", (0, 15, 3), body, rotation=(38, 0, 0))
+    g.cube(tail, (-2, 5, 2), (4, 10, 4), pelt)
+    g.plane(tail, (-2.5, 2, 4.2), 5, 9, shag)
+
+    # ---- animations (Werewolf.java / PaleAlpha.java: idle, walk, attack) ----
+    W = 0.9
+    walk = {
+        "root": {"position": osc(W, (0, 0.7, 0), (0, 0, 0), 0, 2)},
+        "chest": {"rotation": osc(W, (2, 6, 0), (6, 0, 0), 0.3)},
+        "head": {"rotation": osc(W, (-3, -5, 0), (-4, 0, 0), 0.6)},
+        "tail": {"rotation": osc(W, (6, 14, 0), (0, 0, 0), 1.2)},
+        "right_leg": {"rotation": osc(W, (30, 0, 0))}, "left_leg": {"rotation": osc(W, (-30, 0, 0))},
+        "right_shin": {"rotation": osc(W, (-16, 0, 0), (0, 0, 0), -1.2)},
+        "left_shin": {"rotation": osc(W, (16, 0, 0), (0, 0, 0), -1.2)},
+        "right_arm": {"rotation": osc(W, (-26, 0, 0))}, "left_arm": {"rotation": osc(W, (26, 0, 0))},
+        "right_forearm": {"rotation": osc(W, (-14, 0, 0), (-14, 0, 0), -0.8)},
+        "left_forearm": {"rotation": osc(W, (14, 0, 0), (-14, 0, 0), -0.8)},
+        "jaw": {"rotation": {"0.0": [10, 0, 0]}},
+    }
+    I = 2.4
+    idle = {
+        "root": {"position": osc(I, (0, 0.3, 0))},
+        "chest": {"rotation": osc(I, (2.5, 0, 0))},                                    # heavy breathing
+        "head": {"rotation": osc(I, (3, 10, 0), (0, 0, 0), 0.7)},
+        "jaw": {"rotation": osc(I, (5, 0, 0), (6, 0, 0), 1.2)},
+        "right_arm": {"rotation": osc(I, (3, 0, 3), (0, 0, 0), 0.4)},
+        "left_arm": {"rotation": osc(I, (3, 0, -3), (0, 0, 0), 0.4)},
+        "right_forearm": {"rotation": osc(I, (-4, 0, 0), (-8, 0, 0), 1.0)},
+        "left_forearm": {"rotation": osc(I, (-4, 0, 0), (-8, 0, 0), 1.0)},
+        "tail": {"rotation": osc(I, (3, 8, 0), (0, 0, 0), 0.2)},
+    }
+    attack = {  # rear back, then a raking double swipe
+        "chest": {"rotation": keys((0, [0, 0, 0]), (0.15, [-14, 0, 0]), (0.3, [18, -12, 0]), (0.45, [18, 12, 0]), (0.65, [0, 0, 0]))},
+        "head": {"rotation": keys((0, [0, 0, 0]), (0.15, [-12, 0, 0]), (0.3, [10, 0, 0]), (0.65, [0, 0, 0]))},
+        "jaw": {"rotation": keys((0, [8, 0, 0]), (0.15, [38, 0, 0]), (0.35, [6, 0, 0]), (0.65, [8, 0, 0]))},
+        "right_arm": {"rotation": keys((0, [0, 0, 0]), (0.15, [-150, 0, -20]), (0.3, [-20, 0, 10]), (0.65, [0, 0, 0]))},
+        "left_arm": {"rotation": keys((0, [0, 0, 0]), (0.25, [-150, 0, 20]), (0.45, [-20, 0, -10]), (0.65, [0, 0, 0]))},
+        "right_forearm": {"rotation": keys((0, [0, 0, 0]), (0.15, [-30, 0, 0]), (0.3, [0, 0, 0]), (0.65, [0, 0, 0]))},
+        "left_forearm": {"rotation": keys((0, [0, 0, 0]), (0.25, [-30, 0, 0]), (0.45, [0, 0, 0]), (0.65, [0, 0, 0]))},
+    }
+    g.write({
+        "idle": {"loop": True, "animation_length": I, "bones": idle},
+        "walk": {"loop": True, "animation_length": W, "bones": walk},
+        "attack": {"loop": False, "animation_length": 0.65, "bones": attack},
+    }, bounds=(4, 4))
+    return g.img
+
+
+def make_pale_alpha():
+    return make_werewolf_beast("pale_alpha", fur=PALE_FUR, eye="7ae0ff", cloak=None, seed=41, scars=True)
+
+
+SPIRIT = Ramp("4a7aa8", "6a9cc8", "8ec0e4", "b4dcf4", "d8f0ff", "ffffff")
+
+
+def make_spirit_wolf():
+    """The Hollow Stag's spirit wolves: the moss wolf's body as a pale blue ghost (drawn see-through and glowing)."""
+    return make_moss_wolf("spirit_wolf", fur=SPIRIT, moss=Ramp("8ec0e4", "b4dcf4", "d8f0ff", "eef8ff", "ffffff", "ffffff"),
+                          eye="e8ffff", eye_core="ffffff", seed=84, flowers=False, alpha=200)
+
+
+BOAR_HIDE = Ramp("24140c", "3a2416", "54361e", "6e4a2a", "8a6038", "a8784a")
+BARK = Ramp("2a1a10", "44301c", "604428", "7e5c36", "9c7646")
+
+
+def make_thorn_boar():
+    """Thorn Boar (kingdoms/concept/36-moss-wolf-thorn-boar.png, bottom): a humped, bristly boar with huge curling
+    tusks, a heavy head held low, thorny branches growing out of its back and a tufted tail. Refs: Alex's Mobs
+    bison/boar proportions (front-heavy hump, thin legs)."""
+    g = S.Model("thorn_boar", 128, 128, 72)
+    hide = Mat(BOAR_HIDE, seed=72, scale=1.3, streak=True, lo=0.3, hi=0.72)
+    hide_d = Mat(BOAR_HIDE, mid=1, seed=73, scale=1.3, streak=True)
+    bristle = S.ragged_plane(Mat(BOAR_HIDE, mid=1, seed=74, scale=1.1, streak=True, ao=False), edge="top", var=4, seed=3)
+    bark = Mat(BARK, seed=75, scale=1.2, streak=True)
+    tusk = Mat(IVORY, seed=72, scale=1.0)
+    hoof = Mat(Ramp("120c0a", "201814", "302620", "443830"), seed=72, scale=1.0)
+
+    def head_paint(geo, f):
+        hide(geo, f)
+        fx, fy, w, h = f["north"]
+        rect(geo, f, "north", 0, 0, w, 2, BOAR_HIDE[1])
+        rect(geo, f, "north", 1, 2, 2, 1, "e8d040"); rect(geo, f, "north", w - 3, 2, 2, 1, "e8d040")
+        put(geo, f, "north", 2, 2, "2a1a06"); put(geo, f, "north", w - 3, 2, "2a1a06")
+
+    def snout_paint(geo, f):
+        Mat(Ramp("2a1c18", "3e2a24", "523a32", "684a40"), seed=72, scale=1.5)(geo, f)
+        fx, fy, w, h = f["north"]
+        put(geo, f, "north", 1, h // 2, "1a0e0a"); put(geo, f, "north", w - 2, h // 2, "1a0e0a")   # nostrils
+
+    root = g.bone("root", (0, 0, 0))
+    body = g.bone("body", (0, 12, 0), root)
+    g.cube(body, (-6, 7, -9), (12, 12, 10), hide)                                            # big front hump
+    g.cube(body, (-5, 7, 1), (10, 9, 9), hide)                                               # smaller rear
+    g.plane(body, (-6, 16, -2), 12, 6, bristle, rot=(0, 90, 0), pivot=(0, 16, -2))            # bristle crest
+    g.plane(body, (-5.5, 18, -6), 11, 5, bristle)
+    for i, (x, z, h, rx, rz) in enumerate(((-3, -6, 10, -15, 22), (2.5, -4, 11, -8, -25), (0, -1, 8, 8, 8),
+                                           (-3, 3, 7, 22, 30), (3, 4.5, 7, 25, -22), (-0.5, 7, 6, 32, 5))):
+        y0 = 18 if z < 1 else 15.5
+        tb = g.bone(f"thorn{i}", (x, y0 - 1, z), body, rotation=(rx, 0, rz))
+        g.cube(tb, (x - 1, y0 - 1, z - 1), (2, 3, 2), bark)                                  # thick base
+        g.cube(tb, (x - 0.5, y0 + 2, z - 0.5), (1, h - 2, 1), bark)                          # thorny branch
+        g.cube(tb, (x, y0 + h * 0.5, z - 0.5), (3, 1, 1), bark, rot=(0, 0, 40), pivot=(x, y0 + h * 0.5, z))   # twig
+        g.cube(tb, (x - 3, y0 + h * 0.75, z - 0.5), (3, 1, 1), bark, rot=(0, 0, -40), pivot=(x, y0 + h * 0.75, z))
+    head = g.bone("head", (0, 13, -9), body)
+    g.cube(head, (-4.5, 7, -16), (9, 8, 7), head_paint)
+    g.cube(head, (-3, 7, -19), (6, 4, 3), snout_paint)
+    for sx in (-1, 1):
+        g.cube(head, (2.5 if sx > 0 else -4.5, 14, -12), (2, 3, 1), hide_d, rot=(-20, 0, -30 * sx), pivot=(3.5 * sx, 14, -11.5))
+        # tusk: one bone at the jaw corner, three ivory segments each curving further up and out
+        tk = g.bone(f"tusk_{'l' if sx > 0 else 'r'}", (3.5 * sx, 8.5, -18), head, rotation=(-10, 0, -15 * sx))
+        g.cube(tk, (3.5 * sx - 1, 8, -19), (2, 3, 2), tusk)
+        t2 = g.bone(f"tusk2_{'l' if sx > 0 else 'r'}", (3.5 * sx, 11, -18.5), tk, rotation=(-30, 0, -20 * sx))
+        g.cube(t2, (3.5 * sx - 1, 10.5, -19.5), (2, 3, 2), tusk)
+        t3 = g.bone(f"tusk3_{'l' if sx > 0 else 'r'}", (3.5 * sx, 13.5, -19), t2, rotation=(-35, 0, -10 * sx))
+        g.cube(t3, (3.5 * sx - 0.5, 13, -19.5), (1, 3, 1), tusk)
+    for name, sx, z in (("front_right", -1, -6), ("front_left", 1, -6), ("back_right", -1, 5), ("back_left", 1, 5)):
+        xo = lambda a, w: (a if sx > 0 else -a - w)  # noqa: E731
+        leg = g.bone(name, (3.5 * sx, 8, z), root)
+        g.cube(leg, (xo(2, 3), 2, z - 1.5), (3, 7, 3), hide_d)
+        g.cube(leg, (xo(1.8, 3), 0, z - 1.8), (3, 2, 3), hoof)
+    tail = g.bone("tail", (0, 15, 10), body, rotation=(25, 0, 0))
+    g.cube(tail, (-0.5, 9, 9.5), (1, 6, 1), hide_d)
+    g.plane(tail, (-1.5, 6, 10), 3, 4, bristle)
+
+    W = 0.6
+    gait = {"front_right": 0.0, "back_left": 0.3, "front_left": 3.14159, "back_right": 3.44159}
+    walk = {"body": {"rotation": osc(W, (1.5, 0, 2), (0, 0, 0), 0.4)}, "head": {"rotation": osc(W, (4, 0, 0), (4, 0, 0), 0.8)},
+            "tail": {"rotation": osc(W, (0, 18, 0), (0, 0, 0))}}
+    for leg, ph in gait.items():
+        walk[leg] = {"rotation": osc(W, (30, 0, 0), (0, 0, 0), ph)}
+    idle = {"head": {"rotation": osc(2.4, (5, 6, 0), (6, 0, 0))}, "tail": {"rotation": osc(1.2, (0, 12, 0))},
+            "body": {"rotation": osc(2.4, (1, 0, 0))}}
+    attack = {  # head down, gore upward
+        "head": {"rotation": keys((0, [0, 0, 0]), (0.15, [28, 0, 0]), (0.3, [-35, 0, 0]), (0.5, [0, 0, 0]))},
+        "body": {"rotation": keys((0, [0, 0, 0]), (0.15, [6, 0, 0]), (0.3, [-8, 0, 0]), (0.5, [0, 0, 0]))},
+        "root": {"position": keys((0, [0, 0, 0]), (0.15, [0, 0, 1]), (0.3, [0, 0.5, -3]), (0.5, [0, 0, 0]))},
+    }
+    g.write({"idle": {"loop": True, "animation_length": 2.4, "bones": idle},
+             "walk": {"loop": True, "animation_length": W, "bones": walk},
+             "attack": {"loop": False, "animation_length": 0.5, "bones": attack}}, bounds=(3, 3))
+    return g.img
+
+
 # enemies already redone in the reference style; make_enemies.py runs these after the older generators
-REMODELED = ["mossback_troll", "cliff_harpy", "moss_wolf", "hill_troll", "frost_troll", "grimtooth", "crystal_golem"]
+REMODELED = ["mossback_troll", "cliff_harpy", "moss_wolf", "hill_troll", "frost_troll", "grimtooth", "crystal_golem",
+              "werewolf_beast", "pale_alpha", "spirit_wolf", "thorn_boar"]
 
 
 if __name__ == "__main__":
