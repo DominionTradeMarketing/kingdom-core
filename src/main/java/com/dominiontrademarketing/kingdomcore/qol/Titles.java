@@ -251,7 +251,7 @@ public final class Titles {
         if (worn != null) d.action("minecraft:barrier", "Wear no title", "Take " + worn.name() + " off", "kingdom titles wear none");
         for (Title t : s.titles()) {
             if (!r.titles.contains(t.id())) continue;
-            if (t.id().equals(r.title)) d.locked("minecraft:name_tag", t.name() + " (wearing)", t.desc());
+            if (t.id().equals(r.title)) d.info("minecraft:name_tag", t.name(), t.desc()).tag("Wearing");
             else d.action("minecraft:name_tag", t.name(), t.desc() + " · click to wear", "kingdom titles wear " + t.id());
         }
         for (Title t : s.titles()) {

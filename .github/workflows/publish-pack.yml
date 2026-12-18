@@ -4,21 +4,26 @@ name: Publish client pack
 # every time they press Play, and xelabrain's autodeploy.sh deploys the jar in it to the server
 # (it checks server-commit.txt every 2 minutes).
 #
-# Runs by itself after every green Build of main. To hold updates back (for example before a
+# Runs by itself after every green Build of main (build.yml's deploy job starts it). To hold updates back (for example before a
 # fresh-world reset), commit an empty file server/xelabrain/autodeploy-paused to main.
 # Publish a given commit by hand (also works while paused):
 #   gh workflow run publish-pack.yml -R DominionTradeMarketing/kingdom-core -f sha=<commit>
 
 on:
-  workflow_run:
-    workflows: [Build]
-    types: [completed]
-    branches: [main]
+  # Build.yml's "deploy" job starts this after every green main run.
   workflow_dispatch:
     inputs:
       sha:
         description: "Commit to put on the server and in the pack"
         required: true
+      run_id:
+        description: "Build run that has the jar (empty = the newest green Build of that commit)"
+        required: false
+        default: ''
+      auto:
+        description: "Started by Build's deploy job: skip when updates are paused or a newer commit is already out"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -30,11 +35,6 @@ concurrency:
 
 jobs:
   publish:
-    # main after a merge (push), or main after a batch merge (batch-merge.yml starts that run)
-    if: >-
-      github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.head_branch == 'main' &&
-      (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -48,9 +48,9 @@ jobs:
 
       - name: Find the server's jar
         run: |
-          SHA=$(git rev-parse --verify "${{ inputs.sha || github.event.workflow_run.head_sha }}^{commit}")
+          SHA=$(git rev-parse --verify "${{ inputs.sha }}^{commit}")
           echo "SHA=$SHA" >> "$GITHUB_ENV"
-          if [ "$GITHUB_EVENT_NAME" = workflow_run ]; then
+          if [ "${{ inputs.auto }}" = true ]; then
             if git cat-file -e "$SHA:server/xelabrain/autodeploy-paused" 2>/dev/null; then
               echo "### Updates are paused (server/xelabrain/autodeploy-paused), so nothing was published" >> "$GITHUB_STEP_SUMMARY"
               echo "SKIP=1" >> "$GITHUB_ENV"; exit 0
@@ -62,7 +62,8 @@ jobs:
               echo "SKIP=1" >> "$GITHUB_ENV"; exit 0
             fi
           fi
-          RUN_ID=$(gh api "repos/$REPO/actions/runs?head_sha=$SHA&status=success&per_page=50" \
+          RUN_ID="${{ inputs.run_id }}"
+          [ -n "$RUN_ID" ] || RUN_ID=$(gh api "repos/$REPO/actions/runs?head_sha=$SHA&status=success&per_page=50" \
             -q '[.workflow_runs[] | select(.name == "Build")][0].id')
           if [ -z "$RUN_ID" ] || [ "$RUN_ID" = "null" ]; then
             echo "::error::No green Build run for $SHA, so there's no jar to publish."

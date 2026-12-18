@@ -50,6 +50,30 @@ public final class VitalsHud {
         modBus.addListener(VitalsHud::onRegisterGuiLayers);
         NeoForge.EVENT_BUS.addListener(VitalsHud::onRenderLayer);
         NeoForge.EVENT_BUS.addListener(VitalsHud::onTooltip);
+        NeoForge.EVENT_BUS.addListener(VitalsHud::onChat);
+    }
+
+    /** Top of everything this HUD draws above the hotbar (chips, coin purse), in GUI pixels from the bottom. */
+    static final int HUD_TOP_FROM_BOTTOM = 74;
+
+    /**
+     * Chat lifts above these bars when the two would overlap, so death messages and rewards never cover health
+     * or coins (play test 2026-12-17: "the chat blocks the UI"). Only the faded, unfocused chat moves; the open
+     * chat window stays where vanilla puts it. Wide screens where chat ends left of the bars keep vanilla's spot.
+     */
+    private static void onChat(net.neoforged.neoforge.client.event.CustomizeGuiOverlayEvent.Chat event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!active(mc)) return;
+        int h = event.getGuiGraphics().guiHeight();
+        int hudLeft = event.getGuiGraphics().guiWidth() / 2 - 91;
+        var chat = mc.gui.getChat();
+        int chatRight = event.getPosX() + (int) Math.ceil(chat.getWidth() * chat.getScale()) + 12;
+        if (chatRight > hudLeft) event.setPosY(Math.min(event.getPosY(), chatY(h)));
+    }
+
+    /** Where the bottom of the chat goes when it has to clear the bars. */
+    static int chatY(int guiHeight) {
+        return guiHeight - HUD_TOP_FROM_BOTTOM;
     }
 
     /** Food tooltips say how much they heal, since food heals instead of filling hunger. */

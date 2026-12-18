@@ -532,7 +532,7 @@ public final class ClanNpcs {
         else d.section("Companions");
         for (String id : r.companions) {
             int level = r.companionLevel(id);
-            if (level >= t.maxLevel()) d.locked("minecraft:lead", companionName(id) + " (level " + level + ")", "Max level");
+            if (level >= t.maxLevel()) d.info("minecraft:lead", companionName(id) + " (level " + level + ")", "Fully trained").tag("Max");
             else if (!r.training.isEmpty()) d.locked("minecraft:lead", companionName(id) + " (level " + level + ")", "One companion trains at a time");
             else d.action("minecraft:lead", "Train " + companionName(id) + " to level " + (level + 1),
                     t.coins(level) + " coins, " + t.minutes(level, grounds, trainer) + " min", "kingdom clan train " + id);

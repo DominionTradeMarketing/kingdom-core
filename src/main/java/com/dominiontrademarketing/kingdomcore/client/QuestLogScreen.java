@@ -21,7 +21,7 @@ import net.minecraft.util.FormattedCharSequence;
  * Right: the picked quest's story, objectives and reward, with Track and Drop buttons for active quests.
  */
 public class QuestLogScreen extends Screen implements LayoutCheck {
-    private static final int ROW = 12;
+    private static final int ROW = 13;
     private static final String[][] GROUPS = {
             {"active", "Active"}, {"available", "Available"}, {"cooldown", "Coming back soon"}, {"locked", "Locked"}, {"done", "Done"}};
 
@@ -39,6 +39,9 @@ public class QuestLogScreen extends Screen implements LayoutCheck {
     private int listW;
     /** Clickable list rows: quest id and its y. */
     private final List<Object[]> rows = new ArrayList<>();
+    /** How far the quest list is scrolled, and how tall it was last drawn (so long lists scroll instead of being cut). */
+    private int listScroll;
+    private int listContentH;
 
     public QuestLogScreen() {
         super(Component.literal("Quest log"));
@@ -131,7 +134,8 @@ public class QuestLogScreen extends Screen implements LayoutCheck {
         if (super.mouseClicked(mouseX, mouseY, button)) return true;
         for (Object[] row : rows) {
             int y = (int) row[1];
-            if (mouseX >= left + 6 && mouseX < left + listW && mouseY >= y - 1 && mouseY < y + ROW - 1) {
+            if (mouseX >= left + 6 && mouseX < left + listW && mouseY >= y - 1 && mouseY < y + ROW - 1
+                    && mouseY >= listTop() && mouseY < listBottom()) {
                 selected = (String) row[0];
                 confirmDrop = false;
                 rebuildWidgets();
@@ -139,6 +143,27 @@ public class QuestLogScreen extends Screen implements LayoutCheck {
             }
         }
         return false;
+    }
+
+    private int listTop() {
+        return top + 28;
+    }
+
+    private int listBottom() {
+        return top + panelH - 6;
+    }
+
+    private int maxListScroll() {
+        return Math.max(0, listContentH - (listBottom() - listTop()));
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (mouseX >= left && mouseX < left + listW + 4 && maxListScroll() > 0) {
+            listScroll = net.minecraft.util.Mth.clamp(listScroll - (int) Math.round(scrollY * ROW * 2), 0, maxListScroll());
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
     @Override
@@ -162,15 +187,18 @@ public class QuestLogScreen extends Screen implements LayoutCheck {
 
     private void renderList(GuiGraphics g, int mouseX, int mouseY) {
         rows.clear();
-        int y = top + 30;
-        int bottom = top + panelH - 8;
+        int y0 = listTop() + 2;
+        int y = y0 - listScroll;
+        int bottom = Integer.MAX_VALUE; // the list scrolls; the scissor below hides what's out of view
+        g.enableScissor(left + 2, listTop(), left + listW + 2, listBottom());
+        boolean overList = mouseY >= listTop() && mouseY < listBottom();
         JsonObject daily = ClientState.contracts();
         if (daily != null && daily.has("list") && daily.getAsJsonArray("list").size() > 0) {
             int done = 0;
             for (JsonElement e : daily.getAsJsonArray("list")) if (ClientState.bool(e.getAsJsonObject(), "done")) done++;
             int total = daily.getAsJsonArray("list").size();
             boolean sel = DAILY.equals(selected);
-            boolean hover = mouseX >= left + 6 && mouseX < left + listW && mouseY >= y - 1 && mouseY < y + ROW - 1;
+            boolean hover = overList && mouseX >= left + 6 && mouseX < left + listW && mouseY >= y - 1 && mouseY < y + ROW - 1;
             if (sel || hover) g.fill(left + 6, y - 2, left + listW, y + ROW - 2, sel ? 0x60E0B040 : 0x30FFFFFF);
             g.drawString(font, Panels.fit(font, "Daily contracts " + done + "/" + total, listW - 6), left + 8, y,
                     done == total ? 0xFF7CFC7C : 0xFFFFB040, false);
@@ -183,13 +211,15 @@ public class QuestLogScreen extends Screen implements LayoutCheck {
                 if (ClientState.str(e.getAsJsonObject(), "status").equals(group[0])) in.add(e.getAsJsonObject());
             }
             if (in.isEmpty() || y + ROW > bottom) continue;
-            g.drawString(font, group[1] + " (" + in.size() + ")", left + 8, y, 0xFF7FD4FF, false);
-            y += ROW;
+            String head = (group[1] + " " + in.size()).toUpperCase(java.util.Locale.ROOT);
+            g.drawString(font, head, left + 8, y + 2, 0xFFD8B060, false);
+            g.fill(left + 12 + font.width(head), y + 6, left + listW - 2, y + 7, 0x50C8A050);
+            y += ROW + 2;
             for (JsonObject q : in) {
                 if (y + ROW > bottom) break;
                 String id = ClientState.str(q, "id");
                 boolean sel = id.equals(selected);
-                boolean hover = mouseX >= left + 6 && mouseX < left + listW && mouseY >= y - 1 && mouseY < y + ROW - 1;
+                boolean hover = overList && mouseX >= left + 6 && mouseX < left + listW && mouseY >= y - 1 && mouseY < y + ROW - 1;
                 if (sel || hover) g.fill(left + 6, y - 2, left + listW, y + ROW - 2, sel ? 0x60E0B040 : 0x30FFFFFF);
                 String status = ClientState.str(q, "status");
                 int color = switch (status) {
@@ -199,13 +229,29 @@ public class QuestLogScreen extends Screen implements LayoutCheck {
                 };
                 JsonObject shownQ = ClientState.shownQuest();
                 String prefix = shownQ != null && id.equals(ClientState.str(shownQ, "id")) ? "» " : "";
-                g.drawString(font, Panels.fit(font, prefix + ClientState.str(q, "name"), listW - 14), left + 12, y, color, false);
+                g.drawString(font, Panels.fit(font, prefix + shortName(ClientState.str(q, "name")), listW - 14), left + 12, y, color, false);
                 rows.add(new Object[] {id, y});
                 y += ROW;
             }
-            y += 3;
+            y += 5;
         }
         if (rows.stream().allMatch(r -> DAILY.equals(r[0]))) g.drawString(font, "No quests yet.", left + 8, y, 0xFF808080, false);
+        g.disableScissor();
+        listContentH = y + listScroll - y0;
+        if (maxListScroll() > 0) {
+            listScroll = Math.min(listScroll, maxListScroll());
+            int vh = listBottom() - listTop();
+            int th = Math.max(12, vh * vh / Math.max(1, listContentH));
+            int ty = listTop() + (int) ((long) (vh - th) * listScroll / maxListScroll());
+            g.fill(left + listW, listTop(), left + listW + 2, listBottom(), 0x40000000);
+            g.fill(left + listW, ty, left + listW + 2, ty + th, 0xFFE0B040);
+        }
+    }
+
+    /** "Alchemist: Glowing Cave-shrooms" -> "Glowing Cave-shrooms" for the narrow list; the giver shows on the right. */
+    static String shortName(String name) {
+        int colon = name.indexOf(": ");
+        return colon > 0 && colon < 14 ? name.substring(colon + 2) : name;
     }
 
     private void renderDetail(GuiGraphics g) {
@@ -234,13 +280,13 @@ public class QuestLogScreen extends Screen implements LayoutCheck {
         String desc = ClientState.str(q, "description");
         if (!desc.isEmpty()) {
             for (FormattedCharSequence line : font.split(Component.literal(desc), w)) {
-                g.drawString(font, line, x, y, 0xFFE8E8E8, false);
-                y += 10;
+                g.drawString(font, line, x, y, 0xFFD8D8DE, false);
+                y += 11;
             }
-            y += 4;
+            y += 5;
         }
-        g.drawString(font, "Objectives", x, y, 0xFF7FD4FF, false);
-        y += 11;
+        g.drawString(font, "OBJECTIVES", x, y, 0xFFD8B060, false);
+        y += 12;
         boolean active = status.equals("active");
         for (JsonElement e : q.getAsJsonArray("objectives")) {
             JsonObject o = e.getAsJsonObject();

@@ -1,0 +1,7 @@
+{
+  "parent": "kingdom_core:block/ore_overlay",
+  "textures": {
+    "base": "minecraft:block/deepslate",
+    "ore": "kingdom_core:block/jade_ore_overlay"
+  }
+}

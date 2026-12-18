@@ -1,0 +1,13 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": {
+    "type": "neoforge:or",
+    "values": [
+      "#c:is_plains",
+      "#c:is_savanna",
+      "#c:is_forest"
+    ]
+  },
+  "features": "kingdom_core:ore_topaz",
+  "step": "underground_ores"
+}
