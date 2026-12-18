@@ -140,6 +140,7 @@ public final class WildSelfTest {
         PlayerRecord r = data.player(hero.getUUID()), rf = data.player(friend.getUUID());
         int savedFound = r.sitesFound, savedLooted = r.sitesLooted, fFound = rf.sitesFound, fLooted = rf.sitesLooted;
         Set<String> savedLore = new LinkedHashSet<>(r.lore), fLore = new LinkedHashSet<>(rf.lore);
+        Set<String> savedMapped = new LinkedHashSet<>(r.sitesMapped);
         BlockPos heroHome = hero.blockPosition(), friendHome = friend.blockPosition();
         List<Mob> spawned = new ArrayList<>();
         try {
@@ -158,6 +159,14 @@ public final class WildSelfTest {
             if (r.coins - coins0 != s.discoverCoins()) bad.add("finding paid " + (r.coins - coins0) + " coins");
             WildSites.near(hero, camp, s);
             if (r.sitesFound != savedFound + 1) bad.add("found the same camp twice");
+            // it goes on the finder's map as one site icon (no Xaero's chat waypoint line any more)
+            boolean onMap = false;
+            for (var e : com.dominiontrademarketing.kingdomcore.travel.Landmarks.forPlayer(hero, null)) {
+                var o = e.getAsJsonObject();
+                if (o.get("kind").getAsString().equals("site") && o.get("x").getAsInt() == cp.getX() && o.get("z").getAsInt() == cp.getZ()
+                        && o.get("name").getAsString().equals(campSite.name())) onMap = true;
+            }
+            if (!onMap) bad.add("the found camp isn't on the player's map");
 
             // guards come out and keep it shut
             int n = WildSites.spawnGuards(level, camp, campSite, Math.max(1, tier), List.of(hero));
@@ -242,6 +251,8 @@ public final class WildSelfTest {
             for (Mob m : spawned) m.discard();
             r.sitesFound = savedFound;
             r.sitesLooted = savedLooted;
+            r.sitesMapped.clear();
+            r.sitesMapped.addAll(savedMapped);
             r.lore.clear();
             r.lore.addAll(savedLore);
             rf.sitesFound = fFound;
