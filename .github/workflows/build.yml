@@ -420,6 +420,15 @@ jobs:
           if (-not (Get-ChildItem (Join-Path $env:APPDATA '.kingdom-core\mods') -Filter 'geckolib*')) { Write-Error 'GeckoLib not restored'; exit 1 }
           Write-Host 'A deleted mod was restored on the next start.'
 
+      - name: No update means no launch (never start with mods the server will refuse)
+        run: |
+          # the pack can't be reached: the shortcut must stop with a clear message, not open the launcher
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools/clientpack/windows/install.ps1 `
+            -Play -PackUrl http://localhost:9/pack.toml -NoGui -NoLaunch -NoUpdaterSelfUpdate
+          if ($LASTEXITCODE -eq 0) { Write-Error 'the shortcut went on without updating the mods'; exit 1 }
+          Write-Host "Stopped as it should (exit $LASTEXITCODE)."
+          exit 0
+
   playtest:
     name: Agent play test (real server + real client)${{ matrix.sections != 'all' && format(' [{0}]', matrix.sections) || '' }}
     needs: [build, plan]
