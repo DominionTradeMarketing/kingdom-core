@@ -3025,6 +3025,7 @@ public final class PlaytestClient {
         JsonArray shots = new JsonArray();
         SHOTS.forEach(shots::add);
         json.add("screenshots", shots);
+        Readability.awaitPictures();
         try {
             File dir = mc.gameDirectory;
             Files.writeString(dir.toPath().resolve("playtest-report.md"), md.toString(), StandardCharsets.UTF_8);

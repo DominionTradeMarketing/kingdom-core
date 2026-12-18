@@ -1,4 +1,5 @@
 """Paints the town NPC skins (64x64, classic wide arms) from the Gemini character sheet.
+The specs live here; the painting is done by tools/kingdom/people.py (the crest-style painter).
 
 Run: python3 tools/skins/make_skins.py   (needs Pillow)
 Writes src/main/resources/assets/kingdom_core/textures/entity/npc/<role>.png and a preview sheet.
@@ -288,8 +289,12 @@ def preview(skins, path):
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     done = {}
+    # the town NPCs are painted by the shared people painter (clean shading, readable faces, no noise);
+    # paint() above stays for the enemy skins that still build on it
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "kingdom"))
+    import people
     for role, spec in NPCS.items():
-        img = paint(spec)
+        img = people.paint(spec)
         img.save(os.path.join(OUT, role + ".png"))
         done[role] = img
     preview(done, sys.argv[1] if len(sys.argv) > 1 else "/tmp/npc-preview.png")

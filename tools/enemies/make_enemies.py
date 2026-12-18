@@ -168,9 +168,17 @@ def extra_skin_details(role, img):
         for (dx, dy) in ((1, 2), (5, 4), (2, 7), (6, 9)):              # rust
             s.px(bx + dx, by + dy, hexc("a0582a"), 0)
     if role == "bone_caller":
-        s.rect(fx + 1, fy + 2, 6, 6, hexc("101014"), 0)                # face in the hood's shadow
+        # a gaunt, bone-pale face under the hood (never a black void): sunken sockets with green pupils,
+        # hollow cheeks and a thin mouth in a darker tone of the same skin
+        s.rect(fx, fy + 2, 8, 6, hexc("c8c4b8"), 0)
+        s.rect(fx + 1, fy + 3, 2, 2, hexc("6a6a70"), 0)
+        s.rect(fx + 5, fy + 3, 2, 2, hexc("6a6a70"), 0)
         s.px(fx + 2, fy + 4, hexc("60f060"), 0)
         s.px(fx + 5, fy + 4, hexc("60f060"), 0)
+        s.rect(fx + 3, fy + 5, 2, 1, hexc("a8a49a"), 0)                # nose shadow
+        s.px(fx + 1, fy + 6, hexc("a8a49a"), 0)                        # hollow cheeks
+        s.px(fx + 6, fy + 6, hexc("a8a49a"), 0)
+        s.rect(fx + 3, fy + 6, 2, 1, hexc("8a857c"), 0)                # mouth
     if role == "sun_cursed":
         for part in (make_skins.HEAD, make_skins.BODY):                # bandage stripes
             for name, (x, y, w, h) in s.faces(*part).items():
