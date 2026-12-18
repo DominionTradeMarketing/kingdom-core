@@ -78,7 +78,7 @@ public class PouchScreen extends Screen implements LayoutCheck {
         int wStash = inner * 31 / 100;
         int wToggle = (inner - wStash) / 3;
         int bx = left + 8;
-        Button dep = Button.builder(Component.literal("Stash"), b -> command("kingdom pouch deposit")).bounds(bx, by, wStash, 20).build();
+        Button dep = UiButton.builder(Component.literal("Stash"), b -> command("kingdom pouch deposit")).bounds(bx, by, wStash, 20).build();
         stash = dep;
         stashCount = -1;
         refreshStash();
@@ -87,7 +87,7 @@ public class PouchScreen extends Screen implements LayoutCheck {
         addRenderableWidget(dep);
         bx += wStash + gap;
         boolean auto = ClientState.bool(data, "auto");
-        Button autoB = Button.builder(Component.literal("Auto: " + (auto ? "§aOn" : "§cOff")), b -> command("kingdom pouch auto " + !auto))
+        Button autoB = UiButton.builder(Component.literal("Auto: " + (auto ? "§aOn" : "§cOff")), b -> command("kingdom pouch auto " + !auto))
                 .bounds(bx, by, wToggle, 20).build();
         autoB.setTooltip(Tooltip.create(Component.literal(auto
                 ? "Loot goes straight in the pouch when you pick it up. Click to turn off."
@@ -95,7 +95,7 @@ public class PouchScreen extends Screen implements LayoutCheck {
         addRenderableWidget(autoB);
         bx += wToggle + gap;
         boolean junk = ClientState.bool(data, "junk");
-        Button junkB = Button.builder(Component.literal("Junk: " + (junk && auto ? "§aOn" : "§cOff")), b -> command("kingdom pouch junk " + !junk))
+        Button junkB = UiButton.builder(Component.literal("Junk: " + (junk && auto ? "§aOn" : "§cOff")), b -> command("kingdom pouch junk " + !junk))
                 .bounds(bx, by, wToggle, 20).build();
         junkB.setTooltip(Tooltip.create(Component.literal((junk
                 ? "Cobblestone, dirt, gravel, sand, seeds and other junk blocks go in the pouch too when you pick them up. Click to turn off."
@@ -104,7 +104,7 @@ public class PouchScreen extends Screen implements LayoutCheck {
         addRenderableWidget(junkB);
         bx += wToggle + gap;
         boolean magnet = ClientState.bool(data, "magnet");
-        Button mag = Button.builder(Component.literal("Magnet: " + (magnet ? "§aOn" : "§cOff")), b -> command("kingdom magnet " + !magnet))
+        Button mag = UiButton.builder(Component.literal("Magnet: " + (magnet ? "§aOn" : "§cOff")), b -> command("kingdom magnet " + !magnet))
                 .bounds(bx, by, left + panelW - 8 - bx, 20).build();
         mag.setTooltip(Tooltip.create(Component.literal(magnet
                 ? "Loot within 6 blocks drifts to you. Things other players throw stay put. Click to turn off."
@@ -237,7 +237,7 @@ public class PouchScreen extends Screen implements LayoutCheck {
         g.drawString(font, "Loot Pouch", left + 28, top + 9, 0xFFFFD84A, true);
         long total = data.has("total") ? data.get("total").getAsLong() : 0;
         String count = compact(total) + (total == 1 ? " item" : " items");
-        g.drawString(font, count, left + panelW - 8 - font.width(count), top + 9, 0xFFB0B0B0, true);
+        g.drawString(font, count, left + panelW - 8 - font.width(count), top + 9, HudStyle.MUTED, true);
 
         int gx = gridX();
         int gy = gridY();
@@ -269,15 +269,15 @@ public class PouchScreen extends Screen implements LayoutCheck {
         String hint = Panels.fit(font, "Click: take a stack · Shift: all · Right: one", panelW - 16);
         if (maxScroll() > 0) {
             String more = (scroll + 1) + "/" + (maxScroll() + 1) + " ↕";
-            g.drawString(font, more, left + panelW - 8 - font.width(more), gy + rows * CELL + 1, 0xFF909090, false);
+            g.drawString(font, more, left + panelW - 8 - font.width(more), gy + rows * CELL + 1, HudStyle.MUTED, false);
             hint = Panels.fit(font, "Click: take a stack · Shift: all · Right: one", panelW - 22 - font.width(more));
         }
-        g.drawString(font, hint, left + 8, gy + rows * CELL + 1, 0xFF707070, false);
+        g.drawString(font, hint, left + 8, gy + rows * CELL + 1, HudStyle.DISABLED, false);
 
         // the player's inventory: click to put in
         int iy = invY();
         g.fill(left + 6, iy - 1, left + panelW - 6, iy, 0x60E0B040);
-        g.drawString(font, Panels.fit(font, "Inventory · click: put in · Shift: all of that item", panelW - 16), left + 8, iy + 2, 0xFFB0B0B0, false);
+        g.drawString(font, Panels.fit(font, "Inventory · click: put in · Shift: all of that item", panelW - 16), left + 8, iy + 2, HudStyle.MUTED, false);
         List<ItemStack> inv = inventory();
         int invHover = invSlotAt(mouseX, mouseY);
         for (int i = 0; i < 36 && i < inv.size(); i++) {

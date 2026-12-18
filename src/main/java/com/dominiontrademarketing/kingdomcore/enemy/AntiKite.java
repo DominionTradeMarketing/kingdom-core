@@ -23,12 +23,19 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
  * he's so slow. Not fun at all. Make sure no enemies are like this"). Reference: melee enemies in action RPGs get a
  * gap closer or a ranged option so kiting isn't free (Souls leaps, Skyrim/Witcher trolls throwing rocks).
  * <p>Shared rule for every Kingdom Core enemy without its own ranged attack: shot by a player more than 8 blocks
- * away, it leaps at them and runs faster for a few seconds (once every 5 seconds). Slow heavies also throw rocks
+ * away, it turns on them, crouches for half a second with a growl (the warning), leaps at them and runs faster for a
+ * few seconds (once every 7 seconds). It lands winded (slowed for 1 s), so an Archer can roll away or shoot back
+ * instead of being run down (person 2026-12-18: "it's easy to get rushed"). Slow heavies also throw rocks
  * (see {@link #throwRock}). Draft numbers.
  */
 public final class AntiKite {
     public static final double KITE_RANGE = 8.0;
-    public static final int COOLDOWN_TICKS = 100;
+    public static final int COOLDOWN_TICKS = 140;
+    /** Ticks of crouched warning before the leap, and of being winded after landing. Draft. */
+    public static final int WINDUP_TICKS = 10;
+    public static final int WINDED_TICKS = 20;
+    /** Ticks from the leap until it counts as landed. */
+    static final int AIR_TICKS = 15;
     private static final String NEXT_TAG = "kingdom_core_antikite_next";
 
     private AntiKite() {}
@@ -41,15 +48,48 @@ public final class AntiKite {
         if (now < mob.getPersistentData().getLong(NEXT_TAG)) return;
         mob.getPersistentData().putLong(NEXT_TAG, now + COOLDOWN_TICKS);
         mob.setTarget(shooter);
-        mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 80, 1, false, false));
-        leapAt(mob, shooter, 1.0);
+        windUp(mob, shooter);
+        com.dominiontrademarketing.kingdomcore.skills.Abilities.later(level.getServer(), WINDUP_TICKS, () -> pounce(mob, shooter));
+    }
+
+    /** The warning: the enemy stops, crouches and growls, with angry puffs above it. */
+    public static void windUp(Mob mob, LivingEntity target) {
+        mob.getNavigation().stop();
+        mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, WINDUP_TICKS, 6, false, false));
+        mob.lookAt(target, 360, 360);
+        if (mob.level() instanceof ServerLevel level) {
+            level.sendParticles(ParticleTypes.ANGRY_VILLAGER, mob.getX(), mob.getY() + mob.getBbHeight() + 0.3, mob.getZ(), 3, 0.3, 0.1, 0.3, 0);
+        }
+        mob.playSound(SoundEvents.RAVAGER_ROAR, 0.8f, 1.5f);
+    }
+
+    /** After the warning: leap and rush, then land winded. Does nothing if either side is gone. */
+    public static boolean pounce(Mob mob, LivingEntity target) {
+        if (!mob.isAlive() || !target.isAlive() || mob.level() != target.level()) return false;
+        mob.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
+        if (!leapAt(mob, target, 1.0)) return false;
+        mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 80, 0, false, false));
+        if (mob.level() instanceof ServerLevel level) {
+            com.dominiontrademarketing.kingdomcore.skills.Abilities.later(level.getServer(), AIR_TICKS, () -> winded(mob));
+        }
+        return true;
+    }
+
+    /** Lands winded: briefly slowed, with a dizzy puff, so the shooter gets a moment to react. */
+    public static void winded(Mob mob) {
+        if (!mob.isAlive()) return;
+        mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, WINDED_TICKS, 3, false, false));
+        if (mob.level() instanceof ServerLevel level) {
+            level.sendParticles(ParticleTypes.CRIT, mob.getX(), mob.getY() + mob.getBbHeight() + 0.2, mob.getZ(), 6, 0.3, 0.1, 0.3, 0.05);
+        }
     }
 
     /** Our melee enemies: hostile, ours, no ranged attack of their own, not flying. */
     public static boolean reacts(Mob mob) {
         return mob instanceof Enemy && !(mob instanceof RangedAttackMob) && !mob.isNoGravity()
                 && BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).getNamespace().equals(KingdomCore.MODID)
-                && !(mob instanceof Creatures.Flier) && !(mob instanceof com.dominiontrademarketing.kingdomcore.boss.Cinderwing);
+                && !(mob instanceof Creatures.Flier) && !(mob instanceof com.dominiontrademarketing.kingdomcore.boss.Cinderwing)
+                && !(mob instanceof com.dominiontrademarketing.kingdomcore.boss.gate.GateBoss); // gate bosses have their own pulls
     }
 
     /**

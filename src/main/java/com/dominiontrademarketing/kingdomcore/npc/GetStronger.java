@@ -44,7 +44,7 @@ public final class GetStronger {
             d.action("minecraft:anvil", "Class gear · Blacksmith", gear + ". Full sets give a bonus", "kingdom town track npc blacksmith");
             if (!GearPath.next(player, cls).isEmpty()) d.tag("Next");
             Set<String> owned = r.skills.getOrDefault(cls.id(), Set.of());
-            int cheapest = cheapestSkill(cls, owned);
+            int cheapest = cheapestSkill(cls, owned, r.level);
             String skills = owned.size() + " of " + cls.skills().size() + " skills learned"
                     + (cheapest < 0 ? "" : cheapest == 0 ? " · next one is free" : " · next from " + cheapest + " coins");
             d.action("minecraft:enchanted_book", "Skills · Class Master", skills, "kingdom town track npc class_master");
@@ -66,7 +66,7 @@ public final class GetStronger {
                 + r.companions.size() + " so far)", "kingdom town track npc tavern");
         d.action("minecraft:experience_bottle", "Level " + r.level, "Levels come from XP and give rewards at milestones", "kingdom level");
         d.action("minecraft:saddle", "Mounts · Stablemaster", "Faster travel. Whistle with Alt+R", "kingdom town track npc stablemaster");
-        d.action("minecraft:white_banner", "Clan kingdom · Clan Registrar", "Its Forge makes the alloys for gear tiers 3, 4, 6, 8, 9 and 10",
+        d.action("minecraft:white_banner", "Clan kingdom · Clan Registrar", "Its Forge makes gear alloys free, two at a time (the Blacksmith charges a fee)",
                 "kingdom town track npc clan_registrar");
         d.after("§8Click a row: the arrow on the right leads you there.");
         d.close("Got it");
@@ -103,11 +103,12 @@ public final class GetStronger {
     }
 
     /** The cheapest skill the player can learn right now, or -1 if none is open. */
-    static int cheapestSkill(ClassDefinition cls, Set<String> owned) {
+    static int cheapestSkill(ClassDefinition cls, Set<String> owned, int level) {
         var eco = Definitions.economy();
         int best = -1;
         for (ClassDefinition.Skill s : cls.skills()) {
             if (SkillTree.check(cls, owned, s.id(), eco.skillsPerTier()) != SkillTree.BuyCheck.OK) continue;
+            if (level < eco.tierLevel(s.tier())) continue;
             int c = SkillTree.cost(cls, owned, s.id(), eco.tierCosts());
             if (best < 0 || c < best) best = c;
         }
@@ -126,7 +127,8 @@ public final class GetStronger {
 
     /** Chat tip after picking a class: where that class's gear is. */
     public static Component classTip(ServerPlayer player, ClassDefinition cls) {
-        return Component.literal("Get stronger: the Blacksmith has your " + cls.name() + " gear. ").withStyle(ChatFormatting.YELLOW)
+        ClassDefinition base = com.dominiontrademarketing.kingdomcore.data.Definitions.classes().get(cls.family());
+        return Component.literal("Get stronger: the Blacksmith has your " + (base != null ? base.name() : cls.name()) + " gear. ").withStyle(ChatFormatting.YELLOW)
                 .append(com.dominiontrademarketing.kingdomcore.util.Chat.button("Show the way", "/kingdom town track npc blacksmith",
                         "Point the arrow at the Blacksmith", ChatFormatting.GOLD));
     }

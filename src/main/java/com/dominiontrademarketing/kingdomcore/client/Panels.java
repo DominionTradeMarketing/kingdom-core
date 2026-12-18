@@ -12,12 +12,9 @@ final class Panels {
 
     private Panels() {}
 
-    /** A dark panel with a gold edge. */
+    /** The shared screen panel (docs/ui-design-system.md): dark, nearly opaque, bronze trim, gold studs. */
     static void panel(GuiGraphics g, int x, int y, int w, int h) {
-        g.fill(x - 2, y - 2, x + w + 2, y + h + 2, 0xFF0B0B10);
-        g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xFF8A6A2A);
-        g.fill(x, y, x + w, y + h, 0xF01C1A22);
-        g.fill(x, y, x + w, y + 1, 0xFFE0B040);
+        HudStyle.screenPanel(g, x, y, w, h);
     }
 
     /**
@@ -58,17 +55,52 @@ final class Panels {
         return switch (color) {
             case 0xFFFFFFFF -> 0xFF3B2614;
             case 0xFFFFD84A -> 0xFF8A3F0C;
-            case 0xFFB0B0B0, 0xFF909090 -> 0xFF6E5A40;
-            case 0xFF808080, 0xFF707070 -> 0xFF8C7A5E;
-            case 0xFFFF7070 -> 0xFFA42A1E;
-            case 0xFF8FD18F -> 0xFF2E6B1E;
+            // every ink reads at 4.5:1 or better on the parchment (0xFFEADBB8), also on a tinted row
+            case 0xFFB0B0B0, 0xFF909090, 0xFF808080, 0xFF707070 -> 0xFF5E4C34;
+            case 0xFFFF7070, 0xFFD04040 -> 0xFF9A2418;
+            case 0xFF8FD18F, 0xFF3C8C3C -> 0xFF28601A;
+            case 0xFF8A5A0C, 0xFFB07A10 -> 0xFF7A4E08;
             default -> color;
         };
     }
 
-    /** Formatting codes that read on parchment (dark green, dark grey, dark aqua instead of the light ones). */
-    static String inkCodes(String text) {
-        return text.replace("§a", "§2").replace("§7", "§8").replace("§b", "§3").replace("§e", "§6");
+    /**
+     * {@code text} with its formatting codes turned into inks that read on parchment (4.5:1 or better). Vanilla's own
+     * dark codes don't: dark green is 2.3:1 there.
+     */
+    static net.minecraft.network.chat.Component inkText(String text) {
+        net.minecraft.network.chat.MutableComponent out = net.minecraft.network.chat.Component.empty();
+        StringBuilder run = new StringBuilder();
+        int color = -1;
+        boolean bold = false;
+        for (int i = 0; i <= text.length(); i++) {
+            boolean code = i < text.length() - 1 && text.charAt(i) == '§';
+            if (i < text.length() && !code) {
+                run.append(text.charAt(i));
+                continue;
+            }
+            if (run.length() > 0) {
+                int c = color;
+                boolean b = bold;
+                out.append(net.minecraft.network.chat.Component.literal(run.toString()).withStyle(st -> (c < 0 ? st : st.withColor(c)).withBold(b)));
+                run.setLength(0);
+            }
+            if (!code) break;
+            switch (Character.toLowerCase(text.charAt(++i))) {
+                case 'a', '2' -> color = 0x28601A;
+                case 'c', '4' -> color = 0x9A2418;
+                case '7', '8' -> color = 0x5E4C34;
+                case 'e', '6' -> color = 0x7A4E08;
+                case 'b', '3', '9', '1' -> color = 0x1F4F8A;
+                case 'l' -> bold = true;
+                case 'f', 'r' -> {
+                    color = -1;
+                    bold = false;
+                }
+                default -> { }
+            }
+        }
+        return out;
     }
 
     /** A square slot with a coloured border. */

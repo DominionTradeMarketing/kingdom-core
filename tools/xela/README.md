@@ -18,7 +18,7 @@ Players ask how Kingdom Core works and Xela answers in a few lines, from the gam
 | Minecraft server | Model |
 |---|---|
 | off (big Xela, `gpt-oss-20b`, is loaded) | big Xela |
-| on (start.sh unloads big Xela to free RAM) | `qwen3.5-4b`, loaded on the RTX 2060 on the first question, unloaded after 15 quiet minutes |
+| on (start.sh unloads big Xela to free RAM) | `qwen3.5-9b` (about 14 s an answer, most of it on the RTX 2060), loaded on the first question, unloaded after 15 quiet minutes. If it can't load: `qwen3.5-4b` (about 4 s, plus a check pass for keys and commands) |
 
 The bot takes `~/imagegen/gpu.lock` (kc-img's lock) while it loads and thinks, so art runs and answers take turns.
 If LM Studio is down or busy, Xela shows the best matching page instead of an AI answer.
@@ -41,9 +41,17 @@ Installed by `server/xelabrain/xela-setup.sh` (run by `setup.sh` on every deploy
 - Restart: `systemctl --user restart xela-helper`
 - Off for good: `touch ~/kingdom-core-server/xela.off && systemctl --user disable --now xela-helper`
 - Settings (optional) `~/kingdom-core-server/config/xela-helper.json`, for example
-  `{"model": "qwen3.5-4b", "ttl_seconds": 900, "context": 8192, "prefer_loaded": true}`.
+  `{"model": "qwen3.5-9b", "fallback_model": "qwen3.5-4b", "ttl_seconds": 900, "context": 12288}`.
+  For fast answers over careful ones set `"model": "qwen3.5-4b"`.
 
 The mod lists `/ask` in its own slash command list (`DiscordGateway.COMMANDS`) because it replaces the whole list
 on every start; the mod ignores `/ask` and Xela answers it. Never call `tree.sync()` in `bot.py`: it would delete
 the mod's `/join` and `/online`. `!ask` needs the bot's Message Content intent (Developer Portal, Bot, Privileged
 Gateway Intents); without it Xela still answers `/ask`, mentions and DMs.
+
+## What she reads (knowledge pack)
+
+Besides the data files and the guide: one page per in-game dialog screen with its real buttons (`screen_chunks`),
+the chat messages each system shows (`message_chunks`), the Kingdom menu tabs, and the notes on classes and their
+parts. Lookup blends word match with LM Studio's embedding model (cache `~/kingdom-core-server/xela-embed-cache.json`);
+without it, word match alone. `questions.txt` is the list for real-model runs on xelabrain.

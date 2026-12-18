@@ -1,0 +1,19 @@
+{
+  "name": "Bounty: Wailing in the Night",
+  "giver": "quest_board",
+  "repeatable": true,
+  "cooldown_minutes": 60,
+  "description": "Banshees keep the villages awake. Silence them.",
+  "objectives": [
+    {
+      "type": "kill",
+      "target": "kingdom_core:wailing_banshee",
+      "count": 4,
+      "text": "Banshees silenced",
+      "hint": "At night, 1,000+ blocks from town."
+    }
+  ],
+  "rewards": {
+    "coins": 100
+  }
+}

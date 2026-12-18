@@ -301,6 +301,12 @@ public class DialogScreen extends Screen implements LayoutCheck {
             g.renderItem(icon, left + 9, top + 8);
         }
         int titleRight = left + panelW - 10 - (Nav.canBack() ? Nav.backWidth() + 4 : 0);
+        // a player's profile: their clan's crest on the right of the header
+        String crest = player == null ? "" : Crest.of(player.getProfile().getName());
+        if (!crest.isEmpty()) {
+            Crest.draw(g, crest, titleRight - 22, top + 4, 22);
+            titleRight -= 26;
+        }
         if (Nav.canBack()) HudStyle.breadcrumb(g, font, Nav.trail(), title.getString(), left + 32, top + 6, titleRight);
         else g.drawString(font, HudStyle.fit(font, title.getString(), titleRight - left - 32), left + 32, top + 6, HudStyle.GOLD, true);
         String sub = ClientState.str(data, "subtitle");

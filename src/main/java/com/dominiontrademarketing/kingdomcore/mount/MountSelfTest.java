@@ -59,9 +59,9 @@ public final class MountSelfTest {
             for (String f : new String[] {"geo/entity/" + a + ".geo.json", "animations/entity/" + a + ".animation.json", "textures/entity/" + a + ".png"}) {
                 if (MountSelfTest.class.getResource("/assets/kingdom_core/" + f) == null) bad.add("missing " + f);
             }
-            // the animations the mount plays: idle and fly for Roost beasts, idle/walk/run for the rest (+ fly for flyers)
+            // the animations the mount plays: idle/walk/run (+ fly for flyers)
             String anims = resourceText("/assets/kingdom_core/animations/entity/" + a + ".animation.json");
-            List<String> need = new ArrayList<>(model.startsWith("roost_") ? List.of("idle", "fly") : List.of("idle", "walk", "run"));
+            List<String> need = new ArrayList<>(List.of("idle", "walk", "run"));
             for (MountDefinition def : Mounts.all().values()) if (def.model().equals(model) && def.flies() && !need.contains("fly")) need.add("fly");
             for (String n : need) if (!anims.contains("\"" + n + "\"")) bad.add(a + " has no " + n + " animation");
         }
@@ -72,6 +72,34 @@ public final class MountSelfTest {
                         && MountSelfTest.class.getResource("/assets/kingdom_core/" + tex.getPath()) == null) bad.add(def.id() + " coat texture missing " + tex);
             }
             for (String perk : def.perks()) if (MountPerks.describe(perk).equals(perk)) bad.add(def.id() + " unknown perk " + perk);
+        }
+        // the ladder makes sense: the harder a mount is to get, the better it is. Quest beasts beat the starter horse and
+        // each has a perk; rare boss mounts beat every quest beast of their kind; Roost beasts fly and each has its own edge.
+        if (starter != null) {
+            double bestQuestSpeed = 0, bestQuestHealth = 0;
+            for (MountDefinition def : Mounts.all().values()) {
+                if (def.source().equals("stable") && !def.requiresQuest().isEmpty()) {
+                    if (def.perks().isEmpty()) bad.add(def.id() + " is a quest mount with no perk");
+                    if (def.speed() <= starter.speed() || def.health() <= starter.health()) bad.add(def.id() + " (quest mount) isn't both faster and tougher than the starter " + starter.id());
+                    bestQuestSpeed = Math.max(bestQuestSpeed, def.speed());
+                    bestQuestHealth = Math.max(bestQuestHealth, def.health());
+                }
+            }
+            java.util.Set<String> roostEdges = new java.util.HashSet<>();
+            for (MountDefinition def : Mounts.all().values()) {
+                if (def.source().equals("boss")) {
+                    if (def.speed() <= bestQuestSpeed) bad.add(def.id() + " (rare boss mount) isn't faster than every quest mount");
+                    if (def.health() <= bestQuestHealth && !def.flies() && def.speed() < bestQuestSpeed + 0.04) bad.add(def.id() + " (rare boss mount) is neither tougher nor clearly faster than the quest mounts");
+                } else if (def.source().equals("roost")) {
+                    if (!def.flies()) bad.add(def.id() + " (Roost beast) can't fly");
+                    if (def.speed() <= starter.speed() || def.health() <= starter.health()) bad.add(def.id() + " (Roost beast) doesn't beat the starter horse");
+                    String edge = def.perks() + "/" + def.speed() + "/" + def.health() + "/" + def.armor();
+                    if (!roostEdges.add(edge)) bad.add(def.id() + " (Roost beast) is the same as another Roost beast: give it its own edge");
+                } else if (def.source().equals("stable") && def.requiresQuest().isEmpty()) {
+                    // the other free horses are side-grades of the starter: faster or tougher, never both
+                    if (def.speed() > starter.speed() && def.health() > starter.health()) bad.add(def.id() + " (free horse) is plain better than the starter");
+                }
+            }
         }
         if (starter == null || forSale == null) return verdict(bad, "");
 
@@ -308,6 +336,7 @@ public final class MountSelfTest {
                 if (!Mounts.ROOST_THEMES.contains(def.fromRoost())) bad.add(def.id() + " has unknown Roost theme " + def.fromRoost());
                 if (!def.flies()) bad.add(def.id() + " (a Roost beast) doesn't fly");
                 s.owned.remove(def.id());
+                s.given.remove(def.id());
             }
             if (roostMounts != Mounts.ROOST_THEMES.size()) bad.add(roostMounts + " Roost mounts for " + Mounts.ROOST_THEMES.size() + " themes");
             Mounts.syncRoost(hero);
@@ -327,6 +356,13 @@ public final class MountSelfTest {
             if (s.owned.contains("roost_sylvan")) bad.add("kept the Roost beast after the Roost was gone");
             if ("roost_sylvan".equals(s.active)) bad.add("the whistle still calls a beast that went home to the Roost");
             if (Mounts.outFor(hero) != null && "roost_sylvan".equals(Mounts.outFor(hero).mountId())) bad.add("the lent beast stayed out");
+            // an operator's /kingdom mount give keeps a Roost flyer without any Roost (for trying mounts out)
+            Mounts.give(hero, "roost_dread");
+            Mounts.syncRoost(hero);
+            if (!s.owned.contains("roost_dread")) bad.add("a Roost flyer given by an operator was taken back");
+            s.owned.remove("roost_dread");
+            s.given.remove("roost_dread");
+            if ("roost_dread".equals(s.active)) s.active = s.owned.isEmpty() ? "" : s.owned.iterator().next();
         } finally {
             clan.modules.remove(roost);
             if (existing == null) kd.clans().remove(clan.id);

@@ -67,7 +67,9 @@ public final class Production {
             for (int n : ProductionSettings.produce(rates, hours, b, m.carry, clan.stock, cap).values()) total += n;
         }
         // goods no recipe needs go to market: the Steward sells them into the clan bank
-        long coins = sell ? ProductionSettings.sell(p.sell(), clan.stock) : 0;
+        // (never what members put in by hand: storage/ClanStorage)
+        long coins = sell ? com.dominiontrademarketing.kingdomcore.storage.ClanStorage.sellProduced(p.sell(), clan,
+                net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer()) : 0;
         if (coins > 0) {
             clan.bank += coins;
             clan.producedCoins += coins;

@@ -8,8 +8,8 @@
   "how": "Finish the bounty 'The Orphaned Pup', then claim it free at the Stable",
   "about": "Quick and nimble. Leaps high and sees in the dark.",
   "icon": "minecraft:moss_block",
-  "health": 28,
-  "speed": 0.32,
+  "health": 34,
+  "speed": 0.33,
   "jump": 0.95,
   "step": 1.1,
   "perks": [

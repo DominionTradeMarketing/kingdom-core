@@ -47,7 +47,7 @@ import net.neoforged.neoforge.event.server.ServerStartedEvent;
 public final class BiomeMap {
     public static final String RESULT_PREFIX = "KINGDOM_CORE_BIOMEMAP: ";
     private static volatile boolean running;
-    /** Ground heights are sampled on every 3rd biome cell in each direction (48 blocks on the wide map). */
+    /** Ground heights are sampled on every 3rd biome cell in each direction (48 blocks on the wide map, 12 on the near one). */
     private static final int HEIGHT_EVERY = 3;
 
     private BiomeMap() {}
@@ -85,7 +85,8 @@ public final class BiomeMap {
                         ? java.util.Arrays.stream(at.split(",")).mapToInt(Integer::parseInt).toArray()
                         : BossGates.townCenter(server);
                 write(server, out, "wide", c[0], c[1], 6144, 16, Boolean.getBoolean("kingdom_core.biomemap.heights"));
-                write(server, out, "near", c[0], c[1], 2048, 4, false);
+                // Heights on the near map too (every 12 blocks) for the terrain pictures (tools/worldgen/relief.py).
+                write(server, out, "near", c[0], c[1], 2048, 4, Boolean.getBoolean("kingdom_core.biomemap.heights"));
                 if (Boolean.getBoolean("kingdom_core.biomemap.holes")) holes(server, out, c[0], c[1]);
                 KingdomCore.LOGGER.info("{}PASS wrote {}", RESULT_PREFIX, out.toAbsolutePath());
             } catch (Exception ex) {

@@ -269,7 +269,11 @@ final class DungeonHalls {
                     if (get(dx, FLOOR + rect.height(), dz).isAir() || edge) {
                         set(dx, FLOOR + rect.height(), dz, random.nextInt(5) == 0 ? t.base : pick(t.wall));
                     }
-                    set(dx, FLOOR + rect.height() + 1, dz, Blocks.BARRIER.defaultBlockState());
+                    // Only into open space: a low passage or tunnel's lid would otherwise punch an invisible (see-through)
+                    // slot in the taller room wall it meets, right above the barred doorway.
+                    if (get(dx, FLOOR + rect.height() + 1, dz).isAir()) {
+                        set(dx, FLOOR + rect.height() + 1, dz, Blocks.BARRIER.defaultBlockState());
+                    }
                 }
             }
         }
@@ -970,7 +974,7 @@ final class DungeonHalls {
     }
 
     static void title(ServerPlayer p, Component title, Component subtitle) {
-        p.connection.send(new ClientboundSetTitlesAnimationPacket(8, 50, 12));
+        p.connection.send(new ClientboundSetTitlesAnimationPacket(5, 30, 10));
         p.connection.send(new ClientboundSetSubtitleTextPacket(subtitle));
         p.connection.send(new ClientboundSetTitleTextPacket(title));
     }
@@ -1077,6 +1081,48 @@ final class DungeonHalls {
     /** True once room {@code i} handed out its supplies (for checks). */
     boolean supplied(int i) {
         return supplied[i];
+    }
+
+    /**
+     * Holes in the shell (for checks): any air or invisible barrier in a room's or the entry's walls or roof, other
+     * than its doorways, and in the roof over the passages and tunnel. Players see the sky through either.
+     */
+    List<String> shellHoles(ServerLevel level) {
+        List<String> out = new ArrayList<>();
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        int r = layout.arenaRadius() + 4;
+        List<Rect> boxes = new ArrayList<>();
+        for (int i = 0; i < layout.rooms(); i++) boxes.add(layout.room(i));
+        boxes.add(layout.entry());
+        for (Rect box : boxes) {
+            String name = box == layout.entry() ? "entry" : room(boxes.indexOf(box)).name();
+            for (int dx = box.x0() - 1; dx <= box.x1() + 1; dx++) {
+                for (int dz = box.z0() - 1; dz <= box.z1() + 1; dz++) {
+                    boolean edge = dx == box.x0() - 1 || dx == box.x1() + 1 || dz == box.z0() - 1 || dz == box.z1() + 1;
+                    boolean doorRow = dz == box.z0() - 1 || dz == box.z1() + 1;
+                    for (int y = edge ? 0 : box.height(); y <= box.height(); y++) {
+                        if (doorRow && Math.abs(dx - box.cx()) <= 1 && y < HallLayout.DOOR_HEIGHT) continue;
+                        if (hole(level, p, dx, y, dz)) out.add(name + " @" + dx + "," + y + "," + dz);
+                    }
+                }
+            }
+        }
+        List<Rect> ways = new ArrayList<>(layout.passages());
+        ways.add(layout.tunnel());
+        for (Rect w : ways) {
+            for (int dx = w.x0(); dx <= w.x1(); dx++) {
+                for (int dz = w.z0(); dz <= w.z1(); dz++) {
+                    if (dx * dx + dz * dz <= r * r) continue; // the arena builder owns this end
+                    if (hole(level, p, dx, w.height(), dz)) out.add((w == layout.tunnel() ? "tunnel" : "passage") + " roof @" + dx + "," + dz);
+                }
+            }
+        }
+        return out;
+    }
+
+    private boolean hole(ServerLevel level, BlockPos.MutableBlockPos p, int dx, int y, int dz) {
+        BlockState s = level.getBlockState(p.set(c.getX() + dx, FLOOR + y, c.getZ() + dz));
+        return s.isAir() || s.is(Blocks.BARRIER);
     }
 
     /** True when the arena's south edge is open to the tunnel (for checks). */

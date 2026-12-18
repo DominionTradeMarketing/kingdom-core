@@ -45,6 +45,30 @@ public final class Readability {
     /** One string drawn: GUI rect after the pose, its scale, colour and text. */
     record Drawn(String text, float x, float y, float w, float h, float scale, int color, boolean shadow) {}
 
+    private static final java.util.concurrent.ExecutorService WRITERS = java.util.concurrent.Executors.newFixedThreadPool(
+            Math.max(1, Runtime.getRuntime().availableProcessors() - 1), r -> {
+                Thread th = new Thread(r, "kingdom_core picture writer");
+                th.setDaemon(true);
+                return th;
+            });
+    private static final List<java.util.concurrent.Future<?>> PENDING = java.util.Collections.synchronizedList(new ArrayList<>());
+
+    /** Waits until every picture {@link #check} handed off has been saved. */
+    public static void awaitPictures() {
+        List<java.util.concurrent.Future<?>> all;
+        synchronized (PENDING) {
+            all = new ArrayList<>(PENDING);
+            PENDING.clear();
+        }
+        for (var f : all) {
+            try {
+                f.get();
+            } catch (Exception e) {
+                KingdomCore.LOGGER.error("Saving a picture failed", e);
+            }
+        }
+    }
+
     private static boolean active;
     private static final List<Drawn> drawn = new ArrayList<>();
 
@@ -55,7 +79,10 @@ public final class Readability {
      * until their batch lands (then they join this list, and finally every screen is checked strictly).
      */
     public static boolean strict(Screen screen) {
-        return screen instanceof DialogScreen;
+        if (screen instanceof KingdomScreen) return true;
+        return screen instanceof DialogScreen || screen instanceof BestiaryScreen || screen instanceof TravelScreen || screen instanceof TownMapScreen
+                || screen instanceof PouchScreen || screen instanceof StationScreen || screen instanceof ShopScreen
+                || screen instanceof BossPathScreen || screen instanceof BountyBoardScreen;
     }
 
     public static boolean active() {
@@ -144,7 +171,17 @@ public final class Readability {
             audit(screen, img, scale, at, problems, notes);
             if (shots != null) {
                 Files.createDirectories(shots);
-                img.writeToFile(shots.resolve(name.replaceAll("[^A-Za-z0-9_.-]", "_") + "@" + scale + "x.png"));
+                // PNG encoding of a full-window picture is the slow part: do it on other cores, the image is closed there
+                NativeImage pic = img;
+                Path to = shots.resolve(name.replaceAll("[^A-Za-z0-9_.-]", "_") + "@" + scale + "x.png");
+                img = null;
+                PENDING.add(WRITERS.submit(() -> {
+                    try (pic) {
+                        pic.writeToFile(to);
+                    } catch (Exception e) {
+                        KingdomCore.LOGGER.error("Saving {} failed", to, e);
+                    }
+                }));
             }
         } catch (Exception e) {
             KingdomCore.LOGGER.error("Readability check of {} threw", at, e);
@@ -210,7 +247,9 @@ public final class Readability {
 
     /** The same string drawn twice in one place (a shadow or a bold pass) isn't an overlap. */
     private static boolean sameText(Drawn a, Drawn b) {
-        return a.text().equals(b.text()) && Math.abs(a.x() - b.x()) <= 1.5f && Math.abs(a.y() - b.y()) <= 1.5f;
+        // a black outline (HudStyle.outlined) is drawn 1 px left, right, up and down: its passes are 2 px apart
+        float near = (a.color() & 0xFFFFFF) == 0 || (b.color() & 0xFFFFFF) == 0 ? 2.5f : 1.5f;
+        return a.text().equals(b.text()) && Math.abs(a.x() - b.x()) <= near && Math.abs(a.y() - b.y()) <= near;
     }
 
     private static float overlapArea(Drawn a, Drawn b) {
@@ -250,6 +289,18 @@ public final class Readability {
         if (x1 - x0 < 2 || y1 - y0 < 2) return -1;
         int text = d.color() & 0xFFFFFF;
         int shadow = d.shadow() ? shadowOf(text) : -1;
+        List<Double> bg = background(img, x0, y0, x1, y1, text, shadow);
+        // a shadow as dark as the panel itself would take the whole background with it: then only leave out the text
+        if (shadow >= 0 && bg.size() < (x1 - x0) * (y1 - y0) / 4) bg = background(img, x0, y0, x1, y1, text, -1);
+        if (bg.size() < 6) return -1;
+        bg.sort(null);
+        double back = bg.get(bg.size() / 2);
+        double fore = luminance(blend(text, (d.color() >>> 24) / 255.0, back));
+        double hi = Math.max(fore, back), lo = Math.min(fore, back);
+        return (hi + 0.05) / (lo + 0.05);
+    }
+
+    private static List<Double> background(NativeImage img, int x0, int y0, int x1, int y1, int text, int shadow) {
         List<Double> bg = new ArrayList<>();
         for (int y = y0; y < y1; y++) {
             for (int x = x0; x < x1; x++) {
@@ -259,12 +310,7 @@ public final class Readability {
                 bg.add(luminance(rgb));
             }
         }
-        if (bg.size() < 6) return -1;
-        bg.sort(null);
-        double back = bg.get(bg.size() / 2);
-        double fore = luminance(blend(text, (d.color() >>> 24) / 255.0, back));
-        double hi = Math.max(fore, back), lo = Math.min(fore, back);
-        return (hi + 0.05) / (lo + 0.05);
+        return bg;
     }
 
     /** Text colour with alpha over a background of luminance {@code back} (as grey), as RGB. */

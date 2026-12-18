@@ -98,6 +98,25 @@ public final class GearTiers {
         return ladder().lock(tier, r.level, r.bossClears);
     }
 
+    /**
+     * Why this player can't wear {@code stack} yet, or null when they can. Gear a mining rank opens (gear_tiers.json
+     * "item_ranks", the Gemforged mining set) only asks for that rank; everything else asks for its tier.
+     */
+    @Nullable
+    public static String itemLock(ServerPlayer p, ItemStack stack) {
+        int tier = tierOf(stack);
+        String rankId = ladder().itemRank(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
+        if (!rankId.isEmpty()) {
+            var ranks = com.dominiontrademarketing.kingdomcore.data.Definitions.mining().perks().ranks();
+            long ores = record(p).oresMined;
+            for (var rank : ranks) {
+                if (!rank.id().equals(rankId)) continue;
+                return ores >= rank.ores() ? null : "needs mining rank " + rank.name() + " (" + ores + "/" + rank.ores() + " ores)";
+            }
+        }
+        return tier <= allowed(p) ? null : lock(p, tier);
+    }
+
     // ------------------------------------------------------------ armor, hearts and new-tier notes
 
     private static void onPlayerTick(PlayerTickEvent.Post event) {
@@ -113,9 +132,11 @@ public final class GearTiers {
                 ItemStack worn = p.getItemBySlot(slot);
                 int tier = tierOf(worn);
                 if (tier <= allowed) continue;
+                String why = itemLock(p, worn);
+                if (why == null) continue;
                 p.setItemSlot(slot, ItemStack.EMPTY);
                 if (!p.getInventory().add(worn)) p.drop(worn, false);
-                note(p, worn.getHoverName().getString() + " is tier " + tier + ": " + lock(p, tier) + ". It went back in your bag.");
+                note(p, worn.getHoverName().getString() + " is tier " + tier + ": " + why + ". It went back in your bag.");
             }
         }
         double health = 0;
@@ -142,7 +163,7 @@ public final class GearTiers {
         GearLadder.Tier t = ladder().tier(tier);
         if (t == null) return;
         p.sendSystemMessage(Component.literal("⚒ Tier " + tier + " gear unlocked: " + t.name() + "! ").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
-                .append(Component.literal("The Blacksmith can forge it from your tier " + (tier - 1) + " pieces. ").withStyle(ChatFormatting.YELLOW))
+                .append(Component.literal("The Blacksmith can upgrade your tier " + (tier - 1) + " pieces to it. ").withStyle(ChatFormatting.YELLOW))
                 .append(Chat.button("[How]", "/kingdom stronger", "Open the Stronger page", ChatFormatting.AQUA)));
         p.level().playSound(null, p.blockPosition(), SoundEvents.ANVIL_USE, SoundSource.PLAYERS, 0.5f, 1.2f);
     }
@@ -183,7 +204,7 @@ public final class GearTiers {
     public static net.minecraft.world.item.Item classWeapon(String classId, int tier) {
         GearDefinition best = null;
         for (GearDefinition d : Gear.definitions()) {
-            if (d.classId().equals(classId) && d.tier() <= tier && (best == null || d.tier() > best.tier())) best = d;
+            if (d.classId().equals(com.dominiontrademarketing.kingdomcore.data.Definitions.family(classId)) && d.tier() <= tier && (best == null || d.tier() > best.tier())) best = d;
         }
         if (best == null) return net.minecraft.world.item.Items.AIR;
         ResourceLocation id = ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, best.weapon().id());

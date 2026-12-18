@@ -98,6 +98,8 @@ neoForge {
             programArgument '--nogui'
             gameDirectory = project.file('run-smoke')
             systemProperty 'kingdom_core.smokeTest', 'true'
+            // CI sets KINGDOM_SMOKE_TOWN=false for pull requests that don't touch the town or world generation
+            systemProperty 'kingdom_core.smokeTest.town', System.getenv('KINGDOM_SMOKE_TOWN') ?: 'true'
         }
 
         // Starts a real client, lays out every screen the boot check saved (run-smoke/screens.jsonl) at common
@@ -193,6 +195,9 @@ dependencies {
     localRuntime "maven.modrinth:cloth-config:${cloth_config_version}"
     // Player Animator: our class skill animations (anim/) call its API; client code checks it is loaded first.
     compileOnly "maven.modrinth:playeranimator:${playeranimator_version}"
+
+    // Curios: the ring slot for class rings (mining/Rings calls its API), so it is a real dependency on server and client.
+    implementation "maven.modrinth:curios:${curios_version}"
 
     // GeckoLib: we compile against it (animated enemies), so it's a real dependency.
     implementation "software.bernie.geckolib:geckolib-neoforge-${minecraft_version}:${geckolib_version}"

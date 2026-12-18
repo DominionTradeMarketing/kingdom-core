@@ -33,7 +33,7 @@ import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
  * limit when picked up, so the inventory doesn't fill up mid-fight. Nothing in it is lost on death. What goes in is
  * the item tag kingdom_core:pouch. Only plain stacks go in (no names, enchantments or rolls), so an item id is enough.
  * Quest hand-ins, kingdom building costs and station recipes count and take from the pouch too.
- * Open with P or the button in the inventory; take items out with a click.
+ * Open with Alt+P or the button in the inventory; take items out with a click.
  */
 public final class Pouch {
     /** Loot: mob drops, ores, boss materials. Picked up into the pouch and stashed by "Stash". */
@@ -111,6 +111,7 @@ public final class Pouch {
         if (item.hasPickUpDelay() || event.canPickup().isFalse() || !collects(p, stack)) return;
         int count = stack.getCount();
         Titles.collected(p, item, stack.getItem(), count);
+        LootNotes.picked(p, item, stack, count);
         add(p, stack);
         p.take(item, count);
         item.discard();

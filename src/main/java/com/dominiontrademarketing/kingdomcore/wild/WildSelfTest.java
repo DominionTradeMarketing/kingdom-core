@@ -18,6 +18,7 @@ import com.dominiontrademarketing.kingdomcore.rules.WildSettings.Page;
 import com.dominiontrademarketing.kingdomcore.rules.WildSettings.Site;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -81,6 +82,10 @@ public final class WildSelfTest {
                 }
             }
             KingdomCore.LOGGER.info("Wild site search check: {} grid chunks, {} sites, agrees with world generation", checked, sites);
+            String old = OldLandSites.selfTest(level, center);
+            if (old != null) bad.add("old land: " + old);
+            String towers = Watchtowers.selfTest(level, center, hero);
+            if (towers != null) bad.add("watchtowers: " + towers);
         }
         for (Site site : s.sites().values()) {
             String id = site.id();
@@ -123,13 +128,26 @@ public final class WildSelfTest {
         int i = 0;
         for (Site site : s.sites().values()) {
             BlockPos at = row.offset(0, 0, (i++ - 5) * 64);
+            // Generate the land around first: with sites every 11 chunks a natural site can stand on this very spot.
+            // Step east past it, and ignore any natural cache left nearby; only the copy placed here is under test.
+            java.util.Set<BlockPos> before = new java.util.HashSet<>();
+            for (int tries = 0; tries < 6; tries++) {
+                ChunkPos atChunk = new ChunkPos(at);
+                for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 4; dz++) level.getChunk(atChunk.x + dx, atChunk.z + dz);
+                before.clear();
+                for (WildCacheBlockEntity be : WildSites.cachesNear(level, at, 64)) before.add(be.getBlockPos().immutable());
+                BlockPos here = at;
+                if (before.stream().noneMatch(c -> Math.abs(c.getX() - here.getX()) + Math.abs(c.getZ() - here.getZ()) < 96)) break;
+                at = at.offset(160, 0, 0);
+            }
             var bb = WildSites.place(level, site.id(), at);
             if (bb == null) {
                 bad.add(site.id() + " didn't generate");
                 continue;
             }
+            var box = bb.inflatedBy(1);
             List<WildCacheBlockEntity> caches = WildSites.cachesNear(level, bb.getCenter(), 40).stream()
-                    .filter(be -> be.site().equals(site.id())).toList();
+                    .filter(be -> be.site().equals(site.id()) && box.isInside(be.getBlockPos()) && !before.contains(be.getBlockPos())).toList();
             if (caches.size() != 1) bad.add(site.id() + " generated with " + caches.size() + " caches");
             else placed.put(site.id(), caches.get(0));
         }

@@ -59,10 +59,22 @@ jobs:
             -f description="Finished and green: the batch merge tests it with the others and merges it" >/dev/null
           gh api "repos/$REPO/labels/batch-failed" >/dev/null 2>&1 || gh api "repos/$REPO/labels" -f name=batch-failed -f color=d93f0b \
             -f description="Failed in a batch merge run, see the comment" >/dev/null
+          gh api "repos/$REPO/labels/batch-later" >/dev/null 2>&1 || gh api "repos/$REPO/labels" -f name=batch-later -f color=fbca04 \
+            -f description="Waiting: a batch failed and this one is being retested in a smaller group" >/dev/null
           PRS=""
           HEADS=""
-          for N in $(gh api "repos/$REPO/pulls?state=open&per_page=100&sort=created&direction=asc" \
-              -q '.[] | select(.draft | not) | select(.head.repo.full_name == "'"$REPO"'") | select([.labels[].name] | index("ready")) | select([.labels[].name] | index("batch-failed") | not) | .number'); do
+          LIST=$(gh api "repos/$REPO/pulls?state=open&per_page=100&sort=created&direction=asc" \
+              -q '.[] | select(.draft | not) | select(.head.repo.full_name == "'"$REPO"'") | select([.labels[].name] | index("ready")) | select([.labels[].name] | index("batch-failed") | not) | "\(.number) \([.labels[].name] | index("batch-later") != null)"')
+          # After a failed batch, part of it waits ("batch-later") while the rest is tested on its own, so the
+          # culprit is found without failing everyone. Waiting ones go in when nothing else is ready.
+          if grep -q ' false$' <<< "$LIST"; then
+            CANDIDATES=$(grep ' false$' <<< "$LIST" | cut -d' ' -f1)
+            echo "Waiting (batch-later): $(grep ' true$' <<< "$LIST" | cut -d' ' -f1 | tr '\n' ' ')"
+          else
+            CANDIDATES=$(cut -d' ' -f1 <<< "$LIST")
+            for N in $CANDIDATES; do gh api -X DELETE "repos/$REPO/issues/$N/labels/batch-later" >/dev/null 2>&1 || true; done
+          fi
+          for N in $CANDIDATES; do
             HEAD=$(gh api "repos/$REPO/pulls/$N" -q .head.sha)
             FILES=$(gh api "repos/$REPO/pulls/$N/files?per_page=100" -q '.[].filename')
             if grep -q '^\.github/workflows/' <<< "$FILES"; then
@@ -166,6 +178,10 @@ jobs:
           done
           MERGED=$(echo $MERGED)
           [ -n "$MERGED" ] || { echo "Nothing merged."; exit 0; }
+          # the ones that waited while this smaller group was tested go in the next batch
+          for N in $(gh api "repos/$REPO/issues?state=open&labels=batch-later&per_page=100" -q '.[].number'); do
+            gh api -X DELETE "repos/$REPO/issues/$N/labels/batch-later" >/dev/null 2>&1 || true
+          done
           # merges made by this workflow don't start Build on main by themselves, so start it
           # (it reuses the batch's jar when main's code matches what was tested, then the server updates)
           gh api -X POST "repos/$REPO/actions/workflows/build.yml/dispatches" -f ref=main
@@ -179,14 +195,66 @@ jobs:
             echo "The batch's Build run was cancelled; nothing is labeled, the next batch retries them." | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          RUN_URL="$GITHUB_SERVER_URL/$REPO/actions/runs/${{ steps.test.outputs.run }}"
-          for N in ${{ steps.merge.outputs.prs }}; do
-            gh api "repos/$REPO/issues/$N/labels" -f 'labels[]=batch-failed' >/dev/null
-            gh api "repos/$REPO/issues/$N/comments" -f body="The full test of a batch with this pull request failed (${{ steps.test.outputs.conclusion }}): $RUN_URL
-          Batch: #${{ steps.merge.outputs.prs }}. Check whether this pull request caused it; after a fix (or if another one in the batch did), remove the \`batch-failed\` label to try again.
+          RUN=${{ steps.test.outputs.run }}
+          RUN_URL="$GITHUB_SERVER_URL/$REPO/actions/runs/$RUN"
+          BASE=${{ steps.merge.outputs.base }}
+          # Which play test sections failed, and which pull requests touch them (tools/playtest/sections.json).
+          # Anything else that failed (build, boot check, town check, Windows install) can't be pinned on one, so all are suspects.
+          OTHER=0
+          : > failed-sections.txt
+          while read -r ID NAME; do
+            case "$NAME" in
+              "Agent play test"*)
+                gh api "repos/$REPO/actions/jobs/$ID/logs" 2>/dev/null | grep -oE "KINGDOM_CORE_PLAYTEST: FAIL in '[^']+'" \
+                  | sed -E "s/.*FAIL in '(.*)'/\1/" >> failed-sections.txt || true ;;
+              all-passed|playtest-results|deploy) ;;
+              *) OTHER=1; echo "Failed job: $NAME" ;;
+            esac
+          done < <(gh api "repos/$REPO/actions/runs/$RUN/jobs?per_page=100" -q '.jobs[] | select(.conclusion == "failure") | "\(.id) \(.name)"')
+          sort -u failed-sections.txt -o failed-sections.txt
+          echo "Failed play test sections:"; cat failed-sections.txt
+          python3 - "$OTHER" "$BASE" ${{ steps.merge.outputs.prs }} > blame.txt <<'PY'
+          import json, subprocess, sys
+          other, base, prs = sys.argv[1] == "1", sys.argv[2], sys.argv[3:]
+          rules = json.load(open("tools/playtest/sections.json"))
+          failed = {rules["section_names"].get(n) for n in open("failed-sections.txt").read().splitlines() if n}
+          failed.discard(None)
+          suspects = []
+          for n in prs:
+              sel = subprocess.run(["python3", "tools/playtest/select_sections.py", base, "pr-" + n], capture_output=True, text=True).stdout.strip()
+              keys = set(sel.split(",")) if sel not in ("all", "none", "") else set()
+              if other or not failed or sel == "all" or keys & failed:
+                  suspects.append(n)
+          if not suspects:
+              suspects = prs  # nothing touches the failed section: a mix of changes did it
+          half = (len(suspects) + 1) // 2
+          print("mode", "blame" if len(suspects) == 1 else "split")
+          print("first", " ".join(suspects[:half]))
+          print("second", " ".join(suspects[half:]))
+          print("sections", ", ".join(sorted(failed)) or "-")
+          PY
+          cat blame.txt
+          field() { sed -n "s/^$1 *//p" blame.txt; }
+          MODE=$(field mode); FIRST=$(field first); SECOND=$(field second); SECTIONS=$(field sections)
+          comment() {
+            gh api "repos/$REPO/issues/$1/comments" -f body="$2
 
           ---
           _Batch merge run: $GITHUB_SERVER_URL/$REPO/actions/runs/${GITHUB_RUN_ID}_" >/dev/null
-          done
+          }
+          if [ "$MODE" = blame ]; then
+            N=$FIRST
+            gh api "repos/$REPO/issues/$N/labels" -f 'labels[]=batch-failed' >/dev/null
+            comment "$N" "The full test of a batch failed ($RUN_URL), and this is the only pull request in it that touches what failed (play test sections: $SECTIONS). Batch: #${{ steps.merge.outputs.prs }}. The others stay ready and go in the next batch. After a fix, remove the \`batch-failed\` label."
+            echo "Blamed #$N; the rest stay ready." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            for N in $SECOND; do
+              gh api "repos/$REPO/issues/$N/labels" -f 'labels[]=batch-later' >/dev/null
+              comment "$N" "The full test of a batch with this pull request failed ($RUN_URL; play test sections: $SECTIONS). To find which change did it without failing everyone, this one waits (\`batch-later\`) while #${FIRST// / #} are tested in a smaller batch first. Nothing to do: it goes back in automatically."
+            done
+            echo "Suspects split: testing #${FIRST// / #} now; waiting: #${SECOND// / #}" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          # start the next batch right away instead of waiting up to 15 minutes
+          gh api -X POST "repos/$REPO/actions/workflows/batch-merge.yml/dispatches" -f ref=main || true
           echo "::error::The batch failed: $RUN_URL"
           exit 1

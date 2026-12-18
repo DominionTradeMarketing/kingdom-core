@@ -24,6 +24,19 @@ class EconomyTest {
     }
 
     @Test
+    void skillTiersFollowLevels() {
+        EconomySettings e = EconomySettings.DEFAULTS;
+        assertEquals(1, e.tierLevel(1));
+        assertEquals(10, e.tierLevel(2));
+        assertEquals(30, e.tierLevel(4));
+        assertEquals(30, e.tierLevel(9));
+        EconomySettings parsed = EconomySettings.fromJson("economy",
+                JsonParser.parseString("{\"skill_tier_levels\": [1, 5]}").getAsJsonObject());
+        assertEquals(5, parsed.tierLevel(2));
+        assertEquals(5, parsed.tierLevel(3));
+    }
+
+    @Test
     void walletNeverGoesNegative() {
         assertEquals(-1, Wallet.spend(50, 100));
         assertEquals(0, Wallet.spend(100, 100));

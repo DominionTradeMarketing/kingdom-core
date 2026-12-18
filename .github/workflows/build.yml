@@ -105,6 +105,7 @@ jobs:
       matrix: ${{ steps.pick.outputs.matrix }}
       full: ${{ steps.pick.outputs.full }}
       windows: ${{ steps.pick.outputs.windows }}
+      town: ${{ steps.pick.outputs.town }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -147,6 +148,11 @@ jobs:
             grep -qE '^(tools/clientpack/|server/xelabrain/setup\.sh|\.github/workflows/)' <<< "$CHANGED" || WIN=false
           fi
           echo "windows=$WIN" >> "$GITHUB_OUTPUT"
+          # The boot check's slow town checks (every town block, the town on real terrain: about 5 minutes) only
+          # matter to a pull request that touches the town or world generation; every other run always does them.
+          TOWN=true
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ "$SEL" != all ] && ! grep -qE '(^|,)(town|wild)(,|$)' <<< "$SEL"; then TOWN=false; fi
+          echo "town=$TOWN" >> "$GITHUB_OUTPUT"
           { echo "### Play test sections: \`$SEL\`"; echo; if [ -f why.txt ]; then sed 's/^ */- /' why.txt; fi; } >> "$GITHUB_STEP_SUMMARY"
 
   build:
@@ -262,7 +268,7 @@ jobs:
 
   # Boot check, screen layout check and backup check: runs beside the play test, not before it.
   boot-check:
-    needs: build
+    needs: [build, plan]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -282,10 +288,13 @@ jobs:
       # checks both loaded and the Twilight Forest dimension exists, then stops.
       # This is a boot check only. It is not an in-game play test.
       - name: Server boot check (Kingdom Core + Twilight Forest)
+        env:
+          # the slow town checks (every town block, the town on real terrain) run beside this, in the town-check job
+          KINGDOM_SMOKE_TOWN: 'false'
         run: |
           mkdir -p run-smoke
           echo "eula=true" > run-smoke/eula.txt
-          # the boot check places the whole town in one go, so don't let the watchdog stop it
+          # some checks place big builds in one go, so don't let the watchdog stop the server
           printf "max-tick-time=-1\nlevel-seed=kingdom-core-ci\n" > run-smoke/server.properties
           ./gradlew runSmokeTestServer 2>&1 | tee smoke.log
           if grep -q "KINGDOM_CORE_SMOKE_TEST: PASS" smoke.log; then
@@ -337,6 +346,54 @@ jobs:
             smoke.log
             layout.log
             run-smoke/screens.jsonl
+            run-smoke/logs/
+          if-no-files-found: ignore
+
+  # The slow town checks on their own server, beside the boot check instead of inside it (about 5 minutes):
+  # every town block placed and supported, then the real in-game build on real terrain. Skipped only on a
+  # pull request that doesn't touch the town or world generation (see the plan job).
+  town-check:
+    needs: [build, plan]
+    if: needs.plan.outputs.town != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Town check (every block, then the town on real terrain)
+        env:
+          KINGDOM_SMOKE_TOWN: only
+        run: |
+          mkdir -p run-smoke
+          echo "eula=true" > run-smoke/eula.txt
+          # the check places the whole town in one go, so don't let the watchdog stop it
+          printf "max-tick-time=-1\nlevel-seed=kingdom-core-ci\n" > run-smoke/server.properties
+          ./gradlew runSmokeTestServer 2>&1 | tee town.log
+          grep -q "KINGDOM_CORE_SMOKE_TEST: town on real terrain: OK" town.log || { echo "::error::The town check did not run or failed. See the log above."; exit 1; }
+          if grep -q "KINGDOM_CORE_SMOKE_TEST: PASS" town.log; then
+            echo "The town builds whole."
+          else
+            echo "::error::Town check failed. See the log above or the town-check-logs artifact."
+            exit 1
+          fi
+
+      - name: Upload server logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: town-check-logs
+          path: |
+            town.log
             run-smoke/logs/
           if-no-files-found: ignore
 
@@ -508,19 +565,60 @@ jobs:
           ls -1 mods
           grep -E "resource-pack=|level-seed" server.properties
 
+      # A saved test world with the town and every boss gate already built (about 3.5 minutes of building).
+      # Its key covers everything that builds or stores them, so a change to any of it builds a fresh world.
+      - name: Saved test world (town and gates built)
+        id: world
+        uses: actions/cache/restore@v4
+        with:
+          path: world-cache
+          key: playtest-world-v1-${{ hashFiles('server/xelabrain/setup.sh', 'server/xelabrain/config/**', 'build.gradle', 'gradle.properties', 'src/main/java/com/dominiontrademarketing/kingdomcore/PlaytestServer.java', 'src/main/java/com/dominiontrademarketing/kingdomcore/town/**', 'src/main/java/com/dominiontrademarketing/kingdomcore/dungeon/**', 'src/main/java/com/dominiontrademarketing/kingdomcore/npc/**', 'src/main/java/com/dominiontrademarketing/kingdomcore/data/**', 'src/main/java/com/dominiontrademarketing/kingdomcore/rules/**', 'src/main/java/com/dominiontrademarketing/kingdomcore/world/**', 'src/main/java/com/dominiontrademarketing/kingdomcore/wild/**', 'src/main/java/com/dominiontrademarketing/kingdomcore/mixin/**', 'src/main/java/com/dominiontrademarketing/kingdomcore/registry/**', 'src/main/resources/data/kingdom_core/structure/**', 'src/main/resources/data/kingdom_core/worldgen/**', 'src/main/resources/data/kingdom_core/tags/**', 'src/main/resources/data/kingdom_core/neoforge/**', 'src/main/resources/data/kingdom_core/dimension/**', 'src/main/resources/data/kingdom_core/dimension_type/**', 'src/main/resources/data/kingdom_core/kingdom_dungeons/**', 'src/main/resources/data/kingdom_core/kingdom_settings/**', 'src/main/resources/data/kingdom_core/loot_table/**', 'src/main/resources/data/minecraft/**', 'src/main/resources/data/c/**') }}
+
       - name: Start the server
+        env:
+          CACHED: ${{ steps.world.outputs.cache-hit }}
         run: |
           cd run-playtest-server
-          nohup java -Xms3G -Xmx4G -Dkingdom_core.playtest="$PWD/playtest-world.json" \
-            @libraries/net/neoforged/neoforge/21.1.268/unix_args.txt nogui > server.log 2>&1 < /dev/null &
-          echo $! > server.pid
-          for i in $(seq 1 120); do
-            grep -q "Done (" server.log && break
-            kill -0 "$(cat server.pid)" || { tail -150 server.log; echo "::error::The server stopped while starting"; exit 1; }
-            sleep 5
-          done
-          grep -q "Done (" server.log || { tail -150 server.log; echo "::error::The server didn't start in 10 minutes"; exit 1; }
+          start() {
+            nohup java -Xms3G -Xmx4G -Dkingdom_core.playtest="$PWD/playtest-world.json" \
+              @libraries/net/neoforged/neoforge/21.1.268/unix_args.txt nogui >> server.log 2>&1 < /dev/null &
+            echo $! > server.pid
+            for i in $(seq 1 120); do
+              grep -q "Done (" server.log && return 0
+              kill -0 "$(cat server.pid)" || { tail -150 server.log; echo "::error::The server stopped while starting"; exit 1; }
+              sleep 5
+            done
+            tail -150 server.log; echo "::error::The server didn't start in 10 minutes"; exit 1
+          }
+          if [ "$CACHED" = true ] && [ -d ../world-cache/world ]; then
+            cp -r ../world-cache/world world
+            echo "Using the saved test world (town and gates already built)."
+            start
+          else
+            start
+            # build the town and gates once, then keep that world for the next runs
+            for i in $(seq 1 120); do
+              [ -s playtest-world.json ] && break
+              kill -0 "$(cat server.pid)" || { tail -150 server.log; echo "::error::The server stopped while building the town"; exit 1; }
+              sleep 5
+            done
+            if [ -s playtest-world.json ] && grep -qE '"allGates" *: *true' playtest-world.json; then
+              kill "$(cat server.pid)"
+              for i in $(seq 1 60); do kill -0 "$(cat server.pid)" 2>/dev/null || break; sleep 1; done
+              mkdir -p ../world-cache && cp -r world ../world-cache/world
+              : > server.log
+              start
+            fi
+          fi
           grep "KINGDOM_CORE_PLAYTEST_SERVER" server.log || true
+
+      - name: Keep the test world for the next runs
+        if: steps.world.outputs.cache-hit != 'true' && hashFiles('world-cache/world/level.dat') != ''
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: world-cache
+          key: ${{ steps.world.outputs.cache-primary-key }}
 
       - name: Client mods and settings
         run: |
@@ -666,7 +764,7 @@ jobs:
   # Marks this exact code as fully tested, so main can reuse the jar after the merge.
   # Only a run with every play test section counts as fully tested (a targeted PR run does not).
   all-passed:
-    needs: [plan, build, boot-check, playtest, windows-install]
+    needs: [plan, build, boot-check, town-check, playtest, windows-install]
     if: needs.plan.outputs.full == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5

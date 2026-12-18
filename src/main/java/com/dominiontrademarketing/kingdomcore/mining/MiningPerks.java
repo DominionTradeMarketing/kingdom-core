@@ -157,6 +157,9 @@ public final class MiningPerks {
             level.playSound(null, pos, SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.BLOCKS, 1.0f, 0.9f);
             p.displayClientMessage(Component.literal("A geode! The Jeweler can crack it open.").withStyle(ChatFormatting.LIGHT_PURPLE), true);
         }
+        // Mining also levels you a little (no banner: it would spam), so miners grow too (person 2026-12-18, fix #5).
+        com.dominiontrademarketing.kingdomcore.level.Levels.addXp(p,
+                Math.round(Definitions.levels().xp("ore", 4) * (rich ? 2 : 1)), null);
         countOre(p, 1);
     }
 
@@ -281,7 +284,8 @@ public final class MiningPerks {
 
     /** Ore Sense reach: the rank's, plus the Gemforged set bonus. */
     static int senseRadius(ServerPlayer p) {
-        return rank(p).senseRadius() + (Gemforged.fullSet(p) ? Gemforged.SENSE_BONUS : 0);
+        return rank(p).senseRadius() + (Gemforged.fullSet(p) ? Gemforged.SENSE_BONUS : 0)
+                + (int) com.dominiontrademarketing.kingdomcore.accessory.Accessories.charmValue(p, "prospectors_charm", "prospector_sense", 0);
     }
 
     /** Ores within {@code radius} (a sphere), nearest first: {x, y, z, rgb, rich ? 1 : 0}. */
