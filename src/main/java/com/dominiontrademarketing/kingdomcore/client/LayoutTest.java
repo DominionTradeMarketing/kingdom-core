@@ -108,17 +108,15 @@ public final class LayoutTest {
                 }
                 checked++;
             }
-            // draw it once at the real window size, so drawing code runs too
+            // draw it for real at GUI scale 2, 3 and 4 and check it reads well (client/Readability): a crash in drawing
+            // code fails too, and each picture is saved in layout-shots/
             Screen screen = ClientState.create(kind, data);
             if (screen != null) {
-                try {
-                    screen.init(mc, mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
-                    GuiGraphics g = new GuiGraphics(mc, mc.renderBuffers().bufferSource());
-                    screen.render(g, 0, 0, 0f);
-                    g.flush();
-                } catch (RuntimeException e) {
-                    KingdomCore.LOGGER.error("Drawing {} threw", label, e);
-                    problems.add(label + " draw threw " + e);
+                for (int scale : Readability.SCALES) {
+                    Readability.Result r = Readability.check(mc, screen, label, scale, Path.of("layout-shots"));
+                    if (Readability.strict(screen)) problems.addAll(r.problems());
+                    else r.problems().forEach(p -> KingdomCore.LOGGER.warn("{}readability (not yet strict): {}", PREFIX, p));
+                    r.notes().forEach(p -> KingdomCore.LOGGER.warn("{}readability: {}", PREFIX, p));
                 }
             }
         }

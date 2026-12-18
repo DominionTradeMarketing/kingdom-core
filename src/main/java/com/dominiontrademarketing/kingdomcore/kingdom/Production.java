@@ -30,13 +30,25 @@ public final class Production {
     public static int runAll(MinecraftServer server, long now) {
         KingdomData data = KingdomData.get(server);
         int total = 0;
-        for (Clan clan : data.clans().values()) total += run(clan, now);
+        for (Clan clan : data.clans().values()) {
+            total += run(clan, now);
+            if (clan.producedCoins >= 100) {
+                Kingdoms.tell(server, clan, net.minecraft.network.chat.Component.literal("Your Steward sold the kingdom's goods for "
+                        + clan.producedCoins + " clan coins.").withStyle(net.minecraft.ChatFormatting.GOLD));
+                clan.producedCoins = 0;
+            }
+        }
         if (!data.clans().isEmpty()) data.setDirty();
         return total;
     }
 
     /** Runs one clan's production up to {@code now}. Returns how many items were made. */
     public static int run(Clan clan, long now) {
+        return run(clan, now, true);
+    }
+
+    /** Like {@link #run(Clan, long)}; {@code sell} false keeps everything in the stock (boot test). */
+    static int run(Clan clan, long now, boolean sell) {
         ProductionSettings p = Definitions.production();
         double bonus = p.bonus(pylons(clan));
         int cap = p.cap(clan.levelOf("storehouse"));
@@ -53,6 +65,12 @@ public final class Production {
             // a working Farmer, Forester, Miner or Beastkeeper doubles their building's output
             double b = (1 + bonus) * ClanNpcs.boost(clan, m.module) - 1;
             for (int n : ProductionSettings.produce(rates, hours, b, m.carry, clan.stock, cap).values()) total += n;
+        }
+        // goods no recipe needs go to market: the Steward sells them into the clan bank
+        long coins = sell ? ProductionSettings.sell(p.sell(), clan.stock) : 0;
+        if (coins > 0) {
+            clan.bank += coins;
+            clan.producedCoins += coins;
         }
         return total;
     }
@@ -81,6 +99,9 @@ public final class Production {
             sb.append(v >= 10 || v == Math.floor(v) ? String.valueOf(Math.round(v)) : String.format(java.util.Locale.ROOT, "%.1f", v));
             sb.append(' ').append(ModuleBlocks.itemName(k));
         });
-        return sb.append(" an hour").toString();
+        sb.append(" an hour");
+        long coins = Math.round(Definitions.production().coinsPerHour(rates));
+        if (coins > 0) sb.append(" (the Steward sells it for about ").append(coins).append(" clan coins an hour)");
+        return sb.toString();
     }
 }

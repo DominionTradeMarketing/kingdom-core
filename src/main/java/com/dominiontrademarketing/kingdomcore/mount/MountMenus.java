@@ -160,7 +160,7 @@ public final class MountMenus {
         swapOut(player, starter.id());
         player.level().playSound(null, player.blockPosition(), SoundEvents.HORSE_SADDLE, SoundSource.PLAYERS, 1.0f, 1.0f);
         open(player);
-        return Component.literal("The " + starter.name() + " is yours! Press Alt+R anywhere to whistle for it. ").withStyle(ChatFormatting.GREEN)
+        return Component.literal("The " + starter.name() + " is yours! Press Alt+R anywhere to whistle for it. It trots right over lakes and rivers. ").withStyle(ChatFormatting.GREEN)
                 .append(Chat.button("Whistle now", "/kingdom mount whistle", "Call your mount", ChatFormatting.AQUA));
     }
 
