@@ -1162,6 +1162,18 @@ public final class PlaytestClient {
             return bad.isEmpty() ? null : String.join("; ", bad);
         });
         shot(s, "enemy-name-plate");
+        // the outline really is drawn in red on screen (also under a shader pack): red pixels around the bandit with
+        // the outline on, minus the same with it off (its own red scarf counts in both)
+        int[] redPixels = new int[2];
+        run(s, () -> redPixels[0] = redAroundTarget());
+        run(s, () -> EnemyOutline.setEnabled(false));
+        waitTicks(s, 6);
+        run(s, () -> redPixels[1] = redAroundTarget());
+        run(s, () -> EnemyOutline.setEnabled(true));
+        check(s, () -> {
+            note("red pixels around the bandit: outline on " + redPixels[0] + ", off " + redPixels[1] + " (shaders: " + shadersInUse() + ")");
+            return redPixels[0] - redPixels[1] < 40 ? "no red outline on screen around the bandit (on " + redPixels[0] + ", off " + redPixels[1] + ")" : null;
+        });
         cmd(s, "tp @s ~ ~ ~ facing " + (x + 300) + " " + y + " " + (z + 300));
         waitTicks(s, 20);
         check(s, () -> {
@@ -2032,6 +2044,32 @@ public final class PlaytestClient {
     private static void problem(String p) {
         PROBLEMS.computeIfAbsent(section, k -> new ArrayList<>()).add(p);
         KingdomCore.LOGGER.error("{}FAIL in '{}': {}", PREFIX, section, p);
+    }
+
+    /** Strong red pixels on screen in a box around the enemy the name plate is on (below the plate), or -1. */
+    private static int redAroundTarget() {
+        Minecraft mc = Minecraft.getInstance();
+        var e = TargetPlate.pick(mc);
+        if (e == null) return -1;
+        var rt = mc.getMainRenderTarget();
+        int w = rt.width, h = rt.height;
+        float[] head = WorldToScreen.project(e.position().add(0, e.getBbHeight(), 0), w, h);
+        float[] feet = WorldToScreen.project(e.position(), w, h);
+        if (head == null || feet == null) return -1;
+        float tall = Math.max(8, feet[1] - head[1]);
+        int x0 = Math.max(0, Math.round(head[0] - tall * 0.6f)), x1 = Math.min(w - 1, Math.round(head[0] + tall * 0.6f));
+        int y0 = Math.max(0, Math.round(head[1] - tall * 0.05f)), y1 = Math.min(h - 1, Math.round(feet[1] + tall * 0.1f));
+        int n = 0;
+        try (com.mojang.blaze3d.platform.NativeImage img = Screenshot.takeScreenshot(rt)) {
+            for (int y = y0; y <= y1; y++) {
+                for (int x = x0; x <= x1; x++) {
+                    int c = img.getPixelRGBA(x, y); // ABGR
+                    int r = c & 0xFF, g = (c >> 8) & 0xFF, b = (c >> 16) & 0xFF;
+                    if (r > 150 && g < 90 && b < 90) n++;
+                }
+            }
+        }
+        return n;
     }
 
     /** Whether a shader pack (Iris) is on, for play test notes; "no Iris" when Iris isn't installed. */
