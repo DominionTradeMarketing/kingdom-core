@@ -410,13 +410,33 @@ public final class SmokeTest {
                 for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
                     var q = p.relative(d);
                     var n = lvl.getBlockState(q);
-                    boolean held = n.getFluidState().is(net.minecraft.tags.FluidTags.WATER)
-                            || n.getBlock() instanceof net.minecraft.world.level.block.WallBlock || n.isCollisionShapeFullBlock(lvl, q);
+                    // a wall touching the water gets waterlogged when the tiles are placed and spills it out
+                    boolean held = n.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock || n.isCollisionShapeFullBlock(lvl, q);
                     if (!held) openEdges++;
                 }
             }
         }
-        if (water < 60 || walls < 30 || openEdges > 0) problems.add("basin water=" + water + " walls=" + walls + " openEdges=" + openEdges);
+        // play test 2026-12-18: the square flooded. Any waterlogged block (or water) beside open air must spill
+        // straight down into the basin, never onto the paving.
+        int spills = 0;
+        for (int dx = -10; dx <= 10; dx++) {
+            for (int dz = -10; dz <= 10; dz++) {
+                for (int dy = 0; dy <= 7; dy++) {
+                    var p = c.offset(dx, dy, dz);
+                    var st = lvl.getBlockState(p);
+                    if (!st.getFluidState().isSource()) continue;
+                    for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                        var q = p.relative(d);
+                        if (!lvl.getBlockState(q).isAir()) continue;
+                        var down = q.mutable();
+                        while (lvl.getBlockState(down).isAir() && down.getY() > c.getY() - 3) down.move(net.minecraft.core.Direction.DOWN);
+                        if (!lvl.getBlockState(down).getFluidState().is(net.minecraft.tags.FluidTags.WATER)) spills++;
+                    }
+                }
+            }
+        }
+        if (water < 50 || walls < 30 || openEdges > 0 || spills > 0)
+            problems.add("basin water=" + water + " walls=" + walls + " openEdges=" + openEdges + " spills=" + spills);
         // a villager just outside the parapet can't find a way into the water
         var v = net.minecraft.world.entity.EntityType.VILLAGER.create(lvl);
         if (v != null) {

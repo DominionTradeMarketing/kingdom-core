@@ -1184,7 +1184,14 @@ def fountain(cx, cz):
         return max(abs(dx), abs(dz)) <= R and abs(dx) + abs(dz) <= CUT
 
     cells = [(dx, dz) for dx in range(-R, R + 1) for dz in range(-R, R + 1) if inside(dx, dz)]
-    rim = {c for c in cells if any(not inside(c[0] + a, c[1] + b) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)))}
+    def edge(c, ring):
+        return any((c[0] + a, c[1] + b) not in ring for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+    full = set(cells)
+    rim = {c for c in cells if edge(c, full)}
+    # A wall touching the water would be waterlogged when the structure is placed (the game keeps liquids next
+    # to waterloggable blocks) and spill out over the square: play test 2026-12-18 flooded the market. So a
+    # ring of full stone caps sits between the water and the wall parapet.
+    cap = {c for c in cells if c not in rim and edge(c, full - rim)}
     for dx, dz in cells:
         x, z = cx + dx, cz + dz
         put(x, y - 2, z, "stone_bricks")
@@ -1192,6 +1199,11 @@ def fountain(cx, cz):
             put(x, y - 1, z, "stone_bricks")
             put(x, y, z, "polished_andesite")
             put(x, y + 1, z, "stone_brick_wall")
+            put(x, y + 2, z, "air")
+        elif (dx, dz) in cap:
+            put(x, y - 1, z, "stone_bricks")
+            put(x, y, z, "stone_bricks")
+            put(x, y + 1, z, "polished_andesite")
             put(x, y + 2, z, "air")
         else:
             put(x, y - 1, z, "mossy_stone_bricks" if (dx * 7 + dz * 3) % 4 == 0 else "stone_bricks")
@@ -1221,7 +1233,7 @@ def fountain(cx, cz):
     # sea pickles glow softly on the pool floor at night; lily pads on the surface
     for dx, dz in ((3, 0), (-3, 0), (0, 3), (0, -3)):
         put(cx + dx, y, cz + dz, "sea_pickle[pickles=3,waterlogged=true]")
-    for dx, dz in ((3, 2), (-2, 3), (-3, -2), (2, -4)):
+    for dx, dz in ((3, 2), (-2, 3), (-3, -2), (2, -3)):
         put(cx + dx, y + 2, cz + dz, "lily_pad")
     mark(cx - 7, cz - 7, cx + 7, cz + 7)
     REGIONS["fountain"] = [cx - 7, cz - 7, cx + 7, cz + 7]
