@@ -676,7 +676,12 @@ public final class PlaytestClient {
         shot(s, "loot-pouch");
         close(s);
         // quick transfers: click a stack in the pouch screen's inventory to put it in, click the pouch to take it out;
-        // a pickaxe stays; Stash takes loot and junk but leaves planks
+        // a pickaxe stays; Stash takes loot and junk but leaves planks.
+        // Start with no cobblestone in the pouch: in a full run the shop section's Buyback puts its stack back here.
+        cmd(s, "kingdom pouch take minecraft:cobblestone -1");
+        waitTicks(s, 6);
+        cmd(s, "clear @s minecraft:cobblestone");
+        close(s);
         cmd(s, "give @s minecraft:cobblestone 40");
         cmd(s, "give @s minecraft:iron_pickaxe");
         cmd(s, "give @s minecraft:oak_planks 12");
