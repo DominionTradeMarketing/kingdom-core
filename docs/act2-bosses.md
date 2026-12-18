@@ -1,0 +1,47 @@
+# Act 2: bosses past the Snow Queen
+
+Picked by the person 2026-12-18: **6 new gate bosses + a final boss, level cap raised to 60**
+(Draft lineup: https://claude.ai/artifact/GBHKkTRY6fHULAwXsA457F). All are our own bosses (no Twilight Forest),
+fought as dungeon raids like the first 8 gates.
+
+| # | Boss | Ready | Gate | Status |
+| --- | --- | --- | --- | --- |
+| 9 | Drowned Bishop | Lv 48 | Sunken cathedral, swamps SE, 2750 blocks | built |
+| 10 | Kharzul, the Forge Titan | Lv 50 | Molten foundry, badlands | planned |
+| 11 | Vorath, the Rootmother | Lv 52 | Blighted grove, forest | planned |
+| 12 | Sereth, the Storm Wyrm | Lv 54 | Thunder peak, mountains | planned |
+| 13 | The Pale Choir | Lv 56 | Hall of echoes | planned |
+| 14 | Sir Aldric the Oathbreaker | Lv 58 | Black citadel | planned |
+| 15 | The Hollow King (final) | Lv 60 | Throne of Ash | planned |
+
+## How a gate boss is built
+
+- Entity: `boss/gate/<Boss>.java` extends `GateBoss` (boss bar, home leash, `stun` punish window = 2x damage,
+  `ward` = 0.3x damage, telegraph helpers). Registered in `registry/ModGateBosses`, drawn by `EnemyRenderers`.
+- Rules every gate boss follows: every class can solo it; no kiting (a pull or gap closer); every big move is
+  telegraphed and followed by a punish window. Final health/damage come from the dungeon's party scaling and boss
+  power, so the base attributes only matter without them.
+- Model, animations and texture: `tools/enemies/act2.py` (sculpt.py toolkit, same style as `remodel.py`); item
+  icons `tools/enemies/act2_items.py`. Quick look: `tools/enemies/viewer`.
+- Data: `kingdom_dungeons/<id>.json` (tier 9+, `requires` the boss before, halls), `kingdom_bestiary/<id>.json`,
+  `loot_table/entities/<id>.json` (gear part + `<id>_trophy`, first clear only), arena look in `ArenaTheme`, title in
+  `titles.json`.
+- New gates are built by themselves when the server starts on a world that already has gates
+  (`BossGates.onServerStarted`); no admin command needed after an update.
+- Boot check: the arena check spawns every gate boss; `GateBossSelfTest` checks the fight rules.
+
+## Drowned Bishop (9)
+
+Bell toll: 1.5 s wind-up (bubble ring), then a wave rolls out to 18 blocks: jump it. Every 3rd toll he reels for
+3.5 s (double damage). Anchor hook: anyone over 10 blocks away gets a chain line for 1.2 s, then is hauled in unless
+they closed to 7 blocks. Tide at 66% and 33%: drowned servants (3 + 1 per extra player) and a ward until they fall
+(max 20 s). Enraged below 25%: faster tolls and wave. Drops Tideglass (gear tier 11 part, 3-5) and the trophy.
+Hall enemies: ghouls, mire grabbers, grave knights, bone callers, crones, wisps; guardians The Bellringer and the
+Drowned Templar.
+
+## Still to do
+
+- Ready levels for tiers 9+ (48, 50, ... 60) in `BossPower.readyLevel` (PR 179) and `BossPath.readyLevel` (PR 140):
+  both use 5 x tier + 5 today. Draft rule: tier <= 8: 5t + 5, tier >= 9: 30 + 2t.
+- XP curve for Lv 45-60 (~10-12 h from the Snow Queen to the final boss).
+- Gear tiers 11-16 (with the gear agent, issue #30), the Hollow King, Ascended mode.

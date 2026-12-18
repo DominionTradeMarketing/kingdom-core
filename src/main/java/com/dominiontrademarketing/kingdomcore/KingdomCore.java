@@ -70,6 +70,7 @@ public class KingdomCore {
         ModEntities.register(modEventBus);
         ModEnemies.register(modEventBus);
         ModBosses.register(modEventBus);
+        com.dominiontrademarketing.kingdomcore.registry.ModGateBosses.register(modEventBus);
         ModEffects.register(modEventBus);
         ModItems.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.gear.Gear.register(modEventBus);
@@ -110,6 +111,7 @@ public class KingdomCore {
         bus.addListener(com.dominiontrademarketing.kingdomcore.enemy.VanillaSpawns::onFinalizeSpawn);
         bus.addListener(com.dominiontrademarketing.kingdomcore.enemy.AntiKite::onIncomingDamage);
         bus.addListener(com.dominiontrademarketing.kingdomcore.enemy.VanillaSpawns::onServerStarted);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.dungeon.BossGates::onServerStarted);
         bus.addListener(com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner::onFinalizeSpawn);
         bus.addListener(QuestManager::onLivingDeath);
         bus.addListener(com.dominiontrademarketing.kingdomcore.quest.StarterPath::onLivingDeath);

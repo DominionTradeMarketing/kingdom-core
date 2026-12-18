@@ -72,6 +72,8 @@ public final class EnemyRenderers {
         event.registerEntityRenderer(ModBosses.ILVRAE.get(), SkinnedHumanoidRenderer::new);
         event.registerEntityRenderer(ModBosses.ILVRAE_SHADE.get(), MirrorRenderer::new);
         event.registerEntityRenderer(ModBosses.CINDERWING.get(), c -> scaledGeo(c, "cinderwing", 1.3f, 1.4f));
+        // Act 2 gate bosses
+        event.registerEntityRenderer(com.dominiontrademarketing.kingdomcore.registry.ModGateBosses.DROWNED_BISHOP.get(), c -> scaledGeo(c, "drowned_bishop", 1.0f, 1.4f));
     }
 
     static <T extends net.minecraft.world.entity.Entity & software.bernie.geckolib.animatable.GeoAnimatable> ScaledGeoRenderer<T> scaledGeo(

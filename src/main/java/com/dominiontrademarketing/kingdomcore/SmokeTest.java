@@ -144,7 +144,7 @@ public final class SmokeTest {
         check(failures, "progress_naga advancement", server.getAdvancements().get(ResourceLocation.parse("twilightforest:progress_naga")) != null);
 
         // Every boss dungeon: its file, its advancement, its arena (each theme) and its boss spawning with a home point.
-        check(failures, "8 boss dungeons", Definitions.dungeons().size() == 8);
+        check(failures, "9 boss dungeons", Definitions.dungeons().size() == 9);
         List<String> arenas = new ArrayList<>();
         int slot = 0;
         for (var def : Definitions.dungeons().values()) {
@@ -372,6 +372,16 @@ public final class SmokeTest {
                         && !com.dominiontrademarketing.kingdomcore.boss.RareBossCore.showsBar(100 * 100, false)
                         && !com.dominiontrademarketing.kingdomcore.boss.RareBossCore.showsBar(50 * 50, false)
                         && com.dominiontrademarketing.kingdomcore.boss.RareBossCore.showsBar(50 * 50, true));
+
+        String gateBosses;
+        try {
+            gateBosses = com.dominiontrademarketing.kingdomcore.boss.gate.GateBossSelfTest.run(server);
+        } catch (RuntimeException e) {
+            KingdomCore.LOGGER.error("Gate boss self test threw", e);
+            gateBosses = "FAIL " + e;
+        }
+        KingdomCore.LOGGER.info("{}act 2 gate bosses: {}", RESULT_PREFIX, gateBosses);
+        check(failures, "Act 2 gate bosses: punish windows, wards and moves work", gateBosses.startsWith("OK"));
 
         String twilight = com.dominiontrademarketing.kingdomcore.dungeon.TwilightTrim.selfTest(server);
         KingdomCore.LOGGER.info("{}twilight forest trim: {}", RESULT_PREFIX, twilight);
