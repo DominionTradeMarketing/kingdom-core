@@ -112,6 +112,14 @@ public final class Watchtowers {
     // ------------------------------------------------------------ plan
 
     /** The planned towers, or empty while planning (first start of a world: a few seconds, off the main thread). */
+    /** True once the towers' spots are worked out (the wild roads wait for it). */
+    public static boolean planned(MinecraftServer server) {
+        return Saved.get(server).planned;
+    }
+
+    /** The plan the boot check made, for the checks that build on it (wild roads). */
+    static List<Tower> lastTestPlan = List.of();
+
     public static List<Tower> towers(MinecraftServer server) {
         Saved s = Saved.get(server);
         if (!s.planned && !planning) startPlan(server);
@@ -775,6 +783,7 @@ public final class Watchtowers {
     static String selfTest(ServerLevel level, BlockPos center, ServerPlayer hero) {
         List<Tower> plan = plan(level, center.getX(), center.getZ(), 2000, gates(level.getServer()));
         if (plan.size() < 2) return "only " + plan.size() + " hilltops found within 2000 blocks";
+        lastTestPlan = plan;
         for (Tower a : plan) {
             if (Math.hypot(a.x() - center.getX(), a.z() - center.getZ()) < TOWN_GAP) return a.name() + " is too close to town";
             for (Tower b : plan) {
