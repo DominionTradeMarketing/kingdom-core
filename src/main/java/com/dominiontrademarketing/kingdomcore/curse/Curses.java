@@ -31,12 +31,10 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
-import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
@@ -49,9 +47,9 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
  * Crimson Countess the vampire curse. Only one curse at a time.</li>
  * <li>Werewolf: on a full moon night you turn by force; on other nights the curse key (Y) turns you. Wolf form gives
  * speed, leap, strength, night vision, and bare-handed hits make enemies bleed. In wolf form you can't use weapons
- * or class skills, and you get hungry fast. Dawn turns you back.</li>
+ * or class skills. Dawn turns you back.</li>
  * <li>Vampire: melee hits heal you, night vision at night, and at night the curse key (Y) is a bat dash. Sunlight
- * burns you unless you wear a helmet; food fills you half as much; blood vials heal you.</li>
+ * burns you unless you wear a helmet; food heals half as much (see qol.NoHunger); blood vials heal you.</li>
  * <li>Cure: the town Alchemist lifts a curse for coins.</li>
  * </ul>
  */
@@ -130,7 +128,7 @@ public final class Curses {
                 : "Your blood runs cold... you thirst. You carry the vampire curse.").withStyle(ChatFormatting.DARK_RED, ChatFormatting.ITALIC));
         player.sendSystemMessage(Component.literal(curse.equals(WEREWOLF)
                 ? "Full moons turn you by force; other nights press Y to turn. No weapons or skills as a wolf. The town Alchemist can lift it."
-                : "Melee hits heal you, Y dashes at night, sunlight burns without a helmet, food fills less. The town Alchemist can lift it.")
+                : "Melee hits heal you, Y dashes at night, sunlight burns without a helmet, food heals half as much. The town Alchemist can lift it.")
                 .withStyle(ChatFormatting.GRAY));
     }
 
@@ -220,12 +218,7 @@ public final class Curses {
                 player.sendSystemMessage(Component.literal("The full moon rises. You can't hold the wolf back.").withStyle(ChatFormatting.DARK_RED));
                 turn(player);
             }
-            if (inWolfForm(player)) {
-                wolfEffects(player);
-                player.causeFoodExhaustion(1.2f); // hungry fast
-            } else {
-                player.causeFoodExhaustion(0.1f);
-            }
+            if (inWolfForm(player)) wolfEffects(player);
         } else {
             if (night) player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 300, 0, true, false, true));
             if (inSunlight(player) && player.getItemBySlot(EquipmentSlot.HEAD).isEmpty()
@@ -260,24 +253,13 @@ public final class Curses {
 
     // ------------------------------------------------------------------ food and blood
 
-    /** Vampires get half the hunger back from food. */
-    public static void onFinishEating(LivingEntityUseItemEvent.Finish event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || !VAMPIRE.equals(record(player).curse)) return;
-        FoodProperties food = event.getItem().getFoodProperties(player);
-        if (food == null) return;
-        var data = player.getFoodData();
-        data.setFoodLevel(Math.max(0, data.getFoodLevel() - food.nutrition() / 2));
-        data.setSaturation(Math.max(0, data.getSaturationLevel() - food.saturation() / 2));
-    }
-
-    /** Vampires drink blood vials: heals 6 and fills 6 hunger. */
+    /** Vampires drink blood vials: heals 6. */
     public static void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         ItemStack stack = event.getItemStack();
         if (stack.getItem() != ModItems.drop("blood_vial") || !VAMPIRE.equals(record(player).curse)) return;
         stack.consume(1, player);
         player.heal(6.0f);
-        player.getFoodData().eat(6, 0.6f);
         player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.GENERIC_DRINK, SoundSource.PLAYERS, 1.0f, 0.8f);
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.SUCCESS);
