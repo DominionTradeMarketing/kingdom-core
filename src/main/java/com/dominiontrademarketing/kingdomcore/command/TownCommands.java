@@ -10,6 +10,7 @@ import com.dominiontrademarketing.kingdomcore.npc.NpcManager;
 import com.dominiontrademarketing.kingdomcore.npc.TownNpcs;
 import com.dominiontrademarketing.kingdomcore.npc.Waypoints;
 import com.dominiontrademarketing.kingdomcore.party.PartyManager;
+import com.dominiontrademarketing.kingdomcore.shop.Merchant;
 import com.dominiontrademarketing.kingdomcore.shop.ShopManager;
 import com.dominiontrademarketing.kingdomcore.town.TownNpcSpots;
 import com.dominiontrademarketing.kingdomcore.util.Chat;
@@ -66,7 +67,18 @@ public final class TownCommands {
         d.register(Commands.literal("kingdom")
                 .then(Commands.literal("shop")
                         .then(Commands.literal("open").then(Commands.argument("shop", StringArgumentType.word()).suggests(SHOPS)
-                                .executes(c -> reply(c, p -> ShopManager.open(p, StringArgumentType.getString(c, "shop"))))))
+                                .executes(c -> reply(c, p -> ShopManager.open(p, StringArgumentType.getString(c, "shop"))))
+                                .then(Commands.literal("sell").executes(c -> reply(c, p -> ShopManager.open(p, StringArgumentType.getString(c, "shop"), "sell"))))
+                                .then(Commands.literal("buyback").executes(c -> reply(c, p -> ShopManager.open(p, StringArgumentType.getString(c, "shop"), "buyback"))))))
+                        .then(Commands.literal("sell").then(Commands.argument("shop", StringArgumentType.word()).suggests(SHOPS)
+                                .then(Commands.literal("junk").executes(c -> reply(c, p -> Merchant.sellJunk(p, StringArgumentType.getString(c, "shop")))))
+                                .then(Commands.argument("key", IntegerArgumentType.integer(0))
+                                        .executes(c -> reply(c, p -> Merchant.sell(p, StringArgumentType.getString(c, "shop"), IntegerArgumentType.getInteger(c, "key"), false)))
+                                        .then(Commands.literal("all").executes(c -> reply(c, p -> Merchant.sell(p, StringArgumentType.getString(c, "shop"),
+                                                IntegerArgumentType.getInteger(c, "key"), true)))))))
+                        .then(Commands.literal("buyback").then(Commands.argument("shop", StringArgumentType.word()).suggests(SHOPS)
+                                .then(Commands.argument("index", IntegerArgumentType.integer(0, 99))
+                                        .executes(c -> reply(c, p -> Merchant.buyBack(p, StringArgumentType.getString(c, "shop"), IntegerArgumentType.getInteger(c, "index")))))))
                         .then(Commands.literal("buy").then(Commands.argument("shop", StringArgumentType.word()).suggests(SHOPS)
                                 .then(Commands.argument("item", IntegerArgumentType.integer(0))
                                         .executes(c -> reply(c, p -> ShopManager.buy(p, StringArgumentType.getString(c, "shop"),

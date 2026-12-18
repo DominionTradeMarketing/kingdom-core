@@ -1673,6 +1673,14 @@ public final class GameplaySelfTest {
             hero.setHealth(hero.getMaxHealth());
             hero.getInventory().clearContent();
         }
+        // selling back to shops that buy (Market Trader): prices, junk, change, buyback, safety
+        for (ShopDefinition shop : Definitions.shops().values()) {
+            if (shop.buying() == null) continue;
+            NpcManager.Role role = NpcManager.Role.byId(shop.npc());
+            if (role == null) continue;
+            bad.addAll(com.dominiontrademarketing.kingdomcore.shop.Merchant.selfTest(hero, shop, () -> npc(level, center, role)));
+            hero.getInventory().clearContent();
+        }
         return verdict(bad, "");
     }
 
