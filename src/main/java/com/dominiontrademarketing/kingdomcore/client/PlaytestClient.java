@@ -1640,6 +1640,14 @@ public final class PlaytestClient {
         shot(s, "mount-journal");
         close(s);
         // every mount with its own model: switch to it while riding, look at it from behind and from the side
+        // Out of the Stable (its walls filled the pictures) onto a flat, open stone yard in the wild.
+        int[] yard = wild();
+        int yx1 = yard[0] - 12, yx2 = yard[0] + 12, yz1 = yard[2] - 16, yz2 = yard[2] + 4;
+        cmd(s, "forceload add " + yx1 + " " + yz1 + " " + yx2 + " " + yz2);
+        waitTicks(s, 60);
+        fillYard(s, yx1, yx2, yard[1] - 1, yz1, yz2, 1);
+        cmd(s, "time set noon");
+        tp(s, yard[0] + 0.5, yard[1], yard[2] + 0.5, yard[0] + 0.5, yard[1] + 1, yard[2] - 12);
         // (Roost flyers too: an operator's give keeps them without a clan Roost.) The Cinder Drake stays last for the flight test.
         for (String m : List.of("trail_horse", "swift_courser", "war_charger", "moss_wolf", "thorn_boar", "ridge_ram", "dune_strider", "ghost_stag", "pale_dire_wolf",
                 "roost_stone", "roost_sylvan", "roost_dwarven", "roost_dread", "roost_arcane", "cinder_drake")) {
@@ -1674,6 +1682,7 @@ public final class PlaytestClient {
             shot(s, "mount-" + m);
             run(s, () -> Minecraft.getInstance().options.hideGui = false);
         }
+        cmd(s, "forceload remove " + yx1 + " " + yz1 + " " + yx2 + " " + yz2);
         // flying: on the Cinder Drake (the last one above, standing nearby), hold jump to climb, let go to glide down.
         // Up to open sky first: the Stable may be under a roof, where a flyer can't climb.
         cmd(s, "execute at @s positioned over motion_blocking run tp @e[type=kingdom_core:mount_cinder_drake,limit=1,sort=nearest] ~ ~ ~");
