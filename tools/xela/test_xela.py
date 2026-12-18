@@ -50,6 +50,8 @@ CASES = {
     "what order do I fight the bosses in": "guide/getting-stronger",
     "how do I start a kingdom": "guide/playing-with-friends",
     "how does the werewolf curse work": "system/curse/",
+    "how do I fly": "kingdom_mounts/",
+    "what does the mage meteor skill do": "kingdom_classes/mage",
 }
 
 
@@ -76,6 +78,11 @@ def main() -> int:
     pages = idx.search("what does the naga drop")
     text, src = finish("It drops scales [1]. Also [2,1].", pages, "")
     assert "[" not in text and src and src[0] == pages[0].title.split(" (part")[0], (text, src)
+    t, src = finish("I only know about Kingdom Core. [1]", pages, "")
+    assert src == [], src
+    mage = next(c for c in chunks if c["id"] == "kingdom_classes/mage")["text"]
+    assert "cooldown: 40 seconds" in mage, "cooldowns need their unit"
+    assert not any(c["id"].endswith("Definition") for c in chunks), "config docs leaked into the pack"
     print(f"{len(CASES) - bad}/{len(CASES)} questions found the right page; {len(chunks)} pages")
     return 1 if bad else 0
 

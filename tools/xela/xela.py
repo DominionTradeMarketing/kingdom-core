@@ -29,7 +29,7 @@ just also any some get got make let any all as up out off one ok okay pls please
 
 # Words players use -> words the game data uses. Both sides are stemmed the same way.
 SYNONYMS = {
-    "horse": ["mount"], "ride": ["mount"], "riding": ["mount"], "pet": ["companion", "mount"],
+    "fly": ["flight", "mount"], "flying": ["flight", "mount"], "horse": ["mount"], "ride": ["mount"], "riding": ["mount"], "pet": ["companion", "mount"],
     "money": ["coins"], "gold": ["coins", "money"], "cash": ["coins", "money"], "coin": ["money"],
     "coins": ["money"], "earn": ["money", "bounty"], "rich": ["money"], "farm": ["money", "bounty"],
     "mount": ["mount", "stablemaster"], "mounts": ["mount", "stablemaster"],
@@ -158,6 +158,7 @@ Rules:
 - Use ONLY the FACTS below. If they don't answer the question, say "I'm not sure, that isn't in my notes yet." and suggest one place to look in game (the ` menu, the guide on H, or the NPC who handles it). Never invent keys, commands, numbers, places or items.
 - Keys, commands and numbers: copy them exactly from the FACTS. Read number lists carefully: "death loss percent: 10" means 10 percent.
 - Numbers marked Draft may change; give them as they are.
+- Speak as Xela ("I"), to the player ("you"). Don't pad with notes about Draft numbers.
 - Be short: at most 4 sentences, or up to 5 short bullets for steps. Plain, friendly words. No headings.
 - After each fact you use, put its number in brackets, like [2].
 - Talk about the game only. For anything else, say you only know about Kingdom Core."""
@@ -281,9 +282,16 @@ def finish(raw: str, chunks: list[Chunk], status: str) -> tuple[str, list[str]]:
             if 0 <= i < len(titles) and titles[i] not in cited:
                 cited.append(titles[i])
     text = CITE.sub("", raw).strip()
-    if not cited and chunks and "not sure" not in text.lower():
+    if refused(text):
+        return text, []
+    if not cited and chunks:
         cited = [chunks[0].title]
     return text, [re.sub(r"\s*\(part \d+\)", "", t) for t in cited][:3]
+
+
+def refused(text: str) -> bool:
+    t = text.lower()
+    return any(p in t for p in ("not sure", "only know about", "isn't in my notes", "not in my notes"))
 
 
 def fallback(chunks: list[Chunk], why: str) -> Answer:

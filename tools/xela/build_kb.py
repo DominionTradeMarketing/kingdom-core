@@ -96,8 +96,13 @@ def render(value, names: Names, indent: int = 0, drop: set[str] = frozenset(), k
                 out.extend(render(v, names, indent + 1, drop, keep_comment))
             else:
                 text = _scalar(v, names)
-                if "percent" in k and isinstance(v, (int, float)) and not isinstance(v, bool):
-                    text += "%"
+                if isinstance(v, (int, float)) and not isinstance(v, bool):
+                    if "percent" in k:
+                        text += "%"
+                    elif k == "cooldown" or k.endswith("_seconds"):
+                        text += " seconds"  # skill cooldowns are seconds (Skills: cooldownSeconds)
+                    elif k.endswith("_minutes"):
+                        text += " minutes"
                 if text != "":
                     out.append(f"{pad}{key}: {text}")
     elif isinstance(value, list):
@@ -250,7 +255,10 @@ def system_chunks(repo: Path) -> list[dict]:
     for pkg in SYSTEM_PACKAGES:
         for f in sorted((root / pkg).glob("*.java")):
             m = DOC_RE.search(f.read_text(encoding="utf-8", errors="replace"))
-            if f.stem.endswith(("SelfTest", "Builder", "Renderer", "Model", "Payloads", "Test")):
+            # Config readers and engine parts explain file formats, not play; they confuse answers.
+            if f.stem.endswith(("SelfTest", "Builder", "Renderer", "Model", "Payloads", "Test", "Definition",
+                                "Settings", "Layout", "Shape", "Entry", "Record", "Records", "Recipe", "Data",
+                                "Commands", "Entity", "Theme", "Costs", "Tiers")):
                 continue
             if not m or m.group(2) != f.stem:
                 continue
