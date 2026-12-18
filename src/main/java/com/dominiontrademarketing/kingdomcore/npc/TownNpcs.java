@@ -199,6 +199,7 @@ public final class TownNpcs {
             d.action("minecraft:iron_sword", "Browse every class's gear", "All tier 1 weapons and armor for coins", "kingdom shop open blacksmith");
         }
         com.dominiontrademarketing.kingdomcore.accessory.AccessoryShop.blacksmithRows(player, d);
+        if (cls != null) com.dominiontrademarketing.kingdomcore.enemy.SilverBane.blacksmithRow(player, d);
         d.action("minecraft:grindstone", "Salvage weapons and armor", "Coins for what you don't want · armor from tier 3 gives a part back", "kingdom town salvage");
         d.close("Goodbye");
         ClientSync.openDialog(player, d);

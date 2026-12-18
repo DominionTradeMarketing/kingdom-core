@@ -9,6 +9,7 @@ import com.dominiontrademarketing.kingdomcore.KingdomCore;
 import com.dominiontrademarketing.kingdomcore.data.Clan;
 import com.dominiontrademarketing.kingdomcore.data.Definitions;
 import com.dominiontrademarketing.kingdomcore.data.KingdomData;
+import com.dominiontrademarketing.kingdomcore.rules.Area;
 import com.dominiontrademarketing.kingdomcore.rules.ModuleDefinition;
 import com.dominiontrademarketing.kingdomcore.rules.ThemeDefinition;
 import com.mojang.authlib.GameProfile;
@@ -111,9 +112,10 @@ public final class KingdomSelfTest {
         List<String> bad = new ArrayList<>();
         List<String> notes = new ArrayList<>();
         try {
-            // a flat grass platform 5 x 5 cells around the Heart's cell, high in the sky
-            for (int x = baseX - 32; x < baseX + 48; x++) {
-                for (int z = baseZ - 32; z < baseZ + 48; z++) {
+            // a flat grass platform 5 x 5 cells around the Heart's cell, high in the sky, plus a cell all round for the
+            // wall ring (wallsCheck)
+            for (int x = baseX - 48; x < baseX + 64; x++) {
+                for (int z = baseZ - 48; z < baseZ + 64; z++) {
                     level.setBlock(new BlockPos(x, Y, z), Blocks.GRASS_BLOCK.defaultBlockState(), 2);
                 }
             }
@@ -420,11 +422,16 @@ public final class KingdomSelfTest {
             npcCheck(server, king, clan, bad, notes);
             // monster raids and theme chronicles
             raidCheck(server, clan, bad, notes);
+            // the kingdom's own walls, its roads and the town-growth rules
+            wallsCheck(server, clan, bad, notes);
 
             // the book builds
             String book = KingdomBook.json(king, clan, "build").toString();
             if (book.length() < 1000) bad.add("book json too small");
             notes.add("modules=" + clan.modules.size() + " book=" + book.length() + "B");
+
+            // the Build tab's plot map, and building and turning a building from it
+            plotCheck(level, king, clan, bad, notes);
         } catch (RuntimeException e) {
             KingdomCore.LOGGER.error("Kingdom build check threw", e);
             bad.add("threw " + e);
@@ -436,8 +443,208 @@ public final class KingdomSelfTest {
         return (bad.isEmpty() ? "OK" : "FAIL " + bad) + " " + notes;
     }
 
+    /**
+     * The plot map: the Keep's plot shows a building, the plot inside the north gate shows the gate road and is refused,
+     * a building goes up on an open plot from the map (the plot command), and turning it in place works.
+     */
+    private static void plotCheck(ServerLevel level, FakePlayer king, Clan clan, List<String> bad, List<String> notes) {
+        com.google.gson.JsonObject plots = KingdomPlots.json(level, clan);
+        int n = plots == null ? 0 : plots.get("n").getAsInt();
+        if (n != com.dominiontrademarketing.kingdomcore.rules.KingdomTiers.cells(clan.tier)) {
+            bad.add("plot map is " + n + " plots across at tier " + clan.tier);
+            return;
+        }
+        com.dominiontrademarketing.kingdomcore.rules.Area land = clan.territory();
+        com.google.gson.JsonArray rows = plots.getAsJsonArray("rows");
+        int hi = Math.floorDiv(clan.heart.getX() - land.minX(), 16);
+        int hj = Math.floorDiv(clan.heart.getZ() - land.minZ(), 16);
+        char keepPlot = rows.get(hj).getAsString().charAt(hi);
+        if (keepPlot != 'B') bad.add("plot map: the Keep's plot shows '" + keepPlot + "'");
+        int mid = n / 2;
+        char gate = rows.get(0).getAsString().charAt(mid);
+        if (gate != 'g') bad.add("plot map: the north gate plot shows '" + gate + "'");
+        ModuleBuilder.finishAll();
+        String pick = null;
+        for (ModuleDefinition d : Definitions.modules().values()) {
+            if (d.snap() == ModuleDefinition.Snap.CELL && !d.isCore() && d.sizeX() == 16 && d.sizeZ() == 16
+                    && Kingdoms.lockedReason(clan, d, "stone", 1) == null) {
+                pick = d.id();
+                break;
+            }
+        }
+        if (pick != null) {
+            String refused = KingdomPlots.build(king, mid, 0, 0, pick, "stone", 0).getString();
+            if (!refused.contains("gate")) bad.add("plot map: building on the gate plot gave '" + refused + "'");
+        }
+        String outside = KingdomPlots.build(king, n, 0, 0, "farm", "stone", 0).getString();
+        if (!outside.contains("outside")) bad.add("plot map: a plot off the land gave '" + outside + "'");
+        // an open plot with nothing on it, and a one-plot building the clan may build
+        int pi = -1, pj = -1;
+        for (int j = 0; j < n && pi < 0; j++) {
+            for (int i = 0; i < n; i++) {
+                if (rows.get(j).getAsString().charAt(i) != '.') continue;
+                com.dominiontrademarketing.kingdomcore.rules.Area here = new com.dominiontrademarketing.kingdomcore.rules.Area(land.dim(),
+                        land.minX() + i * 16, land.minZ() + j * 16, land.minX() + i * 16 + 15, land.minZ() + j * 16 + 15);
+                boolean empty = true;
+                for (Clan.PlacedModule m : clan.modules) {
+                    ModuleDefinition d = Definitions.modules().get(m.module);
+                    if (d != null && Planner.footprint(m, d, land.dim()).intersects(here)) empty = false;
+                }
+                if (empty) {
+                    pi = i;
+                    pj = j;
+                    break;
+                }
+            }
+        }
+        if (pi < 0 || pick == null) {
+            notes.add("plot build skipped (open plot " + pi + "," + pj + ", building " + pick + ")");
+            return;
+        }
+        long bankWas = clan.bank;
+        clan.bank += 100_000;
+        try {
+            int before = clan.modules.size();
+            String made = KingdomPlots.build(king, pi, pj, 1, pick, "stone", 0).getString();
+            ModuleBuilder.finishAll();
+            if (clan.modules.size() != before + 1) {
+                bad.add("plot map: building a " + pick + " on plot " + pi + "," + pj + " gave '" + made + "'");
+                return;
+            }
+            Clan.PlacedModule built = clan.modules.get(clan.modules.size() - 1);
+            int[] cell = KingdomPlots.cellOf(clan, built, Definitions.modules().get(pick));
+            if (cell == null || cell[0] != pi || cell[1] != pj || built.rot != 1) {
+                bad.add("plot map: the " + pick + " stands at " + (cell == null ? "?" : cell[0] + "," + cell[1]) + " turned " + built.rot + ", want " + pi + "," + pj + " turned 1");
+            } else {
+                check(level, built, bad);
+            }
+            // turn it in place from the map: door to the north
+            String turned = KingdomPlots.move(king, pi, pj, 2, built.uid).getString();
+            ModuleBuilder.finishAll();
+            if (built.rot != 2) bad.add("plot map: turning the " + pick + " gave '" + turned + "'");
+            else check(level, built, bad);
+            notes.add("plot map " + n + "x" + n + ", built " + pick + " on " + pi + "," + pj);
+        } finally {
+            clan.bank = bankWas;
+        }
+    }
+
     private static void check(ServerLevel level, Clan.PlacedModule m, List<String> bad) {
         check(level, m, bad, null);
+    }
+
+    /**
+     * At Camp size (the test platform), the free wall ring goes up round the land with a gatehouse on every side and a
+     * tower on every corner, roads run from the Keep out through the gates and to the other buildings with lamp posts,
+     * the gate plots and far-off plots are refused, and raiders outside head for a gate.
+     */
+    private static void wallsCheck(MinecraftServer server, Clan clan, List<String> bad, List<String> notes) {
+        ServerLevel level = server.overworld();
+        int tierWas = clan.tier;
+        clan.tier = 0;
+        try {
+            Area band = clan.territory().grow(com.dominiontrademarketing.kingdomcore.rules.KingdomTiers.WALL_BAND + 4);
+            for (int x = band.minX(); x <= band.maxX() + 15; x += 16) for (int z = band.minZ(); z <= band.maxZ() + 15; z += 16) level.getChunk(x >> 4, z >> 4);
+            clan.walls.clear();
+            clan.wallTier = -1;
+            if (!KingdomWalls.wanted(clan)) bad.add("walls: not wanted once the Keep stands");
+            if (!KingdomWalls.build(level, clan)) { bad.add("walls: not built (ground not loaded?)"); return; }
+            ModuleBuilder.finishAll();
+            int gates = 0, towers = 0, walls = 0;
+            for (Clan.PlacedModule m : clan.walls) {
+                switch (m.module) {
+                    case "gatehouse" -> gates++;
+                    case "tower" -> towers++;
+                    case "wall" -> walls++;
+                    default -> bad.add("walls: odd piece " + m.module);
+                }
+                check(level, m, bad);
+            }
+            if (gates != 4 || towers != 4 || walls != 16) bad.add("walls: " + gates + " gates, " + towers + " towers, " + walls + " walls (want 4, 4, 16)");
+            if (KingdomWalls.wanted(clan)) bad.add("walls: still wanted after building");
+            Area land = clan.territory();
+            for (Clan.PlacedModule m : clan.walls) {
+                Area f = KingdomWalls.footprint(m);
+                if (f.intersects(land)) bad.add("walls: " + m.module + " on the land at " + m.origin);
+                if (!clan.walledLand().contains(clan.heartDim, f.minX(), f.minZ()) || !clan.walledLand().contains(clan.heartDim, f.maxX(), f.maxZ()))
+                    bad.add("walls: " + m.module + " outside the wall band at " + m.origin);
+            }
+            List<int[]> gateList = KingdomWalls.gates(clan);
+            if (gateList.size() != 4) bad.add("walls: " + gateList.size() + " gates usable");
+            for (int[] g : gateList) {
+                BlockPos arch = new BlockPos(g[0], ModuleBuilder.groundY(level, g[0], g[1]) + 2, g[1]);
+                if (!level.getBlockState(arch).isAir()) bad.add("walls: gate arch shut at " + arch + ": " + level.getBlockState(arch));
+            }
+            // the walls protect like the land: no drops from kingdom blocks, outsiders can't edit
+            if (com.dominiontrademarketing.kingdomcore.land.Land.ownerAt(server, level.dimension(), clan.walls.get(0).origin) == null)
+                bad.add("walls: the wall band isn't the clan's");
+
+            // roads
+            List<ModuleBuilder.Op> ops = KingdomRoads.update(level, clan);
+            ModuleBuilder.queue(level, ops, null);
+            ModuleBuilder.finishAll();
+            int center = 0, lamps = 0;
+            for (byte k : clan.roads.values()) {
+                if (k == KingdomRoads.CENTER) center++;
+                if (k == KingdomRoads.LAMP) lamps++;
+            }
+            if (center < 40) bad.add("roads: only " + center + " road blocks");
+            if (lamps < 2) bad.add("roads: " + lamps + " lamp posts");
+            int reached = 0;
+            for (int[] g : gateList) {
+                boolean hit = false;
+                for (long key : clan.roads.keySet()) {
+                    BlockPos p = BlockPos.of(key);
+                    if (Math.abs(p.getX() - (g[0] + g[2] * 5)) + Math.abs(p.getZ() - (g[1] + g[3] * 5)) <= 2) hit = true;
+                }
+                if (hit) reached++;
+            }
+            if (reached < 3) bad.add("roads: only " + reached + " of " + gateList.size() + " gates reached");
+            int wrong = 0;
+            for (Map.Entry<Long, Byte> e : clan.roads.entrySet()) {
+                BlockState want = KingdomRoads.block(Definitions.themes().get(clan.firstOf("keep").theme), e.getValue());
+                if (level.getBlockState(BlockPos.of(e.getKey())).getBlock() != want.getBlock()) wrong++;
+            }
+            if (wrong > 0) bad.add("roads: " + wrong + " road blocks not laid");
+            // laying again changes nothing
+            List<ModuleBuilder.Op> again = KingdomRoads.update(level, clan);
+            if (!again.isEmpty()) bad.add("roads: second pass still changes " + again.size() + " blocks, e.g. " + again.get(0).pos());
+            // the clan's crest hangs over every gate and the Keep's door, and follows a change of crest
+            String crestWas = clan.crest;
+            clan.crest = "lion";
+            int want = KingdomCrests.spots(clan).size();
+            if (want != 5) bad.add("crests: " + want + " places (want 4 gates + the Keep)");
+            int hung = KingdomCrests.refresh(level, clan);
+            if (hung == 0) notes.add("crests: chunks not live");
+            else {
+                if (hung != want) bad.add("crests: " + hung + " of " + want + " hung");
+                if (KingdomCrests.refresh(level, clan) != hung) bad.add("crests: a second pass changed them");
+                clan.crest = "wolf";
+                int swapped = KingdomCrests.refresh(level, clan);
+                if (swapped != want) bad.add("crests: " + swapped + " of " + want + " after changing the crest");
+            }
+            clan.crest = "";
+            if (KingdomCrests.refresh(level, clan) != 0) bad.add("crests: still up with no crest");
+            clan.crest = crestWas;
+            notes.add("crests " + hung + "/" + want);
+            notes.add("walls " + clan.walls.size() + " pieces, roads " + center + " (+" + lamps + " lamps), gates reached " + reached + " (" + KingdomRoads.lastReport + ")");
+
+            // the town grows together, gate plots stay open
+            int cx = Math.floorDiv(clan.heart.getX(), 16) * 16, cz = Math.floorDiv(clan.heart.getZ(), 16) * 16;
+            Planner.Plan gatePlot = Planner.plan(level, clan, Definitions.modules().get("farm"), 1, new BlockPos(cx + 4, Y, cz - 32 + 4), 0, null);
+            if (gatePlot.ok() || !gatePlot.problem().contains("gate")) bad.add("planner: gate plot allowed: " + gatePlot.problem());
+            Planner.Plan far = Planner.plan(level, clan, Definitions.modules().get("farm"), 1, new BlockPos(cx - 32 + 4, Y, cz - 32 + 4), 0, null);
+            if (far.ok() || !far.problem().contains("closer")) bad.add("planner: far plot allowed: " + far.problem());
+
+            // raiders outside the walls make for a gate, inside for the Heart
+            BlockPos outside = new BlockPos(land.minX() - 30, Y + 1, clan.heart.getZ() + 20);
+            BlockPos to = Raids.waypoint(level, clan, outside);
+            if (to.equals(clan.heart) || land.contains(clan.heartDim, to.getX(), to.getZ())) bad.add("raid: raider outside walls heads to " + to);
+            if (!Raids.waypoint(level, clan, clan.heart.offset(5, 0, 5)).equals(clan.heart)) bad.add("raid: raider inside doesn't head for the Heart");
+        } finally {
+            clan.tier = tierWas;
+            clan.wallTier = tierWas;
+        }
     }
 
     /** Every template block of the module should be in the world (except ones a player changed). */

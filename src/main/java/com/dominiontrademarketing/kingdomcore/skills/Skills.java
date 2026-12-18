@@ -74,6 +74,19 @@ public final class Skills {
                 + (kit ? " Your starter weapon is in your bag." : "")).withStyle(ChatFormatting.GOLD);
     }
 
+    /** Admin and play test: switch class with no Class Master, cost or starter kit. */
+    public static Component adminSetClass(ServerPlayer player, String classId) {
+        ClassDefinition def = Definitions.classes().get(classId);
+        if (def == null) return Chat.error("No class called " + classId + ".");
+        KingdomData data = KingdomData.get(player.server);
+        data.player(player.getUUID()).classId = def.id();
+        data.setDirty();
+        COOLDOWNS.remove(player.getUUID());
+        Passives.refresh(player);
+        com.dominiontrademarketing.kingdomcore.network.ClientSync.sync(player, true);
+        return Chat.info("Class set to " + def.name() + ".");
+    }
+
     /** Given once to every player on their first login (Draft): food for the first days. */
     static final java.util.Map<String, Integer> WELCOME_KIT = java.util.Map.of("minecraft:bread", 32);
     /** Key in {@link PlayerRecord#starterKits} that marks the welcome kit as given. */

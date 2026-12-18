@@ -81,7 +81,8 @@ sudo ufw allow from 192.168.4.0/24 to any port 25565 proto tcp
 Every player needs the NeoForge 21.1.268 client with kingdom_core, curios (accessory slots), twilightforest,
 regions-unexplored, lithostitched (Regions Unexplored adds new blocks), geckolib (animated enemies) and
 better-combat with playeranimator and cloth-config (animated swings and combos).
-Tectonic is server only.
+Tectonic is server only. The friends' pack also adds client-only AmbientSounds with its library CreativeCore
+(birds, crickets, wind and water sounds; approved 2026-12-18); the server doesn't need them.
 
 ## 6. Keep the laptop awake
 

@@ -1,11 +1,11 @@
 {
-  "_comment": "Ranged damage. Spark bolts, and lightning on the nearest monster in the fight every interval (amount = damage). Never starts fires. Draft numbers.",
+  "_comment": "Ranged damage. Every interval calls lightning on the monster it fights (amount = damage, no fire). Rebalanced 2026-12-18 (8 every 6 s). Draft numbers.",
   "name": "Stormcaller",
   "role": "Damage (ranged)",
   "summary": "Stays back and throws spark bolts at whatever you fight, and calls lightning on a monster every few seconds. No fires, never hits friends.",
   "ability": "lightning",
-  "amount": 8,
-  "interval_seconds": 6,
+  "amount": 6,
+  "interval_seconds": 8,
   "radius": 16,
   "recall_seconds": 60,
   "max_health": 26,
@@ -15,8 +15,16 @@
   "hand": "minecraft:lightning_rod",
   "skin": "minecraft:textures/entity/player/wide/zuri.png",
   "barks": {
-    "call": ["The sky's restless today.", "Storm's with you."],
-    "fight": ["Feel the storm!", "Thunder, answer!"],
-    "down": ["The storm... fades..."]
+    "call": [
+      "The sky's restless today.",
+      "Storm's with you."
+    ],
+    "fight": [
+      "Feel the storm!",
+      "Thunder, answer!"
+    ],
+    "down": [
+      "The storm... fades..."
+    ]
   }
 }

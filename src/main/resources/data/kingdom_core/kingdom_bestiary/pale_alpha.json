@@ -8,6 +8,7 @@
   "where": "Anywhere, at night. Gone at dawn. Comes about every 3 hours; a server message hints at the direction.",
   "description": "A huge white werewolf. Hunts the strongest hunter nearby, howls to call werewolves to its side, leaps, and its bite makes you bleed.",
   "tips": [
+    "Weak to silver: +25% damage with a Silver Edge (Blacksmith) or a Lichbound/Silverthorn weapon.",
     "It goes for whoever has killed the most monsters: protect them.",
     "Kill the werewolves it calls, or you'll be swarmed.",
     "Its bite can pass on the werewolf curse."

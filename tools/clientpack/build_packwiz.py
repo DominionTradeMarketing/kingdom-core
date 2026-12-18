@@ -32,6 +32,8 @@ NICE_NAMES = {
     "iris": "Iris Shaders",
     "xaeros-minimap": "Xaero's Minimap",
     "xaeros-world-map": "Xaero's World Map",
+    "ambientsounds": "AmbientSounds",
+    "creativecore": "CreativeCore",
     "complementary-reimagined": "Complementary Shaders - Reimagined",
     "twilightforest": "The Twilight Forest",
     "geckolib": "GeckoLib",

@@ -77,7 +77,9 @@ public final class KingdomClient {
         QuestMarkers.init(modBus);
         LootBeams.init();
         CombatFxClient.init();
+        RangedFeelClient.init();
         OreSenseClient.init();
+        Ambience.init(modBus);
         NeoForge.EVENT_BUS.addListener(KingdomClient::onKey);
         NeoForge.EVENT_BUS.addListener(KingdomClient::onScreenInit);
         NeoForge.EVENT_BUS.addListener(KingdomClient::onScreenClick);
@@ -116,6 +118,7 @@ public final class KingdomClient {
 
     private static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ModEntities.COMPANION.get(), SkinnedHumanoidRenderer::new);
+        event.registerEntityRenderer(ModEntities.ANIMAL_COMPANION.get(), AnimalCompanionRenderer::new);
         event.registerEntityRenderer(ModEntities.NPC.get(), SkinnedHumanoidRenderer::new);
         event.registerEntityRenderer(ModEntities.GUARDIAN.get(), GuardianRenderer::new);
         event.registerEntityRenderer(ModEntities.RAID_CAPTAIN.get(), CaptainRenderer::new);

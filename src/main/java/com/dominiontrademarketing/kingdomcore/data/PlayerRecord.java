@@ -58,6 +58,8 @@ public final class PlayerRecord {
     public String curse = "";
     /** Fast travel points this player has unlocked by walking to them, like "gate:naga" (travel/FastTravel). */
     public final Set<String> travelSpots = new LinkedHashSet<>();
+    /** Wild sites marked on the map from a watchtower survey, "siteId|x|y|z" (wild/Watchtowers). */
+    public final Set<String> sitesRevealed = new LinkedHashSet<>();
     /** Where to send the player back to after a dungeon. Kept until they are home, so a disconnect or restart still returns them. */
     @Nullable
     public ReturnPoint returnPoint;
@@ -95,6 +97,9 @@ public final class PlayerRecord {
     public int[] contractProgress = new int[0];
     public int contractPaid = 0;
     public boolean contractChest = false;
+    /** Silver Edge bought at the Blacksmith (enemy/SilverBane), and whether the "silver burns them" hint was shown. */
+    public boolean silverEdge = false;
+    public boolean silverHinted = false;
     /** Player level (1 and up) and XP toward the next level. */
     public int level = 1;
     public long xp = 0;
@@ -177,6 +182,7 @@ public final class PlayerRecord {
         t.putBoolean("mapShared", mapShared);
         t.putString("curse", curse);
         t.put("travelSpots", strings(travelSpots));
+        t.put("sitesRevealed", strings(sitesRevealed));
         CompoundTag ready = new CompoundTag();
         questReadyAt.forEach(ready::putLong);
         t.put("questReadyAt", ready);
@@ -206,6 +212,8 @@ public final class PlayerRecord {
         t.putIntArray("contractProgress", contractProgress);
         t.putInt("contractPaid", contractPaid);
         t.putBoolean("contractChest", contractChest);
+        t.putBoolean("silverEdge", silverEdge);
+        t.putBoolean("silverHinted", silverHinted);
         t.putInt("level", level);
         t.putLong("xp", xp);
         t.put("biomes", strings(biomes));
@@ -248,6 +256,7 @@ public final class PlayerRecord {
         r.mapShared = t.getBoolean("mapShared");
         r.curse = t.getString("curse");
         readStrings(t.getList("travelSpots", Tag.TAG_STRING), r.travelSpots);
+        readStrings(t.getList("sitesRevealed", Tag.TAG_STRING), r.sitesRevealed);
         CompoundTag ready = t.getCompound("questReadyAt");
         for (String id : ready.getAllKeys()) r.questReadyAt.put(id, ready.getLong(id));
         CompoundTag pouchTag = t.getCompound("pouch");
@@ -277,6 +286,8 @@ public final class PlayerRecord {
         r.contractProgress = t.getIntArray("contractProgress");
         r.contractPaid = t.getInt("contractPaid");
         r.contractChest = t.getBoolean("contractChest");
+        r.silverEdge = t.getBoolean("silverEdge");
+        r.silverHinted = t.getBoolean("silverHinted");
         r.level = Math.max(1, t.getInt("level"));
         r.xp = Math.max(0, t.getLong("xp"));
         readStrings(t.getList("biomes", Tag.TAG_STRING), r.biomes);
