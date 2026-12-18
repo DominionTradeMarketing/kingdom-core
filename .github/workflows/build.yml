@@ -105,6 +105,8 @@ jobs:
     if: needs.reuse.outputs.run_id != ''
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # a speed-up only: if it fails, play tests build their own world as before, and main stays green
+    continue-on-error: true
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
