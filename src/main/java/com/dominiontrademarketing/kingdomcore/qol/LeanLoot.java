@@ -38,6 +38,9 @@ import net.neoforged.neoforge.event.tick.EntityTickEvent;
  * <li>Chickens don't lay eggs on the ground (kingdom farms still produce eggs into the clan stores).</li>
  * <li>Twilight Forest critter blocks (fireflies, cicadas, moonworms; fireflies light the dungeon arena walls) drop
  * nothing when broken: data/twilightforest/loot_table/blocks/{firefly,cicada,moonworm}.json.</li>
+ * <li>Decorative plants and crystals (flowers, Regions Unexplored shrubs, branches, vines, grasses, leaf litter,
+ * prismarite...) drop nothing unless broken with shears (card 2026-12-18 09:10 UTC): block tag
+ * #kingdom_core:shears_only_decor. Vanilla short/tall grass and ferns are left alone: they are where seeds come from.</li>
  * </ul>
  * Items already in bags keep working and still sell to the Market Trader. See docs/lean-loot.md.
  */
@@ -63,9 +66,23 @@ public final class LeanLoot {
 
     private LeanLoot() {}
 
+    /** Decorative plants and crystals that only drop with shears. */
+    public static final net.minecraft.tags.TagKey<net.minecraft.world.level.block.Block> SHEARS_ONLY =
+            net.minecraft.tags.TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "shears_only_decor"));
+
     public static void register(IEventBus bus) {
         bus.addListener(LeanLoot::onJoin);
         bus.addListener(LeanLoot::onEntityTick);
+        bus.addListener(LeanLoot::onBlockDrops);
+    }
+
+    static void onBlockDrops(net.neoforged.neoforge.event.level.BlockDropsEvent event) {
+        if (!keepsDrops(event.getState(), event.getTool())) event.getDrops().clear();
+    }
+
+    /** False for a decorative plant or crystal broken without shears. */
+    public static boolean keepsDrops(net.minecraft.world.level.block.state.BlockState state, ItemStack tool) {
+        return !state.is(SHEARS_ONLY) || (tool != null && tool.is(net.minecraft.world.item.Items.SHEARS));
     }
 
     /** Vanilla XP orbs never enter a world (kills, ores, furnaces, breeding, fishing, thrown bottles). */
@@ -132,6 +149,21 @@ public final class LeanLoot {
             }
         }
         if (tables < 50) bad.add("only " + tables + " kingdom_core loot tables checked");
+
+        // decorative plants and crystals: nothing by hand, the block itself with shears
+        var poppy = net.minecraft.world.level.block.Blocks.POPPY.defaultBlockState();
+        if (!poppy.is(SHEARS_ONLY)) bad.add("poppy isn't in #kingdom_core:shears_only_decor");
+        if (keepsDrops(poppy, ItemStack.EMPTY)) bad.add("a poppy broken by hand still drops");
+        if (!keepsDrops(poppy, new ItemStack(net.minecraft.world.item.Items.SHEARS))) bad.add("shears don't collect a poppy");
+        if (!keepsDrops(net.minecraft.world.level.block.Blocks.SHORT_GRASS.defaultBlockState(), ItemStack.EMPTY)) bad.add("grass lost its seeds");
+        if (!keepsDrops(net.minecraft.world.level.block.Blocks.OAK_LOG.defaultBlockState(), ItemStack.EMPTY)) bad.add("logs stopped dropping");
+        if (net.neoforged.fml.ModList.get().isLoaded("regions_unexplored")) {
+            for (String id : List.of("hanging_prismarite", "oak_shrub", "maple_leaf_litter", "aster")) {
+                var block = BuiltInRegistries.BLOCK.getOptional(ResourceLocation.fromNamespaceAndPath("regions_unexplored", id));
+                if (block.isEmpty()) bad.add("Regions Unexplored has no " + id);
+                else if (!block.get().defaultBlockState().is(SHEARS_ONLY)) bad.add("regions_unexplored:" + id + " isn't shears-only");
+            }
+        }
 
         // Twilight Forest critter blocks (arena wall lights) drop nothing
         if (net.neoforged.fml.ModList.get().isLoaded("twilightforest")) {

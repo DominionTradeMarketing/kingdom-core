@@ -15,6 +15,7 @@ its worth is paid as coins (same idea as Diablo 4 "Loot Reborn": fewer drops, ea
 | Enemy filler | snowballs, sand, cobblestone, mud, clay, moss, sticks, sweet berries, red mushrooms, packed ice, rotten flesh, torches, glass bottles | kill coins |
 | Chest junk (Wild Caches, Daily Chest, world events) | torches, maps, compasses, spyglasses, cobwebs, candles, leads, name tags, leather boots, bows, iron/diamond swords, horse armor, saddles, books, honey, XP bottles, rabbit hide, emeralds | emeralds became rough gems (Jeweler, sockets, Gemforged); Wild Cache coins 25 -> 35 (quiet sites 10 -> 15) |
 | World | chickens laying eggs | kingdom farms still make eggs for the clan stores |
+| Decorative plants and crystals | flowers (vanilla + Regions Unexplored), RU shrubs, branches, vines, grasses, leaf litter, bioshrooms, prismarite (incl. Hanging Prismarite), dead bush, glow lichen, petals, seagrass: drop nothing unless broken with **shears** (card 09:10 UTC). Vanilla short/tall grass + ferns keep dropping seeds | block tag `#kingdom_core:shears_only_decor`, `LeanLoot.onBlockDrops` |
 | Twilight Forest critters | fireflies (dungeon arena wall lights), cicadas, moonworms drop nothing when broken | - |
 
 Kept: drops used in gear recipes, ores and gems, food (it heals), bones, string, spider eyes, arrows, slimeballs,
