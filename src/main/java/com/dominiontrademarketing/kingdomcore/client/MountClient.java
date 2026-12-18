@@ -48,12 +48,13 @@ public final class MountClient {
         float left = m.wingStamina < 0 ? max : m.wingStamina;
         if (left >= max && m.onGround()) return;
         var g = event.getGuiGraphics();
+        Nav.pushBottom(g); // grows with the hotbar and bars it sits above
         int w = 90, x = (g.guiWidth() - w) / 2, y = g.guiHeight() - 52;
         int fill = Math.round(w * Math.max(0, left) / Math.max(1f, max));
         g.fill(x - 1, y - 1, x + w + 1, y + 4, 0xAA000000);
         g.fill(x, y, x + fill, y + 3, left <= max * 0.2f ? 0xFFE04030 : 0xFFF0A030);
         String label = left <= 0 ? "Wings tired: gliding" : "Wings";
-        g.drawString(mc.font, label, (g.guiWidth() - mc.font.width(label)) / 2, y - 10, 0xFFF0E0C0, true);
+        g.drawString(mc.font, label, (g.guiWidth() - mc.font.width(label)) / 2, y - 10, 0xFFF0E0C0, true);        g.pose().popPose();
     }
 
     private static void onRegisterKeys(RegisterKeyMappingsEvent event) {

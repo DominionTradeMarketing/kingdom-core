@@ -49,6 +49,8 @@ public final class VitalsHud {
     public static void init(IEventBus modBus) {
         modBus.addListener(VitalsHud::onRegisterGuiLayers);
         NeoForge.EVENT_BUS.addListener(VitalsHud::onRenderLayer);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, false, RenderGuiLayerEvent.Pre.class, VitalsHud::onHotbarPre);
+        NeoForge.EVENT_BUS.addListener(RenderGuiLayerEvent.Post.class, VitalsHud::onHotbarPost);
         NeoForge.EVENT_BUS.addListener(VitalsHud::onTooltip);
         NeoForge.EVENT_BUS.addListener(VitalsHud::onChat);
     }
@@ -65,7 +67,7 @@ public final class VitalsHud {
         Minecraft mc = Minecraft.getInstance();
         if (!active(mc)) return;
         int h = event.getGuiGraphics().guiHeight();
-        int hudLeft = event.getGuiGraphics().guiWidth() / 2 - 91;
+        int hudLeft = event.getGuiGraphics().guiWidth() / 2 - (int) Math.ceil(91 * Nav.bottomScale());
         var chat = mc.gui.getChat();
         int chatRight = event.getPosX() + (int) Math.ceil(chat.getWidth() * chat.getScale()) + 12;
         if (chatRight > hudLeft) event.setPosY(Math.min(event.getPosY(), chatY(h)));
@@ -73,7 +75,7 @@ public final class VitalsHud {
 
     /** Where the bottom of the chat goes when it has to clear the bars. */
     static int chatY(int guiHeight) {
-        return guiHeight - HUD_TOP_FROM_BOTTOM;
+        return guiHeight - (int) Math.ceil(HUD_TOP_FROM_BOTTOM * Nav.bottomScale());
     }
 
     /** Food tooltips say how much they heal, since food heals instead of filling hunger. */
@@ -93,6 +95,25 @@ public final class VitalsHud {
         if (REPLACED.contains(event.getName()) && active(Minecraft.getInstance())) event.setCanceled(true);
     }
 
+    /** Vanilla's hotbar, held item name, mount bars and Tab player list grow with our bars (Nav.bottomScale). */
+    private static final Set<ResourceLocation> WITH_BARS = Set.of(VanillaGuiLayers.HOTBAR, VanillaGuiLayers.SELECTED_ITEM_NAME,
+            VanillaGuiLayers.VEHICLE_HEALTH, VanillaGuiLayers.JUMP_METER, VanillaGuiLayers.TAB_LIST);
+    private static boolean pushed;
+
+    private static void onHotbarPre(RenderGuiLayerEvent.Pre event) {
+        if (event.isCanceled() || pushed || !WITH_BARS.contains(event.getName())) return;
+        // the Tab player list hangs from the top; the person found its rows too small as well
+        if (event.getName().equals(VanillaGuiLayers.TAB_LIST)) Nav.pushTop(event.getGuiGraphics());
+        else Nav.pushBottom(event.getGuiGraphics());
+        pushed = true;
+    }
+
+    private static void onHotbarPost(RenderGuiLayerEvent.Post event) {
+        if (!pushed || !WITH_BARS.contains(event.getName())) return;
+        event.getGuiGraphics().pose().popPose();
+        pushed = false;
+    }
+
     /** Only in survival or adventure, like vanilla's bars, and not while riding something with its own bars. */
     private static boolean active(Minecraft mc) {
         LocalPlayer p = mc.player;
@@ -101,6 +122,12 @@ public final class VitalsHud {
     }
 
     private static void render(GuiGraphics g, DeltaTracker delta) {
+        Nav.pushBottom(g);
+        draw(g);
+        g.pose().popPose();
+    }
+
+    private static void draw(GuiGraphics g) {
         Minecraft mc = Minecraft.getInstance();
         if (!active(mc)) {
             shownHealth = -1;
