@@ -37,7 +37,7 @@ public final class KingdomBook {
             d.action("minecraft:compass", "Find the Clan Registrar", "In town · clans, parties and invites", "kingdom town track npc clan_registrar");
             d.section("What a kingdom gives you");
             d.info("minecraft:anvil", "Workshops", "Craft gear and potions you can't get anywhere else");
-            d.info("minecraft:iron_sword", "Guards and raids", "Hire NPCs and defend your Heart from monster raids");
+            d.info("minecraft:iron_sword", "Guards and sieges", "Hire NPCs and defend your Heart from monster sieges");
             d.close("Close");
             ClientSync.openDialog(player, d);
             return;

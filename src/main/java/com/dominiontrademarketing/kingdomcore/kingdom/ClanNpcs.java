@@ -582,7 +582,7 @@ public final class ClanNpcs {
             case "guard" -> {
                 int home = 0, away = 0;
                 for (Clan.Hire h : clan.hires) if (h.role.equals("guard")) { if (h.away()) away++; else home++; }
-                d.greet("Guards at home fight raiders. Send us out and we bring back loot.");
+                d.greet("Guards at home fight off sieges. Send us out and we bring back loot.");
                 d.chip("Home: " + home, home > 0 ? "good" : "warn");
                 if (away > 0) d.chip("Away: " + away, "info");
                 for (Clan.Hire h : clan.hires) {
