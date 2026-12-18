@@ -100,6 +100,7 @@ public final class GameplaySelfTest {
         out.add(part("town services: repair, cleanse, royal bounty", () -> townServices(level, hero, center)));
         out.add(part("mining: Jeweler sells, cuts, cracks geodes; vein mining, rich ore, ranks, Ore Sense, Frenzy", () -> jeweler(level, hero, center)));
         out.add(part("Gear path: Blacksmith buys tier 1, forges tiers 2-10 behind level and boss gates, Get stronger page", () -> gearPath(level, hero, center)));
+        out.add(part("boss ready levels: boss path, level step", () -> bossReadyLevels(hero)));
         out.add(part("werewolf and vampire curses, Alchemist cure", () -> curses(level, hero, center)));
         out.add(part("party", () -> party(hero, friend)));
         out.add(part("bank: deposit, withdraw, death loss, interest, /pay, clan bank", () -> bank(level, hero, friend, center)));
@@ -1711,6 +1712,40 @@ public final class GameplaySelfTest {
             r.bossClears.addAll(savedClears);
         }
         return verdict(bad, "forged=" + forged);
+    }
+
+    /**
+     * Every boss says the level it's meant for (the level of the gear tier it opens, rising with the boss order), the
+     * boss path shows it with a "Get to Lv N" step while the player is under it, and the step is done once they reach it.
+     */
+    private static String bossReadyLevels(FakePlayer hero) {
+        List<String> bad = new ArrayList<>();
+        PlayerRecord r = KingdomData.get(hero.server).player(hero.getUUID());
+        int savedLevel = r.level;
+        java.util.Set<String> savedClears = new java.util.LinkedHashSet<>(r.bossClears);
+        try {
+            int last = 0;
+            for (var d : com.dominiontrademarketing.kingdomcore.quest.BossPath.order()) {
+                int ready = com.dominiontrademarketing.kingdomcore.quest.BossPath.readyLevel(d.id());
+                if (ready <= 0) bad.add(d.id() + " has no ready level");
+                else if (ready <= last) bad.add(d.id() + " ready at Lv " + ready + ", not above the boss before (Lv " + last + ")");
+                last = Math.max(last, ready);
+            }
+            r.bossClears.clear();
+            r.level = 1;
+            var first = com.dominiontrademarketing.kingdomcore.quest.BossPath.json(hero).getAsJsonArray("bosses").get(0).getAsJsonObject();
+            if (!first.has("ready")) bad.add("boss path has no ready level for " + first.get("id").getAsString());
+            String steps = first.getAsJsonArray("steps").toString();
+            if (!steps.contains("Get to Lv")) bad.add("boss path at Lv 1 has no level step: " + steps);
+            r.level = 50;
+            steps = com.dominiontrademarketing.kingdomcore.quest.BossPath.json(hero).getAsJsonArray("bosses").get(0).getAsJsonObject().getAsJsonArray("steps").toString();
+            if (steps.contains("Get to Lv")) bad.add("boss path at Lv 50 still asks to level up: " + steps);
+        } finally {
+            r.level = savedLevel;
+            r.bossClears.clear();
+            r.bossClears.addAll(savedClears);
+        }
+        return verdict(bad, "");
     }
 
     private static boolean tier3Left(FakePlayer hero, com.dominiontrademarketing.kingdomcore.rules.ClassDefinition cls) {

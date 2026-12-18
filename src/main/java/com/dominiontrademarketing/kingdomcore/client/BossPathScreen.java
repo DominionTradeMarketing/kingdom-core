@@ -184,6 +184,14 @@ public class BossPathScreen extends Screen implements LayoutCheck {
         if (font.width(sub) > right - x) problems.add("boss path sub line cut: " + sub);
         g.drawString(font, Panels.fit(font, sub, right - x), x, y, 0xFF9AB8D0, false);
         y += 11;
+        int ready = ClientState.integer(b, "ready");
+        if (ready > 0 && !state.equals("beaten")) {
+            int lv = ClientState.integer(data, "level");
+            String readyText = lv >= ready ? "Ready at Lv " + ready + " · you're Lv " + lv + ", good to go"
+                    : "Ready at Lv " + ready + " · you're Lv " + lv + ", it will hit hard";
+            g.drawString(font, Panels.fit(font, readyText, right - x), x, y, lv >= ready ? 0xFF8CD880 : 0xFFE0A050, false);
+            y += 11;
+        }
         String needs = ClientState.str(b, "needs");
         if (state.equals("locked") && !needs.isEmpty()) {
             g.drawString(font, Panels.fit(font, needs + ".", right - x), x, y, 0xFFD08070, false);

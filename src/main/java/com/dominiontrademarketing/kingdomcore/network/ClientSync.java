@@ -605,6 +605,14 @@ public final class ClientSync {
             if (storyLeadsTo(r, dungeon.id())) continue;
             GlobalPos gate = data.gates().get(dungeon.id());
             if (gate == null) continue;
+            // Under the boss's ready level: level up first (bounties), with the boss as the second line (fix #10)
+            int ready = com.dominiontrademarketing.kingdomcore.quest.BossPath.readyLevel(dungeon.id());
+            GlobalPos board = npc(data, NpcManager.Role.QUEST_BOARD);
+            if (ready > r.level && board != null) {
+                JsonObject g = goalJson("Get to Lv " + ready + " for the " + dungeon.name() + " (you're Lv " + r.level + "): take bounties", board, player);
+                g.addProperty("also", "Then: the " + dungeon.name() + " at its gate");
+                return g;
+            }
             return goalJson("Defeat the " + dungeon.name() + " at its gate", gate, player);
         }
         if (r.activeQuests.isEmpty() && npc(data, NpcManager.Role.QUEST_BOARD) != null) {
