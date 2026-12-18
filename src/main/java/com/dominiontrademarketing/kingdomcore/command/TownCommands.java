@@ -112,7 +112,7 @@ public final class TownCommands {
                                                                 IntegerArgumentType.getInteger(c, "check")))))
                                                 .then(Commands.literal("take").then(Commands.argument("offer", IntegerArgumentType.integer(0, 3))
                                                         .executes(c -> reply(c, p -> com.dominiontrademarketing.kingdomcore.npc.Reforge.take(p, IntegerArgumentType.getInteger(c, "slot"),
-                                                                IntegerArgumentType.getInteger(c, "check"), IntegerArgumentType.getInteger(c, "offer"))))))))
+                                                                IntegerArgumentType.getInteger(c, "check"), IntegerArgumentType.getInteger(c, "offer")))))))))
                         .then(Commands.literal("salvage").executes(c -> reply(c, com.dominiontrademarketing.kingdomcore.qol.Salvage::open))
                                 .then(Commands.literal("all").executes(c -> reply(c, com.dominiontrademarketing.kingdomcore.qol.Salvage::salvageAll)))
                                 .then(Commands.literal("armor")
