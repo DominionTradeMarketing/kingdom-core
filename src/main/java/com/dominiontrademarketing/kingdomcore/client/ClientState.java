@@ -84,6 +84,7 @@ public final class ClientState {
             case "kingdom" -> new KingdomScreen(o);
             case "station" -> new StationScreen(o);
             case "questlog" -> new QuestLogScreen();
+            case "bosses" -> new BossPathScreen(o);
             case "travel" -> new TravelScreen(o);
             case "pouch" -> new PouchScreen(o);
             default -> null;
@@ -189,6 +190,12 @@ public final class ClientState {
 
     public static JsonArray quests() {
         return state.has("quests") ? state.getAsJsonArray("quests") : new JsonArray();
+    }
+
+    /** The quest the log highlights as "do this next": {"id","why"}, or null. */
+    @Nullable
+    public static JsonObject questNext() {
+        return state.has("questNext") && state.get("questNext").isJsonObject() ? state.getAsJsonObject("questNext") : null;
     }
 
     /** Today's daily contracts: {"list":[{text, have, count, coins, done}], "resetIn", "chest", "chestCoins"}, or null. */
