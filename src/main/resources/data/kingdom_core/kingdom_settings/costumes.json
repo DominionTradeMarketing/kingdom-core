@@ -3,8 +3,14 @@
     "Costumes (person 2026-12-18: 'let people equip better cosmetics that show instead of their armor, make some cool costumes').",
     "Looks only: a costume never changes stats. Each one is Fantasy Armor pieces (borrowed by item id, never copied) with a dye.",
     "set = the Fantasy Armor set for all four pieces; helmet / chestplate / leggings / boots override one piece with another set.",
-    "dye = RRGGBB for the set's dyeable cloth and trim. source: shop (coins, bought in the Wardrobe), boss (target = dungeon id,",
-    "free once that boss is beaten) or level (free from that level). Everything here is Draft: names, colours, prices, sources.",
+    "dye = RRGGBB for the set's dyeable cloth and trim. Everything here is Draft: names, colours, prices, sources.",
+    "source (person 2026-12-18: 'make vanity items drop by progression too. Make all of my systems work together'):",
+    "  shop (coins, bought in the Wardrobe) · boss (target = dungeon id, on the first clear) · level (level = player level)",
+    "  kill (target = entity id, a rare world boss) · title (target = a title id from titles.json: bestiary, world events,",
+    "  Daily Chests, wild sites, lore, every boss) · mining (level = mining rank, 0 Novice .. 4 Deepmaster)",
+    "  quests (level = quests and bounties finished) · companions (level = companions recruited) · mounts (level = mounts owned)",
+    "  clan (level = clan kingdom tier, 0 Camp .. 5 Crown) · sieges (level = sieges the clan has won).",
+    "Once earned a costume is kept for good, even after leaving the clan.",
     "Read by look/Costumes on the server and every client straight from the mod jar. Order here is the order in the Wardrobe."
   ],
   "try_seconds": 30,
@@ -29,6 +35,27 @@
 
     {"id": "veteran", "name": "Valemark Veteran", "set": "hero", "dye": "20242C", "source": "level", "level": 20},
     {"id": "champion", "name": "Champion of Valemark", "set": "redeemer", "dye": "C9A04A", "source": "level", "level": 40},
-    {"id": "hollow_crown", "name": "Hollow Crown", "set": "dark_lord", "helmet": "golden_execution", "dye": "7A0E14", "source": "level", "level": 60}
+    {"id": "hollow_crown", "name": "Hollow Crown", "set": "dark_lord", "helmet": "golden_execution", "dye": "7A0E14", "source": "level", "level": 60},
+
+    {"id": "tollbridge_brute", "name": "Tollbridge Brute", "set": "dead_gladiator", "helmet": "old_knight", "dye": "4F6B2A", "source": "kill", "target": "kingdom_core:grimtooth"},
+    {"id": "gloomweaver", "name": "Gloomweaver", "set": "evening_ghost", "dye": "5B2A7A", "source": "kill", "target": "kingdom_core:mother_gloam"},
+    {"id": "crimson_court", "name": "Crimson Court", "set": "lady_maria", "dye": "A00F2C", "source": "kill", "target": "kingdom_core:crimson_countess"},
+    {"id": "moonhowl_stalker", "name": "Moonhowl Stalker", "set": "sunset_wings", "dye": "C9D2E0", "source": "kill", "target": "kingdom_core:pale_alpha"},
+    {"id": "stagcrown_warden", "name": "Stagcrown Warden", "set": "forgotten_trace", "helmet": "gilded_hunt", "dye": "3D5A2E", "source": "kill", "target": "kingdom_core:hollow_stag"},
+    {"id": "ilvraes_grace", "name": "Ilvrae's Grace", "set": "twinned", "helmet": "malenia", "dye": "7FE0C0", "source": "kill", "target": "kingdom_core:ilvrae"},
+    {"id": "cinderwing_regalia", "name": "Cinderwing Regalia", "set": "dragonslayer", "helmet": "sunset_wings", "dye": "D4421C", "source": "kill", "target": "kingdom_core:cinderwing"},
+
+    {"id": "realm_champion", "name": "Realm Champion", "set": "ornstein", "dye": "C9A04A", "source": "title", "target": "champion"},
+    {"id": "beastmaster", "name": "Beastmaster", "set": "flesh_of_the_feaster", "dye": "6B4A2A", "source": "title", "target": "scholar"},
+    {"id": "hero_of_the_wilds", "name": "Hero of the Wilds", "set": "hero", "helmet": "eclipse_soldier", "dye": "2E7D32", "source": "title", "target": "event_hero"},
+    {"id": "bounty_hunter", "name": "Bounty Hunter", "set": "ronin", "helmet": "thief", "dye": "4A3A28", "source": "title", "target": "dutiful"},
+    {"id": "wayfarer", "name": "Wayfarer's Garb", "set": "wandering_wizard", "dye": "7A5A30", "source": "title", "target": "wayfarer"},
+    {"id": "loremaster", "name": "Loremaster's Robes", "set": "wind_worshipper", "dye": "2A3F8A", "source": "title", "target": "loremaster"},
+    {"id": "deep_delver", "name": "Deep Delver", "set": "dawncrest", "helmet": "fog_guard", "dye": "4A5560", "source": "mining", "level": 2},
+    {"id": "guild_regular", "name": "Guild Regular", "set": "old_knight", "helmet": "eclipse_soldier", "dye": "2F3B2A", "source": "quests", "level": 20},
+    {"id": "warband_captain", "name": "Warband Captain", "set": "redeemer", "helmet": "hero", "dye": "3A4A7A", "source": "companions", "level": 3},
+    {"id": "cavalier", "name": "Cavalier", "set": "silver_knight", "helmet": "hero", "dye": "8A5A2B", "source": "mounts", "level": 3},
+    {"id": "kingsguard", "name": "Kingsguard", "set": "chess_board_knight", "helmet": "silver_knight", "dye": "7A1F1F", "source": "clan", "level": 1},
+    {"id": "siegebreaker", "name": "Siegebreaker", "set": "crucible_knight", "dye": "8A8F99", "source": "sieges", "level": 3}
   ]
 }

@@ -10,15 +10,18 @@ import java.util.function.Function;
 
 import javax.annotation.Nullable;
 
+import com.dominiontrademarketing.kingdomcore.data.Clan;
 import com.dominiontrademarketing.kingdomcore.data.Definitions;
 import com.dominiontrademarketing.kingdomcore.data.KingdomData;
 import com.dominiontrademarketing.kingdomcore.data.PlayerRecord;
 import com.dominiontrademarketing.kingdomcore.economy.Coins;
 import com.dominiontrademarketing.kingdomcore.gear.GearTiers;
 import com.dominiontrademarketing.kingdomcore.look.Costumes.Costume;
+import com.dominiontrademarketing.kingdomcore.mount.Mounts;
 import com.dominiontrademarketing.kingdomcore.network.ClientSync;
 import com.dominiontrademarketing.kingdomcore.network.Toasts;
 import com.dominiontrademarketing.kingdomcore.rules.DungeonDefinition;
+import com.dominiontrademarketing.kingdomcore.rules.KingdomTiers;
 import com.dominiontrademarketing.kingdomcore.util.Chat;
 import com.google.gson.JsonObject;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -30,11 +33,14 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.stats.Stats;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -45,9 +51,12 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
  *
  * <p>Like the outfit tab of Guild Wars 2 and the "hide helmet" switches of most RPGs: a costume is worn over the
  * armor and only changes how you look, and each armor piece (helmet, chest, legs, boots) can be hidden on its own.
- * Costumes are not items, so they never fill the bag: they are bought for coins right in the Wardrobe, earned by
- * beating a boss or reaching a level, and every class armor look comes free with its gear tier, so a look you liked
- * can stay on over stronger armor. Anything not owned can be tried on for a few seconds first.
+ * Costumes are not items, so they never fill the bag. A few are bought for coins right in the Wardrobe; the rest
+ * come from playing every other system (person 2026-12-18: "make vanity items drop by progression too. Make all of my
+ * systems work together"): gate bosses, rare world bosses, levels, titles, mining ranks, quests and bounties,
+ * companions, mounts, the clan kingdom and its sieges, each announced with a banner the moment it is earned. Every
+ * class armor look comes free with its gear tier, so a look you liked can stay on over stronger armor. Anything not
+ * owned can be tried on for a few seconds first.
  *
  * <p>Opened from the Kingdom menu (Character, Wardrobe) or /kingdom wardrobe. The choice is saved per player and
  * sent to every client with the HUD sync ("looks"), where {@link WardrobeClient} draws it.
@@ -76,18 +85,52 @@ public final class Wardrobe {
 
     // ------------------------------------------------------------ what a player owns and shows
 
-    /** True if this player may wear the costume. */
+    /**
+     * True if this player may wear the costume. A costume once bought or earned is kept for good (leaving the clan
+     * doesn't take the Kingsguard look away); gear looks follow the gear tier.
+     */
     public static boolean owns(ServerPlayer p, Costume c) {
+        if (c.source() == Costumes.Source.GEAR) return GearTiers.allowed(p) >= c.level();
+        if (record(p).costumes.contains(c.id())) return true;
+        if (c.source() == Costumes.Source.SHOP) return false;
+        long[] pr = progress(p, c);
+        return pr[0] >= pr[1];
+    }
+
+    /**
+     * How far along an earned costume is: {have, need}. Every other system feeds this: gate bosses, levels, rare
+     * world bosses, titles (bestiary, world events, Daily Chests, wild sites, lore), mining ranks, quests and
+     * bounties, companions, mounts, the clan kingdom and its sieges.
+     */
+    public static long[] progress(ServerPlayer p, Costume c) {
         PlayerRecord r = record(p);
         return switch (c.source()) {
-            case SHOP -> r.costumes.contains(c.id());
-            case BOSS -> r.bossClears.contains(c.target());
-            case LEVEL -> r.level >= c.level();
-            case GEAR -> GearTiers.allowed(p) >= c.level();
+            case SHOP -> new long[] {r.costumes.contains(c.id()) ? 1 : 0, 1};
+            case BOSS -> new long[] {r.bossClears.contains(c.target()) ? 1 : 0, 1};
+            case LEVEL -> new long[] {r.level, c.level()};
+            case KILL -> {
+                var type = BuiltInRegistries.ENTITY_TYPE.getOptional(ResourceLocation.tryParse(c.target())).orElse(null);
+                yield new long[] {type == null ? 0 : Math.min(1, p.getStats().getValue(Stats.ENTITY_KILLED.get(type))), 1};
+            }
+            case TITLE -> new long[] {r.titles.contains(c.target()) ? 1 : 0, 1};
+            case MINING -> new long[] {r.miningRank, c.level()};
+            case QUESTS -> new long[] {r.completedQuests.size(), c.level()};
+            case COMPANIONS -> new long[] {r.companions.size(), c.level()};
+            case MOUNTS -> new long[] {Mounts.stable(p).owned.size(), c.level()};
+            case CLAN -> {
+                Clan clan = KingdomData.get(p.server).clanOf(p.getUUID());
+                // tier 0 is the Camp, so being in a clan with a kingdom counts from "tier + 1"
+                yield new long[] {clan == null || clan.heart == null ? 0 : clan.tier + 1, c.level() + 1};
+            }
+            case SIEGES -> {
+                Clan clan = KingdomData.get(p.server).clanOf(p.getUUID());
+                yield new long[] {clan == null ? 0 : clan.raidsWon, c.level()};
+            }
+            case GEAR -> new long[] {GearTiers.allowed(p), c.level()};
         };
     }
 
-    /** How a costume is got, like "300 coins" or "Beat the Naga". */
+    /** How a costume is got, like "300 coins", "Beat the Naga" or "Slay Grimtooth". */
     public static String how(Costume c) {
         return switch (c.source()) {
             case SHOP -> c.coins() + " coins";
@@ -96,8 +139,33 @@ public final class Wardrobe {
                 yield "Beat the " + (d == null ? c.target() : d.name());
             }
             case LEVEL -> "Reach Lv " + c.level();
+            case KILL -> {
+                var type = BuiltInRegistries.ENTITY_TYPE.getOptional(ResourceLocation.tryParse(c.target())).orElse(null);
+                yield "Slay " + (type == null ? c.target() : type.getDescription().getString()) + ", a rare boss";
+            }
+            case TITLE -> {
+                var t = Definitions.titles().title(c.target());
+                yield t == null ? "Earn the title " + c.target() : t.desc() + " (title: " + t.name() + ")";
+            }
+            case MINING -> {
+                var ranks = Definitions.mining().perks().ranks();
+                yield "Reach mining rank " + (c.level() < ranks.size() ? ranks.get(c.level()).name() : String.valueOf(c.level()));
+            }
+            case QUESTS -> "Finish " + c.level() + " different quests or bounties";
+            case COMPANIONS -> "Recruit " + c.level() + " companions";
+            case MOUNTS -> "Own " + c.level() + " mounts";
+            case CLAN -> c.level() <= 0 ? "Found or join a clan kingdom"
+                    : "Be in a clan whose kingdom is " + KingdomTiers.NAMES.get(Math.min(c.level(), KingdomTiers.NAMES.size() - 1)) + " or better";
+            case SIEGES -> "Win " + c.level() + " sieges with your clan";
             case GEAR -> "Comes with gear tier " + c.level();
         };
+    }
+
+    /** {@link #how} with the count so far for the counted ones: "Own 3 mounts (1 / 3)". */
+    private static String howFar(ServerPlayer p, Costume c) {
+        long[] pr = progress(p, c);
+        return pr[1] > 1 && c.source() != Costumes.Source.SHOP && c.source() != Costumes.Source.CLAN
+                ? how(c) + " (" + Math.min(pr[0], pr[1]) + " / " + pr[1] + ")" : how(c);
     }
 
     /** The costume being tried on right now, or null. */
@@ -241,11 +309,22 @@ public final class Wardrobe {
             if (c.source() == Costumes.Source.SHOP || r.costumes.contains(c.id()) || !owns(p, c)) continue;
             r.costumes.add(c.id());
             KingdomData.get(p.server).setDirty();
-            Toasts.show(p, "found", "New costume", c.name(), "Put it on in the Wardrobe (Kingdom menu, Character)", List.of());
+            Toasts.show(p, "found", "New costume", c.name(), earnedLine(c) + " · Wardrobe (Kingdom menu, Character)", List.of());
+            p.sendSystemMessage(Component.literal("New costume: " + c.name() + ". ").withStyle(ChatFormatting.GOLD)
+                    .append(Chat.button("[Open Wardrobe]", "/kingdom wardrobe", "See it and put it on", ChatFormatting.GREEN)));
         }
     }
 
     // ------------------------------------------------------------ the Wardrobe page
+
+    private static int group(Costume c) {
+        return switch (c.source()) {
+            case SHOP -> 0;
+            case BOSS, KILL -> 1;
+            case CLAN, SIEGES -> 3;
+            default -> 2;
+        };
+    }
 
     private static String icon(Costume c) {
         return GearLooks.ARMOR_MOD + ":" + c.sets()[1] + "_chestplate";
@@ -274,7 +353,7 @@ public final class Wardrobe {
                 if (r.coins >= tried.coins()) d.action(icon(tried), "Buy " + tried.name(), tried.coins() + " coins · yours for good", "kingdom wardrobe buy " + tried.id());
                 else d.locked(icon(tried), "Buy " + tried.name(), tried.coins() + " coins · you have " + r.coins);
             } else {
-                d.info(icon(tried), tried.name(), how(tried) + " to keep it");
+                d.info(icon(tried), tried.name(), howFar(p, tried) + " to keep it");
             }
             d.action("minecraft:barrier", "Take it off", "Back to " + (worn == null ? "my armor" : worn.name()), "kingdom wardrobe wear " + (worn == null ? "none" : worn.id()));
         }
@@ -302,22 +381,51 @@ public final class Wardrobe {
         for (Costume c : Costumes.looks()) if (owns(p, c)) row(d, c, worn);
         d.info("minecraft:paper", "More with every gear tier", "Each class's armor look unlocks with its tier, to wear over any armor");
 
-        d.section("More costumes");
+        // what is still to get, grouped by the part of the game that gives it
+        String[] groups = {"For coins", "From bosses", "From your journey", "From your clan kingdom"};
         boolean more = false;
-        for (Costume c : Costumes.named()) {
-            if (owns(p, c)) continue;
-            more = true;
-            d.action(icon(c), c.name(), how(c) + " · click to try it on", "kingdom wardrobe try " + c.id());
+        for (int g = 0; g < groups.length; g++) {
+            boolean head = false;
+            for (Costume c : Costumes.named()) {
+                if (group(c) != g || owns(p, c)) continue;
+                if (!head) d.section(groups[g]);
+                head = true;
+                more = true;
+                d.action(icon(c), c.name(), howFar(p, c) + " · click to try it on", "kingdom wardrobe try " + c.id());
+            }
         }
-        if (!more) d.info("minecraft:paper", "You have every costume", "");
+        if (!more) {
+            d.section("More costumes");
+            d.info("minecraft:paper", "You have every costume", "");
+        }
         d.close("Done");
         ClientSync.openDialog(p, d);
         return Component.empty();
     }
 
+    /** Why the player has it, in the past: "Won from the Naga", "For 3 mounts". */
+    private static String earnedLine(Costume c) {
+        return switch (c.source()) {
+            case SHOP -> "Bought";
+            case BOSS -> how(c).replace("Beat the", "Won from the");
+            case LEVEL -> "For reaching Lv " + c.level();
+            case KILL -> how(c).replace("Slay ", "Taken from ").replace(", a rare boss", "");
+            case TITLE -> {
+                var t = Definitions.titles().title(c.target());
+                yield "For the title " + (t == null ? c.target() : t.name());
+            }
+            case MINING -> how(c).replace("Reach mining", "For mining");
+            case QUESTS -> "For " + c.level() + " quests and bounties";
+            case COMPANIONS -> "For " + c.level() + " companions";
+            case MOUNTS -> "For " + c.level() + " mounts";
+            case CLAN -> "For your clan kingdom";
+            case SIEGES -> "For " + c.level() + " sieges won";
+            case GEAR -> cap(c.target()) + " armor, tier " + c.level();
+        };
+    }
+
     private static void row(ClientSync.Dialog d, Costume c, @Nullable Costume worn) {
-        String what = c.source() == Costumes.Source.GEAR ? cap(c.target()) + " armor, tier " + c.level() : how(c).replace("Beat the", "Won from the").replace("Reach", "Reached");
-        if (c.source() == Costumes.Source.SHOP) what = "Bought";
+        String what = earnedLine(c);
         if (worn != null && worn.id().equals(c.id())) d.info(icon(c), c.name(), what).tag("Wearing");
         else d.action(icon(c), c.name(), what + " · click to wear", "kingdom wardrobe wear " + c.id());
     }

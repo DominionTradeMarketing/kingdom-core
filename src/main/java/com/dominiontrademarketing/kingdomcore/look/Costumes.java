@@ -36,13 +36,14 @@ public final class Costumes {
     /** Prefix of the id of a plain gear look ("look:silver_knight"). */
     public static final String LOOK = "look:";
 
-    public enum Source { SHOP, BOSS, LEVEL, GEAR }
+    /** Where a costume comes from; {@link Wardrobe} knows how each is earned. GEAR is a plain class armor look. */
+    public enum Source { SHOP, BOSS, LEVEL, KILL, TITLE, MINING, QUESTS, COMPANIONS, MOUNTS, CLAN, SIEGES, GEAR }
 
     /**
      * @param sets the Fantasy Armor set of the helmet, chestplate, leggings and boots, in {@link #SLOTS} order
      * @param dye RRGGBB, or -1 for the set's own colours
-     * @param target dungeon id for {@link Source#BOSS}; the class id for {@link Source#GEAR}
-     * @param level player level for {@link Source#LEVEL}; the gear tier for {@link Source#GEAR}
+     * @param target what a boss, kill or title costume asks for (dungeon, entity or title id); the class id for {@link Source#GEAR}
+     * @param level how much a counted source asks for (player level, mining rank, quests done, ...); the gear tier for {@link Source#GEAR}
      */
     public record Costume(String id, String name, String[] sets, int dye, Source source, int coins, String target, int level) {
         /** The Fantasy Armor item this costume shows in {@code slot}, or null for a slot that isn't armor. */
@@ -126,13 +127,13 @@ public final class Costumes {
     }
 
     /**
-     * Boot check: every piece of every costume is a real Fantasy Armor item, every boss and level a costume asks for
-     * exists, shop costumes have a price, names fit the Wardrobe rows and no two costumes look the same.
+     * Boot check: every piece of every costume is a real Fantasy Armor item, every boss, creature, title, rank and level
+     * a costume asks for exists, shop costumes have a price, names fit the Wardrobe rows and no two costumes look the same.
      */
     public static String selfTest() {
         List<String> bad = new ArrayList<>();
         Map<String, String> seen = new LinkedHashMap<>();
-        int shop = 0, boss = 0, level = 0;
+        int shop = 0, earned = 0;
         for (Costume c : NAMED.values()) {
             if (c.id().startsWith(LOOK) || !c.id().matches("[a-z0-9_]+")) bad.add("bad costume id " + c.id());
             if (c.name().isBlank() || c.name().length() > 24) bad.add(c.id() + ": name must be 1 to 24 letters");
@@ -151,19 +152,34 @@ public final class Costumes {
                     if (c.coins() <= 0) bad.add(c.id() + ": a shop costume needs a price");
                 }
                 case BOSS -> {
-                    boss++;
                     if (Definitions.dungeon(c.target()) == null) bad.add(c.id() + ": no boss " + c.target());
                 }
                 case LEVEL -> {
-                    level++;
                     if (c.level() < 2 || c.level() > Definitions.levels().statCap()) bad.add(c.id() + ": level " + c.level() + " can't be reached");
                 }
-                default -> bad.add(c.id() + ": source must be shop, boss or level");
+                case KILL -> {
+                    ResourceLocation type = ResourceLocation.tryParse(c.target());
+                    if (type == null || !BuiltInRegistries.ENTITY_TYPE.containsKey(type)) bad.add(c.id() + ": no creature " + c.target());
+                }
+                case TITLE -> {
+                    if (Definitions.titles().title(c.target()) == null) bad.add(c.id() + ": no title " + c.target());
+                }
+                case MINING -> {
+                    if (c.level() < 1 || c.level() >= Definitions.mining().perks().ranks().size()) bad.add(c.id() + ": no mining rank " + c.level());
+                }
+                case CLAN -> {
+                    if (c.level() < 0 || c.level() > 5) bad.add(c.id() + ": no clan kingdom tier " + c.level());
+                }
+                case QUESTS, COMPANIONS, MOUNTS, SIEGES -> {
+                    if (c.level() < 1) bad.add(c.id() + ": needs a count (level) of 1 or more");
+                }
+                case GEAR -> bad.add(c.id() + ": gear looks are made from gear_looks.json, not listed here");
             }
+            if (c.source() != Source.SHOP) earned++;
         }
         if (NAMED.isEmpty()) bad.add("no costumes");
         if (LOOKS.isEmpty()) bad.add("no gear looks");
         if (!bad.isEmpty()) return "FAIL " + bad;
-        return "OK " + NAMED.size() + " costumes (" + shop + " for coins, " + boss + " from bosses, " + level + " from levels) and " + LOOKS.size() + " gear looks";
+        return "OK " + NAMED.size() + " costumes (" + shop + " for coins, " + earned + " earned by playing) and " + LOOKS.size() + " gear looks";
     }
 }
