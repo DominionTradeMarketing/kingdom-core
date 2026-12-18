@@ -19,6 +19,7 @@
     {"id": "lichbane", "name": "Lichbane", "color": "light_purple", "desc": "Beat the Twilight Lich", "type": "boss", "target": "lich"},
     {"id": "hydra_hunter", "name": "Hydra Hunter", "color": "red", "desc": "Beat the Hydra", "type": "boss", "target": "hydra"},
     {"id": "queenslayer", "name": "Queenslayer", "color": "white", "desc": "Beat the Snow Queen", "type": "boss", "target": "snow_queen"},
+    {"id": "bellbreaker", "name": "Bellbreaker", "color": "dark_aqua", "desc": "Beat the Drowned Bishop", "type": "boss", "target": "drowned_bishop"},
     {"id": "champion", "name": "Champion of the Realm", "color": "gold", "desc": "Beat every gate boss", "type": "all_bosses"},
     {"id": "trollbane", "name": "Trollbane", "color": "dark_green", "desc": "Slay Grimtooth", "type": "kill", "target": "kingdom_core:grimtooth"},
     {"id": "moonhunter", "name": "Moonhunter", "color": "gray", "desc": "Slay the Pale Alpha", "type": "kill", "target": "kingdom_core:pale_alpha"},

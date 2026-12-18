@@ -102,7 +102,7 @@ ANIMS = {}
 # A one-handed dash: coil with the blade drawn back, then burst forward low in a long stride, sword arm
 # straight out ahead with the blade turned to run on from the fist (sword pitch ~1.4) so the point
 # leads, the free arm flung back for balance. The front foot plants for a final reaching thrust,
-# the body rocks on past it, and the blade turns back to normal as the arm comes down.
+# the body rocks on past it, and the arm comes down with the blade still held level, point forward.
 def _dash_arm(lean, reach=1.45, dz=-2.0):
     """Sword arm held out in front: reach = how far it swings forward in the world (pi/2 = level)."""
     return P(R(pitch=lean - reach, yaw=-0.04, roll=0.04, dz=dz, dy=-0.5), sword(pitch=1.4))
@@ -128,9 +128,9 @@ ANIMS["charge"] = Anim("Coil, then a low one-handed dash with the sword thrust o
     (13, OUT, P(hips(pitch=-0.66, yaw=0.2, roll=-0.03, z=-0.37), _dash_arm(-0.66, reach=1.52, dz=-5),
                 Lf(pitch=1.05, yaw=0.15, roll=-0.6, dz=1.5), legs(0.85, -0.9, 0.05, -0.08, ldz=-1.5),
                 head(pitch=-0.38))),
-    (17, SINE, P(hips(pitch=-0.18, yaw=0.05, z=-0.1), R(pitch=-0.9, yaw=-0.1, dz=-1), sword(pitch=0.3),
+    (17, SINE, P(hips(pitch=-0.18, yaw=0.05, z=-0.1), R(pitch=-0.9, yaw=-0.1, dz=-1), sword(pitch=0.68),
                  Lf(pitch=0.3, roll=-0.25), legs(0.3, -0.35, 0.03, -0.04), head(pitch=-0.05))),
-    (21, SINE, P(hips(pitch=-0.03), R(pitch=-0.3), sword(), Lf(pitch=0.05, roll=-0.08), legs(0.08, -0.08))),
+    (21, SINE, P(hips(pitch=-0.03), R(pitch=-0.3), sword(pitch=0.22), Lf(pitch=0.05, roll=-0.08), legs(0.08, -0.08))),
 ], head_follow=(0.6, 0.15))
 
 # --- Cleave: one wide, flat, two-handed sweep from the right across the whole front ---------------
@@ -429,8 +429,8 @@ def solve(anim, a, t):
     out["body"] = body
     if "sword" in a:
         sp, sy, sr = g("sword", "pitch"), g("sword", "yaw"), g("sword", "roll")
-        turned = rig.mv(rig.rot(sp, sy, sr), rig.HAND)
-        out["rightItem"] = dict(pitch=sp, yaw=sy, roll=sr, **{k: rig.HAND[i] - turned[i] for i, k in enumerate("xyz")})
+        ip, iy, ir = rig.item_turn(sp, sy, sr)
+        out["rightItem"] = dict(pitch=ip, yaw=iy, roll=ir, x=0.0, y=0.0, z=0.0)
     return out
 
 

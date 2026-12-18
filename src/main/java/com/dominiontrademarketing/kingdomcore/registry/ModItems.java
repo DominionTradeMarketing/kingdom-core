@@ -29,6 +29,12 @@ public final class ModItems {
             "crone_brew", "grave_iron", "necrotic_bone", "cursed_wrap", "banshee_veil", "frost_shard", "sand_gel", "goblin_trinket",
             "thorn_hide", "scorpion_stinger", "golem_crystal", "wisp_essence", "harpy_feather", "burrower_fang");
 
+    /**
+     * Act 2 gate boss drops: the alloy part for the next gear tier and the first-clear trophy (keepsake, like the
+     * Twilight Forest trophies). Textures: tools/enemies/act2_items.py.
+     */
+    public static final List<String> GATE_PARTS = List.of("tideglass", "drowned_bishop_trophy");
+
     /** Secret items from the rare bosses (not craftable, not in the creative tabs). */
     public static final List<String> SECRETS = List.of("tollbreaker_maul", "gelheart_chestplate", "crimson_kiss", "moonhide_hood",
             "hollowhorn", "veilstep_boots", "wyrmscale_shield");
@@ -84,6 +90,8 @@ public final class ModItems {
         egg("hollow_stag", ModBosses.HOLLOW_STAG, 0xc8d4dc, 0x60b8f8);
         egg("ilvrae", ModBosses.ILVRAE, 0x2a1a3a, 0xb060f0);
         egg("cinderwing", ModBosses.CINDERWING, 0x3a1a14, 0xf08020);
+        egg("drowned_bishop", ModGateBosses.DROWNED_BISHOP, 0x28444c, 0xd0aa48);
+        for (String id : GATE_PARTS) DROP_ITEMS.add(ITEMS.registerSimpleItem(id));
         ITEMS.register("tollbreaker_maul", SecretItems.TollbreakerMaul::new);
         ITEMS.register("crimson_kiss", SecretItems.CrimsonKiss::new);
         ITEMS.register("gelheart_chestplate", SecretItems::gelheart);

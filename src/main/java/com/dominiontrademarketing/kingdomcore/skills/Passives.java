@@ -38,12 +38,18 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
  */
 public final class Passives {
     /** Every passive this code knows how to run, keyed "class:skill". The boot check compares this with the data files. */
-    public static final java.util.Set<String> KNOWN = java.util.Set.of(
+    public static final java.util.Set<String> KNOWN = union(SpinOffSkills.PASSIVES,
             "warrior:toughness", "warrior:bloodlust", "warrior:last_stand", "warrior:weapon_master",
             "assassin:light_feet", "assassin:evasion", "assassin:vanish", "assassin:assassins_focus",
             "archer:eagle_eye", "archer:full_quiver", "archer:wind_step", "archer:hunters_instinct",
             "bastion:fortitude", "bastion:thorns", "bastion:bulwark", "bastion:second_wind",
             "mage:mana_flow", "mage:ignite", "mage:frostbite", "mage:arcane_mastery");
+
+    private static java.util.Set<String> union(java.util.Set<String> extra, String... base) {
+        java.util.Set<String> all = new java.util.HashSet<>(java.util.Set.of(base));
+        all.addAll(extra);
+        return java.util.Set.copyOf(all);
+    }
 
     private Passives() {}
 
@@ -122,6 +128,7 @@ public final class Passives {
             if (has(p, "mage", "frostbite") && victim.getTicksFrozen() > 0) mult *= 1.2f;
             if (skillHit && has(p, "mage", "arcane_mastery")) mult *= 1.15f;
             amount *= mult;
+            amount = SpinOffSkills.onAttack(p, victim, amount, direct == p || skillHit);
             if (skillHit && has(p, "warrior", "bloodlust")) p.heal(amount * 0.15f);
         }
 
@@ -129,6 +136,7 @@ public final class Passives {
         if (!source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) amount = BastionSkills.shareDamage(victim, amount);
 
         if (victim instanceof ServerPlayer v) {
+            amount = SpinOffSkills.onHurt(v, attacker, amount);
             if (attacker instanceof LivingEntity && attacker != v && has(v, "assassin", "evasion") && v.getRandom().nextFloat() < 0.15f) {
                 level.sendParticles(ParticleTypes.CLOUD, v.getX(), v.getY(1.0), v.getZ(), 8, 0.3, 0.3, 0.3, 0.02);
                 v.displayClientMessage(net.minecraft.network.chat.Component.literal("Dodged!"), true);
@@ -156,6 +164,7 @@ public final class Passives {
 
     /** Vanish: an Assassin's kill resets Shadow Step. */
     public static void onDeath(LivingDeathEvent event) {
+        if (event.getSource().getEntity() instanceof ServerPlayer killer && event.getEntity() != killer) SpinOffSkills.onKill(killer, event.getEntity());
         if (event.getSource().getEntity() instanceof ServerPlayer p && has(p, "assassin", "vanish")) {
             Skills.resetCooldown(p, "shadow_step");
         }

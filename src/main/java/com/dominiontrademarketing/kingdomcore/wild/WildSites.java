@@ -802,6 +802,9 @@ public final class WildSites {
                     }
                 }
             }
+            // the ticket lives 30 s: renew it while waiting, or land that takes longer to make is dropped half-made
+            // and never loads (seen on mountain sites, 2026-12-18)
+            if (!ready) level.getChunkSource().addRegionTicket(FIND_TICKET, s.hit, 3, s.hit);
             if (!ready && level.getGameTime() - s.hitAt < 1200) continue;
             WildCacheBlockEntity be = ready ? cacheIn(level, s.siteId, s.box) : null;
             if (be == null && s.next < s.candidates.size()) {

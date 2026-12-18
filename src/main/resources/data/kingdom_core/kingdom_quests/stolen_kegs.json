@@ -8,8 +8,10 @@
     {
       "type": "deliver",
       "target": "minecraft:barrel",
-      "text": "Barrels",
-      "count": 10
+      "text": "Stolen kegs",
+      "count": 6,
+      "from": "kingdom_core:road_bandit",
+      "hint": "Road bandits took them: each one drops a keg. Follow the arrow."
     }
   ],
   "rewards": {

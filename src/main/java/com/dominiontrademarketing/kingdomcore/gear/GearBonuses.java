@@ -76,7 +76,8 @@ public final class GearBonuses {
     }
 
     static boolean isClass(ServerPlayer player, GearDefinition def) {
-        return def.classId().equals(KingdomData.get(player.server).player(player.getUUID()).classId);
+        // a spin-off (Werewolf, Berserker...) gets its base class's set bonuses
+        return def.classId().equals(Definitions.family(KingdomData.get(player.server).player(player.getUUID()).classId));
     }
 
     static String className(GearDefinition def) {

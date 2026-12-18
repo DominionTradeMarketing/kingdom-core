@@ -34,7 +34,8 @@
     {"boss": "knight_phantom", "map": [0.66, 0.44], "name": "Knight Stronghold", "hours": 5, "loot": {"minecraft:gold_ingot": 4, "minecraft:iron_ingot": 8, "minecraft:diamond": 1}},
     {"boss": "ur_ghast", "map": [0.75, 0.26], "name": "Dark Tower", "hours": 6, "loot": {"twilightforest:fiery_tears": 3, "twilightforest:carminite": 3, "minecraft:gold_ingot": 2}},
     {"boss": "alpha_yeti", "map": [0.4, 0.17], "name": "Yeti Lair", "hours": 7, "loot": {"twilightforest:alpha_yeti_fur": 2, "minecraft:blue_ice": 2, "minecraft:diamond": 2, "twilightforest:arctic_fur": 6}},
-    {"boss": "snow_queen", "map": [0.513, 0.13], "name": "Aurora Palace", "hours": 8, "loot": {"minecraft:packed_ice": 16, "minecraft:gold_block": 2, "twilightforest:alpha_yeti_fur": 1, "twilightforest:arctic_fur": 6}}
+    {"boss": "snow_queen", "map": [0.513, 0.13], "name": "Aurora Palace", "hours": 8, "loot": {"minecraft:packed_ice": 16, "minecraft:gold_block": 2, "twilightforest:alpha_yeti_fur": 1, "twilightforest:arctic_fur": 6}},
+    {"boss": "drowned_bishop", "map": [0.86, 0.9], "name": "Sunken Cathedral", "hours": 9, "loot": {"kingdom_core:tideglass": 2, "minecraft:prismarine_shard": 12, "minecraft:gold_ingot": 4}}
   ],
   "training": {"max_level": 5, "minutes_per_level": 20, "coins_per_level": 100, "grounds_speed": 2, "health_per_level": 0.2, "power_per_level": 0.2, "empowered_level": 3}
 }

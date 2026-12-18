@@ -253,8 +253,8 @@ public final class Profile {
     /** The boot check: own and friend's profile build, show the right things, and coins stay private. */
     public static String selfTest(ServerPlayer hero, ServerPlayer friend) {
         List<String> bad = new ArrayList<>();
-        if (!rank(1).equals("Wanderer") || !rank(10).equals("Adventurer") || !rank(49).equals("Hero") || !rank(80).equals("Legend")) {
-            bad.add("ranks wrong: " + rank(1) + "/" + rank(10) + "/" + rank(49) + "/" + rank(80));
+        if (!rank(1).equals("Wanderer") || !rank(10).equals("Adventurer") || !rank(49).equals("Hero") || !rank(59).equals("Legend") || !rank(80).equals("Mythic")) {
+            bad.add("ranks wrong: " + rank(1) + "/" + rank(10) + "/" + rank(49) + "/" + rank(59) + "/" + rank(80));
         }
         PlayerRecord r = record(hero);
         String savedTitle = r.title;

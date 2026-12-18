@@ -107,6 +107,12 @@ public final class PlayerRecord {
     public final Set<String> biomes = new LinkedHashSet<>();
     /** Level powers the player switched off: "aura", "heroic_leap". */
     public final Set<String> powersOff = new LinkedHashSet<>();
+    /** Spin-off classes this player has unlocked (skills/SpinOffs). Kept forever. */
+    public final Set<String> classUnlocks = new LinkedHashSet<>();
+    /** Spin-off trial progress: enemies finished with the parent class's skills, per spin-off id. */
+    public final Map<String, Integer> trialKills = new LinkedHashMap<>();
+    /** Rare world bosses this player slew or helped slay, as entity ids (for spin-off unlocks). */
+    public final Set<String> rareKills = new LinkedHashSet<>();
 
     public record ReturnPoint(String dimension, double x, double y, double z, float yaw, float pitch) {
         CompoundTag save() {
@@ -140,7 +146,12 @@ public final class PlayerRecord {
 
     /** True if the player's current class has this skill bought. */
     public boolean has(String classId, String skillId) {
-        return classId.equals(this.classId) && skills.getOrDefault(classId, Set.of()).contains(skillId);
+        if (classId.equals(this.classId)) return skills.getOrDefault(classId, Set.of()).contains(skillId);
+        // a spin-off runs the skills it keeps from its parent: "warrior:toughness" counts for a Werewolf who owns it
+        var current = Definitions.classes().get(this.classId);
+        if (current == null || !current.spinOff()) return false;
+        var skill = current.skill(skillId);
+        return skill != null && classId.equals(skill.from()) && skills.getOrDefault(this.classId, Set.of()).contains(skillId);
     }
 
     CompoundTag save() {
@@ -218,6 +229,11 @@ public final class PlayerRecord {
         t.putLong("xp", xp);
         t.put("biomes", strings(biomes));
         t.put("powersOff", strings(powersOff));
+        t.put("classUnlocks", strings(classUnlocks));
+        t.put("rareKills", strings(rareKills));
+        CompoundTag trials = new CompoundTag();
+        trialKills.forEach(trials::putInt);
+        t.put("trialKills", trials);
         return t;
     }
 
@@ -292,6 +308,10 @@ public final class PlayerRecord {
         r.xp = Math.max(0, t.getLong("xp"));
         readStrings(t.getList("biomes", Tag.TAG_STRING), r.biomes);
         readStrings(t.getList("powersOff", Tag.TAG_STRING), r.powersOff);
+        readStrings(t.getList("classUnlocks", Tag.TAG_STRING), r.classUnlocks);
+        readStrings(t.getList("rareKills", Tag.TAG_STRING), r.rareKills);
+        CompoundTag trials = t.getCompound("trialKills");
+        for (String k : trials.getAllKeys()) r.trialKills.put(k, trials.getInt(k));
         return r;
     }
 

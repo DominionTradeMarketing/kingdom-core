@@ -11,7 +11,6 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.phys.Vec3;
 
 /** Warrior: melee damage. Numbers are Draft. */
@@ -29,7 +28,7 @@ final class WarriorSkills {
     }
 
     private static float weapon(ServerPlayer p) {
-        return (float) p.getAttributeValue(Attributes.ATTACK_DAMAGE);
+        return Abilities.weaponDamage(p);
     }
 
     private static void sound(ServerPlayer p, net.minecraft.sounds.SoundEvent s, float vol, float pitch) {

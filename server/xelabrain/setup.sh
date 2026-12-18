@@ -14,11 +14,13 @@ TF_VERSION="4.8.3344"
 RU_VERSION="0.6-neoforge-21.1"
 LITHO_VERSION="1.8.1-neoforge-21.1"
 TECTONIC_VERSION="bI5cwLwn"   # Tectonic 3.0.12 (Modrinth version id)
-GECKOLIB_VERSION="4.7.1"      # same as gradle.properties (animated enemies)
+GECKOLIB_VERSION="4.7.7"      # same as gradle.properties (animated enemies; Fantasy Armor needs 4.7.7+)
 BETTER_COMBAT_VERSION="VhIOvcXP"   # Better Combat 2.4.0 (Modrinth version id, same as gradle.properties)
 PLAYERANIMATOR_VERSION="HJZB6bmA"  # Player Animator 2.0.4, needed by Better Combat
 CLOTH_CONFIG_VERSION="hKRoaPL6"    # Cloth Config 15.0.166, needed by Better Combat
 CURIOS_VERSION="8lywiRts"          # Curios 9.6.1, the ring slot for class rings (same as gradle.properties)
+FANTASY_ARMOR_VERSION="zp0jA17O"   # Fantasy Armor 1.3.1: the 3D armor looks our gear wears (same as gradle.properties)
+FANTASY_WEAPONS_VERSION="KTq0GVPl" # Fantasy Weapons 1.0: the big weapon models our gear wears
 REPO="xelaton/kingdom-core"
 SERVER_DIR="${1:-$HOME/kingdom-core-server}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -78,6 +80,9 @@ get_modrinth playeranimator "$PLAYERANIMATOR_VERSION"
 get_modrinth cloth-config "$CLOTH_CONFIG_VERSION"
 # Curios: the ring slot for Jeweler class rings (every client needs it too)
 get_modrinth curios "$CURIOS_VERSION"
+# Fantasy Armor + Fantasy Weapons: our gear wears their models (every client needs them too)
+get_modrinth fantasy_armor "$FANTASY_ARMOR_VERSION"
+get_modrinth fantasy_weapons "$FANTASY_WEAPONS_VERSION"
 
 # 2c. GeckoLib (animated enemy models; every client needs it too)
 GECKO_JAR="mods/geckolib-neoforge-1.21.1-${GECKOLIB_VERSION}.jar"
