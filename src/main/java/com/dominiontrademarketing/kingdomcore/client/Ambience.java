@@ -142,7 +142,7 @@ public final class Ambience {
         boolean morning = day >= 22500 || day < 1500;
         boolean rain = level.isRaining();
         BlockPos me = mc.player.blockPosition();
-        int playerSurface = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, me.getX(), me.getZ());
+        int playerSurface = ground(level, me.getX(), me.getZ());
         if (me.getY() < playerSurface - 12) { // underground
             why = "underground: y " + me.getY() + " under surface " + playerSurface;
             return;
@@ -153,7 +153,7 @@ public final class Ambience {
         int tries = Math.max(1, (int) (TRIES * scale));
         for (int i = 0; i < tries && alive < cap; i++) {
             int x = me.getX() + r.nextInt(RANGE * 2 + 1) - RANGE, z = me.getZ() + r.nextInt(RANGE * 2 + 1) - RANGE;
-            int surf = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+            int surf = ground(level, x, z);
             tried++;
             if (Math.abs(surf - me.getY()) > 20) {
                 tooSteep++;
@@ -202,6 +202,23 @@ public final class Ambience {
                 flock(mc, level, r, me, playerSurface);
             }
         }
+    }
+
+    /**
+     * The ground at (x, z), under any tree canopy: the y of the first open block above it. The client only gets the
+     * MOTION_BLOCKING and WORLD_SURFACE heightmaps from the server (the "no leaves" one reads as the world's bottom
+     * there: agent play test 2026-12-18, "surface -64"), so this walks down from the top through leaves and air.
+     */
+    private static int ground(ClientLevel level, int x, int z) {
+        int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos(x, y, z);
+        for (int i = 0; i < 40 && y > level.getMinBuildHeight(); i++) {
+            p.setY(y - 1);
+            BlockState s = level.getBlockState(p);
+            if (!s.isAir() && !s.is(BlockTags.LEAVES) && (s.blocksMotion() || !s.getFluidState().isEmpty())) break;
+            y--;
+        }
+        return y;
     }
 
     /** The lowest leaf block over (x, z) within 14 blocks above the ground that has air under it, or null. */
