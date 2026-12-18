@@ -129,21 +129,20 @@ final class ArcherSkills {
         }
     }
 
-    /** One arrow onto an enemy, led a little so a walking enemy is still hit. With no room overhead it is hit directly. */
+    /**
+     * One arrow onto an enemy, from at most 3 blocks over its head so it lands within 2 ticks and a walking enemy
+     * can't step out from under it. With no room overhead the enemy is hit directly.
+     */
     private static void rainOn(ServerPlayer p, ServerLevel level, LivingEntity t) {
         double top = t.getY() + t.getBbHeight();
         Vec3 head = new Vec3(t.getX(), top + 0.05, t.getZ());
-        double room = Abilities.headroom(level, head, 5.3);
+        double room = Abilities.headroom(level, head, 3.3);
         if (room < 0.9) {
             Abilities.hit(p, t, RAIN_DIRECT_DAMAGE);
             level.sendParticles(ParticleTypes.CRIT, t.getX(), top, t.getZ(), 6, 0.2, 0.2, 0.2, 0.1);
             return;
         }
-        double height = room - 0.3;
-        double ticks = height / 2;
-        Vec3 led = head.add(t.getDeltaMovement().x * ticks, 0, t.getDeltaMovement().z * ticks);
-        if (Abilities.headroom(level, led, height + 0.3) < height + 0.3) led = head;
-        rainArrow(p, level, led.x, led.y + height, led.z);
+        rainArrow(p, level, head.x, head.y + room - 0.3, head.z);
     }
 
     private static void rainArrow(ServerPlayer p, ServerLevel level, double x, double y, double z) {

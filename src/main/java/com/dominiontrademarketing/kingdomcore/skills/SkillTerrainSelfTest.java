@@ -89,7 +89,8 @@ public final class SkillTerrainSelfTest {
         dummy.invulnerableTime = 0;
         ArcherSkills.rainWave(hero, level, dummy.position());
         arrows = rainArrows(level, o.above(2));
-        if (arrows.stream().noneMatch(a -> a.getY() > dummy.getY() + dummy.getBbHeight() + 3)) bad.add("Arrow Rain in the open doesn't fall from above");
+        // A knocked-back enemy (the hit above pushed this one) is still hit: arrows don't lead their target.
+        if (arrows.stream().noneMatch(a -> a.getY() > dummy.getY() + 10)) bad.add("Arrow Rain in the open doesn't fall from the sky");
         fly(arrows);
         if (dummy.getHealth() >= dummy.getMaxHealth()) bad.add("Arrow Rain did no damage in the open");
         arrows.forEach(Entity::discard);
