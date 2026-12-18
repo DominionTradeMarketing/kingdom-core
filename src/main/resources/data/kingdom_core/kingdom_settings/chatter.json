@@ -1,0 +1,78 @@
+{
+  "_comment": "Townsfolk chatter (Draft): short lines town villagers say in a speech bubble when a player walks by. Rumours point at the player's next boss ({boss}, {dir}, {dist}); {player} is the player's name. Keep lines under ~60 characters so the bubble stays one or two lines.",
+  "radius": 6,
+  "player_cooldown_seconds": 20,
+  "villager_cooldown_seconds": 45,
+  "show_seconds": 5,
+  "rumor_chance": 0.3,
+  "general": [
+    "Fine day in Valemark.",
+    "Mind the cart, friend.",
+    "Another traveler? The gate's been busy.",
+    "The King's banners look grand today.",
+    "Fresh bread at the market, if you're quick.",
+    "My cousin swears he saw a dragon. He drinks.",
+    "Coin's tight, but the bounties pay well.",
+    "The Open Charter says anyone can be king. Anyone!",
+    "Don't wander off the roads after dark.",
+    "Have you tried the tavern's ale? Don't.",
+    "The old Dawn Kings built that wall, they say.",
+    "Spiders in the cellar again. Always spiders.",
+    "You look like you've seen a few fights.",
+    "Good day, {player}.",
+    "Off on an adventure, {player}?"
+  ],
+  "times": {
+    "morning": [
+      "Morning! The stalls open soon.",
+      "Up with the sun, like any honest soul.",
+      "Mist on the river this morning. Pretty, that."
+    ],
+    "day": [
+      "Busy day at the stalls.",
+      "Hot one. Good weather for the orchard.",
+      "The Blacksmith's hammer hasn't stopped since dawn."
+    ],
+    "evening": [
+      "Tavern's filling up. Coming?",
+      "Lamps are going on. Home before dark.",
+      "Evening, {player}. Long day?"
+    ],
+    "night": [
+      "Can't sleep. Something's howling out there.",
+      "The watch keeps the walls lit all night."
+    ]
+  },
+  "rain": [
+    "Rain again. Good for the crops, bad for my knees.",
+    "Get under a roof, you'll catch your death.",
+    "The river's running high with all this rain."
+  ],
+  "professions": {
+    "farmer": ["The carrots are coming up nicely.", "Crows took half my wheat. Again.", "Nothing beats an orchard in bloom."],
+    "fisherman": ["The river trout are biting today.", "Caught one THIS big. Honest."],
+    "shepherd": ["Lost a sheep. Have you seen a sheep?", "Best wool in Valemark, this."],
+    "fletcher": ["Straight arrows, straight shots.", "Keep your fletching dry and your arrows fly true."],
+    "librarian": ["Every ruin out there has a story.", "Read the old pages you find. Valemark remembers."],
+    "cartographer": ["The map's never finished. The land keeps going.", "Mark the ruins you find, traveler."],
+    "cleric": ["The herb garden needs weeding again.", "Rest well and you'll heal quicker."],
+    "armorer": ["A good helm's saved more lives than any sword."],
+    "weaponsmith": ["Swing it, don't wave it.", "Steel from the Naga's lair? Now that's a blade."],
+    "toolsmith": ["A good pick finds gems where a bad one finds rocks."],
+    "butcher": ["Fresh meat today. Mind the flies."],
+    "leatherworker": ["Troll hide makes fine boots. If you can get it."],
+    "mason": ["Half this town's walls are my work.", "That fountain took me a whole summer."],
+    "nitwit": ["I had a thought earlier. It left.", "Nice weather for doing nothing."]
+  },
+  "rumors": [
+    "They say the {boss} waits about {dist} blocks {dir} of here.",
+    "A hunter came back from the {dir}, pale as milk. The {boss}.",
+    "Folk who go {dir} talk of the {boss}. Brave ones, anyway.",
+    "If you're after the {boss}, head {dir}. About {dist} blocks.",
+    "The Scout keeps maps of the {boss}'s gate. It's {dir} of here."
+  ],
+  "done": [
+    "Every guardian fallen. They'll sing of you for an age.",
+    "Is it true you beat them all? Can I shake your hand?"
+  ]
+}

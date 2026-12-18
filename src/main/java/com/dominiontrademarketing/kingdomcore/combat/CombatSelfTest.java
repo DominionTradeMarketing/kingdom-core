@@ -67,6 +67,7 @@ public final class CombatSelfTest {
             stagger(bad, level, hero, center, mobs);
             heavy(bad, level, hero, center, mobs);
             combos(bad, level, hero, center, mobs);
+            ricochet(bad, level, hero, center, mobs);
             if (!CombatFx.numbersOn(hero)) bad.add("numbers start off");
             CombatFx.setNumbers(hero, false);
             if (CombatFx.numbersOn(hero)) bad.add("numbers didn't turn off");
@@ -77,7 +78,7 @@ public final class CombatSelfTest {
             hero.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
             Combat.reset();
         }
-        return bad.isEmpty() ? "OK dodge, counter, stagger, heavy lunge/slam, shatter, combust, numbers toggle" : "FAIL " + String.join("; ", bad);
+        return bad.isEmpty() ? "OK dodge, counter, stagger, heavy lunge/slam, shatter, combust, ricochet, numbers toggle" : "FAIL " + String.join("; ", bad);
     }
 
     private static void kinds(List<String> bad) {
@@ -198,6 +199,44 @@ public final class CombatSelfTest {
     }
 
     /** A vindicator: no armor, not undead, and 24 health so test hits never kill it. AI off so it stays put. */
+    /** Archer's Ricochet: a fully drawn arrow hit bounces a second arrow into the next enemy; a bounce never bounces again. */
+    private static void ricochet(List<String> bad, ServerLevel level, FakePlayer hero, BlockPos center, List<Monster> mobs) {
+        var r = com.dominiontrademarketing.kingdomcore.data.KingdomData.get(level.getServer()).player(hero.getUUID());
+        String classBefore = r.classId;
+        java.util.Set<String> before = r.skills.get("archer");
+        java.util.Set<String> owned = new java.util.HashSet<>(before == null ? java.util.Set.of() : before);
+        owned.add("full_quiver");
+        r.skills.put("archer", owned);
+        r.classId = "archer";
+        try {
+            Monster first = spawn(level, center.offset(4, 0, 4), mobs);
+            spawn(level, center.offset(7, 0, 4), mobs);
+            net.minecraft.world.entity.projectile.Arrow shot = new net.minecraft.world.entity.projectile.Arrow(level, hero, new ItemStack(Items.ARROW), null);
+            shot.setCritArrow(true);
+            java.util.function.Supplier<Integer> bounces = () -> level.getEntitiesOfClass(net.minecraft.world.entity.projectile.AbstractArrow.class,
+                    first.getBoundingBox().inflate(10), a -> a.getTags().contains(com.dominiontrademarketing.kingdomcore.skills.Passives.RICOCHET)).size();
+            com.dominiontrademarketing.kingdomcore.skills.Passives.ricochet(hero, first, shot);
+            int made = bounces.get();
+            if (made != 1) bad.add("ricochet made " + made + " bounce arrows, not 1");
+            var bounce = level.getEntitiesOfClass(net.minecraft.world.entity.projectile.AbstractArrow.class, first.getBoundingBox().inflate(10),
+                    a -> a.getTags().contains(com.dominiontrademarketing.kingdomcore.skills.Passives.RICOCHET));
+            if (!bounce.isEmpty()) {
+                if (bounce.get(0).getOwner() != hero) bad.add("ricochet arrow isn't the archer's");
+                com.dominiontrademarketing.kingdomcore.skills.Passives.ricochet(hero, first, bounce.get(0));
+                if (bounces.get() != made) bad.add("a ricochet arrow bounced again");
+            }
+            net.minecraft.world.entity.projectile.Arrow weak = new net.minecraft.world.entity.projectile.Arrow(level, hero, new ItemStack(Items.ARROW), null);
+            com.dominiontrademarketing.kingdomcore.skills.Passives.ricochet(hero, first, weak);
+            if (bounces.get() != made) bad.add("a half drawn arrow bounced");
+            level.getEntitiesOfClass(net.minecraft.world.entity.projectile.AbstractArrow.class, first.getBoundingBox().inflate(10),
+                    a -> a.getTags().contains(com.dominiontrademarketing.kingdomcore.skills.Passives.RICOCHET)).forEach(a -> a.discard());
+        } finally {
+            r.classId = classBefore;
+            if (before == null) r.skills.remove("archer");
+            else r.skills.put("archer", before);
+        }
+    }
+
     private static Monster spawn(ServerLevel level, BlockPos pos, List<Monster> mobs) {
         Monster m = EntityType.VINDICATOR.create(level);
         m.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0, 0);

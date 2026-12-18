@@ -11,8 +11,8 @@ import com.google.gson.JsonObject;
  *
  * <ul>
  *   <li>{@code model}: which body it uses ("horse" for now).</li>
- *   <li>{@code source}: how you get it. "starter" (free from the Stablemaster), "stable" (bought there for
- *       {@code price} coins), or anything else (not sold; {@code how} tells players where it comes from).</li>
+ *   <li>{@code source}: how you get it. "starter" (free from the Stablemaster), "stable" (claimed there, free unless
+ *       {@code price} coins is set), or anything else (not sold; {@code how} tells players where it comes from).</li>
  *   <li>{@code health}, {@code speed} (horse speed attribute; a vanilla horse is 0.11 to 0.34),
  *       {@code jump} (jump strength at full charge; 0.7 is about 3 blocks, 0.85 about 4.5), {@code armor}.</li>
  *   <li>{@code step}: how high it walks up without jumping (1.0 = a full block, like a horse).</li>

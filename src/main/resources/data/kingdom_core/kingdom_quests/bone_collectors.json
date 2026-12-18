@@ -9,7 +9,8 @@
       "type": "kill",
       "target": "kingdom_core:greenwood_archer",
       "count": 6,
-      "text": "Archers slain"
+      "text": "Archers slain",
+      "hint": "Day or night, 600+ blocks from town. Follow the arrow."
     }
   ],
   "rewards": {

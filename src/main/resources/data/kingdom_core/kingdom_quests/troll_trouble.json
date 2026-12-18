@@ -9,7 +9,8 @@
       "type": "kill",
       "target": "kingdom_core:mossback_troll",
       "count": 2,
-      "text": "Mossback Trolls slain"
+      "text": "Mossback Trolls slain",
+      "hint": "Day or night, 600+ blocks from town. Burn them so they can't heal."
     }
   ],
   "rewards": {

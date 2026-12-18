@@ -18,7 +18,7 @@ GECKOLIB_VERSION="4.7.1"      # same as gradle.properties (animated enemies)
 BETTER_COMBAT_VERSION="VhIOvcXP"   # Better Combat 2.4.0 (Modrinth version id, same as gradle.properties)
 PLAYERANIMATOR_VERSION="HJZB6bmA"  # Player Animator 2.0.4, needed by Better Combat
 CLOTH_CONFIG_VERSION="hKRoaPL6"    # Cloth Config 15.0.166, needed by Better Combat
-REPO="DominionTradeMarketing/kingdom-core"
+REPO="xelaton/kingdom-core"
 SERVER_DIR="${1:-$HOME/kingdom-core-server}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -187,6 +187,9 @@ command -v zstd >/dev/null 2>&1 || log "TIP: sudo apt install -y zstd makes back
 
 # 7. Discord link: the mod writes config/kingdom_core-discord.json on first start.
 #    Fill in webhookUrl there (see SETUP.md, "Discord link") and restart.
+
+# 8. Xela, the Discord helper that answers players' questions (tools/xela, its own service).
+bash "$HERE/xela-setup.sh" "$SERVER_DIR" || log "WARNING: Xela helper setup had a problem (see above)."
 
 log "Done. Mods installed:"
 ls -1 mods/

@@ -115,7 +115,7 @@ public class BountyBoardScreen extends Screen implements LayoutCheck {
         long max = data.has("max") ? data.get("max").getAsLong() : 3;
         String heldText = "Bounties held: " + held + " / " + max;
         g.drawString(font, heldText, left + panelW - 8 - font.width(heldText), top + 6, held >= max ? 0xFFFF8060 : 0xFFE0E0E0, true);
-        g.drawString(font, "Pick a job, do it, come back for coins.", left + 8, top + 6, 0xFFE0C898, true);
+        g.drawString(font, "Side jobs for coins and XP. The main story is at the Tavern.", left + 8, top + 6, 0xFFE0C898, true);
 
         actions.clear();
         int viewTop = top + HEADER;

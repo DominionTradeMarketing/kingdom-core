@@ -250,7 +250,7 @@ public final class WeaponRolls {
         for (ItemEntity drop : event.getDrops()) rollIfNew(drop.getItem(), new Random(dead.getRandom().nextLong()), floor);
     }
 
-    static boolean isBoss(LivingEntity e) {
+    public static boolean isBoss(LivingEntity e) {
         if (e.getType().is(Tags.EntityTypes.BOSSES)) return true;
         for (RareBosses.Boss b : RareBosses.BOSSES) if (b.type().get() == e.getType()) return true;
         return false;
@@ -319,7 +319,7 @@ public final class WeaponRolls {
         ServerLevel level = p.serverLevel();
         switch (element) {
             case "fire" -> {
-                victim.igniteForSeconds(BURN_SECONDS);
+                com.dominiontrademarketing.kingdomcore.registry.ModEffects.burn(victim, BURN_SECONDS, p);
                 Abilities.particles(level, ParticleTypes.FLAME, at, 10, 0.3, 0.02);
             }
             case "frost" -> {

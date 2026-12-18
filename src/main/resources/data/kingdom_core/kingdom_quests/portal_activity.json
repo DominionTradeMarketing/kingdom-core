@@ -9,7 +9,8 @@
       "type": "kill",
       "target": "kingdom_core:marsh_wisp",
       "text": "Wisps snuffed",
-      "count": 6
+      "count": 6,
+      "hint": "At night, past the safe ring (300+ blocks from town)."
     }
   ],
   "rewards": {

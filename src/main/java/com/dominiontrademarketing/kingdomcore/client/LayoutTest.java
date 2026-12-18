@@ -77,6 +77,22 @@ public final class LayoutTest {
             ClientState.receive(ClientState.str(rec, "sync"));
             JsonObject data = JsonParser.parseString(ClientState.str(rec, "json")).getAsJsonObject();
             kinds.merge(kind, 1, Integer::sum);
+            if (kind.equals("toast")) {
+                // the top banner for rewards is HUD, not a screen: check its text fits and draw it once
+                for (int[] size : SIZES) {
+                    for (String t : RewardToasts.problems(data, size[0])) problems.add(label + " @" + size[0] + "x" + size[1] + ": " + t);
+                    checked++;
+                }
+                try {
+                    GuiGraphics g = new GuiGraphics(mc, mc.renderBuffers().bufferSource());
+                    RewardToasts.draw(g, mc.font, RewardToasts.parse(data), 6, 20f);
+                    g.flush();
+                } catch (RuntimeException e) {
+                    KingdomCore.LOGGER.error("Drawing {} threw", label, e);
+                    problems.add(label + " draw threw " + e);
+                }
+                continue;
+            }
             for (int[] size : SIZES) {
                 Screen screen = ClientState.create(kind, data);
                 if (screen == null) {

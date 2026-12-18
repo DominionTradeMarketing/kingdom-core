@@ -7,7 +7,7 @@ name: Publish client pack
 # Runs by itself after every green Build of main (build.yml's deploy job starts it). To hold updates back (for example before a
 # fresh-world reset), commit an empty file server/xelabrain/autodeploy-paused to main.
 # Publish a given commit by hand (also works while paused):
-#   gh workflow run publish-pack.yml -R DominionTradeMarketing/kingdom-core -f sha=<commit>
+#   gh workflow run publish-pack.yml -R xelaton/kingdom-core -f sha=<commit>
 
 on:
   # Build.yml's "deploy" job starts this after every green main run.

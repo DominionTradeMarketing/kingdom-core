@@ -34,6 +34,8 @@ public final class Clan {
     public int tier = 0;
     /** Clan coins (separate from each player's own coins). */
     public long bank = 0;
+    /** Coins the Steward made selling produced goods since the clan was last told (not saved). */
+    public transient long producedCoins = 0;
     /** The clan's crest (art kingdoms/concept/47), one of Kingdoms.CRESTS, or "" for none yet. */
     public String crest = "";
     /** Themes the clan can build in. The first one is free. */
@@ -41,7 +43,7 @@ public final class Clan {
     /** A raid's war camp still standing: the blocks to put back (kingdom/WarCamps). */
     @Nullable
     public CompoundTag camp;
-    /** Shared building materials: item id to count. Building costs take from here first. */
+    /** The clan stock: item id to count. Production fills it; station crafting (and any item cost) takes from here first. */
     public final Map<String, Integer> stock = new LinkedHashMap<>();
     /** Every module placed in the kingdom. */
     public final List<PlacedModule> modules = new ArrayList<>();
@@ -120,6 +122,8 @@ public final class Clan {
         public long lastProduced;
         /** Part-made items carried over between production runs. */
         public final Map<String, Double> carry = new LinkedHashMap<>();
+        /** Stamp of the blueprint its blocks were last brought up to (0 = before stamps); see Kingdoms.refreshOutdated. */
+        public int blueprint;
 
         public PlacedModule(int uid, String module, String theme, int level, BlockPos origin, int rot, long placedAt) {
             this.uid = uid;
@@ -146,6 +150,7 @@ public final class Clan {
             CompoundTag c = new CompoundTag();
             carry.forEach(c::putDouble);
             t.put("carry", c);
+            t.putInt("blueprint", blueprint);
             return t;
         }
 
@@ -157,6 +162,7 @@ public final class Clan {
             m.lastProduced = t.getLong("lastProduced");
             CompoundTag c = t.getCompound("carry");
             for (String k : c.getAllKeys()) m.carry.put(k, c.getDouble(k));
+            m.blueprint = t.getInt("blueprint");
             return m;
         }
     }

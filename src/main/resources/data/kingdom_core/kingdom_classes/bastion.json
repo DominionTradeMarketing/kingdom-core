@@ -94,7 +94,7 @@
     },
     {
       "id": "second_wind",
-      "name": "Second Wind",
+      "name": "Blessed Vigor",
       "tier": 4,
       "type": "passive",
       "description": "Healing you receive is 25% stronger.",

@@ -38,6 +38,7 @@ public final class HudLayer {
         renderSkillBar(g, mc);
         renderTracker(g, mc);
         RaidBanner.render(g, delta.getGameTimeDeltaPartialTick(false));
+        RewardToasts.render(g, delta.getGameTimeDeltaPartialTick(false));
     }
 
     // ------------------------------------------------------------ skill bar
@@ -155,13 +156,15 @@ public final class HudLayer {
         if (goal != null) {
             boolean hasTarget = goal.has("x");
             List<FormattedCharSequence> lines = font.split(Component.literal(ClientState.str(goal, "text")), inner - 14);
+            // up to three lines for the step (hints carry where and when); anything longer is a text bug
+            if (lines.size() > 3) CLIPPED.add(ClientState.str(goal, "text"));
             int textY = cy[0];
-            for (int i = 0; i < lines.size() && i < 2; i++) {
+            for (int i = 0; i < lines.size() && i < 3; i++) {
                 FormattedCharSequence line = lines.get(i);
                 int ly = textY + i * 10;
                 draw.add(() -> g.drawString(font, line, x + 18, ly, 0xFF7FD4FF, true));
             }
-            cy[0] += Math.min(2, lines.size()) * 10;
+            cy[0] += Math.min(3, lines.size()) * 10;
             if (hasTarget) {
                 Vec3 me = mc.player.position();
                 double dx = goal.get("x").getAsDouble() - me.x;
@@ -193,26 +196,25 @@ public final class HudLayer {
             int sepY = cy[0] - 2;
             draw.add(() -> g.fill(x + 4, sepY, x + TRACKER_WIDTH - 4, sepY + 1, 0x40FFFFFF));
             boolean ready = ClientState.bool(q, "ready");
-            String name = font.plainSubstrByWidth(ClientState.str(q, "name"), inner);
-            int ny = cy[0];
-            draw.add(() -> g.drawString(font, name, x + 4, ny, ready ? 0xFF7CFC7C : 0xFFFFE080, true));
-            cy[0] += 10;
-            if (ready) {
-                String back = font.plainSubstrByWidth("Return to the " + ClientState.str(q, "giver"), inner - 6);
-                int ly = cy[0];
-                draw.add(() -> g.drawString(font, back, x + 8, ly, 0xFF7CFC7C, true));
+            if (q.has("story")) {
+                // Main story label, like "Naga story 2/4"
+                String story = font.plainSubstrByWidth("★ " + ClientState.str(q, "story") + " " + ClientState.integer(q, "part") + "/" + ClientState.integer(q, "parts"), inner);
+                int sy = cy[0];
+                draw.add(() -> g.drawString(font, story, x + 4, sy, 0xFFD88CFF, true));
                 cy[0] += 10;
+            }
+            // Lines wrap (two at most) instead of being cut mid-word (play test 2026-12-18: "Done! Hand it in: quest log (").
+            wrapped(font, ClientState.str(q, "name"), inner, draw, g, x + 4, cy, ready ? 0xFF7CFC7C : 0xFFFFE080);
+            if (ready) {
+                wrapped(font, "Done! Press " + KingdomClient.questKeyName() + " to hand in", inner - 6, draw, g, x + 8, cy, 0xFF7CFC7C);
             } else {
                 for (JsonElement oe : q.getAsJsonArray("objectives")) {
                     JsonObject o = oe.getAsJsonObject();
                     int have = ClientState.integer(o, "have");
                     int count = ClientState.integer(o, "count");
                     boolean done = have >= count;
-                    String text = font.plainSubstrByWidth((done ? "✔ " : "• ") + ClientState.str(o, "text")
-                            + (count > 1 ? " " + have + "/" + count : ""), inner - 6);
-                    int ly = cy[0];
-                    draw.add(() -> g.drawString(font, text, x + 8, ly, done ? 0xFF7CFC7C : 0xFFE0E0E0, true));
-                    cy[0] += 10;
+                    wrapped(font, (done ? "✔ " : "• ") + ClientState.str(o, "text") + (count > 1 ? " " + have + "/" + count : ""),
+                            inner - 6, draw, g, x + 8, cy, done ? 0xFF7CFC7C : 0xFFE0E0E0);
                 }
             }
         }
@@ -239,10 +241,26 @@ public final class HudLayer {
         int bottom = cy[0] + 1;
         g.pose().pushPose();
         g.pose().scale(scale, scale, 1);
-        g.fill(x, y, x + TRACKER_WIDTH, bottom, 0x70000000);
-        g.fill(x, y, x + TRACKER_WIDTH, y + 1, 0xFFE0B040);
+        HudStyle.plate(g, x, y, TRACKER_WIDTH, bottom - y); // same plate as the party frames and chips
         draw.forEach(Runnable::run);
         g.pose().popPose();
+    }
+
+    /** Tracker text that needed more than two lines since the last check (the play test fails on any). */
+    public static final java.util.Set<String> CLIPPED = new java.util.LinkedHashSet<>();
+
+    /** Draws {@code text} wrapped to {@code width}, two lines at most (noted in {@link #CLIPPED} if it needed more). */
+    private static void wrapped(net.minecraft.client.gui.Font font, String text, int width, List<Runnable> draw, GuiGraphics g,
+            int x, int[] cy, int color) {
+        List<FormattedCharSequence> lines = font.split(Component.literal(text), width);
+        if (lines.size() > 2) CLIPPED.add(text);
+        for (int i = 0; i < lines.size() && i < 2; i++) {
+            FormattedCharSequence line = lines.get(i);
+            int ly = cy[0];
+            int lx = i == 0 ? x : x + 4; // a wrapped second line sits indented under the first
+            draw.add(() -> g.drawString(font, line, lx, ly, color, true));
+            cy[0] += 10;
+        }
     }
 
     /** A small arrow pointing {@code degrees} clockwise from straight up (up = the way the player faces). */

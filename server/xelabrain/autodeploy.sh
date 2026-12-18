@@ -19,7 +19,7 @@ export PATH="/usr/local/bin:/usr/bin:/bin:$HOME/.local/bin:$PATH"
 
 SERVER_DIR="${SERVER_DIR:-$HOME/kingdom-core-server}"
 REPO_DIR="${REPO_DIR:-$HOME/kingdom-core}"
-GITHUB_REPO="DominionTradeMarketing/kingdom-core"
+GITHUB_REPO="xelaton/kingdom-core"
 SESSION="kingdom"
 WARN_SECONDS=60
 START_TIMEOUT=600
@@ -119,11 +119,12 @@ if running; then
   if [ "${ONLINE:-0}" -gt 0 ]; then
     log "$ONLINE player(s) online: ${WARN_SECONDS}s countdown."
     say "The server restarts in ${WARN_SECONDS} seconds for an update. Back in about 2 minutes!"
+    say "To get the update: close Minecraft, then start it again from the Kingdom Core desktop shortcut."
     left=$WARN_SECONDS
     for at in 30 10 5; do
       [ "$left" -gt "$at" ] || continue
       sleep $((left - at)); left=$at
-      say "Restarting in ${at} seconds..."
+      say "Restarting in ${at} seconds... Afterwards, restart Minecraft from the Kingdom Core shortcut."
     done
     sleep "$left"
   fi
