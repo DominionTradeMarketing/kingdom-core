@@ -61,7 +61,7 @@ public final class Coins {
         if (fromSpawner(dead)) return 0;
         var economy = Definitions.economy();
         String id = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(dead.getType()).toString();
-        return Math.max(0, economy.mobKillCoins() + economy.killBonusFor(id));
+        return Math.max(0, economy.mobKillCoins() + com.dominiontrademarketing.kingdomcore.qol.LeanLoot.killBonus(id));
     }
 
     /** Hostile mobs killed by a player (or their companion) pay a little; nearby party members share it (PartyManager). */

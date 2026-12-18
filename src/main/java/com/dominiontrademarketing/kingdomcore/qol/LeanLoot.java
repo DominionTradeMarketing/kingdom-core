@@ -1,11 +1,12 @@
 package com.dominiontrademarketing.kingdomcore.qol;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import com.dominiontrademarketing.kingdomcore.KingdomCore;
-import com.dominiontrademarketing.kingdomcore.data.Definitions;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -70,7 +71,41 @@ public final class LeanLoot {
     public static final net.minecraft.tags.TagKey<net.minecraft.world.level.block.Block> SHEARS_ONLY =
             net.minecraft.tags.TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "shears_only_decor"));
 
+    /** economy.json "kill_coin_bonus": entity id -> extra kill coins (enemies whose trophy drop was cut). */
+    private static volatile Map<String, Integer> killBonus = Map.of();
+
+    /** Extra coins a kill of this entity id pays (0 if none). */
+    public static int killBonus(String entityId) {
+        return killBonus.getOrDefault(entityId, 0);
+    }
+
+    /** Reads kill_coin_bonus from kingdom_settings/economy.json (kept out of EconomySettings so other PRs can change that freely). */
+    static void onReload(net.neoforged.neoforge.event.AddReloadListenerEvent event) {
+        event.addListener(new net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener(new com.google.gson.Gson(), "kingdom_settings") {
+            @Override
+            protected void apply(Map<ResourceLocation, com.google.gson.JsonElement> files,
+                    net.minecraft.server.packs.resources.ResourceManager manager, net.minecraft.util.profiling.ProfilerFiller profiler) {
+                Map<String, Integer> out = new HashMap<>();
+                files.forEach((id, json) -> {
+                    if (!id.getPath().equals("economy") || !json.isJsonObject()) return;
+                    var o = json.getAsJsonObject();
+                    if (!o.has("kill_coin_bonus") || !o.get("kill_coin_bonus").isJsonObject()) return;
+                    for (var e : o.getAsJsonObject("kill_coin_bonus").entrySet()) {
+                        if (e.getKey().startsWith("_") || !e.getValue().isJsonPrimitive()) continue;
+                        try {
+                            out.put(e.getKey(), Math.max(0, e.getValue().getAsInt()));
+                        } catch (RuntimeException ex) {
+                            KingdomCore.LOGGER.error("Bad kill_coin_bonus entry {}: {}", e.getKey(), ex.getMessage());
+                        }
+                    }
+                });
+                killBonus = Map.copyOf(out);
+            }
+        });
+    }
+
     public static void register(IEventBus bus) {
+        bus.addListener(LeanLoot::onReload);
         bus.addListener(LeanLoot::onJoin);
         bus.addListener(LeanLoot::onEntityTick);
         bus.addListener(LeanLoot::onBlockDrops);
@@ -179,9 +214,8 @@ public final class LeanLoot {
         }
 
         // enemies that lost their trophy pay its worth as coins
-        var economy = Definitions.economy();
         for (String e : List.of("kingdom_core:wailing_banshee", "kingdom_core:thornling", "kingdom_core:sand_slime")) {
-            if (economy.killBonusFor(e) <= 0) bad.add(e + " has no kill coin bonus");
+            if (killBonus(e) <= 0) bad.add(e + " has no kill coin bonus");
         }
         return bad.isEmpty() ? "OK " + tables + " tables, " + rolls + " rolls" : "FAIL " + bad.subList(0, Math.min(20, bad.size()));
     }

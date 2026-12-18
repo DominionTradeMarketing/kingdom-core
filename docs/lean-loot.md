@@ -29,7 +29,7 @@ collections they still belong to.
 - Loot tables: `data/kingdom_core/loot_table/{entities,wild,gameplay}` (hand edited).
 - `qol/LeanLoot.java`: no XP orbs (EntityJoinLevelEvent), no chicken eggs (eggTime held), `CUT` list, boot check that
   rolls every kingdom_core enemy/cache/chest table 40 times and fails on any cut item.
-- `economy.json` `kill_coin_bonus` + `rules/EconomySettings.killBonusFor`, used by `Coins.killReward` (party share too).
+- `economy.json` `kill_coin_bonus`, read by `LeanLoot.killBonus` (own reload listener), used by `Coins.killReward` (party share too).
 - Party kills no longer hand out vanilla XP (`PartyManager.shareKill`); Level XP sharing is in `level/Levels`.
 - Bestiary pages list "N coins a kill" (`tools/bestiary/make_bestiary.py`, re-run after changing loot or bonuses).
 - Titles: the Monster Trophies collection only lists trophies that still drop.
