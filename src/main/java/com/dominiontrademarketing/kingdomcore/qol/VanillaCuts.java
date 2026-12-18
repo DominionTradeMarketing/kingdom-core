@@ -77,7 +77,37 @@ public final class VanillaCuts {
         bus.addListener(VanillaCuts::onPlayerTick);
         bus.addListener(VanillaCuts::onTrade);
         bus.addListener(VanillaCuts::onOpenMenu);
+        bus.addListener(VanillaCuts::onAboutToStart);
+        bus.addListener(VanillaCuts::onDatapackSync);
         bus.addListener(VanillaCuts::onAnvil);
+    }
+
+    /** Recipes switched off. NeoForge ships its own tag-based copies of some vanilla recipes that win over a data file override, so they're also taken out in code. */
+    static final java.util.Set<ResourceLocation> CUT_RECIPES = java.util.stream.Stream.of("diamond_sword", "diamond_axe",
+            "diamond_helmet", "diamond_chestplate", "diamond_leggings", "diamond_boots", "netherite_sword_smithing",
+            "netherite_axe_smithing", "netherite_pickaxe_smithing", "netherite_shovel_smithing", "netherite_hoe_smithing",
+            "netherite_helmet_smithing", "netherite_chestplate_smithing", "netherite_leggings_smithing", "netherite_boots_smithing",
+            "netherite_upgrade_smithing_template", "mace").map(ResourceLocation::withDefaultNamespace).collect(java.util.stream.Collectors.toUnmodifiableSet());
+
+    static int removeRecipes(MinecraftServer server) {
+        var manager = server.getRecipeManager();
+        List<net.minecraft.world.item.crafting.RecipeHolder<?>> keep = new ArrayList<>();
+        int removed = 0;
+        for (var holder : manager.getRecipes()) {
+            if (CUT_RECIPES.contains(holder.id())) removed++;
+            else keep.add(holder);
+        }
+        if (removed > 0) manager.replaceRecipes(keep);
+        return removed;
+    }
+
+    private static void onAboutToStart(net.neoforged.neoforge.event.server.ServerAboutToStartEvent event) {
+        removeRecipes(event.getServer());
+    }
+
+    /** After /reload (player null) the recipes come back from disk, so take them out again before clients get them. */
+    private static void onDatapackSync(net.neoforged.neoforge.event.OnDatapackSyncEvent event) {
+        if (event.getPlayer() == null) removeRecipes(event.getPlayerList().getServer());
     }
 
     /** Removes vanilla enchantments from an item (card 2026-12-18: remove enchanting). Returns whether it had any. */
@@ -200,9 +230,8 @@ public final class VanillaCuts {
     public static String selfTest(MinecraftServer server) {
         List<String> bad = new ArrayList<>();
         var recipes = server.getRecipeManager();
-        for (String r : List.of("diamond_sword", "diamond_chestplate", "netherite_sword_smithing", "netherite_chestplate_smithing",
-                "netherite_upgrade_smithing_template", "mace")) {
-            if (recipes.byKey(ResourceLocation.withDefaultNamespace(r)).isPresent()) bad.add("recipe " + r + " still on");
+        for (ResourceLocation r : CUT_RECIPES) {
+            if (recipes.byKey(r).isPresent()) bad.add("recipe " + r.getPath() + " still on");
         }
         if (recipes.byKey(ResourceLocation.withDefaultNamespace("diamond_pickaxe")).isEmpty()) bad.add("diamond pickaxe recipe gone (mining tool)");
         if (recipes.byKey(ResourceLocation.withDefaultNamespace("iron_sword")).isEmpty()) bad.add("iron sword recipe gone");
