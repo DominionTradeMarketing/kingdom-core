@@ -1157,6 +1157,8 @@ public final class DungeonManager {
         if (rooms < 1) bad.add("no rooms picked");
         for (int i = 0; i < rooms; i++) if (!halls.sealed(level, i)) bad.add("room " + (i + 1) + " not barred");
         if (!halls.tunnelOpen(level)) bad.add("arena not open to the tunnel");
+        List<String> holes = halls.shellHoles(level);
+        if (!holes.isEmpty()) bad.add(holes.size() + " holes in walls/roof, e.g. " + String.join(" ", holes.subList(0, Math.min(5, holes.size()))));
         BlockPos start = new BlockPos(center.getX() + halls.layout.startX(), ArenaBuilder.FLOOR_Y, center.getZ() + halls.layout.startZ());
         if (!level.getBlockState(start).isAir() || level.getBlockState(start.below()).isAir()) bad.add("entry room has no floor or is blocked");
         if (level.getBlockState(start.above(halls.layout.entry().height())).isAir()) bad.add("entry room has no roof");
