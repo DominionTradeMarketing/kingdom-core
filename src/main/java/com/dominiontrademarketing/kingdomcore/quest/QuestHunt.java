@@ -195,8 +195,13 @@ public final class QuestHunt {
         List<EntityType<?>> wanted = new ArrayList<>();
         for (EntityType<?> type : targets(player)) {
             EnemySpawns.SpawnInfo info = EnemySpawns.info(type);
-            if (info == null || info.tier() > tier) continue;
-            if (info.caves() && !underground) continue;
+            if (info == null) {
+                // Plain animals (cows for leather): any wild land, on the surface (quest/QuestWhere.huntable).
+                if (!QuestWhere.huntable(type) || underground) continue;
+            } else {
+                if (info.tier() > tier) continue;
+                if (info.caves() && !underground) continue;
+            }
             if (countNear(player, type) >= WANT_NEAR) continue;
             wanted.add(type);
         }

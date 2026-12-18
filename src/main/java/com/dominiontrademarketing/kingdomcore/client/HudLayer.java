@@ -178,6 +178,17 @@ public final class HudLayer {
                 cy[0] += 10;
             } else {
                 draw.add(() -> g.drawString(font, "»", x + 6, textY, 0xFF7FD4FF, true));
+                // No arrow yet (prey not in sight, no ore nearby): say where to go instead, like a quest map area.
+                String where = ClientState.str(goal, "where");
+                if (!where.isEmpty()) {
+                    List<FormattedCharSequence> wl = font.split(Component.literal("Where: " + where), inner - 14);
+                    for (int i = 0; i < wl.size() && i < 2; i++) {
+                        FormattedCharSequence line = wl.get(i);
+                        int wy = cy[0];
+                        draw.add(() -> g.drawString(font, line, x + 18, wy, 0xFF9AB8D0, true));
+                        cy[0] += 10;
+                    }
+                }
             }
             String reward = ClientState.str(goal, "reward");
             if (!reward.isEmpty()) {

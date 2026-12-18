@@ -637,26 +637,60 @@ public final class ClientSync {
                 case BOSS -> {
                     DungeonDefinition dungeon = Definitions.dungeons().get(ob.target());
                     String name = dungeon != null ? dungeon.name() : ob.target();
-                    return goalJson(hint.isEmpty() ? "Defeat the " + name + " at its gate" : hint, data.gates().get(ob.target()), player);
+                    JsonObject g = goalJson(hint.isEmpty() ? "Defeat the " + name + " at its gate" : hint, data.gates().get(ob.target()), player);
+                    g.addProperty("where", "The " + name + "'s gate" + (data.gates().get(ob.target()) == null ? " (Travel menu)" : ""));
+                    return g;
                 }
-                case KILL -> {
+                case KILL, DELIVER -> {
                     if (hint.isEmpty()) {
-                        var type = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getOptional(net.minecraft.resources.ResourceLocation.tryParse(ob.target()));
-                        hint = "Hunt: " + type.map(t -> t.getDescription().getString()).orElse(ob.text());
+                        if (ob.type() == QuestDefinition.ObjectiveType.KILL) {
+                            var type = com.dominiontrademarketing.kingdomcore.quest.QuestHunt.type(ob.target());
+                            hint = "Hunt: " + (type != null ? type.getDescription().getString() : ob.text());
+                        } else {
+                            var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(net.minecraft.resources.ResourceLocation.tryParse(ob.target()));
+                            hint = "Get " + (ob.count() - have) + " " + item.map(it -> it.getDescription().getString()).orElse(ob.text());
+                        }
                     }
-                    return huntStep(player, ob, hint);
-                }
-                case DELIVER -> {
-                    if (hint.isEmpty()) {
-                        var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(net.minecraft.resources.ResourceLocation.tryParse(ob.target()));
-                        hint = "Get " + ob.count() + " " + item.map(it -> it.getDescription().getString()).orElse(ob.text());
-                    }
-                    return huntStep(player, ob, hint);
+                    return whereStep(player, data, quest.id() + "#" + i, ob, hint);
                 }
             }
         }
         if (QuestManager.fieldTurnIn(quest)) return goalJson((quest.repeatable() ? "Bounty" : "Quest") + " done! Hand it in from the quest log (J)", null, player);
         return goalJson("Turn in " + quest.name() + " at the " + giverTitle(quest), giver == null ? null : npc(data, giver), player);
+    }
+
+    /**
+     * A kill or hand-in step with a place (quest/QuestWhere): creatures and their drops point at the prey or out to
+     * its ring, shop items at the NPC who sells them, ore and logs at the nearest block. Every step also carries a
+     * short "where" line, which the HUD shows whenever there's no arrow yet.
+     */
+    public static JsonObject whereStep(ServerPlayer player, KingdomData data, String key, QuestDefinition.Objective ob, String hint) {
+        var plan = com.dominiontrademarketing.kingdomcore.quest.QuestWhere.plan(ob);
+        JsonObject g;
+        if (plan == null) {
+            g = goalJson(hint, null, player);
+        } else {
+            switch (plan.kind()) {
+                case NPC -> {
+                    String text = hint.startsWith("Get ") ? "Buy" + hint.substring(3) + " from the " + plan.npc().title() : hint;
+                    g = goalJson(text, npc(data, plan.npc()), player);
+                }
+                case BLOCK -> {
+                    net.minecraft.core.BlockPos at = player.level().dimension() == net.minecraft.world.level.Level.OVERWORLD
+                            ? com.dominiontrademarketing.kingdomcore.quest.QuestWhere.nearestBlock(player, key, plan.blocks()) : null;
+                    if (at != null) {
+                        int dy = at.getY() - player.getBlockY();
+                        g = goalJson(hint + (dy < -3 ? " (" + -dy + " blocks down)" : dy > 3 ? " (" + dy + " blocks up)" : ""),
+                                GlobalPos.of(player.level().dimension(), at), player);
+                    } else {
+                        g = goalJson(hint, null, player);
+                    }
+                }
+                default -> g = huntStep(player, ob, hint);
+            }
+            g.addProperty("where", plan.where());
+        }
+        return g;
     }
 
     /**
@@ -673,6 +707,13 @@ public final class ClientSync {
             return g;
         }
         var info = com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns.info(type);
+        if (info == null && com.dominiontrademarketing.kingdomcore.quest.QuestWhere.huntable(type)
+                && player.level().dimension() == net.minecraft.world.level.Level.OVERWORLD
+                && com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns.tierAt(player.server, player.blockPosition()) == 0) {
+            // Animals: none in sight inside town, so point out past the walls where they graze (and the helper brings some).
+            net.minecraft.core.BlockPos out = com.dominiontrademarketing.kingdomcore.quest.QuestHunt.outward(player.serverLevel(), player.blockPosition(), 1);
+            return goalJson("Leave town: " + type.getDescription().getString() + " graze outside the walls", GlobalPos.of(net.minecraft.world.level.Level.OVERWORLD, out), player);
+        }
         if (info != null && player.level().dimension() == net.minecraft.world.level.Level.OVERWORLD) {
             int tier = com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns.tierAt(player.server, player.blockPosition());
             if (tier < info.tier()) {

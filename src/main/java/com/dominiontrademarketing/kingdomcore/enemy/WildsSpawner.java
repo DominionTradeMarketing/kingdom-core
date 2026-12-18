@@ -124,6 +124,8 @@ public final class WildsSpawner {
                     && Mob.checkMobSpawnRules(cast(type), level, MobSpawnType.NATURAL, p, random)
                     && EnemySpawns.ringAllows(level, MobSpawnType.NATURAL, p, 1);
         }
+        // Plain animals for quests (cows for leather): the biome-free animal rules (grass, light) outside protected land.
+        if (type.getCategory() == MobCategory.CREATURE) return fits(type, level, p, random);
         return ours(type) && fits(type, level, p, random);
     }
 
