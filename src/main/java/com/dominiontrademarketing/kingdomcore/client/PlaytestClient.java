@@ -2022,10 +2022,23 @@ public final class PlaytestClient {
             cmd(x, "kingdom admin wild roads build");
             waitFor(x, "a wild road", () -> chatSince().contains("ROAD ") || chatSince().contains("No wild roads") || chatSince().contains("No town roads"), 20 * 240);
             check(x, () -> chatSince().contains("ROAD ") ? null : "no wild road was built (chat: " + chatSince() + ")");
+            // the road must really be there: most cells of the first stretches paved, no step over one block
+            check(x, () -> {
+                var m = java.util.regex.Pattern.compile("paved (\\d+) of (\\d+) cells, biggest step (\\d+)").matcher(chatSince());
+                if (!m.find()) return chatSince().contains("ROAD ") ? "the road report has no paved count (chat: " + chatSince() + ")" : null;
+                int paved = Integer.parseInt(m.group(1)), cells = Integer.parseInt(m.group(2)), step = Integer.parseInt(m.group(3));
+                if (paved * 10 < cells * 7) return "only " + paved + " of " + cells + " road cells are paved (chat: " + chatSince() + ")";
+                return step > 1 ? "the road has a step of " + step + " blocks (chat: " + chatSince() + ")" : null;
+            });
             waitTicks(x, 100);
             shot(x, "road-start");
+            double[] at = new double[3];
             run(x, () -> {
-                var p = Minecraft.getInstance().player.blockPosition();
+                var pl = Minecraft.getInstance().player;
+                var p = pl.blockPosition();
+                at[0] = pl.getX();
+                at[1] = pl.getY();
+                at[2] = pl.getZ();
                 var under = Minecraft.getInstance().level.getBlockState(p.below());
                 var feet = Minecraft.getInstance().level.getBlockState(p);
                 note("standing on " + under.getBlock().getName().getString() + " / " + feet.getBlock().getName().getString() + " at " + p.toShortString());
@@ -2033,6 +2046,17 @@ public final class PlaytestClient {
             cmd(x, "time set 13000");
             waitTicks(x, 60);
             shot(x, "road-dusk-lanterns");
+            cmd(x, "time set noon");
+            // from above and behind, along the road
+            cmd(x, "gamemode spectator");
+            cmd(x, "tp @s ^ ^10 ^-8");
+            cmd(x, "tp @s ~ ~ ~ ~ 30");
+            waitTicks(x, 80);
+            shot(x, "road-overview");
+            later(x, y -> {
+                cmd(y, String.format(java.util.Locale.ROOT, "tp @s %.2f %.2f %.2f", at[0], at[1], at[2]));
+                cmd(y, "gamemode survival");
+            });
             cmd(x, "time set noon");
         });
     }

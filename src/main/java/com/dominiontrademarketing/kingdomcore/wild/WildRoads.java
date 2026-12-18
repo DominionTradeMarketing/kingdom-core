@@ -74,6 +74,9 @@ public final class WildRoads {
     static final int MAX_EXPANSIONS = 2500;
     /** For the admin build's progress line. */
     private static volatile String planProgress = "";
+    /** What became of each stretch since the server started ("road:stretch" -> result), for the admin build's report. */
+    private static final Map<String, String> RESULTS = new HashMap<>();
+    private static String lastSkip = "";
     static final long BUDGET_NANOS = 4_000_000L;
 
     /** A place the network joins. kind: "end" (a town road's end), "tower", "gate". */
@@ -355,6 +358,7 @@ public final class WildRoads {
                     if (Math.hypot(mid[0] - p.getX(), mid[1] - p.getZ()) > 200) continue;
                     Result res = buildSegment(level, s, r, seg, false);
                     if (res == Result.WAIT) continue;
+                    RESULTS.put(key, res == Result.BUILT ? "built (" + (lastPath + lastBridge + lastFord) + " blocks)" : "skipped: " + lastSkip);
                     s.done.add(key);
                     s.setDirty();
                     if (System.nanoTime() > end) return;
@@ -368,7 +372,10 @@ public final class WildRoads {
         List<int[]> cells = cells(r);
         int n = cells.size();
         int from = seg * SEG, to = Math.min(n, from + SEG);
-        if (from >= n) return Result.SKIPPED;
+        if (from >= n) {
+            lastSkip = "past the road's end";
+            return Result.SKIPPED;
+        }
         // a few cells of the neighbours on both sides, so the height runs on smoothly
         int c0 = Math.max(0, from - 8), c1 = Math.min(n, to + 8);
         int minX = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
@@ -413,7 +420,10 @@ public final class WildRoads {
             bz0 = Math.min(bz0, c[1]);
             bz1 = Math.max(bz1, c[1]);
         }
-        if (bx0 <= bx1 && OldLandSites.playerMade(level, new BoundingBox(bx0 - 3, lo, bz0 - 3, bx1 + 3, hi, bz1 + 3), lo, hi)) return Result.SKIPPED;
+        if (bx0 <= bx1 && OldLandSites.playerMade(level, new BoundingBox(bx0 - 3, lo, bz0 - 3, bx1 + 3, hi, bz1 + 3), lo, hi)) {
+            lastSkip = "someone's build in the way between " + bx0 + " " + bz0 + " and " + bx1 + " " + bz1;
+            return Result.SKIPPED;
+        }
         // the height along the road: the land smoothed, then never more than one up or down per block
         int[] h = new int[m];
         for (int i = 0; i < m; i++) {
@@ -674,22 +684,49 @@ public final class WildRoads {
     }
 
     private static Component finishAdminBuild(ServerPlayer p, ServerLevel level, Saved s, Road best, List<int[]> cells, int segs) {
-        int path = 0, bridge = 0, ford = 0;
+        StringBuilder what = new StringBuilder();
         for (int seg = 0; seg < segs; seg++) {
-            if (!s.done.contains(best.id() + ":" + seg) && buildSegment(level, s, best, seg, true) == Result.BUILT) {
-                path += lastPath;
-                bridge += lastBridge;
-                ford += lastFord;
+            String key = best.id() + ":" + seg;
+            if (!s.done.contains(key)) {
+                Result res = buildSegment(level, s, best, seg, true);
+                RESULTS.put(key, res == Result.BUILT ? "built (" + (lastPath + lastBridge + lastFord) + " blocks)" : "skipped: " + lastSkip);
+                s.done.add(key);
             }
-            s.done.add(best.id() + ":" + seg);
+            what.append(seg == 0 ? "" : "; ").append("stretch ").append(seg + 1).append(' ').append(RESULTS.getOrDefault(key, "done before this start"));
         }
         s.setDirty();
-        int[] c = cells.get(Math.min(cells.size() - 1, 2)), ahead = cells.get(Math.min(cells.size() - 1, 30));
-        int y = RoadKit.naturalTop(level, c[0], c[1]) + 1;
+        // what is really there: the paved cells of these stretches and the biggest step between two of them
+        int n = Math.min(cells.size(), segs * SEG), paved = 0, step = 0, prev = Integer.MIN_VALUE, first = -1;
+        int[] ys = new int[n];
+        for (int i = 0; i < n; i++) {
+            ys[i] = pavedY(level, cells.get(i)[0], cells.get(i)[1]);
+            if (ys[i] == Integer.MIN_VALUE) {
+                prev = Integer.MIN_VALUE;
+                continue;
+            }
+            paved++;
+            if (first < 0 && i >= 2) first = i;
+            if (prev != Integer.MIN_VALUE) step = Math.max(step, Math.abs(ys[i] - prev));
+            prev = ys[i];
+        }
+        int at = first < 0 ? Math.min(n - 1, 2) : first;
+        int[] c = cells.get(at), ahead = cells.get(Math.min(cells.size() - 1, at + 28));
+        int y = (first < 0 ? RoadKit.naturalTop(level, c[0], c[1]) : ys[at]) + 1;
         float yaw = (float) Math.toDegrees(Math.atan2(-(ahead[0] - c[0]), ahead[1] - c[1]));
         p.teleportTo(level, c[0] + 0.5, y, c[1] + 0.5, yaw, 12f);
         return Chat.info("ROAD " + best.from() + " to " + best.to() + ", " + best.length() + " blocks, start " + c[0] + " " + y + " " + c[1]
-                + " (" + path + " path, " + bridge + " bridge, " + ford + " ford)");
+                + ", paved " + paved + " of " + n + " cells, biggest step " + step + " (" + what + ")");
+    }
+
+    /** The height of the road surface in this column (path, bridge planks or ford gravel), or Integer.MIN_VALUE. */
+    private static int pavedY(ServerLevel level, int x, int z) {
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        int top = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
+        for (int y = top; y > top - 24; y--) {
+            BlockState b = level.getBlockState(m.set(x, y, z));
+            if (b.is(Blocks.DIRT_PATH) || b.is(Blocks.SPRUCE_PLANKS) || b.is(Blocks.GRAVEL)) return y;
+        }
+        return Integer.MIN_VALUE;
     }
 
     /**
