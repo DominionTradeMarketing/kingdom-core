@@ -27,7 +27,7 @@ import net.neoforged.neoforge.client.event.RenderLivingEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
 /**
- * Client only: look at an enemy and its name and health show over its head (person 2026-12-18: "make sure the name of
+ * Client only: look at an enemy and its name, a health bar and its health numbers ("18 / 24") show over its head (person 2026-12-18: "make sure the name of
  * enemies is shown when you look at them"). After Neat and Mob Plaques (a name and slim health bar over the mob you
  * look at) and MMO target plates. Works past melee reach (up to {@link #RANGE} blocks, not through walls) and stays
  * {@link #HOLD_TICKS} after you look away, so it doesn't flicker mid-fight. Drawn see-through, so it sits on top of
@@ -130,18 +130,19 @@ public final class TargetPlate {
         // name: red for enemies, gold for bosses, with a dark backing
         font.drawInBatch(name, -nameW / 2f, -12, boss ? 0xFFFFD84A : 0xFFFF6A5A, false, m, buffers,
                 Font.DisplayMode.SEE_THROUGH, 0x90000000, LightTexture.FULL_BRIGHT);
-        // health bar: dark rim, dark red track, red (or gold) fill
+        // health bar: dark rim, dark red track, red (or gold) fill; thick enough to read at a glance
         float frac = Math.max(0, Math.min(1, e.getHealth() / Math.max(1, e.getMaxHealth())));
         VertexConsumer v = buffers.getBuffer(RenderType.textBackgroundSeeThrough());
-        quad(v, m, -barW / 2f - 1, -2, barW / 2f + 1, 3, 0xE0100808);
-        quad(v, m, -barW / 2f, -1, barW / 2f, 2, 0xFF3A0E0E);
-        quad(v, m, -barW / 2f, -1, -barW / 2f + barW * frac, 2, boss ? 0xFFE8B030 : 0xFFE03C3C);
-        // numbers under the bar, small
+        quad(v, m, -barW / 2f - 1, -2, barW / 2f + 1, 5, 0xE0100808);
+        quad(v, m, -barW / 2f, -1, barW / 2f, 4, 0xFF3A0E0E);
+        quad(v, m, -barW / 2f, -1, -barW / 2f + barW * frac, 4, boss ? 0xFFE8B030 : 0xFFE03C3C);
+        // health numbers under the bar ("18 / 24 ❤"), white on a dark backing
+        String hpText = hp + " ❤";
         ps.pushPose();
-        ps.translate(0, 4.5, 0);
-        ps.scale(0.6f, 0.6f, 0.6f);
-        font.drawInBatch(hp, -font.width(hp) / 2f, 0, 0xFFF0ECE4, false, ps.last().pose(), buffers,
-                Font.DisplayMode.SEE_THROUGH, 0, LightTexture.FULL_BRIGHT);
+        ps.translate(0, 7, 0);
+        ps.scale(0.85f, 0.85f, 0.85f);
+        font.drawInBatch(hpText, -font.width(hpText) / 2f, 0, 0xFFFFFFFF, false, ps.last().pose(), buffers,
+                Font.DisplayMode.SEE_THROUGH, 0xA0000000, LightTexture.FULL_BRIGHT);
         ps.popPose();
         ps.popPose();
         lastName = name.getString();
