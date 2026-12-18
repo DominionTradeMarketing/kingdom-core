@@ -1677,7 +1677,8 @@ public final class PlaytestClient {
         });
         keyScreen(s, "key.kingdom_core.open_kingdom_book", "KingdomScreen", "kingdom-book");
         cmd(s, "kingdom admin raid playtesters");
-        waitFor(s, "the raid to start", () -> chatSince().toLowerCase(Locale.ROOT).contains("raid"), 100);
+        // kingdom raids are called sieges in game now (the admin command keeps the old name)
+        waitFor(s, "the siege to start", () -> chatSince().toLowerCase(Locale.ROOT).contains("siege"), 100);
         // the admin raid keeps the players' warning (120 seconds by default) before the first wave
         waitFor(s, "raiders to arrive", () -> {
             for (Entity e : Minecraft.getInstance().level.entitiesForRendering()) {
