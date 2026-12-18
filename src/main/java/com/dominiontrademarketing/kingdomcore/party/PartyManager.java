@@ -279,6 +279,12 @@ public final class PartyManager {
     private static void partyRows(ClientSync.Dialog d, ServerPlayer player) {
         MinecraftServer server = player.server;
         d.section("Party");
+        for (var req : com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.requestsTo(player)) {
+            String n = nameOf(server, req.asker());
+            d.action("minecraft:ender_pearl", req.here() ? "Teleport to " + n : "Let " + n + " teleport to you",
+                    n + " asked. Accept", "tpaccept " + n);
+            d.action("minecraft:barrier", "Say no to " + n, "", "tpdeny " + n);
+        }
         UUID inviter = pendingInviteFrom(player);
         if (inviter != null) {
             d.action("minecraft:emerald", "Join " + nameOf(server, inviter) + "'s party", "They invited you", "kingdom party accept");
@@ -293,6 +299,11 @@ public final class PartyManager {
                 names.add(nameOf(server, id) + (id.equals(party.leader()) ? " (leader)" : "") + (m == null ? " (offline)" : ""));
             }
             d.line("In your party: " + String.join(", ", names));
+            for (UUID id : party.members) {
+                ServerPlayer m = server.getPlayerList().getPlayer(id);
+                if (m == null || id.equals(player.getUUID())) continue;
+                d.action("minecraft:ender_pearl", "Teleport to " + nameOf(server, id), "They get Accept/Deny in chat. Free", "tpa " + nameOf(server, id));
+            }
         }
         boolean canInvite = party == null || party.members.size() < max;
         int shown = 0;
@@ -425,7 +436,9 @@ public final class PartyManager {
                 .append(Chat.button("Party (O)", "/kingdom party", "Open the party screen", ChatFormatting.GREEN)));
         for (ServerPlayer other : free) {
             other.sendSystemMessage(Component.literal(player.getGameProfile().getName() + " joined. ").withStyle(ChatFormatting.AQUA)
-                    .append(Chat.button("Invite to party", "/kingdom party invite " + player.getGameProfile().getName(), "Share XP, coins and quest kills", ChatFormatting.GREEN)));
+                    .append(Chat.button("Invite to party", "/kingdom party invite " + player.getGameProfile().getName(), "Share XP, coins and quest kills", ChatFormatting.GREEN))
+                    .append(Component.literal(" "))
+                    .append(Chat.button("Teleport to them", "/tpa " + player.getGameProfile().getName(), "Ask to teleport to them (/tpa). Free", ChatFormatting.LIGHT_PURPLE)));
         }
     }
 
