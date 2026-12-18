@@ -544,11 +544,16 @@ public final class KingdomSelfTest {
             clan.stock.remove("minecraft:wheat");
             long now = System.currentTimeMillis();
             f.lastProduced = now - 2 * 3_600_000L;
-            int madeItems = Production.run(clan, now);
+            int madeItems = Production.run(clan, now, false);
             int wheat = clan.stock.getOrDefault("minecraft:wheat", 0);
             double expect = Definitions.production().rates("farm", 1).getOrDefault("minecraft:wheat", 0.0) * 2 * (1 + Definitions.production().bonus(Production.pylons(clan)));
             if (wheat != (int) Math.floor(expect)) bad.add("farm made " + wheat + " wheat, expected " + expect);
             notes.add("produced=" + madeItems);
+            // the Steward sells the farm's goods into the clan bank
+            long bankBefore = clan.bank;
+            Production.run(clan, now);
+            if (clan.bank <= bankBefore) bad.add("steward sold nothing (bank " + bankBefore + " -> " + clan.bank + ")");
+            if (clan.stock.getOrDefault("minecraft:wheat", 0) >= wheat) bad.add("steward left the wheat in the stock");
         }
         king.getInventory().clearContent();
     }
@@ -597,7 +602,7 @@ public final class KingdomSelfTest {
         if (farm != null) {
             clan.stock.remove("minecraft:wheat");
             farm.lastProduced = now - 2 * 3_600_000L;
-            Production.run(clan, now);
+            Production.run(clan, now, false);
             int wheat = clan.stock.getOrDefault("minecraft:wheat", 0);
             double expect = Definitions.production().rates("farm", farm.level).getOrDefault("minecraft:wheat", 0.0) * 2
                     * (1 + Definitions.production().bonus(Production.pylons(clan))) * 2;

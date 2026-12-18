@@ -34,6 +34,8 @@ public final class Clan {
     public int tier = 0;
     /** Clan coins (separate from each player's own coins). */
     public long bank = 0;
+    /** Coins the Steward made selling produced goods since the clan was last told (not saved). */
+    public transient long producedCoins = 0;
     /** The clan's crest (art kingdoms/concept/47), one of Kingdoms.CRESTS, or "" for none yet. */
     public String crest = "";
     /** Themes the clan can build in. The first one is free. */
