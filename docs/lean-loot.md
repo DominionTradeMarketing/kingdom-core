@@ -1,0 +1,35 @@
+# Lean loot
+
+Person, 2026-12-18: "I only want stuff that's relevant to player experience. There's a lot of stuff I pick up that
+literally has no use." Cut list approved on the thread card (all 5 groups).
+
+**Rule:** every pickup crafts gear, feeds a quest or the kingdom, heals, or is coins. Anything else stops dropping and
+its worth is paid as coins (same idea as Diablo 4 "Loot Reborn": fewer drops, each one matters).
+
+## What was cut
+
+| Group | Items | Instead |
+|---|---|---|
+| Trophies with no use | Banshee Veil, Burrower Fang, Crone Brew, Cursed Wrap, Goblin Trinket, Harpy Feather, Sand Gel, Scorpion Stinger, Thorn Hide, Wisp Essence, Troll Tooth, Manor Key | +1 kill coin for the 12 enemies in `economy.json` `kill_coin_bonus` |
+| Vanilla XP | XP orbs (kills, ores, furnaces, breeding, fishing, bottles), XP bottles in loot, green XP number on the HUD | Nothing: the player Level has its own XP |
+| Enemy filler | snowballs, sand, cobblestone, mud, clay, moss, sticks, sweet berries, red mushrooms, packed ice, rotten flesh, torches, glass bottles | kill coins |
+| Chest junk (Wild Caches, Daily Chest, world events) | torches, maps, compasses, spyglasses, cobwebs, candles, leads, name tags, leather boots, bows, iron/diamond swords, horse armor, saddles, books, honey, XP bottles, rabbit hide, emeralds | emeralds became rough gems (Jeweler, sockets, Gemforged); Wild Cache coins 25 -> 35 (quiet sites 10 -> 15) |
+| World | chickens laying eggs | kingdom farms still make eggs for the clan stores |
+
+Kept: drops used in gear recipes, ores and gems, food (it heals), bones, string, spider eyes, arrows, slimeballs,
+leather, feathers, things a player mines or chops. Twilight Forest drops: see the Twilight Forest thread (PR 155).
+
+The cut items are still registered: stacks already in bags keep working, sell to the Market Trader and count for
+collections they still belong to.
+
+## Where it lives
+
+- Loot tables: `data/kingdom_core/loot_table/{entities,wild,gameplay}` (hand edited).
+- `qol/LeanLoot.java`: no XP orbs (EntityJoinLevelEvent), no chicken eggs (eggTime held), `CUT` list, boot check that
+  rolls every kingdom_core enemy/cache/chest table 40 times and fails on any cut item.
+- `economy.json` `kill_coin_bonus` + `rules/EconomySettings.killBonusFor`, used by `Coins.killReward` (party share too).
+- Party kills no longer hand out vanilla XP (`PartyManager.shareKill`); Level XP sharing is in `level/Levels`.
+- Bestiary pages list "N coins a kill" (`tools/bestiary/make_bestiary.py`, re-run after changing loot or bonuses).
+- Titles: the Monster Trophies collection only lists trophies that still drop.
+
+When adding a new drop: give it a use (recipe, quest, kingdom, food) or don't add it.

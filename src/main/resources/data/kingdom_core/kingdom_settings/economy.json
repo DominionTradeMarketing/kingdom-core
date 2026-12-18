@@ -8,5 +8,20 @@
     150,
     300
   ],
-  "skills_to_open_next_tier": 2
+  "skills_to_open_next_tier": 2,
+  "kill_coin_bonus": {
+    "_comment": "Extra coins a kill pays on top of mob_kill_coins (Draft). These enemies used to drop a trophy with no use (cut 2026-12-18, docs/lean-loot.md), so they pay its worth as coins instead.",
+    "kingdom_core:wailing_banshee": 1,
+    "kingdom_core:dune_burrower": 1,
+    "kingdom_core:bog_crone": 1,
+    "kingdom_core:sun_cursed": 1,
+    "kingdom_core:tunnel_goblin": 1,
+    "kingdom_core:cliff_harpy": 1,
+    "kingdom_core:sand_slime": 1,
+    "kingdom_core:dune_scorpion": 1,
+    "kingdom_core:thorn_boar": 1,
+    "kingdom_core:marsh_wisp": 1,
+    "kingdom_core:mire_grabber": 1,
+    "kingdom_core:thornling": 1
+  }
 }

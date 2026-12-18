@@ -59,7 +59,9 @@ public final class Coins {
         if (!(dead instanceof Enemy)) return 0;
         // Draft: mobs from spawners (mob farms) pay nothing, so coins can't be farmed while AFK.
         if (fromSpawner(dead)) return 0;
-        return Math.max(0, Definitions.economy().mobKillCoins());
+        var economy = Definitions.economy();
+        String id = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(dead.getType()).toString();
+        return Math.max(0, economy.mobKillCoins() + economy.killBonusFor(id));
     }
 
     /** Hostile mobs killed by a player (or their companion) pay a little; nearby party members share it (PartyManager). */
