@@ -218,6 +218,15 @@
       "src/main/java/com/dominiontrademarketing/kingdomcore/registry/ModEffects.java",
       "src/main/java/com/dominiontrademarketing/kingdomcore/item/**"
     ],
+    "caves": [
+      "src/main/java/com/dominiontrademarketing/kingdomcore/world/CaveEntrances.java",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/world/RavineFill.java",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/world/WorldGen.java",
+      "src/main/resources/data/kingdom_core/worldgen/configured_feature/cave_entrance.json",
+      "src/main/resources/data/kingdom_core/worldgen/placed_feature/cave_entrance.json",
+      "src/main/resources/data/kingdom_core/neoforge/biome_modifier/cave_entrances.json",
+      "src/main/resources/data/minecraft/worldgen/configured_carver/**"
+    ],
     "clan": [
       "src/main/java/com/dominiontrademarketing/kingdomcore/kingdom/**",
       "src/main/java/com/dominiontrademarketing/kingdomcore/land/**",
@@ -263,6 +272,7 @@
     "Fast travel (Xaero's map button, town and Naga gate)": "travel",
     "World enemies": "enemies",
     "Rare bosses": "bosses",
-    "Clan: Heart, Keep, Steward and raid": "clan"
+    "Clan: Heart, Keep, Steward and raid": "clan",
+    "Caves: marked cave entrances you can walk down": "caves"
   }
 }
