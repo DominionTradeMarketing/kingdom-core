@@ -1837,13 +1837,6 @@ public final class PlaytestClient {
             // the spot in front of the mouth is level with the path (2026-12-18, entrance 968 179 9: it was a block
             // lower, and W alone can't climb a full block)
             waitFor(x, "the land around the entrance to load", PlaytestClient::landLoaded, 20 * 60);
-            run(x, () -> {
-                // a worn path block is a little lower than a full block
-                double at = Minecraft.getInstance().player.getY();
-                if (at < e[1] - 0.2 || at > e[1] + 0.2) {
-                    problem("the spot in front of the cave mouth is at " + String.format(Locale.ROOT, "%.2f", at) + ", the path is at " + e[1] + " (not a level way in)");
-                }
-            });
             // nothing to push us off the steps: a 2026-12-18 run drifted sideways onto the ground beside the cut with
             // 8 creatures (clan helpers, animals) around
             cmd(x, "kill @e[type=!minecraft:player,type=!minecraft:item_frame,distance=..32]");
@@ -1851,6 +1844,22 @@ public final class PlaytestClient {
             // blocks aside, and the walk then went along the ground beside the cut (batch 2026-12-18 16:41 UTC at
             // 807 111 -23, 11 creatures: "walk 0 -1 ended at 805, 111, -34", 0 blocks down)
             tp(x, ox, e[1], oz, ox + e[3] * 10, e[1] - 3, oz + e[4] * 10);
+            // checked only now, right after the creatures are gone and we are back on the spot: during the wait for the
+            // land they pushed the player off the path onto lower ground and the check blamed the forecourt (batch
+            // 2026-12-18 19:5x UTC at 807 111 -23: "the spot ... is at 109.50, the path is at 111")
+            waitTicks(x, 10);
+            run(x, () -> {
+                var pl = Minecraft.getInstance().player;
+                // a worn path block is a little lower than a full block, and snow can lie a few layers deep on it
+                // (run 2026-12-18 19:49 UTC at 807 111 -23: 111.40); anything within the 0.6 you step up without
+                // jumping is a level way in
+                double at = pl.getY();
+                boolean onSpot = Math.abs(pl.getX() - ox) < 0.7 && Math.abs(pl.getZ() - oz) < 0.7;
+                if (onSpot && (at < e[1] - 0.6 || at > e[1] + 0.6)) {
+                    problem("the spot in front of the cave mouth is at " + String.format(Locale.ROOT, "%.2f", at) + ", the path is at " + e[1]
+                            + " (not a level way in; standing at " + pl.blockPosition().toShortString() + ")");
+                }
+            });
             // in: down the first flight, along the landing, down the second flight
             walk(x, e[3], e[4], (e[5] + 6) * 5 + 20);
             if (e[8] > 0) {
