@@ -890,6 +890,14 @@ public final class PlaytestClient {
                 problem("our world map positions don't match Xaero's (names would be in the wrong place)");
             }
             if (com.dominiontrademarketing.kingdomcore.client.map.WorldMapLabels.lastDrawn() < 1) problem("no landmark names on the world map");
+            var biomes = com.dominiontrademarketing.kingdomcore.client.map.BiomeLabels.all();
+            String under = com.dominiontrademarketing.kingdomcore.client.map.BiomeLabels.biomeAt(ours[0], ours[1]);
+            String here = mc.level.getBiome(mc.player.blockPosition()).unwrapKey().map(k -> k.location().toString()).orElse("?");
+            note("biome names: " + biomes.size() + " areas from the server, " + com.dominiontrademarketing.kingdomcore.client.map.BiomeLabels.lastDrawn()
+                    + " drawn; under the mouse: " + under + "; standing in " + here + " (map grid says "
+                    + com.dominiontrademarketing.kingdomcore.client.map.BiomeLabels.biomeAt(mc.player.getX(), mc.player.getZ()) + ")");
+            if (biomes.isEmpty()) problem("no biome names reached the client");
+            if (under == null) problem("no biome under the mouse on the world map");
         });
         shot(s, "map-world-names");
         close(s);

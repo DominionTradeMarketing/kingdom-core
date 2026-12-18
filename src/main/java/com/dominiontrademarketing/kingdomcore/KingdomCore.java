@@ -187,6 +187,7 @@ public class KingdomCore {
         }
         PlaytestServer.register(bus);
         com.dominiontrademarketing.kingdomcore.world.BiomeMap.register(bus);
+        com.dominiontrademarketing.kingdomcore.world.BiomeRegions.register(bus);
     }
 
     private static void onServerTick(ServerTickEvent.Post event) {
