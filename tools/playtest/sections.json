@@ -243,6 +243,26 @@
       "src/main/resources/data/kingdom_core/kingdom_settings/production.json",
       "src/main/resources/data/kingdom_core/kingdom_settings/raids.json",
       "src/main/resources/data/kingdom_core/structure/**"
+    ],
+    "levels": [
+      "src/main/java/com/dominiontrademarketing/kingdomcore/level/**",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/rules/LevelSettings.java",
+      "src/main/resources/data/kingdom_core/kingdom_settings/levels.json"
+    ],
+    "combat": [
+      "src/main/java/com/dominiontrademarketing/kingdomcore/combat/**",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/rules/CombatSettings.java",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/client/CombatFxClient.java",
+      "src/main/resources/data/kingdom_core/kingdom_settings/combat.json",
+      "src/main/resources/data/kingdom_core/weapon_attributes/**"
+    ],
+    "wild": [
+      "src/main/java/com/dominiontrademarketing/kingdomcore/wild/**",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/rules/WildSettings.java",
+      "src/main/resources/data/kingdom_core/kingdom_settings/wild.json",
+      "src/main/resources/data/kingdom_core/loot_table/wild/**",
+      "src/main/resources/data/kingdom_core/worldgen/**",
+      "src/main/resources/data/kingdom_core/structure/wild/**"
     ]
   },
   "section_names": {
@@ -260,6 +280,36 @@
     "Fast travel (Xaero's map button, town and Naga gate)": "travel",
     "World enemies": "enemies",
     "Rare bosses": "bosses",
-    "Clan: Heart, Keep, Steward and raid": "clan"
-  }
+    "Clan: Heart, Keep, Steward and raid": "clan",
+    "Player levels: XP, level up, HUD bar, Level screen": "levels",
+    "Combat: Better Combat swings, dodge, damage numbers, heavy attack": "combat",
+    "Wild sites: natural ruins and camps, guards, your own share, the journal": "wild"
+  },
+  "_shards": "Full runs (main, batches, nightly, PRs that need every section) split the play test into these groups, run side by side (each about the same length: about 6 minutes of sections plus 4 of joining). A section missing here goes to the last group.",
+  "shards": [
+    [
+      "wild",
+      "mounts",
+      "town",
+      "map",
+      "screens",
+      "menu",
+      "levels",
+      "party"
+    ],
+    [
+      "clan",
+      "classes",
+      "naga",
+      "travel"
+    ],
+    [
+      "npcs",
+      "weapons",
+      "qol",
+      "bosses",
+      "enemies",
+      "combat"
+    ]
+  ]
 }

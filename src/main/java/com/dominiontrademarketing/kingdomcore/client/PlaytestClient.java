@@ -102,6 +102,9 @@ public final class PlaytestClient {
         SECTION_KEYS.put("World enemies", "enemies");
         SECTION_KEYS.put("Rare bosses", "bosses");
         SECTION_KEYS.put("Clan: Heart, Keep, Steward and raid", "clan");
+        SECTION_KEYS.put("Player levels: XP, level up, HUD bar, Level screen", "levels");
+        SECTION_KEYS.put("Combat: Better Combat swings, dodge, damage numbers, heavy attack", "combat");
+        SECTION_KEYS.put("Wild sites: natural ruins and camps, guards, your own share, the journal", "wild");
     }
     /** Sections that need another one first in a targeted run (fast travel needs the Naga gate visited). */
     private static final Map<String, List<String>> SECTION_NEEDS = Map.of("travel", List.of("naga"));
