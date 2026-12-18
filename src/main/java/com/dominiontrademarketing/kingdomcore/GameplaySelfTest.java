@@ -98,9 +98,9 @@ public final class GameplaySelfTest {
         out.add(part("Getting started path: steps, HUD arrow, rewards, skip", () -> starterPath(level, hero, center)));
         out.add(part("town services: repair, cleanse, royal bounty", () -> townServices(level, hero, center)));
         out.add(part("Jeweler: sells ore and gems, cuts gems, wanted list", () -> jeweler(level, hero, center)));
-        out.add(part("bank: deposit, withdraw, death loss, interest, /pay, clan bank", () -> bank(level, hero, friend, center)));
         out.add(part("werewolf and vampire curses, Alchemist cure", () -> curses(level, hero, center)));
         out.add(part("party", () -> party(hero, friend)));
+        out.add(part("bank: deposit, withdraw, death loss, interest, /pay, clan bank", () -> bank(level, hero, friend, center)));
         out.add(part("combat: dodge, counter, stagger, heavy attacks, combos, damage numbers",
                 () -> com.dominiontrademarketing.kingdomcore.combat.CombatSelfTest.run(level, hero, center)));
         out.add(part("death keeps weapons and equipment only", () -> com.dominiontrademarketing.kingdomcore.rules.KeepGear.selfTest(friend)));
@@ -1004,6 +1004,15 @@ public final class GameplaySelfTest {
         return (ok ? "OK" : "FAIL") + " npcsTalkedTo=" + talked + " syncBytes=" + json.length();
     }
 
+    private static String bank(ServerLevel level, FakePlayer hero, FakePlayer friend, BlockPos center) {
+        NpcEntity banker = npc(level, center, NpcManager.Role.BANKER);
+        try {
+            return verdict(com.dominiontrademarketing.kingdomcore.economy.Bank.selfTest(hero, friend), "");
+        } finally {
+            banker.discard();
+        }
+    }
+
     // ------------------------------------------------------------ discord
 
     private static String discord() {
@@ -1465,15 +1474,6 @@ public final class GameplaySelfTest {
             return verdict(bad, "");
         } finally {
             jeweler.discard();
-        }
-    }
-
-    private static String bank(ServerLevel level, FakePlayer hero, FakePlayer friend, BlockPos center) {
-        NpcEntity banker = npc(level, center, NpcManager.Role.BANKER);
-        try {
-            return verdict(com.dominiontrademarketing.kingdomcore.economy.Bank.selfTest(hero, friend), "");
-        } finally {
-            banker.discard();
         }
     }
 
