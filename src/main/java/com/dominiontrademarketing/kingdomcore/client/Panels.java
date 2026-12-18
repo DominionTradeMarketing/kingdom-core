@@ -64,9 +64,43 @@ final class Panels {
         };
     }
 
-    /** Formatting codes that read on parchment (dark green, dark grey, dark aqua instead of the light ones). */
-    static String inkCodes(String text) {
-        return text.replace("§a", "§2").replace("§7", "§8").replace("§b", "§3").replace("§e", "§6");
+    /**
+     * {@code text} with its formatting codes turned into inks that read on parchment (4.5:1 or better). Vanilla's own
+     * dark codes don't: dark green is 2.3:1 there.
+     */
+    static net.minecraft.network.chat.Component inkText(String text) {
+        net.minecraft.network.chat.MutableComponent out = net.minecraft.network.chat.Component.empty();
+        StringBuilder run = new StringBuilder();
+        int color = -1;
+        boolean bold = false;
+        for (int i = 0; i <= text.length(); i++) {
+            boolean code = i < text.length() - 1 && text.charAt(i) == '§';
+            if (i < text.length() && !code) {
+                run.append(text.charAt(i));
+                continue;
+            }
+            if (run.length() > 0) {
+                int c = color;
+                boolean b = bold;
+                out.append(net.minecraft.network.chat.Component.literal(run.toString()).withStyle(st -> (c < 0 ? st : st.withColor(c)).withBold(b)));
+                run.setLength(0);
+            }
+            if (!code) break;
+            switch (Character.toLowerCase(text.charAt(++i))) {
+                case 'a', '2' -> color = 0x28601A;
+                case 'c', '4' -> color = 0x9A2418;
+                case '7', '8' -> color = 0x5E4C34;
+                case 'e', '6' -> color = 0x7A4E08;
+                case 'b', '3', '9', '1' -> color = 0x1F4F8A;
+                case 'l' -> bold = true;
+                case 'f', 'r' -> {
+                    color = -1;
+                    bold = false;
+                }
+                default -> { }
+            }
+        }
+        return out;
     }
 
     /** A square slot with a coloured border. */

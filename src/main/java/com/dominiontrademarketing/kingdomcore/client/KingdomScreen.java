@@ -1163,7 +1163,7 @@ public class KingdomScreen extends Screen implements LayoutCheck {
             String shown = l.text();
             boolean cut = font.width(shown) > l.room();
             if (cut) shown = Panels.fit(font, shown, l.room());
-            g.drawString(font, Panels.inkCodes(shown), l.x(), l.y(), Panels.ink(l.color()), false);
+            g.drawString(font, Panels.inkText(shown), l.x(), l.y(), Panels.ink(l.color()), false);
             boolean over = mouseX >= l.x() && mouseX < l.x() + Math.max(Math.min(l.room(), font.width(shown)), 20) && mouseY >= l.y() - 1 && mouseY < l.y() + 9;
             if (over && !l.tip().isEmpty()) hovered = l;
             else if (over && cut) hovered = new Line(l.x(), l.y(), l.text(), l.color(), l.text(), l.icon(), l.room());
