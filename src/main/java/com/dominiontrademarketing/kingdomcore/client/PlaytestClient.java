@@ -1426,6 +1426,9 @@ public final class PlaytestClient {
             tp(x, ox - e[3] * 4, e[1] + 2, oz - e[4] * 4, ox + e[3] * 5, e[1] - 2, oz + e[4] * 5);
             shot(x, "cave-entrance");
             tp(x, ox, e[1], oz, ox + e[3] * 10, e[1] - 3, oz + e[4] * 10);
+            // nothing to push us off the steps: a 2026-12-18 run drifted sideways onto the ground beside the cut with
+            // 8 creatures (clan helpers, animals) around
+            cmd(x, "kill @e[type=!minecraft:player,type=!minecraft:item_frame,distance=..32]");
             // in: down the first flight, along the landing, down the second flight
             walk(x, e[3], e[4], (e[5] + 6) * 5 + 20);
             if (e[8] > 0) {
