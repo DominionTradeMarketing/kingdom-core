@@ -1063,15 +1063,17 @@ public final class DungeonManager {
         boolean credited = creditClear(server, def, helper) && !creditClear(server, def, helper)
                 && KingdomData.get(server).player(helper).bossClears.contains(def.id());
         String result = "boss=" + EntityType.getKey(bosses.get(0).getType()) + " x" + bosses.size() + " homePos=" + allHome + " scaled=" + scaled
-                + " credit=" + credited + " loot=" + loot[0] + "+" + loot[1]
+                + " loot=" + loot[0] + "+" + loot[1]
                 + " floor=" + floor.getBlock() + " barrier=" + barrier.getBlock();
         bosses.forEach(Entity::discard);
-        boolean ok = credited && allHome && scaled && loot[0] > 0 && loot[1] > 0 && !floor.isAir() && barrier.is(net.minecraft.world.level.block.Blocks.BARRIER) && bosses.size() == def.bossCount();
+        boolean ok = allHome && scaled && loot[0] > 0 && loot[1] > 0 && !floor.isAir() && barrier.is(net.minecraft.world.level.block.Blocks.BARRIER) && bosses.size() == def.bossCount();
         if (def.hasHalls()) {
             String halls = hallsSelfTest(server, level, def, center, token);
             result += " halls=" + halls;
             ok &= halls.startsWith("ok");
         }
+        result += " credit=" + credited;
+        ok &= credited;
         return (ok ? "OK " : "FAIL ") + result;
     }
 
