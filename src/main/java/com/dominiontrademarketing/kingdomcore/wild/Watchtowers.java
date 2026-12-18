@@ -216,6 +216,7 @@ public final class Watchtowers {
     static void onTick(ServerTickEvent.Post event) {
         MinecraftServer server = event.getServer();
         tickReveals(server);
+        tickAdminBuilds(server);
         if (++tick % 20 != 0) return;
         ServerLevel level = server.overworld();
         Saved s = Saved.get(server);
@@ -633,31 +634,86 @@ public final class Watchtowers {
 
     /** Builds the planned tower nearest to an operator (planning first if needed) and shows it from down the hill. */
     public static Component adminBuild(ServerPlayer p) {
-        MinecraftServer server = p.server;
+        // the plan and the land are made in the background and the tower built when both are there: doing it inside
+        // the command froze the server for half a minute and timed the player out (play test 2026-12-18)
+        towers(p.server);
+        ADMIN_BUILDS.put(p.getUUID(), -1);
+        return Chat.info("Finding the nearest hilltop and loading its land...");
+    }
+
+    /** Operators waiting for /kingdom admin wild towers build: player -> tower id. */
+    private static final Map<UUID, Integer> ADMIN_BUILDS = new HashMap<>();
+
+    private static void tickAdminBuilds(MinecraftServer server) {
+        if (ADMIN_BUILDS.isEmpty()) return;
         ServerLevel level = server.overworld();
         Saved s = Saved.get(server);
-        if (!s.planned) {
-            BlockPos c = EnemySpawns.center(server);
-            s.towers.clear();
-            s.towers.addAll(plan(level, c.getX(), c.getZ(), RADIUS, gates(server)));
-            s.planned = true;
-            s.setDirty();
-        }
-        Tower t = null;
-        double bd = Double.MAX_VALUE;
-        for (Tower o : s.towers) {
-            double d = Math.hypot(o.x() - p.getX(), o.z() - p.getZ());
-            if (d < bd) {
-                bd = d;
-                t = o;
+        List<Map.Entry<ServerPlayer, Tower>> ready = new ArrayList<>();
+        for (var it = ADMIN_BUILDS.entrySet().iterator(); it.hasNext();) {
+            var e = it.next();
+            ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
+            if (p == null) {
+                it.remove();
+                continue;
             }
-        }
-        if (t == null) return Chat.error("No hilltops for watchtowers around town.");
-        if (s.built.get(t.id()) == null) {
+            if (!s.planned) {
+                towers(server);
+                continue;
+            }
+            if (e.getValue() < 0) {
+                Tower near = null;
+                double bd = Double.MAX_VALUE;
+                for (Tower o : s.towers) {
+                    if (s.built.containsKey(o.id()) && s.built.get(o.id()) == null) continue; // a skipped spot
+                    double d = Math.hypot(o.x() - p.getX(), o.z() - p.getZ());
+                    if (d < bd) {
+                        bd = d;
+                        near = o;
+                    }
+                }
+                if (near == null) {
+                    it.remove();
+                    p.sendSystemMessage(Chat.error("No hilltops for watchtowers around town."));
+                    continue;
+                }
+                e.setValue(near.id());
+            }
+            int id = e.getValue();
+            Tower t = s.towers.stream().filter(o -> o.id() == id).findFirst().orElse(null);
+            if (t == null) {
+                it.remove();
+                continue;
+            }
             ChunkPos c = new ChunkPos(new BlockPos(t.x(), 0, t.z()));
-            for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) level.getChunk(c.x + dx, c.z + dz);
+            level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.POST_TELEPORT, c, 4, p.getId());
+            boolean loaded = true;
+            for (int dx = -3; dx <= 3 && loaded; dx++) {
+                for (int dz = -3; dz <= 3; dz++) {
+                    if (level.getChunkSource().getChunkNow(c.x + dx, c.z + dz) == null) {
+                        loaded = false;
+                        break;
+                    }
+                }
+            }
+            if (!loaded) continue;
+            it.remove();
+            ready.add(Map.entry(p, t));
+        }
+        // after the loop: a spot that can't take a tower puts the player back in the list for the next one
+        for (var r : ready) r.getKey().sendSystemMessage(finishAdminBuild(r.getKey(), level, s, r.getValue()));
+    }
+
+    private static Component finishAdminBuild(ServerPlayer p, ServerLevel level, Saved s, Tower t) {
+        MinecraftServer server = p.server;
+        if (s.built.get(t.id()) == null) {
             Result r = tryBuild(level, t, true);
-            if (r != Result.BUILT) return Chat.error(t.name() + " can't be built here (" + r + ").");
+            if (r != Result.BUILT) {
+                // too high, in water or on someone's build: remember it and take the next nearest
+                s.built.put(t.id(), null);
+                s.setDirty();
+                ADMIN_BUILDS.put(p.getUUID(), -1);
+                return Chat.info(t.name() + " can't stand on its hilltop (" + r + "), trying the next one...");
+            }
             s.built.put(t.id(), s.lastDoor);
             s.setDirty();
         }
