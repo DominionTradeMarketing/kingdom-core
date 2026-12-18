@@ -8,12 +8,12 @@
   "how": "Help defeat Cinderwing (a rare young dragon over the badlands)",
   "about": "It flies! Hold jump to climb while its wings last, let go to glide. Fire can't hurt you on it.",
   "icon": "kingdom_core:wyrmscale_shield",
-  "health": 40,
-  "speed": 0.3,
+  "health": 54,
+  "speed": 0.34,
   "jump": 0.7,
-  "armor": 2,
+  "armor": 4,
   "step": 1.1,
-  "flight_seconds": 8,
+  "flight_seconds": 12,
   "perks": ["fire_proof"],
   "coats": {
     "ember": {"name": "Ember", "texture": "kingdom_core:textures/entity/mount_cinder_drake.png"}

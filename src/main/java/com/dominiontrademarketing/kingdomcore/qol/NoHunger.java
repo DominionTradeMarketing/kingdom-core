@@ -58,7 +58,8 @@ public final class NoHunger {
         if (!player.isAlive() || player.isCreative() || player.isSpectator()) return;
         if (player.getHealth() >= player.getMaxHealth() || DungeonManager.inCombat(player) || DungeonManager.isInRun(player.getUUID())) return;
         if (player.hasEffect(MobEffects.POISON) || player.hasEffect(MobEffects.WITHER) || player.isOnFire()) return;
-        player.heal(player.getMaxHealth() * REGEN_PER_SECOND);
+        player.heal((float) (player.getMaxHealth() * REGEN_PER_SECOND
+                * com.dominiontrademarketing.kingdomcore.accessory.Accessories.charmValue(player, "herbalists_charm", "herbalist_heal", 1.0)));
     }
 
     static void hold(FoodData food) {
@@ -86,6 +87,7 @@ public final class NoHunger {
         float heal = healFor(food.nutrition(), player.getMaxHealth());
         if (player.hasEffect(MobEffects.HUNGER)) heal *= 0.5f;
         if (Curses.VAMPIRE.equals(Curses.curseOf(player))) heal *= 0.5f;
+        heal *= (float) com.dominiontrademarketing.kingdomcore.accessory.Accessories.charmValue(player, "herbalists_charm", "herbalist_heal", 1.0);
         if (heal > 0) player.heal(heal);
         hold(player.getFoodData());
     }

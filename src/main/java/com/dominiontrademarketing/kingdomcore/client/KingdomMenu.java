@@ -374,15 +374,16 @@ public final class KingdomMenu {
         @Override
         protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
-            int edge = selected ? 0xFFE0B040 : isHoveredOrFocused() ? 0xFFB09050 : 0xFF6A5230;
-            g.fill(x, y, x + w, y + h, edge);
-            g.fill(x + 1, y + 1, x + w - 1, y + h - (selected ? 0 : 1), selected ? 0xFF2C2418 : isHoveredOrFocused() ? 0xF0262230 : 0xE0141218);
-            if (selected) g.fill(x + 1, y + 1, x + w - 1, y + 2, 0xFFFFD84A);
+            // the shared tab look (docs/ui-design-system.md): dark, the open one dark gold with a gold line under it
+            boolean hover = isHoveredOrFocused();
+            g.fill(x, y, x + w, y + h, HudStyle.OUTLINE);
+            g.fill(x + 1, y + 1, x + w - 1, y + h - 1, selected ? HudStyle.ROW_SELECTED : hover ? HudStyle.ROW_HOVER : HudStyle.ROW);
+            if (selected) g.fill(x + 1, y + h - 3, x + w - 1, y + h - 1, HudStyle.GOLD);
             var font = Minecraft.getInstance().font;
             int iconX = label ? x + 2 : x + (w - 16) / 2;
             g.renderItem(ClientState.icon(icon()), iconX, y + (h - 16) / 2);
             if (label) {
-                g.drawString(font, text(), x + 20, y + (h - 8) / 2 + 1, selected ? 0xFFFFD84A : 0xFFE0E0E0, true);
+                g.drawString(font, text(), x + 20, y + (h - 8) / 2, selected ? HudStyle.GOLD : hover ? HudStyle.TEXT : HudStyle.MUTED, false);
             }
         }
 

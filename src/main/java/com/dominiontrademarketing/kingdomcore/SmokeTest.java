@@ -42,6 +42,12 @@ public final class SmokeTest {
     public static void onServerStarted(ServerStartedEvent event) {
         MinecraftServer server = event.getServer();
         List<String> failures = new ArrayList<>();
+        if ("only".equals(System.getProperty("kingdom_core.smokeTest.town"))) {
+            townSection(server, failures, true);
+            pending = failures;
+            finishAt = server.getTickCount() + 20;
+            return;
+        }
 
         check(failures, "kingdom_core loaded", ModList.get().isLoaded(KingdomCore.MODID));
         check(failures, "twilightforest loaded", ModList.get().isLoaded("twilightforest"));
@@ -63,7 +69,25 @@ public final class SmokeTest {
         List<String> playerCommands = com.dominiontrademarketing.kingdomcore.discord.PlayerCommandList.list(server);
         check(failures, "player command list for Xela", playerCommands.contains("/hub") && playerCommands.stream().anyMatch(c -> c.startsWith("/tpa "))
                 && playerCommands.stream().noneMatch(c -> c.startsWith("/kingdom admin") || c.startsWith("/op ")));
-        check(failures, "5 classes", Definitions.classes().size() == 5);
+        check(failures, "5 base classes", Definitions.classes().values().stream().filter(c -> !c.spinOff()).count() == 5);
+        // spin-off classes: every one has a base class, a trait, a way to unlock it and a hint saying how
+        List<String> badSpinOffs = new ArrayList<>();
+        for (var cls : Definitions.classes().values()) {
+            if (!cls.spinOff()) continue;
+            if (!Definitions.classes().containsKey(cls.parent())) badSpinOffs.add(cls.id() + " parent");
+            if (cls.traitName().isEmpty()) badSpinOffs.add(cls.id() + " trait");
+            var u = cls.unlock();
+            if (u.level() <= 0 && u.curse().isEmpty() && u.boss().isEmpty() && u.trialKills() <= 0) badSpinOffs.add(cls.id() + " has no unlock");
+            if (u.hint().isEmpty()) badSpinOffs.add(cls.id() + " hint");
+            if (!u.boss().isEmpty() && net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getOptional(ResourceLocation.tryParse(u.boss())).isEmpty()) {
+                badSpinOffs.add(cls.id() + " boss " + u.boss());
+            }
+            if (cls.skills().size() != 11) badSpinOffs.add(cls.id() + " has " + cls.skills().size() + " skills");
+        }
+        badSpinOffs.addAll(com.dominiontrademarketing.kingdomcore.skills.SpinOffSkills.selfCheckPublic());
+        KingdomCore.LOGGER.info("{}spin-off classes: {} bad {}", RESULT_PREFIX,
+                Definitions.classes().values().stream().filter(c -> c.spinOff()).map(c -> c.id()).toList(), badSpinOffs);
+        check(failures, "spin-off classes", badSpinOffs.isEmpty() && Definitions.classes().containsKey("werewolf") && Definitions.classes().containsKey("berserker"));
         // biome names for the world map: enough named areas, and every label points at a real biome
         var regions = com.dominiontrademarketing.kingdomcore.world.BiomeRegions.build(server, 0, 0);
         int regionCount = regions.getAsJsonArray("labels").size();
@@ -101,7 +125,7 @@ public final class SmokeTest {
             if (!net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.containsKey(ResourceLocation.parse(b.entity()))) badBoss.add(b.id() + " entity " + b.entity());
         }
         KingdomCore.LOGGER.info("{}bad bestiary entries: {}", RESULT_PREFIX, badBoss);
-        check(failures, "8 bestiary bosses with real icons and entities", Definitions.bestiary().size() == 8 && badBoss.isEmpty());
+        check(failures, "a bestiary page with real icon and entity for every gate boss", Definitions.bestiary().size() == Definitions.dungeons().size() && badBoss.isEmpty());
         // every rare boss and world enemy has a bestiary page (summons, raiders and town folk don't)
         List<String> badCreature = new ArrayList<>();
         java.util.Set<String> noPage = java.util.Set.of("spirit_wolf", "ilvrae_shade", "countess_mirror", "raid_captain", "raid_trooper",
@@ -110,6 +134,7 @@ public final class SmokeTest {
             var key = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(type);
             if (!key.getNamespace().equals(KingdomCore.MODID) || noPage.contains(key.getPath())) continue;
             if (type.getCategory() == net.minecraft.world.entity.MobCategory.MISC) continue;
+            if (Definitions.bestiary().containsKey(key.getPath())) continue; // our own gate bosses: on the boss pages
             if (!Definitions.creatures().containsKey(key.getPath())) badCreature.add(key.getPath() + " has no page");
         }
         for (var b : Definitions.creatures().values()) {
@@ -163,7 +188,7 @@ public final class SmokeTest {
         check(failures, "progress_naga advancement", server.getAdvancements().get(ResourceLocation.parse("twilightforest:progress_naga")) != null);
 
         // Every boss dungeon: its file, its advancement, its arena (each theme) and its boss spawning with a home point.
-        check(failures, "8 boss dungeons", Definitions.dungeons().size() == 8);
+        check(failures, "9 boss dungeons", Definitions.dungeons().size() == 9);
         List<String> arenas = new ArrayList<>();
         int slot = 0;
         for (var def : Definitions.dungeons().values()) {
@@ -193,6 +218,120 @@ public final class SmokeTest {
         KingdomCore.LOGGER.info("{}gate: {}", RESULT_PREFIX, gate);
         check(failures, "boss gate site search and shrine", gate.startsWith("OK"));
 
+        // kingdom_core.smokeTest.town: true = all town checks here, false = skip the slow ones (another job or
+        // no town change), only = nothing but the town checks (CI's own town job)
+        townSection(server, failures, !"false".equals(System.getProperty("kingdom_core.smokeTest.town")));
+
+        String land;
+        try {
+            land = landSelfTest(server);
+        } catch (RuntimeException e) {
+            KingdomCore.LOGGER.error("Land self test threw", e);
+            land = "FAIL " + e;
+        }
+        KingdomCore.LOGGER.info("{}land: {}", RESULT_PREFIX, land);
+        check(failures, "land protection and kingdom claims", land.startsWith("OK"));
+
+        String kingdomData = com.dominiontrademarketing.kingdomcore.kingdom.KingdomSelfTest.dataCheck();
+        KingdomCore.LOGGER.info("{}kingdom modules: {}", RESULT_PREFIX, kingdomData);
+        check(failures, "every kingdom module has real blocks in every theme", kingdomData.startsWith("OK"));
+        String craftData = com.dominiontrademarketing.kingdomcore.kingdom.KingdomSelfTest.craftDataCheck();
+        KingdomCore.LOGGER.info("{}kingdom crafting data: {}", RESULT_PREFIX, craftData);
+        check(failures, "every kingdom recipe, rune and ward is real", craftData.startsWith("OK"));
+        String npcData = com.dominiontrademarketing.kingdomcore.kingdom.KingdomSelfTest.npcDataCheck();
+        KingdomCore.LOGGER.info("{}clan npc data: {}", RESULT_PREFIX, npcData);
+        check(failures, "every clan NPC role, price and expedition is real", npcData.startsWith("OK"));
+        String raidData = com.dominiontrademarketing.kingdomcore.kingdom.KingdomSelfTest.raidDataCheck();
+        KingdomCore.LOGGER.info("{}kingdom raid data: {}", RESULT_PREFIX, raidData);
+        check(failures, "every raider is a real mob and every theme has a chronicle", raidData.startsWith("OK"));
+        String kingdomBuild = com.dominiontrademarketing.kingdomcore.kingdom.KingdomSelfTest.buildCheck(server);
+        KingdomCore.LOGGER.info("{}kingdom build: {}", RESULT_PREFIX, kingdomBuild);
+        check(failures, "kingdom modules build, upgrade, re-theme, move, demolish, craft, produce, hire NPCs, raids and chronicles", kingdomBuild.startsWith("OK"));
+        String enemies;
+        try {
+            enemies = enemySelfTest(server);
+        } catch (RuntimeException e) {
+            KingdomCore.LOGGER.error("Enemy self test threw", e);
+            enemies = "FAIL " + e;
+        }
+        KingdomCore.LOGGER.info("{}enemies: {}", RESULT_PREFIX, enemies);
+        check(failures, "world enemies spawn, drop loot and have spawn rules", enemies.startsWith("OK"));
+        String wilds;
+        try {
+            wilds = wildsSelfTest(server);
+        } catch (RuntimeException e) {
+            KingdomCore.LOGGER.error("Wilds spawn self test threw", e);
+            wilds = "FAIL " + e;
+        }
+        KingdomCore.LOGGER.info("{}natural spawning: {}", RESULT_PREFIX, wilds);
+        check(failures, "world enemies spawn naturally out in the wilds (not in town)", wilds.startsWith("OK"));
+        check(failures, "geckolib loaded", ModList.get().isLoaded("geckolib"));
+        check(failures, "better combat + player animator + cloth config loaded", ModList.get().isLoaded("bettercombat")
+                && ModList.get().isLoaded("playeranimator") && ModList.get().isLoaded("cloth_config"));
+        String swings = com.dominiontrademarketing.kingdomcore.combat.CombatSelfTest.weaponAttributes(server);
+        KingdomCore.LOGGER.info("{}better combat swings for our weapons: {}", RESULT_PREFIX, swings);
+        check(failures, "every Kingdom weapon has a Better Combat swing set", swings.startsWith("OK"));
+        check(failures, "enemy bounties", Definitions.quests().containsKey("troll_trouble")
+                && Definitions.quests().containsKey("wolf_at_the_door") && Definitions.quests().containsKey("knives_in_the_dark"));
+        String bosses;
+        try {
+            bosses = bossSelfTest(server);
+        } catch (RuntimeException e) {
+            KingdomCore.LOGGER.error("Rare boss self test threw", e);
+            bosses = "FAIL " + e;
+        }
+        KingdomCore.LOGGER.info("{}rare bosses: {}", RESULT_PREFIX, bosses);
+        check(failures, "rare bosses spawn, die cleanly and have their secret items", bosses.startsWith("OK"));
+        check(failures, "rare boss health bar only shows near the boss (not from 100 blocks away)",
+                com.dominiontrademarketing.kingdomcore.boss.RareBossCore.showsBar(20 * 20, false)
+                        && !com.dominiontrademarketing.kingdomcore.boss.RareBossCore.showsBar(100 * 100, false)
+                        && !com.dominiontrademarketing.kingdomcore.boss.RareBossCore.showsBar(50 * 50, false)
+                        && com.dominiontrademarketing.kingdomcore.boss.RareBossCore.showsBar(50 * 50, true));
+
+        String vanillaCuts = com.dominiontrademarketing.kingdomcore.qol.VanillaCuts.selfTest(server);
+        KingdomCore.LOGGER.info("{}vanilla cuts: {}", RESULT_PREFIX, vanillaCuts);
+        check(failures, "vanilla shortcuts cut (diamond/netherite gear, mace, totems; Nether and End closed)", vanillaCuts.startsWith("OK"));
+        String gateBosses;
+        try {
+            gateBosses = com.dominiontrademarketing.kingdomcore.boss.gate.GateBossSelfTest.run(server);
+        } catch (RuntimeException e) {
+            KingdomCore.LOGGER.error("Gate boss self test threw", e);
+            gateBosses = "FAIL " + e;
+        }
+        KingdomCore.LOGGER.info("{}act 2 gate bosses: {}", RESULT_PREFIX, gateBosses);
+        check(failures, "Act 2 gate bosses: punish windows, wards and moves work", gateBosses.startsWith("OK"));
+
+        String twilight = com.dominiontrademarketing.kingdomcore.dungeon.TwilightTrim.selfTest(server);
+        KingdomCore.LOGGER.info("{}twilight forest trim: {}", RESULT_PREFIX, twilight);
+        check(failures, "Twilight Forest bosses drop only useful loot and no Twilight gear can be made", twilight.startsWith("OK"));
+        String gear = com.dominiontrademarketing.kingdomcore.gear.GearSelfTest.run(server);
+        KingdomCore.LOGGER.info("{}gear: {}", RESULT_PREFIX, gear);
+        check(failures, "class weapons and armor", gear.startsWith("OK"));
+        String bows = bowArtSelfTest();
+        KingdomCore.LOGGER.info("{}bow art: {}", RESULT_PREFIX, bows);
+        check(failures, "bow icons face the vanilla way (limbs top left), so they sit right in the hand", bows.startsWith("OK"));
+        String skillAnims = com.dominiontrademarketing.kingdomcore.anim.SkillAnims.selfTest();
+        KingdomCore.LOGGER.info("{}skill animations: {}", RESULT_PREFIX, skillAnims);
+        check(failures, "every animated class's active skills have a readable animation", skillAnims.startsWith("OK"));
+
+        // Play the main loops with fake players, then let the server tick so delayed skill effects run.
+        for (GameplaySelfTest.Result r : GameplaySelfTest.run(server)) {
+            KingdomCore.LOGGER.info("{}gameplay {}: {}", RESULT_PREFIX, r.name(), r.detail());
+            check(failures, "gameplay: " + r.name(), r.ok());
+        }
+        pending = failures;
+        finishAt = server.getTickCount() + GameplaySelfTest.SETTLE_TICKS;
+    }
+
+    /**
+     * Farm animals: every pen animal stands inside its pen, one that got out is put back, and wild animals don't
+     * spawn in town (play test 2026-12-17: animals stood outside the pens).
+     */
+    /**
+     * The town: tiles load, townsfolk, and (when {@code slow}) every town block placed and the real build on real
+     * terrain (about 5 minutes). CI runs the slow part in its own job, beside the rest of the boot check.
+     */
+    private static void townSection(MinecraftServer server, List<String> failures, boolean slow) {
         String town;
         try {
             town = townSelfTest(server);
@@ -214,9 +353,8 @@ public final class SmokeTest {
         clearHostiles(server);
         // CI skips the two slow town checks (about 5 minutes) for pull requests that touch neither the town nor
         // world generation; main, batches and the nightly run always do them.
-        boolean townChecks = !"false".equals(System.getProperty("kingdom_core.smokeTest.town"));
-        if (!townChecks) {
-            KingdomCore.LOGGER.info("{}town check: skipped (this change doesn't touch the town or world generation)", RESULT_PREFIX);
+        if (!slow) {
+            KingdomCore.LOGGER.info("{}town check: skipped here (CI runs it in its own job, or the change doesn't touch the town or world generation)", RESULT_PREFIX);
             KingdomCore.LOGGER.info("{}town on real terrain: skipped", RESULT_PREFIX);
         } else {
         String full;
@@ -340,102 +478,8 @@ public final class SmokeTest {
         check(failures, "town built on real terrain fits in", real.startsWith("OK"));
         }
         server.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING).set(spawning, server);
-
-        String land;
-        try {
-            land = landSelfTest(server);
-        } catch (RuntimeException e) {
-            KingdomCore.LOGGER.error("Land self test threw", e);
-            land = "FAIL " + e;
-        }
-        KingdomCore.LOGGER.info("{}land: {}", RESULT_PREFIX, land);
-        check(failures, "land protection and kingdom claims", land.startsWith("OK"));
-
-        String kingdomData = com.dominiontrademarketing.kingdomcore.kingdom.KingdomSelfTest.dataCheck();
-        KingdomCore.LOGGER.info("{}kingdom modules: {}", RESULT_PREFIX, kingdomData);
-        check(failures, "every kingdom module has real blocks in every theme", kingdomData.startsWith("OK"));
-        String craftData = com.dominiontrademarketing.kingdomcore.kingdom.KingdomSelfTest.craftDataCheck();
-        KingdomCore.LOGGER.info("{}kingdom crafting data: {}", RESULT_PREFIX, craftData);
-        check(failures, "every kingdom recipe, rune and ward is real", craftData.startsWith("OK"));
-        String npcData = com.dominiontrademarketing.kingdomcore.kingdom.KingdomSelfTest.npcDataCheck();
-        KingdomCore.LOGGER.info("{}clan npc data: {}", RESULT_PREFIX, npcData);
-        check(failures, "every clan NPC role, price and expedition is real", npcData.startsWith("OK"));
-        String raidData = com.dominiontrademarketing.kingdomcore.kingdom.KingdomSelfTest.raidDataCheck();
-        KingdomCore.LOGGER.info("{}kingdom raid data: {}", RESULT_PREFIX, raidData);
-        check(failures, "every raider is a real mob and every theme has a chronicle", raidData.startsWith("OK"));
-        String kingdomBuild = com.dominiontrademarketing.kingdomcore.kingdom.KingdomSelfTest.buildCheck(server);
-        KingdomCore.LOGGER.info("{}kingdom build: {}", RESULT_PREFIX, kingdomBuild);
-        check(failures, "kingdom modules build, upgrade, re-theme, move, demolish, craft, produce, hire NPCs, raids and chronicles", kingdomBuild.startsWith("OK"));
-        String enemies;
-        try {
-            enemies = enemySelfTest(server);
-        } catch (RuntimeException e) {
-            KingdomCore.LOGGER.error("Enemy self test threw", e);
-            enemies = "FAIL " + e;
-        }
-        KingdomCore.LOGGER.info("{}enemies: {}", RESULT_PREFIX, enemies);
-        check(failures, "world enemies spawn, drop loot and have spawn rules", enemies.startsWith("OK"));
-        String wilds;
-        try {
-            wilds = wildsSelfTest(server);
-        } catch (RuntimeException e) {
-            KingdomCore.LOGGER.error("Wilds spawn self test threw", e);
-            wilds = "FAIL " + e;
-        }
-        KingdomCore.LOGGER.info("{}natural spawning: {}", RESULT_PREFIX, wilds);
-        check(failures, "world enemies spawn naturally out in the wilds (not in town)", wilds.startsWith("OK"));
-        check(failures, "geckolib loaded", ModList.get().isLoaded("geckolib"));
-        check(failures, "better combat + player animator + cloth config loaded", ModList.get().isLoaded("bettercombat")
-                && ModList.get().isLoaded("playeranimator") && ModList.get().isLoaded("cloth_config"));
-        String swings = com.dominiontrademarketing.kingdomcore.combat.CombatSelfTest.weaponAttributes(server);
-        KingdomCore.LOGGER.info("{}better combat swings for our weapons: {}", RESULT_PREFIX, swings);
-        check(failures, "every Kingdom weapon has a Better Combat swing set", swings.startsWith("OK"));
-        check(failures, "enemy bounties", Definitions.quests().containsKey("troll_trouble")
-                && Definitions.quests().containsKey("wolf_at_the_door") && Definitions.quests().containsKey("knives_in_the_dark"));
-        String bosses;
-        try {
-            bosses = bossSelfTest(server);
-        } catch (RuntimeException e) {
-            KingdomCore.LOGGER.error("Rare boss self test threw", e);
-            bosses = "FAIL " + e;
-        }
-        KingdomCore.LOGGER.info("{}rare bosses: {}", RESULT_PREFIX, bosses);
-        check(failures, "rare bosses spawn, die cleanly and have their secret items", bosses.startsWith("OK"));
-        check(failures, "rare boss health bar only shows near the boss (not from 100 blocks away)",
-                com.dominiontrademarketing.kingdomcore.boss.RareBossCore.showsBar(20 * 20, false)
-                        && !com.dominiontrademarketing.kingdomcore.boss.RareBossCore.showsBar(100 * 100, false)
-                        && !com.dominiontrademarketing.kingdomcore.boss.RareBossCore.showsBar(50 * 50, false)
-                        && com.dominiontrademarketing.kingdomcore.boss.RareBossCore.showsBar(50 * 50, true));
-
-        String vanillaCuts = com.dominiontrademarketing.kingdomcore.qol.VanillaCuts.selfTest(server);
-        KingdomCore.LOGGER.info("{}vanilla cuts: {}", RESULT_PREFIX, vanillaCuts);
-        check(failures, "vanilla shortcuts cut (diamond/netherite gear, mace, totems; Nether and End closed)", vanillaCuts.startsWith("OK"));
-        String twilight = com.dominiontrademarketing.kingdomcore.dungeon.TwilightTrim.selfTest(server);
-        KingdomCore.LOGGER.info("{}twilight forest trim: {}", RESULT_PREFIX, twilight);
-        check(failures, "Twilight Forest bosses drop only useful loot and no Twilight gear can be made", twilight.startsWith("OK"));
-        String gear = com.dominiontrademarketing.kingdomcore.gear.GearSelfTest.run(server);
-        KingdomCore.LOGGER.info("{}gear: {}", RESULT_PREFIX, gear);
-        check(failures, "class weapons and armor", gear.startsWith("OK"));
-        String bows = bowArtSelfTest();
-        KingdomCore.LOGGER.info("{}bow art: {}", RESULT_PREFIX, bows);
-        check(failures, "bow icons face the vanilla way (limbs top left), so they sit right in the hand", bows.startsWith("OK"));
-        String skillAnims = com.dominiontrademarketing.kingdomcore.anim.SkillAnims.selfTest();
-        KingdomCore.LOGGER.info("{}skill animations: {}", RESULT_PREFIX, skillAnims);
-        check(failures, "every animated class's active skills have a readable animation", skillAnims.startsWith("OK"));
-
-        // Play the main loops with fake players, then let the server tick so delayed skill effects run.
-        for (GameplaySelfTest.Result r : GameplaySelfTest.run(server)) {
-            KingdomCore.LOGGER.info("{}gameplay {}: {}", RESULT_PREFIX, r.name(), r.detail());
-            check(failures, "gameplay: " + r.name(), r.ok());
-        }
-        pending = failures;
-        finishAt = server.getTickCount() + GameplaySelfTest.SETTLE_TICKS;
     }
 
-    /**
-     * Farm animals: every pen animal stands inside its pen, one that got out is put back, and wild animals don't
-     * spawn in town (play test 2026-12-17: animals stood outside the pens).
-     */
     /**
      * Market square (play test 2026-12-17): the bounty board posters are up with readable text (no vanilla
      * monsters that never spawn), the fountain is closed in by a parapet a villager can't path over, and

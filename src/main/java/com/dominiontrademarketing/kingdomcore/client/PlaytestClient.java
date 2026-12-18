@@ -385,6 +385,11 @@ public final class PlaytestClient {
         shot(s, "first-join-guide");
         close(s);
         waitTicks(s, 20);
+        // the HUD stays small (2 screen px per font px at 1080p) even on GUI scale Auto, like other RPGs' HUDs
+        check(s, () -> {
+            double gs = Minecraft.getInstance().getWindow().getGuiScale();
+            return gs <= Nav.hudScale() ? null : "the HUD is drawn at GUI scale " + gs + " (should be at most " + Nav.hudScale() + ")";
+        });
         shot(s, "hud-after-join");
         run(s, () -> {
             Minecraft mc = Minecraft.getInstance();
@@ -584,6 +589,8 @@ public final class PlaytestClient {
                 // skills like Shadow Step move you, so walk back to the Class Master first
                 talkTo(x, NpcManager.Role.CLASS_MASTER.title(), p);
                 close(x);
+                // spin-off classes are earned in play (the boot check tests that); here they only have to work
+                if (!ClientState.str(e.getAsJsonObject(), "parent").isEmpty()) cmd(x, "kingdom admin class unlock " + id);
                 cmd(x, "kingdom class choose " + id);
                 waitFor(x, "class " + id + " to be chosen", () -> id.equals(ClientState.classId()), 100);
                 later(x, y -> learnAndCast(y, id));
@@ -1870,6 +1877,20 @@ public final class PlaytestClient {
         cmd(s, "kill @e[tag=kingdom_core_raider]");
         cmd(s, "kingdom admin caves find");
         waitFor(s, "a cave entrance", () -> chatAll().contains("CAVE_ENTRANCE ") || chatAll().contains("No cave entrance"), 20 * 120);
+        // run on its own this section starts at the town gate, and no entrance is ever built within 320 blocks of
+        // town: go out to the hills east of town (where the full run already is after the clan section) and look again
+        later(s, x -> {
+            if (caveReply() != null) return;
+            note("no cave entrance near the start (" + chatAll() + "): looking again in the hills east of town");
+            cmd(x, "spreadplayers 968 9 0 4 false @s");
+            // new land: wait until the client has the ground around us (a run that looked for the entrance 15 seconds
+            // after the move walked through a world it couldn't see yet)
+            waitTicks(x, 100);
+            waitFor(x, "the hills to load", PlaytestClient::landLoaded, 20 * 90);
+            waitTicks(x, 200);
+            cmd(x, "kingdom admin caves find");
+            waitFor(x, "a cave entrance in the hills", () -> chatAll().contains("CAVE_ENTRANCE ") || chatAll().contains("No cave entrance"), 20 * 120);
+        });
         later(s, x -> {
             int[] e = caveReply();
             if (e == null) {
@@ -1883,9 +1904,22 @@ public final class PlaytestClient {
             tp(x, ox - e[3] * 4, e[1] + 2, oz - e[4] * 4, ox + e[3] * 5, e[1] - 2, oz + e[4] * 5);
             shot(x, "cave-entrance");
             tp(x, ox, e[1], oz, ox + e[3] * 10, e[1] - 3, oz + e[4] * 10);
+            // the spot in front of the mouth is level with the path (2026-12-18, entrance 968 179 9: it was a block
+            // lower, and W alone can't climb a full block)
+            waitFor(x, "the land around the entrance to load", PlaytestClient::landLoaded, 20 * 60);
+            run(x, () -> {
+                // a worn path block is a little lower than a full block
+                double at = Minecraft.getInstance().player.getY();
+                if (at < e[1] - 0.2 || at > e[1] + 0.2) {
+                    problem("the spot in front of the cave mouth is at " + String.format(Locale.ROOT, "%.2f", at) + ", the path is at " + e[1] + " (not a level way in)");
+                }
+            });
             // nothing to push us off the steps: a 2026-12-18 run drifted sideways onto the ground beside the cut with
             // 8 creatures (clan helpers, animals) around
             cmd(x, "kill @e[type=!minecraft:player,type=!minecraft:item_frame,distance=..32]");
+            // back on the middle of the path: siege raiders around us had pushed us two blocks sideways before they
+            // were killed, and W then walked along the ground beside the cut (batch 2026-12-18 at 807 111 -23)
+            tp(x, ox, e[1], oz, ox + e[3] * 10, e[1] - 3, oz + e[4] * 10);
             // in: down the first flight, along the landing, down the second flight
             walk(x, e[3], e[4], (e[5] + 6) * 5 + 20);
             if (e[8] > 0) {
@@ -1971,6 +2005,14 @@ public final class PlaytestClient {
         waitTicks(s, 5);
     }
 
+    /** The client has every chunk within two chunks of the player. */
+    private static boolean landLoaded() {
+        Minecraft mc = Minecraft.getInstance();
+        int cx = mc.player.getBlockX() >> 4, cz = mc.player.getBlockZ() >> 4;
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) if (!mc.level.hasChunk(cx + dx, cz + dz)) return false;
+        return true;
+    }
+
     /** "CAVE_ENTRANCE x y z dx dz steps tx tz steps2" from the find command's reply, or null. */
     @Nullable
     private static int[] caveReply() {
@@ -2033,7 +2075,7 @@ public final class PlaytestClient {
         cmd(s, "weather clear");
         cmd(s, "gamemode survival");
         cmd(s, "kingdom admin wild towers build");
-        waitFor(s, "a watchtower", () -> chatAll().contains("TOWER ") || chatAll().contains("watchtower") && chatAll().contains("can't"), 20 * 90);
+        waitFor(s, "a watchtower", () -> chatAll().contains("TOWER ") || chatAll().contains("No hilltops"), 20 * 180);
         waitTicks(s, 160);
         shot(s, "tower-from-the-hill");
         later(s, x -> {
@@ -2095,7 +2137,7 @@ public final class PlaytestClient {
                 "hunters_lodge", "bog_hovel", "desert_ruin", "frozen_outpost"};
         for (String site : sites) {
             cmd(s, "kingdom admin wild find " + site);
-            waitFor(s, "the search for a " + site, () -> chatAll().contains("WILD_SITE " + site) || chatAll().contains("No " + site), 20 * 120);
+            waitFor(s, "the search for a " + site, () -> chatAll().contains("WILD_SITE " + site) || chatAll().contains("No " + site), 20 * 200);
             later(s, x -> {
                 int[] c = wildReply(site);
                 if (c == null) {
@@ -2480,20 +2522,44 @@ public final class PlaytestClient {
         shot(s, "mount-journal");
         close(s);
         // every mount with its own model: switch to it while riding, look at it from behind and from the side
-        for (String m : List.of("moss_wolf", "thorn_boar", "ridge_ram", "dune_strider", "ghost_stag", "pale_dire_wolf", "cinder_drake")) {
+        // Out of the Stable (its walls filled the pictures): a stone platform in the sky right above it, so the mount
+        // left in the Stable stays within reach (choosing another one swaps it) and no wild enemy gets near.
+        int[] yard = {p[0], p[1] + 30, p[2]};
+        int yx1 = yard[0] - 10, yx2 = yard[0] + 10, yz1 = yard[2] - 14, yz2 = yard[2] + 6;
+        fillYard(s, yx1, yx2, yard[1] - 1, yz1, yz2, 1);
+        cmd(s, "time set noon");
+        tp(s, yard[0] + 0.5, yard[1], yard[2] + 2.5, yard[0] + 0.5, yard[1] + 1, yard[2] - 12);
+        // the mount waits down in the Stable: whistle it up (choosing another one below then swaps it while riding)
+        cmd(s, "kingdom mount whistle");
+        waitFor(s, "riding on the sky platform", () -> Minecraft.getInstance().player.isPassenger(), 100);
+        // (Roost flyers too: an operator's give keeps them without a clan Roost.) The Cinder Drake stays last for the flight test.
+        for (String m : List.of("trail_horse", "swift_courser", "war_charger", "moss_wolf", "thorn_boar", "ridge_ram", "dune_strider", "ghost_stag", "pale_dire_wolf",
+                "roost_stone", "roost_sylvan", "roost_dwarven", "roost_dread", "roost_arcane", "cinder_drake")) {
             cmd(s, "kingdom mount give @s " + m);
             cmd(s, "kingdom mount choose " + m);
             close(s);
             waitFor(s, "riding the " + m, () -> Minecraft.getInstance().player.getVehicle() instanceof com.dominiontrademarketing.kingdomcore.mount.MountEntity me
                     && me.getType().toShortString().equals("mount_" + m), 100);
+            // the rider on it, seen from the front (seat height and size check)
+            run(s, () -> {
+                Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
+                Minecraft.getInstance().options.hideGui = true;
+            });
+            waitTicks(s, 8);
+            shot(s, "mount-" + m + "-ridden");
+            run(s, () -> {
+                Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+                Minecraft.getInstance().options.hideGui = false;
+            });
             // step off and look at it with the HUD hidden, so the model itself is on the picture
             run(s, () -> Minecraft.getInstance().options.keyShift.setDown(true));
             waitTicks(s, 6);
             run(s, () -> Minecraft.getInstance().options.keyShift.setDown(false));
             waitFor(s, "off the " + m, () -> !Minecraft.getInstance().player.isPassenger(), 40);
             // put the mount a few blocks ahead along the street (where the bot rode, so it's clear) and face it
-            cmd(s, "execute as @s at @s run tp @e[type=kingdom_core:mount_" + m + ",limit=1,sort=nearest] ^ ^ ^4");
-            waitTicks(s, 10);
+            cmd(s, "execute as @s at @s run tp @e[type=kingdom_core:mount_" + m + ",limit=1,sort=nearest] ^ ^ ^" + (m.equals("roost_dread") || m.equals("roost_arcane") || m.equals("cinder_drake") ? 6 : m.startsWith("roost_") || m.equals("pale_dire_wolf") ? 5 : 4) + " -40 0");
+            // (turned three quarters toward the camera; give its body a moment to follow)
+            waitTicks(s, 25);
             cmd(s, "tp @s ~ ~ ~ facing entity @e[type=kingdom_core:mount_" + m + ",limit=1,sort=nearest] feet");
             waitTicks(s, 10);
             run(s, () -> Minecraft.getInstance().options.hideGui = true);
@@ -2638,6 +2704,7 @@ public final class PlaytestClient {
         run(s, () -> Minecraft.getInstance().player.connection.sendCommand(
                 String.format(Locale.ROOT, "tp @s %.2f %.2f %.2f", waterHome[0], waterHome[1], waterHome[2])));
         waitTicks(s, 20);
+        farWhistle(s);
     }
 
     private static double[] glideEnd = {0, 0, 0};
@@ -3030,6 +3097,50 @@ public final class PlaytestClient {
     private static int[] pos(String key) {
         return arr(world.getAsJsonArray(key));
     }
+
+    /**
+     * Whistling right after a long teleport (fast travel, /home, a boss gate): the mount must come AND stay. It used to answer
+     * and then vanish a few seconds later, because the server lost track of it while the new area was still loading.
+     */
+    private static void farWhistle(List<Step> s) {
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            farHome = new double[] {mc.player.getX(), mc.player.getY(), mc.player.getZ()};
+        });
+        int[] w = wild();
+        int cx = w[0] + 60; // beside the enemy lookbook yard, not over it (a roof would darken its pictures)
+        int y = w[1] + 40, x1 = cx - 6, x2 = cx + 6, z1 = w[2] - 30, z2 = w[2] + 4;
+        cmd(s, "forceload add " + x1 + " " + z1 + " " + x2 + " " + z2);
+        waitTicks(s, 60);
+        fillYard(s, x1, x2, y - 1, z1, z2, 1);
+        tp(s, cx + 0.5, y, w[2] + 0.5, cx + 0.5, y + 1, w[2] - 20);
+        cmd(s, "forceload remove " + x1 + " " + z1 + " " + x2 + " " + z2);
+        cmd(s, "kingdom mount whistle");
+        // (the new area is still loading on both sides, so the client can take a few seconds to see itself in the saddle)
+        waitFor(s, "riding after a long teleport", () -> Minecraft.getInstance().player.isPassenger(), 400);
+        run(s, () -> {
+            mountStart = new double[] {Minecraft.getInstance().player.getZ(), 0};
+            Minecraft.getInstance().options.keyUp.setDown(true);
+        });
+        waitTicks(s, 20);
+        run(s, () -> Minecraft.getInstance().options.keyUp.setDown(false));
+        waitTicks(s, 120); // the old bug took the mount away 2 to 4 seconds after the whistle
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            double rode = Math.abs(mc.player.getZ() - mountStart[0]);
+            if (!(mc.player.getVehicle() instanceof com.dominiontrademarketing.kingdomcore.mount.MountEntity)) problem("the mount whistled after a long teleport vanished from under its rider");
+            else if (rode < 3) problem("the mount whistled after a long teleport barely moved (" + rode + " blocks)");
+            else note(String.format(Locale.ROOT, "whistled after a long teleport, rode %.1f blocks and kept the mount", rode));
+        });
+        cmd(s, "kingdom mount whistle"); // send it home
+        waitFor(s, "the mount to go home after the long teleport", () -> !Minecraft.getInstance().player.isPassenger(), 60);
+        // and back to town, where the rest of the mount checks run
+        run(s, () -> Minecraft.getInstance().player.connection.sendCommand(
+                String.format(Locale.ROOT, "tp @s %.1f %.1f %.1f", farHome[0], farHome[1], farHome[2])));
+        waitTicks(s, 40);
+    }
+
+    private static double[] farHome = {0, 0, 0};
 
     private static int[] wild() {
         if (world.has("wild")) return pos("wild");

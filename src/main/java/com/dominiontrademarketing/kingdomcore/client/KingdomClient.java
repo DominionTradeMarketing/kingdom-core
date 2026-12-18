@@ -68,6 +68,7 @@ public final class KingdomClient {
         TravelClient.init(modBus);
         KingdomMenu.init(modBus);
         Nav.init();
+        TitleBanner.init();
         com.dominiontrademarketing.kingdomcore.client.map.MapLandmarks.init(modBus);
         MatesClient.init(modBus);
         WorldToScreen.init();
@@ -84,7 +85,7 @@ public final class KingdomClient {
         NeoForge.EVENT_BUS.addListener(KingdomClient::onScreenInit);
         NeoForge.EVENT_BUS.addListener(KingdomClient::onScreenClick);
         com.dominiontrademarketing.kingdomcore.skills.ArcherAmmo.clientIsArcher =
-                p -> p == net.minecraft.client.Minecraft.getInstance().player && com.dominiontrademarketing.kingdomcore.skills.ArcherAmmo.ARCHER.equals(ClientState.classId());
+                p -> p == net.minecraft.client.Minecraft.getInstance().player && com.dominiontrademarketing.kingdomcore.skills.ArcherAmmo.ARCHER.equals(ClientState.family());
         LayoutTest.register();
         PlaytestClient.register();
         NeoForge.EVENT_BUS.addListener(KingdomClient::onClientTick);

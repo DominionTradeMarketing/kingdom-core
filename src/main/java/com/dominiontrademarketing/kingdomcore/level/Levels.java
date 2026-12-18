@@ -187,7 +187,7 @@ public final class Levels {
         if (src instanceof ServerPlayer p) player = p;
         else if (src instanceof CompanionEntity c) player = c.owner();
         if (player == null || event.getEntity() instanceof Player) return;
-        long xp = killXp(event.getEntity());
+        long xp = Math.round(killXp(event.getEntity()) * (1 + com.dominiontrademarketing.kingdomcore.accessory.Accessories.charmValue(player, "hunters_charm", "hunter_xp", 0)));
         if (xp > 0) addXpShared(player, xp, null);
         if (xp > 0 && src == player && has(player, "battle_fury")) {
             int ticks = (int) (settings().power("battle_fury_seconds", 4) * 20);
@@ -325,7 +325,7 @@ public final class Levels {
     }
 
     static Item classWeapon(String classId) {
-        ClassDefinition def = classId.isEmpty() ? null : Definitions.classes().get(classId);
+        ClassDefinition def = classId.isEmpty() ? null : Definitions.classes().get(Definitions.family(classId));
         if (def != null) {
             for (String id : def.starterKit().keySet()) {
                 Item item = BuiltInRegistries.ITEM.get(ResourceLocation.tryParse(id));

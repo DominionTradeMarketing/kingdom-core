@@ -39,6 +39,8 @@ public final class MountData extends SavedData {
         public final Map<String, Integer> upgrades = new LinkedHashMap<>();
         /** What's in the saddlebags (27 slots; only rank x 9 of them can be opened). Never lost, even if the mount is knocked out. */
         public final NonNullList<ItemStack> bags = NonNullList.withSize(MountBags.MAX_SLOTS, ItemStack.EMPTY);
+        /** Roost mounts an operator gave with /kingdom mount give (kept even without a clan Roost, for trying them out). */
+        public final Set<String> given = new LinkedHashSet<>();
 
         public int upgrade(MountUpgrade u) {
             return upgrades.getOrDefault(u.id(), 0);
@@ -73,6 +75,9 @@ public final class MountData extends SavedData {
             CompoundTag b = new CompoundTag();
             ContainerHelper.saveAllItems(b, bags, registries);
             t.put("bags", b);
+            ListTag g = new ListTag();
+            given.forEach(id -> g.add(StringTag.valueOf(id)));
+            t.put("given", g);
             return t;
         }
 
@@ -90,6 +95,8 @@ public final class MountData extends SavedData {
             CompoundTag u = t.getCompound("upgrades");
             for (String k : u.getAllKeys()) s.upgrades.put(k, u.getInt(k));
             ContainerHelper.loadAllItems(t.getCompound("bags"), s.bags, registries);
+            ListTag g = t.getList("given", Tag.TAG_STRING);
+            for (int i = 0; i < g.size(); i++) s.given.add(g.getString(i));
             return s;
         }
     }

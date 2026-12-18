@@ -84,6 +84,12 @@ public final class Definitions {
     /** Classes and their skill trees, in display order. */
     public static Map<String, ClassDefinition> classes() { return classes; }
 
+    /** The base class {@code classId} belongs to (a spin-off's parent, or itself); "" stays "". Gear and kits go by this. */
+    public static String family(String classId) {
+        ClassDefinition c = classes.get(classId);
+        return c == null ? classId : c.family();
+    }
+
     /** Coin shops (kingdom_shops), by id. */
     public static Map<String, ShopDefinition> shops() { return shops; }
     /** Bosses for the bestiary (kingdom_bestiary), in display order. */
@@ -150,7 +156,8 @@ public final class Definitions {
         event.addListener(new Loader<>("kingdom_companions", CompanionDefinition::fromJson, m -> companions = m));
         event.addListener(new Loader<>("kingdom_classes", ClassDefinition::fromJson, m -> {
             Map<String, ClassDefinition> sorted = new LinkedHashMap<>();
-            m.values().stream().sorted(java.util.Comparator.comparingInt(ClassDefinition::order)).forEach(c -> sorted.put(c.id(), c));
+            Map<String, ClassDefinition> resolved = ClassDefinition.resolve(m, msg -> KingdomCore.LOGGER.error("Bad class file: {}", msg));
+            resolved.values().stream().sorted(java.util.Comparator.comparingInt(ClassDefinition::order)).forEach(c -> sorted.put(c.id(), c));
             classes = Collections.unmodifiableMap(sorted);
         }));
         event.addListener(new Loader<Object>("kingdom_settings", (id, json) -> switch (id) {

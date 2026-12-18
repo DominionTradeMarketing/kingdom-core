@@ -70,6 +70,7 @@ public class KingdomCore {
         ModEntities.register(modEventBus);
         ModEnemies.register(modEventBus);
         ModBosses.register(modEventBus);
+        com.dominiontrademarketing.kingdomcore.registry.ModGateBosses.register(modEventBus);
         ModEffects.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.registry.ModParticles.register(modEventBus);
         ModItems.register(modEventBus);
@@ -96,6 +97,7 @@ public class KingdomCore {
         bus.addListener(com.dominiontrademarketing.kingdomcore.travel.Travel::register);
         bus.addListener(TownCommands::register);
         bus.addListener(PartyManager::onIncomingDamage);
+        com.dominiontrademarketing.kingdomcore.enemy.SilverBane.register(bus);
         bus.addListener(com.dominiontrademarketing.kingdomcore.companion.CompanionEntity::onIncomingDamage);
         bus.addListener(PartyManager::onLivingDeath);
         bus.addListener(PartyManager::onLogin);
@@ -115,6 +117,7 @@ public class KingdomCore {
         bus.addListener(com.dominiontrademarketing.kingdomcore.enemy.VanillaSpawns::onFinalizeSpawn);
         bus.addListener(com.dominiontrademarketing.kingdomcore.enemy.AntiKite::onIncomingDamage);
         bus.addListener(com.dominiontrademarketing.kingdomcore.enemy.VanillaSpawns::onServerStarted);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.dungeon.BossGates::onServerStarted);
         bus.addListener(com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner::onFinalizeSpawn);
         bus.addListener(QuestManager::onLivingDeath);
         bus.addListener(com.dominiontrademarketing.kingdomcore.quest.StarterPath::onLivingDeath);
@@ -124,6 +127,9 @@ public class KingdomCore {
         bus.addListener(Passives::onHeal);
         bus.addListener(Passives::onDeath);
         bus.addListener(Passives::onProjectileImpact);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.skills.SpinOffs::onLivingDeath);
+        bus.addListener(EventPriority.HIGH, com.dominiontrademarketing.kingdomcore.skills.SpinOffSkills::onPlayerDeath);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.skills.SpinOffSkills::onKnockBack);
         // Lowest priority so the inventory is only kept if nothing else cancelled the death (like a totem).
         bus.addListener(EventPriority.LOWEST, DungeonManager::onLivingDeath);
         bus.addListener(DungeonManager::onExperienceDrop);
@@ -212,6 +218,7 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.quest.StarterPath.tick(event.getServer());
         Abilities.tick(event.getServer());
         Passives.tick(event.getServer());
+        com.dominiontrademarketing.kingdomcore.skills.SpinOffs.tick(event.getServer());
         DungeonManager.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.dungeon.BossGates.tick(event.getServer());
         CompanionManager.tick(event.getServer());
@@ -246,6 +253,7 @@ public class KingdomCore {
         if (event.getEntity() instanceof ServerPlayer player) {
             CompanionManager.onLogout(player);
             Skills.forget(player.getUUID());
+            com.dominiontrademarketing.kingdomcore.skills.SpinOffSkills.forget(player.getUUID());
             ClientSync.forget(player.getUUID());
             com.dominiontrademarketing.kingdomcore.party.MatesSync.forget(player.getUUID());
             com.dominiontrademarketing.kingdomcore.level.Levels.forget(player.getUUID());

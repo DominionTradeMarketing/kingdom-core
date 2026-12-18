@@ -8,8 +8,8 @@
   "how": "Finish the bounty 'The Desert Run', then claim it free at the Stable",
   "about": "Flies across sand and shrugs off fire and lava.",
   "icon": "minecraft:sandstone",
-  "health": 30,
-  "speed": 0.31,
+  "health": 36,
+  "speed": 0.32,
   "jump": 0.8,
   "step": 1.1,
   "perks": [

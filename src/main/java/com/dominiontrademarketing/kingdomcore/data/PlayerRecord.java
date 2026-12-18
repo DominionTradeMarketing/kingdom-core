@@ -97,6 +97,9 @@ public final class PlayerRecord {
     public int[] contractProgress = new int[0];
     public int contractPaid = 0;
     public boolean contractChest = false;
+    /** Silver Edge bought at the Blacksmith (enemy/SilverBane), and whether the "silver burns them" hint was shown. */
+    public boolean silverEdge = false;
+    public boolean silverHinted = false;
     /** Player level (1 and up) and XP toward the next level. */
     public int level = 1;
     public long xp = 0;
@@ -104,6 +107,12 @@ public final class PlayerRecord {
     public final Set<String> biomes = new LinkedHashSet<>();
     /** Level powers the player switched off: "aura", "heroic_leap". */
     public final Set<String> powersOff = new LinkedHashSet<>();
+    /** Spin-off classes this player has unlocked (skills/SpinOffs). Kept forever. */
+    public final Set<String> classUnlocks = new LinkedHashSet<>();
+    /** Spin-off trial progress: enemies finished with the parent class's skills, per spin-off id. */
+    public final Map<String, Integer> trialKills = new LinkedHashMap<>();
+    /** Rare world bosses this player slew or helped slay, as entity ids (for spin-off unlocks). */
+    public final Set<String> rareKills = new LinkedHashSet<>();
 
     public record ReturnPoint(String dimension, double x, double y, double z, float yaw, float pitch) {
         CompoundTag save() {
@@ -137,7 +146,12 @@ public final class PlayerRecord {
 
     /** True if the player's current class has this skill bought. */
     public boolean has(String classId, String skillId) {
-        return classId.equals(this.classId) && skills.getOrDefault(classId, Set.of()).contains(skillId);
+        if (classId.equals(this.classId)) return skills.getOrDefault(classId, Set.of()).contains(skillId);
+        // a spin-off runs the skills it keeps from its parent: "warrior:toughness" counts for a Werewolf who owns it
+        var current = Definitions.classes().get(this.classId);
+        if (current == null || !current.spinOff()) return false;
+        var skill = current.skill(skillId);
+        return skill != null && classId.equals(skill.from()) && skills.getOrDefault(this.classId, Set.of()).contains(skillId);
     }
 
     CompoundTag save() {
@@ -209,10 +223,17 @@ public final class PlayerRecord {
         t.putIntArray("contractProgress", contractProgress);
         t.putInt("contractPaid", contractPaid);
         t.putBoolean("contractChest", contractChest);
+        t.putBoolean("silverEdge", silverEdge);
+        t.putBoolean("silverHinted", silverHinted);
         t.putInt("level", level);
         t.putLong("xp", xp);
         t.put("biomes", strings(biomes));
         t.put("powersOff", strings(powersOff));
+        t.put("classUnlocks", strings(classUnlocks));
+        t.put("rareKills", strings(rareKills));
+        CompoundTag trials = new CompoundTag();
+        trialKills.forEach(trials::putInt);
+        t.put("trialKills", trials);
         return t;
     }
 
@@ -281,10 +302,16 @@ public final class PlayerRecord {
         r.contractProgress = t.getIntArray("contractProgress");
         r.contractPaid = t.getInt("contractPaid");
         r.contractChest = t.getBoolean("contractChest");
+        r.silverEdge = t.getBoolean("silverEdge");
+        r.silverHinted = t.getBoolean("silverHinted");
         r.level = Math.max(1, t.getInt("level"));
         r.xp = Math.max(0, t.getLong("xp"));
         readStrings(t.getList("biomes", Tag.TAG_STRING), r.biomes);
         readStrings(t.getList("powersOff", Tag.TAG_STRING), r.powersOff);
+        readStrings(t.getList("classUnlocks", Tag.TAG_STRING), r.classUnlocks);
+        readStrings(t.getList("rareKills", Tag.TAG_STRING), r.rareKills);
+        CompoundTag trials = t.getCompound("trialKills");
+        for (String k : trials.getAllKeys()) r.trialKills.put(k, trials.getInt(k));
         return r;
     }
 

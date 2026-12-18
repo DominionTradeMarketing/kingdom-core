@@ -384,6 +384,7 @@ public final class ClientSync {
         // named places for Xaero's minimap and world map (client/map)
         o.add("landmarks", com.dominiontrademarketing.kingdomcore.travel.Landmarks.forPlayer(player, town));
         o.addProperty("class", r.classId);
+        o.addProperty("family", Definitions.family(r.classId));
         o.addProperty("inDungeon", DungeonManager.isInRun(player.getUUID()));
 
         JsonArray classes = new JsonArray();
@@ -393,7 +394,32 @@ public final class ClientSync {
             c.addProperty("name", def.name());
             c.addProperty("role", def.role());
             c.addProperty("icon", def.icon());
-            c.addProperty("switchCost", def.id().equals(r.classId) ? 0 : eco.classCost(r.classId, def.id()));
+            c.addProperty("switchCost", def.id().equals(r.classId) ? 0 : Skills.switchCost(r, def));
+            if (def.spinOff()) {
+                // spin-off classes: shown under their base class, locked with how to unlock them
+                c.addProperty("parent", def.parent());
+                boolean open = com.dominiontrademarketing.kingdomcore.skills.SpinOffs.unlocked(r, def);
+                c.addProperty("unlocked", open);
+                if (!open) {
+                    c.addProperty("hint", def.unlock().hint());
+                    JsonArray reqs = new JsonArray();
+                    for (var q : com.dominiontrademarketing.kingdomcore.skills.SpinOffs.requirements(player, def)) {
+                        JsonObject j = new JsonObject();
+                        j.addProperty("text", q.text());
+                        j.addProperty("done", q.done());
+                        if (q.need() > 0) {
+                            j.addProperty("have", q.have());
+                            j.addProperty("need", q.need());
+                        }
+                        reqs.add(j);
+                    }
+                    c.add("reqs", reqs);
+                }
+            }
+            if (!def.traitName().isEmpty()) {
+                c.addProperty("trait", def.traitName());
+                c.addProperty("traitText", def.traitDescription());
+            }
             Set<String> owned = r.skillsFor(def.id());
             JsonArray tiers = new JsonArray();
             JsonArray tierWhy = new JsonArray();
@@ -416,6 +442,7 @@ public final class ClientSync {
                 k.addProperty("cooldown", s.cooldownSeconds());
                 k.addProperty("description", s.description());
                 k.addProperty("icon", s.icon());
+                if (!s.from().isEmpty()) k.addProperty("kept", true);
                 boolean has = owned.contains(s.id());
                 k.addProperty("owned", has);
                 if (!has) k.addProperty("cost", SkillTree.cost(def, owned, s.id(), eco.tierCosts()));

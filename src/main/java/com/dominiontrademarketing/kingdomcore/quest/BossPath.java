@@ -49,7 +49,7 @@ public final class BossPath {
     /**
      * The level a boss is meant for: the level of the gear tier that beating it opens (gear_tiers.json), so "ready"
      * means the same thing to the boss path, the HUD and the Blacksmith (Naga 10, Lich 15 ... Snow Queen 45). 0 when no
-     * tier names the boss. A warning, never a lock (person 2026-12-18, fix #10).
+     * tier names the boss (Act 2 gates: 30 + 2 x tier until their gear exists). A warning, never a lock (person 2026-12-18, fix #10).
      */
     public static int readyLevel(String dungeonId) {
         var ladder = com.dominiontrademarketing.kingdomcore.gear.GearTiers.ladder();
@@ -57,6 +57,9 @@ public final class BossPath {
             var tier = ladder.tier(t);
             if (tier != null && tier.boss().equals(dungeonId)) return tier.level();
         }
+        // Act 2 gates (tier 9+) until their gear tiers exist: Lv 48, 50 ... 60 (endgame Draft doc; same rule as boss power).
+        DungeonDefinition d = Definitions.dungeon(dungeonId);
+        if (d != null && d.tier() > 8) return 30 + 2 * d.tier();
         return 0;
     }
 
