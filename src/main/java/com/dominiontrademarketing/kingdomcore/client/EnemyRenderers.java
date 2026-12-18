@@ -104,6 +104,13 @@ public final class EnemyRenderers {
         protected int getBlockLightLevel(T entity, net.minecraft.core.BlockPos pos) {
             return 15;
         }
+
+        /** See-through where the texture is (the wisp's soft shell and fading tail). */
+        @Override
+        public net.minecraft.client.renderer.RenderType getRenderType(T animatable, ResourceLocation texture, MultiBufferSource buffers,
+                                                                      float partialTick) {
+            return net.minecraft.client.renderer.RenderType.entityTranslucent(texture);
+        }
     }
 
     /** The countess's mirror copies and Ilvrae's shades: no shadow (that's the tell). */

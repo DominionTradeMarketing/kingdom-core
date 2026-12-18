@@ -134,19 +134,20 @@ def _pattern(p, face, x, y, w, h, k, opt):
             return k + 1, True
         return k, False
     if p == "plates":
-        # irregular stone plates: cells with a light top/left edge and dark bottom/right edge
+        # irregular rock skin: big uneven cells, broken dark cracks, a light lip under each crack
         cw = opt.get("cell", 5)
         rowh = opt.get("cell_h", 4)
         row = y // rowh
         off = int(_h(row, 11, opt.get("seed", 0)) * cw)
         cx = (x + off) % cw
         cy = y % rowh
-        if cx == cw - 1 or cy == rowh - 1:
-            return k - 2, False
-        if cx == 0 or cy == 0:
-            return k + 1, False
-        if _h(x // 2, y // 2, row, 5) > 0.86:
+        broken = _h(x // 2, row, 17) > (0.55 if opt.get("rough", True) else 0.0)
+        if cy == rowh - 1 and not (broken and opt.get("soft")):
             return k - 1, False
+        if cx == cw - 1 and _h(row, x // cw, 23) > 0.4:
+            return k - 1, False
+        if cy == 0 and cx not in (0, cw - 1):
+            return k + 1 if not opt.get("soft") else k, False
         return k, False
     if p == "strands":
         # hair: long vertical strands, alternate columns darker
@@ -212,4 +213,46 @@ def detail(paint, *marks):
             px = x + (dx if dx >= 0 else w + dx)
             py = y + (dy if dy >= 0 else h + dy)
             _px(geo.img, px, py, c)
+    return fn
+
+
+def membrane(base, bone_c, fingers=3, tip_x=-1, horizontal=False):
+    """Paint fn for a zero-depth bat/dragon wing plane: membrane shaded darker toward the trailing edge,
+    finger bones fanning from the root, scalloped (transparent) trailing edge between fingers."""
+    rp = ramp(base)
+    bc = ramp(bone_c)
+
+    def fn(geo, faces):
+        img = geo.img
+        main = ("top", "bottom") if horizontal else ("north", "south")
+        for face in main:
+            x, y, w, h = faces[face]
+            if w <= 0 or h <= 0:
+                continue
+            tip_on_left = (tip_x > 0) if horizontal else (tip_x > 0) == (face == "north")
+            for xx in range(w):
+                u = (w - 1 - xx) / max(1, w - 1) if tip_on_left else xx / max(1, w - 1)   # 0 root .. 1 tip
+                for yy in range(h):
+                    # scallops: between finger ends the edge curves up
+                    ph = (u * fingers) % 1
+                    cut = int((1 - abs(ph - 0.5) * 2) * min(3, h // 3))
+                    if yy >= h - cut:
+                        continue
+                    k = 0 if yy < h // 2 else -1
+                    c = rp[_clamp(k)]
+                    # finger bones: lines from the root (top) out to the scallop points
+                    for f in range(1, fingers + 1):
+                        fx = f / fingers
+                        if abs(u - fx * (yy + 1) / h) < 0.5 / max(1, w - 1) + 0.02:
+                            c = bc[0]
+                    if yy == 0:
+                        c = bc[1]
+                    _px(img, x + xx, y + yy, c)
+        for face in faces:
+            if face in main:
+                continue
+            x, y, w, h = faces[face]
+            for yy in range(h):
+                for xx in range(w):
+                    _px(img, x + xx, y + yy, bc[0])
     return fn

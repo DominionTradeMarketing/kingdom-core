@@ -9,16 +9,14 @@ import paint as P
 
 
 def solid(*cols, jitter=0.12, speck=None):
-    """Paint fn: top face cols[0], sides cols[1] (or cols[0]), bottom darker. Optional speckle colour."""
-    top = hexc(cols[0])
-    side = hexc(cols[1] if len(cols) > 1 else cols[0])
+    """Paint fn: top face cols[0], sides cols[1] (or cols[0]), shaded on a hue-shifted ramp with light from above.
+    speck (the old noise colour) now means "furry/rough": calm fur strands instead of random dots."""
+    top = P.mat(cols[0], "fur" if speck else "flat")
+    side = P.mat(cols[1] if len(cols) > 1 else cols[0], "fur" if speck else "flat")
 
     def fn(geo, f):
-        for name, r in f.items():
-            c = top if name == "top" else shade(side, 0.75) if name == "bottom" else side
-            geo.fill(r, c, jitter)
-            if speck:
-                geo.speckle(r, hexc(speck), max(1, r[2] * r[3] // 6))
+        top(geo, {k: v for k, v in f.items() if k == "top"})
+        side(geo, {k: v for k, v in f.items() if k != "top"})
     return fn
 
 
@@ -143,38 +141,69 @@ def make_dune_scorpion():
 
 
 def make_thornling():
+    """Thornling: a lumpy walking bramble bush, thorn spikes, glaring red eyes, root-twig legs and claws."""
     g = me.Geo("thornling", 64, 64, 74)
-    bush = solid("4a8a2e", "3e7a26", speck="2a5a1a")
-    twig = solid("6a4a2a")
+    bush = P.mat("3e7a26", "fur", seed=74)
+    leafy = P.mat("4e9230", "fur", seed=75)
+    twig = P.mat("6a4a2a", "strands")
+    thorn = P.mat("c8b878")
+    face = P.detail(bush, ("north", 2, 3, "1a2a10"), ("north", 3, 3, "1a2a10"), ("north", -3, 3, "1a2a10"), ("north", -4, 3, "1a2a10"),
+                    ("north", 2, 4, "ff3020"), ("north", 3, 4, "c01810"), ("north", -3, 4, "ff3020"), ("north", -4, 4, "c01810"),
+                    ("north", 4, 6, "1a2a10"), ("north", 5, 6, "1a2a10"))
     root = g.bone("root", (0, 0, 0))
     body = g.bone("body", (0, 4, 0), root)
-    g.cube(body, (-5, 4, -5), (10, 9, 10), eyes_on(bush, "e02020", 3, 2))
-    for tx, ty, tz in ((-6, 8, 0), (5, 9, -2), (-2, 13, -1), (1, 12, 3), (0, 7, -6)):
-        g.cube(body, (tx, ty, tz), (1, 1, 1), solid("a8c070"))     # thorns poking out
+    g.cube(body, (-4.5, 4, -4.5), (9, 8, 9), face)
+    g.cube(body, (-3.5, 11, -3), (6, 3, 6), leafy, 0.3)          # lumpy crown
+    g.cube(body, (-5, 6, -2), (2, 4, 5), leafy, 0.2)              # side lumps
+    g.cube(body, (3, 7, -3), (2, 4, 5), leafy, 0.2)
+    for tx, ty, tz, sx, sy, sz in ((-6.5, 9, 0, 2, 1, 1), (4.5, 9, -1, 2, 1, 1), (-1, 14, 0, 1, 2, 1), (1, 13, 2, 1, 2, 1),
+                                   (0, 8, -5.5, 1, 1, 2), (-3, 10, -5, 1, 1, 2), (2, 6, 4.5, 1, 1, 2), (-2, 12, 3, 1, 2, 1)):
+        g.cube(body, (tx, ty, tz), (sx, sy, sz), thorn)          # thorns poking out
+    for name, x in (("right_arm", -6), ("left_arm", 5)):
+        b = g.bone(name, (x + 0.5, 9, 0), body)
+        g.cube(b, (x, 4, -1), (1, 5, 1), twig)
+        g.cube(b, (x, 3, -2), (1, 1, 2), twig)
     for name, x in (("front_right", -3), ("front_left", 1)):
         b = g.bone(name, (x + 1, 4, 0), root)
         g.cube(b, (x, 0, -1), (2, 4, 2), twig)
+        g.cube(b, (x - 1, 0, -2), (1, 1, 2), twig)                # root toes
+        g.cube(b, (x + 2, 0, -2), (1, 1, 2), twig)
     anims = {
-        "idle": {"loop": True, "animation_length": 1.5, "bones": {"body": {"position": me.swing(1.5, 0.5, 0, 1)}}},
+        "idle": {"loop": True, "animation_length": 1.5, "bones": {"body": {"position": me.swing(1.5, 0.5, 0, 1)},
+                 "right_arm": {"rotation": me.swing(1.5, 8)}, "left_arm": {"rotation": me.swing(1.5, -8)}}},
         "walk": {"loop": True, "animation_length": 0.4, "bones": {
             "front_right": {"rotation": me.swing(0.4, 40)}, "front_left": {"rotation": me.swing(0.4, -40)},
+            "right_arm": {"rotation": me.swing(0.4, -30)}, "left_arm": {"rotation": me.swing(0.4, 30)},
             "body": {"rotation": me.swing(0.4, 6, 0, 2)}}},
         "attack": {"loop": False, "animation_length": 0.4, "bones": {
-            "body": {"rotation": {"0.0": [0, 0, 0], "0.2": [-25, 0, 0], "0.4": [0, 0, 0]}}}},
+            "body": {"rotation": {"0.0": [0, 0, 0], "0.2": [-25, 0, 0], "0.4": [0, 0, 0]}},
+            "right_arm": {"rotation": {"0.0": [0, 0, 0], "0.15": [-120, 0, 0], "0.4": [0, 0, 0]}},
+            "left_arm": {"rotation": {"0.0": [0, 0, 0], "0.15": [-120, 0, 0], "0.4": [0, 0, 0]}}}},
     }
     g.write(anims)
     return g.img
 
 
 def make_marsh_wisp():
+    """Marsh Wisp: a bright core inside a softer glowing shell, three motes circling it and a fading tail."""
     g = me.Geo("marsh_wisp", 64, 32, 75)
+    core = P.detail(P.mat("f0fff8"), ("north", 1, 1, "2a6a58"), ("north", 2, 1, "2a6a58"))
+    shell = P.mat("80e8c8", alpha=150)
+    mote = P.mat("c8fff0")
     root = g.bone("root", (0, 0, 0))
     body = g.bone("body", (0, 8, 0), root)
-    g.cube(body, (-3, 5, -3), (6, 6, 6), eyes_on(solid("d0fff0", "b0f0e0", jitter=0.05), "40806a", 2, 1))
-    g.cube(body, (-4, 4, -4), (8, 8, 8), solid("80e0c0", jitter=0.05), 0.2)
-    for i, (x, z) in enumerate(((-1, -1), (0, 1))):
-        g.cube(body, (x, 2, z), (1, 2, 1), solid("a0f0d8"))         # trailing wisps
-    hover = {"body": {"position": me.swing(2.0, 1.5, 0, 1), "rotation": me.swing(2.0, 10, 0, 1)}}
+    g.cube(body, (-2, 6, -2), (4, 4, 4), core)
+    g.cube(body, (-3, 5, -3), (6, 6, 6), shell, 0.25)
+    motes = g.bone("motes", (0, 8, 0), body)
+    for x, y, z in ((5, 9, 0), (-3, 7, 4), (-2, 10, -5)):
+        g.cube(motes, (x, y, z), (1, 1, 1), mote)
+    tail = g.bone("tail", (0, 5, 2), body, rotation=(-35, 0, 0))
+    g.cube(tail, (-1.5, 2, 1), (3, 3, 3), P.mat("90f0d0", alpha=170))
+    g.cube(tail, (-1, 0, 1.5), (2, 2, 2), P.mat("70d8b8", alpha=130))
+    g.cube(tail, (-0.5, -1.5, 2), (1, 1, 1), P.mat("60c8a8", alpha=110))
+    spin = {"motes": {"rotation": me.keyframes(2.0, 8, lambda t: [0, 360 * t / 2.0, 0])}}
+    hover = {"body": {"position": me.swing(2.0, 1.5, 0, 1), "rotation": me.swing(2.0, 10, 0, 1)},
+             "tail": {"rotation": me.swing(1.0, 12, 0, 2, (-35, 0, 0))}, **spin}
     anims = {
         "idle": {"loop": True, "animation_length": 2.0, "bones": hover},
         "walk": {"loop": True, "animation_length": 2.0, "bones": hover},
@@ -292,18 +321,25 @@ def make_cliff_harpy():
 
 
 def make_night_bat():
+    """Night Bat: furry body, tall ears, red eyes and fangs, membrane wings with finger bones and scalloped edges."""
     g = me.Geo("night_bat", 64, 32, 78)
-    fur = solid("1e1a1e", "161216")
-    wing = solid("2a2228", "221a20")
+    fur = P.mat("2a2228", "fur", seed=78)
+    head_p = P.detail(fur, ("north", 0, 1, "ff3020"), ("north", 3, 1, "ff3020"), ("north", 1, 2, "f0e8e0"), ("north", 2, 2, "f0e8e0"),
+                      ("north", 1, 1, "3a2028"), ("north", 2, 1, "3a2028"))
     root = g.bone("root", (0, 0, 0))
     body = g.bone("body", (0, 6, 0), root)
-    g.cube(body, (-2, 4, -2), (4, 4, 4), eyes_on(fur, "e02020", 1, 0))
-    g.cube(body, (-2, 8, -1), (1, 1, 1), fur)
-    g.cube(body, (1, 8, -1), (1, 1, 1), fur)
-    for name, x, sign in (("right_wing", -2, -1), ("left_wing", 2, 1)):
-        b = g.bone(name, (x, 7, 0), body)
-        g.cube(b, (x - 7 if sign < 0 else x, 6, -2), (7, 1, 5), wing)
-    flap = {"right_wing": {"rotation": me.swing(0.25, 45, 0, 2)}, "left_wing": {"rotation": me.swing(0.25, -45, 0, 2)}}
+    g.cube(body, (-1.5, 3, -1.5), (3, 4, 3), fur)
+    head = g.bone("head", (0, 7, 0), body)
+    g.cube(head, (-2, 7, -2), (4, 3, 3), head_p)
+    g.cube(head, (-2, 10, -1), (1, 2, 1), fur)
+    g.cube(head, (1, 10, -1), (1, 2, 1), fur)
+    for name, sign in (("right_wing", -1), ("left_wing", 1)):
+        b = g.bone(name, (1.5 * sign, 6.5, 0), body)
+        g.cube(b, ((1.5 if sign > 0 else -6.5), 3, 0), (5, 4, 0), P.membrane("4a3040", "1a1418", 2, sign))
+        t = g.bone(name + "tip", (6.5 * sign, 6.5, 0), b)
+        g.cube(t, ((6.5 if sign > 0 else -12.5), 2, 0), (6, 5, 0), P.membrane("4a3040", "1a1418", 3, sign))
+    flap = {"right_wing": {"rotation": me.swing(0.25, 45, 0, 2)}, "left_wing": {"rotation": me.swing(0.25, -45, 0, 2)},
+            "right_wingtip": {"rotation": me.swing(0.25, 25, -0.8, 2)}, "left_wingtip": {"rotation": me.swing(0.25, -25, -0.8, 2)}}
     anims = {
         "idle": {"loop": True, "animation_length": 0.25, "bones": flap},
         "walk": {"loop": True, "animation_length": 0.25, "bones": flap},
@@ -315,19 +351,38 @@ def make_night_bat():
 
 
 def make_dune_burrower():
+    """Dune Burrower: a giant ringed sand worm whose head bends forward into a round maw with rings of teeth."""
     g = me.Geo("dune_burrower", 128, 128, 79)
-    seg = solid("c8a868", "b89858", speck="907440")
+    hide = P.mat("d8bc80", "scales", accent="e8d4a0", width=4)
+    rib = P.mat("a88a58", "flat")
+
+    def maw(geo, f):
+        hide(geo, f)
+        x, y, w, h = f["top"]          # concentric: hide rim, teeth, pink gums, dark throat
+        for yy in range(h):
+            for xx in range(w):
+                r = max(abs(xx - (w - 1) / 2), abs(yy - (h - 1) / 2))
+                if r <= 1.5:
+                    c = "1a0a0a"
+                elif r <= 2.5:
+                    c = "5a1a1a" if (xx + yy) % 2 else "7a2a2a"
+                elif r <= 3.5:
+                    c = "f4ecd8" if (xx + yy) % 2 == 0 else "b0484a"
+                else:
+                    continue
+                geo.img.putpixel((x + xx, y + yy), P.hexc(c))
     root = g.bone("root", (0, 0, 0))
     prev = root
     for i in range(4):
         b = g.bone(f"seg{i}", (0, i * 8, 0), prev)
         w = 12 - i
-        g.cube(b, (-w / 2, i * 8, -w / 2), (w, 8, w), seg)
+        g.cube(b, (-w / 2, i * 8, -w / 2), (w, 8, w), hide)
+        g.cube(b, (-w / 2, i * 8, -w / 2), (w, 2, w), rib, 0.4)       # raised ring between segments
         prev = b
-    head = g.bone("head", (0, 32, 0), prev)
-    g.cube(head, (-5, 32, -5), (10, 6, 10), solid("5a2a2a", "c8a868", speck="907440"))
-    for tx, tz in ((-4, -4), (3, -4), (-4, 3), (3, 3), (0, -4), (-4, 0), (3, 0), (0, 3)):
-        g.cube(head, (tx, 38, tz), (1, 2, 1), solid("f0e8d0"))     # ring of teeth
+    head = g.bone("head", (0, 32, 0), prev, rotation=(25, 0, 0))
+    g.cube(head, (-5, 32, -5), (10, 6, 10), maw)
+    for tx, tz in ((-4, -5), (3, -5), (-5, -1), (4, -1), (-5, 3), (4, 3), (-1, -5), (0, 4)):
+        g.cube(head, (tx, 38, tz), (1, 2, 1), P.mat("f4ecd8"))       # outer fangs
     sway = {f"seg{i}": {"rotation": me.swing(2.0, 4 + i, i * 0.6, 2)} for i in range(4)}
     anims = {
         "idle": {"loop": True, "animation_length": 2.0, "bones": sway},
@@ -374,9 +429,8 @@ def make_hollow_stag():
 
 def make_cinderwing():
     g = me.Geo("cinderwing", 256, 128, 83)
-    scale = solid("a82a20", "961e18", speck="6a1410")
-    belly = solid("e8a040", "d08830")
-    membrane = solid("f08030", "e06a20", speck="c04a18", jitter=0.08)
+    scale = P.mat("a82a20", "scales", accent="c84a30", width=6)
+    belly = P.mat("e8a040", "scales", accent="f8c060", width=3)
     horn = solid("3a2a22")
     root = g.bone("root", (0, 0, 0))
     body = g.bone("body", (0, 14, 0), root)
@@ -395,7 +449,7 @@ def make_cinderwing():
         b = g.bone(name, (sign * 7, 20, -6), body)
         x0 = 7 if sign > 0 else -35
         g.cube(b, (x0, 19, -8), (28, 1, 3), horn)                         # wing bone
-        g.cube(b, (x0, 19, -5), (28, 1, 16), membrane)
+        g.cube(b, (x0, 19.5, -5), (28, 0, 16), P.membrane("e8742c", "5a1a10", 4, sign, horizontal=True))
     for name, x, z in (("front_right", -7, -9), ("front_left", 4, -9), ("back_right", -7, 7), ("back_left", 4, 7)):
         b = g.bone(name, (x + 1.5, 10, z + 1.5), root)
         g.cube(b, (x, 0, z), (3, 10, 3), scale)
