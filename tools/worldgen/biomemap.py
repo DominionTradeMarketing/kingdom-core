@@ -181,6 +181,7 @@ def render(dirs, out, size=900):
     os.makedirs(out, exist_ok=True)
     stats = {}
     sheets = {}
+    dirs = [d for d in dirs if os.path.isdir(d)]  # settings left out of variants.json 'run' have no maps
     for d in dirs:
         label = os.path.basename(os.path.normpath(d))
         names = sorted(f[:-5] for f in os.listdir(d) if f.endswith(".json") and os.path.exists(os.path.join(d, f[:-5] + ".bin")))
