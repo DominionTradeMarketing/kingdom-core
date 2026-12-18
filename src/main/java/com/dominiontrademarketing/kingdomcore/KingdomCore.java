@@ -80,6 +80,7 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.qol.QolItems.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.mining.MiningContent.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.wild.WildBlocks.register(modEventBus);
+        com.dominiontrademarketing.kingdomcore.world.WorldGen.register(modEventBus);
         SkillRegistry.init();
         modEventBus.addListener(KingdomPayloads::register);
         com.dominiontrademarketing.kingdomcore.anim.SkillAnims.register(modEventBus);
@@ -178,6 +179,7 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.discord.PlayerCommandList.register(bus);
         com.dominiontrademarketing.kingdomcore.update.ClientVersion.register(bus);
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) com.dominiontrademarketing.kingdomcore.client.ClientVersionClient.init();
+        if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) com.dominiontrademarketing.kingdomcore.client.TwilightTooltips.init();
         com.dominiontrademarketing.kingdomcore.travel.FastTravel.register(bus);
         com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.register(bus);
         com.dominiontrademarketing.kingdomcore.qol.Qol.register(bus);
@@ -193,6 +195,7 @@ public class KingdomCore {
         PlaytestServer.register(bus);
         com.dominiontrademarketing.kingdomcore.world.BiomeMap.register(bus);
         com.dominiontrademarketing.kingdomcore.world.BiomeRegions.register(bus);
+        com.dominiontrademarketing.kingdomcore.world.RavineFill.register(bus);
     }
 
     private static void onServerTick(ServerTickEvent.Post event) {

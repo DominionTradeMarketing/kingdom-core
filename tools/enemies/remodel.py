@@ -1212,8 +1212,10 @@ def make_dune_burrower():
     g.write({"idle": {"loop": True, "animation_length": I, "bones": sway},
              "walk": {"loop": True, "animation_length": I, "bones": sway},
              "attack": {"loop": False, "animation_length": 0.7, "bones": attack},
-             "hidden": {"loop": True, "animation_length": 1.0, "bones": {"root": {"position": {"0.0": [0, -34, 0]}},
-                                                                         "head": {"rotation": {"0.0": [-50, 0, 0]}}}}},
+             # buried: the worm straightens and sinks so only the maw shows, facing up, at the sand
+             "hidden": {"loop": True, "animation_length": 1.0, "bones": {
+                 "root": {"position": {"0.0": [0, -34, 0]}}, "head": {"rotation": {"0.0": [-55, 0, 0]}},
+                 **{f"seg{i}": {"rotation": {"0.0": [-6 * i, 0, 0]}} for i in range(1, 4)}}}},
            bounds=(3, 5))
     return g.img
 

@@ -47,10 +47,14 @@ public final class BossLoot {
             KingdomCore.LOGGER.warn("Boss {} has no loot table {}", boss.getType(), key.location());
             return;
         }
+        String dungeonId = dungeonOf(boss);
+        var data = com.dominiontrademarketing.kingdomcore.data.KingdomData.get(server);
         for (UUID id : fighters) {
             ServerPlayer p = server.getPlayerList().getPlayer(id);
             if (p == null || p.level() != level) continue;
-            List<ItemStack> items = roll(level, boss, source, p, bosses);
+            // Trophies are a keepsake: only the first clear gives one (the clear is recorded after this).
+            boolean first = dungeonId == null || !data.player(id).bossClears.contains(dungeonId);
+            List<ItemStack> items = TwilightTrim.forClear(roll(level, boss, source, p, bosses), first);
             int count = 0;
             for (ItemStack stack : items) {
                 if (stack.isEmpty()) continue;
@@ -101,11 +105,17 @@ public final class BossLoot {
     }
 
     private static boolean isBoss(LivingEntity e) {
+        return dungeonOf(e) != null;
+    }
+
+    /** The gate dungeon this boss belongs to, or null. */
+    @javax.annotation.Nullable
+    private static String dungeonOf(LivingEntity e) {
         String type = net.minecraft.world.entity.EntityType.getKey(e.getType()).toString();
         for (var def : com.dominiontrademarketing.kingdomcore.data.Definitions.dungeons().values()) {
-            if (def.boss().equals(type)) return true;
+            if (def.boss().equals(type)) return def.id();
         }
-        return false;
+        return null;
     }
 
     /** Removes the boss's loot chest (Twilight Forest puts it near the arena center when the boss is gone). */

@@ -1122,6 +1122,8 @@ if __name__ == "__main__":
     models.update(creatures.make_all())
     import remodel  # noqa: E402  (round 3: reference-based remodels replace the older models of the same name)
     models.update({n: getattr(remodel, "make_" + n)() for n in remodel.REMODELED})
+    import humanoid_decor  # noqa: E402  (3D hoods, capes, robes... on the player-model enemies)
+    humanoid_decor.make_all()
     boss_skins = paint_boss_skins()
     secret = make_secret_items()
     icons = make_icons()
