@@ -19,8 +19,10 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.event.RenderNameTagEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.common.NeoForge;
 
@@ -49,8 +51,8 @@ public final class TargetPlate {
     private static int[] lastPlate = new int[8];
     /** Draft: the plate is full size this close (blocks), then shrinks... */
     static final double FULL_SIZE_WITHIN = 12;
-    /** ...down to this size, far off. */
-    static final double MIN_SCALE = 0.5;
+    /** Screen pixels per font pixel up close (at 1080p: 16 px letters). */
+    static final int NEAR_PX = 2;
     /** The health bar's "just lost" part, for the enemy it was last drawn on. */
     private static float ghost = 1;
     @Nullable
@@ -62,6 +64,7 @@ public final class TargetPlate {
 
     public static void init(IEventBus modBus) {
         NeoForge.EVENT_BUS.addListener(TargetPlate::onClientTick);
+        NeoForge.EVENT_BUS.addListener(TargetPlate::onNameTag);
         modBus.addListener(TargetPlate::onRegisterGuiLayers);
     }
 
@@ -166,19 +169,26 @@ public final class TargetPlate {
         lastDrawnTick = ticks;
     }
 
+    /** The plate already shows the name: no second, vanilla name tag over the same enemy (play test 2026-12-18). */
+    private static void onNameTag(RenderNameTagEvent event) {
+        if (event.getEntity() == target && ticks - lastDrawnTick <= 2) event.setCanRender(TriState.FALSE);
+    }
+
     /** True when a head spot is on screen (a little past the top is fine: the plate is pushed down to fit). */
     static boolean onScreen(float[] at, int w, int h) {
         return at[0] >= 0 && at[0] <= w && at[1] >= -PLATE_H && at[1] <= h;
     }
 
     /**
-     * How big the plate is drawn: full size up close, shrinking with distance like a name tag in the world (play test
-     * 2026-12-18: "they would stay the same size as the enemy moved"), down to half size. Snapped so text lands on
-     * whole screen pixels (GUI scale x size is a whole number), so the pixel font never smears.
+     * How big the plate is drawn, as a factor on the GUI scale. Sized in screen pixels per font pixel, so it's the same
+     * size whatever GUI scale the player uses: {@link #NEAR_PX} up close (16 px letters, about WoW nameplate size),
+     * shrinking with distance like a name tag in the world down to 1 px per font pixel far off (play test 2026-12-18:
+     * plates "too big", and "they would stay the same size as the enemy moved"). Whole screen pixels only, so the pixel
+     * font never smears.
      */
     static float scale(double dist, double guiScale) {
-        double want = Math.max(MIN_SCALE, Math.min(1.0, FULL_SIZE_WITHIN / Math.max(1.0, dist)));
-        double px = Math.max(1, Math.round(guiScale * want));
+        double want = Math.min(1.0, FULL_SIZE_WITHIN / Math.max(1.0, dist));
+        long px = Math.max(1, Math.min(NEAR_PX, Math.round(NEAR_PX * want)));
         return (float) Math.min(1.0, px / guiScale);
     }
 
