@@ -278,7 +278,9 @@ public final class Land {
     }
 
     private static boolean isSafe(Entity e) {
-        return !(e instanceof Enemy) && !(e instanceof Player);
+        // the Training Yard dummies are there to be hit, also on town land
+        return !(e instanceof Enemy) && !(e instanceof Player)
+                && !(e instanceof com.dominiontrademarketing.kingdomcore.town.TrainingDummy);
     }
 
     private static boolean isProp(Entity e) {

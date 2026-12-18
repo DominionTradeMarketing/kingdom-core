@@ -2932,6 +2932,7 @@ def build():
     decorate()
     entrances()
     storybook_theme()
+    fix_paths()
     fix_support()
     fix_floating()
     connect_shapes()
@@ -3725,6 +3726,23 @@ def check_doorways():
         print("check_doorways: in the way of a door:", b)
     print(f"check_doorways: doors={len(np.argwhere(np.isin(W, ids)))} blocked={len(bad)}")
     return not bad
+
+
+# blocks the game counts as solid on top of a dirt path, which turns the path to dirt (boot check: "dirt_path
+# can't survive" under the Training Yard banners)
+PATH_BREAKERS = ("banner", "sign", "pressure_plate", "candle", "lantern", "torch")
+
+
+def fix_paths():
+    """A dirt path with a banner, sign or the like standing on it is laid as coarse dirt instead."""
+    paths = [i for i, st in enumerate(PALETTE) if _base(st) == "dirt_path"]
+    n = 0
+    for x, y, z in np.argwhere(np.isin(W, paths)):
+        above = _base(get(int(x), int(y) + 1, int(z)))
+        if above not in ("air", "light") and (_is_full(above) or any(k in above for k in PATH_BREAKERS)):
+            put(int(x), int(y), int(z), "coarse_dirt")
+            n += 1
+    print(f"fix_paths: {n} paths under something solid laid as coarse dirt")
 
 
 CLIMB = ("ladder", "stairs", "scaffolding", "vine")
