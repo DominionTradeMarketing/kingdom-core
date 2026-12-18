@@ -314,7 +314,7 @@ public final class HudLayer {
             for (int i = 0; i < wl.size() && i < 2; i++) {
                 FormattedCharSequence line = wl.get(i);
                 int wy = cy[0];
-                draw.add(() -> g.drawString(font, line, x + 18, wy, HudStyle.MUTED, true));
+                draw.add(() -> g.drawString(font, line, x + 18, wy, 0xFF8CC8FF, true)); // Where blue (ui-redo design system)
                 cy[0] += 10;
             }
         }
