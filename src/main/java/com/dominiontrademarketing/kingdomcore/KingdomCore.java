@@ -202,6 +202,7 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.kingdom.Raids.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.kingdom.HeartCrystals.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.kingdom.WarCamps.tick(event.getServer());
+        com.dominiontrademarketing.kingdomcore.kingdom.KingdomGuide.tick(event.getServer());
         Land.tick(event.getServer());
         ClientSync.tick(event.getServer());
         EnemySpawns.tick(event.getServer());

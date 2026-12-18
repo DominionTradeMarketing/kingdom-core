@@ -158,6 +158,10 @@ public final class KingdomCommand {
                 .then(Commands.literal("kick").then(Commands.argument("name", StringArgumentType.word())
                         .executes(c -> reply(c, p -> Clans.kick(p, StringArgumentType.getString(c, "name"))))))
                 .then(Commands.literal("disband").then(Commands.literal("confirm").executes(c -> reply(c, Clans::disband))))
+                .then(Commands.literal("start").executes(c -> reply(c, p -> {
+                    com.dominiontrademarketing.kingdomcore.kingdom.KingdomGuide.open(p);
+                    return Component.empty();
+                })))
                 .then(Commands.literal("heart")
                         .executes(c -> reply(c, Clans::plantHeart))
                         .then(Commands.literal("pickup").then(Commands.literal("confirm").executes(c -> reply(c, Clans::removeHeart)))))

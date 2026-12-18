@@ -92,6 +92,13 @@ public final class KingdomSelfTest {
     }
 
     /** Builds real modules with a fake King and checks the blocks. */
+    /** The kingdom guide is on the step {@code want} for this player. */
+    private static void guideStep(net.minecraft.server.level.ServerPlayer player, String want, List<String> bad) {
+        KingdomGuide.Step s = KingdomGuide.step(player);
+        String got = s == null ? "done" : s.id();
+        if (!got.equals(want)) bad.add("guide step for " + player.getGameProfile().getName() + ": " + got + ", want " + want);
+    }
+
     public static String buildCheck(MinecraftServer server) {
         ServerLevel level = server.overworld();
         KingdomData data = KingdomData.get(server);
@@ -119,6 +126,18 @@ public final class KingdomSelfTest {
             data.player(king.getUUID()).bossClears.add("naga");
             for (String id : Kingdoms.materialIds(clan)) clan.stock.put(id, 100_000);
 
+            // the kingdom guide: a player who beat the Naga without a clan is told to found one, and gets the guide
+            FakePlayer loner = FakePlayerFactory.get(level, new GameProfile(UUID.fromString("00000000-0000-0000-0000-00000000c1b2"), "SmokeLoner"));
+            data.player(loner.getUUID()).bossClears.add("naga");
+            guideStep(loner, "clan", bad);
+            KingdomGuide.onBossClear(loner, "naga", true);
+            if (!KingdomGuide.pending(loner.getUUID())) bad.add("guide not queued after the first Naga clear");
+            KingdomGuide.open(loner);
+            if (KingdomGuide.goal(loner) == null) bad.add("guide: no HUD step for a player with no clan");
+            // the King with a Heart and no theme: choose the free theme, in the Kingdom Book
+            guideStep(king, "theme", bad);
+            if (!KingdomBook.json(king, clan, "build").has("next")) bad.add("guide: Kingdom Book has no next step");
+
             // themes: the first is free, the rest cost coins
             long before = clan.bank;
             Kingdoms.unlockTheme(king, "stone");
@@ -132,6 +151,7 @@ public final class KingdomSelfTest {
             Kingdoms.setCrest(king, "unicorn");
             if (!clan.crest.equals("wolf")) bad.add("crest: " + clan.crest);
 
+            guideStep(king, "keep", bad);
             // the Keep snaps to the Heart's cell even when aimed one cell over (the play test slid off the Heart)
             Planner.Plan aimed = Planner.plan(level, clan, Definitions.modules().get("keep"), 1, new BlockPos(baseX + 3 - 16, Y, baseZ + 3 + 16), 0, null);
             if (!aimed.area(clan.heartDim).contains(clan.heartDim, clan.heart.getX(), clan.heart.getZ()))
@@ -147,6 +167,7 @@ public final class KingdomSelfTest {
             ModuleBuilder.finishAll();
             if (!keep.ok()) bad.add("keep: " + keep.message().getString());
             else {
+                if (ClanNpcs.slotsUsed(clan) == 0) guideStep(king, "steward", bad);
                 if (!level.getBlockState(clan.heart).is(HeartPedestal.BLOCK.get())) bad.add("heart pedestal not in keep at " + clan.heart + ": " + level.getBlockState(clan.heart));
                 if (!clan.heart.equals(new BlockPos(baseX + 8, Y + 1, baseZ + 8)) && clan.heart.getX() >> 4 != cx) bad.add("heart left its cell");
                 check(level, clan.firstOf("keep"), bad);

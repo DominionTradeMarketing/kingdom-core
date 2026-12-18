@@ -530,6 +530,9 @@ public final class ClientSync {
             step.addProperty("quest", onQuest.id());
             return step;
         }
+        // After the Naga: starting the clan kingdom, one step at a time (Heart, theme, Keep, Steward)
+        JsonObject kingdom = com.dominiontrademarketing.kingdomcore.kingdom.KingdomGuide.goal(player);
+        if (kingdom != null) return kingdom;
         for (QuestDefinition quest : Definitions.quests().values()) {
             if (quest.repeatable() || QuestManager.status(player, r, quest) != QuestDefinition.Status.AVAILABLE) continue;
             NpcManager.Role role = NpcManager.Role.byId(quest.giver());
