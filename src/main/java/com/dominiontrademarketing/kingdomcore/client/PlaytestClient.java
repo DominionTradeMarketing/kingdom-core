@@ -2658,6 +2658,7 @@ public final class PlaytestClient {
             cmd(x, "weather clear");
             cmd(x, "time set noon");
             tp(x, c[0] + 0.5, c[1] + 2, c[2] + 0.5, c[0], c[1] + 2, c[2] - 20);
+            waitTicks(x, 200); // the town has to be drawn first: a picture taken at once showed only sky
             lightShot(x, "town-noon", LIGHT_MIN_DAY);
             cmd(x, "time set midnight");
             waitTicks(x, 60);
@@ -2668,18 +2669,25 @@ public final class PlaytestClient {
             waitTicks(x, 100);
             waitFor(x, "the land outside the gate", PlaytestClient::landLoaded, 20 * 60);
             cmd(x, "execute at @s run tp @s ~ ~ ~ facing ~ ~-1 ~" + (dz * 20));
-            waitTicks(x, 40);
+            waitTicks(x, 200);
             lightShot(x, "wilds-midnight", LIGHT_MIN_NIGHT);
             cmd(x, "time set noon");
             // a closed stone room high above the town: no sky light and no lamp, like a cave before you place a torch
             int rx = c[0], ry = Math.min(c[1] + 120, 300), rz = c[2];
+            // go there first, flying: the room can only be built where the world is loaded
+            cmd(x, "gamemode spectator");
+            tp(x, rx + 0.5, ry + 1, rz + 4.5, rx + 0.5, ry + 1.5, rz - 6);
             cmd(x, "fill " + (rx - 6) + " " + ry + " " + (rz - 6) + " " + (rx + 6) + " " + (ry + 6) + " " + (rz + 6) + " minecraft:stone hollow");
             cmd(x, "fill " + (rx - 5) + " " + ry + " " + (rz - 5) + " " + (rx + 5) + " " + ry + " " + (rz + 5) + " minecraft:stone_bricks");
             cmd(x, "fill " + (rx - 5) + " " + (ry + 1) + " " + (rz - 6) + " " + (rx + 5) + " " + (ry + 5) + " " + (rz - 6) + " minecraft:oak_planks");
             cmd(x, "fill " + (rx - 2) + " " + (ry + 1) + " " + (rz - 4) + " " + (rx - 2) + " " + (ry + 2) + " " + (rz - 4) + " minecraft:mossy_cobblestone");
             cmd(x, "setblock " + (rx + 2) + " " + (ry + 1) + " " + (rz - 4) + " minecraft:chest");
+            cmd(x, "gamemode survival");
             tp(x, rx + 0.5, ry + 1, rz + 4.5, rx + 0.5, ry + 1.5, rz - 6);
-            waitTicks(x, 40);
+            check(x, () -> Minecraft.getInstance().level.getBrightness(net.minecraft.world.level.LightLayer.SKY, Minecraft.getInstance().player.blockPosition()) == 0
+                    && Minecraft.getInstance().level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, Minecraft.getInstance().player.blockPosition()) == 0
+                    ? null : "the test room isn't dark (the room wasn't built or we aren't in it)");
+            waitTicks(x, 100);
             lightShot(x, "cave-room-unlit", LIGHT_MIN_CAVE);
             // a torch in the hand must light the room too (LambDynamicLights without shaders, the shader's own held light with)
             cmd(x, "item replace entity @s weapon.offhand with minecraft:torch");
