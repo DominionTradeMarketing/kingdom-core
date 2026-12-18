@@ -3242,7 +3242,38 @@ def build_outskirts(out_dir):
         h, n = write_nbt(os.path.join(out_dir, f"outskirts_{name}.nbt"), x, 12, w, d)
         print(f"outskirts {name}: {w}x{h}x{d} blocks={n}")
     ok = check_floating()
+    ok = check_outskirts() and ok
     return check_windows() and ok
+
+
+def check_outskirts():
+    """Fail if an outskirts place sits on a road or inside the town's land blend ring, or a road end is past
+    ROAD_REACH (the world thread carries the roads on from there)."""
+    plan = outskirts_plan()
+    bad = []
+    road = set()
+    for r in plan["roads"]:
+        pts = r["points"]
+        for (ax, az), (bx, bz) in zip(pts, pts[1:]):
+            n = max(abs(bx - ax), abs(bz - az))
+            for t in range(n + 1):
+                x, z = round(ax + (bx - ax) * t / n), round(az + (bz - az) * t / n)
+                for dx in range(-3, 4):
+                    for dz in range(-3, 4):
+                        road.add((x + dx, z + dz))
+    for p in plan["places"]:
+        x0, z0, (w, d) = p["x"], p["z"], p["size"]
+        if any((x, z) in road for x in range(x0, x0 + w) for z in range(z0, z0 + d)):
+            bad.append(p["name"] + " is on a road")
+        if x0 + w > -20 and x0 < SIZE + 20 and z0 + d > -20 and z0 < SIZE + 20:
+            bad.append(p["name"] + " is inside the town's edge ring")
+    for e in plan["road_ends"]:
+        if max(-e["x"], e["x"] - SIZE, -e["z"], e["z"] - SIZE) > ROAD_REACH:
+            bad.append(e["gate"] + " road runs past ROAD_REACH")
+    for b in bad:
+        print("check_outskirts:", b)
+    print(f"check_outskirts: places={len(plan['places'])} roads={len(plan['roads'])} problems={len(bad)}")
+    return not bad
 
 
 OUTSKIRT_SPOTS = {
