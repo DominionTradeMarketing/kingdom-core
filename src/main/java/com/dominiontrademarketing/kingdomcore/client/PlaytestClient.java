@@ -1799,7 +1799,11 @@ public final class PlaytestClient {
         cmd(s, "time set noon");
         // the clan section's raid can still be on, and the nearest entrance may be on the clan's land: raiders
         // following us down the stairs pushed us off the steps
+        // (the kill alone wasn't enough: the siege went on and its next wave stood in the cave mouth and pushed us off
+        // the path, runs 2026-12-18 at 807 111 -23: "0 blocks down", "spot at 111.43")
+        cmd(s, "kingdom admin raidstop");
         cmd(s, "kill @e[tag=kingdom_core_raider]");
+        waitTicks(s, 10);
         cmd(s, "kingdom admin caves find");
         waitFor(s, "a cave entrance", () -> chatAll().contains("CAVE_ENTRANCE ") || chatAll().contains("No cave entrance"), 20 * 120);
         // run on its own this section starts at the town gate, and no entrance is ever built within 320 blocks of
