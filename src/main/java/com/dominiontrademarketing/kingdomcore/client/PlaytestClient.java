@@ -1500,6 +1500,10 @@ public final class PlaytestClient {
         });
         shot(s, "mount-riding");
         run(s, () -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+        // the "stays put" setting keeps each mount standing for the pictures below (default: home 3s after stepping off)
+        cmd(s, "kingdom mount stay on");
+        waitTicks(s, 5);
+        close(s);
         cmd(s, "kingdom mount journal");
         waitFor(s, "the Mount Journal", () -> Minecraft.getInstance().screen instanceof DialogScreen, 60);
         layout(s, "Mount Journal");
@@ -1527,7 +1531,11 @@ public final class PlaytestClient {
             shot(s, "mount-" + m);
             run(s, () -> Minecraft.getInstance().options.hideGui = false);
         }
-        // flying: on the Cinder Drake (the last one above, standing nearby), hold jump to climb, let go to glide down
+        // flying: on the Cinder Drake (the last one above, standing nearby), hold jump to climb, let go to glide down.
+        // Up to open sky first: the Stable may be under a roof, where a flyer can't climb.
+        cmd(s, "execute at @s positioned over motion_blocking run tp @e[type=kingdom_core:mount_cinder_drake,limit=1,sort=nearest] ~ ~ ~");
+        cmd(s, "execute at @s positioned over motion_blocking run tp @s ~ ~ ~");
+        waitTicks(s, 10);
         cmd(s, "kingdom mount whistle");
         waitFor(s, "on the Cinder Drake", () -> Minecraft.getInstance().player.getVehicle() instanceof com.dominiontrademarketing.kingdomcore.mount.MountEntity me && me.flies(), 60);
         run(s, () -> {
@@ -1563,6 +1571,23 @@ public final class PlaytestClient {
         waitFor(s, "back on the mount", () -> Minecraft.getInstance().player.isPassenger(), 60);
         cmd(s, "kingdom mount whistle");
         waitFor(s, "the mount to go home", () -> !Minecraft.getInstance().player.isPassenger(), 60);
+        // default setting: step off and the mount goes home by itself 3 seconds later
+        cmd(s, "kingdom mount stay off");
+        waitTicks(s, 5);
+        close(s);
+        cmd(s, "kingdom mount whistle");
+        waitFor(s, "riding before stepping off", () -> Minecraft.getInstance().player.isPassenger(), 60);
+        run(s, () -> Minecraft.getInstance().options.keyShift.setDown(true));
+        waitTicks(s, 6);
+        run(s, () -> Minecraft.getInstance().options.keyShift.setDown(false));
+        waitFor(s, "off the mount", () -> !Minecraft.getInstance().player.isPassenger(), 40);
+        waitFor(s, "the mount to go home 3s after stepping off", () -> {
+            Minecraft mc = Minecraft.getInstance();
+            for (net.minecraft.world.entity.Entity e : mc.level.entitiesForRendering()) {
+                if (e instanceof com.dominiontrademarketing.kingdomcore.mount.MountEntity && e.distanceTo(mc.player) < 24) return false;
+            }
+            return true;
+        }, 140);
     }
 
     private static void section(List<Step> s, String name) {
