@@ -1,0 +1,70 @@
+{
+  "_comment": "Spin-off of the Warrior (person 2026-12-17/18). Skills with \"from\" are the Warrior's own (same code, and what a player bought as a Warrior carries over). Numbers are Draft.",
+  "name": "Werewolf",
+  "role": "Shapeshifting brawler",
+  "icon": "minecraft:bone",
+  "order": 11,
+  "parent": "warrior",
+  "trait": {
+    "name": "Moonblood",
+    "description": "You master the curse. Press Y to become the wolf any time, day or night, and again to turn back; the full moon never forces you. Class skills work as a wolf, and your claws hit like the best melee weapon you carry, plus 3, and make enemies bleed."
+  },
+  "unlock": {
+    "curse": "werewolf",
+    "boss": "kingdom_core:pale_alpha",
+    "boss_name": "Pale Alpha",
+    "hint": "Catch the werewolf curse from a werewolf's bite, then slay the Pale Alpha, the rare boss that leads the packs. Helping slay it counts."
+  },
+  "skills": [
+    {"id": "charge", "from": "warrior"},
+    {"id": "cleave", "from": "warrior"},
+    {
+      "id": "feral_leap",
+      "name": "Feral Leap",
+      "tier": 1,
+      "type": "active",
+      "cooldown": 7,
+      "description": "Pounce on the enemy you're looking at, up to 12 blocks away: 6 damage plus your weapon's, and it bleeds.",
+      "icon": "minecraft:rabbit_foot"
+    },
+    {"id": "ground_slam", "from": "warrior"},
+    {"id": "toughness", "from": "warrior"},
+    {
+      "id": "howl",
+      "name": "Howl",
+      "tier": 2,
+      "type": "active",
+      "cooldown": 30,
+      "description": "You, nearby players and companions get Speed I and Strength I for 10s. Enemies within 8 blocks get Weakness and Slowness for 6s.",
+      "icon": "minecraft:goat_horn"
+    },
+    {"id": "bloodlust", "from": "warrior"},
+    {
+      "id": "rend",
+      "name": "Rend",
+      "tier": 3,
+      "type": "active",
+      "cooldown": 10,
+      "description": "Three fast claw swipes at everything in front of you, each 3 damage plus half your weapon's. Bleeding enemies take double.",
+      "icon": "minecraft:shears"
+    },
+    {
+      "id": "pack_hunter",
+      "name": "Pack Hunter",
+      "tier": 3,
+      "type": "passive",
+      "description": "+20% damage to bleeding enemies. Kills in wolf form heal you 3 hearts.",
+      "icon": "minecraft:wolf_armor"
+    },
+    {"id": "last_stand", "from": "warrior"},
+    {
+      "id": "blood_moon",
+      "name": "Blood Moon",
+      "tier": 4,
+      "type": "active",
+      "cooldown": 90,
+      "description": "Become the wolf if you aren't. For 12s: Strength II, Speed II, Resistance I, and every hit you land heals you 2.",
+      "icon": "minecraft:red_candle"
+    }
+  ]
+}

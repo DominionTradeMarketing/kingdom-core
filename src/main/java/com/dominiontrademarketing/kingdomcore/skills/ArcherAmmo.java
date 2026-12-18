@@ -27,7 +27,9 @@ public final class ArcherAmmo {
     private ArcherAmmo() {}
 
     public static boolean isArcher(Player player) {
-        if (player instanceof ServerPlayer sp) return ARCHER.equals(KingdomData.get(sp.server).player(sp.getUUID()).classId);
+        if (player instanceof ServerPlayer sp) {
+            return ARCHER.equals(com.dominiontrademarketing.kingdomcore.data.Definitions.family(KingdomData.get(sp.server).player(sp.getUUID()).classId));
+        }
         return player.level().isClientSide() && clientIsArcher.test(player);
     }
 

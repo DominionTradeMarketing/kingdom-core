@@ -69,7 +69,25 @@ public final class SmokeTest {
         List<String> playerCommands = com.dominiontrademarketing.kingdomcore.discord.PlayerCommandList.list(server);
         check(failures, "player command list for Xela", playerCommands.contains("/hub") && playerCommands.stream().anyMatch(c -> c.startsWith("/tpa "))
                 && playerCommands.stream().noneMatch(c -> c.startsWith("/kingdom admin") || c.startsWith("/op ")));
-        check(failures, "5 classes", Definitions.classes().size() == 5);
+        check(failures, "5 base classes", Definitions.classes().values().stream().filter(c -> !c.spinOff()).count() == 5);
+        // spin-off classes: every one has a base class, a trait, a way to unlock it and a hint saying how
+        List<String> badSpinOffs = new ArrayList<>();
+        for (var cls : Definitions.classes().values()) {
+            if (!cls.spinOff()) continue;
+            if (!Definitions.classes().containsKey(cls.parent())) badSpinOffs.add(cls.id() + " parent");
+            if (cls.traitName().isEmpty()) badSpinOffs.add(cls.id() + " trait");
+            var u = cls.unlock();
+            if (u.level() <= 0 && u.curse().isEmpty() && u.boss().isEmpty() && u.trialKills() <= 0) badSpinOffs.add(cls.id() + " has no unlock");
+            if (u.hint().isEmpty()) badSpinOffs.add(cls.id() + " hint");
+            if (!u.boss().isEmpty() && net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getOptional(ResourceLocation.tryParse(u.boss())).isEmpty()) {
+                badSpinOffs.add(cls.id() + " boss " + u.boss());
+            }
+            if (cls.skills().size() != 11) badSpinOffs.add(cls.id() + " has " + cls.skills().size() + " skills");
+        }
+        badSpinOffs.addAll(com.dominiontrademarketing.kingdomcore.skills.SpinOffSkills.selfCheckPublic());
+        KingdomCore.LOGGER.info("{}spin-off classes: {} bad {}", RESULT_PREFIX,
+                Definitions.classes().values().stream().filter(c -> c.spinOff()).map(c -> c.id()).toList(), badSpinOffs);
+        check(failures, "spin-off classes", badSpinOffs.isEmpty() && Definitions.classes().containsKey("werewolf") && Definitions.classes().containsKey("berserker"));
         // biome names for the world map: enough named areas, and every label points at a real biome
         var regions = com.dominiontrademarketing.kingdomcore.world.BiomeRegions.build(server, 0, 0);
         int regionCount = regions.getAsJsonArray("labels").size();
