@@ -1,0 +1,18 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:ender_pearl",
+    "minecraft:ender_eye",
+    "minecraft:firework_rocket",
+    "minecraft:arrow",
+    "minecraft:spectral_arrow",
+    "minecraft:tipped_arrow",
+    "minecraft:written_book",
+    "minecraft:writable_book",
+    "minecraft:filled_map",
+    "minecraft:map",
+    "minecraft:experience_bottle",
+    "minecraft:wind_charge",
+    "minecraft:fire_charge"
+  ]
+}
