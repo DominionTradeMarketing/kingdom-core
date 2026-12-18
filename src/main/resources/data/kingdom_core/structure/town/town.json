@@ -11,126 +11,126 @@
    "x": 0,
    "z": 0,
    "height": 36,
-   "blocks": 15436
+   "blocks": 15434
   },
   {
    "name": "tile_0_1",
    "x": 0,
    "z": 50,
    "height": 27,
-   "blocks": 12892
+   "blocks": 12971
   },
   {
    "name": "tile_0_2",
    "x": 0,
    "z": 100,
    "height": 21,
-   "blocks": 12692
+   "blocks": 12655
   },
   {
    "name": "tile_0_3",
    "x": 0,
    "z": 150,
    "height": 23,
-   "blocks": 14412
+   "blocks": 14411
   },
   {
    "name": "tile_0_4",
    "x": 0,
    "z": 200,
    "height": 23,
-   "blocks": 12763
+   "blocks": 12762
   },
   {
    "name": "tile_0_5",
    "x": 0,
    "z": 250,
    "height": 23,
-   "blocks": 14618
+   "blocks": 14697
   },
   {
    "name": "tile_1_0",
    "x": 50,
    "z": 0,
    "height": 24,
-   "blocks": 18965
+   "blocks": 18967
   },
   {
    "name": "tile_1_1",
    "x": 50,
    "z": 50,
    "height": 19,
-   "blocks": 15691
+   "blocks": 15693
   },
   {
    "name": "tile_1_2",
    "x": 50,
    "z": 100,
    "height": 14,
-   "blocks": 11387
+   "blocks": 11521
   },
   {
    "name": "tile_1_3",
    "x": 50,
    "z": 150,
    "height": 21,
-   "blocks": 11487
+   "blocks": 11486
   },
   {
    "name": "tile_1_4",
    "x": 50,
    "z": 200,
    "height": 24,
-   "blocks": 12741
+   "blocks": 12638
   },
   {
    "name": "tile_1_5",
    "x": 50,
    "z": 250,
    "height": 23,
-   "blocks": 13798
+   "blocks": 13800
   },
   {
    "name": "tile_2_0",
    "x": 100,
    "z": 0,
    "height": 66,
-   "blocks": 47674
+   "blocks": 47676
   },
   {
    "name": "tile_2_1",
    "x": 100,
    "z": 50,
    "height": 52,
-   "blocks": 39640
+   "blocks": 39638
   },
   {
    "name": "tile_2_2",
    "x": 100,
    "z": 100,
    "height": 20,
-   "blocks": 12041
+   "blocks": 12094
   },
   {
    "name": "tile_2_3",
    "x": 100,
    "z": 150,
    "height": 20,
-   "blocks": 11254
+   "blocks": 11256
   },
   {
    "name": "tile_2_4",
    "x": 100,
    "z": 200,
    "height": 20,
-   "blocks": 11608
+   "blocks": 11707
   },
   {
    "name": "tile_2_5",
    "x": 100,
    "z": 250,
    "height": 26,
-   "blocks": 13601
+   "blocks": 13600
   },
   {
    "name": "tile_3_0",
@@ -144,42 +144,42 @@
    "x": 150,
    "z": 50,
    "height": 52,
-   "blocks": 39056
+   "blocks": 39057
   },
   {
    "name": "tile_3_2",
    "x": 150,
    "z": 100,
    "height": 15,
-   "blocks": 11217
+   "blocks": 11036
   },
   {
    "name": "tile_3_3",
    "x": 150,
    "z": 150,
    "height": 20,
-   "blocks": 11767
+   "blocks": 11689
   },
   {
    "name": "tile_3_4",
    "x": 150,
    "z": 200,
    "height": 17,
-   "blocks": 11536
+   "blocks": 11469
   },
   {
    "name": "tile_3_5",
    "x": 150,
    "z": 250,
    "height": 26,
-   "blocks": 13628
+   "blocks": 13620
   },
   {
    "name": "tile_4_0",
    "x": 200,
    "z": 0,
    "height": 23,
-   "blocks": 16513
+   "blocks": 16729
   },
   {
    "name": "tile_4_1",
@@ -193,35 +193,35 @@
    "x": 200,
    "z": 100,
    "height": 24,
-   "blocks": 12074
+   "blocks": 12208
   },
   {
    "name": "tile_4_3",
    "x": 200,
    "z": 150,
    "height": 18,
-   "blocks": 11318
+   "blocks": 11377
   },
   {
    "name": "tile_4_4",
    "x": 200,
    "z": 200,
    "height": 15,
-   "blocks": 11250
+   "blocks": 11246
   },
   {
    "name": "tile_4_5",
    "x": 200,
    "z": 250,
    "height": 23,
-   "blocks": 13035
+   "blocks": 13033
   },
   {
    "name": "tile_5_0",
    "x": 250,
    "z": 0,
    "height": 23,
-   "blocks": 14382
+   "blocks": 14235
   },
   {
    "name": "tile_5_1",
@@ -235,28 +235,28 @@
    "x": 250,
    "z": 100,
    "height": 26,
-   "blocks": 13839
+   "blocks": 13838
   },
   {
    "name": "tile_5_3",
    "x": 250,
    "z": 150,
    "height": 23,
-   "blocks": 12743
+   "blocks": 12521
   },
   {
    "name": "tile_5_4",
    "x": 250,
    "z": 200,
    "height": 23,
-   "blocks": 12753
+   "blocks": 12755
   },
   {
    "name": "tile_5_5",
    "x": 250,
    "z": 250,
    "height": 23,
-   "blocks": 14746
+   "blocks": 14748
   }
  ],
  "npcs": {
@@ -1737,6 +1737,38 @@
     214,
     238
    ]
+  },
+  {
+   "type": "kingdom_core:training_dummy",
+   "pos": [
+    240,
+    4,
+    183
+   ]
+  },
+  {
+   "type": "kingdom_core:training_dummy",
+   "pos": [
+    244,
+    4,
+    183
+   ]
+  },
+  {
+   "type": "kingdom_core:training_dummy",
+   "pos": [
+    248,
+    4,
+    183
+   ]
+  },
+  {
+   "type": "kingdom_core:training_dummy",
+   "pos": [
+    252,
+    4,
+    183
+   ]
   }
  ],
  "places": {
@@ -1942,6 +1974,19 @@
     ],
     "facing": "north"
    }
+  },
+  {
+   "name": "Training Yard",
+   "ground": [
+    254,
+    4,
+    169
+   ],
+   "pos": [
+    254,
+    8,
+    169
+   ]
   }
  ],
  "signs": [
@@ -2136,8 +2181,8 @@
    "lines": [
     "\u2190 Blacksmith",
     "\u2192 Market",
-    "\u2190 Clan Hall",
-    "\u2191 Main Gate"
+    "\u2190 Training Yard",
+    "\u2190 Clan Hall"
    ]
   },
   {
@@ -2151,8 +2196,8 @@
    "lines": [
     "\u2193 Blacksmith",
     "\u2191 Market",
-    "\u2193 Clan Hall",
-    "\u2190 Main Gate"
+    "\u2193 Training Yard",
+    "\u2193 Clan Hall"
    ]
   },
   {
@@ -2166,8 +2211,8 @@
    "lines": [
     "\u2192 Blacksmith",
     "\u2190 Market",
-    "\u2192 Clan Hall",
-    "\u2193 Main Gate"
+    "\u2192 Training Yard",
+    "\u2192 Clan Hall"
    ]
   },
   {
@@ -2181,8 +2226,8 @@
    "lines": [
     "\u2191 Blacksmith",
     "\u2193 Market",
-    "\u2191 Clan Hall",
-    "\u2192 Main Gate"
+    "\u2191 Training Yard",
+    "\u2191 Clan Hall"
    ]
   },
   {
@@ -2555,9 +2600,9 @@
    "facing": "north",
    "lines": [
     "\u2190 Clan Hall",
+    "\u2190 Training Yard",
     "\u2191 Blacksmith",
-    "\u2192 Quest Board",
-    "\u2192 Market"
+    "\u2192 Quest Board"
    ]
   },
   {
@@ -2570,9 +2615,9 @@
    "facing": "east",
    "lines": [
     "\u2193 Clan Hall",
+    "\u2193 Training Yard",
     "\u2190 Blacksmith",
-    "\u2191 Quest Board",
-    "\u2191 Market"
+    "\u2191 Quest Board"
    ]
   },
   {
@@ -2585,9 +2630,9 @@
    "facing": "south",
    "lines": [
     "\u2192 Clan Hall",
+    "\u2192 Training Yard",
     "\u2193 Blacksmith",
-    "\u2190 Quest Board",
-    "\u2190 Market"
+    "\u2190 Quest Board"
    ]
   },
   {
@@ -2600,9 +2645,9 @@
    "facing": "west",
    "lines": [
     "\u2191 Clan Hall",
+    "\u2191 Training Yard",
     "\u2192 Blacksmith",
-    "\u2193 Quest Board",
-    "\u2193 Market"
+    "\u2193 Quest Board"
    ]
   },
   {
@@ -2615,9 +2660,9 @@
    "facing": "north",
    "lines": [
     "\u2190 Clan Hall",
+    "\u2191 Training Yard",
     "\u2191 Blacksmith",
-    "\u2192 Quest Board",
-    "\u2192 Market"
+    "\u2192 Quest Board"
    ]
   },
   {
@@ -2630,9 +2675,9 @@
    "facing": "east",
    "lines": [
     "\u2193 Clan Hall",
+    "\u2190 Training Yard",
     "\u2190 Blacksmith",
-    "\u2191 Quest Board",
-    "\u2191 Market"
+    "\u2191 Quest Board"
    ]
   },
   {
@@ -2645,9 +2690,9 @@
    "facing": "south",
    "lines": [
     "\u2192 Clan Hall",
+    "\u2193 Training Yard",
     "\u2193 Blacksmith",
-    "\u2190 Quest Board",
-    "\u2190 Market"
+    "\u2190 Quest Board"
    ]
   },
   {
@@ -2660,9 +2705,9 @@
    "facing": "west",
    "lines": [
     "\u2191 Clan Hall",
+    "\u2192 Training Yard",
     "\u2192 Blacksmith",
-    "\u2193 Quest Board",
-    "\u2193 Market"
+    "\u2193 Quest Board"
    ]
   },
   {
@@ -2676,8 +2721,8 @@
    "lines": [
     "\u2193 Blacksmith",
     "\u2192 Quest Board",
-    "\u2191 Main Gate",
-    "\u2192 Market"
+    "\u2190 Training Yard",
+    "\u2191 Main Gate"
    ]
   },
   {
@@ -2691,8 +2736,8 @@
    "lines": [
     "\u2192 Blacksmith",
     "\u2191 Quest Board",
-    "\u2190 Main Gate",
-    "\u2191 Market"
+    "\u2193 Training Yard",
+    "\u2190 Main Gate"
    ]
   },
   {
@@ -2706,8 +2751,8 @@
    "lines": [
     "\u2191 Blacksmith",
     "\u2190 Quest Board",
-    "\u2193 Main Gate",
-    "\u2190 Market"
+    "\u2192 Training Yard",
+    "\u2193 Main Gate"
    ]
   },
   {
@@ -2721,8 +2766,8 @@
    "lines": [
     "\u2190 Blacksmith",
     "\u2193 Quest Board",
-    "\u2192 Main Gate",
-    "\u2193 Market"
+    "\u2191 Training Yard",
+    "\u2192 Main Gate"
    ]
   }
  ],
@@ -2966,6 +3011,14 @@
    31,
    4,
    214
+  ],
+  "training-yard": [
+   232,
+   9,
+   166,
+   248,
+   4,
+   183
   ],
   "well": [
    210,
