@@ -40,7 +40,8 @@ SECTION_CALL = re.compile(r'section\(s, "([^"]+)"\)')
 # play test methods that are a whole section, and the section names in script()
 ROOT_METHODS = {"mapNames": "map", "townNpcs": "npcs", "mounts": "mounts", "classes": "classes",
                 "qualityOfLife": "qol", "heldWeapons": "weapons", "nagaGate": "naga", "fastTravel": "travel",
-                "enemies": "enemies", "rareBosses": "bosses", "clan": "clan"}
+                "enemies": "enemies", "rareBosses": "bosses", "clan": "clan",
+                "combat": "combat", "wildSites": "wild"}
 
 
 def playtest_client_sections(text, changed_lines, rules):

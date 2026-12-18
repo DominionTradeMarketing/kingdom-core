@@ -287,6 +287,28 @@ def geode_image():
     return im
 
 
+def pickaxe_image():
+    """A Deepsteel pickaxe head with a ruby set in it, on a dark wood handle (16x16, handle bottom-left)."""
+    img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    wood, wood_d = rgb(0x6A4A2E), rgb(0x3A2616)
+    for i in range(10):  # handle from (2,13) up to (11,4)
+        x, y = 2 + i, 13 - i
+        img.putpixel((x, y), wood)
+        img.putpixel((x + 1, y), wood_d) if x + 1 < 16 else None
+    head = [(4, 2), (5, 1), (6, 1), (7, 1), (8, 1), (9, 1), (10, 2), (11, 3), (12, 4), (13, 5), (14, 6), (14, 7), (14, 8), (14, 9),
+            (5, 2), (6, 2), (7, 2), (8, 2), (9, 2), (10, 3), (11, 4), (12, 5), (13, 6), (13, 7), (13, 8), (13, 9), (3, 3), (14, 10)]
+    steel, light, dark = rgb(0x4A5A72), rgb(0x7ADCFF), rgb(0x1A2232)
+    for x, y in head:
+        img.putpixel((x, y), steel)
+    for x, y in ((5, 1), (6, 1), (7, 1), (14, 6), (14, 7)):
+        img.putpixel((x, y), light)
+    for x, y in ((3, 3), (14, 10), (9, 2), (13, 9)):
+        img.putpixel((x, y), dark)
+    for x, y, c in ((10, 4, 0xFF5A7A), (11, 5, 0xC8203A), (10, 5, 0x8A1020), (11, 4, 0xFFB0C0)):
+        img.putpixel((x, y), rgb(c))
+    return img
+
+
 def ore_ids():
     out = []
     for g in GEMS:
@@ -461,6 +483,48 @@ def main():
         holder = biomes[0] if len(biomes) == 1 else {"type": "neoforge:or", "values": biomes}
         write_json(os.path.join(DATA, "neoforge", "biome_modifier", f"mining_{what}.json"), {
             "type": "neoforge:add_features", "biomes": holder, "features": f"{MOD}:ore_{what}", "step": "underground_ores"})
+
+    # Gemforged set (part 3): armor painted with the class gear painter, a gem-tipped pickaxe, and recipes
+    sys.path.insert(0, os.path.join(HERE, "..", "gear"))
+    import make_gear  # noqa: E402
+    look = dict(head="great", base="#4a5a72", trim="#7adcff", blade="#c9d0d8", grip="#3a2a1e", gem="#ff5a7a", pattern="plates")
+    row = []
+    for slot in make_gear.SLOTS:
+        item = "gemforged_" + slot
+        img = make_gear.armor_icon(look, slot, random.Random(item))
+        img.save(os.path.join(ASSETS, "textures", "item", item + ".png"))
+        write_json(os.path.join(ASSETS, "models", "item", item + ".json"),
+                   {"parent": "minecraft:item/generated", "textures": {"layer0": f"{MOD}:item/{item}"}})
+        row.append(img)
+        lang[f"item.{MOD}.{item}"] = "Gemforged " + slot.capitalize()
+    armor_dir = os.path.join(ASSETS, "textures", "models", "armor")
+    os.makedirs(armor_dir, exist_ok=True)
+    for i, img in enumerate(make_gear.worn("gemforged", look)):
+        img.save(os.path.join(armor_dir, "gemforged_layer_%d.png" % (i + 1)))
+    pick = pickaxe_image()
+    pick.save(os.path.join(ASSETS, "textures", "item", "gemforged_pickaxe.png"))
+    write_json(os.path.join(ASSETS, "models", "item", "gemforged_pickaxe.json"),
+               {"parent": "minecraft:item/handheld", "textures": {"layer0": f"{MOD}:item/gemforged_pickaxe"}})
+    lang[f"item.{MOD}.gemforged_pickaxe"] = "Gemforged Pickaxe"
+    row.append(pick)
+    preview.append(row)
+    polished = [f"{MOD}:polished_{g}" for g in GEMS]
+    write_json(os.path.join(DATA, "tags", "item", "polished_gems.json"), {"values": polished})
+    D = {"item": f"{MOD}:deepsteel_ingot"}
+    G = {"tag": f"{MOD}:polished_gems"}
+    S = {"item": "minecraft:stick"}
+    for item, pattern, keys in (
+            ("gemforged_helmet", ["DGD", "D D"], {"D": D, "G": G}),
+            ("gemforged_chestplate", ["D D", "DGD", "DDD"], {"D": D, "G": G}),
+            ("gemforged_leggings", ["DGD", "D D", "D D"], {"D": D, "G": G}),
+            ("gemforged_boots", ["G  ", "D D", "D D"], {"D": D, "G": G}),
+            ("gemforged_pickaxe", ["DGD", " S ", " S "], {"D": D, "G": G, "S": S})):
+        write_json(os.path.join(DATA, "recipe", item + ".json"), {
+            "type": "minecraft:crafting_shaped", "category": "equipment", "pattern": pattern, "key": keys,
+            "result": {"id": f"{MOD}:{item}", "count": 1}})
+    merge_tag(os.path.join(RES, "data", "minecraft", "tags", "item", "pickaxes.json"), [f"{MOD}:gemforged_pickaxe"])
+    for slot, tag in (("helmet", "head_armor"), ("chestplate", "chest_armor"), ("leggings", "leg_armor"), ("boots", "foot_armor")):
+        merge_tag(os.path.join(RES, "data", "minecraft", "tags", "item", tag + ".json"), [f"{MOD}:gemforged_{slot}"])
 
     # English names, merged into the shared lang file (sorted keys are not used there, so append)
     lang_path = os.path.join(ASSETS, "lang", "en_us.json")

@@ -10,6 +10,17 @@ import java.util.Map;
 public final class KingdomCosts {
     private KingdomCosts() {}
 
+    /**
+     * How a coin price is split: the clan bank pays first, the builder's own coins cover the rest.
+     * Returns {fromBank, fromBuilder}, or null when both together still fall short.
+     */
+    public static long[] splitCoins(long price, long bank, long builder) {
+        long fromBank = Math.min(Math.max(0, bank), Math.max(0, price));
+        long rest = Math.max(0, price) - fromBank;
+        if (rest > Math.max(0, builder)) return null;
+        return new long[] {fromBank, rest};
+    }
+
     /** What is still missing: material id to how many more are needed. Empty when the stock covers it. */
     public static Map<String, Integer> missing(Map<String, Integer> need, Map<String, Integer> stock, Map<String, Integer> carried) {
         Map<String, Integer> out = new LinkedHashMap<>();

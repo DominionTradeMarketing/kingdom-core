@@ -15,7 +15,9 @@
       "type": "deliver",
       "target": "twilightforest:arctic_fur",
       "count": 4,
-      "text": "Arctic Fur"
+      "text": "Arctic Fur",
+      "from": "kingdom_core:frost_troll",
+      "hint": "Every frost troll drops arctic fur while you need it."
     }
   ],
   "rewards": {

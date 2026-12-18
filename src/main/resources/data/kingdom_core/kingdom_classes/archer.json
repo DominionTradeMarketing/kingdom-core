@@ -69,10 +69,10 @@
     },
     {
       "id": "full_quiver",
-      "name": "Full Quiver",
+      "name": "Ricochet",
       "tier": 3,
       "type": "passive",
-      "description": "30% chance for a bow shot to not use an arrow.",
+      "description": "Fully drawn bow hits bounce a second arrow into the nearest enemy within 8 blocks (70% damage).",
       "icon": "minecraft:tipped_arrow"
     },
     {

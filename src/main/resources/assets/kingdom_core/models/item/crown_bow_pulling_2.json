@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/bow",
+  "textures": {
+    "layer0": "kingdom_core:item/crown_bow_pulling_2"
+  }
+}

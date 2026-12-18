@@ -1,0 +1,29 @@
+{
+  "_comment": "Draft numbers, written by tools/gear/make_tiers.py (edit the curve there). Item stats are read when the game starts; set_bonus.amount also reloads with /reload. damage and speed are what the tooltip shows.",
+  "name": "Steel",
+  "class": "warrior",
+  "tier": 2,
+  "armor": {
+    "helmet": 2,
+    "chestplate": 7,
+    "leggings": 5,
+    "boots": 2,
+    "toughness": 0.5,
+    "durability": 20,
+    "enchantability": 10,
+    "sound": "iron",
+    "repair": "minecraft:iron_ingot"
+  },
+  "weapon": {
+    "id": "steel_longsword",
+    "type": "longsword",
+    "damage": 6.5,
+    "speed": 1.6,
+    "durability": 600
+  },
+  "set_bonus": {
+    "type": "kill_heal",
+    "amount": 2.5,
+    "text": "Kills heal 1.25 hearts"
+  }
+}

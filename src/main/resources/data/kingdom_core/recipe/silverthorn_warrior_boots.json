@@ -1,0 +1,16 @@
+{
+  "type": "kingdom_core:gear_upgrade",
+  "template": {
+    "item": "kingdom_core:grave_iron"
+  },
+  "base": {
+    "item": "kingdom_core:lichbound_warrior_boots"
+  },
+  "addition": {
+    "item": "kingdom_core:silver_ingot"
+  },
+  "result": {
+    "id": "kingdom_core:silverthorn_warrior_boots",
+    "count": 1
+  }
+}

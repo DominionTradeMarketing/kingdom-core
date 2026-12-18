@@ -49,6 +49,7 @@ public final class Qol {
         bus.addListener(Titles::onTabListName);
         bus.addListener(Qol::onTick);
         NoHunger.register(bus);
+        Swimming.register(bus);
         bus.addListener(Qol::onStopped);
     }
 
@@ -102,6 +103,13 @@ public final class Qol {
                                     String id = StringArgumentType.getString(c, "title");
                                     return Titles.wear(p, id.equals("none") ? "" : id);
                                 })))))
+                .then(Commands.literal("profile")
+                        .executes(c -> reply(c, p -> Profile.open(p, p)))
+                        .then(Commands.argument("player", net.minecraft.commands.arguments.EntityArgument.player())
+                                .executes(c -> {
+                                    ServerPlayer who = net.minecraft.commands.arguments.EntityArgument.getPlayer(c, "player");
+                                    return reply(c, p -> Profile.open(p, who));
+                                })))
                 .then(Commands.literal("events")
                         .executes(c -> reply(c, WorldEvents::status))
                         .then(Commands.literal("on").executes(c -> reply(c, p -> WorldEvents.setOptIn(p, true))))

@@ -94,6 +94,7 @@ public final class KingdomCommand {
                                 .then(Commands.argument("key", IntegerArgumentType.integer(1, 4))
                                         .executes(c -> reply(c, p -> Skills.equip(p, StringArgumentType.getString(c, "skill"), IntegerArgumentType.getInteger(c, "key") - 1)))))))
                 .then(Commands.literal("guide").executes(c -> reply(c, p -> { ClientSync.openGuide(p); return Component.empty(); })))
+                .then(Commands.literal("stronger").executes(c -> reply(c, p -> { com.dominiontrademarketing.kingdomcore.npc.GetStronger.open(p); return Component.empty(); })))
                 .then(Commands.literal("starter")
                         .then(Commands.literal("skip").executes(c -> reply(c, com.dominiontrademarketing.kingdomcore.quest.StarterPath::skip)))
                         .then(Commands.literal("restart").executes(c -> reply(c, com.dominiontrademarketing.kingdomcore.quest.StarterPath::restart))))
@@ -162,6 +163,10 @@ public final class KingdomCommand {
                 .then(Commands.literal("kick").then(Commands.argument("name", StringArgumentType.word())
                         .executes(c -> reply(c, p -> Clans.kick(p, StringArgumentType.getString(c, "name"))))))
                 .then(Commands.literal("disband").then(Commands.literal("confirm").executes(c -> reply(c, Clans::disband))))
+                .then(Commands.literal("start").executes(c -> reply(c, p -> {
+                    com.dominiontrademarketing.kingdomcore.kingdom.KingdomGuide.open(p);
+                    return Component.empty();
+                })))
                 .then(Commands.literal("heart")
                         .executes(c -> reply(c, Clans::plantHeart))
                         .then(Commands.literal("pickup").then(Commands.literal("confirm").executes(c -> reply(c, Clans::removeHeart)))))
@@ -218,6 +223,7 @@ public final class KingdomCommand {
         return Commands.literal("module").then(Commands.argument("uid", IntegerArgumentType.integer(1))
                 .then(Commands.literal("upgrade").executes(c -> reply(c, p -> Kingdoms.upgrade(p, IntegerArgumentType.getInteger(c, "uid")))))
                 .then(Commands.literal("move").executes(c -> reply(c, p -> Blueprints.giveMove(p, IntegerArgumentType.getInteger(c, "uid")))))
+                .then(Commands.literal("repair").executes(c -> reply(c, p -> Kingdoms.repair(p, IntegerArgumentType.getInteger(c, "uid")))))
                 .then(Commands.literal("demolish").then(Commands.literal("confirm")
                         .executes(c -> reply(c, p -> Kingdoms.demolish(p, IntegerArgumentType.getInteger(c, "uid"))))))
                 .then(Commands.literal("theme").then(Commands.argument("theme", StringArgumentType.word()).suggests(THEMES)
@@ -292,6 +298,7 @@ public final class KingdomCommand {
     private static LiteralArgumentBuilder<CommandSourceStack> admin() {
         return Commands.literal("admin").requires(s -> s.hasPermission(2))
                 .then(protect())
+                .then(matesDemo())
                 .then(Commands.literal("clan").then(Commands.literal("bank").then(Commands.argument("clan", StringArgumentType.word()).suggests(CLANS)
                         .then(Commands.argument("amount", IntegerArgumentType.integer(0))
                                 .executes(c -> server(c, s -> {
@@ -317,7 +324,19 @@ public final class KingdomCommand {
                                             IntegerArgumentType.getInteger(c, "x"), IntegerArgumentType.getInteger(c, "z"));
                                     c.getSource().sendSuccess(() -> msg, true);
                                     return 1;
-                                })))))
+                                }))))
+                        // Re-places one part of the placed town (e.g. "market") from the current tiles; console too.
+                        .then(Commands.literal("redo").then(Commands.argument("part", StringArgumentType.word())
+                                .suggests((c, b) -> {
+                                    TownBuilder.Meta meta = TownBuilder.loadMeta(c.getSource().getServer());
+                                    return net.minecraft.commands.SharedSuggestionProvider.suggest(
+                                            meta == null ? java.util.List.of() : meta.regions().keySet(), b);
+                                })
+                                .executes(c -> {
+                                    Component msg = TownBuilder.redo(c.getSource().getServer(), StringArgumentType.getString(c, "part"));
+                                    c.getSource().sendSuccess(() -> msg, true);
+                                    return 1;
+                                }))))
                 // Biome map around town from the world generator (no chunks generated); tools/worldgen/biomemap.py draws it.
                 .then(Commands.literal("biomemap")
                         .executes(c -> server(c, s -> com.dominiontrademarketing.kingdomcore.world.BiomeMap.command(s, 4096, 8)))
@@ -339,7 +358,16 @@ public final class KingdomCommand {
                 // Dungeon raids: wake or clear the next hall of your run; "all" clears every hall and puts you in the arena.
                 .then(Commands.literal("dungeon").then(Commands.literal("skip")
                         .executes(c -> reply(c, p -> DungeonManager.adminSkip(p, false)))
-                        .then(Commands.literal("all").executes(c -> reply(c, p -> DungeonManager.adminSkip(p, true))))))
+                        .then(Commands.literal("all").executes(c -> reply(c, p -> DungeonManager.adminSkip(p, true)))))
+                        // Give a player a boss clear they missed (works from the server console too).
+                        .then(Commands.literal("credit").then(Commands.argument("player", EntityArgument.player())
+                                .then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)
+                                        .executes(c -> {
+                                            var target = EntityArgument.getPlayer(c, "player");
+                                            Component msg = DungeonManager.adminCredit(c.getSource().getServer(), target, StringArgumentType.getString(c, "id"));
+                                            c.getSource().sendSuccess(() -> msg, true);
+                                            return 1;
+                                        })))))
                 .then(Commands.literal("setgate").then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)
                         .executes(c -> reply(c, p -> DungeonManager.setGate(p, StringArgumentType.getString(c, "id"))))))
                 .then(Commands.literal("removegate").then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)
@@ -400,6 +428,42 @@ public final class KingdomCommand {
     }
 
     /** Runs {@code action} for any sender, the server console included, and shows its message. */
+    /** Play test only: made-up party/clan mates on your own map and HUD (the play test has one real player). */
+    private static LiteralArgumentBuilder<CommandSourceStack> matesDemo() {
+        return Commands.literal("mates")
+                .then(Commands.literal("clear").executes(c -> reply(c, p -> {
+                    com.dominiontrademarketing.kingdomcore.party.MatesSync.clearDemo(p);
+                    return Chat.info("Made-up mates cleared.");
+                })))
+                .then(Commands.literal("demo").then(Commands.argument("kind", StringArgumentType.word())
+                        .suggests((c, b) -> SharedSuggestionProvider.suggest(java.util.List.of("party", "clan"), b))
+                        .then(Commands.argument("name", StringArgumentType.word())
+                                .then(Commands.argument("x", IntegerArgumentType.integer()).then(Commands.argument("y", IntegerArgumentType.integer())
+                                        .then(Commands.argument("z", IntegerArgumentType.integer())
+                                                .executes(c -> matesDemo(c, null))
+                                                // the id of an entity that stands in for the mate's body (no lookup: it may not be loaded yet)
+                                                .then(Commands.argument("entity", StringArgumentType.word())
+                                                        .executes(c -> {
+                                                            java.util.UUID id;
+                                                            try {
+                                                                id = java.util.UUID.fromString(StringArgumentType.getString(c, "entity"));
+                                                            } catch (IllegalArgumentException e) {
+                                                                c.getSource().sendFailure(Chat.error("Not an entity id (UUID)."));
+                                                                return 0;
+                                                            }
+                                                            return matesDemo(c, id);
+                                                        }))))))));
+    }
+
+    private static int matesDemo(CommandContext<CommandSourceStack> c, java.util.UUID entity) throws CommandSyntaxException {
+        return reply(c, p -> {
+            String name = StringArgumentType.getString(c, "name");
+            com.dominiontrademarketing.kingdomcore.party.MatesSync.addDemo(p, StringArgumentType.getString(c, "kind"), name,
+                    IntegerArgumentType.getInteger(c, "x") + 0.5, IntegerArgumentType.getInteger(c, "y"), IntegerArgumentType.getInteger(c, "z") + 0.5, entity);
+            return Chat.info("Made-up mate " + name + " added.");
+        });
+    }
+
     private static int server(CommandContext<CommandSourceStack> c, Function<MinecraftServer, Component> action) {
         Component msg = action.apply(c.getSource().getServer());
         if (msg != null && !msg.getString().isEmpty()) c.getSource().sendSuccess(() -> msg, false);
