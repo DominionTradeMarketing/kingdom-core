@@ -1,0 +1,444 @@
+{
+  "biomes_x2_no_ravines": {
+    "near": {
+      "patch_blocks": 409,
+      "family_patch": 658,
+      "families_2500": 7.67,
+      "biomes_2500": 42,
+      "water_2500": 0.297,
+      "family_shares_2500": {
+        "forest": 0.242,
+        "plains": 0.17,
+        "snowy": 0.148,
+        "taiga": 0.119,
+        "savanna": 0.112,
+        "mountain": 0.077,
+        "desert": 0.069,
+        "other": 0.039,
+        "jungle": 0.017,
+        "badlands": 0.006
+      },
+      "top_biomes_2500": {
+        "minecraft:forest": 0.12,
+        "minecraft:snowy_plains": 0.057,
+        "minecraft:desert": 0.057,
+        "regions_unexplored:dry_bushland": 0.053,
+        "regions_unexplored:cold_boreal_taiga": 0.043,
+        "regions_unexplored:shrubland": 0.038,
+        "regions_unexplored:poppy_fields": 0.037,
+        "regions_unexplored:boreal_taiga": 0.035,
+        "minecraft:plains": 0.033,
+        "minecraft:taiga": 0.032,
+        "minecraft:stony_peaks": 0.029,
+        "minecraft:meadow": 0.027,
+        "regions_unexplored:willow_forest": 0.026,
+        "minecraft:stony_shore": 0.025,
+        "regions_unexplored:clover_plains": 0.025
+      },
+      "gates_ok": 3,
+      "gates": [
+        {
+          "id": "hydra",
+          "wants": "c:is_swamp",
+          "ok": false
+        },
+        {
+          "id": "knight_phantom",
+          "wants": "minecraft:is_forest",
+          "ok": true
+        },
+        {
+          "id": "lich",
+          "wants": "minecraft:is_forest",
+          "ok": true
+        },
+        {
+          "id": "naga",
+          "wants": "minecraft:is_forest",
+          "ok": true
+        },
+        {
+          "id": "ur_ghast",
+          "wants": "minecraft:is_mountain",
+          "ok": false
+        }
+      ]
+    },
+    "wide": {
+      "patch_blocks": 699,
+      "family_patch": 1739,
+      "families_2500": 8.12,
+      "biomes_2500": 43,
+      "water_2500": 0.307,
+      "family_shares_2500": {
+        "forest": 0.257,
+        "snowy": 0.157,
+        "plains": 0.144,
+        "taiga": 0.109,
+        "savanna": 0.093,
+        "desert": 0.071,
+        "mountain": 0.07,
+        "other": 0.048,
+        "jungle": 0.031,
+        "badlands": 0.017,
+        "mushroom": 0.003
+      },
+      "top_biomes_2500": {
+        "minecraft:forest": 0.153,
+        "minecraft:desert": 0.061,
+        "minecraft:snowy_plains": 0.053,
+        "regions_unexplored:dry_bushland": 0.044,
+        "regions_unexplored:cold_boreal_taiga": 0.036,
+        "minecraft:taiga": 0.036,
+        "minecraft:stony_shore": 0.035,
+        "regions_unexplored:shrubland": 0.031,
+        "regions_unexplored:poppy_fields": 0.031,
+        "regions_unexplored:boreal_taiga": 0.029,
+        "minecraft:plains": 0.028,
+        "minecraft:stony_peaks": 0.026,
+        "minecraft:grove": 0.025,
+        "minecraft:meadow": 0.024,
+        "regions_unexplored:willow_forest": 0.021
+      },
+      "gates_ok": 4,
+      "gates": [
+        {
+          "id": "alpha_yeti",
+          "wants": "c:is_snowy",
+          "ok": true
+        },
+        {
+          "id": "drowned_bishop",
+          "wants": "c:is_swamp",
+          "ok": false
+        },
+        {
+          "id": "hydra",
+          "wants": "c:is_swamp",
+          "ok": false
+        },
+        {
+          "id": "knight_phantom",
+          "wants": "minecraft:is_forest",
+          "ok": true
+        },
+        {
+          "id": "lich",
+          "wants": "minecraft:is_forest",
+          "ok": true
+        },
+        {
+          "id": "naga",
+          "wants": "minecraft:is_forest",
+          "ok": true
+        },
+        {
+          "id": "snow_queen",
+          "wants": "c:is_snowy",
+          "ok": false
+        },
+        {
+          "id": "ur_ghast",
+          "wants": "minecraft:is_mountain",
+          "ok": false
+        }
+      ]
+    }
+  },
+  "peaks": {
+    "near": {
+      "patch_blocks": 429,
+      "family_patch": 736,
+      "families_2500": 7.34,
+      "biomes_2500": 43,
+      "water_2500": 0.296,
+      "family_shares_2500": {
+        "forest": 0.294,
+        "plains": 0.158,
+        "snowy": 0.15,
+        "taiga": 0.121,
+        "savanna": 0.092,
+        "mountain": 0.07,
+        "desert": 0.044,
+        "badlands": 0.033,
+        "other": 0.027,
+        "jungle": 0.011,
+        "mushroom": 0.0
+      },
+      "top_biomes_2500": {
+        "minecraft:forest": 0.129,
+        "minecraft:snowy_plains": 0.058,
+        "minecraft:birch_forest": 0.047,
+        "regions_unexplored:cold_boreal_taiga": 0.042,
+        "regions_unexplored:dry_bushland": 0.042,
+        "regions_unexplored:shrubland": 0.038,
+        "regions_unexplored:boreal_taiga": 0.036,
+        "minecraft:taiga": 0.034,
+        "minecraft:stony_peaks": 0.034,
+        "minecraft:desert": 0.034,
+        "regions_unexplored:willow_forest": 0.033,
+        "minecraft:plains": 0.032,
+        "regions_unexplored:prairie": 0.029,
+        "minecraft:savanna_plateau": 0.024,
+        "minecraft:badlands": 0.022
+      },
+      "gates_ok": 4,
+      "gates": [
+        {
+          "id": "hydra",
+          "wants": "c:is_swamp",
+          "ok": false
+        },
+        {
+          "id": "knight_phantom",
+          "wants": "minecraft:is_forest",
+          "ok": true
+        },
+        {
+          "id": "lich",
+          "wants": "minecraft:is_forest",
+          "ok": true
+        },
+        {
+          "id": "naga",
+          "wants": "minecraft:is_forest",
+          "ok": true
+        },
+        {
+          "id": "ur_ghast",
+          "wants": "minecraft:is_mountain",
+          "ok": true
+        }
+      ]
+    },
+    "wide": {
+      "patch_blocks": 944,
+      "family_patch": 2112,
+      "families_2500": 7.73,
+      "biomes_2500": 44,
+      "water_2500": 0.318,
+      "family_shares_2500": {
+        "forest": 0.291,
+        "snowy": 0.158,
+        "plains": 0.144,
+        "taiga": 0.115,
+        "savanna": 0.078,
+        "mountain": 0.07,
+        "badlands": 0.055,
+        "desert": 0.037,
+        "jungle": 0.026,
+        "other": 0.023,
+        "mushroom": 0.003
+      },
+      "top_biomes_2500": {
+        "minecraft:forest": 0.147,
+        "minecraft:snowy_plains": 0.055,
+        "minecraft:birch_forest": 0.042,
+        "minecraft:taiga": 0.04,
+        "minecraft:badlands": 0.037,
+        "regions_unexplored:cold_boreal_taiga": 0.036,
+        "regions_unexplored:dry_bushland": 0.035,
+        "regions_unexplored:shrubland": 0.032,
+        "regions_unexplored:boreal_taiga": 0.03,
+        "minecraft:desert": 0.029,
+        "minecraft:stony_peaks": 0.029,
+        "regions_unexplored:willow_forest": 0.029,
+        "minecraft:plains": 0.028,
+        "regions_unexplored:prairie": 0.025,
+        "minecraft:meadow": 0.024
+      },
+      "gates_ok": 4,
+      "gates": [
+        {
+          "id": "alpha_yeti",
+          "wants": "c:is_snowy",
+          "ok": false
+        },
+        {
+          "id": "drowned_bishop",
+          "wants": "c:is_swamp",
+          "ok": false
+        },
+        {
+          "id": "hydra",
+          "wants": "c:is_swamp",
+          "ok": false
+        },
+        {
+          "id": "knight_phantom",
+          "wants": "minecraft:is_forest",
+          "ok": true
+        },
+        {
+          "id": "lich",
+          "wants": "minecraft:is_forest",
+          "ok": true
+        },
+        {
+          "id": "naga",
+          "wants": "minecraft:is_forest",
+          "ok": true
+        },
+        {
+          "id": "snow_queen",
+          "wants": "c:is_snowy",
+          "ok": false
+        },
+        {
+          "id": "ur_ghast",
+          "wants": "minecraft:is_mountain",
+          "ok": true
+        }
+      ]
+    }
+  },
+  "high": {
+    "near": {
+      "patch_blocks": 421,
+      "family_patch": 724,
+      "families_2500": 7.78,
+      "biomes_2500": 42,
+      "water_2500": 0.296,
+      "family_shares_2500": {
+        "forest": 0.294,
+        "plains": 0.158,
+        "snowy": 0.133,
+        "taiga": 0.121,
+        "savanna": 0.092,
+        "mountain": 0.059,
+        "desert": 0.044,
+        "other": 0.043,
+        "badlands": 0.031,
+        "wet": 0.014,
+        "jungle": 0.011,
+        "mushroom": 0.0
+      },
+      "top_biomes_2500": {
+        "minecraft:forest": 0.129,
+        "minecraft:snowy_plains": 0.058,
+        "minecraft:birch_forest": 0.047,
+        "regions_unexplored:cold_boreal_taiga": 0.042,
+        "regions_unexplored:dry_bushland": 0.042,
+        "regions_unexplored:shrubland": 0.038,
+        "regions_unexplored:boreal_taiga": 0.036,
+        "minecraft:taiga": 0.034,
+        "minecraft:desert": 0.034,
+        "regions_unexplored:willow_forest": 0.033,
+        "minecraft:plains": 0.032,
+        "regions_unexplored:prairie": 0.029,
+        "minecraft:savanna_plateau": 0.024,
+        "minecraft:stony_peaks": 0.023,
+        "minecraft:badlands": 0.021
+      },
+      "gates_ok": 4,
+      "gates": [
+        {
+          "id": "hydra",
+          "wants": "c:is_swamp",
+          "ok": false
+        },
+        {
+          "id": "knight_phantom",
+          "wants": "minecraft:is_forest",
+          "ok": true
+        },
+        {
+          "id": "lich",
+          "wants": "minecraft:is_forest",
+          "ok": true
+        },
+        {
+          "id": "naga",
+          "wants": "minecraft:is_forest",
+          "ok": true
+        },
+        {
+          "id": "ur_ghast",
+          "wants": "minecraft:is_mountain",
+          "ok": true
+        }
+      ]
+    },
+    "wide": {
+      "patch_blocks": 657,
+      "family_patch": 1928,
+      "families_2500": 8.16,
+      "biomes_2500": 44,
+      "water_2500": 0.318,
+      "family_shares_2500": {
+        "forest": 0.291,
+        "plains": 0.144,
+        "snowy": 0.143,
+        "taiga": 0.115,
+        "savanna": 0.078,
+        "mountain": 0.061,
+        "badlands": 0.054,
+        "desert": 0.037,
+        "other": 0.037,
+        "jungle": 0.026,
+        "wet": 0.012,
+        "mushroom": 0.003
+      },
+      "top_biomes_2500": {
+        "minecraft:forest": 0.147,
+        "minecraft:snowy_plains": 0.055,
+        "minecraft:birch_forest": 0.042,
+        "minecraft:taiga": 0.04,
+        "minecraft:badlands": 0.036,
+        "regions_unexplored:cold_boreal_taiga": 0.036,
+        "regions_unexplored:dry_bushland": 0.035,
+        "regions_unexplored:shrubland": 0.032,
+        "regions_unexplored:boreal_taiga": 0.03,
+        "minecraft:desert": 0.029,
+        "regions_unexplored:willow_forest": 0.029,
+        "minecraft:plains": 0.028,
+        "regions_unexplored:prairie": 0.025,
+        "minecraft:meadow": 0.024,
+        "regions_unexplored:grassland": 0.024
+      },
+      "gates_ok": 4,
+      "gates": [
+        {
+          "id": "alpha_yeti",
+          "wants": "c:is_snowy",
+          "ok": false
+        },
+        {
+          "id": "drowned_bishop",
+          "wants": "c:is_swamp",
+          "ok": false
+        },
+        {
+          "id": "hydra",
+          "wants": "c:is_swamp",
+          "ok": false
+        },
+        {
+          "id": "knight_phantom",
+          "wants": "minecraft:is_forest",
+          "ok": true
+        },
+        {
+          "id": "lich",
+          "wants": "minecraft:is_forest",
+          "ok": true
+        },
+        {
+          "id": "naga",
+          "wants": "minecraft:is_forest",
+          "ok": true
+        },
+        {
+          "id": "snow_queen",
+          "wants": "c:is_snowy",
+          "ok": false
+        },
+        {
+          "id": "ur_ghast",
+          "wants": "minecraft:is_mountain",
+          "ok": true
+        }
+      ]
+    }
+  }
+}
