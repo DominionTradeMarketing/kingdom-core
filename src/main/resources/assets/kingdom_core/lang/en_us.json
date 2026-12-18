@@ -450,6 +450,7 @@
   "entity.kingdom_core.mount_roost_arcane": "Crystal Dragon",
   "block.kingdom_core.grave": "Grave",
   "key.kingdom_core.pouch": "Open the loot pouch",
+  "key.kingdom_core.vault": "Open your Vault",
   "key.kingdom_core.dodge": "Dodge (tap)",
   "item.kingdom_core.daily_chest": "Daily Chest",
   "block.kingdom_core.wild_cache": "Wild Cache",
