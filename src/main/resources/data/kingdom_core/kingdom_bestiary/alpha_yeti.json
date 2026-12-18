@@ -10,7 +10,7 @@
   "tips": [
     "Watch the ceiling: falling ice hurts.",
     "Arrows bounce off while it throws ice. Hit it, or land 3 arrows, to start its rampage.",
-    "Get it tired, then strike."
+    "After a rampage it is tired: every hit does 1.5x then."
   ],
   "drops": [
     "Alpha Yeti fur",
