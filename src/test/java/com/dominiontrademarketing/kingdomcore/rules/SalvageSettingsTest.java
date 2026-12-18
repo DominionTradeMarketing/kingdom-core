@@ -42,4 +42,25 @@ class SalvageSettingsTest {
         assertEquals("epic", s.confirmFrom());
         assertEquals(4, s.price("unknown"));
     }
+
+    @Test
+    void armorPaysMoreEachTierAndRefundsOnlyFromTierThree() throws Exception {
+        Path file = Path.of("src/main/resources/data/kingdom_core/kingdom_settings/salvage.json");
+        SalvageSettings.Armor a = SalvageSettings.fromJson("salvage", JsonParser.parseString(Files.readString(file)).getAsJsonObject()).armor();
+        assertEquals(10, a.tierCoins().length);
+        for (int t = 2; t <= 10; t++) {
+            if (a.price(t) <= a.price(t - 1)) throw new AssertionError("tier " + t + " armor pays no more than tier " + (t - 1));
+        }
+        assertEquals(3, a.price(0));
+        assertEquals(a.price(10), a.price(12));
+        if (a.givesPart(2) || !a.givesPart(3)) throw new AssertionError("parts back should start at tier 3");
+        // a tier 1 piece costs about 38 coins at the Blacksmith: salvage must pay well under that
+        if (a.price(1) * 3 > 38) throw new AssertionError("tier 1 salvage too close to its price");
+    }
+
+    @Test
+    void oldFilesWithoutArmorKeepDefaults() {
+        SalvageSettings s = SalvageSettings.fromJson("salvage", JsonParser.parseString("{}").getAsJsonObject());
+        assertEquals(SalvageSettings.Armor.DEFAULTS, s.armor());
+    }
 }

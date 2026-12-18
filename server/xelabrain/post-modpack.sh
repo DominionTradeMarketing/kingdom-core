@@ -10,8 +10,8 @@
 set -euo pipefail
 SERVER_DIR="${SERVER_DIR:-$HOME/kingdom-core-server}"
 CONF="$SERVER_DIR/config/kingdom_core-discord.json"
-BAT_URL="https://github.com/DominionTradeMarketing/kingdom-core/raw/pack/Install%20Kingdom%20Core.bat"
-PRISM_URL="https://github.com/DominionTradeMarketing/kingdom-core/raw/pack/KingdomCore-Prism.zip"
+BAT_URL="https://github.com/xelaton/kingdom-core/raw/pack/Install%20Kingdom%20Core.bat"
+PRISM_URL="https://github.com/xelaton/kingdom-core/raw/pack/KingdomCore-Prism.zip"
 ADDRESS="cried-welch.tun.ply.gg"
 
 WEBHOOK="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("webhookUrl",""))' "$CONF")"

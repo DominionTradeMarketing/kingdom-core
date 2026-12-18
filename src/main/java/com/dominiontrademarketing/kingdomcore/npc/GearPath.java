@@ -6,11 +6,15 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import javax.annotation.Nullable;
+
 import com.dominiontrademarketing.kingdomcore.data.Definitions;
 import com.dominiontrademarketing.kingdomcore.data.KingdomData;
 import com.dominiontrademarketing.kingdomcore.data.PlayerRecord;
 import com.dominiontrademarketing.kingdomcore.gear.Gear;
 import com.dominiontrademarketing.kingdomcore.gear.GearDefinition;
+import com.dominiontrademarketing.kingdomcore.gear.GearTiers;
+import com.dominiontrademarketing.kingdomcore.rules.GearLadder;
 import com.dominiontrademarketing.kingdomcore.gear.GearUpgradeRecipe;
 import com.dominiontrademarketing.kingdomcore.kingdom.KingdomItems;
 import com.dominiontrademarketing.kingdomcore.network.ClientSync;
@@ -36,8 +40,8 @@ import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.SmithingRecipeInput;
 
 /**
- * A player's class gear path at the Blacksmith: the three sets of their class (tier 1 bought, tier 2 crafted with
- * Naga Steel, tier 3 upgraded with Hydrafire Bronze and a boss part), which pieces they have, and the next piece for
+ * A player's class gear path at the Blacksmith: the ten tiers of their class (tier 1 bought, every later tier forged
+ * from the piece below plus that tier's parts, once the player has its level and boss, see gear/GearTiers), which pieces they have, and the next piece for
  * each slot with what it needs and where that drops. Like an MMO's "next upgrade" list: one place that answers
  * "how do I get stronger gear?". The Blacksmith also makes crafted pieces for you, so nobody needs to know the
  * crafting table or smithing table recipes.
@@ -60,14 +64,15 @@ public final class GearPath {
      * The next piece for one slot.
      * @param price coins at the Blacksmith's racks, or -1 when it is crafted
      * @param shopIndex its index in the Blacksmith shop, or -1
+     * @param lock why the player can't use this tier yet (level or boss, see gear/GearTiers), or null
      */
-    public record Step(GearDefinition set, int piece, Item item, int price, int shopIndex, List<Need> needs) {
+    public record Step(GearDefinition set, int piece, Item item, int price, int shopIndex, List<Need> needs, @Nullable String lock) {
         public boolean bought() {
             return price >= 0;
         }
 
         public boolean ready() {
-            return !needs.isEmpty() && needs.stream().allMatch(Need::met);
+            return lock == null && !needs.isEmpty() && needs.stream().allMatch(Need::met);
         }
 
         public String name() {
@@ -130,6 +135,7 @@ public final class GearPath {
         GearDefinition target = sets.stream().filter(s -> s.tier() == goal).findFirst().orElse(null);
         if (target == null) return out;
         int[] best = bestTiers(player, sets);
+        String lock = GearTiers.lock(player, goal);
         ShopDefinition shop = Definitions.shops().get(SHOP);
         for (int i = 0; i < PIECES.length; i++) {
             if (best[i] >= goal) continue;
@@ -147,7 +153,7 @@ public final class GearPath {
                     }
                 }
             }
-            out.add(new Step(target, i, item, price, index, price >= 0 ? List.of() : needs(player, item)));
+            out.add(new Step(target, i, item, price, index, price >= 0 ? List.of() : needs(player, item), lock));
         }
         return out;
     }
@@ -194,6 +200,8 @@ public final class GearPath {
         if (!BuiltInRegistries.ITEM.getKey(item).getNamespace().equals("kingdom_core")) return "";
         if (KingdomItems.ALLOYS.contains(path)) return "clan Forge";
         if (Gear.of(new ItemStack(item)) != null) return "";
+        if (path.endsWith("_ingot")) return "mining";
+        if (path.startsWith("royal_")) return "mining · Jeweler";
         String name = name(item);
         // Common world enemies first (easiest to farm), then rare bosses, then gate bosses.
         List<BestiaryEntry> all = new ArrayList<>();
@@ -230,7 +238,32 @@ public final class GearPath {
         int have = owned(player, s.set());
         String head = "Tier " + s.set().tier() + " " + s.set().name() + " set " + have + "/" + PIECES.length;
         if (s.bought()) return head + " · next: " + s.name() + ", " + s.price() + " coins";
+        if (s.lock() != null) return "Tier " + s.set().tier() + " " + s.set().name() + " " + s.lock();
         return head + " · next: " + s.name() + (s.ready() ? ", ready to forge" : "");
+    }
+
+    /** How a tier is reached, for ladder rows: "Lv 15 · beat the Twilight Lich · Lichbound Silver (clan Forge)". */
+    public static String howTo(GearDefinition set) {
+        GearLadder.Tier t = GearTiers.ladder().tier(set.tier());
+        if (t == null) return "";
+        List<String> parts = new ArrayList<>();
+        parts.add("Lv " + t.level());
+        if (!t.bossName().isEmpty()) parts.add("beat " + t.bossName());
+        if (set.tier() == 1) parts.add("buy here");
+        else if (!t.part().isEmpty()) {
+            Item part = BuiltInRegistries.ITEM.get(ResourceLocation.parse(t.part()));
+            String where = where(part);
+            parts.add(name(part) + (where.isEmpty() ? "" : " (" + where + ")"));
+        }
+        return String.join(" · ", parts);
+    }
+
+    /** "✔" for a finished set, "Now" for the tier being worked on, "Locked" for one the player can't use yet. */
+    public static String tag(ServerPlayer player, GearDefinition set, int goal) {
+        if (owned(player, set) == PIECES.length) return "\u2714";
+        if (set.tier() == goal) return GearTiers.lock(player, goal) == null ? "Now" : "Locked";
+        if (set.tier() < goal) return "";
+        return GearTiers.lock(player, set.tier()) == null ? "Later" : "Locked";
     }
 
     // ------------------------------------------------------------ the Blacksmith makes it
@@ -245,6 +278,7 @@ public final class GearPath {
             if (BuiltInRegistries.ITEM.getKey(s.item()).toString().equals(itemId)) step = s;
         }
         if (step == null || step.bought()) return Chat.error("That isn't your next piece.");
+        if (step.lock() != null) return Chat.error("Tier " + step.set().tier() + " " + step.lock() + ". Level up and beat the bosses on the way.");
         if (!step.ready()) return Chat.error("Still missing: " + strip(needText(step.needs())));
         Recipe<?> recipe = recipeFor(player, step.item());
         ItemStack made;

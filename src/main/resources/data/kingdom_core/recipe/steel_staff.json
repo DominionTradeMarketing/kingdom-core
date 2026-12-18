@@ -1,0 +1,16 @@
+{
+  "type": "kingdom_core:gear_upgrade",
+  "template": {
+    "item": "minecraft:leather"
+  },
+  "base": {
+    "item": "kingdom_core:hedge_wand"
+  },
+  "addition": {
+    "item": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "kingdom_core:steel_staff",
+    "count": 1
+  }
+}

@@ -1,22 +1,14 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "category": "equipment",
-  "key": {
-    "M": {
-      "item": "kingdom_core:gloom_gel"
-    },
-    "F": {
-      "item": "minecraft:string"
-    },
-    "N": {
-      "item": "kingdom_core:naga_steel"
-    }
+  "type": "kingdom_core:gear_upgrade",
+  "template": {
+    "item": "kingdom_core:gloom_gel"
   },
-  "pattern": [
-    "MNM",
-    "M M",
-    "F F"
-  ],
+  "base": {
+    "item": "kingdom_core:steel_mage_leggings"
+  },
+  "addition": {
+    "item": "kingdom_core:naga_steel"
+  },
   "result": {
     "id": "kingdom_core:gloomspun_leggings",
     "count": 1

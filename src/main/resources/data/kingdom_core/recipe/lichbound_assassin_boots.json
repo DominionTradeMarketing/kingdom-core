@@ -1,0 +1,16 @@
+{
+  "type": "kingdom_core:gear_upgrade",
+  "template": {
+    "item": "kingdom_core:wolf_pelt"
+  },
+  "base": {
+    "item": "kingdom_core:mirefang_boots"
+  },
+  "addition": {
+    "item": "kingdom_core:lichbound_silver"
+  },
+  "result": {
+    "id": "kingdom_core:lichbound_assassin_boots",
+    "count": 1
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "kingdom_core:gear_upgrade",
+  "template": {
+    "item": "kingdom_core:royal_jade"
+  },
+  "base": {
+    "item": "kingdom_core:frostforged_bow"
+  },
+  "addition": {
+    "item": "kingdom_core:crownmetal"
+  },
+  "result": {
+    "id": "kingdom_core:crown_bow",
+    "count": 1
+  }
+}

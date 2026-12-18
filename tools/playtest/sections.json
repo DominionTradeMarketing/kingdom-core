@@ -115,7 +115,8 @@
       "src/main/resources/data/kingdom_core/kingdom_settings/mounts.json",
       "src/main/java/com/dominiontrademarketing/kingdomcore/client/Mount*.java",
       "src/main/java/com/dominiontrademarketing/kingdomcore/client/GeoMountRenderer.java",
-      "src/main/java/com/dominiontrademarketing/kingdomcore/client/MountClient.java"
+      "src/main/java/com/dominiontrademarketing/kingdomcore/client/MountClient.java",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/qol/Swimming.java"
     ],
     "screens": [
       "src/main/java/com/dominiontrademarketing/kingdomcore/client/QuestLogScreen.java",
@@ -247,6 +248,26 @@
       "src/main/resources/data/kingdom_core/kingdom_settings/raids.json",
       "src/main/resources/data/kingdom_core/structure/**"
     ],
+    "levels": [
+      "src/main/java/com/dominiontrademarketing/kingdomcore/level/**",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/rules/LevelSettings.java",
+      "src/main/resources/data/kingdom_core/kingdom_settings/levels.json"
+    ],
+    "combat": [
+      "src/main/java/com/dominiontrademarketing/kingdomcore/combat/**",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/rules/CombatSettings.java",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/client/CombatFxClient.java",
+      "src/main/resources/data/kingdom_core/kingdom_settings/combat.json",
+      "src/main/resources/data/kingdom_core/weapon_attributes/**"
+    ],
+    "wild": [
+      "src/main/java/com/dominiontrademarketing/kingdomcore/wild/**",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/rules/WildSettings.java",
+      "src/main/resources/data/kingdom_core/kingdom_settings/wild.json",
+      "src/main/resources/data/kingdom_core/loot_table/wild/**",
+      "src/main/resources/data/kingdom_core/worldgen/**",
+      "src/main/resources/data/kingdom_core/structure/wild/**"
+    ],
     "mates": [
       "src/main/java/com/dominiontrademarketing/kingdomcore/party/MatesSync.java",
       "src/main/java/com/dominiontrademarketing/kingdomcore/client/MatesClient.java",
@@ -277,6 +298,37 @@
     "Party and clan mates: outline, head markers, map faces; enemies on the minimap": "mates",
     "World enemies": "enemies",
     "Rare bosses": "bosses",
-    "Clan: Heart, Keep, Steward and raid": "clan"
-  }
+    "Clan: Heart, Keep, Steward and raid": "clan",
+    "Player levels: XP, level up, HUD bar, Level screen": "levels",
+    "Combat: Better Combat swings, dodge, damage numbers, heavy attack": "combat",
+    "Wild sites: natural ruins and camps, guards, your own share, the journal": "wild"
+  },
+  "_shards": "Full runs (main, batches, nightly, PRs that need every section) split the play test into these groups, run side by side. Each group is an unbroken run of sections in the full play test's order, so every section but a group's first starts from the same state as in one long run (a section can count on what the one before it left: class picked, place, level). Keep groups about the same length (about 6 minutes of sections plus 4 of joining). A section missing here goes to the last group.",
+  "shards": [
+    [
+      "town",
+      "map",
+      "npcs",
+      "mounts",
+      "screens",
+      "menu"
+    ],
+    [
+      "levels",
+      "classes",
+      "party",
+      "qol",
+      "weapons",
+      "combat",
+      "naga",
+      "travel"
+    ],
+    [
+      "mates",
+      "enemies",
+      "bosses",
+      "clan",
+      "wild"
+    ]
+  ]
 }
