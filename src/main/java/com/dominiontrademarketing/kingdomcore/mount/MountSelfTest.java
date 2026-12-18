@@ -73,6 +73,34 @@ public final class MountSelfTest {
             }
             for (String perk : def.perks()) if (MountPerks.describe(perk).equals(perk)) bad.add(def.id() + " unknown perk " + perk);
         }
+        // the ladder makes sense: the harder a mount is to get, the better it is. Quest beasts beat the starter horse and
+        // each has a perk; rare boss mounts beat every quest beast of their kind; Roost beasts fly and each has its own edge.
+        if (starter != null) {
+            double bestQuestSpeed = 0, bestQuestHealth = 0;
+            for (MountDefinition def : Mounts.all().values()) {
+                if (def.source().equals("stable") && !def.requiresQuest().isEmpty()) {
+                    if (def.perks().isEmpty()) bad.add(def.id() + " is a quest mount with no perk");
+                    if (def.speed() <= starter.speed() || def.health() <= starter.health()) bad.add(def.id() + " (quest mount) isn't both faster and tougher than the starter " + starter.id());
+                    bestQuestSpeed = Math.max(bestQuestSpeed, def.speed());
+                    bestQuestHealth = Math.max(bestQuestHealth, def.health());
+                }
+            }
+            java.util.Set<String> roostEdges = new java.util.HashSet<>();
+            for (MountDefinition def : Mounts.all().values()) {
+                if (def.source().equals("boss")) {
+                    if (def.speed() <= bestQuestSpeed) bad.add(def.id() + " (rare boss mount) isn't faster than every quest mount");
+                    if (def.health() <= bestQuestHealth && !def.flies() && def.speed() < bestQuestSpeed + 0.04) bad.add(def.id() + " (rare boss mount) is neither tougher nor clearly faster than the quest mounts");
+                } else if (def.source().equals("roost")) {
+                    if (!def.flies()) bad.add(def.id() + " (Roost beast) can't fly");
+                    if (def.speed() <= starter.speed() || def.health() <= starter.health()) bad.add(def.id() + " (Roost beast) doesn't beat the starter horse");
+                    String edge = def.perks() + "/" + def.speed() + "/" + def.health() + "/" + def.armor();
+                    if (!roostEdges.add(edge)) bad.add(def.id() + " (Roost beast) is the same as another Roost beast: give it its own edge");
+                } else if (def.source().equals("stable") && def.requiresQuest().isEmpty()) {
+                    // the other free horses are side-grades of the starter: faster or tougher, never both
+                    if (def.speed() > starter.speed() && def.health() > starter.health()) bad.add(def.id() + " (free horse) is plain better than the starter");
+                }
+            }
+        }
         if (starter == null || forSale == null) return verdict(bad, "");
 
         // no mount yet

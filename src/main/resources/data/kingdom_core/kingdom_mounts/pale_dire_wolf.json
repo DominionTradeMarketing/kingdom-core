@@ -8,10 +8,10 @@
   "how": "Help defeat the Pale Alpha (a rare boss that hunts at night)",
   "about": "A huge, scarred wolf. Tough, quick, sees in the dark and bowls monsters over.",
   "icon": "kingdom_core:moonhide_hood",
-  "health": 48,
-  "speed": 0.33,
+  "health": 64,
+  "speed": 0.35,
   "jump": 0.95,
-  "armor": 4,
+  "armor": 6,
   "step": 1.1,
   "perks": ["night_vision", "trample"],
   "coats": {

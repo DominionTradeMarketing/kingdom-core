@@ -124,6 +124,12 @@ public final class Mounts {
 
     /** Owner to the mount entity they have out right now. */
     private static final Map<UUID, UUID> OUT = new HashMap<>();
+    /**
+     * The mount entity itself, per owner. Looking it up by id alone can miss a live mount for a moment (right after a long
+     * teleport or fast travel its chunk isn't in the world's entity index yet), and a miss used to count as "gone": the
+     * mount was dropped from OUT and then removed itself as a stray copy, a few seconds after answering the whistle.
+     */
+    private static final Map<UUID, MountEntity> LIVE = new HashMap<>();
     /** Owner to where they were a second ago while riding (for blocks ridden). */
     private static final Map<UUID, double[]> LAST_POS = new HashMap<>();
 
@@ -239,6 +245,7 @@ public final class Mounts {
         mount.lastRidden = level.getGameTime();
         level.addFreshEntity(mount);
         OUT.put(player.getUUID(), mount.getUUID());
+        LIVE.put(player.getUUID(), mount);
         player.startRiding(mount, true);
         level.playSound(null, player.blockPosition(), SoundEvents.NOTE_BLOCK_FLUTE.value(), SoundSource.PLAYERS, 0.9f, 1.6f);
         level.playSound(null, player.blockPosition(), SoundEvents.HORSE_AMBIENT, SoundSource.NEUTRAL, 0.8f, 1.0f);
@@ -448,6 +455,7 @@ public final class Mounts {
 
     private static void onServerStopped(ServerStoppedEvent event) {
         OUT.clear();
+        LIVE.clear();
         LAST_POS.clear();
     }
 
@@ -471,7 +479,13 @@ public final class Mounts {
     @Nullable
     private static MountEntity find(MinecraftServer server, UUID owner) {
         UUID id = OUT.get(owner);
-        if (id == null) return null;
+        if (id == null) {
+            LIVE.remove(owner);
+            return null;
+        }
+        MountEntity live = LIVE.get(owner);
+        if (live != null && live.getUUID().equals(id) && !live.isRemoved()) return live;
+        LIVE.remove(owner);
         for (ServerLevel level : server.getAllLevels()) {
             Entity e = level.getEntity(id);
             if (e instanceof MountEntity m) return m;

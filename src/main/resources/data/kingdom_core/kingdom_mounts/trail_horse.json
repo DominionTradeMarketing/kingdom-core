@@ -8,7 +8,7 @@
   "about": "A steady all-rounder. Never tires, never spooks.",
   "icon": "minecraft:saddle",
   "health": 30,
-  "speed": 0.30,
+  "speed": 0.28,
   "jump": 0.75,
   "coats": {
     "chestnut": {"name": "Chestnut", "texture": "kingdom_core:textures/entity/mount_trail_horse_chestnut.png"},

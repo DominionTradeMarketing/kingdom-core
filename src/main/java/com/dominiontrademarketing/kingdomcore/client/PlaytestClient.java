@@ -2126,7 +2126,41 @@ public final class PlaytestClient {
             }
             return true;
         }, 140);
+        farWhistle(s);
         waterCrossing(s);
+    }
+
+    /**
+     * Whistling right after a long teleport (fast travel, /home, a boss gate): the mount must come AND stay. It used to answer
+     * and then vanish a few seconds later, because the server lost track of it while the new area was still loading.
+     */
+    private static void farWhistle(List<Step> s) {
+        int[] w = wild();
+        int cx = w[0] + 60; // beside the enemy lookbook yard, not over it (a roof would darken its pictures)
+        int y = w[1] + 40, x1 = cx - 6, x2 = cx + 6, z1 = w[2] - 30, z2 = w[2] + 4;
+        cmd(s, "forceload add " + x1 + " " + z1 + " " + x2 + " " + z2);
+        waitTicks(s, 60);
+        fillYard(s, x1, x2, y - 1, z1, z2, 1);
+        tp(s, cx + 0.5, y, w[2] + 0.5, cx + 0.5, y + 1, w[2] - 20);
+        cmd(s, "forceload remove " + x1 + " " + z1 + " " + x2 + " " + z2);
+        cmd(s, "kingdom mount whistle");
+        waitFor(s, "riding after a long teleport", () -> Minecraft.getInstance().player.isPassenger(), 100);
+        run(s, () -> {
+            mountStart = new double[] {Minecraft.getInstance().player.getZ(), 0};
+            Minecraft.getInstance().options.keyUp.setDown(true);
+        });
+        waitTicks(s, 20);
+        run(s, () -> Minecraft.getInstance().options.keyUp.setDown(false));
+        waitTicks(s, 120); // the old bug took the mount away 2 to 4 seconds after the whistle
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            double rode = Math.abs(mc.player.getZ() - mountStart[0]);
+            if (!(mc.player.getVehicle() instanceof com.dominiontrademarketing.kingdomcore.mount.MountEntity)) problem("the mount whistled after a long teleport vanished from under its rider");
+            else if (rode < 3) problem("the mount whistled after a long teleport barely moved (" + rode + " blocks)");
+            else note(String.format(Locale.ROOT, "whistled after a long teleport, rode %.1f blocks and kept the mount", rode));
+        });
+        cmd(s, "kingdom mount whistle"); // send it home
+        waitTicks(s, 20);
     }
 
     /**

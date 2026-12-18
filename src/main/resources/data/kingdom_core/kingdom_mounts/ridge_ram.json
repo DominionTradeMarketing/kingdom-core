@@ -8,8 +8,8 @@
   "how": "Finish the bounty 'Up the Mountain', then claim it free at the Stable",
   "about": "Climbs 2-block ledges and jumps like nothing else. Fast on rock and snow.",
   "icon": "minecraft:white_wool",
-  "health": 34,
-  "speed": 0.28,
+  "health": 40,
+  "speed": 0.3,
   "jump": 1.05,
   "step": 2.1,
   "perks": [

@@ -7,7 +7,7 @@
   "about": "Fastest horse in the Stable and a great jumper, but it can't take many hits.",
   "icon": "minecraft:feather",
   "health": 22,
-  "speed": 0.34,
+  "speed": 0.31,
   "jump": 0.88,
   "coats": {
     "white": {"name": "Snow White", "texture": "kingdom_core:textures/entity/mount_swift_courser_white.png"},
