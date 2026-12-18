@@ -175,6 +175,7 @@ public class KingdomCore {
         DiscordBridge.register(bus);
         com.dominiontrademarketing.kingdomcore.update.ClientVersion.register(bus);
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) com.dominiontrademarketing.kingdomcore.client.ClientVersionClient.init();
+        if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) com.dominiontrademarketing.kingdomcore.client.TwilightTooltips.init();
         com.dominiontrademarketing.kingdomcore.travel.FastTravel.register(bus);
         com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.register(bus);
         com.dominiontrademarketing.kingdomcore.qol.Qol.register(bus);
