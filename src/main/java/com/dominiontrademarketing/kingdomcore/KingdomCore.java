@@ -217,6 +217,7 @@ public class KingdomCore {
         ClientSync.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.party.MatesSync.tick(event.getServer());
         EnemySpawns.tick(event.getServer());
+        com.dominiontrademarketing.kingdomcore.world.Depths.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.quest.QuestHunt.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.quest.StoryChains.tick(event.getServer());
@@ -238,6 +239,7 @@ public class KingdomCore {
             PartyManager.onLogout(player);
             Blueprints.forget(player.getUUID());
             EnemySpawns.forget(player.getUUID());
+            com.dominiontrademarketing.kingdomcore.world.Depths.forget(player.getUUID());
             com.dominiontrademarketing.kingdomcore.quest.QuestHunt.forget(player.getUUID());
             SecretItems.forget(player.getUUID());
             com.dominiontrademarketing.kingdomcore.curse.Curses.forget(player.getUUID());

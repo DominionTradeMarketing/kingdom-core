@@ -1439,6 +1439,14 @@ public final class PlaytestClient {
                 if (down < depth - 2) problem("walking in only got " + down + " blocks down of " + depth + " (stuck at " + p.blockPosition().toShortString() + ")");
                 if (Minecraft.getInstance().level.canSeeSky(p.blockPosition().above())) problem("still under the open sky after walking in");
             });
+            // the underground chip: layer name and the way out along our own trail
+            waitFor(x, "the underground chip (layer and way out)", () -> !DepthHud.layer().isEmpty() && !DepthHud.lastLine.isEmpty(), 200);
+            run(x, () -> {
+                note("underground chip: " + DepthHud.layer() + " / " + DepthHud.lastLine);
+                if (!DepthHud.lastLine.startsWith("Way out") && !DepthHud.lastLine.startsWith("The way out")) {
+                    problem("walked in from the surface but the chip has no way out: " + DepthHud.lastLine);
+                }
+            });
             shot(x, "cave-inside");
             // nothing in the way of the walk back: no screen left open, no mob on the steps (a run on 2026-12-18 got
             // stuck at the bottom step), and stand in the middle of the bottom step facing up
@@ -1473,6 +1481,7 @@ public final class PlaytestClient {
                 }
             });
             shot(x, "cave-back-out");
+            waitFor(x, "the underground chip to go away back outside", () -> DepthHud.layer().isEmpty(), 200);
         });
     }
 

@@ -287,7 +287,10 @@
       "src/main/resources/data/kingdom_core/worldgen/configured_feature/cave_entrance.json",
       "src/main/resources/data/kingdom_core/worldgen/placed_feature/cave_entrance.json",
       "src/main/resources/data/kingdom_core/neoforge/biome_modifier/cave_entrances.json",
-      "src/main/resources/data/minecraft/worldgen/configured_carver/**"
+      "src/main/resources/data/minecraft/worldgen/configured_carver/**",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/world/Depths.java",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/rules/DepthLayers.java",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/client/DepthHud.java"
     ]
   },
   "section_names": {

@@ -131,7 +131,10 @@ public final class EnemySpawns {
     static boolean ringAllows(ServerLevelAccessor level, MobSpawnType reason, BlockPos pos, int tier) {
         if (reason != MobSpawnType.NATURAL && reason != MobSpawnType.CHUNK_GENERATION) return true;
         if (level.getLevel().dimension() != Level.OVERWORLD) return false;
-        refreshCenter(level.getLevel().getServer());
+        MinecraftServer server = level.getLevel().getServer();
+        // on the main thread the deep layers count one tier higher; world generation threads use the ring alone
+        if (server.isSameThread()) return tier <= tierAt(server, pos);
+        refreshCenter(server);
         return EnemyRings.allowed(tier, EnemyRings.distance(pos.getX(), pos.getZ(), centerX, centerZ));
     }
 
@@ -159,7 +162,18 @@ public final class EnemySpawns {
         return new BlockPos(centerX, 0, centerZ);
     }
 
+    /**
+     * The enemy tier at this spot: the distance ring's tier, plus one in the two deepest underground layers
+     * (world/Depths, person 2026-12-18: "Yes, gently (+1 tier deep)"), at most 5. The safe ring stays 0.
+     */
     public static int tierAt(MinecraftServer server, BlockPos pos) {
+        int ring = ringTierAt(server, pos);
+        if (ring <= 0) return ring;
+        return Math.min(5, ring + com.dominiontrademarketing.kingdomcore.world.Depths.tierBonus(server, pos));
+    }
+
+    /** The distance ring's tier only (0 in the safe ring), whatever the depth. */
+    public static int ringTierAt(MinecraftServer server, BlockPos pos) {
         refreshCenter(server);
         return EnemyRings.tierAt(EnemyRings.distance(pos.getX(), pos.getZ(), centerX, centerZ));
     }
@@ -172,7 +186,7 @@ public final class EnemySpawns {
                 LAST_TIER.remove(player.getUUID());
                 continue;
             }
-            int tier = tierAt(server, player.blockPosition());
+            int tier = ringTierAt(server, player.blockPosition());
             Integer last = LAST_TIER.put(player.getUUID(), tier);
             if (last == null || last == tier) continue;
             player.displayClientMessage(ringMessage(tier, tier > last), true);
