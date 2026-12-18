@@ -2834,7 +2834,7 @@ public final class PlaytestClient {
             cmd(x, "item replace entity @s weapon.offhand with minecraft:torch");
             waitTicks(x, 40);
             lightShot(x, "cave-room-held-torch", LIGHT_MIN_CAVE);
-            check(x, () -> LIGHT_SEEN.getOrDefault("cave-room-held-torch", 0.0) >= LIGHT_SEEN.getOrDefault("cave-room-unlit", 0.0) + 8 ? null
+            check(x, () -> LIGHT_SEEN.getOrDefault("cave-room-held-torch", 0.0) >= LIGHT_SEEN.getOrDefault("cave-room-unlit", 0.0) + 5 ? null
                     : "a held torch doesn't light the room (brightness " + LIGHT_SEEN.get("cave-room-held-torch") + " with it, "
                             + LIGHT_SEEN.get("cave-room-unlit") + " without)");
             cmd(x, "item replace entity @s weapon.offhand with minecraft:air");

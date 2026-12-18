@@ -22,9 +22,10 @@ public final class Brightness {
     public static final double BRIGHT = 1.0;
     /**
      * Without shaders: the least light any place gets, as a share of full light (the Nether has 0.1). Enough to tell the
-     * floor from the walls in an unlit cave, still clearly dark. See mixin/client/LightTextureMixin.
+     * floor from the walls in an unlit cave, still clearly dark, and well under what a held torch gives (0.07 measured
+     * brighter than the torch: 43 of 255 against 47 with it). See mixin/client/LightTextureMixin.
      */
-    public static final float FLOOR = 0.07F;
+    public static final float FLOOR = 0.03F;
     private static final String MARKER = "kingdom_core/brightness-v1";
     private static boolean done;
 
