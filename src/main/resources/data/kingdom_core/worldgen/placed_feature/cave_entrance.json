@@ -1,0 +1,9 @@
+{
+  "feature": "kingdom_core:cave_entrance",
+  "placement": [
+    {
+      "type": "minecraft:rarity_filter",
+      "chance": 5
+    }
+  ]
+}
