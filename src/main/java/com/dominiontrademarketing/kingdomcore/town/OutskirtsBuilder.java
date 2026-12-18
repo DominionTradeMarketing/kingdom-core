@@ -66,7 +66,7 @@ public final class OutskirtsBuilder {
     static final Set<Long> POSTS = java.util.concurrent.ConcurrentHashMap.newKeySet();
     /** Pad search: offsets tried (in blocks) when the spot from town.json is wet or rough. */
     private static final int[][] NUDGE = {{0, 0}, {8, 0}, {-8, 0}, {0, 8}, {0, -8}, {16, 0}, {-16, 0}, {0, 16}, {0, -16},
-            {8, 8}, {-8, 8}, {8, -8}, {-8, -8}};
+            {8, 8}, {-8, 8}, {8, -8}, {-8, -8}, {24, 0}, {-24, 0}, {0, 24}, {0, -24}, {16, 16}, {-16, 16}, {16, -16}, {-16, -16}};
 
     public record Place(String name, String template, String label, int x, int z, int w, int d, int groundY, int[] labelAt) {}
 
@@ -124,6 +124,7 @@ public final class OutskirtsBuilder {
         if (plan == null) return out;
         Work w = new Work(level, meta, origin, plan);
         out.add(w::clearOldLabels);
+        out.add(w::clearOldPlaces);
         for (List<int[]> road : plan.roads()) out.add(() -> w.road(road));
         for (Place p : plan.places()) out.add(() -> w.place(p));
         out.add(w::signposts);
@@ -199,6 +200,52 @@ public final class OutskirtsBuilder {
             new ArrayList<>(level.getEntities((Entity) null, box, e -> e.getTags().contains(TAG))).forEach(Entity::discard);
         }
 
+        /**
+         * Loads the land of a box. Heights read from land that isn't loaded come back as the bottom of the world:
+         * play test 2026-12-18, the far end of the south road was laid from such heights and dived into a pit.
+         */
+        void load(int minX, int minZ, int maxX, int maxZ) {
+            loadLand(level, minX, minZ, maxX, maxZ);
+        }
+
+        /**
+         * Takes down the places of an earlier build (their protected zones say where), back to bare land. A place can
+         * move when the land or the road beside it changed; the old one must not stay behind, least of all on a road.
+         */
+        void clearOldPlaces() {
+            if (!level.dimension().equals(Level.OVERWORLD)) return;
+            KingdomData data = KingdomData.get(level.getServer());
+            for (Place p : plan.places()) {
+                Area old = data.zones().remove("the " + p.label());
+                if (old == null) continue;
+                data.setDirty();
+                load(old.minX() - 8, old.minZ() - 8, old.maxX() + 8, old.maxZ() + 8);
+                BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+                for (int x = old.minX(); x <= old.maxX(); x++) {
+                    for (int z = old.minZ(); z <= old.maxZ(); z++) {
+                        if (inTown(x, z)) continue;
+                        int top = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, x, z) - 1;
+                        for (int y = top; y > top - 48 && y > level.getMinBuildHeight(); y--) {
+                            BlockState st = level.getBlockState(m.set(x, y, z));
+                            if (st.isAir()) continue;
+                            if (!st.getFluidState().isEmpty()) break;
+                            if (st.is(Blocks.FARMLAND) || st.is(Blocks.DIRT_PATH)) {
+                                TownBuilder.setQuiet(level, m, Blocks.GRASS_BLOCK.defaultBlockState());
+                                break;
+                            }
+                            if (st.is(net.minecraft.tags.BlockTags.DIRT) || st.is(net.minecraft.tags.BlockTags.BASE_STONE_OVERWORLD)
+                                    || st.is(net.minecraft.tags.BlockTags.SAND) || st.is(Blocks.GRAVEL) || st.is(Blocks.CLAY)) {
+                                if (st.is(Blocks.DIRT)) TownBuilder.setQuiet(level, m, Blocks.GRASS_BLOCK.defaultBlockState());
+                                break;
+                            }
+                            if (TownBuilder.isTree(st)) TownBuilder.removeTree(level, m.immutable());
+                            else TownBuilder.remove(level, m.immutable());
+                        }
+                    }
+                }
+            }
+        }
+
         // ---------------------------------------------------------------- roads
 
         /** Lays one road: a smooth 3-wide dirt path over the real land, edged by the land's own look, lamps along it. */
@@ -206,6 +253,14 @@ public final class OutskirtsBuilder {
             List<int[]> cells = cells(origin, town, points);      // x, z, sideways x, sideways z
             if (cells.isEmpty()) return;
             int n = cells.size();
+            int loX = Integer.MAX_VALUE, loZ = Integer.MAX_VALUE, hiX = Integer.MIN_VALUE, hiZ = Integer.MIN_VALUE;
+            for (int[] c : cells) {
+                loX = Math.min(loX, c[0]);
+                hiX = Math.max(hiX, c[0]);
+                loZ = Math.min(loZ, c[1]);
+                hiZ = Math.max(hiZ, c[1]);
+            }
+            load(loX - SHOULDER - 24, loZ - SHOULDER - 24, hiX + SHOULDER + 24, hiZ + SHOULDER + 24);
             int[] natural = new int[n];
             boolean[] wet = new boolean[n];
             for (int i = 0; i < n; i++) {
@@ -419,9 +474,12 @@ public final class OutskirtsBuilder {
             }
             // the town.json spot, or the nearest nudge that is dry and fairly flat
             int bestScore = Integer.MAX_VALUE, bx = 0, bz = 0, ground = 0;
+            load(origin.getX() + p.x() - 48, origin.getZ() + p.z() - 48, origin.getX() + p.x() + p.w() + 48, origin.getZ() + p.z() + p.d() + 48);
             for (int[] nudge : NUDGE) {
                 int x0 = origin.getX() + p.x() + nudge[0], z0 = origin.getZ() + p.z() + nudge[1];
                 if (overlapsTown(x0, z0, p)) continue;
+                // never on a road: play test 2026-12-18, a re-placed town set the farmstead down across the south road
+                if (onRoad(x0 - 2, z0 - 2, x0 + p.w() + 1, z0 + p.d() + 1)) continue;
                 List<Integer> hs = new ArrayList<>();
                 int wet = 0, roadHits = 0;
                 for (int x = x0; x < x0 + p.w(); x += 3) {
@@ -443,7 +501,10 @@ public final class OutskirtsBuilder {
                 }
                 if (wet == 0 && roadHits == 0 && spread <= 4) break;
             }
-            if (bestScore == Integer.MAX_VALUE) return;
+            if (bestScore == Integer.MAX_VALUE) {
+                KingdomCore.LOGGER.warn("Outskirts place {} has no spot clear of the town and the roads", p.name());
+                return;
+            }
             pad(bx, bz, p.w(), p.d(), ground);
             // built, not land: the windmill tower is no pillar left in the slope
             for (int x = bx; x < bx + p.w(); x++) for (int z = bz; z < bz + p.d(); z++) POSTS.add(BlockPos.asLong(x, 0, z));
@@ -467,6 +528,15 @@ public final class OutskirtsBuilder {
                 level.addFreshEntity(e);
             }
             placed.add(p.name() + "@" + (bx - origin.getX()) + "," + (bz - origin.getZ()) + " y" + ground);
+        }
+
+        /** True if any paved road column lies in the box. */
+        boolean onRoad(int minX, int minZ, int maxX, int maxZ) {
+            for (long c : core) {
+                int x = BlockPos.getX(c), z = BlockPos.getZ(c);
+                if (x >= minX && x <= maxX && z >= minZ && z <= maxZ) return true;
+            }
+            return false;
         }
 
         boolean overlapsTown(int x0, int z0, Place p) {
@@ -522,6 +592,7 @@ public final class OutskirtsBuilder {
             }
             for (int[] sp : plan.signposts()) {
                 int x = origin.getX() + sp[0], z = origin.getZ() + sp[1];
+                load(x - 2, z - 2, x + 2, z + 2);
                 if (inTown(x, z) || core.contains(BlockPos.asLong(x, 0, z))) continue;
                 int y = TownBuilder.naturalTop(level, x, z);
                 BlockPos base = new BlockPos(x, y, z);
@@ -565,12 +636,17 @@ public final class OutskirtsBuilder {
             boolean alongZ = Math.abs(bz - az) >= Math.abs(bx - ax);
             for (double t = 0; t < len; t += 0.5) {
                 int x = (int) Math.floor(ax + (bx - ax) * t / len), z = (int) Math.floor(az + (bz - az) * t / len);
-                if (!cells.isEmpty() && cells.get(cells.size() - 1)[0] == x && cells.get(cells.size() - 1)[1] == z) continue;
+                // one cell for each block along the road: two in the same row would pave it at two heights
+                if (!cells.isEmpty() && (alongZ ? cells.get(cells.size() - 1)[1] == z : cells.get(cells.size() - 1)[0] == x)) continue;
                 if (x >= town.minX() && x <= town.maxX() && z >= town.minZ() && z <= town.maxZ()) continue;
                 cells.add(new int[] {x, z, alongZ ? 1 : 0, alongZ ? 0 : 1});
             }
         }
         return cells;
+    }
+
+    static void loadLand(ServerLevel level, int minX, int minZ, int maxX, int maxZ) {
+        for (int cx = minX >> 4; cx <= maxX >> 4; cx++) for (int cz = minZ >> 4; cz <= maxZ >> 4; cz++) level.getChunk(cx, cz);
     }
 
     /** Half the paved width at cell {@code i} of {@code n}: the last blocks thin to a single trail that fades out. */
@@ -604,6 +680,7 @@ public final class OutskirtsBuilder {
         for (List<int[]> road : plan.roads()) {
             List<int[]> cells = cells(origin, town, road);
             int n = cells.size(), last = Integer.MIN_VALUE;
+            for (int[] c : cells) loadLand(level, c[0] - 8, c[1] - 8, c[0] + 8, c[1] + 8);
             for (int i = 0; i < n; i++) {
                 int[] c = cells.get(i);
                 String at = " at " + (c[0] - origin.getX()) + "," + (c[1] - origin.getZ());
@@ -696,6 +773,7 @@ public final class OutskirtsBuilder {
         List<String> problems = new ArrayList<>();
         int checked = 0, paved = 0;
         for (List<int[]> road : plan.roads()) {
+            for (int[] pt : road) loadLand(level, origin.getX() + pt[0] - 8, origin.getZ() + pt[1] - 8, origin.getX() + pt[0] + 8, origin.getZ() + pt[1] + 8);
             for (int i = 0; i + 1 < road.size(); i++) {
                 int ax = origin.getX() + road.get(i)[0], az = origin.getZ() + road.get(i)[1];
                 int bx = origin.getX() + road.get(i + 1)[0], bz = origin.getZ() + road.get(i + 1)[1];
