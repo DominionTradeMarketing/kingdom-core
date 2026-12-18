@@ -1,22 +1,14 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "category": "equipment",
-  "key": {
-    "M": {
-      "item": "kingdom_core:elven_fletching"
-    },
-    "F": {
-      "item": "minecraft:leather"
-    },
-    "N": {
-      "item": "kingdom_core:naga_steel"
-    }
+  "type": "kingdom_core:gear_upgrade",
+  "template": {
+    "item": "kingdom_core:elven_fletching"
   },
-  "pattern": [
-    "M M",
-    "FNF",
-    "FMF"
-  ],
+  "base": {
+    "item": "kingdom_core:steel_archer_chestplate"
+  },
+  "addition": {
+    "item": "kingdom_core:naga_steel"
+  },
   "result": {
     "id": "kingdom_core:greenwood_chestplate",
     "count": 1

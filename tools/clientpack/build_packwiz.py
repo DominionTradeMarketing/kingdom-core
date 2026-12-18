@@ -20,7 +20,7 @@ import zipfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_pack  # noqa: E402  (shared helpers: get, modrinth_file, servers_dat)
 
-REPO = "DominionTradeMarketing/kingdom-core"
+REPO = "xelaton/kingdom-core"
 BRANCH = "pack"
 PACK_URL = f"https://raw.githubusercontent.com/{REPO}/{BRANCH}/pack.toml"
 BOOTSTRAP_URL = "https://github.com/packwiz/packwiz-installer-bootstrap/releases/latest/download/packwiz-installer-bootstrap.jar"

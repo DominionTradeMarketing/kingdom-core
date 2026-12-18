@@ -1,0 +1,30 @@
+{
+  "_comment": "Draft numbers, written by tools/gear/make_tiers.py (edit the curve there). Item stats are read when the game starts; set_bonus.amount also reloads with /reload. damage and speed are what the tooltip shows.",
+  "name": "Ghastglass",
+  "class": "warrior",
+  "tier": 8,
+  "armor": {
+    "helmet": 3,
+    "chestplate": 8,
+    "leggings": 6,
+    "boots": 3,
+    "toughness": 3.5,
+    "health": 4,
+    "durability": 44,
+    "enchantability": 16,
+    "sound": "iron",
+    "repair": "kingdom_core:ghastglass_steel"
+  },
+  "weapon": {
+    "id": "ghastglass_longsword",
+    "type": "longsword",
+    "damage": 11.5,
+    "speed": 1.6,
+    "durability": 2200
+  },
+  "set_bonus": {
+    "type": "kill_heal",
+    "amount": 5.5,
+    "text": "Kills heal 2.75 hearts"
+  }
+}

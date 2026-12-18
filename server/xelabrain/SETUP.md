@@ -21,7 +21,7 @@ and put `JAVA=/path/to/java` in `~/kingdom-core-server/start.conf`.
 ## 2. Install the server
 
 ```bash
-git clone https://github.com/DominionTradeMarketing/kingdom-core.git ~/kingdom-core
+git clone https://github.com/xelaton/kingdom-core.git ~/kingdom-core
 bash ~/kingdom-core/server/xelabrain/setup.sh
 ```
 
@@ -164,13 +164,13 @@ Friends install once and then always match the server. Guide to send them:
 - **Windows (normal Minecraft Launcher):** `Install Kingdom Core.bat` on the `pack` branch runs `install.ps1`
   (tools/clientpack/windows): Java 21 if needed, NeoForge, mods into `%APPDATA%\.kingdom-core`, a launcher profile
   and a desktop shortcut that syncs the pack before opening the launcher. CI runs it end to end on Windows.
-- **Mac/Linux (Prism):** they import `https://github.com/DominionTradeMarketing/kingdom-core/raw/pack/KingdomCore-Prism.zip`
+- **Mac/Linux (Prism):** they import `https://github.com/xelaton/kingdom-core/raw/pack/KingdomCore-Prism.zip`
   into **Prism Launcher**. Every Play runs packwiz-installer, which syncs their mods with the
   `pack` branch before the game starts.
 - The `pack` branch is written by the **Publish client pack** workflow for the commit the
   server runs. `setup.sh` starts it after it installs the jar (needs `gh` signed in on xelabrain).
   If it couldn't, run it by hand: Actions, **Publish client pack**, **Run workflow**, `sha` = deployed commit, or
-  `gh workflow run publish-pack.yml -R DominionTradeMarketing/kingdom-core -f sha=<commit>`.
+  `gh workflow run publish-pack.yml -R xelaton/kingdom-core -f sha=<commit>`.
 - Twilight Forest and GeckoLib download from their official sites; only our jar is on the branch.
 - Mod versions are pinned in `tools/clientpack/pack.json`; the server address is in
   `tools/clientpack/server-address.txt`. Every Build checks all links and checksums.
@@ -214,7 +214,7 @@ touch ~/kingdom-core-server/autodeploy.off          # pause on this server (rm t
 To hold an update back for everyone (for example before a fresh-world reset that needs console
 commands), commit an empty `server/xelabrain/autodeploy-paused` to main: nothing new gets published
 until it's removed. A given commit can still be published by hand:
-`gh workflow run publish-pack.yml -R DominionTradeMarketing/kingdom-core -f sha=<commit>`.
+`gh workflow run publish-pack.yml -R xelaton/kingdom-core -f sha=<commit>`.
 
 By hand, the old way: `git -C ~/kingdom-core pull && bash ~/kingdom-core/server/xelabrain/setup.sh`
 (or repeat step 3), then restart the server. Players must update to the same jar.
