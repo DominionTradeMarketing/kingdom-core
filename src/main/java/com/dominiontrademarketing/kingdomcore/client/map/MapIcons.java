@@ -49,7 +49,7 @@ public final class MapIcons {
             case "gate" -> known ? 0xFFC0392B : 0xFF6A6A6A;
             case "kingdom" -> 0xFF9254C8;
             case "clan" -> 0xFF3D7FD6;
-            case "site" -> 0xFF2F9E68;
+            case "site" -> known ? 0xFF2F9E68 : 0xFF6A6A6A;
             case "goal" -> 0xFFFFD84A;
             default -> 0xFFE8E8E8;
         };
@@ -63,7 +63,7 @@ public final class MapIcons {
             case "gate" -> known ? "Boss gate" : "Boss gate, not found yet";
             case "kingdom" -> "Your kingdom";
             case "clan" -> "Clan kingdom";
-            case "site" -> "Wild site";
+            case "site" -> known ? "Wild site" : "Wild site, not visited yet";
             case "goal" -> "Quest target";
             default -> "";
         };

@@ -154,7 +154,7 @@ public final class WorldMapLabels {
     /** Whether its name is written (not only on hover). */
     static boolean namedAt(MapLandmarks.Landmark l, double zoom) {
         if (!MapPrefs.shown("names") || l.isGoal()) return false;
-        if (l.kind().equals("gate") && !l.known()) return false;
+        if ((l.kind().equals("gate") || l.kind().equals("site")) && !l.known()) return false;
         if (l.isBuilding()) return zoom >= 2.5;
         return zoom >= 0.3;
     }
