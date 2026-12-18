@@ -74,3 +74,17 @@ Each `## ` heading becomes one page in Xela's notes.
 - O opens your party. Party members near a kill share its XP and coins, and kills count for everyone's quests.
 - Clans and clan kingdoms start at the Clan Registrar in town. A clan needs to beat the Naga before it can found a kingdom.
 - I opens the Kingdom Book (blueprints) once your clan has a kingdom.
+
+## Titles and collections
+
+- Open the Titles screen with the **Titles** button in the quest log (J), from your Profile tab in the ` menu, or by typing `/kingdom titles`.
+- Titles you have earned are listed first. Click one to wear it; "Wear no title" takes it off. You wear one title at a time, and it shows before your name in chat and the player list.
+- Titles you haven't earned yet are listed below with what it takes and your progress.
+- Titles come from bosses, hunts, the bestiary, world events, Daily Chests and finished collections.
+- Collections count what you gather (bones, ores, logs, crops, monster trophies). Each tier pays coins once.
+
+## Where to find things (menu)
+
+- Press ` (the key under Esc) for the Kingdom menu. Every screen is a tab there: Profile, Quests, Bosses, Skills, Level, Stronger, Pouch, Bestiary, Town, World map, Travel, Mounts, Party, Kingdom, Journal, Guide.
+- Not sure what to do next? The box on the right of your screen always shows your next step with an arrow. The **Stronger** tab lists every way to grow and who helps. The **Bosses** tab shows the boss path.
+- Most things in town are done by right-clicking the NPC who handles them (see the town NPC list).

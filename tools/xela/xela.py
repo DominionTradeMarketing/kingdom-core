@@ -8,6 +8,7 @@ The model only sees the facts retrieved for the question and is told to say so w
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import re
@@ -108,6 +109,7 @@ class Index:
                 df[t] = df.get(t, 0) + 1
             self.chunks.append(ch)
         n = max(1, len(self.chunks))
+        self.vectors: list[tuple[Chunk, list[float]]] = []
         self.avg = sum(c.length for c in self.chunks) / n
         self.idf = {t: math.log(1 + (n - d + 0.5) / (d + 0.5)) for t, d in df.items()}
 
@@ -115,9 +117,8 @@ class Index:
     def load(cls, path: Path) -> "Index":
         return cls(json.loads(path.read_text(encoding="utf-8")))
 
-    def search(self, question: str, k: int = 5, budget: int = 5000) -> list[Chunk]:
-        q = tokens(question, expand=True)
-        qset = set(q)
+    def _bm25(self, question: str) -> list[tuple[float, Chunk]]:
+        qset = set(tokens(question, expand=True))
         lowered = " " + " ".join(re.findall(r"[a-z0-9']+", question.lower())) + " "
         scored = []
         for c in self.chunks:
@@ -132,15 +133,36 @@ class Index:
             if s > 0:
                 scored.append((s, c))
         scored.sort(key=lambda x: -x[0])
-        picked, used = [], 0
+        return scored
+
+    def search(self, question: str, k: int = 8, budget: int = 11000, qvec: list[float] | None = None) -> list[Chunk]:
+        """Best pages for a question. Word match (BM25) always; when the pages have meaning vectors
+        (see Embedder) and qvec is given, the two rankings are blended so a question still finds its page
+        when the player's words differ from the game's."""
+        scored = self._bm25(question)
         # The key list and the town NPC list are short and answer half of all "how do I" questions, so they
         # always come along (after the best matches, so the best page stays fact [1]).
         always = [c for c in self.chunks if c.id in ALWAYS]
         top = scored[0][0] if scored else 0
-        for s, c in scored:
+        ranked = [c for s, c in scored if s >= top * 0.3]
+        if qvec and self.vectors:
+            sem = sorted(((dot(qvec, v), c) for c, v in self.vectors), key=lambda x: -x[0])[:20]
+            fused: dict[str, float] = {}
+            by_id = {}
+            for rank, c in enumerate(ranked[:20]):
+                fused[c.id] = fused.get(c.id, 0) + 1.0 / (20 + rank)
+                by_id[c.id] = c
+            for rank, (sim, c) in enumerate(sem):
+                if sim < 0.45:
+                    break
+                fused[c.id] = fused.get(c.id, 0) + 1.0 / (20 + rank)
+                by_id[c.id] = c
+            ranked = [by_id[i] for i in sorted(fused, key=lambda i: -fused[i])]
+        picked, used = [], 0
+        for c in ranked:
             if len(picked) >= k:
                 break
-            if c in picked or c.id in ALWAYS or s < top * 0.3:
+            if c in picked or c.id in ALWAYS:
                 continue
             if used + len(c.text) > budget and picked:
                 continue
@@ -149,17 +171,96 @@ class Index:
         return picked + [c for c in always if c not in picked]
 
 
+def dot(a: list[float], b: list[float]) -> float:
+    return sum(x * y for x, y in zip(a, b))
+
+
+class Embedder:
+    """Meaning vectors from LM Studio's embedding model (nomic-embed), cached on disk by text.
+    Optional: without it (model missing, LM Studio down, CI) search is word match only."""
+
+    def __init__(self, lm_url: str, cache: Path | None):
+        self.url = lm_url
+        self.cache_path = cache
+        self.cache: dict[str, list[float]] = {}
+        self.model = None
+        if cache and cache.exists():
+            try:
+                self.cache = json.loads(cache.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                self.cache = {}
+
+    def _post(self, path: str, body: dict | None, timeout: int):
+        req = urllib.request.Request(self.url + path, method="POST" if body is not None else "GET",
+                                     data=json.dumps(body).encode() if body is not None else None,
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read().decode())
+
+    def _model(self) -> str | None:
+        if self.model is None:
+            try:
+                data = self._post("/api/v0/models", None, 10).get("data", [])
+                self.model = next((m["id"] for m in data if m.get("type") == "embeddings"), "")
+            except (urllib.error.URLError, OSError, ValueError, KeyError):
+                return None
+        return self.model or None
+
+    def _embed(self, texts: list[str], timeout: int) -> list[list[float]] | None:
+        model = self._model()
+        if not model:
+            return None
+        try:
+            r = self._post("/v1/embeddings", {"model": model, "input": texts}, timeout)
+            out = []
+            for d in sorted(r["data"], key=lambda d: d["index"]):
+                v = d["embedding"]
+                n = math.sqrt(sum(x * x for x in v)) or 1.0
+                out.append([round(x / n, 4) for x in v])
+            return out
+        except (urllib.error.URLError, OSError, ValueError, KeyError, TypeError) as e:
+            print(f"xela: embeddings unavailable: {e}", file=sys.stderr)
+            return None
+
+    def query(self, question: str) -> list[float] | None:
+        v = self._embed(["search_query: " + question], 20)
+        return v[0] if v else None
+
+    def attach(self, index: "Index") -> int:
+        """Give every page its vector (new or changed pages are embedded, the rest come from the cache)."""
+        key = lambda c: hashlib.sha1((c.title + "\n" + c.text).encode()).hexdigest()
+        todo = [c for c in index.chunks if key(c) not in self.cache]
+        for i in range(0, len(todo), 16):
+            batch = todo[i:i + 16]
+            vecs = self._embed(["search_document: " + c.title + "\n" + c.text[:1500] for c in batch], 180)
+            if vecs is None:
+                break
+            for c, v in zip(batch, vecs):
+                self.cache[key(c)] = v
+        keep = {key(c) for c in index.chunks}
+        self.cache = {k: v for k, v in self.cache.items() if k in keep}
+        index.vectors = [(c, self.cache[key(c)]) for c in index.chunks if key(c) in self.cache]
+        if self.cache_path and todo:
+            try:
+                self.cache_path.write_text(json.dumps(self.cache), encoding="utf-8")
+            except OSError:
+                pass
+        return len(index.vectors)
+
+
 # ---------------------------------------------------------------- the model
 
 SYSTEM = """You are Xela, the friendly helper of Kingdom Core, a fantasy RPG Minecraft server for a small group of friends.
 Players ask you how the game works in Discord.
 
-Rules:
-- Use ONLY the FACTS below. If they don't answer the question, say "I'm not sure, that isn't in my notes yet." and suggest one place to look in game (the ` menu, the guide on H, or the NPC who handles it). Never invent keys, commands, numbers, places or items.
-- Keys, commands and numbers: copy them exactly from the FACTS. Read number lists carefully: "death loss percent: 10" means 10 percent.
-- Numbers marked Draft may change; give them as they are.
-- Speak as Xela ("I"), to the player ("you"). Don't pad with notes about Draft numbers.
-- Be short: at most 4 sentences, or up to 5 short bullets for steps. Plain, friendly words. No headings.
+How to answer:
+- Use ONLY the FACTS below. They are the game's own data: guide pages, rules, in-game screens with their real button names, and the messages the game shows.
+- Give a complete, useful answer: say exactly what to do, step by step, naming the real key, NPC, screen, button or command from the FACTS. Add the numbers that matter (cost, level, cooldown, limit) when the FACTS have them, and one helpful extra tip if the FACTS give one.
+- Prefer the easy way first (a key or a menu button), then the chat command if there is one.
+- Keys, commands and numbers: copy them exactly. "death loss percent: 10%" means 10 percent. In screen pages "…" stands for a value that changes (a name or a number); never print "…".
+- If the FACTS only cover part of the question, answer that part and say what you don't know. If they don't cover it at all, say "I'm not sure, that isn't in my notes yet." and point to the closest thing in game (the ` menu, the guide on H, or the NPC who handles it). Never invent keys, commands, numbers, places or items.
+- Speak as Xela ("I"), to the player ("you"). Plain, friendly words. No headings, no filler about Draft numbers.
+- Length: 2 to 6 short sentences, or up to 6 short bullets for steps.
 - After each fact you use, put its number in brackets, like [2].
 - Talk about the game only. For anything else, say you only know about Kingdom Core."""
 
@@ -168,13 +269,13 @@ Rules:
 class Settings:
     lm_url: str = "http://127.0.0.1:1234"
     model: str = "qwen3.5-4b"              # small model for when big Xela is off (server running)
-    context: int = 8192
+    context: int = 12288
     ttl_seconds: int = 900                 # LM Studio unloads the small model after this long unused
     prefer_loaded: bool = True             # if big Xela is loaded already, use her
     lms: str = ""                          # path to the lms CLI; found automatically
     gpu_lock: str = "~/imagegen/gpu.lock"  # shared with kc-img so art and answers don't fight over the GPU
     timeout: int = 120
-    max_tokens: int = 600
+    max_tokens: int = 700
 
     @classmethod
     def load(cls, path: Path | None) -> "Settings":
@@ -306,15 +407,17 @@ def fallback(chunks: list[Chunk], why: str) -> Answer:
 
 
 class Xela:
-    def __init__(self, index: Index, settings: Settings):
+    def __init__(self, index: Index, settings: Settings, embedder: Embedder | None = None):
         self.index = index
         self.s = settings
         self.lm = LMStudio(settings)
+        self.embedder = embedder
 
     def answer(self, question: str, status: str = "", history: list[tuple[str, str]] | None = None) -> Answer:
         question = question.strip()[:400]
         lookup = question if not history else history[-1][0] + " " + question
-        chunks = self.index.search(lookup)
+        qvec = self.embedder.query(lookup) if self.embedder and self.index.vectors else None
+        chunks = self.index.search(lookup, qvec=qvec)
         messages = [{"role": "system", "content": SYSTEM + "\n\n" + facts_block(chunks, status)}]
         for q, a in (history or [])[-2:]:
             messages += [{"role": "user", "content": q}, {"role": "assistant", "content": a}]
@@ -376,6 +479,8 @@ def main() -> int:
     ap.add_argument("--kb", default=None)
     ap.add_argument("--ask", action="store_true", help="also ask LM Studio")
     ap.add_argument("--config", default=None)
+    ap.add_argument("--embed", action="store_true", help="use LM Studio's embedding model for the lookup too")
+    ap.add_argument("--embed-cache", default="~/.cache/xela-embed.json")
     a = ap.parse_args()
     if a.kb:
         idx = Index.load(Path(a.kb))
@@ -383,10 +488,16 @@ def main() -> int:
         sys.path.insert(0, str(Path(__file__).parent))
         import build_kb
         idx = Index(build_kb.build(Path(__file__).resolve().parents[2]))
-    for c in idx.search(a.question):
+    settings = Settings.load(Path(a.config) if a.config else None)
+    emb = None
+    if a.ask or a.embed:
+        emb = Embedder(settings.lm_url, Path(a.embed_cache).expanduser() if a.embed_cache else None)
+        print(f"({emb.attach(idx)} of {len(idx.chunks)} pages have meaning vectors)")
+    qvec = emb.query(a.question) if emb and idx.vectors else None
+    for c in idx.search(a.question, qvec=qvec):
         print(f"- {c.title}")
     if a.ask:
-        ans = Xela(idx, Settings.load(Path(a.config) if a.config else None)).answer(a.question)
+        ans = Xela(idx, settings, emb).answer(a.question)
         print("\n" + ans.text + "\n")
         if ans.sources:
             print("Sources: " + ", ".join(ans.sources))
