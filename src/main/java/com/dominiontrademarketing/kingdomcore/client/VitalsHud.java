@@ -149,7 +149,7 @@ public final class VitalsHud {
         outlined(g, font, foodText, right + Math.round(BAR_W * FILL_TO) - 2 - font.width(foodText), textY, 0xFFFFFFFF);
 
         // Chips above the bars: armor and air (only while it's running out) on the left, coins on the right.
-        int chipY = barY - 11;
+        int chipY = barY - 13; // chip plates have a 2 px rim
         int chipX = left;
         int armor = p.getArmorValue();
         if (armor > 0) {
@@ -208,10 +208,7 @@ public final class VitalsHud {
     }
 
     private static void chip(GuiGraphics g, Font font, String text, int x, int y, int color) {
-        int w = font.width(text) + 6;
-        g.fill(x, y, x + w, y + 10, 0xA0000000);
-        g.fill(x, y + 9, x + w, y + 10, TRIM);
-        g.drawString(font, text, x + 3, y + 1, color, true);
+        HudStyle.chip(g, font, text, x, y, color);
     }
 
     private static void outlined(GuiGraphics g, Font font, String text, int x, int y, int color) {
