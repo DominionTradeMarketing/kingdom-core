@@ -9,7 +9,7 @@
   "description": "A three-headed fire beast in the swamp's burning lair. It crawls after you, sweeps its tail and charges. Every head bites, breathes fire and throws fireballs.",
   "tips": [
     "Fire resistance potions are a must.",
-    "Hit the heads when their mouths are open.",
+    "Body hits only scratch it. Open mouths take full hits.",
     "Red ring: tail sweep. Red lane: charge. Step out or dodge.",
     "After a charge, or when a head falls, every hit counts. Go all in.",
     "It ignores hits from more than 20 blocks away."

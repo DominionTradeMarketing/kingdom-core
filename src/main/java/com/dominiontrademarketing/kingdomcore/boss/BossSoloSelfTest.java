@@ -74,7 +74,17 @@ public final class BossSoloSelfTest {
 
         String extra = "";
         if (BossParts.isHydra(boss) && boss instanceof Mob hydra) {
+            // Any time: a real sword swing on its neck or body chips it (play test: "couldn't hit him at all").
+            HydraFight.forgetWeakHits();
+            PartEntity<?> body = firstNonHead(boss);
+            float chip = 0;
+            if (body != null) {
+                var swing = new AttackEntityEvent(tester, body);
+                chip = dealt(boss, () -> NeoForge.EVENT_BUS.post(swing));
+                if (chip <= 0) bad.add("sword swing on its body did nothing");
+            }
             // Winded: hits anywhere count in full, swords included (the melee window).
+            HydraFight.forgetWeakHits();
             HydraFight.forceExposed(hydra);
             float full = dealt(boss, () -> Abilities.hit(tester, boss, 6f));
             if (full < 5.5f) bad.add("winded skill hit only " + full);
@@ -93,7 +103,7 @@ public final class BossSoloSelfTest {
             tester.moveTo(boss.getX() + 30, boss.getY(), boss.getZ(), 0, 0);
             float far = dealt(boss, () -> Abilities.hit(tester, boss, 6f));
             if (far > 0) bad.add("hit from 30 blocks landed");
-            extra = " winded=" + full;
+            extra = " chip=" + chip + " winded=" + full;
         }
         tester.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         return (bad.isEmpty() ? "ok" : "FAIL " + bad) + " (sword " + melee + ", arrow " + shot + ", skill " + skill + extra + ")";

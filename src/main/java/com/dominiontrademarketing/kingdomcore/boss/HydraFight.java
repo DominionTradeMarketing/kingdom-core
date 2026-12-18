@@ -434,20 +434,40 @@ public final class HydraFight {
         return true;
     }
 
-    /** Sword hits on any part while the Hydra is exposed land in full. */
+    /**
+     * Sword hits on the Hydra always do something (play test 2026-12-18: "couldn't hit him at all"). An open mouth
+     * takes the full hit (Twilight Forest's own rule), any other part a chip ({@link #CHIP}), and everything lands in
+     * full while it's winded or reeling.
+     */
     public static void onAttack(AttackEntityEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer p) || p.level().isClientSide()) return;
         Entity owner = BossParts.owner(event.getTarget());
         if (!(owner instanceof LivingEntity hydra) || !BossParts.isHydra(owner)) return;
-        if (tooFar(p, hydra) || !exposed(hydra)) return;
         if (event.getTarget() != owner && BossParts.mouthOpen(event.getTarget()) > 0.5f) return; // already a full hit
         event.setCanceled(true);
-        float damage = meleeDamage(p, hydra);
+        if (tooFar(p, hydra)) return;
+        boolean full = exposed(hydra);
+        float damage = meleeDamage(p, hydra) * (full ? 1f : CHIP);
         p.resetAttackStrengthTicker();
-        if (damage > 0) {
-            hitExposed(hydra, p.damageSources().playerAttack(p), damage);
-            p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.PLAYER_ATTACK_STRONG, SoundSource.PLAYERS, 1f, 1f);
+        if (damage > 0 && hitExposed(hydra, p.damageSources().playerAttack(p), damage)) {
+            p.level().playSound(null, p.getX(), p.getY(), p.getZ(), full ? SoundEvents.PLAYER_ATTACK_STRONG : SoundEvents.PLAYER_ATTACK_WEAK,
+                    SoundSource.PLAYERS, 1f, 1f);
+            if (!full) chipNotice(p);
         }
+    }
+
+    /** Chip hits deal this share of the damage: steady, but the open mouths and the winded windows are where it dies. */
+    static final float CHIP = 0.25f;
+    private static final Map<UUID, Long> CHIP_NOTICE = new HashMap<>();
+
+    /** Once every 20 s: why a hit only scratched it, and what to do instead. */
+    static void chipNotice(ServerPlayer p) {
+        long now = p.serverLevel().getGameTime();
+        Long last = CHIP_NOTICE.get(p.getUUID());
+        if (last != null && now - last < 400 && now >= last) return;
+        CHIP_NOTICE.put(p.getUUID(), now);
+        p.displayClientMessage(Component.literal("Its scales soak most of that. Hit an open mouth, or strike hard when it's winded.")
+                .withStyle(ChatFormatting.GRAY), true);
     }
 
     /** What a vanilla swing would deal (weapon, enchantments, charge, jump crit), before armor. */
@@ -468,17 +488,19 @@ public final class HydraFight {
         if (proj.level().isClientSide() || !(proj.getOwner() instanceof ServerPlayer p)) return;
         Entity owner = BossParts.owner(hit.getEntity());
         if (!(owner instanceof LivingEntity hydra) || !BossParts.isHydra(owner)) return;
-        if (tooFar(p, hydra) || !exposed(hydra) || !(proj instanceof AbstractArrow arrow)) return;
+        if (tooFar(p, hydra) || !(proj instanceof AbstractArrow arrow)) return;
         if (hit.getEntity() != owner && BossParts.mouthOpen(hit.getEntity()) > 0.5f) return;
         event.setCanceled(true);
-        float damage = (float) Mth.clamp(arrow.getDeltaMovement().length() * arrow.getBaseDamage(), 0, 100);
-        hitExposed(hydra, p.damageSources().arrow(arrow, p), (float) Math.ceil(damage));
+        boolean full = exposed(hydra);
+        float damage = (float) Mth.clamp(arrow.getDeltaMovement().length() * arrow.getBaseDamage(), 0, 100) * (full ? 1f : CHIP);
+        if (hitExposed(hydra, p.damageSources().arrow(arrow, p), full ? (float) Math.ceil(damage) : damage) && !full) chipNotice(p);
         arrow.discard();
     }
 
     public static void reset() {
         STATES.clear();
         FAR_NOTICE.clear();
+        CHIP_NOTICE.clear();
         LAST_WEAK_HIT.clear();
     }
 

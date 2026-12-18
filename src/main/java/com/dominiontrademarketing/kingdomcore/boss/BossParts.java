@@ -53,7 +53,10 @@ public final class BossParts {
         if (HydraFight.exposed(target)) return HydraFight.hitExposed(target, source, amount);
         Entity part = bestPart(target, attacker.getEyePosition());
         if (part == null) return false;
-        return part.hurt(source, amount);
+        if (isHead(part) && mouthOpen(part) > 0.5f) return part.hurt(source, amount); // Twilight Forest: full on an open mouth
+        boolean hurt = HydraFight.hitExposed(target, source, amount * HydraFight.CHIP);
+        if (hurt && attacker instanceof net.minecraft.server.level.ServerPlayer sp) HydraFight.chipNotice(sp);
+        return hurt;
     }
 
     /** The part a hit from {@code from} should land on: the nearest open-mouthed head in reach, else the nearest part. */
