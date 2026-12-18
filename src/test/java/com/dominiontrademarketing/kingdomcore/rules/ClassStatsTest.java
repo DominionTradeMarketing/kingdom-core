@@ -44,7 +44,7 @@ class ClassStatsTest {
 
     @Test
     void spinOffsThatAreNotInTheGameYetAlreadyHaveStats() throws Exception {
-        assertEquals(List.of(), shipped().problems(List.of("berserker", "werewolf")));
+        assertEquals(List.of(), shipped().problems(List.of("berserker", "werewolf", "vampire", "hexblade")));
     }
 
     @Test

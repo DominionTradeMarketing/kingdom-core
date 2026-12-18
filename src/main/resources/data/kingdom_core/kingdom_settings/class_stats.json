@@ -37,6 +37,16 @@
       "summary": "Fast, tough beast. Fire and magic hurt it; poor with a bow.",
       "health": 4, "melee": 0.08, "speed": 0.08,
       "magic_resist": -0.20, "ranged": -0.40
+    },
+    "vampire": {
+      "summary": "Fast and self-healing. Frail; fire and magic hurt it more.",
+      "attack_speed": 0.08, "speed": 0.06,
+      "health": -4, "magic_resist": -0.20
+    },
+    "hexblade": {
+      "summary": "Curses come quicker, magic slides off. Thin-skinned.",
+      "cooldown": 0.10, "magic_resist": 0.10,
+      "health": -2, "defense": -0.05, "ranged": -0.15
     }
   }
 }
