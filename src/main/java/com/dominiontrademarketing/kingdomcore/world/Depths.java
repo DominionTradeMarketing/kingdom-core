@@ -219,6 +219,26 @@ public final class Depths {
             var info = EnemySpawns.info(types[w[0]]);
             if (info == null || !info.caves() || info.maxY() != w[1]) bad.append(types[w[0]].getDescriptionId() + " lives down to " + (info == null ? "?" : info.maxY()) + ", not " + w[1] + "; ");
         }
+        // vanilla underground shortcuts are gone from new land: no ancient cities or trial chambers, no monster rooms,
+        // no Warden from shriekers
+        var structures = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.STRUCTURE);
+        for (String id : new String[] {"ancient_city", "trial_chambers"}) {
+            var st = structures.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(id));
+            if (st == null) bad.append("no minecraft:" + id + "; ");
+            else if (st.biomes().size() > 0) bad.append(id + " can still generate in " + st.biomes().size() + " biomes; ");
+        }
+        var plains = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.BIOME)
+                .getHolderOrThrow(net.minecraft.world.level.biome.Biomes.PLAINS);
+        for (var set : plains.value().getGenerationSettings().features()) {
+            for (var f : set) {
+                if (f.unwrapKey().map(k -> k.location().getPath().startsWith("monster_room")).orElse(false)) bad.append("plains still has " + f.unwrapKey().get().location() + "; ");
+            }
+        }
+        var warden = net.minecraft.world.entity.EntityType.WARDEN.create(level);
+        if (warden != null) {
+            if (!com.dominiontrademarketing.kingdomcore.enemy.VanillaSpawns.blocks(level, warden, net.minecraft.world.entity.MobSpawnType.TRIGGERED)) bad.append("a shrieker can still call the Warden; ");
+            warden.discard();
+        }
         return (bad.isEmpty() ? "OK" : "FAIL [" + bad + "]") + " ring " + ring + " at " + far.getX() + " " + far.getZ() + ", ground " + top;
     }
 
