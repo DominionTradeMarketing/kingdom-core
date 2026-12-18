@@ -40,6 +40,10 @@ public final class Qol {
         bus.addListener(WorldEvents::onChangeTarget);
         bus.addListener(WorldEvents::onIncomingDamage);
         bus.addListener(WorldEvents::onJoin);
+        bus.addListener(EventPriority.HIGH, KillCredit::onIncomingDamage);
+        bus.addListener(KillCredit::onDamaged);
+        bus.addListener(EventPriority.LOW, KillCredit::onDrops);
+        bus.addListener(KillCredit::onTick);
         bus.addListener(Titles::onPickup);
         bus.addListener(Titles::onNameFormat);
         bus.addListener(Titles::onTabListName);
@@ -56,6 +60,7 @@ public final class Qol {
     private static void onStopped(ServerStoppedEvent event) {
         Graves.reset();
         WorldEvents.reset();
+        KillCredit.reset();
     }
 
     private static void onCommands(RegisterCommandsEvent event) {
