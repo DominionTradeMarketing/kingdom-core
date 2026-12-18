@@ -2144,7 +2144,8 @@ public final class PlaytestClient {
         tp(s, cx + 0.5, y, w[2] + 0.5, cx + 0.5, y + 1, w[2] - 20);
         cmd(s, "forceload remove " + x1 + " " + z1 + " " + x2 + " " + z2);
         cmd(s, "kingdom mount whistle");
-        waitFor(s, "riding after a long teleport", () -> Minecraft.getInstance().player.isPassenger(), 100);
+        // (the new area is still loading on both sides, so the client can take a few seconds to see itself in the saddle)
+        waitFor(s, "riding after a long teleport", () -> Minecraft.getInstance().player.isPassenger(), 400);
         run(s, () -> {
             mountStart = new double[] {Minecraft.getInstance().player.getZ(), 0};
             Minecraft.getInstance().options.keyUp.setDown(true);
