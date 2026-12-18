@@ -7,6 +7,12 @@
   "scale": 0.4,
   "flies": true,
   "icon": "minecraft:fire_charge",
+  "look_name": "Cinder",
+  "looks": {
+    "frost": { "name": "Frost", "texture": "kingdom_core:textures/entity/companion_whelp_frost.png" },
+    "venom": { "name": "Venom", "texture": "kingdom_core:textures/entity/companion_whelp_venom.png" },
+    "void": { "name": "Void", "texture": "kingdom_core:textures/entity/companion_whelp_void.png" }
+  },
   "summary": "A baby cinder drake that hovers by your shoulder, spits fire at monsters and breathes a cone of flame over groups every few seconds.",
   "ability": "breath",
   "amount": 5,

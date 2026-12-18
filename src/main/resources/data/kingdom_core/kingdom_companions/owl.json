@@ -7,6 +7,12 @@
   "scale": 0.45,
   "flies": true,
   "icon": "minecraft:feather",
+  "look_name": "Moss",
+  "looks": {
+    "snowy": { "name": "Snowy", "texture": "kingdom_core:textures/entity/companion_owl_snowy.png" },
+    "tawny": { "name": "Tawny", "texture": "kingdom_core:textures/entity/companion_owl_tawny.png" },
+    "night": { "name": "Night", "texture": "kingdom_core:textures/entity/companion_owl_night.png" }
+  },
   "summary": "A sharp-eyed owl that watches from your shoulder. Marks every monster in a fight so they glow through walls and take more damage from you and your party.",
   "ability": "mark",
   "amount": 0,

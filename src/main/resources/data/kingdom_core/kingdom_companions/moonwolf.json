@@ -6,6 +6,12 @@
   "model": "companion_moonwolf",
   "scale": 0.9,
   "icon": "minecraft:amethyst_shard",
+  "look_name": "Moonlight",
+  "looks": {
+    "dawn": { "name": "Dawn", "texture": "kingdom_core:textures/entity/companion_moonwolf_dawn.png" },
+    "frost": { "name": "Frost", "texture": "kingdom_core:textures/entity/companion_moonwolf_frost.png" },
+    "shadow": { "name": "Shadow", "texture": "kingdom_core:textures/entity/companion_moonwolf_shadow.png" }
+  },
   "summary": "A ghostly silver wolf. In a fight it howls, giving you and your party a burst of speed and strength, and bites between howls.",
   "ability": "howl",
   "amount": 1,

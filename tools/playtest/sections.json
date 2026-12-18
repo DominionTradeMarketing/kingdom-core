@@ -138,7 +138,10 @@
       "src/main/java/com/dominiontrademarketing/kingdomcore/client/PouchScreen.java",
       "src/main/resources/assets/kingdom_core/textures/gui/**",
       "src/main/java/com/dominiontrademarketing/kingdomcore/command/KingdomCommand.java",
-      "src/main/java/com/dominiontrademarketing/kingdomcore/client/HudLayer.java"
+      "src/main/java/com/dominiontrademarketing/kingdomcore/client/HudLayer.java",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/companion/CompanionManager.java",
+      "src/main/resources/assets/kingdom_core/textures/entity/companion/**",
+      "src/main/resources/assets/kingdom_core/textures/entity/companion_*.png"
     ],
     "classes": [
       "src/main/resources/assets/kingdom_core/player_animations/**",

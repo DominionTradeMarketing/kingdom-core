@@ -2,6 +2,12 @@
   "_comment": "Healer. Rebalanced 2026-12-18 (\"the cleric literally heals 24/7\"): amount = % of max health per quick heal, only on allies under heal_below (70%), at most every interval_seconds. A big save (save_share) under save_below at most every save_seconds, a small shield + cleanse when a fight starts at most every bless_seconds. About 1% of max health a second at most: it covers mistakes, it doesn't make you unkillable. Draft numbers.",
   "name": "Cleric",
   "role": "Healer",
+  "look_name": "Traveler",
+  "looks": {
+    "white_robes": { "name": "White Robes", "texture": "kingdom_core:textures/entity/companion/cleric_white_robes.png" },
+    "sun_priest": { "name": "Sun Priest", "texture": "kingdom_core:textures/entity/companion/cleric_sun_priest.png" },
+    "night_vigil": { "name": "Night Vigil", "texture": "kingdom_core:textures/entity/companion/cleric_night_vigil.png" }
+  },
   "summary": "Patches you and your party up when you're hurt and saves anyone near death (once in a while), and shields everyone with a blessing when a fight starts. Smites monsters between heals, double on undead. You still need to dodge.",
   "ability": "heal",
   "amount": 6,
