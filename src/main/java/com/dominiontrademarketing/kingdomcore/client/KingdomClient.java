@@ -81,6 +81,7 @@ public final class KingdomClient {
         RangedFeelClient.init();
         OreSenseClient.init();
         Ambience.init(modBus);
+        Brightness.init();
         NeoForge.EVENT_BUS.addListener(KingdomClient::onKey);
         NeoForge.EVENT_BUS.addListener(KingdomClient::onScreenInit);
         NeoForge.EVENT_BUS.addListener(KingdomClient::onScreenClick);

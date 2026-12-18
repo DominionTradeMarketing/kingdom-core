@@ -38,6 +38,7 @@ NICE_NAMES = {
     "twilightforest": "The Twilight Forest",
     "geckolib": "GeckoLib",
     "curios": "Curios API",
+    "lambdynamiclights": "LambDynamicLights",
     "fantasy_armor": "Fantasy Armor",
     "fantasy_weapons": "Fantasy Weapons",
 }
@@ -115,6 +116,7 @@ def main():
 
     # Default settings (tidy map radar and so on). Only written once: a player's own changes stay.
     files_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "files")
+    build_pack.check_shader_settings(files_dir, shader)
     for root, _, names in os.walk(files_dir):
         for name in sorted(names):
             full = os.path.join(root, name)
