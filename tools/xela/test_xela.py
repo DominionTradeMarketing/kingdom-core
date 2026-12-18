@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""Offline checks for Xela: the knowledge pack builds from the repo and real player questions find the right pages.
+
+    python3 tools/xela/test_xela.py
+
+No Discord, no model needed. Add a case whenever a player question gets a wrong page.
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import build_kb  # noqa: E402
+from xela import Index, clean, finish  # noqa: E402
+
+REPO = HERE.parents[1]
+
+# question -> a page id (or id prefix) that must be among the pages Xela reads for it
+CASES = {
+    "how do I join the server": "guide/how-to-join-the-server",
+    "what's the server ip": "guide/how-to-join-the-server",
+    "it says channel missing when I join": "guide/problems-joining",
+    "is the server on right now? how do I start it": "guide/is-the-server-on",
+    "what key opens the menu": "controls",
+    "how do I dodge": "controls",
+    "what button summons my horse": "controls",
+    "how do I fast travel": "controls",
+    "who sells potions": "npcs",
+    "where do I pick a class": "npcs",
+    "how do I beat the alpha yeti": "kingdom_bestiary/alpha_yeti",
+    "what does the naga drop": "kingdom_bestiary/naga",
+    "what's in the naga dungeon": "kingdom_dungeons/naga",
+    "where is the hydra gate": "kingdom_dungeons/hydra",
+    "what skills does the mage have": "kingdom_classes/mage",
+    "what does meteor do": "kingdom_classes/mage",
+    "how much does it cost to switch class": "kingdom_settings/economy",
+    "what happens to my coins when I die": "kingdom_settings/bank",
+    "how does bank interest work": "kingdom_settings/bank",
+    "how do I get the alchemist companion": "kingdom_quests/alchemist",
+    "how do I get a cinder drake": "kingdom_mounts/cinder_drake",
+    "what does the starfall set bonus do": "kingdom_gear/starfall",
+    "how much is a healing potion": "kingdom_shops/",
+    "what is a forge for in my kingdom": "kingdom_modules/forge",
+    "how much does fast travel cost": "kingdom_settings/travel",
+    "how do levels work": "kingdom_settings/levels",
+    "is there hunger": "guide/health-food-and-dying",
+    "how do I make money": "guide/coins-and-money",
+    "what order do I fight the bosses in": "guide/getting-stronger",
+    "how do I start a kingdom": "guide/playing-with-friends",
+    "how does the werewolf curse work": "system/curse/",
+}
+
+
+def main() -> int:
+    chunks = build_kb.build(REPO)
+    assert len(chunks) > 150, f"only {len(chunks)} pages"
+    kinds = {c["kind"] for c in chunks}
+    for need in ("guide", "controls", "npcs", "bestiary", "quests", "dungeons", "classes", "settings", "system"):
+        assert need in kinds, f"no {need} pages"
+    assert all(len(c["text"]) <= build_kb.MAX_CHUNK + 400 for c in chunks), "a page is too long"
+    controls = next(c for c in chunks if c["id"] == "controls")["text"]
+    for key in ("` (the key under Esc)", "Alt+R", "Alt+M", "Z: Ability 1", "Left Alt: Dodge"):
+        assert key in controls, f"controls page lacks {key}"
+
+    idx = Index(chunks)
+    bad = 0
+    for q, want in CASES.items():
+        got = [c.id for c in idx.search(q)]
+        if not any(g == want or g.startswith(want) for g in got):
+            bad += 1
+            print(f"FAIL {q!r}: wanted {want}, got {got}")
+    # answer tidying
+    assert clean("<think>hmm</think>Hello @everyone") == "Hello @\u200beveryone"
+    pages = idx.search("what does the naga drop")
+    text, src = finish("It drops scales [1]. Also [2,1].", pages, "")
+    assert "[" not in text and src and src[0] == pages[0].title.split(" (part")[0], (text, src)
+    print(f"{len(CASES) - bad}/{len(CASES)} questions found the right page; {len(chunks)} pages")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

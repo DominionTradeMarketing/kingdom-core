@@ -188,6 +188,9 @@ command -v zstd >/dev/null 2>&1 || log "TIP: sudo apt install -y zstd makes back
 # 7. Discord link: the mod writes config/kingdom_core-discord.json on first start.
 #    Fill in webhookUrl there (see SETUP.md, "Discord link") and restart.
 
+# 8. Xela, the Discord helper that answers players' questions (tools/xela, its own service).
+bash "$HERE/xela-setup.sh" "$SERVER_DIR" || log "WARNING: Xela helper setup had a problem (see above)."
+
 log "Done. Mods installed:"
 ls -1 mods/
 log "Start the server with:  tmux new -s kingdom $SERVER_DIR/start.sh"
