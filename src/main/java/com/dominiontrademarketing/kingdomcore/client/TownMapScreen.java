@@ -75,6 +75,14 @@ public class TownMapScreen extends Screen implements LayoutCheck {
         return top + (int) Math.round(relZ * side / sizeZ);
     }
 
+    /** Whether a name box at (bx, by) of width w would touch one of the first {@code n} boxes already placed. */
+    private static boolean covers(int[][] box, int n, int bx, int by, int w) {
+        for (int i = 0; i < n; i++) {
+            if (bx < box[i][0] + box[i][2] + 1 && box[i][0] < bx + w + 1 && by < box[i][1] + 12 && box[i][1] < by + 12) return true;
+        }
+        return false;
+    }
+
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
@@ -84,18 +92,25 @@ public class TownMapScreen extends Screen implements LayoutCheck {
         g.blit(MAP, left, top, side, side, 0, 0, TEX, TEX, TEX, TEX);
         // names: a dot on the building and its name in a dark box, so they read on any part of the map
         hovered = -1;
-        for (Place p : places) {
+        // neighbours (the Workshop stands next to the Blacksmith) never share a spot: a name that would cover
+        // one already placed goes under its dot instead, or further down
+        int[][] box = new int[places.size()][];
+        for (int i = 0; i < places.size(); i++) {
+            Place p = places.get(i);
             int x = sx(p.x() + 0.5), y = sy(p.z() + 0.5);
             int w = font.width(p.name());
             int bx = Math.max(left, Math.min(left + side - w - 4, x - w / 2 - 2));
             int by = y - 13;
-            if (mouseX >= bx && mouseX <= bx + w + 4 && mouseY >= by && mouseY <= y + 3) hovered = p.index();
+            for (int tries = 0; tries < 6 && covers(box, i, bx, by, w + 4); tries++) by = tries == 0 ? y + 4 : by + 12;
+            box[i] = new int[] {bx, by, w + 4};
+            if (mouseX >= bx && mouseX <= bx + w + 4 && mouseY >= by && mouseY <= by + 11) hovered = p.index();
         }
-        for (Place p : places) {
+        for (int i = 0; i < places.size(); i++) {
+            Place p = places.get(i);
             int x = sx(p.x() + 0.5), y = sy(p.z() + 0.5);
             int w = font.width(p.name());
-            int bx = Math.max(left, Math.min(left + side - w - 4, x - w / 2 - 2));
-            int by = y - 13;
+            int bx = box[i][0];
+            int by = box[i][1];
             boolean hot = p.index() == hovered;
             g.fill(x - 2, y - 2, x + 3, y + 3, 0xFF000000);
             g.fill(x - 1, y - 1, x + 2, y + 2, hot ? 0xFFFFFFFF : 0xFFE0B040);
