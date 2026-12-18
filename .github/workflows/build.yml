@@ -554,7 +554,7 @@ jobs:
               kill -0 "$(cat server.pid)" || { tail -150 server.log; echo "::error::The server stopped while building the town"; exit 1; }
               sleep 5
             done
-            if [ -s playtest-world.json ] && grep -q '"allGates":true' playtest-world.json; then
+            if [ -s playtest-world.json ] && grep -qE '"allGates" *: *true' playtest-world.json; then
               kill "$(cat server.pid)"
               for i in $(seq 1 60); do kill -0 "$(cat server.pid)" 2>/dev/null || break; sleep 1; done
               mkdir -p ../world-cache && cp -r world ../world-cache/world
