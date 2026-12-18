@@ -68,21 +68,76 @@ public final class QuestManager {
             openBoard(player);
             return;
         }
-        ClientSync.Dialog d = new ClientSync.Dialog(role.title(), role == NpcManager.Role.TAVERN ? "minecraft:honey_bottle" : role.icon());
-        d.subtitle(role == NpcManager.Role.TAVERN ? "Story quests and companions" : role.job());
+        boolean tavern = role == NpcManager.Role.TAVERN;
+        ClientSync.Dialog d = new ClientSync.Dialog(role.title(), tavern ? "minecraft:honey_bottle" : role.icon());
+        d.subtitle(role.job());
         d.greet(com.dominiontrademarketing.kingdomcore.npc.TownNpcs.greeting(role, player));
         long now = now(player);
         int ready = 0, active = 0;
         boolean sectioned = false;
 
+        // The Tavern Keeper is the main quest giver (person 2026-12-18): the boss you're working towards and its story
+        // part come first, with the boss path one click away; locked companion quests fold into one line.
+        QuestDefinition story = tavern ? StoryChains.current(record) : null;
+        if (tavern) {
+            DungeonDefinition boss = BossPath.current(record);
+            if (boss != null) {
+                int number = BossPath.order().indexOf(boss) + 1;
+                d.section("★ Main story: " + boss.name() + " (boss " + number + " of " + BossPath.order().size() + ")");
+                sectioned = true;
+                var place = story == null ? null : StoryChains.place(story.id());
+                if (story != null && place != null && place.chain().boss().equals(boss.id())) {
+                    String part = "Part " + place.part() + " of " + place.chain().parts();
+                    switch (status(player, record, story)) {
+                        case AVAILABLE -> d.action("minecraft:writable_book", "Start: " + story.name(),
+                                firstObjective(story, new QuestProgress(story.objectives().size()), player) + " · " + rewardShort(story),
+                                "kingdom quest accept " + story.id()).tag(part);
+                        case ACTIVE -> {
+                            QuestProgress progress = new QuestProgress(record.activeQuests.get(story.id()));
+                            if (canTurnIn(player, story, progress)) {
+                                ready++;
+                                d.action("minecraft:emerald", "Hand in: " + story.name(), "Ready! " + rewardShort(story),
+                                        "kingdom quest turnin " + story.id()).tag(part);
+                            } else {
+                                active++;
+                                d.info("minecraft:compass", story.name(), firstObjective(story, progress, player)).tag(part);
+                            }
+                        }
+                        default -> { }
+                    }
+                } else {
+                    d.action("minecraft:compass", "Defeat the " + boss.name(), "Show the way to its gate. Bring friends!",
+                            "kingdom town track gate " + boss.id());
+                }
+            } else {
+                d.section("★ Main story");
+                sectioned = true;
+                d.info("minecraft:nether_star", "Every boss beaten", "You've cleared the whole boss path. Legend.");
+            }
+            d.action("minecraft:wither_skeleton_skull", "Boss path", "Every boss in order and what each one unlocks",
+                    "kingdom bosses");
+        }
+
+        int lockedCompanions = 0;
+        boolean otherSection = false;
         for (QuestDefinition quest : Definitions.quests().values()) {
             if (!quest.giver().equals(role.id())) continue;
+            if (story != null && quest.id().equals(story.id())) continue;
             QuestDefinition.Status st = status(player, record, quest);
             if (st == QuestDefinition.Status.DONE) continue;
             if (st == QuestDefinition.Status.LOCKED && !quest.requiresQuest().isEmpty()
                     && !record.activeQuests.containsKey(quest.requiresQuest())
                     && !record.completedQuests.contains(quest.requiresQuest())) continue;
-            if (!sectioned) { d.section("Quests"); sectioned = true; }
+            if (tavern && st == QuestDefinition.Status.LOCKED) {
+                // locked companion and later story quests: one line, not a wall of "Locked"
+                if (!quest.rewardCompanion().isEmpty()) lockedCompanions++;
+                continue;
+            }
+            if (tavern && StoryChains.place(quest.id()) != null) continue; // other story parts show on the boss path
+            if (!otherSection) {
+                d.section(tavern ? "Companion quests" : "Quests");
+                otherSection = sectioned = true;
+            }
             switch (st) {
                 case LOCKED -> d.locked("minecraft:book", quest.name(), capital(lockedReason(quest)));
                 case COOLDOWN -> {
@@ -99,14 +154,21 @@ public final class QuestManager {
                         d.action("minecraft:emerald", "Turn in: " + quest.name(), "Ready! " + rewardShort(quest), "kingdom quest turnin " + quest.id());
                     } else {
                         active++;
-                        d.locked("minecraft:compass", quest.name(), "In progress: " + firstObjective(quest, progress, player));
+                        d.info("minecraft:compass", quest.name(), firstObjective(quest, progress, player)).tag("Active");
                     }
                 }
                 default -> { }
             }
         }
+        if (lockedCompanions > 0) {
+            if (!otherSection) d.section("Companion quests");
+            sectioned = true;
+            d.info("minecraft:lead", lockedCompanions + " more companions join later",
+                    "Each one unlocks when you beat a boss. The Boss path shows which.");
+        }
         if (ready > 0) d.chip(ready + " ready to turn in", "good");
         if (active > 0) d.chip(active + " in progress", "info");
+        if (tavern) d.after("Want coins and XP on the side? The Bounty Master in the market has bounties.");
 
         if (role == NpcManager.Role.TAVERN && !record.companions.isEmpty()) {
             d.section("Companions (G to call)");
@@ -255,9 +317,6 @@ public final class QuestManager {
     public static Component accept(ServerPlayer player, String questId) {
         QuestDefinition quest = Definitions.quests().get(questId);
         if (quest == null) return Chat.error("No quest called " + questId + ".");
-        if (!NpcManager.isNear(player, giverRole(quest))) {
-            return Chat.error("Talk to the " + giverTitle(quest) + " to accept this quest.");
-        }
         KingdomData data = KingdomData.get(player.server);
         PlayerRecord record = data.player(player.getUUID());
         switch (status(player, record, quest)) {
@@ -279,16 +338,17 @@ public final class QuestManager {
     }
 
     /**
-     * Bounties from the Bounty Board can be handed in from anywhere (quest log J, "Hand in now"); kill-only ones finish
-     * by themselves the moment the last kill lands. Story quests are still handed in to their NPC.
+     * Every quest can be taken and handed in from anywhere, from the quest log (J): Accept and Hand in now (play test
+     * 2026-12-17: "why can't I make quests active"). Talking to the NPC still works too.
      */
     public static boolean fieldTurnIn(QuestDefinition quest) {
-        return quest.repeatable() && NpcManager.Role.QUEST_BOARD.id().equals(quest.giver());
+        return true;
     }
 
+    /** Quests with only kill and boss objectives finish by themselves the moment the last one is done. */
     public static boolean autoFinishes(QuestDefinition quest) {
-        return fieldTurnIn(quest) && !quest.objectives().isEmpty()
-                && quest.objectives().stream().allMatch(o -> o.type() == QuestDefinition.ObjectiveType.KILL);
+        return !quest.objectives().isEmpty() && quest.objectives().stream()
+                .allMatch(o -> o.type() == QuestDefinition.ObjectiveType.KILL || o.type() == QuestDefinition.ObjectiveType.BOSS);
     }
 
     /** Finishes every kill-only bounty the player has completed, right where they stand. */
@@ -298,7 +358,8 @@ public final class QuestManager {
             QuestDefinition quest = Definitions.quests().get(id);
             if (quest == null || !autoFinishes(quest)) continue;
             if (!canTurnIn(player, quest, new QuestProgress(record.activeQuests.get(id)))) continue;
-            player.sendSystemMessage(turnIn(player, id));
+            Component msg = turnIn(player, id);
+            if (!msg.getString().isEmpty()) player.sendSystemMessage(msg);
         }
     }
 
@@ -326,28 +387,34 @@ public final class QuestManager {
             com.dominiontrademarketing.kingdomcore.qol.Contracts.onBounty(player);
         }
         data.setDirty();
-        MutableComponent msg = Component.literal("Quest complete: " + quest.name() + "!").withStyle(ChatFormatting.GOLD);
-        com.dominiontrademarketing.kingdomcore.economy.Coins.give(player, quest.rewardCoins(), quest.name());
-        com.dominiontrademarketing.kingdomcore.level.Levels.onQuest(player, quest.name(), quest.rewardCoins());
-        if (!quest.rewardCompanion().isEmpty()) {
-            msg.append(Component.literal(" ")).append(CompanionManager.unlock(player, quest.rewardCompanion()));
+        // ONE banner for the whole moment: coins and XP become chips on it (play test 2026-12-18: a big title, three
+        // chat lines and an action bar line all said the same thing)
+        MutableComponent msg = Component.empty();
+        java.util.List<String> chips;
+        com.dominiontrademarketing.kingdomcore.network.Toasts.begin(player);
+        try {
+            com.dominiontrademarketing.kingdomcore.economy.Coins.give(player, quest.rewardCoins(), quest.name());
+            com.dominiontrademarketing.kingdomcore.level.Levels.onQuest(player, quest.name(), quest.rewardCoins());
+        } finally {
+            chips = com.dominiontrademarketing.kingdomcore.network.Toasts.end(player);
         }
-        celebrate(player, quest);
+        if (!quest.rewardCompanion().isEmpty()) {
+            // a new companion is worth a chat line: it says how to call them
+            msg.append(CompanionManager.unlock(player, quest.rewardCompanion()));
+        }
+        celebrate(player, quest, chips);
+        StoryChains.continueStory(player, questId);
         refreshBoard(player, quest);
         return msg;
     }
 
-    /** The finish moment: a big title with the reward, a fanfare and a burst of light around the player. */
-    static void celebrate(ServerPlayer player, QuestDefinition quest) {
-        String head = fieldTurnIn(quest) ? "Bounty complete!" : "Quest complete!";
-        StringBuilder sub = new StringBuilder(quest.name());
-        String reward = rewardShort(quest);
-        if (!reward.isEmpty()) sub.append("  +").append(reward);
-        player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket(5, 45, 15));
-        player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket(
-                Component.literal(sub.toString()).withStyle(ChatFormatting.YELLOW)));
-        player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(
-                Component.literal(head).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)));
+    /** The finish moment: one banner with the rewards, a fanfare and a burst of light around the player. */
+    static void celebrate(ServerPlayer player, QuestDefinition quest, java.util.List<String> chips) {
+        StoryChains.Place story = StoryChains.place(quest.id());
+        String head = quest.repeatable() ? "Bounty complete" : story != null
+                ? story.chain().title() + " " + story.part() + "/" + story.chain().parts() + " done" : "Quest complete";
+        com.dominiontrademarketing.kingdomcore.network.Toasts.show(player, quest.repeatable() ? "bounty" : "quest",
+                head, quest.name(), "", chips);
         player.playNotifySound(net.minecraft.sounds.SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, net.minecraft.sounds.SoundSource.PLAYERS, 0.7f, 1.0f);
         player.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.TOTEM_OF_UNDYING,
                 player.getX(), player.getY() + 1.0, player.getZ(), 60, 0.6, 0.9, 0.6, 0.35);

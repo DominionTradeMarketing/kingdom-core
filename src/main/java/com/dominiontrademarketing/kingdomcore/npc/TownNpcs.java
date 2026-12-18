@@ -51,7 +51,7 @@ public final class TownNpcs {
      * What each NPC might say when you walk up, one picked at random. The first line of each comes from the
      * Gemini character sheet (Draft); add more freely.
      */
-    private static final Map<NpcManager.Role, List<String>> GREETINGS = Map.of(
+    private static final Map<NpcManager.Role, List<String>> GREETINGS = withMore(Map.of(
             NpcManager.Role.KING, List.of(
                     "Keep our walls secure, champions. The Naga stirs beyond the hedges.",
                     "The crown rewards those who slay the beasts that plague my realm."),
@@ -76,9 +76,21 @@ public final class TownNpcs {
             NpcManager.Role.STABLEMASTER, List.of(
                     "Every hero needs a good horse. Let's find you one.",
                     "Whistle and they come running. Well, trotting."),
+            NpcManager.Role.JEWELER, List.of(
+                    "Every stone has a story. Show me yours.",
+                    "Rough gems, raw silver, deep metal. I buy it all."),
             NpcManager.Role.GATE_GUARD, List.of(
                     "Welcome, traveller. Lost? Tell me who you're looking for.",
-                    "Keep your blade sheathed inside the walls."));
+                    "Keep your blade sheathed inside the walls.")));
+
+    /** Map.of takes at most 10 pairs, so the newer NPCs' lines go here. */
+    private static Map<NpcManager.Role, List<String>> withMore(Map<NpcManager.Role, List<String>> first) {
+        Map<NpcManager.Role, List<String>> all = new java.util.EnumMap<>(first);
+        all.put(NpcManager.Role.BANKER, List.of(
+                "Coins in your pocket are coins at risk. Coins in my vault grow.",
+                "Deposits, withdrawals, sending coin to friends or your clan. All counted twice."));
+        return java.util.Collections.unmodifiableMap(all);
+    }
 
     /** A random greeting for this NPC, in quotes, or an empty string if it has none. */
     public static String greeting(NpcManager.Role role, ServerPlayer player) {
@@ -99,6 +111,8 @@ public final class TownNpcs {
             case CLAN_REGISTRAR -> registrar(player);
             case GATE_GUARD -> guard(player);
             case STABLEMASTER -> com.dominiontrademarketing.kingdomcore.mount.MountMenus.open(player);
+            case JEWELER -> com.dominiontrademarketing.kingdomcore.mining.Jeweler.open(player);
+            case BANKER -> com.dominiontrademarketing.kingdomcore.economy.Bank.menu(player);
             default -> { }
         }
     }
@@ -221,7 +235,7 @@ public final class TownNpcs {
         if (unclaimed == 0) {
             BestiaryEntry next = nextBoss(player);
             if (next == null) d.chip("All bounties claimed", "good");
-            else d.locked("minecraft:gold_ingot", "Next bounty: " + next.name(), "Slay it for " + next.kingBounty() + " coins");
+            else d.info("minecraft:gold_ingot", "Next bounty: " + next.name(), "Slay it for " + next.kingBounty() + " coins");
         }
         d.action("minecraft:writable_book", "Open the bestiary", "Every boss: where, how to fight, drops", "kingdom bestiary");
         d.close("Bow and leave");

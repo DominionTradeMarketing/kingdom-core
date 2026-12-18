@@ -133,7 +133,7 @@ public final class Chronicles {
             Chronicle.Step step = c.current(done);
             d.section(c.name() + " (" + themeName(theme) + ")");
             if (step == null) {
-                d.locked("minecraft:nether_star", "Complete", "Every step done");
+                d.info("minecraft:nether_star", "Complete", "Every step done").tag("\u2714");
                 continue;
             }
             boolean ready = met(clan, c, step);

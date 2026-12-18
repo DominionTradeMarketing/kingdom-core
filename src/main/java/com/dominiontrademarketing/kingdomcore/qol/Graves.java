@@ -171,9 +171,9 @@ public final class Graves {
         if (grave == null) return;
         giveCompass(player, grave);
         BlockPos p = grave.pos.pos();
-        player.sendSystemMessage(Component.literal("Your things are safe in a grave at " + p.getX() + " " + p.getY() + " " + p.getZ()
-                + where(player, grave) + ". Follow the Grave Compass or the arrow on your screen. Only you can open it.")
-                .withStyle(ChatFormatting.AQUA));
+        // One short line (play test 2026-12-17: long death messages covered the HUD); the compass and arrow do the rest.
+        player.sendSystemMessage(Component.literal("Your items are in a grave at " + p.getX() + " " + p.getY() + " " + p.getZ()
+                + where(player, grave) + ". Follow the arrow.").withStyle(ChatFormatting.AQUA));
     }
 
     private static String where(ServerPlayer player, Grave grave) {

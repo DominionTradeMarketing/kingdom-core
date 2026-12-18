@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#minecraft:is_overworld",
+  "features": "kingdom_core:ore_onyx",
+  "step": "underground_ores"
+}

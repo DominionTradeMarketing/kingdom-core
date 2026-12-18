@@ -1,0 +1,20 @@
+{
+  "replace": false,
+  "values": [
+    "kingdom_core:ruby_ore",
+    "kingdom_core:deepslate_ruby_ore",
+    "kingdom_core:sapphire_ore",
+    "kingdom_core:deepslate_sapphire_ore",
+    "kingdom_core:topaz_ore",
+    "kingdom_core:deepslate_topaz_ore",
+    "kingdom_core:jade_ore",
+    "kingdom_core:deepslate_jade_ore",
+    "kingdom_core:onyx_ore",
+    "kingdom_core:deepslate_onyx_ore",
+    "kingdom_core:moonstone_ore",
+    "kingdom_core:deepslate_moonstone_ore",
+    "kingdom_core:silver_ore",
+    "kingdom_core:deepslate_silver_ore",
+    "kingdom_core:deepsteel_ore"
+  ]
+}

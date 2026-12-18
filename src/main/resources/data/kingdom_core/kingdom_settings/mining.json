@@ -1,0 +1,81 @@
+{
+  "_comment": "Mining and gems (thread 'Design a mining system with gems'). The town Jeweler buys everything listed here for coins and cuts 3 gems of one quality into 1 of the next for free. 3 of a quality always sell for less than 1 of the next, so cutting up pays. Mining pays more coins per hour than fighting (person 2026-12-17: fighting is for XP, mining funds coins and gems). All numbers Draft.",
+  "gem_prices": {
+    "rough": 6,
+    "polished": 22,
+    "flawless": 75,
+    "royal": 260
+  },
+  "prices": {
+    "kingdom_core:raw_silver": 4,
+    "kingdom_core:silver_ingot": 5,
+    "kingdom_core:raw_deepsteel": 9,
+    "kingdom_core:deepsteel_ingot": 11,
+    "minecraft:raw_iron": 1,
+    "minecraft:iron_ingot": 1,
+    "minecraft:raw_copper": 1,
+    "minecraft:copper_ingot": 1,
+    "minecraft:raw_gold": 2,
+    "minecraft:gold_ingot": 2,
+    "minecraft:lapis_lazuli": 1,
+    "minecraft:emerald": 10,
+    "minecraft:diamond": 15,
+    "kingdom_core:geode": 8
+  },
+  "cut_count": 3,
+  "_sell_all": "What the Jeweler's 'Sell all' button sells. Everything else in prices sells one row at a time, so ingots and polished gems you want to keep never go by accident.",
+  "sell_all": [
+    "kingdom_core:rough_ruby",
+    "kingdom_core:rough_sapphire",
+    "kingdom_core:rough_topaz",
+    "kingdom_core:rough_jade",
+    "kingdom_core:rough_onyx",
+    "kingdom_core:rough_moonstone",
+    "kingdom_core:raw_silver",
+    "kingdom_core:raw_deepsteel"
+  ],
+  "_wanted": "Each day (New York time, same as daily contracts) the Jeweler wants wanted_count items from wanted_pool and pays wanted_bonus_percent more for them.",
+  "wanted_count": 2,
+  "wanted_bonus_percent": 50,
+  "wanted_pool": [
+    "kingdom_core:rough_ruby",
+    "kingdom_core:rough_sapphire",
+    "kingdom_core:rough_topaz",
+    "kingdom_core:rough_jade",
+    "kingdom_core:rough_onyx",
+    "kingdom_core:rough_moonstone",
+    "kingdom_core:raw_silver",
+    "kingdom_core:raw_deepsteel",
+    "minecraft:diamond",
+    "minecraft:raw_gold"
+  ],
+  "_perks": "Mining feel (part 2). Ore Sense: right-click with a pickaxe at the air, ores in sense_radius glow through walls for sense_seconds. Vein mining: sneak while breaking an ore, up to vein_max blocks. Rich ore: 1 in 20 ore blocks sparkles and drops double (fixed in code, the client shows it). Geodes: 1 in geode_one_in ores (by rank), 1 in rich_geode_one_in rich ores; the Jeweler cracks them for crack_cost. Miner's Frenzy: sneak + right-click with a pickaxe at the air, Haste for frenzy_seconds. Ranks come from ores mined (pickaxe, not silk touch) and pay coins once. Nothing counts with silk touch, so placing ores back can't farm anything.",
+  "perks": {
+    "sense_seconds": 10,
+    "sense_cooldown": 45,
+    "sense_max": 300,
+    "vein_max": 16,
+    "rich_geode_one_in": 4,
+    "frenzy_seconds": 15,
+    "frenzy_cooldown": 120,
+    "frenzy_level": 3,
+    "crack_cost": 0,
+    "ranks": [
+      {"id": "novice", "name": "Novice", "ores": 0, "coins": 0, "sense_radius": 8, "geode_one_in": 40},
+      {"id": "prospector", "name": "Prospector", "ores": 100, "coins": 50, "sense_radius": 10, "geode_one_in": 36, "frenzy": true},
+      {"id": "delver", "name": "Delver", "ores": 400, "coins": 150, "sense_radius": 12, "geode_one_in": 32, "frenzy": true, "auto_smelt": true},
+      {"id": "gemcutter", "name": "Gemcutter", "ores": 1000, "coins": 300, "sense_radius": 14, "geode_one_in": 28, "frenzy": true, "auto_smelt": true},
+      {"id": "deepmaster", "name": "Deepmaster", "ores": 2500, "coins": 600, "sense_radius": 16, "geode_one_in": 24, "frenzy": true, "auto_smelt": true}
+    ],
+    "geode": [
+      {"item": "gem:rough", "min": 2, "max": 4, "weight": 40},
+      {"item": "gem:polished", "min": 1, "max": 2, "weight": 25},
+      {"item": "gem:flawless", "min": 1, "max": 1, "weight": 8},
+      {"item": "gem:royal", "min": 1, "max": 1, "weight": 1},
+      {"item": "kingdom_core:raw_silver", "min": 3, "max": 6, "weight": 14},
+      {"item": "kingdom_core:raw_deepsteel", "min": 2, "max": 3, "weight": 6},
+      {"item": "minecraft:diamond", "min": 1, "max": 2, "weight": 4},
+      {"item": "minecraft:amethyst_shard", "min": 4, "max": 8, "weight": 2}
+    ]
+  }
+}

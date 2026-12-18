@@ -65,6 +65,8 @@ public final class Definitions {
     private static com.dominiontrademarketing.kingdomcore.rules.SalvageSettings salvage = com.dominiontrademarketing.kingdomcore.rules.SalvageSettings.DEFAULTS;
     private static com.dominiontrademarketing.kingdomcore.rules.WorldEventSettings worldEvents = com.dominiontrademarketing.kingdomcore.rules.WorldEventSettings.DEFAULTS;
     private static com.dominiontrademarketing.kingdomcore.rules.TitleSettings titles = com.dominiontrademarketing.kingdomcore.rules.TitleSettings.DEFAULTS;
+    private static com.dominiontrademarketing.kingdomcore.rules.MiningSettings mining = com.dominiontrademarketing.kingdomcore.rules.MiningSettings.DEFAULTS;
+    private static com.dominiontrademarketing.kingdomcore.rules.BankSettings bank = com.dominiontrademarketing.kingdomcore.rules.BankSettings.DEFAULTS;
     private static com.dominiontrademarketing.kingdomcore.rules.WildSettings wild = com.dominiontrademarketing.kingdomcore.rules.WildSettings.DEFAULTS;
     private static com.dominiontrademarketing.kingdomcore.rules.CombatSettings combat = com.dominiontrademarketing.kingdomcore.rules.CombatSettings.DEFAULTS;
     private static com.dominiontrademarketing.kingdomcore.rules.LevelSettings levels = com.dominiontrademarketing.kingdomcore.rules.LevelSettings.DEFAULTS;
@@ -120,6 +122,10 @@ public final class Definitions {
     public static com.dominiontrademarketing.kingdomcore.rules.WorldEventSettings worldEvents() { return worldEvents; }
     /** Titles and collections, from kingdom_settings/titles.json. */
     public static com.dominiontrademarketing.kingdomcore.rules.TitleSettings titles() { return titles; }
+    /** Mining: Jeweler prices, gem cutting and the daily wanted list, from kingdom_settings/mining.json. */
+    public static com.dominiontrademarketing.kingdomcore.rules.MiningSettings mining() { return mining; }
+    /** The town bank: death coin loss, interest, Banker buttons, from kingdom_settings/bank.json. */
+    public static com.dominiontrademarketing.kingdomcore.rules.BankSettings bank() { return bank; }
     /** Wild sites, their guards and loot, and the journal's pages, from kingdom_settings/wild.json. */
     public static com.dominiontrademarketing.kingdomcore.rules.WildSettings wild() { return wild; }
     /** Dodge, stagger, heavy attacks, skill combos and damage numbers, from kingdom_settings/combat.json. */
@@ -161,6 +167,8 @@ public final class Definitions {
             case "wild" -> com.dominiontrademarketing.kingdomcore.rules.WildSettings.fromJson(id, json);
             case "combat" -> com.dominiontrademarketing.kingdomcore.rules.CombatSettings.fromJson(id, json);
             case "levels" -> com.dominiontrademarketing.kingdomcore.rules.LevelSettings.fromJson(id, json);
+            case "mining" -> com.dominiontrademarketing.kingdomcore.rules.MiningSettings.fromJson(id, json);
+            case "bank" -> com.dominiontrademarketing.kingdomcore.rules.BankSettings.fromJson(id, json);
             default -> null;
         }, m -> {
             economy = m.get("economy") instanceof EconomySettings e ? e : EconomySettings.DEFAULTS;
@@ -181,6 +189,8 @@ public final class Definitions {
             wild = m.get("wild") instanceof com.dominiontrademarketing.kingdomcore.rules.WildSettings wi ? wi : com.dominiontrademarketing.kingdomcore.rules.WildSettings.DEFAULTS;
             combat = m.get("combat") instanceof com.dominiontrademarketing.kingdomcore.rules.CombatSettings cb ? cb : com.dominiontrademarketing.kingdomcore.rules.CombatSettings.DEFAULTS;
             levels = m.get("levels") instanceof com.dominiontrademarketing.kingdomcore.rules.LevelSettings lv ? lv : com.dominiontrademarketing.kingdomcore.rules.LevelSettings.DEFAULTS;
+            mining = m.get("mining") instanceof com.dominiontrademarketing.kingdomcore.rules.MiningSettings mn ? mn : com.dominiontrademarketing.kingdomcore.rules.MiningSettings.DEFAULTS;
+            bank = m.get("bank") instanceof com.dominiontrademarketing.kingdomcore.rules.BankSettings bk ? bk : com.dominiontrademarketing.kingdomcore.rules.BankSettings.DEFAULTS;
         }));
         event.addListener(new Loader<>("kingdom_chronicles", Chronicle::fromJson, m -> chronicles = m));
         event.addListener(new Loader<>("kingdom_camps", com.dominiontrademarketing.kingdomcore.rules.CampLayout::fromJson, m -> camps = m));

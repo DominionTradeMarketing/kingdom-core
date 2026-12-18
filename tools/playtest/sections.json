@@ -96,7 +96,18 @@
       "src/main/resources/data/kingdom_core/kingdom_quests/**",
       "src/main/java/com/dominiontrademarketing/kingdomcore/rules/EconomySettings.java",
       "src/main/resources/data/kingdom_core/kingdom_settings/economy.json",
-      "src/main/java/com/dominiontrademarketing/kingdomcore/economy/**"
+      "src/main/java/com/dominiontrademarketing/kingdomcore/economy/**",
+      "src/main/resources/data/kingdom_core/kingdom_settings/bank.json",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/rules/BankSettings.java",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/mining/**",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/client/OreSenseClient.java",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/rules/MiningSettings.java",
+      "src/main/resources/data/kingdom_core/kingdom_settings/mining.json",
+      "src/main/resources/data/kingdom_core/worldgen/**",
+      "src/main/resources/data/kingdom_core/neoforge/biome_modifier/mining_*.json",
+      "src/main/resources/data/c/tags/**",
+      "src/main/resources/data/minecraft/tags/**",
+      "src/main/resources/data/kingdom_core/loot_table/blocks/**"
     ],
     "mounts": [
       "src/main/java/com/dominiontrademarketing/kingdomcore/mount/**",

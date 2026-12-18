@@ -80,6 +80,8 @@ public final class PlaytestClient {
     private static int shotCount;
     private static long coinsBefore;
     private static int castMark;
+    /** Skill animations played before an animated class's casts. */
+    private static int animMark;
 
     /**
      * Section keys for targeted play tests (CI runs only the sections a change touches; see
@@ -248,7 +250,7 @@ public final class PlaytestClient {
         waitFor(s, "the Kingdom menu from its key", () -> KingdomMenu.tabOf(Minecraft.getInstance().screen) != null, 60);
         layout(s, "menu");
         shot(s, "menu");
-        for (String tab : new String[] {"Quests", "Skills", "Level", "Pouch", "Bestiary", "Town", "Travel", "Mounts", "Party", "Kingdom", "Journal", "Guide"}) {
+        for (String tab : new String[] {"Quests", "Bosses", "Skills", "Level", "Pouch", "Bestiary", "Town", "Travel", "Mounts", "Party", "Kingdom", "Journal", "Guide"}) {
             click(s, tab + " tab", l -> l.equals(tab));
             waitFor(s, "the " + tab + " tab", () -> {
                 KingdomMenu.Tab t = KingdomMenu.tabOf(Minecraft.getInstance().screen);
@@ -272,6 +274,8 @@ public final class PlaytestClient {
         waitTicks(s, 10);
         cmd(s, "kingdom admin xp 900");
         waitFor(s, "the level to reach the HUD", () -> ClientState.level() >= 4, 60);
+        // one small banner at the top, not a screen-filling title (play test 2026-12-18)
+        check(s, () -> RewardToasts.seen("Level up: Level") ? null : "no level up banner at the top");
         waitTicks(s, 5);
         shot(s, "level-up");
         cmd(s, "kingdom level");
@@ -474,10 +478,34 @@ public final class PlaytestClient {
         cmd(s, "summon minecraft:husk ^ ^ ^3 {NoAI:1b,PersistenceRequired:1b,Tags:[\"pt_dummy\"],Health:1000f,attributes:[{id:\"minecraft:generic.max_health\",base:1000}]}");
         waitTicks(s, 20);
         run(s, () -> castMark = CHAT.size());
+        // classes with skill animations cast facing the camera, with a screenshot a few ticks into each animation
+        boolean animated = com.dominiontrademarketing.kingdomcore.anim.SkillAnims.ANIMATED_CLASSES.contains(classId);
+        if (animated) run(s, () -> {
+            animMark = com.dominiontrademarketing.kingdomcore.anim.SkillAnimClient.played();
+            Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
+        });
         for (int i = 1; i <= 4; i++) {
             press(s, "key.kingdom_core.ability_" + i);
-            waitTicks(s, i == 2 ? 4 : 25);
+            waitTicks(s, i == 2 || animated ? 4 : 25);
             if (i == 2) shot(s, "cast-" + classId);
+            else if (animated) {
+                shot(s, "skill-anim-" + classId + "-" + i);
+                waitTicks(s, 21);
+            }
+        }
+        if (animated) {
+            run(s, () -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+            check(s, () -> {
+                // every skill that went on cooldown was cast, and each cast should have played its animation here
+                int cast = 0;
+                for (JsonElement sl : ClientState.classDef(classId).getAsJsonArray("slots")) {
+                    if (!sl.getAsString().isEmpty() && ClientState.cooldown(sl.getAsString()) != null) cast++;
+                }
+                int played = com.dominiontrademarketing.kingdomcore.anim.SkillAnimClient.played() - animMark;
+                note(classId + ": skill animations played " + played + " for " + cast + " casts");
+                return cast > 0 && played >= cast ? null
+                        : classId + ": skill animations played " + played + " times for " + cast + " casts (see the log for \"Skill animation\")";
+            });
         }
         check(s, () -> {
             // a key worked if its skill went on cooldown or announced itself ("Fireball!"); "No target" style
@@ -572,6 +600,14 @@ public final class PlaytestClient {
         check(s, PlaytestClient::keyClashes);
         cmd(s, "clear @s");
         cmd(s, "kill @e[type=minecraft:item,distance=..24]");
+        // bones already in the pouch from earlier sections (enemy loot) count as the baseline
+        long[] bonesBefore = {0};
+        cmd(s, "kingdom pouch");
+        waitFor(s, "the pouch screen (before)", () -> Minecraft.getInstance().screen instanceof PouchScreen, 100);
+        run(s, () -> {
+            if (Minecraft.getInstance().screen instanceof PouchScreen p) bonesBefore[0] = p.count("minecraft:bone");
+            Minecraft.getInstance().setScreen(null);
+        });
         cmd(s, "summon minecraft:item ~4 ~0.5 ~ {Item:{id:\"minecraft:bone\",count:6}}");
         waitTicks(s, 80);
         check(s, () -> Minecraft.getInstance().player.getInventory().countItem(net.minecraft.world.item.Items.BONE) == 0 ? null
@@ -580,17 +616,57 @@ public final class PlaytestClient {
                 Minecraft.getInstance().player.getBoundingBox().inflate(8)).isEmpty() ? null : "the magnet didn't bring the bones over");
         cmd(s, "kingdom pouch");
         waitFor(s, "the pouch screen", () -> Minecraft.getInstance().screen instanceof PouchScreen, 100);
-        check(s, () -> Minecraft.getInstance().screen instanceof PouchScreen p && p.count("minecraft:bone") == 6 ? null
-                : "the pouch screen doesn't show 6 bones");
+        check(s, () -> Minecraft.getInstance().screen instanceof PouchScreen p && p.count("minecraft:bone") == bonesBefore[0] + 6 ? null
+                : "the pouch screen doesn't show 6 more bones (had " + bonesBefore[0] + ", shows "
+                        + (Minecraft.getInstance().screen instanceof PouchScreen q ? q.count("minecraft:bone") : -1) + ")");
         layout(s, "pouch");
         shot(s, "loot-pouch");
         close(s);
-        // the inventory's Pouch button
+        // quick transfers: click a stack in the pouch screen's inventory to put it in, click the pouch to take it out;
+        // a pickaxe stays; Stash takes loot and junk but leaves planks
+        cmd(s, "give @s minecraft:cobblestone 40");
+        cmd(s, "give @s minecraft:iron_pickaxe");
+        cmd(s, "give @s minecraft:oak_planks 12");
+        cmd(s, "kingdom pouch");
+        waitFor(s, "the pouch screen", () -> Minecraft.getInstance().screen instanceof PouchScreen, 100);
+        shot(s, "pouch-with-inventory");
+        run(s, () -> clickInvSlot(net.minecraft.world.item.Items.IRON_PICKAXE));
+        run(s, () -> clickInvSlot(net.minecraft.world.item.Items.COBBLESTONE));
+        waitTicks(s, 20);
+        check(s, () -> Minecraft.getInstance().screen instanceof PouchScreen p && p.count("minecraft:cobblestone") == 40 ? null
+                : "clicking cobblestone in the pouch screen didn't put 40 in the pouch");
+        check(s, () -> Minecraft.getInstance().player.getInventory().countItem(net.minecraft.world.item.Items.COBBLESTONE) == 0 ? null
+                : "cobblestone still in the inventory after clicking it in");
+        check(s, () -> Minecraft.getInstance().player.getInventory().countItem(net.minecraft.world.item.Items.IRON_PICKAXE) == 1 ? null
+                : "the pickaxe went in the pouch");
+        cmd(s, "kingdom pouch take minecraft:cobblestone 0");
+        waitTicks(s, 10);
+        check(s, () -> Minecraft.getInstance().player.getInventory().countItem(net.minecraft.world.item.Items.COBBLESTONE) == 40 ? null
+                : "taking the cobblestone back out didn't work");
+        run(s, () -> {
+            // into the main inventory (the hotbar keeps junk), then Stash
+            var inv = Minecraft.getInstance().player.getInventory();
+            int from = inv.findSlotMatchingItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE));
+            if (from >= 0 && from < 9) Minecraft.getInstance().gameMode.handleInventoryMouseClick(
+                    Minecraft.getInstance().player.inventoryMenu.containerId, 36 + from, 0,
+                    net.minecraft.world.inventory.ClickType.QUICK_MOVE, Minecraft.getInstance().player);
+        });
+        waitTicks(s, 6);
+        click(s, "Stash", l -> l.startsWith("Stash"));
+        waitTicks(s, 20);
+        check(s, () -> Minecraft.getInstance().screen instanceof PouchScreen p && p.count("minecraft:cobblestone") == 40 ? null
+                : "Stash didn't put the cobblestone back in");
+        check(s, () -> Minecraft.getInstance().player.getInventory().countItem(net.minecraft.world.item.Items.OAK_PLANKS) == 12 ? null
+                : "Stash took the planks");
+        close(s);
+        // the inventory's Pouch and Stash buttons
         run(s, () -> Minecraft.getInstance().setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(Minecraft.getInstance().player)));
         waitTicks(s, 10);
         check(s, () -> widgetsText(Minecraft.getInstance().screen).contains("Pouch") ? null : "no Pouch button on the inventory");
+        check(s, () -> widgetsText(Minecraft.getInstance().screen).contains("Stash") ? null : "no Stash button on the inventory");
         shot(s, "inventory-pouch-button");
         close(s);
+        cmd(s, "clear @s");
 
         // a loot beam over good loot (it can't be picked up, so the magnet leaves it)
         cmd(s, "summon minecraft:item ^ ^ ^6 {PickupDelay:32767,Item:{id:\"minecraft:diamond_sword\",count:1,"
@@ -1232,7 +1308,7 @@ public final class PlaytestClient {
                 waitFor(x, "the " + site + "'s Wild Cache to show up", () -> Minecraft.getInstance().level.getBlockState(
                         new net.minecraft.core.BlockPos(c[0], c[1], c[2])).getBlock() == com.dominiontrademarketing.kingdomcore.wild.WildBlocks.WILD_CACHE.get(), 20 * 60);
                 waitTicks(x, 60);
-                check(x, () -> chatAll().contains("Discovered:") ? null : site + ": walking up didn't find it (chat: " + chatSince() + ")");
+                check(x, () -> RewardToasts.seen("Discovered: ") ? null : site + ": walking up didn't find it (chat: " + chatSince() + ")");
                 shot(x, "wild-" + site);
                 cmd(x, "kill @e[type=!minecraft:player,tag=kingdom_wild_guard]");
             });
@@ -1736,6 +1812,22 @@ public final class PlaytestClient {
         double x = w.getX() + w.getWidth() / 2.0, y = w.getY() + w.getHeight() / 2.0;
         if (screen != null) screen.mouseClicked(x, y, 0);
         else w.mouseClicked(x, y, 0);
+    }
+
+    /** Clicks the first inventory slot holding {@code item} on the open pouch screen. */
+    private static void clickInvSlot(net.minecraft.world.item.Item item) {
+        if (!(Minecraft.getInstance().screen instanceof PouchScreen p)) {
+            problem("the pouch screen isn't open");
+            return;
+        }
+        var inv = Minecraft.getInstance().player.getInventory();
+        for (int i = 0; i < 36; i++) {
+            if (inv.items.get(i).getItem() != item) continue;
+            int[] c = p.slotCentre(i);
+            p.mouseClicked(c[0], c[1], 0);
+            return;
+        }
+        problem("no " + item + " in the inventory to click");
     }
 
     private static String widgetsText(@Nullable Screen screen) {

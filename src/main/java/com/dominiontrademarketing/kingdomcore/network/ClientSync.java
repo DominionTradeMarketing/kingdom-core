@@ -101,39 +101,47 @@ public final class ClientSync {
         d.tab("guide");
         d.subtitle("A traveler, newly arrived in " + com.dominiontrademarketing.kingdomcore.data.Definitions.wild().realm());
         boolean onPath = !com.dominiontrademarketing.kingdomcore.quest.StarterPath.finished(r);
-        d.greet(onPath ? "Follow the gold Getting started box on the right. It points the way and pays coins each step."
+        d.greet(onPath ? "Follow the gold box on the right. It shows your next step and pays coins."
                 : "The box on the right always shows your next step, with an arrow.");
-        d.chip("Menu: ` key", "good").chip("or the buttons by your inventory", "info").chip("Old keys still work", "info").chip("Alt+R mount", "info");
+        d.chip("Menu: ` key", "good").chip("Mount: Alt+R", "info");
         java.util.List<com.dominiontrademarketing.kingdomcore.rules.StarterSteps.Step> steps = com.dominiontrademarketing.kingdomcore.rules.StarterSteps.STEPS;
-        // Text lines always come before the clickable rows, so the whole path is listed as lines first
-        // and the step to do now is the first row.
+        // A short checklist (done steps ticked, the current one marked, later ones grey), then the step to do now as
+        // a row you can click, like the quest tracker of an MMO. Rewards are shown only for the step at hand.
+        d.line(com.dominiontrademarketing.kingdomcore.data.Definitions.wild().realm()
+                + "'s throne is empty. Make a name, beat the gate guardians, raise your own kingdom.");
         if (onPath) {
-            d.line("§6Getting started, a reward every step:");
+            d.line("");
+            d.line("## Getting started  " + Math.min(r.starterStep, steps.size()) + "/" + steps.size());
             for (int i = 0; i < steps.size(); i++) {
                 var st = steps.get(i);
-                String reward = com.dominiontrademarketing.kingdomcore.rules.StarterSteps.reward(st, itemName(st.item()));
-                if (i < r.starterStep) d.line("§a✔ " + st.text());
-                else if (i == r.starterStep) d.line("§e▶ " + st.text() + "  §6(" + reward + ")");
-                else d.line("§7" + (i + 1) + ". " + st.text() + "  §6(" + reward + ")");
+                if (i < r.starterStep) d.line("§a\u2714 §7" + st.text());
+                else if (i == r.starterStep) d.line("§e\u25B6 §f" + st.text());
+                else d.line("§8" + (i + 1) + ". " + st.text());
             }
-            d.line("§8Played before? /kingdom starter skip hides this.");
         }
-        d.line(com.dominiontrademarketing.kingdomcore.data.Definitions.wild().realm()
-                + "'s throne is empty, and the Open Charter says anyone can earn it. Make a name, beat the gate guardians, raise your own kingdom.");
-        d.line("One menu has it all: quests, skills, pouch, bestiary, maps, fast travel, party, your kingdom, your journal and this guide.");
         if (onPath) {
             var now = steps.get(r.starterStep);
             d.section("Do this now");
-            d.action(stepIcon(now.kind()), now.text(), "Click for an arrow · Reward: "
-                    + com.dominiontrademarketing.kingdomcore.rules.StarterSteps.reward(now, itemName(now.item())), stepCommand(now.kind()));
+            d.action(stepIcon(now.kind()), now.text(), "Reward: "
+                    + com.dominiontrademarketing.kingdomcore.rules.StarterSteps.reward(now, itemName(now.item())) + " · click for an arrow", stepCommand(now.kind()));
         }
         d.section("Good to know");
-        d.action("minecraft:writable_book", "Bounties", "Bounty Master in the market. Repeatable coins", "kingdom town track npc quest_board");
-        d.action("minecraft:iron_sword", "Fight smart", "Tap Alt to dodge · Sneak + full swing for a heavy hit", "kingdom combat");
-        d.action("minecraft:totem_of_undying", "Team up", "Nearby party members share XP, coins and quest kills", "kingdom party");
-        d.action("minecraft:written_book", "Wild sites and your journal", "Ruins, camps and shrines out in the wilds. Each cache holds your own share", "kingdom journal");
-        d.action("minecraft:dragon_head", "Bosses", "Walk into a boss gate, alone or with friends. The Dungeon Scout knows where", "kingdom town track npc dungeon_scout");
-        d.line("Go straight to someone: /quest  /bounty  /classmaster  /blacksmith  /market  /alchemist  /king  /registrar  /scout  /stable  ·  /hub  /home");
+        d.action("minecraft:writable_book", "Bounties", "Bounty Master in the market pays coins, again and again", "kingdom town track npc quest_board");
+        d.action("minecraft:gold_ingot", "Bank your coins", "Dying drops a few carried coins · the Banker keeps them safe and pays interest", "kingdom town track npc banker");
+        d.action("minecraft:iron_sword", "Fight smart", "Alt to dodge · sneak + full swing for a heavy hit", "kingdom combat");
+        d.action("minecraft:totem_of_undying", "Team up", "Party members nearby share XP, coins and quest kills", "kingdom party");
+        d.action("minecraft:written_book", "Wild sites and your journal", "Ruins, camps and shrines out in the wilds, each with your own loot", "kingdom journal");
+        d.action("minecraft:dragon_head", "Bosses", "Walk into a boss gate. The Dungeon Scout knows where", "kingdom town track npc dungeon_scout");
+        d.after("## Shortcuts");
+        d.after("The menu (` key or the buttons by your inventory) has quests, skills, maps, travel, your journal and party.");
+        d.after("");
+        d.after("Go to someone: /quest /bounty /classmaster /blacksmith /market /alchemist /king /registrar /scout /stable");
+        d.after("");
+        d.after("Home: /hub /home");
+        if (onPath) {
+            d.after("");
+            d.after("§8Played before? /kingdom starter skip hides the steps.");
+        }
         d.close("Let's go");
         openDialog(player, d);
     }
@@ -260,7 +268,7 @@ public final class ClientSync {
             return this;
         }
 
-        /** A clickable row: item icon, label, one short detail line, and the command it runs. */
+        /** A clickable row: item icon, label, a short detail (wraps onto up to 3 lines), and the command it runs. */
         public Dialog action(String icon, String label, String detail, String command) {
             JsonObject b = new JsonObject();
             b.addProperty("label", label);
@@ -280,6 +288,31 @@ public final class ClientSync {
             b.addProperty("icon", icon);
             b.addProperty("locked", true);
             buttons.add(b);
+            return this;
+        }
+
+        /** A row that only tells something (not clickable, not greyed out), like "Kill monsters: XP for every kill". */
+        public Dialog info(String icon, String label, String detail) {
+            JsonObject b = new JsonObject();
+            b.addProperty("label", label);
+            b.addProperty("command", "");
+            b.addProperty("hint", detail);
+            b.addProperty("icon", icon);
+            b.addProperty("info", true);
+            buttons.add(b);
+            return this;
+        }
+
+        /** A short tag on the right of the last row, in place of its number or "Locked": "Lv 5", "\u2714", "Active". */
+        public Dialog tag(String text) {
+            if (!buttons.isEmpty()) buttons.get(buttons.size() - 1).getAsJsonObject().addProperty("tag", text);
+            return this;
+        }
+
+        /** Small print under the rows (key tips, commands). "## Title" makes a heading, "" a paragraph gap. */
+        public Dialog after(String text) {
+            if (!json.has("after")) json.add("after", new JsonArray());
+            json.getAsJsonArray("after").add(text);
             return this;
         }
 
@@ -340,6 +373,7 @@ public final class ClientSync {
         EconomySettings eco = Definitions.economy();
         JsonObject o = new JsonObject();
         o.addProperty("coins", r.coins);
+        o.addProperty("bank", r.bank);
         o.addProperty("level", r.level);
         o.addProperty("xp", r.xp);
         o.addProperty("xpNeed", Definitions.levels().need(r.level));
@@ -403,7 +437,16 @@ public final class ClientSync {
 
         // Every quest with where the player stands on it, for the quest log (J) and the HUD tracker.
         JsonArray quests = new JsonArray();
-        for (QuestDefinition quest : Definitions.quests().values()) {
+        // Main story parts first (pinned on top of the quest log and the tracker), then everything else.
+        java.util.List<QuestDefinition> ordered = new java.util.ArrayList<>();
+        for (var chain : com.dominiontrademarketing.kingdomcore.quest.StoryChains.chains()) {
+            for (String id : chain.quests()) {
+                QuestDefinition q = Definitions.quests().get(id);
+                if (q != null && !ordered.contains(q)) ordered.add(q);
+            }
+        }
+        for (QuestDefinition q : Definitions.quests().values()) if (!ordered.contains(q)) ordered.add(q);
+        for (QuestDefinition quest : ordered) {
             QuestDefinition.Status status = QuestManager.status(player, r, quest);
             int[] counts = r.activeQuests.get(quest.id());
             JsonObject q = new JsonObject();
@@ -414,6 +457,24 @@ public final class ClientSync {
             q.addProperty("giver", giverTitle(quest));
             q.addProperty("repeatable", quest.repeatable());
             q.addProperty("field", QuestManager.fieldTurnIn(quest));
+            q.addProperty("category", com.dominiontrademarketing.kingdomcore.quest.QuestGuide.category(quest));
+            q.addProperty("area", com.dominiontrademarketing.kingdomcore.quest.QuestGuide.area(quest));
+            var place = com.dominiontrademarketing.kingdomcore.quest.StoryChains.place(quest.id());
+            if (place != null) {
+                q.addProperty("story", place.chain().title());
+                q.addProperty("part", place.part());
+                q.addProperty("parts", place.chain().parts());
+                // the whole chain, for the quest log: done, now (this one) or later
+                JsonArray chain = new JsonArray();
+                for (String id : place.chain().quests()) {
+                    QuestDefinition part = Definitions.quests().get(id);
+                    JsonObject c = new JsonObject();
+                    c.addProperty("name", part != null ? part.name() : id);
+                    c.addProperty("state", r.completedQuests.contains(id) ? "done" : id.equals(quest.id()) ? "now" : "later");
+                    chain.add(c);
+                }
+                q.add("chain", chain);
+            }
             q.addProperty("rewardCoins", quest.rewardCoins());
             if (!quest.rewardCompanion().isEmpty()) {
                 var c = Definitions.companions().get(quest.rewardCompanion());
@@ -440,6 +501,14 @@ public final class ClientSync {
             quests.add(q);
         }
         o.add("quests", quests);
+        // The one quest the quest log highlights as "do this next" (play test: "idk what's important or not").
+        var next = com.dominiontrademarketing.kingdomcore.quest.QuestGuide.next(player, r);
+        if (next != null) {
+            JsonObject n = new JsonObject();
+            n.addProperty("id", next.id());
+            n.addProperty("why", next.why());
+            o.add("questNext", n);
+        }
         o.add("goal", goal(player, r, data));
         o.add("contracts", com.dominiontrademarketing.kingdomcore.qol.Contracts.json(player));
         o.add("party", PartyManager.hud(player));
@@ -481,6 +550,27 @@ public final class ClientSync {
         if (r.skillsFor(def.id()).isEmpty()) {
             return goalJson("Learn your first skill (free) at the Class Master", npc(data, NpcManager.Role.CLASS_MASTER), player);
         }
+        // The main story comes first (quest/StoryChains): its current part, or where to start it.
+        QuestDefinition story = com.dominiontrademarketing.kingdomcore.quest.StoryChains.current(r);
+        if (story != null) {
+            var place = com.dominiontrademarketing.kingdomcore.quest.StoryChains.place(story.id());
+            String label = place != null ? place.label() + ": " : "";
+            QuestDefinition.Status st = QuestManager.status(player, r, story);
+            if (st == QuestDefinition.Status.ACTIVE) {
+                JsonObject step = questStep(player, data, story, r.activeQuests.get(story.id()));
+                step.addProperty("text", label + step.get("text").getAsString());
+                step.addProperty("quest", story.id());
+                step.addProperty("story", true);
+                return step;
+            }
+            if (st == QuestDefinition.Status.AVAILABLE) {
+                NpcManager.Role role = NpcManager.Role.byId(story.giver());
+                JsonObject g = goalJson(label + "accept " + story.name() + " (quest log J or the " + (role != null ? role.title() : "quest giver") + ")",
+                        role != null ? npc(data, role) : null, player);
+                g.addProperty("story", true);
+                return g;
+            }
+        }
         // Quests the player is on come first, story quests before bounties (the HUD swaps in the tracked quest's step):
         // the next step of the quest, with how and where, like the objective line of an RPG quest tracker.
         QuestDefinition onQuest = null;
@@ -500,6 +590,8 @@ public final class ClientSync {
         }
         for (QuestDefinition quest : Definitions.quests().values()) {
             if (quest.repeatable() || QuestManager.status(player, r, quest) != QuestDefinition.Status.AVAILABLE) continue;
+            // The Tavern Keeper is the main quest giver; the Bounty Master's jobs are optional farming (person 2026-12-18).
+            if (quest.giver().equals(NpcManager.Role.QUEST_BOARD.id())) continue;
             NpcManager.Role role = NpcManager.Role.byId(quest.giver());
             if (role == null) continue;
             return goalJson("The " + role.title() + " has a quest for you", npc(data, role), player);
@@ -563,7 +655,7 @@ public final class ClientSync {
                 }
             }
         }
-        if (QuestManager.fieldTurnIn(quest)) return goalJson("Bounty done! Hand it in from the quest log (J)", null, player);
+        if (QuestManager.fieldTurnIn(quest)) return goalJson((quest.repeatable() ? "Bounty" : "Quest") + " done! Hand it in from the quest log (J)", null, player);
         return goalJson("Turn in " + quest.name() + " at the " + giverTitle(quest), giver == null ? null : npc(data, giver), player);
     }
 
@@ -589,7 +681,7 @@ public final class ClientSync {
                 net.minecraft.core.BlockPos out = com.dominiontrademarketing.kingdomcore.quest.QuestHunt.outward(player.serverLevel(), player.blockPosition(), info.tier());
                 return goalJson(text, GlobalPos.of(net.minecraft.world.level.Level.OVERWORLD, out), player);
             }
-            if (info.night() && player.level().isDay()) {
+            if (info.night() && player.level().isDay() && !hint.toLowerCase(java.util.Locale.ROOT).contains("night")) {
                 return goalJson(hint + " (they come out at night)", null, player);
             }
         }

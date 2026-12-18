@@ -122,6 +122,35 @@
     {
       "id": "twilightforest:transformation_powder",
       "required": false
-    }
+    },
+    "kingdom_core:rough_ruby",
+    "kingdom_core:polished_ruby",
+    "kingdom_core:flawless_ruby",
+    "kingdom_core:royal_ruby",
+    "kingdom_core:rough_sapphire",
+    "kingdom_core:polished_sapphire",
+    "kingdom_core:flawless_sapphire",
+    "kingdom_core:royal_sapphire",
+    "kingdom_core:rough_topaz",
+    "kingdom_core:polished_topaz",
+    "kingdom_core:flawless_topaz",
+    "kingdom_core:royal_topaz",
+    "kingdom_core:rough_jade",
+    "kingdom_core:polished_jade",
+    "kingdom_core:flawless_jade",
+    "kingdom_core:royal_jade",
+    "kingdom_core:rough_onyx",
+    "kingdom_core:polished_onyx",
+    "kingdom_core:flawless_onyx",
+    "kingdom_core:royal_onyx",
+    "kingdom_core:rough_moonstone",
+    "kingdom_core:polished_moonstone",
+    "kingdom_core:flawless_moonstone",
+    "kingdom_core:royal_moonstone",
+    "kingdom_core:raw_silver",
+    "kingdom_core:silver_ingot",
+    "kingdom_core:raw_deepsteel",
+    "kingdom_core:deepsteel_ingot",
+    "kingdom_core:geode"
   ]
 }

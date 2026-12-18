@@ -64,6 +64,8 @@ public final class Travel {
         NPC_COMMANDS.put("registrar", com.dominiontrademarketing.kingdomcore.npc.NpcManager.Role.CLAN_REGISTRAR);
         NPC_COMMANDS.put("scout", com.dominiontrademarketing.kingdomcore.npc.NpcManager.Role.DUNGEON_SCOUT);
         NPC_COMMANDS.put("stable", com.dominiontrademarketing.kingdomcore.npc.NpcManager.Role.STABLEMASTER);
+        NPC_COMMANDS.put("jeweler", com.dominiontrademarketing.kingdomcore.npc.NpcManager.Role.JEWELER);
+        NPC_COMMANDS.put("bank", com.dominiontrademarketing.kingdomcore.npc.NpcManager.Role.BANKER);
     }
 
     /** Puts the player on a free spot a few blocks in front of the NPC, facing it. */
