@@ -31,6 +31,7 @@ public final class Wild {
         bus.addListener(OldLandSites::onTick);
         bus.addListener(Watchtowers::onTick);
         bus.addListener(Watchtowers::onUseBlock);
+        bus.addListener(WildRoads::onTick);
     }
 
     private static void onTick(ServerTickEvent.Post event) {
@@ -50,6 +51,8 @@ public final class Wild {
                                 .then(Commands.literal("towers").executes(c -> reply(c, Watchtowers::adminInfo))
                                         .then(Commands.literal("build").executes(c -> reply(c, Watchtowers::adminBuild)))
                                         .then(Commands.literal("top").executes(c -> reply(c, Watchtowers::adminTop))))
+                                .then(Commands.literal("roads").executes(c -> reply(c, WildRoads::adminInfo))
+                                        .then(Commands.literal("build").executes(c -> reply(c, WildRoads::adminBuild))))
                                 .then(Commands.literal("find").then(siteArg().executes(c -> reply(c, p -> WildSites.adminFind(p, StringArgumentType.getString(c, "site"))))))
                                 .then(Commands.literal("place").then(siteArg().executes(c -> reply(c, p -> WildSites.adminPlace(p, StringArgumentType.getString(c, "site"))))))
                                 .then(Commands.literal("set").then(siteArg().executes(c -> reply(c, p -> WildSites.adminSet(p, StringArgumentType.getString(c, "site")))))))));
