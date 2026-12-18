@@ -175,7 +175,8 @@ public final class Watchtowers {
                 if (d < TOWN_GAP || d > radius || h[i][j] < sea + 6) continue;
                 // the tower, its bell and signal fire must fit under the build limit (boot check 2026-12-18: a tower on
                 // a peak at y 300 lost its bell and fire above y 320)
-                if (h[i][j] + ROOM_ABOVE > level.getMaxBuildHeight()) continue;
+                // (16 spare: the real ground on a peak can stand well above the generator's base height)
+                if (h[i][j] + ROOM_ABOVE + 16 > level.getMaxBuildHeight()) continue;
                 int max = Integer.MIN_VALUE, min = Integer.MAX_VALUE;
                 for (int a = Math.max(0, i - w); a <= Math.min(n - 1, i + w); a++) {
                     for (int b = Math.max(0, j - w); b <= Math.min(n - 1, j + w); b++) {
@@ -701,12 +702,22 @@ public final class Watchtowers {
                 if (a != b && Math.hypot(a.x() - b.x(), a.z() - b.z()) < SPACING) return a.name() + " and " + b.name() + " are too close";
             }
         }
-        Tower t = plan.get(0);
-        ChunkPos c = new ChunkPos(new BlockPos(t.x(), 0, t.z()));
-        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) level.getChunk(c.x + dx, c.z + dz);
+        // the first planned spot that takes a tower: one in water, on a build or too high for the build limit is
+        // skipped in the game too
         Saved s = Saved.get(level.getServer());
-        Result r = tryBuild(level, t, true);
-        if (r != Result.BUILT) return t.name() + " didn't build (" + r + ")";
+        Tower pick = null;
+        Result r = Result.SKIPPED;
+        String skipped = "";
+        for (int i = 0; i < Math.min(4, plan.size()) && r != Result.BUILT; i++) {
+            pick = plan.get(i);
+            ChunkPos c = new ChunkPos(new BlockPos(pick.x(), 0, pick.z()));
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) level.getChunk(c.x + dx, c.z + dz);
+            r = tryBuild(level, pick, true);
+            if (r != Result.BUILT) skipped += " " + pick.name() + " at " + pick.x() + " " + pick.z() + " (" + r + ")";
+        }
+        if (r != Result.BUILT) return "none of the first planned towers built:" + skipped;
+        if (!skipped.isEmpty()) KingdomCore.LOGGER.info("Watchtower check: skipped spots before one built:{}", skipped);
+        final Tower t = pick;
         BlockPos door = s.lastDoor;
         int bells = 0, ladders = 0, fires = 0;
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
