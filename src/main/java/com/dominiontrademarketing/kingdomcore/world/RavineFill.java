@@ -563,6 +563,7 @@ public final class RavineFill {
         int checked = 0;
         for (CaveEntrances.Entrance e : CaveEntrances.placed()) {
             if (!level.hasChunkAt(e.outside()) || !level.hasChunkAt(e.outside().relative(e.dir(), e.steps() + 4))) continue;
+            if (townBuiltOver(level, e)) continue;
             checked++;
             String walk = walkable(level, e);
             if (walk != null) broken.append(" CAVE_ENTRANCE_BROKEN [").append(e).append("]: ").append(walk).append(';');
@@ -658,9 +659,13 @@ public final class RavineFill {
         if (built == 0) bad.add("no cave entrance could be built in " + tries + " chunks");
         else {
             // every entrance built so far whose land is loaded, world generation's too (snowy peaks, slopes)
-            int walked = 0;
+            int walked = 0, underTown = 0;
             for (CaveEntrances.Entrance e : CaveEntrances.placed()) {
                 if (!level.hasChunkAt(e.outside()) || !level.hasChunkAt(e.outside().relative(e.dir(), e.steps() + 4))) continue;
+                if (townBuiltOver(level, e)) {
+                    underTown++;
+                    continue;
+                }
                 walked++;
                 String walk = walkable(level, e);
                 if (walk != null) bad.add("entrance " + e + ": " + walk);
@@ -672,7 +677,8 @@ public final class RavineFill {
                     }
                 }
             }
-            notes.add(walked + " entrances walked");
+            notes.add(walked + " entrances walked" + (underTown > 0 ? " (" + underTown + " skipped: a town was placed over them later)" : ""));
+            if (walked == 0) bad.add("no built entrance could be walked (all " + underTown + " are where a town was placed)");
         }
         notes.add("entrances built in " + built + " of " + tries + " chunks tried" + (first == null ? "" : ", first " + first.depth() + " deep"
                 + (first.steps2() > 0 ? " (switchback)" : "")) + "; " + CaveEntrances.failures());
@@ -680,6 +686,22 @@ public final class RavineFill {
     }
 
     /** Null when you can walk from outside the entrance down its stairs (and the switchback) into open cave; else what's wrong. */
+    /**
+     * An entrance that a town was placed over after it was built (only the tests do that: they generate land, then put
+     * a town on it, which levels the hills the entrances were in). No entrance is ever built this close to a town.
+     */
+    static boolean townBuiltOver(ServerLevel level, CaveEntrances.Entrance e) {
+        BlockPos p = e.outside();
+        if (new Zones(level.getServer()).protectedAt(p.getX(), p.getZ())) return true;
+        BlockPos test = testTown;
+        if (test != null && Math.hypot(p.getX() - test.getX(), p.getZ() - test.getZ()) < CaveEntrances.TOWN_GAP) return true;
+        BlockPos town = com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns.center(level.getServer());
+        return Math.hypot(p.getX() - town.getX(), p.getZ() - town.getZ()) < CaveEntrances.TOWN_GAP;
+    }
+
+    /** Boot check only: the middle of the town it placed on generated land (it registers no town zone there). */
+    public static volatile BlockPos testTown;
+
     static String walkable(ServerLevel level, CaveEntrances.Entrance e) {
         BlockPos p = e.outside();
         int gy = p.getY() - 1;

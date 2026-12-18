@@ -235,6 +235,8 @@ public final class SmokeTest {
             int dropped = com.dominiontrademarketing.kingdomcore.town.TownBuilder.buildNow(lvl, m, o.above(2));
             dropped += com.dominiontrademarketing.kingdomcore.town.TownBuilder.buildNow(lvl, m, o);
             ctx.getRootLogger().removeAppender(catcher);
+            // cave entrances generated here were just levelled with the hills: the entrance walk leaves them out
+            com.dominiontrademarketing.kingdomcore.world.RavineFill.testTown = new net.minecraft.core.BlockPos(cx, 0, cz);
             clearHostiles(server);
             String placed = com.dominiontrademarketing.kingdomcore.town.TownCheck.check(server, o, false);
             String edges = com.dominiontrademarketing.kingdomcore.town.TownCheck.edges(lvl, m, o);
