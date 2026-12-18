@@ -1443,7 +1443,11 @@ public final class PlaytestClient {
             shot(s, "mount-" + m);
             run(s, () -> Minecraft.getInstance().options.hideGui = false);
         }
-        // flying: on the Cinder Drake (the last one above, standing nearby), hold jump to climb, let go to glide down
+        // flying: on the Cinder Drake (the last one above), hold jump to climb, let go to glide down. Out in the open
+        // market square first: the Stablemaster works under the castle stable's roof, where a flyer can't climb.
+        int[] sky = pos("center");
+        cmd(s, "tp @s " + sky[0] + " " + sky[1] + " " + (sky[2] + 14));
+        waitTicks(s, 20);
         cmd(s, "kingdom mount whistle");
         waitFor(s, "on the Cinder Drake", () -> Minecraft.getInstance().player.getVehicle() instanceof com.dominiontrademarketing.kingdomcore.mount.MountEntity me && me.flies(), 60);
         run(s, () -> {
