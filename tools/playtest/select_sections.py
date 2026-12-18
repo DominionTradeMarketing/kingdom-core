@@ -41,7 +41,7 @@ SECTION_CALL = re.compile(r'section\(s, "([^"]+)"\)')
 ROOT_METHODS = {"mapNames": "map", "townNpcs": "npcs", "mounts": "mounts", "classes": "classes",
                 "qualityOfLife": "qol", "heldWeapons": "weapons", "nagaGate": "naga", "fastTravel": "travel",
                 "enemies": "enemies", "rareBosses": "bosses", "clan": "clan",
-                "combat": "combat", "wildSites": "wild", "ambience": "ambience", "towers": "towers"}
+                "combat": "combat", "wildSites": "wild", "ambience": "ambience", "towers": "towers", "roads": "roads"}
 
 
 def playtest_client_sections(text, changed_lines, rules):

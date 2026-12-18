@@ -111,6 +111,7 @@ public final class PlaytestClient {
         SECTION_KEYS.put("Caves: marked cave entrances you can walk down", "caves");
         SECTION_KEYS.put("World ambience: fireflies, falling leaves, pollen, birds", "ambience");
         SECTION_KEYS.put("Watchtowers: a tower on a hilltop, the view from the top, ringing the bell", "towers");
+        SECTION_KEYS.put("Wild roads: the road on from a town road's end", "roads");
     }
     /** Sections that need another one first in a targeted run (fast travel needs the Naga gate visited). */
     private static final Map<String, List<String>> SECTION_NEEDS = Map.of("travel", List.of("naga"));
@@ -356,6 +357,9 @@ public final class PlaytestClient {
 
         section(s, "Watchtowers: a tower on a hilltop, the view from the top, ringing the bell");
         later(s, PlaytestClient::towers);
+
+        section(s, "Wild roads: the road on from a town road's end");
+        later(s, PlaytestClient::roads);
 
         section(s, "Finish");
         waitTicks(s, 60);
@@ -2002,6 +2006,34 @@ public final class PlaytestClient {
             shot(x, "tower-survey-done");
             check(x, () -> chatAll().contains("Fast travel here is unlocked") ? null : "ringing the bell didn't finish a survey (chat: " + chatSince() + ")");
             run(x, () -> note("watchtower: " + name + " at " + bell.toShortString()));
+        });
+    }
+
+    /** Builds the start of the wild road nearest the town's south gate, stands on it and walks along it. */
+    private static void roads(List<Step> s) {
+        cmd(s, "time set noon");
+        cmd(s, "weather clear");
+        cmd(s, "gamemode survival");
+        later(s, x -> {
+            int[] c = pos("spawn");
+            // the town's south road ends about 320 blocks south of the main gate
+            tp(x, c[0] + 0.5, c[1] + 40, c[2] + 300.5, c[0], c[1], c[2] + 400);
+            run(x, () -> chatMark = CHAT.size());
+            cmd(x, "kingdom admin wild roads build");
+            waitFor(x, "a wild road", () -> chatSince().contains("ROAD ") || chatSince().contains("No wild roads") || chatSince().contains("No town roads"), 20 * 240);
+            check(x, () -> chatSince().contains("ROAD ") ? null : "no wild road was built (chat: " + chatSince() + ")");
+            waitTicks(x, 100);
+            shot(x, "road-start");
+            run(x, () -> {
+                var p = Minecraft.getInstance().player.blockPosition();
+                var under = Minecraft.getInstance().level.getBlockState(p.below());
+                var feet = Minecraft.getInstance().level.getBlockState(p);
+                note("standing on " + under.getBlock().getName().getString() + " / " + feet.getBlock().getName().getString() + " at " + p.toShortString());
+            });
+            cmd(x, "time set 13000");
+            waitTicks(x, 60);
+            shot(x, "road-dusk-lanterns");
+            cmd(x, "time set noon");
         });
     }
 

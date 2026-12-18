@@ -305,6 +305,10 @@
     ],
     "towers": [
       "src/main/java/com/dominiontrademarketing/kingdomcore/wild/Watchtowers.java"
+    ],
+    "roads": [
+      "src/main/java/com/dominiontrademarketing/kingdomcore/wild/WildRoads.java",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/town/RoadKit.java"
     ]
   },
   "section_names": {
@@ -329,7 +333,8 @@
     "Wild sites: natural ruins and camps, guards, your own share, the journal": "wild",
     "Caves: marked cave entrances you can walk down": "caves",
     "World ambience: fireflies, falling leaves, pollen, birds": "ambience",
-    "Watchtowers: a tower on a hilltop, the view from the top, ringing the bell": "towers"
+    "Watchtowers: a tower on a hilltop, the view from the top, ringing the bell": "towers",
+    "Wild roads: the road on from a town road's end": "roads"
   },
   "_shards": "Full runs (main, batches, nightly, PRs that need every section) split the play test into these groups, run side by side. Each group is an unbroken run of sections in the full play test's order, so every section but a group's first starts from the same state as in one long run (a section can count on what the one before it left: class picked, place, level). Keep groups about the same length (about 6 minutes of sections plus 4 of joining). A section missing here goes to the last group.",
   "shards": [
@@ -359,7 +364,8 @@
       "caves",
       "wild",
       "ambience",
-      "towers"
+      "towers",
+      "roads"
     ]
   ]
 }
