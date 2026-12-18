@@ -216,7 +216,8 @@ public final class TownNpcs {
             int have = GearPath.owned(player, set);
             d.info(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(GearPath.item(set, 2)).toString(),
                     "Tier " + set.tier() + " · " + set.name() + "  " + have + "/" + GearPath.PIECES.length,
-                    GearPath.howTo(set) + " · full set: " + set.bonus().text());
+                    // where each part comes from is on the next-piece rows below; here it would wrap past 3 lines
+                    GearPath.howTo(set).replaceAll(" \\([^)]*\\)", "") + " · full set: " + set.bonus().text());
             d.tag(GearPath.tag(player, set, goal));
         }
         List<GearPath.Step> next = GearPath.next(player, cls);

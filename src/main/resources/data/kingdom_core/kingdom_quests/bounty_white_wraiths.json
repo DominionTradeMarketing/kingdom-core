@@ -3,7 +3,7 @@
   "giver": "quest_board",
   "repeatable": true,
   "cooldown_minutes": 60,
-  "description": "Blizzard wraiths are freezing travellers on the snow roads. Clear them.",
+  "description": "Blizzard wraiths haunt the snow roads. Clear them.",
   "objectives": [
     {
       "type": "kill",
