@@ -1,0 +1,16 @@
+{
+  "type": "kingdom_core:gear_upgrade",
+  "template": {
+    "item": "kingdom_core:golem_crystal"
+  },
+  "base": {
+    "item": "kingdom_core:deepsteel_warrior_chestplate"
+  },
+  "addition": {
+    "item": "kingdom_core:ghastglass_steel"
+  },
+  "result": {
+    "id": "kingdom_core:ghastglass_warrior_chestplate",
+    "count": 1
+  }
+}

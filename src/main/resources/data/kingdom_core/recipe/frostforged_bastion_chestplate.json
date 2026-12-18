@@ -1,0 +1,16 @@
+{
+  "type": "kingdom_core:gear_upgrade",
+  "template": {
+    "item": "kingdom_core:frost_shard"
+  },
+  "base": {
+    "item": "kingdom_core:ghastglass_bastion_chestplate"
+  },
+  "addition": {
+    "item": "kingdom_core:frostforged_steel"
+  },
+  "result": {
+    "id": "kingdom_core:frostforged_bastion_chestplate",
+    "count": 1
+  }
+}

@@ -13,6 +13,11 @@ Merge by hand only if the pull request changes `.github/workflows/` (those can't
   workflows, the play test harness) runs every section. The job summary says what was picked and why.
   Try the rules: `python3 tools/playtest/select_sections.py --files <paths>`.
 - A newer push to the same pull request cancels the older run.
+- **Every-section runs are split in 3** (`shards` in `sections.json`), run side by side: about 10 minutes
+  instead of 23. A new play test section needs a key in `PlaytestClient.SECTION_KEYS`, its files in
+  `sections.json`, and a place in `shards` (otherwise it joins the last group).
+- The Windows install test runs on a pull request only when it changes `tools/clientpack/`,
+  `server/xelabrain/setup.sh` or workflows; main, batches and the nightly run always run it.
 
 ## Batch merge (`batch-merge.yml`: when a PR gets `ready`, when any Build finishes, and every 15 minutes)
 1. Takes open, non-draft pull requests labeled `ready` whose own checks are green.

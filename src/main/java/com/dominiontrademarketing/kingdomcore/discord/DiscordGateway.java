@@ -206,9 +206,16 @@ final class DiscordGateway {
 
     // ---------------------------------------------------------------- slash commands
 
+    /** Xela's command; keep the same name and option as tools/xela/bot.py. */
+    static final String ASK = "ask";
+
     static final List<String[]> COMMANDS = List.of(
             new String[] {"join", "How to install the modpack and join the server"},
-            new String[] {"online", "Who is playing right now"});
+            new String[] {"online", "Who is playing right now"},
+            // Answered by Xela (tools/xela/bot.py, its own program), not by the mod. It is listed here only because
+            // the PUT below replaces the whole command list: leaving it out would delete Xela's command on every start.
+            new String[] {ASK, "Ask Xela how something in Kingdom Core works", "question", "What do you want to know?"});
+
 
     private void registerCommands(String appId) {
         DiscordBridge.Result ch = host.rest("GET", DiscordBridge.API + "/channels/" + channelId, null);
@@ -223,6 +230,17 @@ final class DiscordGateway {
             o.addProperty("name", c[0]);
             o.addProperty("description", c[1]);
             o.addProperty("type", 1);
+            if (c.length >= 4) {
+                JsonObject opt = new JsonObject();
+                opt.addProperty("type", 3); // string
+                opt.addProperty("name", c[2]);
+                opt.addProperty("description", c[3]);
+                opt.addProperty("required", true);
+                opt.addProperty("max_length", 300);
+                JsonArray opts = new JsonArray();
+                opts.add(opt);
+                o.add("options", opts);
+            }
             cmds.add(o);
         }
         // PUT replaces this bot's commands in that server with exactly these (safe to repeat every start).
@@ -241,7 +259,7 @@ final class DiscordGateway {
         Supplier<String> text = switch (name) {
             case "join" -> host::joinText;
             case "online" -> host::onlineText;
-            default -> null;
+            default -> null; // includes /ask, which Xela answers
         };
         if (text == null) return;
         JsonObject data = new JsonObject();

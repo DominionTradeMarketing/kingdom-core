@@ -104,6 +104,7 @@ jobs:
     outputs:
       matrix: ${{ steps.pick.outputs.matrix }}
       full: ${{ steps.pick.outputs.full }}
+      windows: ${{ steps.pick.outputs.windows }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -125,8 +126,27 @@ jobs:
             SEL=$(python3 tools/playtest/select_sections.py "$BASE" "$HEAD" 2> why.txt) || SEL=all
             cat why.txt
           fi
-          echo "matrix=[\"$SEL\"]" >> "$GITHUB_OUTPUT"
-          [ "$SEL" = all ] && echo "full=true" >> "$GITHUB_OUTPUT" || echo "full=false" >> "$GITHUB_OUTPUT"
+          if [ "$SEL" = all ]; then
+            # every section: split into the groups in sections.json and run them side by side
+            MATRIX=$(python3 -c "
+          import json
+          d = json.load(open('tools/playtest/sections.json'))
+          groups = [list(g) for g in d['shards']]
+          placed = {k for g in groups for k in g}
+          groups[-1] += [k for k in d['sections'] if k not in placed]
+          print(json.dumps([','.join(g) for g in groups]))")
+            echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"; echo "full=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "matrix=[\"$SEL\"]" >> "$GITHUB_OUTPUT"; echo "full=false" >> "$GITHUB_OUTPUT"
+          fi
+          # The Windows friend-install test only matters to a pull request that changes the pack or its
+          # installer; every full run (main, batches, nightly) still runs it.
+          WIN=true
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ "$SEL" != all ]; then
+            CHANGED=$(git diff --name-only "$BASE" "$HEAD")
+            grep -qE '^(tools/clientpack/|server/xelabrain/setup\.sh|\.github/workflows/)' <<< "$CHANGED" || WIN=false
+          fi
+          echo "windows=$WIN" >> "$GITHUB_OUTPUT"
           { echo "### Play test sections: \`$SEL\`"; echo; if [ -f why.txt ]; then sed 's/^ */- /' why.txt; fi; } >> "$GITHUB_STEP_SUMMARY"
 
   build:
@@ -331,7 +351,8 @@ jobs:
   # that the desktop shortcut's update picks up a new mod jar. (Signing in and playing needs a real
   # Microsoft account, so the game itself is played by the Linux play test.)
   windows-install:
-    needs: build
+    needs: [build, plan]
+    if: needs.plan.outputs.windows == 'true'
     runs-on: windows-latest
     timeout-minutes: 20
     defaults:
@@ -430,7 +451,7 @@ jobs:
           exit 0
 
   playtest:
-    name: Agent play test (real server + real client)${{ matrix.sections != 'all' && format(' [{0}]', matrix.sections) || '' }}
+    name: Agent play test (real server + real client)${{ (strategy.job-total > 1 || matrix.sections != 'all') && format(' [{0}]', matrix.sections) || '' }}
     needs: [build, plan]
     strategy:
       fail-fast: false
@@ -580,7 +601,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: playtest${{ strategy.job-total > 1 && format('-{0}', matrix.sections) || '' }}
+          name: playtest${{ strategy.job-total > 1 && format('-{0}', strategy.job-index) || '' }}
           path: playtest-out/
           if-no-files-found: warn
 
@@ -609,6 +630,38 @@ jobs:
           ls playtest-out/crash-reports/* >/dev/null 2>&1 && { echo "::error::The game crashed"; ok=0; }
           [ "$ok" = 1 ] && echo "Play test passed."
           [ "$ok" = 1 ]
+
+  # A play test split into groups publishes all of them together to the playtest-results branch
+  # (one folder per group, plus every report in playtest-report.md).
+  playtest-results:
+    needs: [plan, playtest]
+    if: always() && needs.plan.outputs.full == 'true' && needs.playtest.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: playtest-*
+          path: out
+      - name: Publish results to the playtest-results branch
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd out
+          echo "run $GITHUB_RUN_ID, commit $GITHUB_SHA, ref $GITHUB_REF (play test in groups: one folder each)" > RUN.txt
+          for d in playtest-*/; do
+            echo "# ${d%/}" >> playtest-report.md; cat "$d/playtest-report.md" >> playtest-report.md 2>/dev/null || echo "(no report)" >> playtest-report.md
+            cat "$d/log-errors.txt" >> log-errors.txt 2>/dev/null || true
+          done
+          git init -q -b playtest-results
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "Play test of ${GITHUB_SHA} (run ${GITHUB_RUN_ID})"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" playtest-results
 
   # Marks this exact code as fully tested, so main can reuse the jar after the merge.
   # Only a run with every play test section counts as fully tested (a targeted PR run does not).

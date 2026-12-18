@@ -163,6 +163,10 @@ public final class KingdomCommand {
                 .then(Commands.literal("kick").then(Commands.argument("name", StringArgumentType.word())
                         .executes(c -> reply(c, p -> Clans.kick(p, StringArgumentType.getString(c, "name"))))))
                 .then(Commands.literal("disband").then(Commands.literal("confirm").executes(c -> reply(c, Clans::disband))))
+                .then(Commands.literal("start").executes(c -> reply(c, p -> {
+                    com.dominiontrademarketing.kingdomcore.kingdom.KingdomGuide.open(p);
+                    return Component.empty();
+                })))
                 .then(Commands.literal("heart")
                         .executes(c -> reply(c, Clans::plantHeart))
                         .then(Commands.literal("pickup").then(Commands.literal("confirm").executes(c -> reply(c, Clans::removeHeart)))))
@@ -219,6 +223,7 @@ public final class KingdomCommand {
         return Commands.literal("module").then(Commands.argument("uid", IntegerArgumentType.integer(1))
                 .then(Commands.literal("upgrade").executes(c -> reply(c, p -> Kingdoms.upgrade(p, IntegerArgumentType.getInteger(c, "uid")))))
                 .then(Commands.literal("move").executes(c -> reply(c, p -> Blueprints.giveMove(p, IntegerArgumentType.getInteger(c, "uid")))))
+                .then(Commands.literal("repair").executes(c -> reply(c, p -> Kingdoms.repair(p, IntegerArgumentType.getInteger(c, "uid")))))
                 .then(Commands.literal("demolish").then(Commands.literal("confirm")
                         .executes(c -> reply(c, p -> Kingdoms.demolish(p, IntegerArgumentType.getInteger(c, "uid"))))))
                 .then(Commands.literal("theme").then(Commands.argument("theme", StringArgumentType.word()).suggests(THEMES)
@@ -359,7 +364,16 @@ public final class KingdomCommand {
                 // Dungeon raids: wake or clear the next hall of your run; "all" clears every hall and puts you in the arena.
                 .then(Commands.literal("dungeon").then(Commands.literal("skip")
                         .executes(c -> reply(c, p -> DungeonManager.adminSkip(p, false)))
-                        .then(Commands.literal("all").executes(c -> reply(c, p -> DungeonManager.adminSkip(p, true))))))
+                        .then(Commands.literal("all").executes(c -> reply(c, p -> DungeonManager.adminSkip(p, true)))))
+                        // Give a player a boss clear they missed (works from the server console too).
+                        .then(Commands.literal("credit").then(Commands.argument("player", EntityArgument.player())
+                                .then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)
+                                        .executes(c -> {
+                                            var target = EntityArgument.getPlayer(c, "player");
+                                            Component msg = DungeonManager.adminCredit(c.getSource().getServer(), target, StringArgumentType.getString(c, "id"));
+                                            c.getSource().sendSuccess(() -> msg, true);
+                                            return 1;
+                                        })))))
                 .then(Commands.literal("setgate").then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)
                         .executes(c -> reply(c, p -> DungeonManager.setGate(p, StringArgumentType.getString(c, "id"))))))
                 .then(Commands.literal("removegate").then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)

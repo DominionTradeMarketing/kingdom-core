@@ -45,9 +45,17 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 public final class Gear {
     /** Set ids, in display order. Items are registered before data packs load, so the list lives here. */
     public static final List<String> SETS = List.of(
-            "levy", "alley", "fletcher", "gatekeeper", "hedge",
-            "trollhewn", "mirefang", "greenwood", "shaleguard", "gloomspun",
-            "kingsward", "duskwoven", "starfall", "dawnwall", "emberveil");
+            "levy", "alley", "fletcher", "hedge", "gatekeeper",
+            "trollhewn", "mirefang", "greenwood", "gloomspun", "shaleguard",
+            "kingsward", "duskwoven", "starfall", "emberveil", "dawnwall",
+            // the 10-tier ladder (tools/gear/make_tiers.py): tiers 2, 4, 5, 7, 8, 9 and 10
+            "steel_warrior", "steel_assassin", "steel_archer", "steel_mage", "steel_bastion",
+            "lichbound_warrior", "lichbound_assassin", "lichbound_archer", "lichbound_mage", "lichbound_bastion",
+            "silverthorn_warrior", "silverthorn_assassin", "silverthorn_archer", "silverthorn_mage", "silverthorn_bastion",
+            "deepsteel_warrior", "deepsteel_assassin", "deepsteel_archer", "deepsteel_mage", "deepsteel_bastion",
+            "ghastglass_warrior", "ghastglass_assassin", "ghastglass_archer", "ghastglass_mage", "ghastglass_bastion",
+            "frostforged_warrior", "frostforged_assassin", "frostforged_archer", "frostforged_mage", "frostforged_bastion",
+            "crown_warrior", "crown_assassin", "crown_archer", "crown_mage", "crown_bastion");
     public static final EquipmentSlot[] ARMOR_SLOTS = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(KingdomCore.MODID);
@@ -71,6 +79,7 @@ public final class Gear {
         GearUpgradeRecipe.register(modBus);
         modBus.addListener(Gear::onCreativeTabs);
         GearBonuses.register(NeoForge.EVENT_BUS);
+        GearTiers.register(NeoForge.EVENT_BUS);
         WeaponRolls.register(modBus, NeoForge.EVENT_BUS);
         if (FMLEnvironment.dist == Dist.CLIENT) GearClient.init(modBus);
     }

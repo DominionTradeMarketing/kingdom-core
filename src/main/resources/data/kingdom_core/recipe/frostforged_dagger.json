@@ -1,0 +1,16 @@
+{
+  "type": "kingdom_core:gear_upgrade",
+  "template": {
+    "item": "kingdom_core:frost_shard"
+  },
+  "base": {
+    "item": "kingdom_core:ghastglass_dagger"
+  },
+  "addition": {
+    "item": "kingdom_core:frostforged_steel"
+  },
+  "result": {
+    "id": "kingdom_core:frostforged_dagger",
+    "count": 1
+  }
+}

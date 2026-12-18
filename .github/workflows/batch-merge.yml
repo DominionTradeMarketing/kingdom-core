@@ -60,6 +60,7 @@ jobs:
           gh api "repos/$REPO/labels/batch-failed" >/dev/null 2>&1 || gh api "repos/$REPO/labels" -f name=batch-failed -f color=d93f0b \
             -f description="Failed in a batch merge run, see the comment" >/dev/null
           PRS=""
+          HEADS=""
           for N in $(gh api "repos/$REPO/pulls?state=open&per_page=100&sort=created&direction=asc" \
               -q '.[] | select(.draft | not) | select(.head.repo.full_name == "'"$REPO"'") | select([.labels[].name] | index("ready")) | select([.labels[].name] | index("batch-failed") | not) | .number'); do
             HEAD=$(gh api "repos/$REPO/pulls/$N" -q .head.sha)
@@ -73,9 +74,12 @@ jobs:
               echo "#$N: its checks aren't all green yet ($STATES)"; continue
             fi
             PRS="$PRS $N"
+            HEADS="$HEADS $N=$HEAD"
           done
           PRS=$(echo $PRS)
           echo "prs=$PRS" >> "$GITHUB_OUTPUT"
+          # the exact commits whose checks were green: only these get tested and merged
+          echo "heads=$(echo $HEADS)" >> "$GITHUB_OUTPUT"
           echo "Ready and green: ${PRS:-none}"
 
       - name: Merge them on top of main (batch branch)
@@ -87,8 +91,13 @@ jobs:
           BASE=$(git rev-parse origin/main)
           git checkout -q -B batch "$BASE"
           IN=""
+          HEADS="${{ steps.pick.outputs.heads }}"
           for N in ${{ steps.pick.outputs.prs }}; do
             git fetch -q origin "pull/$N/head:pr-$N"
+            WANT=$(tr ' ' '\n' <<< "$HEADS" | sed -n "s/^$N=//p")
+            if [ "$(git rev-parse "pr-$N")" != "$WANT" ]; then
+              echo "#$N got a new commit after its checks passed; it waits for the next batch."; continue
+            fi
             if git merge -q --no-ff --no-edit -m "Merge pull request #$N" "pr-$N"; then
               IN="$IN $N"
             else
@@ -141,19 +150,35 @@ jobs:
             echo "Main moved during the test; the pull requests stay ready for the next batch." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
+          MERGED=""
           for N in ${{ steps.merge.outputs.prs }}; do
-            gh api -X PUT "repos/$REPO/pulls/$N/merge" -f merge_method=merge \
-              -f commit_title="Merge pull request #$N (batch)" -q .sha || { echo "::error::Merging #$N failed"; exit 1; }
-            gh api -X DELETE "repos/$REPO/issues/$N/labels/ready" >/dev/null 2>&1 || true
+            # merge exactly the commit that was tested: GitHub refuses if the pull request got a new
+            # commit during the test, and that pull request just waits for the next batch
+            SHA=$(tr ' ' '\n' <<< "${{ steps.pick.outputs.heads }}" | sed -n "s/^$N=//p")
+            if gh api -X PUT "repos/$REPO/pulls/$N/merge" -f merge_method=merge -f sha="$SHA" \
+                -f commit_title="Merge pull request #$N (batch)" -q .sha; then
+              gh api -X DELETE "repos/$REPO/issues/$N/labels/ready" >/dev/null 2>&1 || true
+              MERGED="$MERGED $N"
+            else
+              echo "::warning::#$N wasn't merged (a new commit during the test?); it stays ready for the next batch."
+              echo "#$N left for the next batch (changed during the test)." >> "$GITHUB_STEP_SUMMARY"
+            fi
           done
+          MERGED=$(echo $MERGED)
+          [ -n "$MERGED" ] || { echo "Nothing merged."; exit 0; }
           # merges made by this workflow don't start Build on main by themselves, so start it
           # (it reuses the batch's jar when main's code matches what was tested, then the server updates)
           gh api -X POST "repos/$REPO/actions/workflows/build.yml/dispatches" -f ref=main
-          echo "### Merged #${{ steps.merge.outputs.prs }}" | sed 's/ / #/g;s/##/#/' >> "$GITHUB_STEP_SUMMARY"
+          echo "### Merged #$MERGED" | sed 's/ / #/g;s/##/#/' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Report a failed batch
         if: steps.test.outputs.conclusion != '' && steps.test.outputs.conclusion != 'success'
         run: |
+          if [ "${{ steps.test.outputs.conclusion }}" = cancelled ]; then
+            # someone stopped the run (not a test failure): the pull requests stay ready for the next batch
+            echo "The batch's Build run was cancelled; nothing is labeled, the next batch retries them." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           RUN_URL="$GITHUB_SERVER_URL/$REPO/actions/runs/${{ steps.test.outputs.run }}"
           for N in ${{ steps.merge.outputs.prs }}; do
             gh api "repos/$REPO/issues/$N/labels" -f 'labels[]=batch-failed' >/dev/null

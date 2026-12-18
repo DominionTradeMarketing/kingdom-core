@@ -1,0 +1,21 @@
+# Xela, the Discord helper that answers players' questions about the game (tools/xela/bot.py).
+# Installed by xela-setup.sh as a systemd *user* unit; logs: journalctl --user -u xela-helper -f
+[Unit]
+Description=Xela Discord helper for Kingdom Core
+After=network-online.target lmstudio.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+Environment=PYTHONUNBUFFERED=1
+Environment=KC_SERVER_DIR=@SERVER_DIR@
+WorkingDirectory=@REPO_DIR@
+ExecStart=@SERVER_DIR@/xela-venv/bin/python @REPO_DIR@/tools/xela/bot.py
+Restart=always
+RestartSec=10
+# A small, polite neighbour: the Minecraft server comes first.
+Nice=5
+MemoryMax=1G
+
+[Install]
+WantedBy=default.target

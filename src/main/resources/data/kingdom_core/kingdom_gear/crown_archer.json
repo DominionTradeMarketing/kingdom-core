@@ -1,0 +1,29 @@
+{
+  "_comment": "Draft numbers, written by tools/gear/make_tiers.py (edit the curve there). Item stats are read when the game starts; set_bonus.amount also reloads with /reload. damage and speed are what the tooltip shows.",
+  "name": "Crown",
+  "class": "archer",
+  "tier": 10,
+  "armor": {
+    "helmet": 3,
+    "chestplate": 6,
+    "leggings": 5,
+    "boots": 2,
+    "toughness": 3,
+    "health": 8,
+    "durability": 52,
+    "enchantability": 21,
+    "sound": "leather",
+    "repair": "kingdom_core:crownmetal"
+  },
+  "weapon": {
+    "id": "crown_bow",
+    "type": "bow",
+    "durability": 3000,
+    "arrow_bonus": 1.35
+  },
+  "set_bonus": {
+    "type": "arrow_slow",
+    "amount": 0.28,
+    "text": "28% chance for arrows to slow the target for 2s"
+  }
+}
