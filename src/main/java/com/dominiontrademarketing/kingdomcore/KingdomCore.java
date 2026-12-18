@@ -96,6 +96,7 @@ public class KingdomCore {
         bus.addListener(com.dominiontrademarketing.kingdomcore.travel.Travel::register);
         bus.addListener(TownCommands::register);
         bus.addListener(PartyManager::onIncomingDamage);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.companion.CompanionEntity::onIncomingDamage);
         bus.addListener(PartyManager::onLivingDeath);
         bus.addListener(PartyManager::onLogin);
         bus.addListener(com.dominiontrademarketing.kingdomcore.skills.ArcherAmmo::onGetProjectile);
