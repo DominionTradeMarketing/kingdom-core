@@ -83,7 +83,8 @@ regions-unexplored, lithostitched (Regions Unexplored adds new blocks), geckolib
 better-combat with playeranimator and cloth-config (animated swings and combos), and fantasy_armor with
 fantasy_weapons (the 3D armor and big weapon models our class gear wears; approved 2026-12-18).
 Tectonic is server only. The friends' pack also adds client-only AmbientSounds with its library CreativeCore
-(birds, crickets, wind and water sounds; approved 2026-12-18); the server doesn't need them.
+(birds, crickets, wind and water sounds; approved 2026-12-18); the server doesn't need them. It also adds client-only
+LambDynamicLights (a held torch lights the ground around you; approved 2026-12-18, see `docs/lighting.md`).
 
 ## 6. Keep the laptop awake
 

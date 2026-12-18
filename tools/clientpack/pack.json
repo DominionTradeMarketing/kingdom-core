@@ -79,6 +79,11 @@
       "path": "mods"
     },
     {
+      "slug": "lambdynamiclights",
+      "file": "lambdynamiclights-4.8.12+1.21.1.jar",
+      "path": "mods"
+    },
+    {
       "slug": "complementary-reimagined",
       "file": "ComplementaryReimagined_r5.10.1.zip",
       "path": "shaderpacks",
