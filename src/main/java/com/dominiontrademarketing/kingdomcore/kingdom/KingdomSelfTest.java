@@ -399,6 +399,18 @@ public final class KingdomSelfTest {
                 else check(level, grown, bad);
             }
 
+            // Crown: every boss gate, not a final boss that doesn't exist yet
+            int tierWas = clan.tier;
+            clan.tier = com.dominiontrademarketing.kingdomcore.rules.KingdomTiers.MAX_TIER - 1;
+            String crown = Kingdoms.tierUpProblem(server, clan);
+            if (crown == null || !crown.contains("every boss gate")) bad.add("crown without every gate: " + crown);
+            java.util.Set<String> clears = data.player(king.getUUID()).bossClears;
+            java.util.Set<String> clearsWas = new java.util.HashSet<>(clears);
+            clears.addAll(Definitions.dungeons().keySet());
+            if (Kingdoms.tierUpProblem(server, clan) != null) bad.add("crown blocked with every gate beaten: " + Kingdoms.tierUpProblem(server, clan));
+            clears.retainAll(clearsWas);
+            clan.tier = tierWas;
+
             // crafting stations, wards, runes and production
             craftCheck(server, king, clan, bad, notes, baseX, baseZ);
             // clan NPCs: hiring, wages, perks, expeditions, training and their entities

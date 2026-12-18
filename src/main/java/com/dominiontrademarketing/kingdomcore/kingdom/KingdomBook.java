@@ -1,5 +1,6 @@
 package com.dominiontrademarketing.kingdomcore.kingdom;
 
+import java.util.List;
 import java.util.Map;
 
 import com.dominiontrademarketing.kingdomcore.data.Clan;
@@ -175,6 +176,11 @@ public final class KingdomBook {
             String boss = k.bossFor(next);
             n.addProperty("boss", Kingdoms.bossName(boss));
             n.addProperty("bossBeaten", boss.isEmpty() || Kingdoms.bossBeaten(player.server, clan, boss));
+            if (Kingdoms.isAllGates(boss)) {
+                List<String> left = Kingdoms.gatesLeft(player.server, clan);
+                n.addProperty("bossTip", left.isEmpty() ? "Your clan has beaten every boss gate."
+                        : "Clan members must beat every boss gate. Still to go: " + String.join(", ", left) + ".");
+            }
             n.addProperty("cost", Kingdoms.costText(k.coinsFor(next), ModuleBlocks.materials(k.materialsFor(next), null)).getString());
             // the same cost as icons for the Kingdom tab: coins, then each material with what the clan stock holds
             n.addProperty("coins", k.coinsFor(next));

@@ -265,12 +265,32 @@ public final class Kingdoms {
         int next = clan.tier + 1;
         KingdomSettings k = Definitions.kingdom();
         String boss = k.bossFor(next);
-        if (!boss.isEmpty() && !bossBeaten(server, clan, boss)) return "A clan member must beat the " + bossName(boss) + " first.";
+        if (isAllGates(boss)) {
+            List<String> left = gatesLeft(server, clan);
+            if (!left.isEmpty()) return "Clan members must beat every boss gate first. Still to go: " + String.join(", ", left) + ".";
+        } else if (!boss.isEmpty() && !bossBeaten(server, clan, boss)) return "A clan member must beat the " + bossName(boss) + " first.";
         if (!clan.has("keep")) return "Build your Keep first.";
         return null;
     }
 
+    /**
+     * The Crown's requirement: every boss gate beaten by some clan member. Also stands in for "final_boss" until a final
+     * boss exists (2026-12-18: Crown and the Wonder were unreachable because it didn't).
+     */
+    static boolean isAllGates(String boss) {
+        return boss.equals("all_gates") || (boss.equals("final_boss") && Definitions.dungeon("final_boss") == null
+                && Definitions.bestiary().get("final_boss") == null);
+    }
+
+    /** Names of the boss gates no clan member has beaten yet. */
+    static List<String> gatesLeft(MinecraftServer server, Clan clan) {
+        List<String> left = new ArrayList<>();
+        for (String id : Definitions.dungeons().keySet()) if (!bossBeaten(server, clan, id)) left.add(bossName(id));
+        return left;
+    }
+
     public static boolean bossBeaten(MinecraftServer server, Clan clan, String boss) {
+        if (isAllGates(boss)) return !Definitions.dungeons().isEmpty() && gatesLeft(server, clan).isEmpty();
         KingdomData data = KingdomData.get(server);
         for (UUID m : clan.members) if (data.player(m).bossClears.contains(boss)) return true;
         return false;
@@ -281,6 +301,7 @@ public final class Kingdoms {
         if (b != null) return b.name();
         var d = Definitions.dungeon(boss);
         if (d != null) return d.name();
+        if (isAllGates(boss)) return "every boss gate";
         if (boss.equals("final_boss")) return "final boss";
         return boss.replace('_', ' ');
     }

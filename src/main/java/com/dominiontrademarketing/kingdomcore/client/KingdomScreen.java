@@ -570,7 +570,8 @@ public class KingdomScreen extends Screen implements LayoutCheck {
             boolean beaten = ClientState.bool(n, "bossBeaten");
             String boss = ClientState.str(n, "boss");
             text(lx, ly, "Next: " + ClientState.str(n, "name") + (boss.isEmpty() ? "" : " · " + boss + (beaten ? " §a✔" : " §c✘")), 0xFFFFFFFF,
-                    boss.isEmpty() ? "" : (beaten ? "A clan member has beaten the " : "A clan member must beat the ") + boss + " first.", lw);
+                    boss.isEmpty() ? "" : !ClientState.str(n, "bossTip").isEmpty() ? ClientState.str(n, "bossTip")
+                            : (beaten ? "A clan member has beaten the " : "A clan member must beat the ") + boss + " first.", lw);
             ly += 11;
             // the cost as coins and item icons, never a cut-off line
             String coins = ClientState.integer(n, "coins") + " coins";
