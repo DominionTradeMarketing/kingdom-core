@@ -511,7 +511,7 @@ def tree(x, z, kind=None):
                 for dz in range(-r, r + 1):
                     if abs(dx) + abs(dz) <= r + 1 and get(x + dx, yy, z + dz) == "minecraft:air":
                         put(x + dx, yy, z + dz, leaves)
-        put(x, y + h + 3, z, leaves)
+        put(x, y + h + 2, z, leaves)   # caps the trunk (logs end at y+h+1)
         return
     for i in range(h):
         put(x, y + i, z, f"{kind}_log")
@@ -576,14 +576,20 @@ def timber_walls(x0, z0, x1, z1, y0, h, plaster="calcite", frame="dark_oak_log",
                 put(x, y, z, s)
 
 
+def _door_near(x, y, z):
+    return any("_door" in get(x + dx, y + dy, z + dz)
+               for dx in (-1, 0, 1) for dz in (-1, 0, 1) for dy in (-2, -1, 0, 1))
+
+
 def windows(x0, z0, x1, z1, y, step=4):
+    # windows sit flush in the wall, two blocks clear of corners and never beside a door (check_windows)
     for x in range(x0 + 2, x1 - 1, step):
         for z in (z0, z1):
-            if "door" not in get(x, y, z):
+            if not _door_near(x, y, z):
                 put(x, y, z, "glass_pane")
     for z in range(z0 + 2, z1 - 1, step):
         for x in (x0, x1):
-            if "door" not in get(x, y, z):
+            if not _door_near(x, y, z):
                 put(x, y, z, "glass_pane")
 
 
@@ -1064,11 +1070,12 @@ def stone_hall(x0, z0, w, d, front, npc=None, courtyard=True, colors=("blue", "y
     fill(x0, y0 - 1, z0, x1, y0 - 1, z1, "polished_andesite")
     stone_box(x0, y0, z0, x1, y0 + h - 1, z1, floor="polished_andesite")
     # buttresses + tall windows
-    for x in range(x0 + 3, x1 - 1, 4):
+    # tall windows halfway between the buttresses (every 4 from the corner), never against one
+    for x in range(x0 + 2, x1 - 1, 4):
         for z in (z0, z1):
             for y in range(y0 + 2, y0 + 7):
                 put(x, y, z, "glass_pane" if y < y0 + 6 else "stone_bricks")
-    for z in range(z0 + 3, z1 - 1, 4):
+    for z in range(z0 + 2, z1 - 1, 4):
         for x in (x0, x1):
             for y in range(y0 + 2, y0 + 6):
                 put(x, y, z, "glass_pane")
@@ -2794,7 +2801,7 @@ def wells(near):
     placed = 0
     for nx, nz in near:
         done = False
-        for r in range(0, 14):
+        for r in range(0, 20):
             for dx in range(-r, r + 1):
                 for dz in range(-r, r + 1):
                     if done or max(abs(dx), abs(dz)) != r:
@@ -2984,14 +2991,18 @@ def place_near(fn, x0, z0, w, d, reach=16):
     return False
 
 
-def town_life():
+def town_districts():
+    """The bigger town-life places, laid out before the houses so they get the room they need."""
     place_near(orchard, 46, 112, 33, 31)
     place_near(herb_garden, 72, 176, 29, 27)
     place_near(tavern_garden, 20, 204, 23, 21)
     place_near(meadow, 12, 66, 31, 31)
     place_near(training_yard, 236, 170, 38, 28, reach=24)
     place_near(workshop, 196, 200, 17, 11, reach=24)
-    wells([(200, 236), (96, 236), (220, 170), (104, 136)])
+
+
+def town_life():
+    wells([(200, 236), (96, 236), (220, 170), (104, 136), (60, 150), (250, 232), (186, 120)])
     print("house yards:", YARDS)
 
 
@@ -3016,6 +3027,7 @@ def build():
     mark(228, 112, 268, 152, 1)
     for (x, z, w, d) in ((22, 236, 13, 11),):
         farm(x, z, w, d)
+    town_districts()
     n = place_houses()
     pens()
     town_life()
@@ -3023,6 +3035,7 @@ def build():
     decorate()
     entrances()
     storybook_theme()
+    fix_windows()
     fix_support()
     fix_floating()
     connect_shapes()
@@ -3818,6 +3831,93 @@ def check_doorways():
     return not bad
 
 
+def _window_problems():
+    """Every glass pane that breaks the window rule (person, 2026-12-18: "Stop doing this with windows"):
+    a window sits flush in a straight wall (wall or window on both sides along the wall, open on at least one
+    face), never beside a door (within 1 block, door height), never at a corner or where another wall meets it
+    (the wall block next to it doesn't turn), and never juts out of the wall line. Returns (x, y, z, why)."""
+    panes = [i for i, st in enumerate(PALETTE) if _base(st).endswith("glass_pane")]
+    doors = [i for i, st in enumerate(PALETTE) if "_door" in _base(st)]
+    solid = np.zeros(len(PALETTE) + 1, bool)
+    for i, st in enumerate(PALETTE):
+        n = _base(st)
+        solid[i] = n not in ("air", "light") and _is_full(n) and "leaves" not in n
+    is_pane = np.isin(W, panes)
+    is_door = np.isin(W, doors)
+
+    def wallish(x, y, z):
+        if not (0 <= x < W.shape[0] and 0 <= z < W.shape[2]):
+            return False
+        return bool(solid[W[x, y, z]] or is_pane[x, y, z])
+
+    def full(x, y, z):
+        return 0 <= x < W.shape[0] and 0 <= z < W.shape[2] and bool(solid[W[x, y, z]])
+
+    out = []
+    for x, y, z in np.argwhere(is_pane):
+        x, y, z = int(x), int(y), int(z)
+        axis = None
+        for (ax, az, px, pz) in ((1, 0, 0, 1), (0, 1, 1, 0)):
+            if wallish(x + ax, y, z + az) and wallish(x - ax, y, z - az) and not (
+                    full(x + px, y, z + pz) and full(x - px, y, z - pz)):
+                axis = (ax, az, px, pz)
+                break
+        if axis is None:
+            out.append((x, y, z, "not flush in a straight wall"))
+            continue
+        ax, az, px, pz = axis
+        near_door = False
+        for dx in (-1, 0, 1):
+            for dz in (-1, 0, 1):
+                for dy in (-2, -1, 0, 1):
+                    xx, yy, zz = x + dx, y + dy, z + dz
+                    if 0 <= xx < W.shape[0] and 0 <= zz < W.shape[2] and 0 <= yy < W.shape[1] and is_door[xx, yy, zz]:
+                        near_door = True
+        if near_door:
+            out.append((x, y, z, "beside a door"))
+            continue
+        for sgn in (1, -1):
+            nx, nz = x + ax * sgn, z + az * sgn
+            if is_pane[nx, y, nz] if (0 <= nx < W.shape[0] and 0 <= nz < W.shape[2]) else False:
+                continue
+            # the wall block beside the window turns or meets another wall: a corner
+            if full(nx + px, y, nz + pz) or full(nx - px, y, nz - pz):
+                out.append((x, y, z, "at a corner"))
+                break
+    return out
+
+
+def fix_windows():
+    """Fills any window that still breaks the rule (see _window_problems) with the wall around it, so a stray
+    pane never ends up beside a door, in a corner or sticking out. Builders should place them right to begin
+    with; this is the safety net, and it reports how many it had to fill."""
+    fixed = 0
+    for x, y, z, why in _window_problems():
+        wall = None
+        for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            n = get(x + dx, y, z + dz)
+            b = _base(n)
+            if b not in ("air", "light") and _is_full(b) and "door" not in b and "leaves" not in b \
+                    and not b.endswith("glass_pane"):
+                wall = n
+                break
+        put(x, y, z, wall or "air")
+        fixed += 1
+    print(f"fix_windows: filled {fixed}")
+
+
+def check_windows():
+    bad = _window_problems()
+    kinds = {}
+    for b in bad:
+        kinds[b[3]] = kinds.get(b[3], 0) + 1
+    for b in bad[:12]:
+        print("check_windows:", b)
+    n = int(np.isin(W, [i for i, st in enumerate(PALETTE) if _base(st).endswith("glass_pane")]).sum())
+    print(f"check_windows: panes={n} bad={len(bad)} {kinds}")
+    return not bad
+
+
 CLIMB = ("ladder", "stairs", "scaffolding", "vine")
 
 
@@ -3878,6 +3978,7 @@ if __name__ == "__main__":
     ok = check_pens() and ok
     ok = check_doorways() and ok
     ok = check_holes() and ok
+    ok = check_windows() and ok
     meta = export(out)
     np.save("/tmp/town_blocks.npy", W)
     with open("/tmp/town_palette.json", "w") as f:
