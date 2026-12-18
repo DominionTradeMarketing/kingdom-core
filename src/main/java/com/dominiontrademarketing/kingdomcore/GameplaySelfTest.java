@@ -588,6 +588,25 @@ public final class GameplaySelfTest {
             var chains = com.dominiontrademarketing.kingdomcore.quest.StoryChains.chains();
             if (chains.isEmpty() || !chains.get(0).quests().equals(List.of("venom_tracks", "swamp_scout_recon", "the_poison_coil", "slay_the_naga")))
                 bad.add("Naga story chain is " + chains);
+            // Quest log groups (quest/QuestGuide): every quest sorts into a kind, and a new player is pointed at the story.
+            java.util.Map<String, String> kinds = java.util.Map.of("venom_tracks", "story", "zombie_cull", "bounty",
+                    "bread_for_the_watch", "request", "stable_moss_pup", "mount", "alchemist", "companion");
+            kinds.forEach((id, kind) -> {
+                QuestDefinition q = Definitions.quests().get(id);
+                if (q != null && !com.dominiontrademarketing.kingdomcore.quest.QuestGuide.category(q).equals(kind))
+                    bad.add(id + " sorted as " + com.dominiontrademarketing.kingdomcore.quest.QuestGuide.category(q) + ", expected " + kind);
+            });
+            QuestDefinition nagaQ = Definitions.quests().get("slay_the_naga");
+            if (nagaQ != null && !com.dominiontrademarketing.kingdomcore.quest.QuestGuide.area(nagaQ).startsWith("Boss dungeon"))
+                bad.add("slay_the_naga area is '" + com.dominiontrademarketing.kingdomcore.quest.QuestGuide.area(nagaQ) + "'");
+            QuestDefinition cull = Definitions.quests().get("zombie_cull");
+            if (cull != null && !com.dominiontrademarketing.kingdomcore.quest.QuestGuide.area(cull).contains("blocks from town"))
+                bad.add("zombie_cull area is '" + com.dominiontrademarketing.kingdomcore.quest.QuestGuide.area(cull) + "'");
+            var next = com.dominiontrademarketing.kingdomcore.quest.QuestGuide.next(hero, r);
+            QuestDefinition storyNow = com.dominiontrademarketing.kingdomcore.quest.StoryChains.current(r);
+            if (r.activeQuests.isEmpty() && storyNow != null && QuestManager.status(hero, r, storyNow) == QuestDefinition.Status.AVAILABLE
+                    && (next == null || !next.id().equals(storyNow.id())))
+                bad.add("quest log's 'Next' for a new player is " + (next == null ? "nothing" : next.id()) + ", not the main story");
             QuestDefinition naga = Definitions.quests().get("slay_the_naga");
             if (naga != null) {
                 r.activeQuests.put(naga.id(), new int[naga.objectives().size()]);

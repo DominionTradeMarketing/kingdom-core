@@ -187,6 +187,12 @@ public final class ClientState {
         return state.has("quests") ? state.getAsJsonArray("quests") : new JsonArray();
     }
 
+    /** The quest the log highlights as "do this next": {"id","why"}, or null. */
+    @Nullable
+    public static JsonObject questNext() {
+        return state.has("questNext") && state.get("questNext").isJsonObject() ? state.getAsJsonObject("questNext") : null;
+    }
+
     /** Today's daily contracts: {"list":[{text, have, count, coins, done}], "resetIn", "chest", "chestCoins"}, or null. */
     @Nullable
     public static JsonObject contracts() {

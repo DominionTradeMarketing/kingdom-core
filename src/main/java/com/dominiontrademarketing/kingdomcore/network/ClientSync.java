@@ -455,6 +455,8 @@ public final class ClientSync {
             q.addProperty("giver", giverTitle(quest));
             q.addProperty("repeatable", quest.repeatable());
             q.addProperty("field", QuestManager.fieldTurnIn(quest));
+            q.addProperty("category", com.dominiontrademarketing.kingdomcore.quest.QuestGuide.category(quest));
+            q.addProperty("area", com.dominiontrademarketing.kingdomcore.quest.QuestGuide.area(quest));
             var place = com.dominiontrademarketing.kingdomcore.quest.StoryChains.place(quest.id());
             if (place != null) {
                 q.addProperty("story", place.chain().title());
@@ -497,6 +499,14 @@ public final class ClientSync {
             quests.add(q);
         }
         o.add("quests", quests);
+        // The one quest the quest log highlights as "do this next" (play test: "idk what's important or not").
+        var next = com.dominiontrademarketing.kingdomcore.quest.QuestGuide.next(player, r);
+        if (next != null) {
+            JsonObject n = new JsonObject();
+            n.addProperty("id", next.id());
+            n.addProperty("why", next.why());
+            o.add("questNext", n);
+        }
         o.add("goal", goal(player, r, data));
         o.add("contracts", com.dominiontrademarketing.kingdomcore.qol.Contracts.json(player));
         o.add("party", PartyManager.hud(player));
