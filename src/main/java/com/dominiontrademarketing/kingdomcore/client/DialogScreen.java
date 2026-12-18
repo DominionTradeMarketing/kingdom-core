@@ -30,34 +30,47 @@ import net.minecraft.world.item.ItemStack;
  * Number keys 1-9 pick a choice, Esc closes. Long lists scroll.
  */
 public class DialogScreen extends Screen implements LayoutCheck {
-    private static final int ROW_H = 24;
+    /** Row with a label only; rows with a detail grow by one line per wrapped detail line. */
+    private static final int ROW_H = 20;
     private static final int ROW_GAP = 3;
-    private static final int SECTION_H = 14;
+    private static final int SECTION_H = 18;
     private static final int HEADER = 32;
     private static final int FOOTER = 18;
-    private static final int LINE = 10;
+    /** Line height for text blocks: 9 px font + 2 px leading, easier to read than the tight 10 px chat spacing. */
+    private static final int LINE = 11;
+    private static final int PARA = 5;
+    /** A detail wraps to at most this many lines; longer text is a bug the layout check reports. */
+    private static final int MAX_DETAIL_LINES = 3;
 
     private final JsonObject data;
     private final ItemStack icon;
     private final List<FormattedCharSequence> greeting = new ArrayList<>();
-    private final List<FormattedCharSequence> notes = new ArrayList<>();
+    /** Text lines above the rows: {kind, line}, kind 0 = text, 1 = heading, 2 = paragraph gap. */
+    private final List<Note> notes = new ArrayList<>();
+    /** Small print under the rows (tips, commands). */
+    private final List<Note> after = new ArrayList<>();
+    private final List<String> problems = new ArrayList<>();
     /** Chips laid out: {x, y, w, color, index}. */
     private final List<int[]> chipBoxes = new ArrayList<>();
     private final List<String> chipTexts = new ArrayList<>();
     private final List<Row> rows = new ArrayList<>();
     private final List<RowWidget> widgets = new ArrayList<>();
-    private int left, top, panelW, panelH, contentH, introH;
+    private int left, top, panelW, panelH, contentH, introH, notesTop, afterTop;
     private int scroll;
     private boolean dragging;
     /** Optional painted picture (like the expedition map) at the top, with pins. */
     private ResourceLocation picture;
     private int picW, picH, picBlock;
 
-    private record Row(String section, String label, String detail, ItemStack icon, String command, boolean locked, int offset, int number) {
-        int height() {
-            return section != null ? SECTION_H : ROW_H;
-        }
-    }
+    private record Note(int kind, FormattedCharSequence text, String plain) {}
+
+    /**
+     * One row. {@code info} rows only tell something (no number, normal colours); {@code locked} rows can't be used yet
+     * (dimmed, with a tag saying why, like "Lv 5" or "Locked"). The detail is wrapped, never cut.
+     */
+    private record Row(String section, String label, List<FormattedCharSequence> labelLines, List<FormattedCharSequence> detail, ItemStack icon, String command,
+                       boolean locked, boolean info, String tag, int offset, int number, int height) {}
+
 
     /** "party", "guide" or "kingdom" when this dialog is a tab of the Kingdom menu, else "". */
     public String menuTab() {
@@ -72,10 +85,12 @@ public class DialogScreen extends Screen implements LayoutCheck {
 
     @Override
     protected void init() {
-        panelW = Math.min(300, width - 20);
+        panelW = Math.min(330, width - 20);
         int inner = panelW - 24;
         greeting.clear();
         notes.clear();
+        after.clear();
+        problems.clear();
         chipBoxes.clear();
         chipTexts.clear();
         rows.clear();
@@ -83,15 +98,11 @@ public class DialogScreen extends Screen implements LayoutCheck {
 
         String greet = ClientState.str(data, "greeting");
         if (!greet.isEmpty()) greeting.addAll(font.split(Component.literal("\u201C" + greet + "\u201D"), inner));
-        for (JsonElement e : data.getAsJsonArray("lines")) {
-            String line = e.getAsString();
-            if (line.isEmpty()) {
-                if (!notes.isEmpty()) notes.add(FormattedCharSequence.EMPTY);
-            } else {
-                notes.addAll(font.split(Component.literal(line), inner));
-            }
-        }
-        while (!notes.isEmpty() && notes.get(notes.size() - 1) == FormattedCharSequence.EMPTY) notes.remove(notes.size() - 1);
+        String sub = ClientState.str(data, "subtitle");
+        if (font.width(sub) > panelW - 44) problems.add("subtitle is cut off: " + sub);
+        if (font.width(title) > panelW - 44) problems.add("title is cut off: " + title.getString());
+        readNotes(data.getAsJsonArray("lines"), notes, inner);
+        if (data.has("after")) readNotes(data.getAsJsonArray("after"), after, inner);
 
         // Optional picture first, as big as fits but never more than half the screen.
         picture = null;
@@ -131,27 +142,52 @@ public class DialogScreen extends Screen implements LayoutCheck {
             }
             y = cy + 18;
         }
-        if (!notes.isEmpty()) y += notes.size() * LINE + 4;
+        notesTop = y;
+        if (!notes.isEmpty()) y += notesHeight(notes) + 6;
         introH = y;
 
         int offset = y + 2;
         int number = 1;
+        // Rows are laid out for the narrower width (with a scroll bar), so text never runs under it.
+        int rowW = panelW - 16 - 6;
         for (JsonElement e : data.getAsJsonArray("buttons")) {
             JsonObject b = e.getAsJsonObject();
             if (b.has("section")) {
-                rows.add(new Row(ClientState.str(b, "section"), "", "", ItemStack.EMPTY, "", true, offset, 0));
+                rows.add(new Row(ClientState.str(b, "section"), "", List.of(), List.of(), ItemStack.EMPTY, "", true, false, "", offset, 0, SECTION_H));
                 offset += SECTION_H;
                 continue;
             }
             boolean locked = ClientState.bool(b, "locked");
+            boolean info = ClientState.bool(b, "info");
             String iconId = ClientState.str(b, "icon");
-            rows.add(new Row(null, ClientState.str(b, "label"), ClientState.str(b, "hint"),
-                    iconId.isEmpty() ? ItemStack.EMPTY : ClientState.icon(iconId),
-                    ClientState.str(b, "command"), locked, offset, locked ? 0 : number));
-            if (!locked) number++;
-            offset += ROW_H + ROW_GAP;
+            ItemStack rowIcon = iconId.isEmpty() ? ItemStack.EMPTY : ClientState.icon(iconId);
+            String label = ClientState.str(b, "label");
+            boolean clickable = !locked && !info;
+            String tag = ClientState.str(b, "tag");
+            if (tag.isEmpty()) tag = locked ? "Locked" : clickable && number < 10 ? String.valueOf(number) : "";
+            int textW = rowW - (rowIcon.isEmpty() ? 6 : 24) - 6 - (tag.isEmpty() ? 0 : font.width(tag) + 10);
+            String hint = ClientState.str(b, "hint");
+            List<FormattedCharSequence> detail = hint.isEmpty() ? List.of() : font.split(Component.literal(hint), textW);
+            List<FormattedCharSequence> labelLines = font.split(Component.literal(label), textW);
+            if (labelLines.size() > 2) {
+                problems.add("row '" + label + "' label needs " + labelLines.size() + " lines (max 2)");
+                labelLines = labelLines.subList(0, 2);
+            }
+            if (detail.size() > MAX_DETAIL_LINES) {
+                problems.add("row '" + label + "' detail needs " + detail.size() + " lines (max " + MAX_DETAIL_LINES + "): " + hint);
+                detail = detail.subList(0, MAX_DETAIL_LINES);
+            }
+            int h = ROW_H + (labelLines.size() - 1) * 10 + (detail.isEmpty() ? 0 : detail.size() * 10 + 1);
+            rows.add(new Row(null, label, labelLines, detail, rowIcon, ClientState.str(b, "command"), locked, info, tag, offset, clickable ? number : 0, h));
+            if (clickable) number++;
+            offset += h + ROW_GAP;
         }
+        afterTop = offset;
+        if (!after.isEmpty()) offset += 4 + notesHeight(after);
         contentH = offset;
+        for (int[] c : chipBoxes) {
+            if (c[2] > inner) problems.add("chip '" + chipTexts.get(c[4]) + "' is wider than the panel");
+        }
         int inset = KingdomMenu.inset(this);
         panelH = Math.min(HEADER + contentH + FOOTER + 4, height - inset - 12);
         left = (width - panelW) / 2;
@@ -159,7 +195,7 @@ public class DialogScreen extends Screen implements LayoutCheck {
         for (Row r : rows) {
             if (r.section() != null) continue;
             RowWidget w = addRenderableWidget(new RowWidget(r));
-            w.active = !r.locked();
+            w.active = r.number() > 0;
             widgets.add(w);
         }
         setScroll(scroll);
@@ -176,7 +212,8 @@ public class DialogScreen extends Screen implements LayoutCheck {
             w.setY(y);
             w.setWidth(rw);
             // only whole rows can be seen and clicked, so nothing is clicked through the panel edge
-            w.visible = y >= vTop && y + ROW_H <= vBottom;
+            w.setHeight(w.row.height());
+            w.visible = y >= vTop && y + w.row.height() <= vBottom;
         }
     }
 
@@ -185,7 +222,7 @@ public class DialogScreen extends Screen implements LayoutCheck {
         final Row row;
 
         RowWidget(Row row) {
-            super(0, 0, 100, ROW_H, Component.literal(row.label()));
+            super(0, 0, 100, row.height(), Component.literal(row.label()));
             this.row = row;
         }
 
@@ -277,19 +314,14 @@ public class DialogScreen extends Screen implements LayoutCheck {
             g.fill(cx, cy, cx + c[2], cy + 1, 0x40FFFFFF);
             g.drawString(font, chipTexts.get(c[4]), cx + 5, cy + 2, 0xFFFFFFFF, false);
         }
-        int ny = vTop + 2 - scroll + introH - notes.size() * LINE - 4;
-        for (FormattedCharSequence line : notes) {
-            g.drawString(font, line, x0, ny, 0xFFA8A8B0, false);
-            ny += LINE;
-        }
+        drawNotes(g, notes, x0, vTop + 2 - scroll + notesTop, 0xFFC4C4CC);
+        if (!after.isEmpty()) drawNotes(g, after, x0, vTop + 4 - scroll + afterTop, 0xFF8C8C96);
 
         for (Row r : rows) {
             if (r.section() == null) continue;
             int ry = vTop + r.offset() - scroll;
             if (ry + r.height() < vTop || ry > vBottom) continue;
-            String head = r.section().toUpperCase(java.util.Locale.ROOT);
-            g.drawString(font, head, x0, ry + 4, 0xFFC8A050, false);
-            g.fill(x0 + font.width(head) + 6, ry + 8, left + panelW - 12, ry + 9, 0x40C8A050);
+            heading(g, r.section(), x0, ry + 6);
         }
         g.disableScissor();
 
@@ -351,40 +383,93 @@ public class DialogScreen extends Screen implements LayoutCheck {
 
     private void drawRow(GuiGraphics g, Row r, int rx, int ry, int rw, boolean hover) {
         Font font = this.font;
-        int bg = r.locked() ? 0xFF1A1A1F : hover ? 0xFF3A3020 : 0xFF26242C;
-        int border = r.locked() ? 0xFF2A2A30 : hover ? 0xFFE0B040 : 0xFF4A4250;
-        g.fill(rx - 1, ry - 1, rx + rw + 1, ry + ROW_H + 1, border);
-        g.fill(rx, ry, rx + rw, ry + ROW_H, bg);
+        int rh = r.height();
+        boolean dim = r.locked();
+        int bg = dim ? 0xFF19181E : r.info() ? 0xFF201F27 : hover ? 0xFF3A3020 : 0xFF28262F;
+        int border = dim || r.info() ? 0xFF2C2B33 : hover ? 0xFFE0B040 : 0xFF4A4250;
+        g.fill(rx - 1, ry - 1, rx + rw + 1, ry + rh + 1, border);
+        g.fill(rx, ry, rx + rw, ry + rh, bg);
+        // clickable rows get a gold strip on the left, so what can be pressed stands out from what only informs
+        if (r.number() > 0) g.fill(rx, ry, rx + 2, ry + rh, hover ? 0xFFFFD84A : 0xFFB08A30);
         int tx = rx + 6;
         if (!r.icon().isEmpty()) {
-            g.renderItem(r.icon(), rx + 4, ry + 4);
-            if (r.locked()) {
+            int iy = ry + (r.detail().isEmpty() && r.labelLines().size() < 2 ? 2 : 4);
+            g.renderItem(r.icon(), rx + 5, iy);
+            if (dim) {
                 g.pose().pushPose();
                 g.pose().translate(0, 0, 200);
-                g.fill(rx + 4, ry + 4, rx + 20, ry + 20, 0xA01A1A1F);
+                g.fill(rx + 5, iy, rx + 21, iy + 16, 0x9019181E);
                 g.pose().popPose();
             }
-            tx = rx + 24;
+            tx = rx + 25;
         }
-        int right = rx + rw - 6;
-        String tag = r.locked() ? "LOCKED" : r.number() > 0 && r.number() < 10 ? String.valueOf(r.number()) : "";
+        int right = rx + rw - 5;
+        String tag = r.tag();
         if (!tag.isEmpty()) {
             int tw = font.width(tag) + 6;
-            g.fill(right - tw, ry + 6, right, ry + 18, r.locked() ? 0xFF6A2A2A : 0xFF4A4250);
-            g.drawString(font, tag, right - tw + 3, ry + 8, r.locked() ? 0xFFFFB0B0 : 0xFFD0D0D8, false);
-            right -= tw + 4;
+            int tagBg = r.number() > 0 ? 0xFF4A4250 : dim ? 0xFF3A2A2E : tag.startsWith("\u2714") ? 0xFF2F5A34 : 0xFF34323C;
+            int tagFg = r.number() > 0 ? 0xFFE8E8F0 : dim ? 0xFFD0A0A0 : 0xFFE0E0E8;
+            g.fill(right - tw, ry + 4, right, ry + 16, tagBg);
+            g.drawString(font, tag, right - tw + 3, ry + 6, tagFg, false);
         }
-        int textW = right - tx;
-        boolean hasDetail = !r.detail().isEmpty();
-        g.drawString(font, Panels.fit(font, r.label(), textW), tx, ry + (hasDetail ? 3 : 8),
-                r.locked() ? 0xFF808088 : hover ? 0xFFFFE080 : 0xFFFFFFFF, false);
-        if (hasDetail) {
-            g.pose().pushPose();
-            g.pose().translate(tx, ry + 14, 0);
-            g.pose().scale(0.85f, 0.85f, 1);
-            g.drawString(font, Panels.fit(font, r.detail(), (int) (textW / 0.85f)), 0, 0, r.locked() ? 0xFFC07070 : 0xFF9A9AA8, false);
-            g.pose().popPose();
+        int ly = ry + 6;
+        for (FormattedCharSequence line : r.labelLines()) {
+            g.drawString(font, line, tx, ly, dim ? 0xFFA4A4AE : hover ? 0xFFFFE080 : 0xFFFFFFFF, false);
+            ly += 10;
         }
+        int dy = ly + 2;
+        for (FormattedCharSequence line : r.detail()) {
+            g.drawString(font, line, tx, dy, dim ? 0xFF85858F : 0xFFB0B0BC, false);
+            dy += 10;
+        }
+    }
+
+    /** Wraps server text lines: "## Title" is a heading, "" a paragraph gap, anything else wrapped text. */
+    private void readNotes(com.google.gson.JsonArray lines, List<Note> out, int inner) {
+        for (JsonElement e : lines) {
+            String line = e.getAsString();
+            if (line.isEmpty()) {
+                if (!out.isEmpty() && out.get(out.size() - 1).kind() != 2) out.add(new Note(2, FormattedCharSequence.EMPTY, ""));
+            } else if (line.startsWith("## ")) {
+                if (!out.isEmpty() && out.get(out.size() - 1).kind() != 2) out.add(new Note(2, FormattedCharSequence.EMPTY, ""));
+                out.add(new Note(1, FormattedCharSequence.EMPTY, line.substring(3)));
+            } else {
+                for (FormattedCharSequence part : font.split(Component.literal(line), inner)) out.add(new Note(0, part, line));
+            }
+        }
+        while (!out.isEmpty() && out.get(out.size() - 1).kind() == 2) out.remove(out.size() - 1);
+    }
+
+    private static int notesHeight(List<Note> list) {
+        int h = 0;
+        for (Note n : list) h += n.kind() == 0 ? LINE : n.kind() == 1 ? SECTION_H : PARA;
+        return h;
+    }
+
+    private void drawNotes(GuiGraphics g, List<Note> list, int x, int y, int color) {
+        for (Note n : list) {
+            if (n.kind() == 0) {
+                g.drawString(font, n.text(), x, y, color, false);
+                y += LINE;
+            } else if (n.kind() == 1) {
+                heading(g, n.plain(), x, y + 4);
+                y += SECTION_H;
+            } else {
+                y += PARA;
+            }
+        }
+    }
+
+    /** A gold small-caps heading with a rule to the panel's edge, like the section titles of an RPG journal. */
+    private void heading(GuiGraphics g, String text, int x, int y) {
+        String head = text.toUpperCase(java.util.Locale.ROOT);
+        g.drawString(font, head, x, y, 0xFFD8B060, false);
+        g.fill(x + font.width(head) + 6, y + 4, left + panelW - 12, y + 5, 0x50C8A050);
+    }
+
+    @Override
+    public java.util.List<String> textProblems() {
+        return problems;
     }
 
     private int thumbH() {
@@ -435,7 +520,7 @@ public class DialogScreen extends Screen implements LayoutCheck {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         if (maxScroll() == 0) return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
-        setScroll(scroll - (int) Math.round(scrollY * (ROW_H + ROW_GAP)));
+        setScroll(scroll - (int) Math.round(scrollY * 24));
         return true;
     }
 
