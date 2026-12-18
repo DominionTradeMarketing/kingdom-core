@@ -126,7 +126,8 @@ public final class GetStronger {
 
     /** Chat tip after picking a class: where that class's gear is. */
     public static Component classTip(ServerPlayer player, ClassDefinition cls) {
-        return Component.literal("Get stronger: the Blacksmith has your " + cls.name() + " gear. ").withStyle(ChatFormatting.YELLOW)
+        ClassDefinition base = com.dominiontrademarketing.kingdomcore.data.Definitions.classes().get(cls.family());
+        return Component.literal("Get stronger: the Blacksmith has your " + (base != null ? base.name() : cls.name()) + " gear. ").withStyle(ChatFormatting.YELLOW)
                 .append(com.dominiontrademarketing.kingdomcore.util.Chat.button("Show the way", "/kingdom town track npc blacksmith",
                         "Point the arrow at the Blacksmith", ChatFormatting.GOLD));
     }

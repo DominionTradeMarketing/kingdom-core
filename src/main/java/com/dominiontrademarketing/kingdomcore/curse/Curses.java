@@ -81,6 +81,42 @@ public final class Curses {
         return wolves.contains(player.getUUID());
     }
 
+    /** The Werewolf spin-off class (kingdom_classes/werewolf.json): it masters the wolf, curse or not. */
+    public static final String WOLF_CLASS = "werewolf";
+
+    /**
+     * Werewolf class (trait Moonblood): Y turns you any time and back again, the full moon never forces you, class skills
+     * work as a wolf, and claws hit like the best melee weapon you carry. Works even after the curse is lifted.
+     */
+    public static boolean masters(ServerPlayer player) {
+        return WOLF_CLASS.equals(record(player).classId);
+    }
+
+    /** Turns a player into the wolf (Werewolf class skills like Blood Moon). */
+    public static void becomeWolf(ServerPlayer player) {
+        if (!inWolfForm(player)) turn(player);
+    }
+
+    /**
+     * The flat attack damage of the best melee weapon in the bag (hotbar and inventory), so a Werewolf's claws keep
+     * up with their gear: what that weapon adds over a bare hand.
+     */
+    public static float clawBonus(ServerPlayer player) {
+        float best = 0;
+        for (ItemStack stack : player.getInventory().items) {
+            if (stack.isEmpty()) continue;
+            float[] sum = {0};
+            stack.forEachModifier(EquipmentSlot.MAINHAND, (attr, mod) -> {
+                if (attr.value() == net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE.value()
+                        && mod.operation() == net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE) {
+                    sum[0] += (float) mod.amount();
+                }
+            });
+            best = Math.max(best, sum[0]);
+        }
+        return best;
+    }
+
     public static String title(String curse) {
         return switch (curse) {
             case WEREWOLF -> "Werewolf";
@@ -136,6 +172,11 @@ public final class Curses {
 
     /** The curse key (Y): werewolf turns (or turns back), vampire dashes. Night only. */
     public static void usePower(ServerPlayer player) {
+        if (masters(player)) {
+            if (inWolfForm(player)) turnBack(player, true);
+            else turn(player);
+            return;
+        }
         String curse = record(player).curse;
         if (curse.isEmpty()) {
             player.displayClientMessage(Component.literal("You carry no curse.").withStyle(ChatFormatting.GRAY), true);
@@ -206,12 +247,16 @@ public final class Curses {
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || player.tickCount % 20 != 0 || !player.isAlive()) return;
         String curse = record(player).curse;
-        if (curse.isEmpty()) {
-            if (inWolfForm(player)) turnBack(player, false);
-            return;
+        if (masters(player)) {
+            // Moonblood: the wolf comes and goes only when you say so
+            if (inWolfForm(player)) wolfEffects(player);
+            if (!curse.equals(VAMPIRE)) return;
+        } else if (!curse.equals(WEREWOLF) && inWolfForm(player)) {
+            turnBack(player, false); // cured, or left the Werewolf class while a wolf
         }
+        if (curse.isEmpty()) return;
         boolean night = isNight(player.level());
-        if (curse.equals(WEREWOLF)) {
+        if (curse.equals(WEREWOLF) && !masters(player)) {
             if (!night && inWolfForm(player)) {
                 turnBack(player, true);
             } else if (night && fullMoon(player.level()) && !inWolfForm(player) && !player.isSpectator()) {
@@ -219,7 +264,7 @@ public final class Curses {
                 turn(player);
             }
             if (inWolfForm(player)) wolfEffects(player);
-        } else {
+        } else if (curse.equals(VAMPIRE)) {
             if (night) player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 300, 0, true, false, true));
             if (inSunlight(player) && player.getItemBySlot(EquipmentSlot.HEAD).isEmpty()
                     && !player.hasEffect(MobEffects.FIRE_RESISTANCE) && !player.isCreative() && !player.isSpectator()) {
@@ -233,12 +278,17 @@ public final class Curses {
     /** Wolves can't fight with weapons; bare paws make enemies bleed. */
     public static void onIncomingDamage(LivingIncomingDamageEvent event) {
         if (!(event.getSource().getDirectEntity() instanceof ServerPlayer attacker) || !inWolfForm(attacker)) return;
+        boolean master = masters(attacker);
+        if (master && com.dominiontrademarketing.kingdomcore.skills.Abilities.isSkillHit()) {
+            event.getEntity().addEffect(new MobEffectInstance(ModEffects.BLEEDING, 80, 0), attacker);
+            return; // skill damage already counts the claws (Abilities.weaponDamage)
+        }
         if (!attacker.getMainHandItem().isEmpty()) {
             event.setCanceled(true);
             attacker.displayClientMessage(Component.literal("Wolves can't hold weapons. Fight with your claws.").withStyle(ChatFormatting.RED), true);
             return;
         }
-        event.setAmount(event.getAmount() + 3.0f);
+        event.setAmount(event.getAmount() + 3.0f + (master ? clawBonus(attacker) : 0f));
         event.getEntity().addEffect(new MobEffectInstance(ModEffects.BLEEDING, 80, 0), attacker);
     }
 
@@ -280,6 +330,10 @@ public final class Curses {
 
     public static Component status(ServerPlayer player) {
         String curse = record(player).curse;
+        if (masters(player)) {
+            return Component.literal("Moonblood: you master the wolf" + (inWolfForm(player) ? " (wolf form)" : "") + ". Press Y any time to turn or turn back."
+                    + (curse.isEmpty() ? "" : " Curse: " + title(curse) + ".")).withStyle(ChatFormatting.DARK_RED);
+        }
         if (curse.isEmpty()) return Chat.info("You carry no curse.");
         return Component.literal("Curse: " + title(curse) + (inWolfForm(player) ? " (wolf form)" : "")
                 + ". Press Y at night to use it. The town Alchemist can lift it for " + CURE_COST + " coins.").withStyle(ChatFormatting.DARK_RED);

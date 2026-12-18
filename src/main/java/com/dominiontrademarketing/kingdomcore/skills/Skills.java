@@ -61,10 +61,16 @@ public final class Skills {
         KingdomData data = KingdomData.get(player.server);
         PlayerRecord r = data.player(player.getUUID());
         if (def.id().equals(r.classId)) return Chat.info("You are already a " + def.name() + ".");
-        int cost = Definitions.economy().classCost(r.classId, def.id());
+        if (!SpinOffs.unlocked(r, def)) {
+            return Chat.error(def.name() + " is locked. " + def.unlock().hint());
+        }
+        int cost = switchCost(r, def);
         if (!Coins.spend(player, cost)) return Chat.error("Switching costs " + cost + " coins. You have " + r.coins + ".");
         r.classId = def.id();
-        boolean kit = giveStarterKit(player, r, def);
+        SpinOffs.syncFamily(r, def.id());
+        SpinOffs.fillEmptyKeys(r, def);
+        ClassDefinition kitDef = SpinOffs.familyDef(def);
+        boolean kit = giveStarterKit(player, r, kitDef != null ? kitDef : def);
         data.setDirty();
         COOLDOWNS.remove(player.getUUID());
         Passives.refresh(player);
@@ -72,6 +78,12 @@ public final class Skills {
         player.sendSystemMessage(com.dominiontrademarketing.kingdomcore.npc.GetStronger.classTip(player, def));
         return Component.literal("You are now " + (def.name().matches("(?i)^[aeiou].*") ? "an " : "a ") + def.name() + "." + (cost > 0 ? " (-" + cost + " coins)" : "")
                 + (kit ? " Your starter weapon is in your bag." : "")).withStyle(ChatFormatting.GOLD);
+    }
+
+    /** Coins to switch to {@code def}: free for the first class and within a family (a class and its spin-offs). */
+    public static int switchCost(PlayerRecord r, ClassDefinition def) {
+        boolean family = !r.classId.isEmpty() && Definitions.family(r.classId).equals(def.family());
+        return Definitions.economy().classCost(r.classId, def.id(), family);
     }
 
     /** Given once to every player on their first login (Draft): food for the first days. */
@@ -87,7 +99,7 @@ public final class Skills {
             KingdomData.get(player.server).setDirty();
             player.sendSystemMessage(Component.literal("Welcome! 32 bread is in your bag for the road.").withStyle(ChatFormatting.GOLD));
         }
-        ClassDefinition def = Definitions.classes().get(r.classId);
+        ClassDefinition def = Definitions.classes().get(Definitions.family(r.classId));
         if (def != null && giveStarterKit(player, r, def)) {
             KingdomData.get(player.server).setDirty();
             player.sendSystemMessage(Component.literal("Your " + def.name() + " starter weapon is in your bag.").withStyle(ChatFormatting.GOLD));
@@ -135,6 +147,7 @@ public final class Skills {
         if (!Coins.spend(player, cost)) return Chat.error("That costs " + cost + " coins. You have " + r.coins + ".");
         ClassDefinition.Skill skill = def.skill(skillId);
         owned.add(skillId);
+        SpinOffs.syncFamily(r, def.id());
         SkillTree.autoEquip(r.slotsFor(def.id()), skill);
         data.setDirty();
         Passives.refresh(player);
@@ -211,7 +224,8 @@ public final class Skills {
     /** Called when the player presses key slot {@code slot} (0 to 3). */
     public static void useSlot(ServerPlayer player, int slot) {
         if (player.isSpectator() || !player.isAlive() || slot < 0 || slot >= SkillTree.SLOTS) return;
-        if (com.dominiontrademarketing.kingdomcore.curse.Curses.inWolfForm(player)) {
+        if (com.dominiontrademarketing.kingdomcore.curse.Curses.inWolfForm(player)
+                && !com.dominiontrademarketing.kingdomcore.curse.Curses.masters(player)) {
             player.displayClientMessage(Component.literal("Wolves can't use class skills").withStyle(ChatFormatting.RED), true);
             return;
         }
@@ -240,7 +254,7 @@ public final class Skills {
             return;
         }
         if (!Abilities.asSkill(skill.id(), () -> active.use(player))) return;
-        com.dominiontrademarketing.kingdomcore.anim.SkillAnims.play(player, def.id(), skill.id());
+        com.dominiontrademarketing.kingdomcore.anim.SkillAnims.play(player, skill.codeClass(def.id()), skill.id());
         double scale = r.has("mage", "mana_flow") ? 0.85 : 1.0;
         cooldowns.tryUse(skill.id(), now, Math.round(skill.cooldownSeconds() * 20L * scale));
         player.displayClientMessage(Component.literal(skill.name() + "!").withStyle(ChatFormatting.GOLD), true);

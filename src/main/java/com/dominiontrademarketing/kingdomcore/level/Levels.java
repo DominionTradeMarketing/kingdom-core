@@ -320,7 +320,7 @@ public final class Levels {
     }
 
     static Item classWeapon(String classId) {
-        ClassDefinition def = classId.isEmpty() ? null : Definitions.classes().get(classId);
+        ClassDefinition def = classId.isEmpty() ? null : Definitions.classes().get(Definitions.family(classId));
         if (def != null) {
             for (String id : def.starterKit().keySet()) {
                 Item item = BuiltInRegistries.ITEM.get(ResourceLocation.tryParse(id));

@@ -93,6 +93,8 @@ public final class GameplaySelfTest {
         com.dominiontrademarketing.kingdomcore.level.Levels.holdForTest = true;
         com.dominiontrademarketing.kingdomcore.network.KingdomPayloads.recorder = GameplaySelfTest::record;
         out.add(part("classes and skills", () -> classesAndSkills(level, hero, center)));
+        out.add(part("spin-off classes: locked until earned, trial, free family switch, shared skills, Blood Frenzy, Moonblood",
+                () -> spinOffs(level, hero, center)));
         out.add(part("coins", () -> coins(hero)));
         out.add(part("shops", () -> shops(level, hero, center)));
         out.add(part("quests and bounties", () -> quests(level, hero, center)));
@@ -177,24 +179,33 @@ public final class GameplaySelfTest {
         if (!r.classId.isEmpty()) bad.add("class picked away from the Class Master");
 
         NpcEntity master = npc(level, center, NpcManager.Role.CLASS_MASTER);
+        // spin-off unlocks are checked in their own part; here every class just has to work
+        java.util.Set<String> unlocksBefore = new java.util.LinkedHashSet<>(r.classUnlocks);
+        Definitions.classes().values().stream().filter(ClassDefinition::spinOff).forEach(c -> r.classUnlocks.add(c.id()));
         try {
             boolean first = true;
             for (ClassDefinition cls : Definitions.classes().values()) {
                 long before = r.coins;
+                long expected = Skills.switchCost(r, cls);
                 Skills.choose(hero, cls.id());
                 if (!cls.id().equals(r.classId)) {
                     bad.add(cls.id() + " not picked");
                     continue;
                 }
                 long switchCost = before - r.coins;
-                long expected = Definitions.economy().classCost(first ? "" : "x", cls.id());
                 if (switchCost != expected) bad.add(cls.id() + " switch cost " + switchCost + " expected " + expected);
+                if (first && expected != Definitions.economy().classCost("", cls.id())) bad.add("first class isn't free");
                 first = false;
 
                 // buy every skill, lowest tier first
                 List<ClassDefinition.Skill> skills = new ArrayList<>(cls.skills());
                 skills.sort(java.util.Comparator.comparingInt(ClassDefinition.Skill::tier));
                 for (ClassDefinition.Skill s : skills) {
+                    if (r.skillsFor(cls.id()).contains(s.id())) {
+                        // a spin-off's kept base-class skill, bought as the base class: carried over, nothing to pay
+                        if (s.from().isEmpty()) bad.add(cls.id() + ":" + s.id() + " known before it was bought");
+                        continue;
+                    }
                     long coinsBefore = r.coins;
                     int price = SkillTree.cost(cls, r.skillsFor(cls.id()), s.id(), Definitions.economy().tierCosts());
                     Skills.buy(hero, s.id());
@@ -271,9 +282,145 @@ public final class GameplaySelfTest {
         } finally {
             master.discard();
             home(hero, center);
+            r.classUnlocks.clear();
+            r.classUnlocks.addAll(unlocksBefore);
         }
         String notes = "casts=" + casts + (noEffect.isEmpty() ? "" : " noVisibleEffectOnDummy=" + noEffect);
         return verdict(bad, notes);
+    }
+
+    // ------------------------------------------------------------ spin-off classes
+
+    private static String spinOffs(ServerLevel level, FakePlayer hero, BlockPos center) {
+        List<String> bad = new ArrayList<>();
+        KingdomData data = KingdomData.get(level.getServer());
+        PlayerRecord r = data.player(hero.getUUID());
+        String classBefore = r.classId;
+        int levelBefore = r.level;
+        long time = level.getDayTime();
+        java.util.Set<String> unlocks = new java.util.LinkedHashSet<>(r.classUnlocks);
+        java.util.Set<String> rare = new java.util.LinkedHashSet<>(r.rareKills);
+        java.util.Map<String, Integer> trials = new java.util.LinkedHashMap<>(r.trialKills);
+        ClassDefinition berserker = Definitions.classes().get("berserker");
+        ClassDefinition werewolf = Definitions.classes().get("werewolf");
+        if (berserker == null || werewolf == null) return verdict(List.of("werewolf or berserker class missing"), "");
+        NpcEntity master = npc(level, center, NpcManager.Role.CLASS_MASTER);
+        net.minecraft.world.entity.monster.Zombie dummy = EntityType.ZOMBIE.create(level);
+        try {
+            r.coins = 1_000_000;
+            r.classUnlocks.clear();
+            r.trialKills.clear();
+            r.rareKills.clear();
+            r.level = 1;
+            home(hero, center);
+            Skills.choose(hero, "warrior");
+            if (!"warrior".equals(r.classId)) bad.add("couldn't pick Warrior");
+            for (String id : List.of("charge", "toughness")) {
+                if (!r.skillsFor("warrior").contains(id)) Skills.buy(hero, id);
+            }
+
+            // locked spin-offs can't be picked, and say what they need
+            Skills.choose(hero, "berserker");
+            if ("berserker".equals(r.classId)) bad.add("picked the Berserker while locked");
+            if (com.dominiontrademarketing.kingdomcore.skills.SpinOffs.requirements(hero, berserker).size() != 2) bad.add("Berserker should need a level and a trial");
+
+            // the trial counts skill kills as a Warrior, only from its level on
+            Mob husk = EntityType.HUSK.create(level);
+            husk.moveTo(center.getX() + 0.5, center.getY(), center.getZ() + 2.5, 0, 0);
+            husk.setNoAi(true);
+            level.addFreshEntity(husk);
+            com.dominiontrademarketing.kingdomcore.skills.Abilities.hit(hero, husk, 1000f);
+            if (r.trialKills.getOrDefault("berserker", 0) != 0) bad.add("trial counted a kill below level " + berserker.unlock().level());
+            r.level = berserker.unlock().level();
+            husk = EntityType.HUSK.create(level);
+            husk.moveTo(center.getX() + 0.5, center.getY(), center.getZ() + 2.5, 0, 0);
+            husk.setNoAi(true);
+            level.addFreshEntity(husk);
+            com.dominiontrademarketing.kingdomcore.skills.Abilities.hit(hero, husk, 1000f);
+            if (r.trialKills.getOrDefault("berserker", 0) != 1) bad.add("trial didn't count a Warrior skill kill (" + r.trialKills + ")");
+            r.trialKills.put("berserker", berserker.unlock().trialKills());
+            com.dominiontrademarketing.kingdomcore.skills.SpinOffs.checkUnlocks(hero);
+            if (!r.classUnlocks.contains("berserker")) bad.add("Berserker didn't unlock after the trial");
+
+            // within the family: free, and the Warrior skills it keeps come along
+            long coins = r.coins;
+            Skills.choose(hero, "berserker");
+            if (!"berserker".equals(r.classId)) bad.add("couldn't pick the unlocked Berserker");
+            if (r.coins != coins) bad.add("Warrior to Berserker cost " + (coins - r.coins));
+            if (!r.skillsFor("berserker").contains("charge")) bad.add("Charge didn't carry over to the Berserker");
+            if (!com.dominiontrademarketing.kingdomcore.skills.Abilities.hasPassive(hero, "warrior", "toughness")) bad.add("kept Toughness isn't on as a Berserker");
+            if (!"warrior".equals(Definitions.family("berserker"))) bad.add("Berserker isn't in the Warrior family");
+            if (com.dominiontrademarketing.kingdomcore.npc.GearPath.sets("berserker").isEmpty()) bad.add("Berserker has no gear path");
+
+            // Blood Frenzy: hurt, the Berserker hits harder
+            home(hero, center);
+            dummy.moveTo(center.getX() + 0.5, center.getY(), center.getZ() + 2.5, 0, 0);
+            dummy.setNoAi(true);
+            dummy.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1000);
+            dummy.setHealth(1000);
+            level.addFreshEntity(dummy);
+            hero.setHealth(hero.getMaxHealth());
+            float h0 = dummy.getHealth();
+            dummy.invulnerableTime = 0;
+            dummy.hurt(level.damageSources().playerAttack(hero), 10);
+            float full = h0 - dummy.getHealth();
+            hero.setHealth(Math.max(1f, hero.getMaxHealth() * 0.1f));
+            h0 = dummy.getHealth();
+            dummy.invulnerableTime = 0;
+            dummy.hurt(level.damageSources().playerAttack(hero), 10);
+            float hurt = h0 - dummy.getHealth();
+            if (!(hurt > full * 1.3f)) bad.add("Blood Frenzy: " + full + " at full health, " + hurt + " at 10%");
+            hero.setHealth(hero.getMaxHealth());
+
+            // Werewolf: the curse and the Pale Alpha unlock it; it masters the wolf any time
+            Skills.choose(hero, "werewolf");
+            if ("werewolf".equals(r.classId)) bad.add("picked the Werewolf while locked");
+            com.dominiontrademarketing.kingdomcore.curse.Curses.set(hero, com.dominiontrademarketing.kingdomcore.curse.Curses.WEREWOLF);
+            com.dominiontrademarketing.kingdomcore.skills.SpinOffs.checkUnlocks(hero);
+            if (r.classUnlocks.contains("werewolf")) bad.add("Werewolf unlocked without the Pale Alpha");
+            com.dominiontrademarketing.kingdomcore.skills.SpinOffs.onRareBossKilled(hero, "kingdom_core:pale_alpha");
+            if (!r.classUnlocks.contains("werewolf")) bad.add("Werewolf didn't unlock with the curse and the Pale Alpha");
+            Skills.choose(hero, "werewolf");
+            if (!"werewolf".equals(r.classId)) bad.add("couldn't pick the unlocked Werewolf");
+            level.setDayTime(24_000L * 3 + 6_000); // noon
+            com.dominiontrademarketing.kingdomcore.curse.Curses.usePower(hero);
+            if (!com.dominiontrademarketing.kingdomcore.curse.Curses.inWolfForm(hero)) bad.add("Werewolf class can't turn by day");
+            // claws hit like the best weapon in the bag
+            hero.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            hero.getInventory().setItem(8, new ItemStack(Items.IRON_SWORD));
+            if (com.dominiontrademarketing.kingdomcore.curse.Curses.clawBonus(hero) < 4f) bad.add("claws don't see the sword in the bag");
+            h0 = dummy.getHealth();
+            dummy.invulnerableTime = 0;
+            dummy.hurt(level.damageSources().playerAttack(hero), 1);
+            float claw = h0 - dummy.getHealth();
+            if (claw < 6f) bad.add("Moonblood claws hit for only " + claw);
+            // cured: still the wolf's master
+            com.dominiontrademarketing.kingdomcore.curse.Curses.set(hero, "");
+            com.dominiontrademarketing.kingdomcore.curse.Curses.usePower(hero);
+            if (!com.dominiontrademarketing.kingdomcore.curse.Curses.inWolfForm(hero)) bad.add("Werewolf class lost the wolf when the curse was lifted");
+            com.dominiontrademarketing.kingdomcore.curse.Curses.usePower(hero);
+            if (com.dominiontrademarketing.kingdomcore.curse.Curses.inWolfForm(hero)) bad.add("Y didn't turn the Werewolf back");
+            if (!r.classUnlocks.contains("werewolf")) bad.add("lifting the curse took the class away");
+        } finally {
+            com.dominiontrademarketing.kingdomcore.curse.Curses.set(hero, "");
+            master.discard();
+            dummy.discard();
+            r.classId = classBefore;
+            r.level = levelBefore;
+            r.classUnlocks.clear();
+            r.classUnlocks.addAll(unlocks);
+            r.rareKills.clear();
+            r.rareKills.addAll(rare);
+            r.trialKills.clear();
+            r.trialKills.putAll(trials);
+            level.setDayTime(time);
+            hero.removeAllEffects();
+            hero.setHealth(hero.getMaxHealth());
+            hero.getInventory().clearContent();
+            Passives.refresh(hero);
+            home(hero, center);
+        }
+        return verdict(bad, "");
     }
 
     /** Three husks (no AI, don't burn) in a row in front of the player. */

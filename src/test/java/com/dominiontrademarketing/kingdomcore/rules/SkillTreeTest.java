@@ -77,4 +77,74 @@ class SkillTreeTest {
             def.starterKit().forEach((id, n) -> org.junit.jupiter.api.Assertions.assertTrue(id.contains(":") && n > 0, cls + ": " + id));
         }
     }
+
+    @Test
+    void spinOffKeepsParentSkillsFromTheParentFile() throws java.io.IOException {
+        java.util.Map<String, ClassDefinition> all = new java.util.LinkedHashMap<>();
+        for (String cls : new String[] {"warrior", "werewolf", "berserker"}) {
+            String json = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/resources/data/kingdom_core/kingdom_classes/" + cls + ".json"));
+            all.put(cls, ClassDefinition.fromJson(cls, JsonParser.parseString(json).getAsJsonObject()));
+        }
+        java.util.List<String> errors = new java.util.ArrayList<>();
+        var resolved = ClassDefinition.resolve(all, errors::add);
+        assertTrue(errors.isEmpty(), errors.toString());
+        ClassDefinition warrior = resolved.get("warrior");
+        for (String id : new String[] {"werewolf", "berserker"}) {
+            ClassDefinition c = resolved.get(id);
+            assertTrue(c.spinOff());
+            assertEquals("warrior", c.family());
+            assertEquals(11, c.skills().size(), id);
+            assertFalse(c.traitName().isEmpty(), id + " trait");
+            assertFalse(c.unlock().hint().isEmpty(), id + " hint");
+            long kept = c.skills().stream().filter(s -> !s.from().isEmpty()).count();
+            assertEquals(6, kept, id + " keeps 6 Warrior skills");
+            for (ClassDefinition.Skill s : c.skills()) {
+                if (s.from().isEmpty()) {
+                    assertEquals(id + ":" + s.id(), s.key(id));
+                    assertNull(warrior.skill(s.id()), id + ":" + s.id() + " clashes with a Warrior skill id");
+                } else {
+                    ClassDefinition.Skill w = warrior.skill(s.id());
+                    assertEquals(w.name(), s.name());
+                    assertEquals(w.tier(), s.tier());
+                    assertEquals(w.active(), s.active());
+                    assertEquals("warrior:" + s.id(), s.key(id));
+                }
+            }
+            // every tier has a skill, and tier 1 can be opened
+            for (int t = 1; t <= ClassDefinition.MAX_TIER; t++) {
+                int tier = t;
+                assertTrue(c.skills().stream().anyMatch(s -> s.tier() == tier), id + " tier " + t);
+            }
+        }
+        assertEquals(15, resolved.get("berserker").unlock().level());
+        assertEquals("werewolf", resolved.get("werewolf").unlock().curse());
+    }
+
+    @Test
+    void spinOffMustNameAParentSkill() {
+        var parent = warrior();
+        var bad = ClassDefinition.fromJson("odd", JsonParser.parseString("""
+                {"name": "Odd", "parent": "warrior", "skills": [{"id": "fly", "from": "warrior"}]}""").getAsJsonObject());
+        assertThrows(IllegalArgumentException.class, () -> bad.withParent(parent));
+        assertThrows(IllegalArgumentException.class, () -> ClassDefinition.fromJson("odd2", JsonParser.parseString("""
+                {"name": "Odd", "parent": "warrior", "skills": [{"id": "charge", "from": "mage"}]}""").getAsJsonObject()));
+    }
+
+    @Test
+    void familySwitchIsFree() {
+        EconomySettings eco = EconomySettings.DEFAULTS;
+        assertEquals(0, eco.classCost("", "warrior", false));
+        assertEquals(0, eco.classCost("warrior", "werewolf", true));
+        assertEquals(100, eco.classCost("mage", "werewolf", false));
+    }
+
+    @Test
+    void cooldownsShorten() {
+        Cooldowns c = new Cooldowns();
+        c.tryUse("a", 0, 100);
+        c.tryUse("b", 0, 30);
+        c.shorten(40, 10);
+        assertEquals(50, c.remaining("a", 10));
+        assertEquals(0, c.remaining("b", 10));
+    }
 }

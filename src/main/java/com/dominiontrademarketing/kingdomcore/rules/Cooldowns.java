@@ -48,6 +48,13 @@ public final class Cooldowns {
         readyAt.remove(key);
     }
 
+    /** Takes {@code ticks} off every cooldown still running (never below ready). */
+    public void shorten(long ticks, long now) {
+        for (Map.Entry<String, Long> e : readyAt.entrySet()) {
+            if (e.getValue() > now) e.setValue(Math.max(now, e.getValue() - ticks));
+        }
+    }
+
     public void clear() {
         readyAt.clear();
         length.clear();

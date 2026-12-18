@@ -42,5 +42,6 @@ public final class SkillRegistry {
         ArcherSkills.register();
         BastionSkills.register();
         MageSkills.register();
+        SpinOffSkills.register();
     }
 }
