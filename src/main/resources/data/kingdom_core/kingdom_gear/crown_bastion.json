@@ -1,0 +1,30 @@
+{
+  "_comment": "Draft numbers, written by tools/gear/make_tiers.py (edit the curve there). Item stats are read when the game starts; set_bonus.amount also reloads with /reload. damage and speed are what the tooltip shows.",
+  "name": "Crown",
+  "class": "bastion",
+  "tier": 10,
+  "armor": {
+    "helmet": 3,
+    "chestplate": 8,
+    "leggings": 6,
+    "boots": 3,
+    "toughness": 7,
+    "health": 8,
+    "durability": 52,
+    "enchantability": 18,
+    "sound": "iron",
+    "repair": "kingdom_core:crownmetal"
+  },
+  "weapon": {
+    "id": "crown_hammer",
+    "type": "hammer",
+    "damage": 12,
+    "speed": 1.2,
+    "durability": 3000
+  },
+  "set_bonus": {
+    "type": "health",
+    "amount": 9,
+    "text": "4.5 extra hearts"
+  }
+}

@@ -19,7 +19,7 @@ export PATH="/usr/local/bin:/usr/bin:/bin:$HOME/.local/bin:$PATH"
 
 SERVER_DIR="${SERVER_DIR:-$HOME/kingdom-core-server}"
 REPO_DIR="${REPO_DIR:-$HOME/kingdom-core}"
-GITHUB_REPO="DominionTradeMarketing/kingdom-core"
+GITHUB_REPO="xelaton/kingdom-core"
 SESSION="kingdom"
 WARN_SECONDS=60
 START_TIMEOUT=600

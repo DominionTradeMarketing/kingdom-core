@@ -1,0 +1,28 @@
+{
+  "_comment": "Draft numbers, written by tools/gear/make_tiers.py (edit the curve there). Item stats are read when the game starts; set_bonus.amount also reloads with /reload. damage and speed are what the tooltip shows.",
+  "name": "Lichbound",
+  "class": "archer",
+  "tier": 4,
+  "armor": {
+    "helmet": 3,
+    "chestplate": 5,
+    "leggings": 4,
+    "boots": 2,
+    "toughness": 0.5,
+    "durability": 28,
+    "enchantability": 15,
+    "sound": "leather",
+    "repair": "kingdom_core:lichbound_silver"
+  },
+  "weapon": {
+    "id": "lichbound_bow",
+    "type": "bow",
+    "durability": 1200,
+    "arrow_bonus": 0.35
+  },
+  "set_bonus": {
+    "type": "arrow_slow",
+    "amount": 0.16,
+    "text": "16% chance for arrows to slow the target for 2s"
+  }
+}
