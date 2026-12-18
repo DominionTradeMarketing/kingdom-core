@@ -1118,8 +1118,9 @@ public final class SmokeTest {
             if (blocked(level, landPos, member)) bad.add("kingdom closed to member");
             if (!blocked(level, clan.heart, member)) bad.add("heart breakable");
             if (blocked(level, wildPos, stranger)) bad.add("wild land closed");
-            // Camp is 5 x 5 chunks: three chunks out is outside, until the clan grows.
-            var edge = new net.minecraft.core.BlockPos(450_008 + 46, 80, 450_008);
+            // Camp is 5 x 5 chunks plus its wall band: 52 blocks out is outside, until the clan grows.
+            // (the wall band, 8 blocks round the land, is protected too)
+            var edge = new net.minecraft.core.BlockPos(450_008 + 52, 80, 450_008);
             if (blocked(level, edge, stranger)) bad.add("camp too big");
             clan.tier = 1;
             if (!blocked(level, edge, stranger)) bad.add("outpost did not grow");

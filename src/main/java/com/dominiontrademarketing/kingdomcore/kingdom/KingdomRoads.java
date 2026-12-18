@@ -252,6 +252,9 @@ public final class KingdomRoads {
             paint = new boolean[w * d];
             net = new boolean[w * d];
             boolean[] solid = new boolean[w * d];
+            // a building's own ground layer: under an arch, porch or gatehouse roof the heightmap finds the roof, not the floor
+            int[] floor = new int[w * d];
+            java.util.Arrays.fill(floor, Integer.MIN_VALUE);
             List<Clan.PlacedModule> all = new ArrayList<>(clan.modules);
             all.addAll(clan.walls);
             for (Clan.PlacedModule m : all) {
@@ -260,7 +263,10 @@ public final class KingdomRoads {
                     int i = index(p.getX(), p.getZ());
                     if (i < 0) continue;
                     int dy = p.getY() - m.origin.getY();
-                    if (dy == 0) yard[i] = true;
+                    if (dy == 0) {
+                        yard[i] = true;
+                        floor[i] = Math.max(floor[i], p.getY());
+                    }
                     else if (dy >= 1 && dy <= 2 && !e.getValue().getCollisionShape(level, p).isEmpty()) solid[i] = true;
                 }
             }
@@ -269,7 +275,7 @@ public final class KingdomRoads {
                 for (int z = 0; z < d; z++) {
                     int i = x * d + z;
                     int wx = ox + x, wz = oz + z;
-                    int y = ModuleBuilder.groundY(level, wx, wz);
+                    int y = floor[i] != Integer.MIN_VALUE ? floor[i] : ModuleBuilder.groundY(level, wx, wz);
                     // our own lamp posts aren't ground: look under them
                     for (int k = 0; k < 4; k++) {
                         Byte laid = clan.roads.get(BlockPos.asLong(wx, y, wz));
