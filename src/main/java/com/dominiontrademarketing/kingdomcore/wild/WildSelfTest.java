@@ -81,6 +81,8 @@ public final class WildSelfTest {
                 }
             }
             KingdomCore.LOGGER.info("Wild site search check: {} grid chunks, {} sites, agrees with world generation", checked, sites);
+            String old = OldLandSites.selfTest(level, center);
+            if (old != null) bad.add("old land: " + old);
         }
         for (Site site : s.sites().values()) {
             String id = site.id();
