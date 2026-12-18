@@ -262,7 +262,10 @@
       "src/main/java/com/dominiontrademarketing/kingdomcore/rules/CombatSettings.java",
       "src/main/java/com/dominiontrademarketing/kingdomcore/client/CombatFxClient.java",
       "src/main/resources/data/kingdom_core/kingdom_settings/combat.json",
-      "src/main/resources/data/kingdom_core/weapon_attributes/**"
+      "src/main/resources/data/kingdom_core/weapon_attributes/**",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/client/RangedFeelClient.java",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/gear/GearWeapons.java",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/enemy/AntiKite.java"
     ],
     "wild": [
       "src/main/java/com/dominiontrademarketing/kingdomcore/wild/**",

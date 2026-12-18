@@ -1265,6 +1265,7 @@ public final class PlaytestClient {
         run(s, () -> Minecraft.getInstance().options.keyShift.setDown(false));
         check(s, () -> CombatFxClient.heavyShown() > heavyMark ? null : "a sneaking full swing wasn't a heavy attack");
         cmd(s, "kill @e[tag=pt_dummy]");
+        rangedFeel(s, home);
         cmd(s, "clear @s");
         later(s, x -> cmd(x, String.format(Locale.ROOT, "tp @s %.1f %.1f %.1f", home[0], home[1], home[2])));
         // out of combat again before the next section (boss gates refuse players in combat)
@@ -1272,6 +1273,119 @@ public final class PlaytestClient {
     }
 
     private static int heavyMark = 0;
+
+    /**
+     * Archer and Mage feel (RangedFeel, person 2026-12-18 "easy to get rushed ... clunky to aim"): an Archer walks at 60%
+     * speed while drawing, an arrow aimed 4 degrees off a dummy 12 blocks out still hits it (aim help), and a
+     * Mage's 4th staff bolt bursts onto a second dummy next to the target. On the stone pad {@link #combat} built.
+     */
+    private static void rangedFeel(List<Step> s, double[] home) {
+        final String[] classBefore = new String[1];
+        run(s, () -> classBefore[0] = ClientState.classId());
+        cmd(s, "kingdom admin class archer");
+        waitFor(s, "class archer to be chosen", () -> "archer".equals(ClientState.classId()), 100);
+        cmd(s, "clear @s");
+        cmd(s, "give @s kingdom_core:fletcher_shortbow");
+        waitTicks(s, 10);
+        later(s, x -> cmd(x, String.format(Locale.ROOT, "tp @s %.1f 181 %.1f 0 0", home[0], home[2])));
+        waitTicks(s, 10);
+        // walk forward while drawing. Delta movement is read after ground friction (x0.546), so plain walking reads
+        // about 0.118, vanilla drawing (20%) about 0.024 and an Archer's 60% about 0.071.
+        final double[] walk = new double[2];
+        run(s, () -> {
+            Minecraft.getInstance().player.getInventory().selected = 0;
+            walk[0] = 0;
+            walk[1] = 0;
+            Minecraft.getInstance().options.keyUse.setDown(true);
+            Minecraft.getInstance().options.keyUp.setDown(true);
+        });
+        s.add((mc, t) -> {
+            if (t >= 6 && mc.player.isUsingItem()) {
+                var v = mc.player.getDeltaMovement();
+                walk[0] += Math.hypot(v.x, v.z);
+                walk[1]++;
+            }
+            return t >= 20;
+        });
+        run(s, () -> {
+            Minecraft.getInstance().options.keyUp.setDown(false);
+            Minecraft.getInstance().options.keyUse.setDown(false);
+        });
+        check(s, () -> {
+            double avg = walk[1] == 0 ? 0 : walk[0] / walk[1];
+            note("archer speed while drawing " + String.format(Locale.ROOT, "%.3f", avg) + " blocks/tick over " + (int) walk[1] + " ticks");
+            return walk[1] == 0 ? "the bow wasn't drawn while walking" : avg >= 0.05 ? null : "archer still crawls while drawing (" + avg + ")";
+        });
+        // aim help: a dummy 12 blocks ahead, the shot aimed 4 degrees to the side
+        later(s, x -> {
+            cmd(x, String.format(Locale.ROOT, "tp @s %.1f 181 %.1f 0 0", home[0], home[2]));
+            cmd(x, String.format(Locale.ROOT, "summon minecraft:husk %.1f 181 %.1f {NoAI:1b,NoGravity:1b,PersistenceRequired:1b,Tags:[\"pt_dummy\"],"
+                    + "Health:1000f,attributes:[{id:\"minecraft:generic.max_health\",base:1000}]}", home[0], home[2] + 12));
+        });
+        waitTicks(s, 30);
+        run(s, () -> {
+            Minecraft.getInstance().player.setYRot(4);
+            Minecraft.getInstance().player.setXRot(3);
+            Minecraft.getInstance().options.keyUse.setDown(true);
+        });
+        waitTicks(s, 16);
+        run(s, () -> Minecraft.getInstance().options.keyUse.setDown(false));
+        waitTicks(s, 25);
+        shot(s, "combat-archer-aim-help");
+        check(s, () -> {
+            Entity d = dummyAt(home[0], home[2] + 12);
+            if (d == null) return "no dummy for the aim-help shot";
+            float hp = ((net.minecraft.world.entity.LivingEntity) d).getHealth();
+            note("aim-help dummy health " + hp);
+            return hp < 1000f ? null : "an arrow 4 degrees off didn't curve onto the dummy";
+        });
+        cmd(s, "kill @e[tag=pt_dummy]");
+        cmd(s, "kill @e[type=minecraft:arrow]");
+        // Mage: four bolts at one dummy; the 4th bursts onto a second dummy beside it
+        cmd(s, "kingdom admin class mage");
+        waitFor(s, "class mage to be chosen", () -> "mage".equals(ClientState.classId()), 100);
+        cmd(s, "clear @s");
+        cmd(s, "give @s kingdom_core:hedge_wand");
+        later(s, x -> {
+            cmd(x, String.format(Locale.ROOT, "tp @s %.1f 181 %.1f 0 0", home[0], home[2]));
+            String nbt = "{NoAI:1b,NoGravity:1b,PersistenceRequired:1b,Tags:[\"%s\"],Health:1000f,attributes:[{id:\"minecraft:generic.max_health\",base:1000}]}";
+            cmd(x, String.format(Locale.ROOT, "summon minecraft:husk %.1f 181 %.1f " + nbt, home[0], home[2] + 6, "pt_dummy"));
+            cmd(x, String.format(Locale.ROOT, "summon minecraft:husk %.1f 181 %.1f " + nbt, home[0] + 1.5, home[2] + 6, "pt_side"));
+        });
+        waitTicks(s, 30);
+        run(s, () -> {
+            Minecraft.getInstance().player.getInventory().selected = 0;
+            Minecraft.getInstance().player.setYRot(0);
+            Minecraft.getInstance().player.setXRot(6);
+        });
+        for (int i = 0; i < 4; i++) {
+            run(s, () -> Minecraft.getInstance().gameMode.useItem(Minecraft.getInstance().player, net.minecraft.world.InteractionHand.MAIN_HAND));
+            waitTicks(s, 20);
+        }
+        shot(s, "combat-mage-arcane-burst");
+        check(s, () -> {
+            Entity main = dummyAt(home[0], home[2] + 6), side = dummyAt(home[0] + 1.5, home[2] + 6);
+            if (main == null || side == null) return "mage dummies missing";
+            float hm = ((net.minecraft.world.entity.LivingEntity) main).getHealth(), hs = ((net.minecraft.world.entity.LivingEntity) side).getHealth();
+            note("mage bolts: target " + hm + ", beside it " + hs);
+            if (hm >= 1000f) return "staff bolts didn't hit the dummy";
+            return hs < 1000f ? null : "the 4th bolt didn't burst onto the dummy beside the target";
+        });
+        cmd(s, "kill @e[tag=pt_dummy]");
+        cmd(s, "kill @e[tag=pt_side]");
+        later(s, x -> {
+            if (classBefore[0] != null && !classBefore[0].isEmpty()) cmd(x, "kingdom admin class " + classBefore[0]);
+        });
+    }
+
+    /** The husk standing within half a block of x, z (entity tags don't reach the client). */
+    @Nullable
+    private static Entity dummyAt(double x, double z) {
+        for (Entity e : Minecraft.getInstance().level.entitiesForRendering()) {
+            if (e.getType() == net.minecraft.world.entity.EntityType.HUSK && Math.hypot(e.getX() - x, e.getZ() - z) < 0.5) return e;
+        }
+        return null;
+    }
 
     @Nullable
     private static KeyMapping key(String name) {

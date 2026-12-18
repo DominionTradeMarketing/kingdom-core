@@ -77,6 +77,7 @@ public final class KingdomClient {
         QuestMarkers.init(modBus);
         LootBeams.init();
         CombatFxClient.init();
+        RangedFeelClient.init();
         OreSenseClient.init();
         Ambience.init(modBus);
         NeoForge.EVENT_BUS.addListener(KingdomClient::onKey);

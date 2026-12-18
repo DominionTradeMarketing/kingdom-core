@@ -412,6 +412,8 @@ public final class KingdomCommand {
                             com.dominiontrademarketing.kingdomcore.economy.Coins.give(p, IntegerArgumentType.getInteger(c, "amount"), "admin");
                             return Component.empty();
                         }))))
+                .then(Commands.literal("class").then(Commands.argument("id", StringArgumentType.word()).suggests(CLASSES)
+                        .executes(c -> reply(c, p -> Skills.adminSetClass(p, StringArgumentType.getString(c, "id"))))))
                 // Test helpers for play testing the quest without fighting the boss again.
                 .then(Commands.literal("grantclear").then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)
                         .executes(c -> reply(c, p -> editRecord(p, r -> r.bossClears.add(StringArgumentType.getString(c, "id")), "Clear granted.")))))
