@@ -630,7 +630,7 @@ public final class ClanNpcs {
                             : "Beat the " + Kingdoms.bossName(e.boss()) + " to open this expedition."), open);
                 }
                 d.section("Expeditions");
-                d.line("Loot goes to the clan stock: what the Forge needs for that boss's gear alloy.");
+                d.line("Loot goes to the clan stock. Your Forge and the town Blacksmith use it for gear alloys.");
                 // every open trip, then only the next locked one (8 bosses would crowd the dialog)
                 boolean shownLocked = false;
                 for (ClanNpcSettings.Expedition e : settings().expeditions()) {
