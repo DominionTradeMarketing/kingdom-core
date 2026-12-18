@@ -20,6 +20,11 @@ import net.neoforged.neoforge.common.NeoForge;
 public final class Brightness {
     /** Options, Video Settings, Brightness: 1.0 is "Bright". */
     public static final double BRIGHT = 1.0;
+    /**
+     * Without shaders: the least light any place gets, as a share of full light (the Nether has 0.1). Enough to tell the
+     * floor from the walls in an unlit cave, still clearly dark. See mixin/client/LightTextureMixin.
+     */
+    public static final float FLOOR = 0.07F;
     private static final String MARKER = "kingdom_core/brightness-v1";
     private static boolean done;
 

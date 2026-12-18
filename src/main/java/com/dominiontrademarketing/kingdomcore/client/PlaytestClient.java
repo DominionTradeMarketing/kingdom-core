@@ -2708,9 +2708,10 @@ public final class PlaytestClient {
     /**
      * Lowest brightness (0 to 255, average of the ground half of the picture) a place may have: by day, at night, and in a
      * room with no light at all. Under these a player can't tell the floor from a wall or see an enemy coming. With
-     * shaders, without shaders.
+     * shaders, without shaders. Measured 2026-12-18 with these settings: day 127 and 88, night 48 to 86 and 50 to 84, unlit
+     * room 32 with shaders; before them the wilds at night were 21 with shaders and an unlit room 11 without.
      */
-    private static final double[] LIGHT_MIN_DAY = {0, 0}, LIGHT_MIN_NIGHT = {0, 0}, LIGHT_MIN_CAVE = {0, 0};
+    private static final double[] LIGHT_MIN_DAY = {90, 65}, LIGHT_MIN_NIGHT = {35, 35}, LIGHT_MIN_CAVE = {22, 20};
     /** Brightness measured per place in this run. */
     private static final Map<String, Double> LIGHT_SEEN = new java.util.HashMap<>();
 

@@ -29,6 +29,9 @@ ground around a held torch.
   - `CAVE_LIGHTING`: light where there is no sky (caves, closed rooms).
   - `AMBIENT_MULT`: light in shadows by day.
   - `LIGHT_COLOR_MULTS` + `LIGHT_NIGHT_I`: moonlight.
+- **Never fully black without shaders:** `mixin/client/LightTextureMixin` keeps Minecraft's own light table at or above
+  `Brightness.FLOOR` (0.07; the Nether has 0.1). An unlit cave room measured 11 of 255 before it. Shader packs ignore
+  that table; the shader settings above are their floor.
 - **A held torch lights the ground:** LambDynamicLights in the client pack (approved 2026-12-18). With shaders on,
   Complementary's own handheld light does the same.
 - **Measured in the play test:** the `lighting` section takes pictures of the town at noon and midnight, the wilds at

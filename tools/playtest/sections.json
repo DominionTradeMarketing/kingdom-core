@@ -308,6 +308,7 @@
     ],
     "lighting": [
       "src/main/java/com/dominiontrademarketing/kingdomcore/client/Brightness.java",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/mixin/client/LightTextureMixin.java",
       "tools/clientpack/files/shaderpacks/**",
       "src/main/resources/data/kingdom_core/dimension_type/**"
     ]
