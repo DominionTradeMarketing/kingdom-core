@@ -192,6 +192,7 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.level.Levels.register(bus);
         com.dominiontrademarketing.kingdomcore.mining.Mining.register(bus);
         com.dominiontrademarketing.kingdomcore.economy.Bank.register(bus);
+        com.dominiontrademarketing.kingdomcore.storage.Storage.register(bus);
 
         if (SmokeTest.isEnabled()) {
             bus.register(SmokeTest.class);

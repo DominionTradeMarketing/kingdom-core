@@ -713,6 +713,36 @@ public final class PlaytestClient {
         layout(s, "pouch");
         shot(s, "loot-pouch");
         close(s);
+        // the Vault: store a sword from the hotbar, see it with the compare pane, take it back out
+        cmd(s, "clear @s minecraft:iron_sword");
+        cmd(s, "give @s minecraft:iron_sword");
+        cmd(s, "kingdom vault");
+        waitFor(s, "the Vault screen", () -> Minecraft.getInstance().screen instanceof VaultScreen, 100);
+        int[] vaultBefore = {0};
+        int[] swordSlot = {-1};
+        run(s, () -> {
+            if (Minecraft.getInstance().screen instanceof VaultScreen v) vaultBefore[0] = v.itemCount();
+            swordSlot[0] = Minecraft.getInstance().player.getInventory().findSlotMatchingItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_SWORD));
+            for (int i = 0; i < 36 && swordSlot[0] < 0; i++) {
+                if (Minecraft.getInstance().player.getInventory().getItem(i).is(net.minecraft.world.item.Items.IRON_SWORD)) swordSlot[0] = i;
+            }
+            if (swordSlot[0] >= 0) Minecraft.getInstance().player.connection.sendCommand("kingdom vault put " + swordSlot[0]);
+        });
+        waitFor(s, "the sword in the Vault", () -> Minecraft.getInstance().screen instanceof VaultScreen v && v.itemCount() == vaultBefore[0] + 1, 100);
+        check(s, () -> Minecraft.getInstance().player.getInventory().countItem(net.minecraft.world.item.Items.IRON_SWORD) == 0 ? null
+                : "the sword is still in the inventory after storing it");
+        run(s, () -> {
+            if (Minecraft.getInstance().screen instanceof VaultScreen v) v.selectFirst("minecraft:iron_sword");
+        });
+        waitTicks(s, 4);
+        layout(s, "vault");
+        shot(s, "vault");
+        run(s, () -> {
+            if (Minecraft.getInstance().screen instanceof VaultScreen v) v.takeSelected();
+        });
+        waitFor(s, "the sword back in the inventory", () -> Minecraft.getInstance().player.getInventory().countItem(net.minecraft.world.item.Items.IRON_SWORD) == 1, 100);
+        check(s, () -> Minecraft.getInstance().screen instanceof VaultScreen v && v.itemCount() == vaultBefore[0] ? null : "the Vault still lists the sword");
+        close(s);
         // quick transfers: click a stack in the pouch screen's inventory to put it in, click the pouch to take it out;
         // a pickaxe stays; Stash takes loot and junk but leaves planks.
         // Start with no cobblestone in the pouch: in a full run the shop section's Buyback puts its stack back here.

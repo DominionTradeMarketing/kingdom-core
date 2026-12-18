@@ -110,6 +110,8 @@ public final class GameplaySelfTest {
         out.add(part("death keeps weapons and equipment only", () -> com.dominiontrademarketing.kingdomcore.rules.KeepGear.selfTest(friend)));
         out.add(part("death grave: items and XP kept safe, compass, only the owner opens it", () -> com.dominiontrademarketing.kingdomcore.qol.Graves.selfTest(friend, hero)));
         out.add(part("loot pouch: pick-up, put in, take out, quests count it", () -> com.dominiontrademarketing.kingdomcore.qol.Pouch.selfTest(hero)));
+        out.add(part("personal Vault: put in, stack, store gear, take out, equip, full, expand, mid-fight lock, save", () -> com.dominiontrademarketing.kingdomcore.storage.Vault.selfTest(hero)));
+        out.add(part("clan storage: put in from inventory and pouch, Storehouse cap, take out, log, deposit materials", () -> com.dominiontrademarketing.kingdomcore.storage.ClanStorage.selfTest(hero, friend)));
         out.add(part("no hunger: food heals, no eating at full health, out-of-combat regen", () -> com.dominiontrademarketing.kingdomcore.qol.NoHunger.selfTest(hero)));
         out.add(part("lean loot: no vanilla XP orbs, no chicken eggs, no cut item in any enemy/cache/chest loot",
                 () -> com.dominiontrademarketing.kingdomcore.qol.LeanLoot.selfTest(level, hero)));
@@ -1414,7 +1416,7 @@ public final class GameplaySelfTest {
         for (String line : SCREENS) {
             kinds.merge(com.google.gson.JsonParser.parseString(line).getAsJsonObject().get("screen").getAsString(), 1, Integer::sum);
         }
-        boolean ok = kinds.keySet().containsAll(List.of("dialog", "shop", "skills", "bestiary", "questlog", "kingdom", "travel", "pouch"));
+        boolean ok = kinds.keySet().containsAll(List.of("dialog", "shop", "skills", "bestiary", "questlog", "kingdom", "travel", "pouch", "vault", "clan_storage"));
         return (ok ? "OK" : "FAIL missing kinds") + " " + kinds + " -> " + file;
     }
 
