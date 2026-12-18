@@ -90,6 +90,12 @@ public final class WildSites {
         return Definitions.wild();
     }
 
+    /** A site's display name for maps, or "Wild site" for an id that's gone from the data. */
+    public static String siteName(String siteId) {
+        Site s = settings().site(siteId);
+        return s != null ? s.name() : "Wild site";
+    }
+
     /** The site a cache belongs to; unknown ids fall back to the first site so a cache always works. */
     @Nullable
     static Site siteOf(WildCacheBlockEntity be) {
@@ -169,10 +175,9 @@ public final class WildSites {
         com.dominiontrademarketing.kingdomcore.network.Toasts.show(p, "found", "Discovered", site.name(), site.text(), chips);
         BlockPos pos = be.getBlockPos();
         if (p.level().dimension() == Level.OVERWORLD) {
-            // Xaero's Minimap shows this with an Add button that puts the site on the map
-            p.sendSystemMessage(Component.literal("xaero-waypoint:" + site.name() + ":" + site.name().substring(0, 1) + ":"
-                    + pos.getX() + ":" + (pos.getY() + 1) + ":" + pos.getZ() + ":" + (site.guarded() ? 12 : 10)
-                    + ":false:0:Internal-overworld-waypoints"));
+            // on the player's map from now on (travel/Landmarks), as one small icon; no chat waypoint line
+            r.sitesMapped.add(site.id() + "|" + pos.getX() + "|" + (pos.getY() + 1) + "|" + pos.getZ());
+            data.setDirty();
         }
     }
 

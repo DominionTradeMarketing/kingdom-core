@@ -1,10 +1,26 @@
 {
+  "_comment": "Healer. amount = % of the hurt ally's max health per quick heal (every interval_seconds, anyone under 90%). Also a big heal under 40% (every 15s) and a blessing when a fight starts (every 30s). Smites between heals (double on undead). Draft numbers.",
   "name": "Cleric",
+  "role": "Healer",
+  "summary": "Heals you and your party when hurt, saves anyone near death, and blesses everyone at the start of a fight (shield, regen, cleanses poison). Smites monsters between heals, double on undead.",
   "ability": "heal",
-  "amount": 4.0,
-  "interval_seconds": 5,
-  "radius": 8,
+  "amount": 12,
+  "interval_seconds": 3,
+  "radius": 14,
   "recall_seconds": 60,
   "max_health": 30,
-  "skin": "minecraft:textures/entity/player/wide/sunny.png"
+  "attack": "ranged",
+  "attack_damage": 3,
+  "attack_seconds": 1.6,
+  "hand": "minecraft:golden_hoe",
+  "offhand": "minecraft:totem_of_undying",
+  "skin": "minecraft:textures/entity/player/wide/sunny.png",
+  "barks": {
+    "call": ["Light keep you. I'm here.", "Ready when you are. I'll keep you standing."],
+    "fight": ["Stay close, I'll mend you!", "I see them. Light, guide my hand!"],
+    "heal": ["Mend!", "Hold still, I've got you.", "Light, close these wounds."],
+    "save": ["Not today! Stay with me!", "Don't you dare fall!"],
+    "bless": ["Blessing on you all!", "Be shielded!"],
+    "down": ["I... must rest. Call me soon."]
+  }
 }
