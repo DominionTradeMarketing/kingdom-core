@@ -60,17 +60,55 @@ public final class ClanStorage {
 
     private static void added(ServerPlayer p, Clan clan, String itemId, int n) {
         if (n == 0) return;
-        if (n > 0) clan.stock.merge(itemId, n, Integer::sum);
-        else {
+        Map<String, Integer> kept = StorageData.get(p.server).kept(clan.id);
+        if (n > 0) {
+            clan.stock.merge(itemId, n, Integer::sum);
+            kept.merge(itemId, n, Integer::sum);
+        } else {
             int left = clan.stock.getOrDefault(itemId, 0) + n;
             if (left > 0) clan.stock.put(itemId, left);
             else clan.stock.remove(itemId);
+            int k = Math.min(kept.getOrDefault(itemId, 0), Math.max(0, left));
+            if (k > 0) kept.put(itemId, k);
+            else kept.remove(itemId);
         }
         StorageData.get(p.server).addLog(clan.id, p.getGameProfile().getName(), itemId, n);
         KingdomData.get(p.server).setDirty();
     }
 
     private static final Component NO_CLAN = Chat.error("You're not in a clan. Join or start one to share a clan storage.");
+
+    /**
+     * The Steward's sale of produced goods (Production): sells what production.json lists, but never what members put
+     * in by hand (a player storing oak logs keeps them). Returns the coins.
+     */
+    public static long sellProduced(Map<String, Double> sell, Clan clan, @javax.annotation.Nullable net.minecraft.server.MinecraftServer server) {
+        Map<String, Integer> kept = server == null ? Map.of() : StorageData.get(server).kept(clan.id);
+        Map<String, Integer> sellable = new LinkedHashMap<>();
+        Map<String, Integer> hold = new LinkedHashMap<>();
+        for (String id : sell.keySet()) {
+            int have = clan.stock.getOrDefault(id, 0);
+            if (have <= 0) continue;
+            int k = Math.min(have, kept.getOrDefault(id, 0));
+            hold.put(id, k);
+            sellable.put(id, have - k);
+        }
+        long coins = com.dominiontrademarketing.kingdomcore.rules.ProductionSettings.sell(sell, sellable);
+        for (Map.Entry<String, Integer> e : hold.entrySet()) {
+            int n = sellable.getOrDefault(e.getKey(), 0) + e.getValue();
+            if (n > 0) clan.stock.put(e.getKey(), n);
+            else clan.stock.remove(e.getKey());
+        }
+        // things used up (stations, building, raids) come off the kept counts too
+        if (server != null) {
+            kept.entrySet().removeIf(e -> {
+                int have = clan.stock.getOrDefault(e.getKey(), 0);
+                if (have < e.getValue()) e.setValue(have);
+                return e.getValue() <= 0;
+            });
+        }
+        return coins;
+    }
 
     // ------------------------------------------------------------ screen
 
@@ -391,6 +429,18 @@ public final class ClanStorage {
                 depositMaterials(hero);
                 if (clan.stock.getOrDefault(mat, 0) != 7 || inv.countItem(Items.DIRT) != 5) bad.add("deposit materials moved " + clan.stock.getOrDefault(mat, 0) + " " + mat + " of 7");
             }
+            // the Steward sells produced logs but never the ones a member put in
+            inv.clearContent();
+            inv.items.set(12, new ItemStack(Items.OAK_LOG, 10));
+            putSlot(hero, 12, false);
+            clan.stock.merge("minecraft:oak_log", 40, Integer::sum); // 40 "produced"
+            Map<String, Double> sell = Map.of("minecraft:oak_log", 0.25);
+            long coins = sellProduced(sell, clan, hero.server);
+            if (clan.stock.getOrDefault("minecraft:oak_log", 0) != 10 || coins != 10) bad.add("Steward sale left "
+                    + clan.stock.getOrDefault("minecraft:oak_log", 0) + " logs of the 10 put in, for " + coins + " coins (want 10)");
+            take(friend, "minecraft:oak_log", "stack");
+            if (StorageData.get(hero.server).kept(clanId).containsKey("minecraft:oak_log")) bad.add("kept count not cleared after taking the logs");
+            StorageData.get(hero.server).kept(clanId).clear();
             // the screen data, and the screen for the client layout check
             JsonObject j = json(hero, clan);
             if (!j.has("stock") || !j.has("log") || !j.has("pouch")) bad.add("screen json " + j);
@@ -410,6 +460,7 @@ public final class ClanStorage {
             inv.clearContent();
             friend.getInventory().clearContent();
             StorageData.get(hero.server).log(clanId).clear();
+            StorageData.get(hero.server).kept(clanId).clear();
             data.setDirty();
         }
     }

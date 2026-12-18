@@ -37,6 +37,8 @@ public final class StorageData extends SavedData {
 
     private final Map<UUID, VaultBox> vaults = new HashMap<>();
     private final Map<String, Deque<LogEntry>> logs = new HashMap<>();
+    /** Per clan: how much of each item members put in by hand. The Steward never sells these (only produced goods). */
+    private final Map<String, Map<String, Integer>> kept = new HashMap<>();
 
     public static StorageData get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(
@@ -50,6 +52,11 @@ public final class StorageData extends SavedData {
     /** The clan's log, newest first. */
     public Deque<LogEntry> log(String clanId) {
         return logs.computeIfAbsent(clanId, k -> new ArrayDeque<>());
+    }
+
+    /** The clan's hand-deposited counts (item id to count). */
+    public Map<String, Integer> kept(String clanId) {
+        return kept.computeIfAbsent(clanId, k -> new HashMap<>());
     }
 
     public void addLog(String clanId, String who, String item, int count) {
@@ -95,6 +102,14 @@ public final class StorageData extends SavedData {
             lg.put(clan, list);
         });
         tag.put("logs", lg);
+        CompoundTag kp = new CompoundTag();
+        kept.forEach((clan, counts) -> {
+            if (counts.isEmpty()) return;
+            CompoundTag t = new CompoundTag();
+            counts.forEach(t::putInt);
+            kp.put(clan, t);
+        });
+        tag.put("kept", kp);
         return tag;
     }
 
@@ -124,6 +139,11 @@ public final class StorageData extends SavedData {
                 CompoundTag t = list.getCompound(i);
                 l.addLast(new LogEntry(t.getLong("at"), t.getString("who"), t.getString("item"), t.getInt("count")));
             }
+        }
+        CompoundTag kp = tag.getCompound("kept");
+        for (String clan : kp.getAllKeys()) {
+            CompoundTag t = kp.getCompound(clan);
+            for (String item : t.getAllKeys()) if (t.getInt(item) > 0) d.kept(clan).put(item, t.getInt(item));
         }
         return d;
     }
