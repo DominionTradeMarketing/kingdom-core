@@ -147,6 +147,9 @@ public final class Merchant {
         if (stack.has(DataComponents.CUSTOM_NAME)) return Price.no("Named items are kept safe");
         if (stack.isEnchanted() || stack.has(DataComponents.STORED_ENCHANTMENTS)) return Price.no("Enchanted items are kept safe");
         if (filled(stack)) return Price.no("Empty it first");
+        if (stack.getItem() instanceof net.minecraft.world.item.BlockItem bi && bi.getBlock() instanceof net.minecraft.world.level.block.ShulkerBoxBlock) {
+            return Price.no("The trader won't buy this. Too precious.");
+        }
         if (WeaponRolls.isWeapon(stack)) return Price.no("Salvage weapons at the Blacksmith");
         String id = id(stack);
         if (Definitions.mining().basePrice(id) > 0) return Price.no("Sell at the Jeweler: he pays more");
@@ -392,9 +395,9 @@ public final class Merchant {
                 .withStyle(ChatFormatting.GREEN);
     }
 
-    /** Hands items back: into the pouch if they belong there, else the bag (dropped at the feet if it's full). */
+    /** Hands items back: loot and junk into the pouch (where they usually come from), else the bag (dropped at the feet if it's full). */
     private static void give(ServerPlayer p, ItemStack sample, long count) {
-        if (Pouch.fits(sample)) {
+        if (Pouch.stashable(sample)) {
             while (count > 0) {
                 int n = (int) Math.min(count, Integer.MAX_VALUE);
                 Pouch.add(p, sample.copyWithCount(n));

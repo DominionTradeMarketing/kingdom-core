@@ -193,6 +193,7 @@
     },
     "shop_percent": 20,
     "junk": [
+      "#kingdom_core:pouch_junk",
       "minecraft:cobblestone",
       "minecraft:cobbled_deepslate",
       "minecraft:stone",
@@ -249,7 +250,6 @@
       "minecraft:writable_book",
       "minecraft:filled_map",
       "minecraft:bundle",
-      "#minecraft:shulker_boxes",
       "minecraft:elytra",
       "minecraft:totem_of_undying",
       "minecraft:nether_star",
