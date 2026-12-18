@@ -403,5 +403,9 @@ MAKERS = {"moss_wolf": make_moss_wolf, "thorn_boar": make_thorn_boar, "ridge_ram
 if __name__ == "__main__":
     for name, fn in MAKERS.items():
         fn()
+    # the reference-style remodels (remodel_mounts.py) replace the older models above, same file names
+    import remodel_mounts
+    for name, fn in remodel_mounts.MAKERS.items():
+        fn()
     for name, seat in SEATS.items():
         print(f"mount_{name}: seat at {seat} px = {seat / 16:.3f} blocks")

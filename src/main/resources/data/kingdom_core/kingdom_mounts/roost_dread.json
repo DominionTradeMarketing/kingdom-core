@@ -8,8 +8,8 @@
   "how": "Your clan builds a Crimson Drake Roost and upgrades it to the top level",
   "about": "A dark-kingdom drake. Fire can't hurt you on it. It flies: hold jump to climb, let go to glide.",
   "icon": "minecraft:blaze_powder",
-  "health": 44,
-  "speed": 0.31,
+  "health": 48,
+  "speed": 0.32,
   "jump": 0.7,
   "armor": 2,
   "step": 1.1,
@@ -20,7 +20,7 @@
   "coats": {
     "dread": {
       "name": "Crimson Drake",
-      "texture": "kingdom_core:textures/entity/beast_dread.png"
+      "texture": "kingdom_core:textures/entity/mount_roost_dread.png"
     }
   }
 }
