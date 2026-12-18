@@ -134,9 +134,10 @@ public final class XelaAsk {
             try {
                 reply = fetch(url, name, question);
             } catch (RuntimeException e) {
-                KingdomCore.LOGGER.debug("Xela /ask failed", e);
+                lastError = e.toString();
                 reply = new Reply(false, "", List.of());
             }
+            if (!reply.reached()) KingdomCore.LOGGER.info("Xela didn't answer {}'s /ask: {}", name, lastError);
             Reply r = reply;
             server.execute(() -> {
                 WAITING.remove(id);
@@ -174,23 +175,33 @@ public final class XelaAsk {
                     .POST(HttpRequest.BodyPublishers.ofString(body.toString(), StandardCharsets.UTF_8))
                     .build();
             HttpResponse<String> response = HTTP.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-            if (response.statusCode() != 200) return new Reply(false, "", List.of());
+            if (response.statusCode() != 200) {
+                lastError = "HTTP " + response.statusCode();
+                return new Reply(false, "", List.of());
+            }
             JsonObject json = JsonParser.parseString(response.body()).getAsJsonObject();
             String text = json.has("text") ? json.get("text").getAsString().trim() : "";
             List<String> sources = new ArrayList<>();
             if (json.has("sources") && json.get("sources").isJsonArray()) {
                 for (JsonElement e : json.getAsJsonArray("sources")) sources.add(e.getAsString());
             }
-            if (text.isEmpty()) return new Reply(false, "", List.of());
+            if (text.isEmpty()) {
+                lastError = "empty answer";
+                return new Reply(false, "", List.of());
+            }
             return new Reply(true, text, sources);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return new Reply(false, "", List.of());
         } catch (Exception e) {
             // helper off, restarting after an update, or an answer that isn't JSON
+            lastError = e.toString();
             return new Reply(false, "", List.of());
         }
     }
+
+    /** Why the last question got no answer (for the log and the boot check). */
+    private static volatile String lastError = "";
 
     // ------------------------------------------------------------ chat formatting
 
@@ -259,7 +270,7 @@ public final class XelaAsk {
         volatile String received = "";
 
         FakeHelper(String json) throws Exception {
-            socket = new ServerSocket(0, 1, java.net.InetAddress.getLoopbackAddress());
+            socket = new ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1"));
             Thread t = new Thread(() -> {
                 try (Socket s = socket.accept()) {
                     InputStream in = s.getInputStream();
@@ -277,8 +288,8 @@ public final class XelaAsk {
                             + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.ISO_8859_1));
                     s.getOutputStream().write(out);
                     s.getOutputStream().flush();
-                } catch (Exception ignored) {
-                    // the test reports what it didn't get
+                } catch (Exception e) {
+                    received = "(stand-in helper failed: " + e + ")";
                 }
             }, "kingdom-xela-ask-test");
             t.setDaemon(true);
@@ -306,7 +317,7 @@ public final class XelaAsk {
         try (FakeHelper helper = new FakeHelper(json.toString())) {
             closedPort = helper.socket.getLocalPort();
             Reply r = fetch(helper.url(), "Hero", "how do I dodge?");
-            if (!r.reached() || !r.text().equals(answer) || r.sources().size() != 1) bad.add("round trip: " + r);
+            if (!r.reached() || !r.text().equals(answer) || r.sources().size() != 1) bad.add("round trip: " + r + " " + lastError);
             if (!helper.received.contains("how do I dodge?") || !helper.received.contains("Hero")) bad.add("helper got: " + helper.received);
             // 2. Discord markup becomes game chat, and the command can be clicked
             MutableComponent chat = format(r);
