@@ -113,10 +113,12 @@ public final class HudLayer {
         // then the objectives with their counts first. Any other next step (getting started, bosses) is the same row.
         JsonObject goal = ClientState.goal();
         JsonObject tracked = ClientState.shownQuest();
-        if (goal != null && goal.has("quest") && tracked != null && tracked.has("step")) goal = tracked.getAsJsonObject("step");
         List<JsonObject> active = ClientState.activeQuests();
         JsonObject q = tracked;
-        boolean stepOfQuest = goal != null && goal.has("quest") && q != null;
+        // The tracked quest always shows its own next step under its name; a step that isn't a quest's (getting
+        // started, the next boss) sits above it.
+        JsonObject questStep = q != null && q.has("step") ? q.getAsJsonObject("step") : null;
+        JsonObject top = goal != null && !(goal.has("quest") && questStep != null) ? goal : null;
 
         if (goal != null && goal.has("path")) {
             // "Getting started 3/6" with a small progress bar, above the step
@@ -135,7 +137,7 @@ public final class HudLayer {
             });
             cy[0] += 11;
         }
-        if (goal != null && !stepOfQuest) guidance(g, font, mc, goal, x, inner, cy, draw);
+        if (top != null) guidance(g, font, mc, top, x, inner, cy, draw);
 
         // Explore: the nearest watchtower to climb or marked site to visit, with its own arrow (wild/Watchtowers)
         JsonObject explore = ClientState.explore();
@@ -173,7 +175,7 @@ public final class HudLayer {
             int ny = cy[0];
             draw.add(() -> g.drawString(font, name, x + 4, ny, ready ? HudStyle.GOOD : HudStyle.HEADER, true));
             cy[0] += 11;
-            if (stepOfQuest && !ready) guidance(g, font, mc, goal, x, inner, cy, draw);
+            if (questStep != null && !ready) guidance(g, font, mc, questStep, x, inner, cy, draw);
             if (ready) {
                 String back = HudStyle.fit(font, "Done! Press " + KingdomClient.questKeyName() + " to hand in", inner - 6);
                 int ly = cy[0];
