@@ -101,6 +101,7 @@ public class KingdomCore {
         bus.addListener(NpcManager::onEntityJoin);
         // (town waypoints are no longer pasted in chat on login: the buildings are on Xaero's maps by name already)
         bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownLabels::onEntityJoin);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownAmbience::onEntityJoin);
         bus.addListener(Skills::onLogin);
         bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownMobs::onEntityJoin);
         bus.addListener(net.neoforged.bus.api.EventPriority.LOWEST, com.dominiontrademarketing.kingdomcore.town.TrainingDummy::onDamaged);
@@ -203,6 +204,7 @@ public class KingdomCore {
         CompanionManager.tick(event.getServer());
         TownBuilder.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.town.TownMobs.tick(event.getServer());
+        com.dominiontrademarketing.kingdomcore.town.TownAmbience.tick(event.getServer());
         ModuleBuilder.tick(event.getServer());
         Blueprints.tick(event.getServer());
         Production.tick(event.getServer());
@@ -247,6 +249,7 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.reset();
         com.dominiontrademarketing.kingdomcore.dungeon.BossGates.reset();
         TownBuilder.reset();
+        com.dominiontrademarketing.kingdomcore.town.TownAmbience.reset();
         ModuleBuilder.reset();
         Land.reset();
         Clans.reset();

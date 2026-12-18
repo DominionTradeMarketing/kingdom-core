@@ -291,9 +291,11 @@ public final class SmokeTest {
             // roads out of the gates, the farmstead, lumber camp and quarry yard, signposts (town life plan item 5)
             String outskirts = com.dominiontrademarketing.kingdomcore.town.OutskirtsBuilder.selfTest(lvl, m, o,
                     com.dominiontrademarketing.kingdomcore.town.OutskirtsBuilder.load(server));
+            // the market bell, the smith's anvil, the bard's stage and the gate guard for the town's sounds
+            String ambience = com.dominiontrademarketing.kingdomcore.town.TownAmbience.selfTest(lvl, o);
             real = (placed.startsWith("OK") && edges.startsWith("OK") && items == 0 && dropped == 0 && once && labelsOk && logged.isEmpty()
-                    && mobsOk && signsOk && outskirts.startsWith("OK") ? "OK" : "FAIL")
-                    + " outskirts=[" + outskirts + "]"
+                    && mobsOk && signsOk && outskirts.startsWith("OK") && ambience.startsWith("OK") ? "OK" : "FAIL")
+                    + " outskirts=[" + outskirts + "] ambience=[" + ambience + "]"
                     + " townMobs=" + mobsNow + "/" + m.mobs().size() + " staleMobs=" + mobsStale + " refilledRightAway=" + mobsRefilled
                     + " pens=[" + pens + "]"
                     + " signs=" + m.signs().size() + (blankSigns.isEmpty() ? "" : " blankSigns=" + blankSigns) + " market=[" + market + "]"
