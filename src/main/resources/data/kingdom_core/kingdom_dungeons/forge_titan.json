@@ -1,0 +1,197 @@
+{
+  "_comment": "Draft numbers. theme = arena + gate look. gate_distance (blocks from town), gate_bearing (compass degrees, 0 = north) and gate_biome (biome tag, optional) are used by /kingdom admin gates build. halls = the rooms fought through before the boss room (Draft): kind = room shape (hall, great_hall, pit, ambush, flooded, guardian); waves = enemies (and elites: tougher, glowing, one random trick) for one player, the next wave comes when the last is nearly down; per_extra_player = extra enemies per wave for each extra player; guardian = a named tougher enemy (guardian_health = health multiplier for one player, +0.5 per extra player); coin_reward per fighter on clear; supplies = a chest of food/arrows/healing. pool = rooms a run picks from at random; pool_picks = how many it picks. Act 2 (bosses past the Snow Queen, endgame Draft doc): ready Lv 50, boss is our own kingdom_core:forge_titan (boss/gate/ForgeTitan).",
+  "name": "Kharzul the Forge Titan",
+  "boss": "kingdom_core:forge_titan",
+  "tier": 10,
+  "requires": "drowned_bishop",
+  "arena_radius": 40,
+  "lobby_seconds": 60,
+  "loot_seconds": 45,
+  "max_players": 6,
+  "advancement": "",
+  "coin_reward": 650,
+  "theme": "forge_titan",
+  "gate_distance": 3000,
+  "gate_bearing": 100,
+  "gate_biome": "c:is_badlands",
+  "halls": [
+    {
+      "name": "Slag Gate",
+      "kind": "hall",
+      "waves": [
+        {
+          "enemies": {
+            "kingdom_core:tunnel_goblin": 3,
+            "kingdom_core:shale_slime": 2
+          }
+        },
+        {
+          "enemies": {
+            "kingdom_core:tunnel_goblin": 2,
+            "kingdom_core:road_bandit": 2
+          },
+          "elites": {
+            "kingdom_core:hill_troll": 1
+          }
+        }
+      ],
+      "per_extra_player": 2,
+      "coin_reward": 50
+    },
+    {
+      "name": "Bellows Hall",
+      "kind": "great_hall",
+      "pool": true,
+      "waves": [
+        {
+          "enemies": {
+            "kingdom_core:crystal_golem": 1,
+            "kingdom_core:tunnel_goblin": 3
+          }
+        },
+        {
+          "enemies": {
+            "kingdom_core:shale_slime": 3,
+            "kingdom_core:road_bandit": 2
+          },
+          "elites": {
+            "kingdom_core:crystal_golem": 1
+          }
+        },
+        {
+          "enemies": {
+            "kingdom_core:tunnel_goblin": 4
+          },
+          "elites": {
+            "kingdom_core:hill_troll": 1
+          }
+        }
+      ],
+      "per_extra_player": 2,
+      "coin_reward": 50
+    },
+    {
+      "name": "Cooling Vats",
+      "kind": "flooded",
+      "pool": true,
+      "waves": [
+        {
+          "enemies": {
+            "kingdom_core:shale_slime": 3,
+            "kingdom_core:dune_scorpion": 1
+          }
+        },
+        {
+          "enemies": {
+            "kingdom_core:dune_scorpion": 2,
+            "kingdom_core:tunnel_goblin": 2
+          },
+          "elites": {
+            "kingdom_core:shale_slime": 1
+          }
+        }
+      ],
+      "per_extra_player": 2,
+      "coin_reward": 50
+    },
+    {
+      "name": "Ore Chutes",
+      "kind": "ambush",
+      "pool": true,
+      "waves": [
+        {
+          "enemies": {
+            "kingdom_core:dune_burrower": 2,
+            "kingdom_core:tunnel_goblin": 3
+          }
+        },
+        {
+          "enemies": {
+            "kingdom_core:duskblade": 2,
+            "kingdom_core:road_bandit": 1
+          },
+          "elites": {
+            "kingdom_core:dune_burrower": 1
+          }
+        }
+      ],
+      "per_extra_player": 2,
+      "coin_reward": 50
+    },
+    {
+      "name": "Ash Barracks",
+      "kind": "hall",
+      "pool": true,
+      "waves": [
+        {
+          "enemies": {
+            "kingdom_core:road_bandit": 3,
+            "kingdom_core:sun_cursed": 1
+          }
+        },
+        {
+          "enemies": {
+            "kingdom_core:duskblade": 2,
+            "kingdom_core:sun_cursed": 2
+          },
+          "elites": {
+            "kingdom_core:road_bandit": 1
+          }
+        }
+      ],
+      "per_extra_player": 2,
+      "coin_reward": 50
+    },
+    {
+      "name": "Crucible Pit",
+      "kind": "pit",
+      "guardian": "kingdom_core:crystal_golem",
+      "guardian_name": "The Slagheart",
+      "guardian_health": 3.0,
+      "waves": [
+        {
+          "enemies": {
+            "kingdom_core:tunnel_goblin": 3,
+            "kingdom_core:shale_slime": 2
+          }
+        },
+        {
+          "enemies": {
+            "kingdom_core:dune_scorpion": 2,
+            "kingdom_core:road_bandit": 2
+          }
+        }
+      ],
+      "per_extra_player": 2,
+      "coin_reward": 65,
+      "supplies": true
+    },
+    {
+      "name": "Anvil Stair",
+      "kind": "guardian",
+      "guardian": "kingdom_core:hill_troll",
+      "guardian_name": "Forgemaster Brann",
+      "guardian_health": 4.0,
+      "waves": [
+        {
+          "enemies": {
+            "kingdom_core:tunnel_goblin": 2,
+            "kingdom_core:duskblade": 1
+          }
+        },
+        {
+          "enemies": {
+            "kingdom_core:road_bandit": 2
+          },
+          "elites": {
+            "kingdom_core:crystal_golem": 1
+          }
+        }
+      ],
+      "per_extra_player": 2,
+      "coin_reward": 85,
+      "supplies": true
+    }
+  ],
+  "pool_picks": 2
+}

@@ -1,0 +1,22 @@
+{
+  "_comment": "Bestiary entry. Text is Draft. dungeon links to kingdom_dungeons; king_bounty is the King's one-time reward.",
+  "name": "Kharzul the Forge Titan",
+  "entity": "kingdom_core:forge_titan",
+  "icon": "kingdom_core:forge_titan_trophy",
+  "order": 10,
+  "dungeon": "forge_titan",
+  "where": "A molten foundry in the red badlands far to the east, past the Drowned Bishop's swamp. The Dungeon Scout can point the way.",
+  "description": "A war-engine the old kings forged to guard their crown, still stoking its furnace heart. Iron plates cover it head to back, and its chain claw drags back anyone who runs.",
+  "tips": [
+    "His armor plates soak your hits. Break both shoulder plates, then get behind him for the back plate.",
+    "Once all three plates are gone his core is exposed: full damage, but he moves faster.",
+    "When a ring of flame circles him, get out of it. Then jump the shockwave as it rolls past.",
+    "Every second slam his hammer sticks, and every second pour he overheats: hit hard both times.",
+    "Red lanes on the floor are where molten iron will run. Step sideways out of them."
+  ],
+  "drops": [
+    "Emberiron (gear tier 12 part)",
+    "Forge Titan trophy (first clear)"
+  ],
+  "king_bounty": 220
+}
