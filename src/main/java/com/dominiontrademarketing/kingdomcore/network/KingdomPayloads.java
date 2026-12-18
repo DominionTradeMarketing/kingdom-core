@@ -107,6 +107,7 @@ public final class KingdomPayloads {
     public static void register(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar registrar = event.registrar("5");
         KingdomActionPayload.register(registrar);
+        com.dominiontrademarketing.kingdomcore.update.ClientVersion.registerPayload(registrar);
         // The client classes are only touched when a packet arrives, which only happens on a client.
         registrar.playToClient(Sync.TYPE, Sync.STREAM_CODEC, (payload, context) -> context.enqueueWork(() -> {
             if (FMLEnvironment.dist.isClient()) com.dominiontrademarketing.kingdomcore.client.ClientState.receive(payload.json());

@@ -1008,12 +1008,22 @@ public final class GameplaySelfTest {
     private static String discord() {
         if (DiscordBridge.isEnabled()) return "FAIL enabled with no webhook set";
         DiscordBridge.announce("smoke test");
+        // outdated-client check: same jar = fine, other or no report = warn, dev builds never warn
+        var cv = com.dominiontrademarketing.kingdomcore.update.ClientVersion.class;
+        String own = com.dominiontrademarketing.kingdomcore.update.ClientVersion.jarHash();
+        if (!own.matches("[0-9a-f]{64}") && !own.equals("dev")) return "FAIL jar hash " + own;
+        if (com.dominiontrademarketing.kingdomcore.update.ClientVersion.outdated("aa", "aa")
+                || !com.dominiontrademarketing.kingdomcore.update.ClientVersion.outdated("aa", "bb")
+                || !com.dominiontrademarketing.kingdomcore.update.ClientVersion.outdated("aa", null)
+                || com.dominiontrademarketing.kingdomcore.update.ClientVersion.outdated("dev", "bb")
+                || com.dominiontrademarketing.kingdomcore.update.ClientVersion.outdated("aa", "dev"))
+            return "FAIL client version check (" + cv.getSimpleName() + ")";
         // /join and !join answer with this; Discord refuses messages over 2000 characters
         String join = DiscordBridge.joinText();
         if (join.length() > 2000) return "FAIL join guide too long for Discord (" + join.length() + ")";
         if (!join.contains("Install%20Kingdom%20Core.bat") || !join.contains("cried-welch.tun.ply.gg") || !join.contains("shortcut"))
             return "FAIL join guide is missing the installer, address or shortcut step";
-        return "OK joinGuide=" + join.length();
+        return "OK joinGuide=" + join.length() + " jarHash=" + own.substring(0, Math.min(12, own.length()));
     }
 
     // ------------------------------------------------------------ land guards
