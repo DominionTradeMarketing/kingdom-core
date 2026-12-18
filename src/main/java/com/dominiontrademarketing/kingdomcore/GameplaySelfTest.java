@@ -412,7 +412,9 @@ public final class GameplaySelfTest {
                     // modded hand-in item must name the creature that drops it.
                     if (!o.hunt().isEmpty()) {
                         var huntType = EntityType.byString(o.hunt());
-                        if (huntType.isPresent() && com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns.info(huntType.get()) == null)
+                        // monsters only: farm animals (the Tanner's cows) live everywhere already
+                        if (huntType.isPresent() && huntType.get().getCategory() == net.minecraft.world.entity.MobCategory.MONSTER
+                                && com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns.info(huntType.get()) == null)
                             bad.add(quest.id() + " sends players after " + o.hunt() + ", which never spawns in the wilds");
                     }
                     if (o.type() == QuestDefinition.ObjectiveType.DELIVER && !o.target().startsWith("minecraft:") && o.from().isEmpty())
@@ -1091,8 +1093,10 @@ public final class GameplaySelfTest {
         // a block of stone up to y 70, nothing above
         for (int dx = -7; dx <= 7; dx++) {
             for (int dz = -7; dz <= 7; dz++) {
-                for (int y = 55; y <= 120; y++) {
-                    level.setBlock(new BlockPos(x0 + dx, y, z0 + dz), y <= 70 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+                for (int y = 55; y < level.getMaxBuildHeight(); y++) {
+                    BlockPos p = new BlockPos(x0 + dx, y, z0 + dz);
+                    if (y <= 70) level.setBlock(p, Blocks.STONE.defaultBlockState(), 2);
+                    else if (!level.getBlockState(p).isAir()) level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
                 }
             }
         }
@@ -1102,7 +1106,10 @@ public final class GameplaySelfTest {
         level.setBlock(new BlockPos(x0 + 1, 65, z0), Blocks.AIR.defaultBlockState(), 2);
         level.setBlock(new BlockPos(x0 + 2, 65, z0), Blocks.AIR.defaultBlockState(), 2);
         BlockPos mouth = com.dominiontrademarketing.kingdomcore.enemy.CaveSpiders.caveMouth(level, x0, z0);
-        if (mouth == null || mouth.getY() != 65) bad.add("cave mouth not found in a shaft with a tunnel (got " + mouth + ")");
+        if (mouth == null || mouth.getY() != 65) bad.add("cave mouth not found in a shaft with a tunnel (got " + mouth + ", surface y "
+                + level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x0, z0) + ", rim y "
+                + level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x0 + 5, z0) + ", floor "
+                + level.getBlockState(new BlockPos(x0, 65, z0)) + ", tunnel " + level.getBlockState(new BlockPos(x0 + 1, 65, z0)) + ")");
         // a 2-deep dip is just a dip
         level.setBlock(new BlockPos(x0 - 2, 70, z0 - 2), Blocks.AIR.defaultBlockState(), 2);
         level.setBlock(new BlockPos(x0 - 2, 69, z0 - 2), Blocks.AIR.defaultBlockState(), 2);
