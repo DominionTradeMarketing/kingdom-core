@@ -512,6 +512,9 @@ public final class ClientSync {
             o.add("questNext", n);
         }
         o.add("goal", goal(player, r, data));
+        // In a raid the tracker line follows the run: the rooms, the boss by name, the win, a fall.
+        String raidGoal = DungeonManager.goalFor(player.getUUID());
+        if (raidGoal != null && o.get("goal") instanceof JsonObject raidLine) raidLine.addProperty("text", raidGoal);
         JsonArray prey = new JsonArray();
         for (int id : com.dominiontrademarketing.kingdomcore.quest.QuestHunt.marked(player)) prey.add(id);
         o.add("prey", prey);
@@ -539,8 +542,7 @@ public final class ClientSync {
 
     /** The one thing the player should do next, and where, for the HUD. */
     private static JsonObject goal(ServerPlayer player, PlayerRecord r, KingdomData data) {
-        String dungeonGoal = DungeonManager.goalFor(player.getUUID());
-        if (dungeonGoal != null) return goalJson(dungeonGoal, null, player);
+        if (DungeonManager.isInRun(player.getUUID())) return goalJson("Defeat the boss!", null, player);
         // Just died: point the way back to the grave for a while (the Grave Compass keeps pointing after that).
         var grave = com.dominiontrademarketing.kingdomcore.qol.Graves.nearest(player);
         if (grave != null && System.currentTimeMillis() - grave.createdAt < 30 * 60_000L) {
