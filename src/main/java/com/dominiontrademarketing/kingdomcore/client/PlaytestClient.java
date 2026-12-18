@@ -1270,6 +1270,10 @@ public final class PlaytestClient {
         cmd(s, "summon kingdom_core:road_bandit " + (x + 6) + " " + y + " " + (z - 12) + " {NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,Tags:[\"pt_mate\",\"pt_bandit\"]}");
         cmd(s, "summon kingdom_core:road_bandit " + (x - 6) + " " + (y + 12) + " " + (z - 12) + " {NoAI:1b,NoGravity:1b,Invulnerable:1b,PersistenceRequired:1b,Tags:[\"pt_mate\"]}");
         waitTicks(s, 60);
+        // the stand 32 blocks off can reach the client a moment later than the rest (main run 2026-12-18: 1 outlined
+        // at the 3 second mark, 2 in the runs before and after), so wait for both bodies instead of a fixed pause
+        waitFor(s, "both nearby mates' bodies to reach the client",
+                () -> MatesClient.counts()[1] >= 2, 200);
         check(s, () -> {
             int[] c = MatesClient.counts();
             int[] m = com.dominiontrademarketing.kingdomcore.client.map.MapMates.counts();
