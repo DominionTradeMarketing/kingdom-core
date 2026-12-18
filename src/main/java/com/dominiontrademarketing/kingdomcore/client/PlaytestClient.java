@@ -275,7 +275,7 @@ public final class PlaytestClient {
         // Six groups on top; a group with several screens shows them on a second row. Every screen is reached by
         // clicking its group, then its tab.
         String[][] menu = {{"Journey", "Bosses"}, {"Journey", "Gear"}, {"Journey", "Level"}, {"Journey", "Guide"},
-                {"Quests", "Quests"}, {"Character", "Skills"}, {"Character", "Pouch"}, {"Character", "Mounts"}, {"Character", "Party"},
+                {"Quests", "Quests"}, {"Character", "Skills"}, {"Character", "Pouch"}, {"Character", "Vault"}, {"Character", "Mounts"}, {"Character", "Party"},
                 {"World", "Town"}, {"World", "Travel"}, {"Journal", "Lore"}, {"Journal", "Bestiary"}, {"Kingdom", "Kingdom"}};
         for (String[] gt : menu) {
             String group = gt[0], tab = gt[1];

@@ -128,7 +128,18 @@ public class TownMapScreen extends Screen implements LayoutCheck {
                 double yaw = Math.toRadians(mc.player.getYRot());
                 int hx = x + (int) Math.round(-Math.sin(yaw) * 7), hy = y + (int) Math.round(Math.cos(yaw) * 7);
                 g.fill(hx - 1, hy - 1, hx + 2, hy + 2, 0xFF40C0FF);
-                HudStyle.outlined(g, font, "You", x + 5, y - 4, HudStyle.WHERE);
+                // "You" never sits on a place name (standing at the Main Gate): right of the marker, else left, below, above
+                int yw = font.width("You");
+                int[][] spots = {{x + 5, y - 4}, {x - 6 - yw, y - 4}, {x - yw / 2, y + 7}, {x - yw / 2, y - 15},
+                        {x + 5, y + 9}, {x - 6 - yw, y + 9}, {x + 5, y - 17}, {x - 6 - yw, y - 17}};
+                int[] at = spots[0];
+                for (int[] sp : spots) {
+                    if (!covers(box, box.length, sp[0] - 1, sp[1] - 2, yw + 2)) {
+                        at = sp;
+                        break;
+                    }
+                }
+                HudStyle.outlined(g, font, "You", at[0], at[1], HudStyle.WHERE);
             } else {
                 g.drawCenteredString(font, "You are outside the town walls", width / 2, top + side + 6, 0xFFB0B0B0);
             }
