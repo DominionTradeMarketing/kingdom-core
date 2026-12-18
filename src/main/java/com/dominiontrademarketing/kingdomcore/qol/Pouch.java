@@ -111,6 +111,7 @@ public final class Pouch {
         if (item.hasPickUpDelay() || event.canPickup().isFalse() || !collects(p, stack)) return;
         int count = stack.getCount();
         Titles.collected(p, item, stack.getItem(), count);
+        LootNotes.picked(p, item, stack, count);
         add(p, stack);
         p.take(item, count);
         item.discard();

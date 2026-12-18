@@ -35,3 +35,11 @@ collections they still belong to.
 - Titles: the Monster Trophies collection only lists trophies that still drop.
 
 When adding a new drop: give it a use (recipe, quest, kingdom, food) or don't add it.
+
+## Loot notes in chat
+
+Person, 2026-12-18 09:20 UTC: "It should tell you what important loot you get in chat." `qol/LootNotes` sends one
+gold chat line, `✦ Loot: Rough Ruby x3, Steel Longsword`, for pickups that matter: weapons, armor, shields, items of
+rare/epic rarity and item tag `#kingdom_core:notable_loot` (gems, geodes, silver/deepsteel, gear alloys, Moonfang,
+Noble's Signet, Golem Crystal, Blood Vial, diamonds, golden apples, ender pearls, Twilight Forest trophies). Pickups
+within one second are grouped; names are hoverable. Covers ground pickups, the loot pouch and boss loot. Junk stays quiet.
