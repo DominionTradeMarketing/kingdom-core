@@ -425,14 +425,18 @@ public final class TownBuilder {
 
     /** After the town is placed, dropped items in and around it are swept up for a few minutes. */
     private record Sweep(ServerLevel level, AABB box, long until) {}
+    /** Dropped items this close to a player are left alone by the after-build sweep. */
+    private static final double SWEEP_SPARE = 12;
     private static final List<Sweep> SWEEPS = new ArrayList<>();
 
     private static void sweepTick(MinecraftServer server) {
         if (SWEEPS.isEmpty() || server.getTickCount() % 100 != 0) return;
         SWEEPS.removeIf(sw -> {
             Map<String, Integer> kinds = new java.util.TreeMap<>();
+            // items by a player are theirs (a drop, a kill's loot on its way to the pouch): only stray build drops go
             for (net.minecraft.world.entity.item.ItemEntity it : sw.level().getEntitiesOfClass(
-                    net.minecraft.world.entity.item.ItemEntity.class, sw.box())) {
+                    net.minecraft.world.entity.item.ItemEntity.class, sw.box(),
+                    e -> sw.level().getNearestPlayer(e, SWEEP_SPARE) == null)) {
                 kinds.merge(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(it.getItem().getItem()).getPath()
                         + "@" + it.blockPosition().toShortString(), 1, Integer::sum);
                 it.discard();
