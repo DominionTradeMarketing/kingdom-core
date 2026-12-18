@@ -119,9 +119,10 @@ class KingdomModulesTest {
                 String id = p.getFileName().toString().replace(".json", "");
                 ModuleDefinition m = ModuleDefinition.fromJson(id, read(p));
                 modules++;
-                assertEquals(3, m.maxLevel(), id + " has 3 levels");
-                assertEquals(3, m.costs().size(), id + " has 3 costs");
-                for (int l = 1; l <= 3; l++) {
+                int levels = m.isCore() ? KingdomTiers.NAMES.size() : 3;
+                assertEquals(levels, m.maxLevel(), id + " has " + levels + " levels");
+                assertEquals(levels, m.costs().size(), id + " has " + levels + " costs");
+                for (int l = 1; l <= levels; l++) {
                     for (ThemeDefinition t : themes.values()) {
                         ModuleDefinition.Shape s = m.level(l).shape(t.roof());
                         assertTrue(s.count() > 0, id + " level " + l + " is not empty");
@@ -148,7 +149,9 @@ class KingdomModulesTest {
     void keepHoldsTheHeart() throws Exception {
         ModuleDefinition keep = ModuleDefinition.fromJson("keep", read(DATA.resolve("kingdom_modules/keep.json")));
         assertTrue(keep.isCore());
-        for (int l = 1; l <= 3; l++) {
+        assertEquals(KingdomTiers.NAMES.size(), keep.maxLevel(), "one Keep level per tier");
+        for (int t = 0; t < KingdomTiers.NAMES.size(); t++) assertEquals(t + 1, KingdomSettings.DEFAULTS.keepLevel(t));
+        for (int l = 1; l <= keep.maxLevel(); l++) {
             int[] h = keep.level(l).marks().get("heart");
             assertNotNull(h);
             assertEquals("HEART", keep.level(l).shape("gable").at(h[0], h[1], h[2]));
@@ -168,6 +171,36 @@ class KingdomModulesTest {
     }
 
     @Test
+    void kingdomBuildingCostsCoinsOnly() throws Exception {
+        // person's call 2026-12-18: buildings, upgrades and tier-ups cost clan coins and nothing else (gems maybe later, Draft)
+        try (Stream<Path> files = Files.list(DATA.resolve("kingdom_modules"))) {
+            for (Path p : files.sorted().toList()) {
+                String id = p.getFileName().toString().replace(".json", "");
+                ModuleDefinition m = ModuleDefinition.fromJson(id, read(p));
+                for (int l = 1; l <= m.maxLevel(); l++) {
+                    assertTrue(m.cost(l).materials().isEmpty(), id + " level " + l + " asks for materials " + m.cost(l).materials());
+                    if (!id.equals("keep")) assertTrue(m.cost(l).coins() > 0, id + " level " + l + " should cost coins");
+                }
+            }
+        }
+        KingdomSettings k = KingdomSettings.fromJson("kingdom", read(DATA.resolve("kingdom_settings/kingdom.json")));
+        for (int tier = 1; tier <= 5; tier++) {
+            assertTrue(k.materialsFor(tier).isEmpty(), "tier " + tier + " asks for materials " + k.materialsFor(tier));
+            assertTrue(k.coinsFor(tier) > 0, "tier " + tier + " should cost coins");
+        }
+        assertTrue(KingdomSettings.DEFAULTS.tierMaterials().stream().allMatch(Map::isEmpty));
+    }
+
+    @Test
+    void coinsComeFromTheBankThenTheBuilder() {
+        assertArrayEquals(new long[] {125, 0}, KingdomCosts.splitCoins(125, 500, 0));
+        assertArrayEquals(new long[] {80, 45}, KingdomCosts.splitCoins(125, 80, 50));
+        assertArrayEquals(new long[] {0, 125}, KingdomCosts.splitCoins(125, 0, 125));
+        assertNull(KingdomCosts.splitCoins(125, 80, 44));
+        assertArrayEquals(new long[] {0, 0}, KingdomCosts.splitCoins(0, 0, 0));
+    }
+
+    @Test
     void costsComeFromStockFirst() {
         Map<String, Integer> stock = new HashMap<>(Map.of("a", 5, "b", 1));
         Map<String, Integer> need = Map.of("a", 3, "b", 4);
@@ -178,5 +211,68 @@ class KingdomModulesTest {
         assertEquals(Map.of("a", 2), stock);
         KingdomCosts.refund(Map.of("a", 3), stock, 0.5);
         assertEquals(3, stock.get("a"));
+    }
+
+    // ---- windows (play test 2026-12-18: "Stop doing this with windows": a pane right beside the Keep's door)
+
+    private static final Set<String> SOLID_ROLES = Set.of("WALL", "WALL2", "BEAM", "TRIM", "FOUNDATION", "PALISADE", "ACCENT",
+            "ACCENT2", "ROOF", "ROOF2", "CHIMNEY", "CRYSTAL_BLOCK", "STATUE", "TREE_LOG", "FLOOR", "PATH", "GRASS", "HEDGE",
+            "TREE_LEAVES", "MAGIC");
+    private static final String[] NOT_SOLID = {"pane", "bars", "fence", "door", "stairs", "slab", "trapdoor", "carpet", "lantern",
+            "torch", "candle", "chain", "button", "sign", "banner", "_wall", "ladder", "rail", "flower", "sapling", "campfire", "bed",
+            "rod", "head", "skull", "pot", "air", "glass"};
+
+    private static String role(String token) {
+        return token == null ? null : token.split("\\[")[0];
+    }
+
+    private static boolean solid(String token) {
+        String r = role(token);
+        if (r == null || r.equals("AIR")) return false;
+        if (r.startsWith("minecraft:")) {
+            for (String k : NOT_SOLID) if (r.contains(k)) return false;
+            return true;
+        }
+        return SOLID_ROLES.contains(r);
+    }
+
+    private static boolean window(String token) {
+        return "WINDOW".equals(role(token));
+    }
+
+    @Test
+    void windowsSitFlushInStraightWallsAwayFromDoors() throws Exception {
+        java.util.List<String> bad = new java.util.ArrayList<>();
+        try (Stream<Path> files = Files.list(DATA.resolve("kingdom_modules"))) {
+            for (Path p : files.sorted().toList()) {
+                String id = p.getFileName().toString().replace(".json", "");
+                ModuleDefinition m = ModuleDefinition.fromJson(id, read(p));
+                for (int l = 1; l <= m.maxLevel(); l++) {
+                    for (String style : Set.of("gable", "spire", "curve", "flat", "dome")) {
+                        ModuleDefinition.Shape s = m.level(l).shape(style);
+                        int lvl = l;
+                        s.forEach((x, y, z, t) -> {
+                            if (!window(t)) return;
+                            for (int dx = -1; dx <= 1; dx++)
+                                for (int dy = -1; dy <= 1; dy++)
+                                    for (int dz = -1; dz <= 1; dz++)
+                                        if ("DOOR".equals(role(s.at(x + dx, y + dy, z + dz)))) {
+                                            bad.add(id + " L" + lvl + " " + style + " window beside a door at " + x + " " + y + " " + z);
+                                            return;
+                                        }
+                            java.util.function.BiFunction<Integer, Integer, Boolean> held =
+                                    (a, b) -> solid(s.at(a, y, b)) || window(s.at(a, y, b));
+                            boolean alongX = held.apply(x - 1, z) && held.apply(x + 1, z);
+                            boolean alongZ = held.apply(x, z - 1) && held.apply(x, z + 1);
+                            boolean openZ = !solid(s.at(x, y, z - 1)) && !solid(s.at(x, y, z + 1));
+                            boolean openX = !solid(s.at(x - 1, y, z)) && !solid(s.at(x + 1, y, z));
+                            if (!((alongX && openZ) || (alongZ && openX)))
+                                bad.add(id + " L" + lvl + " " + style + " window not flush in a straight wall at " + x + " " + y + " " + z);
+                        });
+                    }
+                }
+            }
+        }
+        assertTrue(bad.isEmpty(), bad.size() + " badly placed windows, e.g. " + bad.subList(0, Math.min(5, bad.size())));
     }
 }

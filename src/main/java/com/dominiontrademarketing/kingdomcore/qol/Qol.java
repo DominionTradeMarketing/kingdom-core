@@ -50,6 +50,7 @@ public final class Qol {
         bus.addListener(Qol::onTick);
         bus.addListener(Tips::onPlayerTick);
         NoHunger.register(bus);
+        Swimming.register(bus);
         bus.addListener(Qol::onStopped);
     }
 

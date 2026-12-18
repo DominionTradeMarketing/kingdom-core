@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -20,7 +21,6 @@ import com.dominiontrademarketing.kingdomcore.rules.CombatTimer;
 import com.dominiontrademarketing.kingdomcore.rules.Cooldowns;
 import com.dominiontrademarketing.kingdomcore.rules.DungeonDefinition;
 import com.dominiontrademarketing.kingdomcore.rules.DungeonRun;
-import com.dominiontrademarketing.kingdomcore.rules.Progression;
 import com.dominiontrademarketing.kingdomcore.util.Chat;
 
 import net.minecraft.ChatFormatting;
@@ -219,10 +219,6 @@ public final class DungeonManager {
                     .append(Chat.button("Enter: Public", "/kingdom dungeon enter " + at + " public", "Post a JOIN button in chat. 60 second lobby.", ChatFormatting.GREEN))
                     .append(" ")
                     .append(Chat.button("Enter: Private", "/kingdom dungeon enter " + at + " private", "Just you. Starts right away.", ChatFormatting.YELLOW)));
-            PlayerRecord record = KingdomData.get(server).player(player.getUUID());
-            if (!Progression.clearCounts(def.requires(), record.bossClears)) {
-                player.sendSystemMessage(Chat.info("You can help here, but it won't count for you until you've beaten the " + nameOf(def.requires()) + "."));
-            }
         }
     }
 
@@ -275,10 +271,6 @@ public final class DungeonManager {
         return switch (ar.run.join(player.getUUID())) {
             case OK -> {
                 broadcastLobby(player.server, ar, player.getGameProfile().getName() + " joined the fight against the " + ar.def.name());
-                PlayerRecord record = KingdomData.get(player.server).player(player.getUUID());
-                if (!Progression.clearCounts(ar.def.requires(), record.bossClears)) {
-                    player.sendSystemMessage(Chat.info("Thanks for helping. This won't count for you until you've beaten the " + nameOf(ar.def.requires()) + "."));
-                }
                 warnUnderLevel(player, ar.def);
                 yield Chat.info("You're in. The fight starts in " + Cooldowns.ticksToSeconds(ar.run.lobbyTicksLeft(now(player.server))) + "s. ")
                         .append(Chat.button("Leave", "/kingdom dungeon leave", "Leave the lobby", ChatFormatting.GRAY));
@@ -566,26 +558,68 @@ public final class DungeonManager {
         return null;
     }
 
+    /** Who gets a boss clear: every fighter of the run, and their party members in the dungeon. */
+    static Set<UUID> creditedFor(MinecraftServer server, ActiveRun ar) {
+        Set<UUID> out = new LinkedHashSet<>(ar.run.fought());
+        ServerLevel level = server.getLevel(DUNGEON_DIMENSION);
+        for (UUID id : new ArrayList<>(out)) {
+            for (UUID mate : com.dominiontrademarketing.kingdomcore.party.PartyManager.members(id)) {
+                ServerPlayer m = server.getPlayerList().getPlayer(mate);
+                if (m != null && level != null && m.level() == level && m.blockPosition().closerThan(ar.center, ar.def.arenaRadius() + 64)) out.add(mate);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Gives one player a boss clear: the clear itself (quests, story, boss path and gear gates all read it), and if
+     * they're online the coins, XP and Twilight Forest advancement. Offline players get the advancement when they log
+     * in ({@link #syncClearAdvancements}). Returns true if it was their first clear of this boss.
+     */
+    public static boolean creditClear(MinecraftServer server, DungeonDefinition def, UUID id) {
+        KingdomData data = KingdomData.get(server);
+        PlayerRecord record = data.player(id);
+        boolean first = record.bossClears.add(def.id());
+        data.setDirty();
+        ServerPlayer p = server.getPlayerList().getPlayer(id);
+        if (p != null) {
+            com.dominiontrademarketing.kingdomcore.economy.Coins.give(p, def.coinReward(), def.name() + " defeated");
+            com.dominiontrademarketing.kingdomcore.level.Levels.onBossClear(p, def.name(), first);
+            grantAdvancement(p, def.advancement());
+            if (first) p.sendSystemMessage(Component.literal("New clear: " + def.name() + "! Something new may be waiting at the tavern.").withStyle(ChatFormatting.GOLD));
+            com.dominiontrademarketing.kingdomcore.kingdom.KingdomGuide.onBossClear(p, def.id(), first);
+        }
+        return first;
+    }
+
+    /** Grants the Twilight Forest advancement of every boss a player has cleared (a clear while offline, or older misses). */
+    public static void syncClearAdvancements(ServerPlayer player) {
+        for (String clear : KingdomData.get(player.server).player(player.getUUID()).bossClears) {
+            DungeonDefinition def = Definitions.dungeon(clear);
+            if (def != null) grantAdvancement(player, def.advancement());
+        }
+    }
+
+    /** Admin: give a player a boss clear they missed (coins, XP, advancement, quests and story). */
+    public static Component adminCredit(MinecraftServer server, ServerPlayer target, String dungeonId) {
+        DungeonDefinition def = Definitions.dungeon(dungeonId);
+        if (def == null) return Chat.error("No boss '" + dungeonId + "'. Bosses: " + String.join(", ", Definitions.dungeons().keySet()));
+        boolean first = creditClear(server, def, target.getUUID());
+        return Chat.info(target.getGameProfile().getName() + (first ? " now has the " : " already had the ") + def.name() + " clear"
+                + (first ? " (coins, XP, advancement, quests and story)." : "; the advancement is checked again."));
+    }
+
     private static void onBossKilled(MinecraftServer server, ActiveRun ar) {
         ar.run.bossKilled(now(server), ar.def.lootSeconds() * 20L);
         KingdomData data = KingdomData.get(server);
         List<String> names = new ArrayList<>();
-        for (UUID id : ar.run.fought()) {
-            PlayerRecord record = data.player(id);
+        // Everyone who took part gets the full clear (play test 2026-12-18: a friend got the Hydra, the person didn't):
+        // every fighter of the run, fallen or not, plus their party members watching in the arena. Helping always
+        // counts, even ahead of your own story.
+        for (UUID id : creditedFor(server, ar)) {
             ServerPlayer p = server.getPlayerList().getPlayer(id);
             if (p != null) names.add(p.getGameProfile().getName());
-            if (!Progression.clearCounts(ar.def.requires(), record.bossClears)) {
-                if (p != null) p.sendSystemMessage(Chat.info("This clear doesn't count for you yet. Beat the " + nameOf(ar.def.requires()) + " first."));
-                continue;
-            }
-            boolean first = record.bossClears.add(ar.def.id());
-            if (p != null) {
-                com.dominiontrademarketing.kingdomcore.economy.Coins.give(p, ar.def.coinReward(), ar.def.name() + " defeated");
-                com.dominiontrademarketing.kingdomcore.level.Levels.onBossClear(p, ar.def.name(), first);
-                grantAdvancement(p, ar.def.advancement());
-                if (first) p.sendSystemMessage(Component.literal("New clear: " + ar.def.name() + "! Something new may be waiting at the tavern.").withStyle(ChatFormatting.GOLD));
-                com.dominiontrademarketing.kingdomcore.kingdom.KingdomGuide.onBossClear(p, ar.def.id(), first);
-            }
+            creditClear(server, ar.def, id);
         }
         data.setDirty();
         server.getPlayerList().broadcastSystemMessage(Component.literal("The " + ar.def.name() + " has been defeated by " + String.join(", ", names) + "!")
@@ -946,6 +980,7 @@ public final class DungeonManager {
 
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        syncClearAdvancements(player);
         boolean hasReturn = KingdomData.get(player.server).player(player.getUUID()).returnPoint != null;
         if ((hasReturn || isSpirit(player) || player.level().dimension().equals(DUNGEON_DIMENSION)) && !isFighting(player.getUUID())) {
             sendHome(player);
@@ -1044,6 +1079,13 @@ public final class DungeonManager {
             result += " halls=" + halls;
             ok &= halls.startsWith("ok");
         }
+        // Every participant gets the clear, even a helper who hasn't beaten the boss before this one.
+        UUID helper = UUID.nameUUIDFromBytes(("credit-test-" + dungeonId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        KingdomData.get(server).player(helper).bossClears.clear();
+        boolean credited = creditClear(server, def, helper) && !creditClear(server, def, helper)
+                && KingdomData.get(server).player(helper).bossClears.contains(def.id());
+        result += " credit=" + credited;
+        ok &= credited;
         return (ok ? "OK " : "FAIL ") + result;
     }
 

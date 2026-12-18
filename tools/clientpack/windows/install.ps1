@@ -10,11 +10,11 @@
 #      the server, then opens the Minecraft Launcher. Use it every time you play.
 #
 # Friends run it from "Install Kingdom Core.bat". Source:
-# https://github.com/DominionTradeMarketing/kingdom-core/tree/main/tools/clientpack/windows
+# https://github.com/xelaton/kingdom-core/tree/main/tools/clientpack/windows
 
 param(
     [switch]$Play,                 # update the mods, then open the launcher (what the desktop shortcut does)
-    [string]$PackUrl = 'https://raw.githubusercontent.com/DominionTradeMarketing/kingdom-core/pack/pack.toml',
+    [string]$PackUrl = 'https://raw.githubusercontent.com/xelaton/kingdom-core/pack/pack.toml',
     [switch]$NoGui,                # CI: no progress windows
     [switch]$NoLaunch,             # CI: don't open the Minecraft Launcher
     [switch]$ForceJavaDownload,    # CI: test the Java download path
@@ -27,7 +27,7 @@ $ProgressPreference = 'SilentlyContinue'
 
 $NeoForge   = '21.1.268'
 $VersionId  = "neoforge-$NeoForge"
-$ScriptUrl  = 'https://raw.githubusercontent.com/DominionTradeMarketing/kingdom-core/pack/install.ps1'
+$ScriptUrl  = 'https://raw.githubusercontent.com/xelaton/kingdom-core/pack/install.ps1'
 $Mc         = Join-Path $env:APPDATA '.minecraft'
 $GameDir    = Join-Path $env:APPDATA '.kingdom-core'
 $Tools      = Join-Path $env:LOCALAPPDATA 'KingdomCore'
