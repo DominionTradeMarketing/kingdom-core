@@ -606,7 +606,7 @@ public final class KingdomSelfTest {
             // laying again changes nothing
             List<ModuleBuilder.Op> again = KingdomRoads.update(level, clan);
             if (!again.isEmpty()) bad.add("roads: second pass still changes " + again.size() + " blocks, e.g. " + again.get(0).pos());
-            notes.add("walls " + clan.walls.size() + " pieces, roads " + center + " (+" + lamps + " lamps), gates reached " + reached);
+            notes.add("walls " + clan.walls.size() + " pieces, roads " + center + " (+" + lamps + " lamps), gates reached " + reached + " (" + KingdomRoads.lastReport + ")");
 
             // the town grows together, gate plots stay open
             int cx = Math.floorDiv(clan.heart.getX(), 16) * 16, cz = Math.floorDiv(clan.heart.getZ(), 16) * 16;

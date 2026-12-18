@@ -107,6 +107,9 @@ public final class KingdomRoads {
 
     // ------------------------------------------------------------ the road network
 
+    /** What the last road update managed, for the boot check's log. */
+    static String lastReport = "";
+
     /** Works out the clan's road network, records it, and returns the block changes from the old one to it. */
     static List<ModuleBuilder.Op> update(ServerLevel level, Clan clan) {
         Clan.PlacedModule keep = clan.firstOf("keep");
@@ -115,13 +118,19 @@ public final class KingdomRoads {
         Grid g = new Grid(level, clan);
         Map<Long, Byte> want = new LinkedHashMap<>();
         int[] keepDoor = g.doorFront(keep);
+        int trunks = 0, doors = 0, joined = 0, goalsOpen = 0;
         if (keepDoor != null) {
             List<List<Integer>> paths = new ArrayList<>();
             // main streets: the Keep out through each gate, and a few blocks past it
             for (int[] gate : KingdomWalls.gates(clan)) {
                 int gx = gate[0] + gate[2] * 5, gz = gate[1] + gate[3] * 5;
+                int gi = g.index(gx, gz);
+                if (gi >= 0 && g.open[gi]) goalsOpen++;
                 List<Integer> p = g.route(g.index(keepDoor[0], keepDoor[1]), g.index(gx, gz));
-                if (p != null) paths.add(g.mark(p));
+                if (p != null) {
+                    paths.add(g.mark(p));
+                    trunks++;
+                }
             }
             // every other building with a door: to the nearest street (closest to the Keep first)
             List<Clan.PlacedModule> others = new ArrayList<>();
@@ -131,11 +140,18 @@ public final class KingdomRoads {
             for (Clan.PlacedModule m : others) {
                 int[] d = g.doorFront(m);
                 if (d == null) continue;
+                doors++;
                 List<Integer> p = g.route(g.index(d[0], d[1]), -1);
-                if (p != null) paths.add(g.mark(p));
+                if (p != null) {
+                    paths.add(g.mark(p));
+                    joined++;
+                }
             }
             g.lay(paths, want);
         }
+        lastReport = "keep door " + (keepDoor == null ? "blocked" : keepDoor[0] + " " + keepDoor[1]) + ", " + trunks + " of "
+                + KingdomWalls.gates(clan).size() + " gates (" + goalsOpen + " ends open, reach " + (keepDoor == null ? 0 : g.reach(g.index(keepDoor[0], keepDoor[1])))
+                + " of " + g.w * g.d + " columns), " + joined + " of " + doors + " other doors";
         List<ModuleBuilder.Op> ops = diff(level, clan, theme, want);
         if (!ops.isEmpty()) KingdomCore.LOGGER.info("Clan {}: laying roads ({} road blocks, {} changes)", clan.name, want.size(), ops.size());
         clan.roads.clear();
@@ -267,7 +283,7 @@ public final class KingdomRoads {
                         yard[i] = true;
                         floor[i] = Math.max(floor[i], p.getY());
                     }
-                    else if (dy >= 1 && dy <= 2 && !e.getValue().getCollisionShape(level, p).isEmpty()) solid[i] = true;
+                    else if (dy >= 1 && dy <= 2 && inTheWay(level, p, e.getValue())) solid[i] = true;
                 }
             }
             BlockPos.MutableBlockPos q = new BlockPos.MutableBlockPos();
@@ -294,7 +310,7 @@ public final class KingdomRoads {
                     for (int dy = 1; dy <= 2 && clear; dy++) {
                         q.set(wx, y + dy, wz);
                         BlockState s = level.getBlockState(q);
-                        if (!s.getCollisionShape(level, q).isEmpty() && !ModuleBuilder.natural(s) && !clan.roads.containsKey(q.asLong())) clear = false;
+                        if (inTheWay(level, q, s) && !ModuleBuilder.natural(s) && !clan.roads.containsKey(q.asLong())) clear = false;
                     }
                     if (!clear) continue;
                     open[i] = true;
@@ -313,6 +329,15 @@ public final class KingdomRoads {
         }
 
         static final int[][] SIDES = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}};
+
+        /**
+         * True for a block a walker can't pass: anything with a body. Carpets, doormats and snow layers are walked over
+         * (the Keep's doorway has a carpet: counting it as a wall left the Keep with no way out, so no roads at all).
+         */
+        static boolean inTheWay(ServerLevel level, BlockPos p, BlockState s) {
+            var shape = s.getCollisionShape(level, p);
+            return !shape.isEmpty() && shape.max(net.minecraft.core.Direction.Axis.Y) > 0.2;
+        }
 
         int index(int wx, int wz) {
             return at(wx - ox, wz - oz);
@@ -393,6 +418,27 @@ public final class KingdomRoads {
             List<Integer> path = new ArrayList<>();
             for (int s = found; s >= 0; s = from[s]) path.add(0, s / 4);
             return path;
+        }
+
+        /** How many columns can be walked to from a column (for the boot check's log). */
+        int reach(int start) {
+            if (start < 0 || !open[start]) return 0;
+            boolean[] seen = new boolean[w * d];
+            java.util.ArrayDeque<Integer> todo = new java.util.ArrayDeque<>();
+            todo.add(start);
+            seen[start] = true;
+            int count = 0;
+            while (!todo.isEmpty()) {
+                int i = todo.poll();
+                count++;
+                for (int[] s : SIDES) {
+                    int j = at(i / d + s[0], i % d + s[1]);
+                    if (j < 0 || seen[j] || !open[j] || Math.abs(h[j] - h[i]) > 1) continue;
+                    seen[j] = true;
+                    todo.add(j);
+                }
+            }
+            return count;
         }
 
         float heuristic(int i, int goal, int gx, int gz) {
