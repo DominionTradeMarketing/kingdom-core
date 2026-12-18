@@ -244,6 +244,11 @@ public class MountEntity extends AbstractHorse {
             wingStamina--;
         } else if (!onGround()) {
             v = new Vec3(v.x, Math.max(-0.22, v.y - 0.035), v.z); // glide
+        } else {
+            // Standing: keep pressing down like gravity would. The mount is weightless while ridden, and with no
+            // downward push at all the game stops counting it as "on the ground" every other tick, so its wings
+            // snapped between flying and standing and the stamina only half refilled.
+            v = new Vec3(v.x, Math.min(v.y, -0.08), v.z);
         }
         if (onGround() && !climb) wingStamina = Math.min(max, wingStamina + 3);
         setDeltaMovement(v);
