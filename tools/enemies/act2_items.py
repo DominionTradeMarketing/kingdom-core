@@ -47,25 +47,6 @@ TIDEGLASS = [
 ]
 draw(TIDEGLASS, {"o": "0c2a2c", "W": "f2fffa", "L": "a8ffe6", "H": "5ee8c4", "M": "2eb09a", "D": "1a6e66"}, "tideglass")
 
-# Drowned Bishop trophy: his barnacled mitre with the gold cross over the cracked bronze bell.
-BISHOP_TROPHY = [
-    "......oo........",
-    ".....oRRo.......",
-    "....oRGRRo......",
-    "....oGGGRo......",
-    "....oRGRDo......",
-    "...oRRGRDDo.....",
-    "...oYYYYYYo.....",
-    "....oooooo......",
-    "....obbbbo......",
-    "...obBBbbbo.....",
-    "...oBBbbbdo.....",
-    "..obBbbkbddo....",
-    "..obbbbkdddo....",
-    ".oyyyyyyyyyyo...",
-    "..oooo..oooo....",
-    "................",
-]
-draw(BISHOP_TROPHY, {"o": "101418", "R": "3a5e62", "D": "1a2e36", "G": "d0aa48", "Y": "a07c28",
-                     "b": "8a5e2a", "B": "b88a44", "d": "5a3a1a", "k": "1e1208", "y": "6aae8c"}, "drowned_bishop_trophy")
+
+# the Drowned Bishop trophy is a block made from his model: tools/enemies/boss_trophy.py
 print("wrote item icons")

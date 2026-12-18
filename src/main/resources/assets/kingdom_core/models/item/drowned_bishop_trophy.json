@@ -1,6 +1,3 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "kingdom_core:item/drowned_bishop_trophy"
-  }
+  "parent": "kingdom_core:block/drowned_bishop_trophy"
 }

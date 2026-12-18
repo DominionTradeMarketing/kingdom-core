@@ -510,7 +510,7 @@
   "entity.kingdom_core.drowned_bishop": "Drowned Bishop",
   "item.kingdom_core.drowned_bishop_spawn_egg": "Drowned Bishop Spawn Egg",
   "item.kingdom_core.tideglass": "Tideglass",
-  "item.kingdom_core.drowned_bishop_trophy": "Drowned Bishop Trophy",
+  "block.kingdom_core.drowned_bishop_trophy": "Drowned Bishop Trophy",
   "entity.kingdom_core.mount_trail_horse": "Trail Horse",
   "entity.kingdom_core.mount_swift_courser": "Swift Courser",
   "entity.kingdom_core.mount_war_charger": "War Charger",

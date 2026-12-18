@@ -21,6 +21,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 /** Enemy drops (crafting materials for the later gear pass) and a spawn egg for every enemy, for testing. */
 public final class ModItems {
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(KingdomCore.MODID);
+    private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(KingdomCore.MODID);
 
     /** Drop ids. Textures: textures/item/&lt;id&gt;.png (tools/enemies/make_enemies.py). */
     public static final List<String> DROPS = List.of(
@@ -30,10 +31,16 @@ public final class ModItems {
             "thorn_hide", "scorpion_stinger", "golem_crystal", "wisp_essence", "harpy_feather", "burrower_fang");
 
     /**
-     * Act 2 gate boss drops: the alloy part for the next gear tier and the first-clear trophy (keepsake, like the
-     * Twilight Forest trophies). Textures: tools/enemies/act2_items.py.
+     * Act 2 gate boss drops: the alloy part for the next gear tier. Textures: tools/enemies/act2_items.py.
      */
-    public static final List<String> GATE_PARTS = List.of("tideglass", "drowned_bishop_trophy");
+    public static final List<String> GATE_PARTS = List.of("tideglass");
+
+    /**
+     * First-clear trophies of our own gate bosses: the boss's head as a block you can place, like the Twilight
+     * Forest trophies, so every boss on the Bosses path has the same kind of icon. Every new gate boss gets one
+     * (models: tools/enemies/boss_trophy.py).
+     */
+    public static final List<String> TROPHIES = List.of("drowned_bishop_trophy");
 
     /** Secret items from the rare bosses (not craftable, not in the creative tabs). */
     public static final List<String> SECRETS = List.of("tollbreaker_maul", "gelheart_chestplate", "crimson_kiss", "moonhide_hood",
@@ -46,7 +53,7 @@ public final class ModItems {
     public static final DeferredItem<Item> DUSKBLADE_DAGGER = ITEMS.registerSimpleItem("duskblade_dagger", new Item.Properties().stacksTo(1));
     public static final DeferredItem<Item> WARDEN_GLAIVE = ITEMS.registerSimpleItem("warden_glaive", new Item.Properties().stacksTo(1));
 
-    private static final List<DeferredItem<Item>> DROP_ITEMS = new ArrayList<>();
+    private static final List<DeferredItem<? extends Item>> DROP_ITEMS = new ArrayList<>();
     private static final List<DeferredItem<DeferredSpawnEggItem>> EGGS = new ArrayList<>();
 
     static {
@@ -92,6 +99,12 @@ public final class ModItems {
         egg("cinderwing", ModBosses.CINDERWING, 0x3a1a14, 0xf08020);
         egg("drowned_bishop", ModGateBosses.DROWNED_BISHOP, 0x28444c, 0xd0aa48);
         for (String id : GATE_PARTS) DROP_ITEMS.add(ITEMS.registerSimpleItem(id));
+        for (String id : TROPHIES) {
+            var block = BLOCKS.register(id, () -> new com.dominiontrademarketing.kingdomcore.boss.gate.TrophyBlock(
+                    net.minecraft.world.level.block.state.BlockBehaviour.Properties.of().mapColor(net.minecraft.world.level.material.MapColor.STONE)
+                            .strength(1.0F).noOcclusion().sound(net.minecraft.world.level.block.SoundType.STONE)));
+            DROP_ITEMS.add(ITEMS.registerSimpleBlockItem(id, block, new Item.Properties().rarity(net.minecraft.world.item.Rarity.EPIC)));
+        }
         ITEMS.register("tollbreaker_maul", SecretItems.TollbreakerMaul::new);
         ITEMS.register("crimson_kiss", SecretItems.CrimsonKiss::new);
         ITEMS.register("gelheart_chestplate", SecretItems::gelheart);
@@ -112,6 +125,7 @@ public final class ModItems {
     }
 
     public static void register(IEventBus modBus) {
+        BLOCKS.register(modBus);
         ITEMS.register(modBus);
         SecretItems.register(modBus);
         modBus.addListener(ModItems::onCreativeTabs);
