@@ -1202,6 +1202,9 @@ public final class PlaytestClient {
     private static void caves(List<Step> s) {
         cmd(s, "ride @s dismount");
         cmd(s, "time set noon");
+        // the clan section's raid can still be on, and the nearest entrance may be on the clan's land: raiders
+        // following us down the stairs pushed us off the steps
+        cmd(s, "kill @e[tag=kingdom_core_raider]");
         cmd(s, "kingdom admin caves find");
         waitFor(s, "a cave entrance", () -> chatAll().contains("CAVE_ENTRANCE ") || chatAll().contains("No cave entrance"), 20 * 120);
         later(s, x -> {
