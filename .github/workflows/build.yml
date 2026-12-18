@@ -104,6 +104,8 @@ jobs:
     outputs:
       matrix: ${{ steps.pick.outputs.matrix }}
       full: ${{ steps.pick.outputs.full }}
+      windows: ${{ steps.pick.outputs.windows }}
+      town: ${{ steps.pick.outputs.town }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -125,8 +127,32 @@ jobs:
             SEL=$(python3 tools/playtest/select_sections.py "$BASE" "$HEAD" 2> why.txt) || SEL=all
             cat why.txt
           fi
-          echo "matrix=[\"$SEL\"]" >> "$GITHUB_OUTPUT"
-          [ "$SEL" = all ] && echo "full=true" >> "$GITHUB_OUTPUT" || echo "full=false" >> "$GITHUB_OUTPUT"
+          if [ "$SEL" = all ]; then
+            # every section: split into the groups in sections.json and run them side by side
+            MATRIX=$(python3 -c "
+          import json
+          d = json.load(open('tools/playtest/sections.json'))
+          groups = [list(g) for g in d['shards']]
+          placed = {k for g in groups for k in g}
+          groups[-1] += [k for k in d['sections'] if k not in placed]
+          print(json.dumps([','.join(g) for g in groups]))")
+            echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"; echo "full=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "matrix=[\"$SEL\"]" >> "$GITHUB_OUTPUT"; echo "full=false" >> "$GITHUB_OUTPUT"
+          fi
+          # The Windows friend-install test only matters to a pull request that changes the pack or its
+          # installer; every full run (main, batches, nightly) still runs it.
+          WIN=true
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ "$SEL" != all ]; then
+            CHANGED=$(git diff --name-only "$BASE" "$HEAD")
+            grep -qE '^(tools/clientpack/|server/xelabrain/setup\.sh|\.github/workflows/)' <<< "$CHANGED" || WIN=false
+          fi
+          echo "windows=$WIN" >> "$GITHUB_OUTPUT"
+          # The boot check's slow town checks (every town block, the town on real terrain: about 5 minutes) only
+          # matter to a pull request that touches the town or world generation; every other run always does them.
+          TOWN=true
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ "$SEL" != all ] && ! grep -qE '(^|,)(town|wild)(,|$)' <<< "$SEL"; then TOWN=false; fi
+          echo "town=$TOWN" >> "$GITHUB_OUTPUT"
           { echo "### Play test sections: \`$SEL\`"; echo; if [ -f why.txt ]; then sed 's/^ */- /' why.txt; fi; } >> "$GITHUB_STEP_SUMMARY"
 
   build:
@@ -242,7 +268,7 @@ jobs:
 
   # Boot check, screen layout check and backup check: runs beside the play test, not before it.
   boot-check:
-    needs: build
+    needs: [build, plan]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -262,11 +288,14 @@ jobs:
       # checks both loaded and the Twilight Forest dimension exists, then stops.
       # This is a boot check only. It is not an in-game play test.
       - name: Server boot check (Kingdom Core + Twilight Forest)
+        env:
+          KINGDOM_SMOKE_TOWN: ${{ needs.plan.outputs.town || 'true' }}
         run: |
           mkdir -p run-smoke
           echo "eula=true" > run-smoke/eula.txt
           # the boot check places the whole town in one go, so don't let the watchdog stop it
           printf "max-tick-time=-1\nlevel-seed=kingdom-core-ci\n" > run-smoke/server.properties
+          [ "$KINGDOM_SMOKE_TOWN" = false ] && echo "This change doesn't touch the town or world generation: skipping the slow town checks."
           ./gradlew runSmokeTestServer 2>&1 | tee smoke.log
           if grep -q "KINGDOM_CORE_SMOKE_TEST: PASS" smoke.log; then
             echo "Server booted with Twilight Forest."
@@ -331,7 +360,8 @@ jobs:
   # that the desktop shortcut's update picks up a new mod jar. (Signing in and playing needs a real
   # Microsoft account, so the game itself is played by the Linux play test.)
   windows-install:
-    needs: build
+    needs: [build, plan]
+    if: needs.plan.outputs.windows == 'true'
     runs-on: windows-latest
     timeout-minutes: 20
     defaults:
@@ -430,7 +460,7 @@ jobs:
           exit 0
 
   playtest:
-    name: Agent play test (real server + real client)${{ matrix.sections != 'all' && format(' [{0}]', matrix.sections) || '' }}
+    name: Agent play test (real server + real client)${{ (strategy.job-total > 1 || matrix.sections != 'all') && format(' [{0}]', matrix.sections) || '' }}
     needs: [build, plan]
     strategy:
       fail-fast: false
@@ -487,19 +517,60 @@ jobs:
           ls -1 mods
           grep -E "resource-pack=|level-seed" server.properties
 
+      # A saved test world with the town and every boss gate already built (about 3.5 minutes of building).
+      # Its key covers everything that builds or stores them, so a change to any of it builds a fresh world.
+      - name: Saved test world (town and gates built)
+        id: world
+        uses: actions/cache/restore@v4
+        with:
+          path: world-cache
+          key: playtest-world-v1-${{ hashFiles('server/xelabrain/setup.sh', 'server/xelabrain/config/**', 'build.gradle', 'gradle.properties', 'src/main/java/com/dominiontrademarketing/kingdomcore/PlaytestServer.java', 'src/main/java/com/dominiontrademarketing/kingdomcore/town/**', 'src/main/java/com/dominiontrademarketing/kingdomcore/dungeon/**', 'src/main/java/com/dominiontrademarketing/kingdomcore/npc/**', 'src/main/java/com/dominiontrademarketing/kingdomcore/data/**', 'src/main/java/com/dominiontrademarketing/kingdomcore/rules/**', 'src/main/java/com/dominiontrademarketing/kingdomcore/world/**', 'src/main/java/com/dominiontrademarketing/kingdomcore/wild/**', 'src/main/java/com/dominiontrademarketing/kingdomcore/mixin/**', 'src/main/java/com/dominiontrademarketing/kingdomcore/registry/**', 'src/main/resources/data/kingdom_core/structure/**', 'src/main/resources/data/kingdom_core/worldgen/**', 'src/main/resources/data/kingdom_core/tags/**', 'src/main/resources/data/kingdom_core/neoforge/**', 'src/main/resources/data/kingdom_core/dimension/**', 'src/main/resources/data/kingdom_core/dimension_type/**', 'src/main/resources/data/kingdom_core/kingdom_dungeons/**', 'src/main/resources/data/kingdom_core/kingdom_settings/**', 'src/main/resources/data/kingdom_core/loot_table/**', 'src/main/resources/data/minecraft/**', 'src/main/resources/data/c/**') }}
+
       - name: Start the server
+        env:
+          CACHED: ${{ steps.world.outputs.cache-hit }}
         run: |
           cd run-playtest-server
-          nohup java -Xms3G -Xmx4G -Dkingdom_core.playtest="$PWD/playtest-world.json" \
-            @libraries/net/neoforged/neoforge/21.1.268/unix_args.txt nogui > server.log 2>&1 < /dev/null &
-          echo $! > server.pid
-          for i in $(seq 1 120); do
-            grep -q "Done (" server.log && break
-            kill -0 "$(cat server.pid)" || { tail -150 server.log; echo "::error::The server stopped while starting"; exit 1; }
-            sleep 5
-          done
-          grep -q "Done (" server.log || { tail -150 server.log; echo "::error::The server didn't start in 10 minutes"; exit 1; }
+          start() {
+            nohup java -Xms3G -Xmx4G -Dkingdom_core.playtest="$PWD/playtest-world.json" \
+              @libraries/net/neoforged/neoforge/21.1.268/unix_args.txt nogui >> server.log 2>&1 < /dev/null &
+            echo $! > server.pid
+            for i in $(seq 1 120); do
+              grep -q "Done (" server.log && return 0
+              kill -0 "$(cat server.pid)" || { tail -150 server.log; echo "::error::The server stopped while starting"; exit 1; }
+              sleep 5
+            done
+            tail -150 server.log; echo "::error::The server didn't start in 10 minutes"; exit 1
+          }
+          if [ "$CACHED" = true ] && [ -d ../world-cache/world ]; then
+            cp -r ../world-cache/world world
+            echo "Using the saved test world (town and gates already built)."
+            start
+          else
+            start
+            # build the town and gates once, then keep that world for the next runs
+            for i in $(seq 1 120); do
+              [ -s playtest-world.json ] && break
+              kill -0 "$(cat server.pid)" || { tail -150 server.log; echo "::error::The server stopped while building the town"; exit 1; }
+              sleep 5
+            done
+            if [ -s playtest-world.json ] && grep -qE '"allGates" *: *true' playtest-world.json; then
+              kill "$(cat server.pid)"
+              for i in $(seq 1 60); do kill -0 "$(cat server.pid)" 2>/dev/null || break; sleep 1; done
+              mkdir -p ../world-cache && cp -r world ../world-cache/world
+              : > server.log
+              start
+            fi
+          fi
           grep "KINGDOM_CORE_PLAYTEST_SERVER" server.log || true
+
+      - name: Keep the test world for the next runs
+        if: steps.world.outputs.cache-hit != 'true' && hashFiles('world-cache/world/level.dat') != ''
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: world-cache
+          key: ${{ steps.world.outputs.cache-primary-key }}
 
       - name: Client mods and settings
         run: |
@@ -580,7 +651,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: playtest${{ strategy.job-total > 1 && format('-{0}', matrix.sections) || '' }}
+          name: playtest${{ strategy.job-total > 1 && format('-{0}', strategy.job-index) || '' }}
           path: playtest-out/
           if-no-files-found: warn
 
@@ -609,6 +680,38 @@ jobs:
           ls playtest-out/crash-reports/* >/dev/null 2>&1 && { echo "::error::The game crashed"; ok=0; }
           [ "$ok" = 1 ] && echo "Play test passed."
           [ "$ok" = 1 ]
+
+  # A play test split into groups publishes all of them together to the playtest-results branch
+  # (one folder per group, plus every report in playtest-report.md).
+  playtest-results:
+    needs: [plan, playtest]
+    if: always() && needs.plan.outputs.full == 'true' && needs.playtest.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: playtest-*
+          path: out
+      - name: Publish results to the playtest-results branch
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd out
+          echo "run $GITHUB_RUN_ID, commit $GITHUB_SHA, ref $GITHUB_REF (play test in groups: one folder each)" > RUN.txt
+          for d in playtest-*/; do
+            echo "# ${d%/}" >> playtest-report.md; cat "$d/playtest-report.md" >> playtest-report.md 2>/dev/null || echo "(no report)" >> playtest-report.md
+            cat "$d/log-errors.txt" >> log-errors.txt 2>/dev/null || true
+          done
+          git init -q -b playtest-results
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "Play test of ${GITHUB_SHA} (run ${GITHUB_RUN_ID})"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" playtest-results
 
   # Marks this exact code as fully tested, so main can reuse the jar after the merge.
   # Only a run with every play test section counts as fully tested (a targeted PR run does not).

@@ -30,7 +30,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * A player's own mount, called with the whistle. It rides like a vanilla horse (saddled and tame from the start),
- * but only its owner can ride it, only enemies can hurt it (never players, their skills or the world), it takes no fall damage, it swims instead of sinking, and
+ * but only its owner can ride it, only enemies can hurt it (never players, their skills or the world), it takes no fall damage, it trots over calm
+ * water at full speed while ridden (so lakes, rivers and coasts never stop a ride), and
  * it is never saved with the world: {@link Mounts} calls it and sends it home. A mount that loses all its health is
  * "knocked out" and runs back to the Stable for a while (nothing is ever lost).
  */
@@ -206,12 +207,23 @@ public class MountEntity extends AbstractHorse {
         return true;
     }
 
+    /**
+     * Water stride: with a rider on it, the top of still water is solid ground for a mount (the way a Strider walks on
+     * lava), so it trots across lakes, rivers and the sea at its land speed and can jump from the surface. Runs the same
+     * on the server and on the rider's client (who moves a ridden mount). Unridden mounts swim as usual.
+     */
+    @Override
+    public boolean canStandOnFluid(net.minecraft.world.level.material.FluidState fluid) {
+        return fluid.is(FluidTags.WATER) && getControllingPassenger() instanceof Player;
+    }
+
     @Override
     public void travel(Vec3 input) {
-        // Float up in deep water so the rider stays dry instead of being thrown off.
-        if (isVehicle() && isInWater() && getFluidHeight(FluidTags.WATER) > 0.7) {
+        // Ridden and under the surface (whistled while swimming, or jumped in from a cliff): rise until it stands on
+        // the water. The rider is never dunked or thrown off.
+        if (isVehicle() && isInWater() && getFluidHeight(FluidTags.WATER) > 0.45) {
             Vec3 v = getDeltaMovement();
-            setDeltaMovement(v.x, Math.min(0.12, v.y + 0.06), v.z);
+            setDeltaMovement(v.x, Math.min(0.25, Math.max(v.y, 0) + 0.1), v.z);
         }
         if (flies() && isVehicle() && isControlledByLocalInstance()) fly();
         super.travel(input);

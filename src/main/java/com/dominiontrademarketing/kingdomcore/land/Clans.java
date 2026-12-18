@@ -161,6 +161,19 @@ public final class Clans {
         return Component.empty();
     }
 
+    /** Why this clan's Heart can't stand at x z (too near town, a gate or another kingdom), or null if it can. */
+    @javax.annotation.Nullable
+    public static String heartProblem(net.minecraft.server.MinecraftServer server, Clan clan, String dim, int x, int z) {
+        KingdomData data = KingdomData.get(server);
+        List<Area> others = new ArrayList<>();
+        for (Clan c : data.clans().values()) {
+            if (c != clan && c.fullTerritory() != null) others.add(c.fullTerritory());
+        }
+        Map<String, Area> zones = new java.util.LinkedHashMap<>();
+        Land.protectedZones(server).forEach((k, v) -> zones.put(Land.zoneLabel(k), v));
+        return KingdomTiers.plantProblem(dim, x, z, zones, others);
+    }
+
     /** Plants the Kingdom Heart where the King stands. This is what claims the clan's land. */
     public static Component plantHeart(ServerPlayer king) {
         KingdomData data = KingdomData.get(king.server);
@@ -174,13 +187,7 @@ public final class Clans {
         ServerLevel level = king.serverLevel();
         BlockPos pos = king.blockPosition();
         if (!level.getBlockState(pos).canBeReplaced()) return Chat.error("Stand on open ground to plant the Heart.");
-        List<Area> others = new ArrayList<>();
-        for (Clan c : data.clans().values()) {
-            if (c != clan && c.fullTerritory() != null) others.add(c.fullTerritory());
-        }
-        Map<String, Area> zones = new java.util.LinkedHashMap<>();
-        Land.protectedZones(king.server).forEach((k, v) -> zones.put(Land.zoneLabel(k), v));
-        String problem = KingdomTiers.plantProblem(level.dimension().location().toString(), pos.getX(), pos.getZ(), zones, others);
+        String problem = heartProblem(king.server, clan, level.dimension().location().toString(), pos.getX(), pos.getZ());
         if (problem != null) return Chat.error(problem);
 
         clan.heart = pos.immutable();
@@ -216,6 +223,9 @@ public final class Clans {
         if (clan == null) return Chat.error("No clan called " + clanId + ".");
         clan.tier = Math.max(0, Math.min(KingdomTiers.MAX_TIER, tier));
         data.setDirty();
+        // the Keep grows to match right away, as on a real tier-up (not seconds later, mid-way through what comes next)
+        if (!com.dominiontrademarketing.kingdomcore.kingdom.ModuleBuilder.busy())
+            com.dominiontrademarketing.kingdomcore.kingdom.Kingdoms.growKeep(server, clan);
         Area land = clan.territory();
         return Chat.info(clan.name + " is now " + KingdomTiers.name(clan.tier) + (land == null ? "." : ". Land: " + land.describe()));
     }

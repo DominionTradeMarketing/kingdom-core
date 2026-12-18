@@ -40,6 +40,10 @@ public final class MountSelfTest {
         // earlier boot-check parts leave the hero "in a fight", which (rightly) blocks the whistle
         com.dominiontrademarketing.kingdomcore.dungeon.DungeonManager.forgetCombat(hero.getUUID());
 
+        // on foot: the strong-swimmer bonus (mounts themselves trot over water, checked in the agent play test)
+        com.dominiontrademarketing.kingdomcore.qol.Swimming.apply(hero);
+        if (com.dominiontrademarketing.kingdomcore.qol.Swimming.speed(hero) < 1.5) bad.add("no strong-swimmer bonus (swim speed x" + com.dominiontrademarketing.kingdomcore.qol.Swimming.speed(hero) + ")");
+
         // data files
         if (Mounts.all().size() < 3) bad.add("only " + Mounts.all().size() + " mounts loaded");
         MountDefinition starter = Mounts.all().values().stream().filter(MountDefinition::starter).findFirst().orElse(null);

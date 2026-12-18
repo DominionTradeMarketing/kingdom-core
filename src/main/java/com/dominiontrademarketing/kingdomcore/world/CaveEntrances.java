@@ -1,0 +1,404 @@
+package com.dominiontrademarketing.kingdomcore.world;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Predicate;
+import javax.annotation.Nullable;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.FallingBlock;
+import net.minecraft.world.level.block.LanternBlock;
+import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Half;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.feature.Feature;
+import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
+import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
+
+/**
+ * Marked cave entrances: a lit stone stairway from the surface down into a real cave. Outside: a worn path, two lamp
+ * posts and a fence along both sides of the cut. Where it goes under the ground: a timber portal (posts, beam, two
+ * hanging lanterns), then a timber support with a lantern every 5 steps. When no cave is close enough for one straight
+ * flight, the stairway turns back on itself at a lit landing (a switchback) and carries on down, so it reaches caves
+ * about 50 blocks deep. It is only built where it really reaches a cave, so every entrance leads somewhere. Caves
+ * otherwise never reach the surface (Tectonic stops them ~12-24 blocks down and carvers are off), so these are the
+ * way in. Walking in and out needs no jumping (stairs all the way).
+ * <p>
+ * New land gets them from world generation ({@link EntranceFeature}, about one chunk in {@link #CHANCE} tries).
+ * Land made before this gets them from {@link RavineFill} as its chunks load.
+ */
+public final class CaveEntrances {
+    /** One chunk in CHANCE tries for an entrance (tries fail when there is no cave close enough below). */
+    public static final int CHANCE = 5;
+    /** Shortest stairway: the cave must be at least this deep, so the entrance is a real way down. */
+    static final int MIN_STEPS = 7;
+    /** One straight flight, one block down per step. Fits a 3x3 chunk area with the start near the middle. */
+    static final int STRAIGHT_MAX = 19;
+    /** Switchbacks: first flight lengths tried, landing length, sideways gap between the flights, longest second flight. */
+    static final int[] FIRST_FLIGHTS = {18, 12};
+    static final int LANDING = 3, GAP = 4, SECOND_MAX = 32;
+    /** No entrance this close to the town centre: the outskirts ring belongs to the town (same gap as the wild sites). */
+    static final int TOWN_GAP = 320;
+
+    /**
+     * Where a player stands outside the entrance, facing in ({@code dir}), and the first flight's steps. For a
+     * switchback, {@code turn} is the way along the landing and {@code steps2} the second flight (walked facing back
+     * the way you came); otherwise {@code steps2} is 0.
+     */
+    public record Entrance(BlockPos outside, Direction dir, int steps, Direction turn, int steps2) {
+        public int depth() {
+            return steps + steps2;
+        }
+
+        @Override
+        public String toString() {
+            return outside.getX() + " " + outside.getY() + " " + outside.getZ() + " " + dir.getStepX() + " " + dir.getStepZ() + " " + steps
+                    + " " + turn.getStepX() + " " + turn.getStepZ() + " " + steps2;
+        }
+    }
+
+    /** Entrances built since the server started (world generation threads add, the main thread reads). */
+    static final Queue<Entrance> PLACED = new ConcurrentLinkedQueue<>();
+    /** Why tries failed, for /kingdom admin ravines and the self test. */
+    static final AtomicLong NO_GROUND = new AtomicLong(), STEEP = new AtomicLong(), NO_CAVE = new AtomicLong();
+
+    private CaveEntrances() {}
+
+    /** World generation: tries one entrance in the chunk being decorated. */
+    public static final class EntranceFeature extends Feature<NoneFeatureConfiguration> {
+        public EntranceFeature() {
+            super(NoneFeatureConfiguration.CODEC);
+        }
+
+        @Override
+        public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> ctx) {
+            WorldGenLevel level = ctx.level();
+            if (!level.getLevel().dimension().equals(Level.OVERWORLD)) return false;
+            ChunkPos cp = new ChunkPos(ctx.origin());
+            // decoration may write one chunk out from the chunk being decorated
+            Entrance e = CaveEntrances.place(level, cp, ctx.random(), Heightmap.Types.OCEAN_FLOOR_WG,
+                    p -> Math.abs((p.getX() >> 4) - cp.x) <= 1 && Math.abs((p.getZ() >> 4) - cp.z) <= 1);
+            if (e != null) PLACED.add(e);
+            return e != null;
+        }
+    }
+
+    /** All entrances built since the server started. */
+    public static List<Entrance> placed() {
+        return new ArrayList<>(PLACED);
+    }
+
+    public static String failures() {
+        return "tries that failed: " + NO_GROUND.get() + " water/no ground, " + STEEP.get() + " too steep, " + NO_CAVE.get() + " no cave in reach";
+    }
+
+    // ------------------------------------------------------------------ the shape
+
+    private static final int OUTSIDE = 0, STAIRS = 1, LANDING_FLOOR = 2;
+
+    /**
+     * One slice across the stairway: step {@code i} along {@code d}, from {@code wFrom} to {@code wTo} to the
+     * {@code side}, floor at {@code fy}. {@code walk} is the way you walk down it (null on the landing).
+     */
+    private record Slice(int i, int wFrom, int wTo, int fy, @Nullable Direction walk, int kind) {}
+
+    /** A planned stairway: first flight {@code a} steps along {@code d}; {@code b} > 0 adds a landing and a flight back. */
+    private record Route(Direction d, Direction side, int a, int b) {
+        List<Slice> slices(int gy) {
+            List<Slice> out = new ArrayList<>();
+            for (int i = -3; i < 0; i++) out.add(new Slice(i, -1, 1, gy, d, OUTSIDE));
+            for (int i = 0; i <= a; i++) out.add(new Slice(i, -1, 1, gy - i, d, STAIRS));
+            if (b > 0) {
+                // the landing sits half a step under the first flight's last stair and level with the high side of
+                // the second flight's first one, so you walk on and off it both ways without a jump (a landing level
+                // with the first flight left a full block up from the second flight: play test 2026-12-18)
+                for (int i = a + 1; i <= a + LANDING; i++) out.add(new Slice(i, -1, GAP + 1, gy - a - 1, null, LANDING_FLOOR));
+                for (int k = 1; k <= b; k++) out.add(new Slice(a + 1 - k, GAP - 1, GAP + 1, gy - a - k, d.getOpposite(), STAIRS));
+            }
+            return out;
+        }
+
+        int depth() {
+            return a + b;
+        }
+    }
+
+    /**
+     * Tries to build one entrance starting near the middle of the chunk. {@code canTouch} says which blocks may be read
+     * and changed (loaded, not protected). Returns the entrance, or null when there is no good spot (water, steep, no
+     * cave in reach, someone's blocks in the way).
+     */
+    @Nullable
+    public static Entrance place(WorldGenLevel level, ChunkPos cp, RandomSource rnd, Heightmap.Types hm, Predicate<BlockPos> canTouch) {
+        int sx = cp.getMinBlockX() + 6 + rnd.nextInt(4), sz = cp.getMinBlockZ() + 6 + rnd.nextInt(4);
+        BlockPos start = new BlockPos(sx, 0, sz);
+        if (!canTouch.test(start)) return null;
+        if (level.getServer() != null) {
+            BlockPos town = com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns.center(level.getServer());
+            if (Math.hypot(sx - town.getX(), sz - town.getZ()) < TOWN_GAP) return null;
+        }
+        int gy = level.getHeight(hm, sx, sz) - 1;
+        BlockPos ground = new BlockPos(sx, gy, sz);
+        BlockState top = level.getBlockState(ground);
+        if (gy <= level.getSeaLevel() + 1 || !top.getFluidState().isEmpty() || !level.getFluidState(ground.above()).isEmpty() || !top.isSolid()
+                || top.is(BlockTags.LEAVES) || top.is(BlockTags.LOGS) || RavineFill.playerMade(top, false)) {
+            NO_GROUND.incrementAndGet();
+            return null;
+        }
+        // fairly flat ground, so the lamp posts and the cut look right
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            BlockPos p = ground.relative(d, 3);
+            if (!canTouch.test(p) || Math.abs(level.getHeight(hm, p.getX(), p.getZ()) - 1 - gy) > 3) {
+                STEEP.incrementAndGet();
+                return null;
+            }
+        }
+        List<Direction> dirs = new ArrayList<>(Direction.Plane.HORIZONTAL.stream().toList());
+        net.minecraft.Util.shuffle(dirs, rnd);
+        Route best = null;
+        // one straight flight if a cave is close enough
+        for (Direction d : dirs) {
+            Route r = straight(level, sx, gy, sz, d, hm, canTouch);
+            if (r != null && (best == null || r.depth() < best.depth())) best = r;
+        }
+        // else a switchback, turning either way
+        if (best == null) {
+            for (Direction d : dirs) {
+                for (Direction side : new Direction[] {d.getClockWise(), d.getCounterClockWise()}) {
+                    for (int a : FIRST_FLIGHTS) {
+                        Route r = switchback(level, sx, gy, sz, d, side, a, hm, canTouch);
+                        if (r != null && (best == null || r.depth() < best.depth())) best = r;
+                        if (r != null) break;
+                    }
+                }
+            }
+        }
+        if (best == null) {
+            NO_CAVE.incrementAndGet();
+            return null;
+        }
+        build(level, sx, gy, sz, best, rnd, hm, canTouch);
+        return new Entrance(new BlockPos(sx, gy + 1, sz).relative(best.d(), -2), best.d(), best.a(), best.side(), best.b());
+    }
+
+    /** Block at step {@code i} along {@code d}, {@code w} toward {@code side}, at height {@code y}. */
+    private static BlockPos.MutableBlockPos at(BlockPos.MutableBlockPos m, int sx, int sz, Direction d, Direction side, int i, int w, int y) {
+        return m.set(sx + d.getStepX() * i + side.getStepX() * w, y, sz + d.getStepZ() * i + side.getStepZ() * w);
+    }
+
+    private static int surface(WorldGenLevel level, Heightmap.Types hm, BlockPos p, Predicate<BlockPos> canTouch) {
+        return canTouch.test(p) ? level.getHeight(hm, p.getX(), p.getZ()) - 1 : Integer.MIN_VALUE;
+    }
+
+    /** The slice and its walls can be dug: in reach, no water or lava, nothing anyone built, no tree trunk above ground. */
+    private static boolean clear(WorldGenLevel level, int sx, int sz, Direction d, Direction side, Slice s, int gy, Predicate<BlockPos> canTouch) {
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (int w = s.wFrom() - 1; w <= s.wTo() + 1; w++) {
+            for (int y = s.fy() - 1; y <= s.fy() + 5; y++) {
+                at(m, sx, sz, d, side, s.i(), w, y);
+                if (!canTouch.test(m)) return false;
+                BlockState st = level.getBlockState(m);
+                if (!st.getFluidState().isEmpty() || RavineFill.playerMade(st, false)) return false;
+                // cutting a trunk leaves a floating tree
+                if (y > gy && w >= s.wFrom() && w <= s.wTo() && st.is(BlockTags.LOGS)) return false;
+            }
+        }
+        return true;
+    }
+
+    @Nullable
+    private static Route straight(WorldGenLevel level, int sx, int gy, int sz, Direction d, Heightmap.Types hm, Predicate<BlockPos> canTouch) {
+        Direction side = d.getClockWise();
+        for (Slice s : new Route(d, side, STRAIGHT_MAX, 0).slices(gy)) {
+            if (!clear(level, sx, sz, d, side, s, gy, canTouch)) return null;
+            if (s.kind() == STAIRS && s.i() >= MIN_STEPS && caveAhead(level, sx, sz, d, side, s, d, hm, canTouch)) return new Route(d, side, s.i(), 0);
+        }
+        return null;
+    }
+
+    @Nullable
+    private static Route switchback(WorldGenLevel level, int sx, int gy, int sz, Direction d, Direction side, int a, Heightmap.Types hm, Predicate<BlockPos> canTouch) {
+        List<Slice> all = new Route(d, side, a, SECOND_MAX).slices(gy);
+        int k = 0;
+        for (Slice s : all) {
+            if (!clear(level, sx, sz, d, side, s, gy, canTouch)) return null;
+            boolean second = s.kind() == STAIRS && s.walk() != d;
+            if (second) {
+                k++;
+                if (k >= 3 && caveAhead(level, sx, sz, d, side, s, d.getOpposite(), hm, canTouch)) return new Route(d, side, a, k);
+            }
+        }
+        return null;
+    }
+
+    /** A real cave just past this slice in the way you walk: enough open air, deep under the ground, no water. */
+    private static boolean caveAhead(WorldGenLevel level, int sx, int sz, Direction d, Direction side, Slice s, Direction walk, Heightmap.Types hm, Predicate<BlockPos> canTouch) {
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        int step = walk == d ? 1 : -1;
+        int air = 0;
+        for (int j = 1; j <= 3; j++) {
+            for (int w = s.wFrom(); w <= s.wTo(); w++) {
+                at(m, sx, sz, d, side, s.i() + step * j, w, 0);
+                int surf = surface(level, hm, m, canTouch);
+                if (surf == Integer.MIN_VALUE) return false;
+                for (int y = s.fy() - 2; y <= s.fy() + 3; y++) {
+                    at(m, sx, sz, d, side, s.i() + step * j, w, y);
+                    BlockState st = level.getBlockState(m);
+                    if (!st.getFluidState().isEmpty()) return false;
+                    if (st.isAir() && y < surf - 5) air++;
+                }
+            }
+        }
+        return air >= 12;
+    }
+
+    // ------------------------------------------------------------------ building
+
+    private static void set(WorldGenLevel level, BlockPos p, BlockState st) {
+        level.setBlock(p, st, Block.UPDATE_CLIENTS);
+    }
+
+    private static BlockState solidFor(BlockState was) {
+        return was.is(BlockTags.SAND) ? Blocks.SANDSTONE.defaultBlockState() : Blocks.STONE.defaultBlockState();
+    }
+
+    private static void build(WorldGenLevel level, int sx, int gy, int sz, Route r, RandomSource rnd, Heightmap.Types hm, Predicate<BlockPos> canTouch) {
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        Direction d = r.d(), side = r.side();
+        BlockState air = Blocks.AIR.defaultBlockState();
+        BlockState post = Blocks.STRIPPED_SPRUCE_LOG.defaultBlockState();
+        BlockState hanging = Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true);
+        BlockState fence = Blocks.SPRUCE_FENCE.defaultBlockState();
+        List<Slice> slices = r.slices(gy);
+
+        // where the first flight first goes under solid ground: the timber portal
+        int portal = -1;
+        for (Slice s : slices) {
+            if (s.kind() != STAIRS || s.walk() != d || s.i() < 1) continue;
+            boolean roofed = true;
+            for (int w = -1; w <= 1; w++) if (!level.getBlockState(at(m, sx, sz, d, side, s.i(), w, s.fy() + 5)).isSolid()) roofed = false;
+            if (roofed) {
+                portal = s.i();
+                break;
+            }
+        }
+        if (portal < 0) portal = Math.min(4, r.a());
+
+        for (Slice s : slices) {
+            if (s.i() < -1 && s.kind() == OUTSIDE) continue; // the lamp post row stays as it is
+            int fy = s.fy();
+            for (int w = s.wFrom(); w <= s.wTo(); w++) {
+                // floor: a worn path outside, stone brick stairs from ground level down (some mossy), a brick landing
+                at(m, sx, sz, d, side, s.i(), w, fy);
+                if (s.kind() == OUTSIDE) {
+                    BlockState g = level.getBlockState(m);
+                    if (g.is(Blocks.GRASS_BLOCK) || g.is(Blocks.DIRT) || g.is(Blocks.COARSE_DIRT) || g.is(Blocks.PODZOL)) set(level, m, Blocks.DIRT_PATH.defaultBlockState());
+                    else if (!g.isSolid()) set(level, m, Blocks.COARSE_DIRT.defaultBlockState());
+                } else if (s.kind() == STAIRS) {
+                    Block stairs = rnd.nextInt(4) == 0 ? Blocks.MOSSY_STONE_BRICK_STAIRS : Blocks.STONE_BRICK_STAIRS;
+                    set(level, m, stairs.defaultBlockState().setValue(StairBlock.FACING, s.walk().getOpposite()).setValue(StairBlock.HALF, Half.BOTTOM));
+                } else {
+                    set(level, m, (rnd.nextInt(4) == 0 ? Blocks.MOSSY_STONE_BRICKS : Blocks.STONE_BRICKS).defaultBlockState());
+                }
+                // under the floor: solid, nothing that falls
+                at(m, sx, sz, d, side, s.i(), w, fy - 1);
+                BlockState under = level.getBlockState(m);
+                if (!under.isSolid() || under.getBlock() instanceof FallingBlock) set(level, m, solidFor(under));
+                // head room: four blocks clear
+                for (int y = fy + 1; y <= fy + 4; y++) {
+                    at(m, sx, sz, d, side, s.i(), w, y);
+                    if (!level.getBlockState(m).isAir()) set(level, m, air);
+                }
+                // ceiling: no sand or gravel falling in
+                at(m, sx, sz, d, side, s.i(), w, fy + 5);
+                BlockState roof = level.getBlockState(m);
+                if (roof.getBlock() instanceof FallingBlock) set(level, m, solidFor(roof));
+            }
+            // side walls: underground they are solid (no gaps into other caves or the other flight), nothing that falls
+            for (int w : new int[] {s.wFrom() - 1, s.wTo() + 1}) {
+                at(m, sx, sz, d, side, s.i(), w, 0);
+                int surf = surface(level, hm, m, canTouch);
+                for (int y = fy; y <= fy + 4; y++) {
+                    at(m, sx, sz, d, side, s.i(), w, y);
+                    BlockState st = level.getBlockState(m);
+                    if (st.getBlock() instanceof FallingBlock || (st.isAir() && y < surf - 1)) set(level, m, solidFor(st));
+                }
+            }
+        }
+        // the far wall of the landing, and a lantern over its middle
+        if (r.b() > 0) {
+            for (int w = -1; w <= GAP + 1; w++) {
+                for (int y = gy - r.a() - 1; y <= gy - r.a() + 3; y++) {
+                    at(m, sx, sz, d, side, r.a() + LANDING + 1, w, y);
+                    if (!canTouch.test(m)) continue;
+                    BlockState st = level.getBlockState(m);
+                    if (st.isAir() || st.getBlock() instanceof FallingBlock) set(level, m, solidFor(st));
+                }
+            }
+            at(m, sx, sz, d, side, r.a() + 2, GAP / 2, gy - r.a() + 4);
+            if (level.getBlockState(m).isSolid()) set(level, at(m, sx, sz, d, side, r.a() + 2, GAP / 2, gy - r.a() + 3), hanging);
+        }
+
+        // the timber portal and a support every 5 steps on each flight, each with a hanging lantern
+        BlockState beam = Blocks.SPRUCE_LOG.defaultBlockState().setValue(RotatedPillarBlock.AXIS, side.getAxis());
+        for (Slice s : slices) {
+            if (s.kind() != STAIRS) continue;
+            boolean first = s.walk() == d;
+            int n = first ? s.i() - portal : r.a() + 1 - s.i(); // steps past the portal / down the second flight
+            if (first ? (n < 0 || n % 5 != 0) : (n < 3 || (n - 3) % 5 != 0)) continue;
+            int fy = s.fy(), c = (s.wFrom() + s.wTo()) / 2;
+            for (int w : new int[] {s.wFrom() - 1, s.wTo() + 1}) {
+                for (int y = fy + 1; y <= fy + 4; y++) set(level, at(m, sx, sz, d, side, s.i(), w, y), post);
+            }
+            boolean wide = first && s.i() == portal;
+            for (int w = s.wFrom() - (wide ? 1 : 0); w <= s.wTo() + (wide ? 1 : 0); w++) set(level, at(m, sx, sz, d, side, s.i(), w, fy + 5), beam);
+            if (wide) {
+                set(level, at(m, sx, sz, d, side, s.i(), s.wFrom(), fy + 4), hanging);
+                set(level, at(m, sx, sz, d, side, s.i(), s.wTo(), fy + 4), hanging);
+            } else {
+                set(level, at(m, sx, sz, d, side, s.i(), c, fy + 4), hanging);
+            }
+        }
+        // light where the stairway opens into the cave
+        Slice last = slices.get(slices.size() - 1);
+        int lc = (last.wFrom() + last.wTo()) / 2;
+        if (level.getBlockState(at(m, sx, sz, d, side, last.i(), lc, last.fy() + 5)).isSolid()) {
+            set(level, at(m, sx, sz, d, side, last.i(), lc, last.fy() + 4), hanging);
+        }
+
+        // a fence along both sides of the cut, so nobody walks off the edge into it
+        for (int i = 2; i < portal; i++) {
+            for (int w : new int[] {-2, 2}) {
+                at(m, sx, sz, d, side, i, w, 0);
+                int surf = surface(level, hm, m, canTouch);
+                if (surf == Integer.MIN_VALUE || surf < gy - 1 || surf > gy + 1) continue;
+                at(m, sx, sz, d, side, i, w, surf + 1);
+                if (level.getBlockState(m).canBeReplaced()) set(level, m, fence);
+            }
+        }
+        // two lamp posts either side of the way in
+        for (int w : new int[] {-2, 2}) {
+            at(m, sx, sz, d, side, -2, w, 0);
+            int surf = surface(level, hm, m, canTouch);
+            if (surf == Integer.MIN_VALUE || Math.abs(surf - gy) > 1) continue;
+            BlockPos base = at(m, sx, sz, d, side, -2, w, surf + 1).immutable();
+            if (!level.getBlockState(base).canBeReplaced() || !level.getBlockState(base.above()).canBeReplaced()
+                    || !level.getBlockState(base.above(2)).canBeReplaced()) continue;
+            set(level, base, fence);
+            set(level, base.above(), fence);
+            set(level, base.above(2), Blocks.LANTERN.defaultBlockState());
+        }
+    }
+}

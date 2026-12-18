@@ -181,6 +181,7 @@ def render(dirs, out, size=900):
     os.makedirs(out, exist_ok=True)
     stats = {}
     sheets = {}
+    dirs = [d for d in dirs if os.path.isdir(d)]  # settings left out of variants.json 'run' have no maps
     for d in dirs:
         label = os.path.basename(os.path.normpath(d))
         names = sorted(f[:-5] for f in os.listdir(d) if f.endswith(".json") and os.path.exists(os.path.join(d, f[:-5] + ".bin")))
@@ -230,6 +231,11 @@ def render(dirs, out, size=900):
                 f.write(f"| {label} | {h['holes_per_1000']} | {h['deep_holes_per_1000']} | {h['cave_air_percent']}% |\n")
                 stats.setdefault(label, {})["holes"] = h
             json.dump(stats, open(os.path.join(out, "stats.json"), "w"), indent=2)
+    # Terrain pictures and numbers (relief.py) when the near maps have ground heights.
+    import relief
+    if relief.render(dirs, out) is not None:
+        with open(os.path.join(out, "stats.md"), "a") as f:
+            f.write("\n### Terrain (near map)\n\n" + open(os.path.join(out, "terrain.md")).read())
     print(open(os.path.join(out, "stats.md")).read())
 
 

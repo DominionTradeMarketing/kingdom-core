@@ -121,9 +121,22 @@ public final class ClanNpcs {
 
     @Nullable
     public static String hireProblem(Clan clan, String roleId) {
+        return hireProblem(clan, roleId, 0);
+    }
+
+    /**
+     * @param purse the hiring King's own coins: like buildings, the clan bank pays first and the King tops up the rest
+     *              (play test 2026-12-18: an Outpost King with 731 coins of their own saw only "Hire: Locked")
+     */
+    @Nullable
+    public static String hireProblem(Clan clan, String roleId, long purse) {
         ClanNpcSettings.Role r = settings().roles().get(roleId);
         return settings().hireProblem(roleId, r == null ? 0 : clan.levelOf(r.building()), clan.hired(roleId), slotsUsed(clan),
-                Definitions.kingdom().npcSlots(clan.tier), clan.bank, ClanNpcs::buildingName);
+                Definitions.kingdom().npcSlots(clan.tier), clan.bank + Math.max(0, purse), ClanNpcs::buildingName);
+    }
+
+    static long purse(ServerPlayer player) {
+        return KingdomData.get(player.server).player(player.getUUID()).coins;
     }
 
     static String buildingName(String module) {
@@ -142,9 +155,14 @@ public final class ClanNpcs {
         Clan clan = Kingdoms.clanOf(player);
         if (clan == null) return Chat.error("You're not in a clan.");
         if (!Kingdoms.isKing(clan, player)) return Chat.error("Only the King can hire NPCs.");
-        String problem = hire(player.server, clan, roleId);
+        String problem = hireProblem(clan, roleId, purse(player));
         if (problem != null) return Chat.error(problem);
         ClanNpcSettings.Role r = settings().roles().get(roleId);
+        String unpaid = Kingdoms.pay(player, clan, r.hire(), Map.of());
+        if (unpaid != null) return Chat.error(unpaid);
+        clan.hires.add(new Clan.Hire(roleId, System.currentTimeMillis()));
+        KingdomData.get(player.server).setDirty();
+        sync(player.server, clan);
         Kingdoms.tell(player.server, clan, Component.literal(player.getGameProfile().getName() + " hired a " + r.name() + " for "
                 + r.hire() + " clan coins (wage " + r.wage() + " a week). " + r.job()).withStyle(ChatFormatting.GREEN));
         return Component.empty();
@@ -188,7 +206,7 @@ public final class ClanNpcs {
                 + wages(clan) + " a week, bank " + clan.bank + (clan.unpaid ? ". §cUnpaid: NPCs are not working." : ".")).withStyle(ChatFormatting.GOLD);
         for (ClanNpcSettings.Role r : settings().roles().values()) {
             int n = r.id().equals(STEWARD) ? (clan.has("keep") ? 1 : 0) : clan.hired(r.id());
-            String problem = hireProblem(clan, r.id());
+            String problem = hireProblem(clan, r.id(), purse(player));
             out.append(Component.literal("\n " + r.name() + (n > 0 ? " §a×" + n : "") + "§7 (" + buildingName(r.building())
                     + (r.slot() ? ", " + r.hire() + " to hire, " + r.wage() + "/week" : "") + "): §f" + r.job()).withStyle(ChatFormatting.GRAY));
             if (problem == null && Kingdoms.isKing(clan, player)) {
@@ -578,7 +596,7 @@ public final class ClanNpcs {
             return;
         }
         switch (roleId) {
-            case STEWARD -> steward(d, clan, king);
+            case STEWARD -> steward(d, clan, king, purse(player));
             case "guard" -> {
                 int home = 0, away = 0;
                 for (Clan.Hire h : clan.hires) if (h.role.equals("guard")) { if (h.away()) away++; else home++; }
@@ -672,7 +690,7 @@ public final class ClanNpcs {
         return sb.toString();
     }
 
-    private static void steward(ClientSync.Dialog d, Clan clan, boolean king) {
+    private static void steward(ClientSync.Dialog d, Clan clan, boolean king, long purse) {
         int slots = Definitions.kingdom().npcSlots(clan.tier);
         d.greet("Welcome home. What do you need?");
         d.chip("Bank: " + clan.bank + " coins", clan.unpaid ? "bad" : "good");
@@ -698,20 +716,45 @@ public final class ClanNpcs {
         d.action("minecraft:player_head", "All NPCs and what they do", "", "kingdom clan npc");
         if (king) {
             d.section("Hire (King only)");
-            int buttons = 0;
-            List<String> more = new ArrayList<>();
-            for (ClanNpcSettings.Role r : settings().roles().values()) {
-                if (hireProblem(clan, r.id()) != null) continue;
-                if (buttons < 6) {
-                    d.action(r.hand(), "Hire a " + r.name(), r.hire() + " coins, then " + r.wage() + "/week. " + r.job(), "kingdom clan npc hire " + r.id());
-                    buttons++;
-                } else {
-                    more.add(r.name());
-                }
-            }
-            if (buttons == 0) d.locked("minecraft:player_head", "Hire an NPC", "Build more (Farm, Forge, Chapel) or tier up for slots");
-            if (!more.isEmpty()) d.line("Also for hire: " + String.join(", ", more) + ".");
+            hireRows(d, clan, purse);
         }
+    }
+
+    /**
+     * Every NPC a King could hire, ready ones first, then each locked one with the one thing standing in its way
+     * ("Build a Forge first", "Costs 300: bank 40 + yours 120"), so the path to a worker is always visible.
+     */
+    static void hireRows(ClientSync.Dialog d, Clan clan, long purse) {
+        int slots = Definitions.kingdom().npcSlots(clan.tier);
+        List<ClanNpcSettings.Role> ready = new ArrayList<>();
+        List<String[]> locked = new ArrayList<>();
+        for (ClanNpcSettings.Role r : settings().roles().values()) {
+            if (!r.slot()) continue;
+            String problem = hireProblem(clan, r.id(), purse);
+            if (problem == null) {
+                ready.add(r);
+            } else if (clan.levelOf(r.building()) > 0 || r.building().equals("watchtower") || r.building().equals("farm")
+                    || r.building().equals("lumber_yard")) {
+                // roles whose building stands (or a starter building any Camp can put up) get their own row
+                locked.add(new String[] {r.hand(), "Hire a " + r.name(), problem});
+            }
+        }
+        if (slotsUsed(clan) >= slots) {
+            d.locked("minecraft:player_head", "All " + slots + " NPC slots are taken",
+                    "Each kingdom tier adds a slot. Let one go from its building to make room.");
+            return;
+        }
+        for (ClanNpcSettings.Role r : ready) {
+            long fromBank = Math.min(clan.bank, r.hire());
+            String price = fromBank >= r.hire() ? r.hire() + " coins from the bank"
+                    : r.hire() + " coins (bank " + fromBank + ", you " + (r.hire() - fromBank) + ")";
+            d.action(r.hand(), "Hire a " + r.name(), price + ", then " + r.wage() + "/week from the bank. " + r.job(), "kingdom clan npc hire " + r.id());
+        }
+        for (String[] l : locked) d.locked(l[0], l[1], l[2]);
+        if (ready.isEmpty() && locked.isEmpty()) {
+            d.locked("minecraft:player_head", "Hire an NPC", "Build a Farm, Lumber Yard or Watchtower to hire your first worker");
+        }
+        d.line("Slots: " + slotsUsed(clan) + "/" + slots + ". Each tier adds one.");
     }
 
     // ------------------------------------------------------------ entities

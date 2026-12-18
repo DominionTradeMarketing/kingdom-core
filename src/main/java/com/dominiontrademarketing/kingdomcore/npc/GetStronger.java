@@ -50,6 +50,7 @@ public final class GetStronger {
             d.action("minecraft:enchanted_book", "Skills · Class Master", skills, "kingdom town track npc class_master");
             if (cheapest >= 0 && cheapest <= coins) d.tag("Ready");
         }
+        if (cls != null) ladder(player, cls, d);
         BestiaryEntry boss = nextBoss(player);
         if (boss != null) {
             d.action("minecraft:dragon_head", "Next boss: " + boss.name(), "Drops gear parts, rolled weapons and a royal bounty from the King",
@@ -65,11 +66,40 @@ public final class GetStronger {
                 + r.companions.size() + " so far)", "kingdom town track npc tavern");
         d.action("minecraft:experience_bottle", "Level " + r.level, "Levels come from XP and give rewards at milestones", "kingdom level");
         d.action("minecraft:saddle", "Mounts · Stablemaster", "Faster travel. Whistle with Alt+R", "kingdom town track npc stablemaster");
-        d.action("minecraft:white_banner", "Clan kingdom · Clan Registrar", "Its Forge makes Naga Steel and other alloys for tier 2 and 3 gear",
+        d.action("minecraft:white_banner", "Clan kingdom · Clan Registrar", "Its Forge makes the alloys for gear tiers 3, 4, 6, 8, 9 and 10",
                 "kingdom town track npc clan_registrar");
         d.after("§8Click a row: the arrow on the right leads you there.");
         d.close("Got it");
         ClientSync.openDialog(player, d);
+    }
+
+    /**
+     * The whole 10-tier ladder for the player's class, one row each: what the tier needs, and whether it's done, the
+     * one to work on now, still locked (level or boss), or later. Like an MMO's item-level path, so "how do I get
+     * stronger gear?" never needs asking.
+     */
+    static void ladder(ServerPlayer player, ClassDefinition cls, ClientSync.Dialog d) {
+        var sets = GearPath.sets(cls.id());
+        if (sets.isEmpty()) return;
+        int goal = GearPath.goalTier(player, sets);
+        int allowed = com.dominiontrademarketing.kingdomcore.gear.GearTiers.allowed(player);
+        d.section("Gear ladder: " + (goal == 0 ? "all " + sets.size() + " tiers done" : "tier " + goal + " of " + sets.size()) + " · you can use up to tier " + allowed);
+        for (var set : sets) {
+            String weapon = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(GearPath.item(set, 0)).toString();
+            String stat = set.weapon().type() == com.dominiontrademarketing.kingdomcore.gear.GearDefinition.WeaponType.BOW
+                    ? "+" + Math.round(set.weapon().arrowBonus() * 100) + "% arrows"
+                    : set.weapon().type() == com.dominiontrademarketing.kingdomcore.gear.GearDefinition.WeaponType.STAFF
+                    ? fmt(set.weapon().boltDamage()) + " bolt"
+                    : fmt(set.weapon().damage()) + " dmg";
+            d.action(weapon, "Tier " + set.tier() + " · " + set.name(), GearPath.howTo(set) + " · " + stat + ", " + set.armor().total() + " armor",
+                    "kingdom town track npc blacksmith");
+            String tag = GearPath.tag(player, set, goal);
+            if (!tag.isEmpty()) d.tag(tag);
+        }
+    }
+
+    private static String fmt(double v) {
+        return v == Math.rint(v) ? String.valueOf((long) v) : String.valueOf(v);
     }
 
     /** The cheapest skill the player can learn right now, or -1 if none is open. */

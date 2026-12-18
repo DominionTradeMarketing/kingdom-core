@@ -1,0 +1,96 @@
+{
+  "_comment": "Gear ladder (Draft, written by tools/gear/make_tiers.py). To USE a tier's gear a player needs its level and its boss beaten (party credit counts). Armor above that goes back to the bag; a weapon above it hits like the player's own top tier. The Blacksmith forges the next tier from the piece below plus the parts in its recipe. 'items' gives other gear a tier too (item id -> tier).",
+  "tiers": [
+    {
+      "tier": 1,
+      "name": "Recruit",
+      "level": 1,
+      "ring": 1
+    },
+    {
+      "tier": 2,
+      "name": "Steel",
+      "level": 5,
+      "ring": 1,
+      "part": "minecraft:iron_ingot"
+    },
+    {
+      "tier": 3,
+      "name": "Naga Steel",
+      "level": 10,
+      "ring": 2,
+      "boss": "naga",
+      "boss_name": "the Naga",
+      "part": "kingdom_core:naga_steel"
+    },
+    {
+      "tier": 4,
+      "name": "Lichbound",
+      "level": 15,
+      "ring": 2,
+      "boss": "lich",
+      "boss_name": "the Twilight Lich",
+      "part": "kingdom_core:lichbound_silver"
+    },
+    {
+      "tier": 5,
+      "name": "Silverthorn",
+      "level": 20,
+      "ring": 3,
+      "boss": "minoshroom",
+      "boss_name": "the Minoshroom",
+      "part": "kingdom_core:silver_ingot"
+    },
+    {
+      "tier": 6,
+      "name": "Hydrafire",
+      "level": 25,
+      "ring": 3,
+      "boss": "hydra",
+      "boss_name": "the Hydra",
+      "part": "kingdom_core:hydrafire_bronze"
+    },
+    {
+      "tier": 7,
+      "name": "Deepsteel",
+      "level": 30,
+      "ring": 4,
+      "boss": "knight_phantom",
+      "boss_name": "the Knight Phantoms",
+      "part": "kingdom_core:deepsteel_ingot"
+    },
+    {
+      "tier": 8,
+      "name": "Ghastglass",
+      "level": 35,
+      "ring": 4,
+      "boss": "ur_ghast",
+      "boss_name": "the Ur-Ghast",
+      "part": "kingdom_core:ghastglass_steel"
+    },
+    {
+      "tier": 9,
+      "name": "Frostforged",
+      "level": 40,
+      "ring": 5,
+      "boss": "alpha_yeti",
+      "boss_name": "the Alpha Yeti",
+      "part": "kingdom_core:frostforged_steel"
+    },
+    {
+      "tier": 10,
+      "name": "Crown",
+      "level": 45,
+      "ring": 5,
+      "boss": "snow_queen",
+      "boss_name": "the Snow Queen",
+      "part": "kingdom_core:crownmetal"
+    }
+  ],
+  "items": {
+    "kingdom_core:gemforged_helmet": 5,
+    "kingdom_core:gemforged_chestplate": 5,
+    "kingdom_core:gemforged_leggings": 5,
+    "kingdom_core:gemforged_boots": 5
+  }
+}
