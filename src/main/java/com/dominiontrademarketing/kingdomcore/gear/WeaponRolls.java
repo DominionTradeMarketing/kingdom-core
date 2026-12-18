@@ -319,7 +319,7 @@ public final class WeaponRolls {
         ServerLevel level = p.serverLevel();
         switch (element) {
             case "fire" -> {
-                victim.igniteForSeconds(BURN_SECONDS);
+                com.dominiontrademarketing.kingdomcore.registry.ModEffects.burn(victim, BURN_SECONDS, p);
                 Abilities.particles(level, ParticleTypes.FLAME, at, 10, 0.3, 0.02);
             }
             case "frost" -> {
