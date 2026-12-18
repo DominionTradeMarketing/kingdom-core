@@ -1,0 +1,65 @@
+{
+  "replace": false,
+  "values": [
+    "kingdom_core:rough_ruby",
+    "kingdom_core:polished_ruby",
+    "kingdom_core:flawless_ruby",
+    "kingdom_core:royal_ruby",
+    "kingdom_core:rough_sapphire",
+    "kingdom_core:polished_sapphire",
+    "kingdom_core:flawless_sapphire",
+    "kingdom_core:royal_sapphire",
+    "kingdom_core:rough_topaz",
+    "kingdom_core:polished_topaz",
+    "kingdom_core:flawless_topaz",
+    "kingdom_core:royal_topaz",
+    "kingdom_core:rough_jade",
+    "kingdom_core:polished_jade",
+    "kingdom_core:flawless_jade",
+    "kingdom_core:royal_jade",
+    "kingdom_core:rough_onyx",
+    "kingdom_core:polished_onyx",
+    "kingdom_core:flawless_onyx",
+    "kingdom_core:royal_onyx",
+    "kingdom_core:rough_moonstone",
+    "kingdom_core:polished_moonstone",
+    "kingdom_core:flawless_moonstone",
+    "kingdom_core:royal_moonstone",
+    "kingdom_core:geode",
+    "kingdom_core:raw_silver",
+    "kingdom_core:silver_ingot",
+    "kingdom_core:raw_deepsteel",
+    "kingdom_core:deepsteel_ingot",
+    "kingdom_core:naga_steel",
+    "kingdom_core:lichbound_silver",
+    "kingdom_core:hydrafire_bronze",
+    "kingdom_core:ghastglass_steel",
+    "kingdom_core:frostforged_steel",
+    "kingdom_core:crownmetal",
+    "kingdom_core:moonfang",
+    "kingdom_core:nobles_signet",
+    "kingdom_core:golem_crystal",
+    "kingdom_core:blood_vial",
+    "kingdom_core:kingdom_heart",
+    "minecraft:diamond",
+    "minecraft:golden_apple",
+    "minecraft:enchanted_golden_apple",
+    "minecraft:ender_pearl",
+    {
+      "id": "kingdom_core:starstone",
+      "required": false
+    },
+    {
+      "id": "kingdom_core:raw_starmetal",
+      "required": false
+    },
+    {
+      "id": "kingdom_core:starmetal_ingot",
+      "required": false
+    },
+    {
+      "id": "#twilightforest:trophies",
+      "required": false
+    }
+  ]
+}

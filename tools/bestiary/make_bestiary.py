@@ -67,7 +67,7 @@ enemy('gloom_slime',2,'Caves below Y 40, in the dark.','A pitch-black slime with
  ['Bring spare torches.','Its touch can bring the Darkness for a moment.'])
 enemy('shale_slime',2,'Mountains.','A slime that looks just like a cobblestone block, with a hard shell.',
  ['Swords barely scratch it. Use a pickaxe or a mace.','A cobblestone block that moves is not a block.'])
-enemy('carrion_ghoul',2,'Plains, savannas and hills, at night.','A fast, thin ghoul that hunts in packs. Its claws make you hungry.',
+enemy('carrion_ghoul',2,'Plains, savannas and hills, at night.','A fast, thin ghoul that hunts in packs. Its claws make food heal half as much for a while.',
  ['Bring food.','Fight with your back to a wall so the pack can\'t surround you.'])
 enemy('bog_crone',2,'Swamps.','A swamp witch who throws poison and slowness potions and drinks healing when she\'s hurt.',
  ['Rush her: she\'s weak up close.','Hit her while she drinks, or she heals right back.','Milk clears her poison.'])
@@ -128,13 +128,21 @@ SECRET = {'grimtooth':'tollbreaker_maul','mother_gloam':'gelheart_chestplate','c
  'hollow_stag':'hollowhorn','ilvrae':'veilstep_boots','cinderwing':'wyrmscale_shield'}
 
 out = f'{R}/src/main/resources/data/kingdom_core/kingdom_bestiary'
+ECON = json.load(open(f'{R}/src/main/resources/data/kingdom_core/kingdom_settings/economy.json'))
+def kill_coins(eid):
+    c = ECON.get('mob_kill_coins', 1) + ECON.get('kill_coin_bonus', {}).get('kingdom_core:' + eid, 0)
+    return [f'{c} coin{"" if c == 1 else "s"} a kill']
+def old_icon(eid):
+    # keep the page icon when its trophy drop was cut (lean loot 2026-12-18): the item still exists
+    f = f'{out}/{eid}.json'
+    return json.load(open(f)).get('icon') if os.path.exists(f) else None
 n = 0
 for i, (eid, e) in enumerate(sorted(E.items(), key=lambda kv: (kv[1]['tier'], kv[0]))):
     d = {'_comment': 'World enemy page. Text is Draft. Drops follow the loot table.', 'category': 'enemy',
-         'name': lang[f'entity.kingdom_core.{eid}'], 'entity': f'kingdom_core:{eid}', 'icon': e['icon'] or first_drop(eid),
+         'name': lang[f'entity.kingdom_core.{eid}'], 'entity': f'kingdom_core:{eid}', 'icon': e['icon'] or old_icon(eid) or first_drop(eid),
          'order': 100 + i, 'tier': e['tier'],
          'where': e['where'] + f' Tier {e["tier"]}: from about {RINGS[e["tier"]]} blocks out from town.',
-         'description': e['desc'], 'tips': e['tips'], 'drops': drops(eid)}
+         'description': e['desc'], 'tips': e['tips'], 'drops': drops(eid) + kill_coins(eid)}
     json.dump(d, open(f'{out}/{eid}.json', 'w'), indent=2, ensure_ascii=False); n += 1
 for i, (bid, (where, desc, tips)) in enumerate(B.items()):
     dr = [iname('kingdom_core:' + SECRET[bid]) + ' (secret item, for everyone who helped)'] + drops(bid) + ['150 coins for everyone who helped']

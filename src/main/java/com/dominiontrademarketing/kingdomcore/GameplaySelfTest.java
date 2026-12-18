@@ -111,6 +111,10 @@ public final class GameplaySelfTest {
         out.add(part("death grave: items and XP kept safe, compass, only the owner opens it", () -> com.dominiontrademarketing.kingdomcore.qol.Graves.selfTest(friend, hero)));
         out.add(part("loot pouch: pick-up, put in, take out, quests count it", () -> com.dominiontrademarketing.kingdomcore.qol.Pouch.selfTest(hero)));
         out.add(part("no hunger: food heals, no eating at full health, out-of-combat regen", () -> com.dominiontrademarketing.kingdomcore.qol.NoHunger.selfTest(hero)));
+        out.add(part("lean loot: no vanilla XP orbs, no chicken eggs, no cut item in any enemy/cache/chest loot",
+                () -> com.dominiontrademarketing.kingdomcore.qol.LeanLoot.selfTest(level, hero)));
+        out.add(part("loot notes: one chat line for gear, gems and rare drops, junk stays quiet",
+                () -> com.dominiontrademarketing.kingdomcore.qol.LootNotes.selfTest(hero)));
         out.add(part("item magnet pulls nearby loot", () -> com.dominiontrademarketing.kingdomcore.qol.Magnet.selfTest(hero)));
         out.add(part("burn and freeze kills count for the player: credit, raw meat, far drops come to you, burns last in rain", () -> com.dominiontrademarketing.kingdomcore.qol.KillCredit.selfTest(level, hero)));
         out.add(part("daily contracts: progress, coins once, Daily Chest, reset next day", () -> com.dominiontrademarketing.kingdomcore.qol.Contracts.selfTest(hero)));
@@ -962,7 +966,7 @@ public final class GameplaySelfTest {
         PartyManager.hud(a);
         PartyManager.openScreen(a, "Party", "minecraft:writable_book", List.of());
 
-        // a friend's kill: XP and kill coins for the party mate too
+        // a friend's kill: kill coins for the party mate too (Level XP is shared by Levels; no vanilla XP)
         {
             var zombie = net.minecraft.world.entity.EntityType.ZOMBIE.create(a.serverLevel());
             if (zombie == null) {
@@ -976,7 +980,7 @@ public final class GameplaySelfTest {
                 zombie.discard();
                 int wantCoins = (int) Math.round(Definitions.economy().mobKillCoins() * Definitions.town().partyCoinShare());
                 if (rb.coins - coinsBefore != wantCoins) bad.add("party mate got " + (rb.coins - coinsBefore) + " kill coins, expected " + wantCoins);
-                if (Definitions.town().partyXpShare() > 0 && b.totalExperience <= xpBefore) bad.add("party mate got no XP from a friend's kill");
+                if (b.totalExperience != xpBefore) bad.add("party mate got vanilla XP from a friend's kill (vanilla XP is cut)");
             }
         }
 
