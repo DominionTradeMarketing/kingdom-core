@@ -390,6 +390,7 @@ public final class ClientSync {
         for (ClassDefinition def : Definitions.classes().values()) {
             JsonObject c = new JsonObject();
             c.addProperty("id", def.id());
+            c.add("stats", com.dominiontrademarketing.kingdomcore.skills.ClassStatHooks.json(def.id()));
             c.addProperty("name", def.name());
             c.addProperty("role", def.role());
             c.addProperty("icon", def.icon());

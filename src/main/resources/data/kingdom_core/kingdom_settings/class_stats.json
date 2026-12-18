@@ -1,0 +1,42 @@
+{
+  "_comment": "What every class is good and bad at, always on from the moment you pick the class (person 2026-12-18: every class needs stats that play to its advantages and disadvantages, and no class may be left out). All numbers Draft. EVERY class in kingdom_classes needs an entry here with at least one strength and one weakness: the boot check and the unit test fail otherwise, so a new class or spin-off can't ship without stats. Entries for classes that aren't in the game yet are fine.",
+  "_stats": "health: health points, 2 = one heart. melee: melee hit damage. ranged: arrow damage. attack_speed: swing speed. speed: walking speed. defense: share of damage from enemies that is shrugged off (negative = takes more). magic_resist: the same for fire and magic. knockback: share of knockback ignored (0 to 1, no negatives). cooldown: skill cooldowns shorter by this share. dodge: dodge cooldown shorter by this share. healing: healing received. Shares: 0.10 = 10%. Positive is always good for the player. At most 4 strengths and 4 weaknesses per class (the Class Master screen shows 4 rows), and a summary of at most 60 letters (one line on that screen).",
+  "_rule": "Bow and spell damage per hit are left alone on purpose (person 2026-12-18: Archer and Mage damage is fine, their problem was feel). Their strengths are speed, dodging and cooldowns instead.",
+  "classes": {
+    "warrior": {
+      "summary": "Tough front-line fighter. Poor with a bow, weak to magic.",
+      "health": 4, "melee": 0.10, "knockback": 0.25,
+      "ranged": -0.25, "magic_resist": -0.10
+    },
+    "assassin": {
+      "summary": "Fast hands, fast feet. Goes down quicker than the others.",
+      "attack_speed": 0.10, "speed": 0.06,
+      "health": -2, "ranged": -0.15
+    },
+    "archer": {
+      "summary": "Light on their feet and hard to pin down. Weak up close.",
+      "speed": 0.08, "dodge": 0.25,
+      "health": -2, "melee": -0.25
+    },
+    "mage": {
+      "summary": "Casts more often and shrugs off magic. Frail in a brawl.",
+      "cooldown": 0.10, "magic_resist": 0.20,
+      "health": -4, "melee": -0.30
+    },
+    "bastion": {
+      "summary": "The wall: hardest to hurt or move. Slow, and hits softer.",
+      "health": 6, "defense": 0.08, "knockback": 0.40, "healing": 0.15,
+      "speed": -0.05, "melee": -0.10, "dodge": -0.20
+    },
+    "berserker": {
+      "summary": "All attack. Hits the hardest, and gets hit harder for it.",
+      "melee": 0.15, "attack_speed": 0.05, "health": 2,
+      "defense": -0.10, "ranged": -0.25
+    },
+    "werewolf": {
+      "summary": "Fast, tough beast. Fire and magic hurt it; poor with a bow.",
+      "health": 4, "melee": 0.08, "speed": 0.08,
+      "magic_resist": -0.20, "ranged": -0.40
+    }
+  }
+}
