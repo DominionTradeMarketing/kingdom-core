@@ -2023,6 +2023,8 @@ def castle():
         put(sx0 + 5, y0, z, "hay_block")
         put(sx0 + 4, y0 + 1, z, "hay_block")
     put(sx0 + 8, y0, sz0 + 2, "smithing_table") if False else None
+    # the Stablemaster works in the castle stable (person 2026-12-18), just inside its open side by the hay
+    NPCS["stablemaster"] = [sx0 + 2, y0, sz0 + 3]
     # well in the courtyard
     for dx in range(-1, 2):
         for dz in range(-1, 2):
