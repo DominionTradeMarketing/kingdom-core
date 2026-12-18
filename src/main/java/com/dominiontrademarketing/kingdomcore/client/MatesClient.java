@@ -18,7 +18,6 @@ import com.dominiontrademarketing.kingdomcore.KingdomCore;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.mojang.math.Axis;
 
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
@@ -360,14 +359,11 @@ public final class MatesClient {
         lastLabels++;
         String text = (m.leader ? "★ " : "") + m.name;
         String d = distance(dist);
-        g.pose().pushPose();
-        g.pose().translate(cx, cy + PIP + 4, 0);
-        g.pose().scale(0.6f, 0.6f, 1);
+        // 1x outlined text (HudStyle): fractional scales smear the pixel font
         int tw = font.width(text), dw = font.width(d), total = tw + 4 + dw;
-        int left = -total / 2;
-        g.drawString(font, text, left, 0, (label << 24) | color, true);
-        g.drawString(font, d, left + tw + 4, 0, (label << 24) | (MUTED & 0xFFFFFF), true);
-        g.pose().popPose();
+        int left = cx - total / 2, ty = cy + PIP + 5;
+        HudStyle.outlined(g, font, text, left, ty, (label << 24) | color);
+        HudStyle.outlined(g, font, d, left + tw + 4, ty, (label << 24) | (MUTED & 0xFFFFFF));
     }
 
     /** Off screen: only a small arrow in the mate's colour at the screen edge, pointing their way. */
@@ -379,13 +375,29 @@ public final class MatesClient {
         float k = Math.min(hw / Math.max(1e-4f, Math.abs(dx)), hh / Math.max(1e-4f, Math.abs(dy)));
         float ex = w / 2f + dx * k, ey = h / 2f + dy * k;
         int alpha = farAlpha(dist);
-        float ang = (float) Math.atan2(dy, dx);
-        g.pose().pushPose();
-        g.pose().translate(ex, ey, 0);
-        g.pose().mulPose(Axis.ZP.rotation(ang + (float) Math.PI / 2));
-        g.pose().scale(0.75f, 0.75f, 1);
-        g.drawString(font, "▲", -font.width("▲") / 2, -4, (alpha << 24) | (m.dead ? 0xE05050 : m.color()), true);
-        g.pose().popPose();
+        arrow(g, Math.round(ex), Math.round(ey), (float) Math.atan2(dy, dx), (alpha << 24) | (m.dead ? 0xE05050 : m.color()));
+    }
+
+    /**
+     * A small arrow (a 9 px triangle with a dark rim) pointing at angle {@code ang}, drawn pixel by pixel so it stays
+     * crisp at any angle (a rotated font glyph smears).
+     */
+    private static void arrow(GuiGraphics g, int cx, int cy, float ang, int argb) {
+        float c = (float) Math.cos(ang), sn = (float) Math.sin(ang);
+        int rim = (argb & 0xFF000000) | (OUTLINE_DARK & 0xFFFFFF);
+        for (int pass = 0; pass < 2; pass++) {
+            float tip = pass == 0 ? 5.5f : 4.5f, back = pass == 0 ? 3.5f : 2.5f, half = pass == 0 ? 4.5f : 3.5f;
+            for (int y = -6; y <= 6; y++) {
+                for (int x = -6; x <= 6; x++) {
+                    // into the arrow's own frame: u along the pointing direction, v across it
+                    float u = x * c + y * sn, v = -x * sn + y * c;
+                    if (u < -back || u > tip) continue;
+                    float width = half * (tip - u) / (tip + back);
+                    if (Math.abs(v) > width) continue;
+                    g.fill(cx + x, cy + y, cx + x + 1, cy + y + 1, pass == 0 ? rim : argb);
+                }
+            }
+        }
     }
 
     /** Half-width of the marker diamond, GUI pixels (so it is 7 wide). */

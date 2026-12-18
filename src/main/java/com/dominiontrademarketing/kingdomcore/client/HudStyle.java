@@ -50,9 +50,10 @@ public final class HudStyle {
         return w;
     }
 
-    /** Text with a 1 px black outline, readable on any bar or background. */
+    /** Text with a 1 px black outline, readable on any bar or background. The outline takes the text's alpha. */
     public static void outlined(GuiGraphics g, Font font, String text, int x, int y, int color) {
-        for (int[] o : new int[][] {{-1, 0}, {1, 0}, {0, -1}, {0, 1}}) g.drawString(font, text, x + o[0], y + o[1], 0xFF000000, false);
+        int outline = color & 0xFF000000;
+        for (int[] o : new int[][] {{-1, 0}, {1, 0}, {0, -1}, {0, 1}}) g.drawString(font, text, x + o[0], y + o[1], outline, false);
         g.drawString(font, text, x, y, color, false);
     }
 
