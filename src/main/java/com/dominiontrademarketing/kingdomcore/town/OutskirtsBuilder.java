@@ -177,6 +177,8 @@ public final class OutskirtsBuilder {
         final BoundingBox town;
         /** Road columns already laid (BlockPos.asLong(x, 0, z)), so a bend never repaves its own core with edging. */
         final Set<Long> core = new HashSet<>();
+        /** Where each place stood in the build before this one (place name -> x, z of its corner). */
+        final Map<String, int[]> stood = new java.util.HashMap<>();
         int roadCells, bridges, lamps, signs;
         final List<String> placed = new ArrayList<>();
 
@@ -219,6 +221,7 @@ public final class OutskirtsBuilder {
                 Area old = data.zones().remove("the " + p.label());
                 if (old == null) continue;
                 data.setDirty();
+                stood.put(p.name(), new int[] {old.minX() + 2, old.minZ() + 2});
                 load(old.minX() - 8, old.minZ() - 8, old.maxX() + 8, old.maxZ() + 8);
                 BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
                 for (int x = old.minX(); x <= old.maxX(); x++) {
@@ -240,6 +243,17 @@ public final class OutskirtsBuilder {
                             }
                             if (TownBuilder.isTree(st)) TownBuilder.removeTree(level, m.immutable());
                             else TownBuilder.remove(level, m.immutable());
+                        }
+                    }
+                }
+                // no stump of a wall left standing in the cleared ground
+                for (int pass = 0; pass < 2; pass++) {
+                    for (int x = old.minX() - 2; x <= old.maxX() + 2; x++) {
+                        for (int z = old.minZ() - 2; z <= old.maxZ() + 2; z++) {
+                            if (inTown(x, z)) continue;
+                            int top = TownBuilder.naturalTop(level, x, z);
+                            int fit = TownBuilder.bumpFit(level, x, z, top);
+                            if (fit != top) reshape(x, z, top, fit);
                         }
                     }
                 }
@@ -477,7 +491,12 @@ public final class OutskirtsBuilder {
             // the town.json spot, or the nearest nudge that is dry and fairly flat
             int bestScore = Integer.MAX_VALUE, bx = 0, bz = 0, ground = 0;
             load(origin.getX() + p.x() - 48, origin.getZ() + p.z() - 48, origin.getX() + p.x() + p.w() + 48, origin.getZ() + p.z() + p.d() + 48);
-            for (int[] nudge : NUDGE) {
+            // where it stood before, if that is still clear of the roads: a place doesn't wander from build to build
+            int[] was = stood.get(p.name());
+            List<int[]> tries = new ArrayList<>();
+            if (was != null) tries.add(new int[] {was[0] - origin.getX() - p.x(), was[1] - origin.getZ() - p.z(), 1});
+            for (int[] nudge : NUDGE) tries.add(nudge);
+            for (int[] nudge : tries) {
                 int x0 = origin.getX() + p.x() + nudge[0], z0 = origin.getZ() + p.z() + nudge[1];
                 if (overlapsTown(x0, z0, p)) continue;
                 // never on a road: play test 2026-12-18, a re-placed town set the farmstead down across the south road
@@ -501,6 +520,7 @@ public final class OutskirtsBuilder {
                     bz = z0;
                     ground = Math.max(hs.get(hs.size() / 2), level.getSeaLevel());
                 }
+                if (nudge.length > 2 && wet == 0) break;   // its old spot, already levelled
                 if (wet == 0 && roadHits == 0 && spread <= 4) break;
             }
             if (bestScore == Integer.MAX_VALUE) {
@@ -542,8 +562,10 @@ public final class OutskirtsBuilder {
         }
 
         boolean overlapsTown(int x0, int z0, Place p) {
-            return x0 + p.w() + PAD_RING >= town.minX() && x0 - PAD_RING <= town.maxX()
-                    && z0 + p.d() + PAD_RING >= town.minZ() && z0 - PAD_RING <= town.maxZ();
+            // well clear of the walls: a pad's slope must not reach the strip that meets the town's ground
+            int keep = PAD_RING + 12;
+            return x0 + p.w() + keep >= town.minX() && x0 - keep <= town.maxX()
+                    && z0 + p.d() + keep >= town.minZ() && z0 - keep <= town.maxZ();
         }
 
         /** Levels the pad to {@code ground} (cleared above), sloping the ring around it back to the natural land. */
