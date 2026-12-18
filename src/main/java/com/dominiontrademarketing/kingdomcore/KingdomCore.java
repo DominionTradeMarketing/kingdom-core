@@ -73,6 +73,7 @@ public class KingdomCore {
         ModEffects.register(modEventBus);
         ModItems.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.gear.Gear.register(modEventBus);
+        com.dominiontrademarketing.kingdomcore.qol.VanillaCuts.registerMod(modEventBus);
         KingdomItems.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.kingdom.HeartPedestal.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.mount.Mounts.register(modEventBus);
@@ -80,7 +81,6 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.qol.QolItems.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.mining.MiningContent.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.wild.WildBlocks.register(modEventBus);
-        com.dominiontrademarketing.kingdomcore.qol.VanillaCuts.registerMod(modEventBus);
         SkillRegistry.init();
         modEventBus.addListener(KingdomPayloads::register);
         com.dominiontrademarketing.kingdomcore.anim.SkillAnims.register(modEventBus);
