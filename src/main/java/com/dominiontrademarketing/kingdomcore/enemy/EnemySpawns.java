@@ -7,6 +7,7 @@ import java.util.UUID;
 import com.dominiontrademarketing.kingdomcore.data.KingdomData;
 import com.dominiontrademarketing.kingdomcore.registry.ModEnemies;
 import com.dominiontrademarketing.kingdomcore.rules.Area;
+import com.dominiontrademarketing.kingdomcore.rules.DepthLayers;
 import com.dominiontrademarketing.kingdomcore.rules.EnemyRings;
 
 import net.minecraft.ChatFormatting;
@@ -48,14 +49,41 @@ public final class EnemySpawns {
     }
 
     private static final Extra ANYWHERE = (l, p, r) -> true;
-    private static final Extra CAVES = (l, p, r) -> p.getY() < CAVE_MAX_Y && !l.canSeeSky(p);
     private static final Extra SURFACE = (l, p, r) -> l.canSeeSky(p);
+
+    /**
+     * Underground only (no sky, a few blocks under the ground top: world/Depths), at or below {@code maxY}. The
+     * layers give each cave enemy its depth (rules/DepthLayers): goblins anywhere underground, gloom slimes from the
+     * Hollows down, Duskblades in the Deeprock and below, crystal golems in the Abyss.
+     */
+    record Caves(int maxY) implements Extra {
+        @Override
+        public boolean test(ServerLevelAccessor l, BlockPos p, RandomSource r) {
+            return p.getY() <= maxY && !l.canSeeSky(p)
+                    && p.getY() < l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ()) - DepthLayers.UNDER;
+        }
+    }
+
+    private static final Extra UNDERGROUND = new Caves(Integer.MAX_VALUE);
+    private static final Extra HOLLOWS_DOWN = new Caves(DepthLayers.Layer.HOLLOWS.top);
+    private static final Extra DEEPROCK_DOWN = new Caves(DepthLayers.Layer.DEEPROCK.top);
+    private static final Extra ABYSS = new Caves(DepthLayers.Layer.ABYSS.top);
 
     /**
      * Where each world enemy lives, for the quest tracker ("head out to tier 2 lands") and the quest hunt helper.
      * Filled when spawn rules are registered; vanilla spiders and slimes are tier 1 (see WildsSpawner).
      */
-    public record SpawnInfo(int tier, boolean caves, boolean night) {}
+    public record SpawnInfo(int tier, boolean caves, boolean night, int maxY) {
+        public SpawnInfo(int tier, boolean caves, boolean night) {
+            this(tier, caves, night, Integer.MAX_VALUE);
+        }
+
+        /** Where to look underground, for quest hints: "" for anywhere, else the layer it starts in. */
+        public String depthHint() {
+            if (!caves || maxY == Integer.MAX_VALUE) return caves ? "in caves" : "";
+            return "deep in caves, " + DepthLayers.at(maxY, true).title + " and below (y " + maxY + ")";
+        }
+    }
 
     private static final Map<EntityType<?>, SpawnInfo> INFO = new HashMap<>();
 
@@ -73,15 +101,15 @@ public final class EnemySpawns {
         monster(event, ModEnemies.GREENWOOD_ARCHER.get(), 2, ANYWHERE, false);
         monster(event, ModEnemies.GREENWOOD_WARDEN.get(), 3, ANYWHERE, false);
         monster(event, ModEnemies.MOSSBACK_TROLL.get(), 2, SURFACE, false);
-        monster(event, ModEnemies.DUSKBLADE.get(), 4, CAVES, true);
+        monster(event, ModEnemies.DUSKBLADE.get(), 4, DEEPROCK_DOWN, true);
         monster(event, ModEnemies.VAMPIRE_NOBLE.get(), 4, SURFACE, true);
         monster(event, ModEnemies.BLOODTHRALL.get(), 2, SURFACE, true);
         monster(event, ModEnemies.WEREWOLF.get(), 3, SURFACE, true);
         slime(event, ModEnemies.BOG_SLIME.get(), 1, ANYWHERE, false);
         slime(event, ModEnemies.SHALE_SLIME.get(), 2, ANYWHERE, false);
-        slime(event, ModEnemies.GLOOM_SLIME.get(), 2, CAVES, true);
+        slime(event, ModEnemies.GLOOM_SLIME.get(), 2, HOLLOWS_DOWN, true);
         monster(event, ModEnemies.ROAD_BANDIT.get(), 1, SURFACE, false);
-        monster(event, ModEnemies.TUNNEL_GOBLIN.get(), 1, CAVES, true);
+        monster(event, ModEnemies.TUNNEL_GOBLIN.get(), 1, UNDERGROUND, true);
         monster(event, ModEnemies.CARRION_GHOUL.get(), 2, SURFACE, true);
         monster(event, ModEnemies.BOG_CRONE.get(), 2, SURFACE, false);
         monster(event, ModEnemies.SUN_CURSED.get(), 2, SURFACE, false);
@@ -98,7 +126,7 @@ public final class EnemySpawns {
         monster(event, ModEnemies.MARSH_WISP.get(), 1, SURFACE, true);
         monster(event, ModEnemies.MIRE_GRABBER.get(), 2, ANYWHERE, false);
         monster(event, ModEnemies.CLIFF_HARPY.get(), 2, SURFACE, false);
-        monster(event, ModEnemies.CRYSTAL_GOLEM.get(), 4, CAVES, true);
+        monster(event, ModEnemies.CRYSTAL_GOLEM.get(), 4, ABYSS, true);
         monster(event, ModEnemies.DUNE_SCORPION.get(), 3, SURFACE, false);
         monster(event, ModEnemies.DUNE_BURROWER.get(), 3, SURFACE, false);
         monster(event, ModEnemies.NIGHT_BAT.get(), 1, ANYWHERE, true);
@@ -106,7 +134,7 @@ public final class EnemySpawns {
 
     /** Monsters: vanilla monster rules (dark enough) when {@code needsDark}, otherwise any light, plus the ring. */
     private static <T extends Monster> void monster(RegisterSpawnPlacementsEvent event, EntityType<T> type, int tier, Extra extra, boolean needsDark) {
-        INFO.put(type, new SpawnInfo(tier, extra == CAVES, needsDark && extra != CAVES));
+        INFO.put(type, extra instanceof Caves c ? new SpawnInfo(tier, true, false, c.maxY()) : new SpawnInfo(tier, false, needsDark));
         event.register(type, SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                 (t, level, reason, pos, random) -> {
                     boolean base = needsDark
@@ -118,7 +146,7 @@ public final class EnemySpawns {
     }
 
     private static <T extends Mob> void slime(RegisterSpawnPlacementsEvent event, EntityType<T> type, int tier, Extra extra, boolean needsDark) {
-        INFO.put(type, new SpawnInfo(tier, extra == CAVES, needsDark && extra != CAVES));
+        INFO.put(type, extra instanceof Caves c ? new SpawnInfo(tier, true, false, c.maxY()) : new SpawnInfo(tier, false, needsDark));
         event.register(type, SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                 (t, level, reason, pos, random) -> level.getDifficulty() != Difficulty.PEACEFUL
                         && Mob.checkMobSpawnRules(t, level, reason, pos, random)

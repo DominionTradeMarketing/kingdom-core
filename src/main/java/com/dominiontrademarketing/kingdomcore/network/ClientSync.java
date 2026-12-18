@@ -682,12 +682,20 @@ public final class ClientSync {
         }
         var info = com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns.info(type);
         if (info != null && player.level().dimension() == net.minecraft.world.level.Level.OVERWORLD) {
-            int tier = com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns.tierAt(player.server, player.blockPosition());
-            if (tier < info.tier()) {
+            // deep cave enemies live one ring closer (the deep layers are a tier harder): compare the ring alone
+            boolean deepOnly = info.caves() && info.maxY() <= com.dominiontrademarketing.kingdomcore.rules.DepthLayers.Layer.DEEPROCK.top;
+            int need = deepOnly ? Math.max(1, info.tier() - 1) : info.tier();
+            int tier = deepOnly ? com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns.ringTierAt(player.server, player.blockPosition())
+                    : com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns.tierAt(player.server, player.blockPosition());
+            if (tier < need) {
                 String name = type.getDescription().getString();
-                String text = tier == 0 ? "Leave town: " + name + " live past the safe ring" : "Head out: " + name + " live in tier " + info.tier() + " lands";
-                net.minecraft.core.BlockPos out = com.dominiontrademarketing.kingdomcore.quest.QuestHunt.outward(player.serverLevel(), player.blockPosition(), info.tier());
+                String text = tier == 0 ? "Leave town: " + name + " live past the safe ring" : "Head out: " + name + " live in tier " + need + " lands"
+                        + (deepOnly ? ", deep underground" : "");
+                net.minecraft.core.BlockPos out = com.dominiontrademarketing.kingdomcore.quest.QuestHunt.outward(player.serverLevel(), player.blockPosition(), need);
                 return goalJson(text, GlobalPos.of(net.minecraft.world.level.Level.OVERWORLD, out), player);
+            }
+            if (info.caves() && player.getBlockY() > info.maxY()) {
+                return goalJson("Go deeper: " + type.getDescription().getString() + " live " + info.depthHint(), null, player);
             }
             if (info.night() && player.level().isDay() && !hint.toLowerCase(java.util.Locale.ROOT).contains("night")) {
                 return goalJson(hint + " (they come out at night)", null, player);

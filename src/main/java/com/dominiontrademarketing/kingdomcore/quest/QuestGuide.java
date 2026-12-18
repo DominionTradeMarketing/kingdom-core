@@ -57,13 +57,21 @@ public final class QuestGuide {
         if (tier == 9) return "Boss dungeon (Travel menu)";
         if (tier == 0) return "Gather or buy the items";
         boolean night = false, caves = false;
+        String depth = "";
+        int ring = tier;
         for (QuestDefinition.Objective o : q.objectives()) {
             EntityType<?> type = QuestHunt.type(o.hunt());
             EnemySpawns.SpawnInfo info = type == null ? null : EnemySpawns.info(type);
             if (info == null) continue;
             night |= info.night();
             caves |= info.caves();
+            if (info.caves() && info.maxY() <= com.dominiontrademarketing.kingdomcore.rules.DepthLayers.Layer.DEEPROCK.top) {
+                // the deep layers are one tier harder, so deep enemies live one ring closer to town
+                depth = info.depthHint();
+                ring = Math.max(1, Math.min(ring, info.tier() - 1));
+            }
         }
+        if (!depth.isEmpty()) return EnemyRings.start(ring) + "+ blocks from town, " + depth;
         return EnemyRings.start(tier) + "+ blocks from town" + (caves ? ", in caves" : night ? ", at night" : "");
     }
 
