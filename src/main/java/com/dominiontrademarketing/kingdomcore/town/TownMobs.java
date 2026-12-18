@@ -131,6 +131,7 @@ public final class TownMobs {
             restockMerchants(server.overworld(), meta);
         }
         keepInPens(server.overworld(), meta, origin);
+        keepDry(server.overworld(), meta);
         clearWalls(server.overworld());
     }
 
@@ -153,7 +154,7 @@ public final class TownMobs {
         return removed;
     }
 
-    static boolean wildMonster(Mob m) {
+    public static boolean wildMonster(Mob m) {
         return m.isAlive() && m instanceof Enemy && !m.isPersistenceRequired() && !m.hasCustomName()
                 && !m.getTags().contains(TAG) && !NpcManager.isNpc(m)
                 && m.getType().getCategory() == net.minecraft.world.entity.MobCategory.MONSTER;
@@ -195,6 +196,73 @@ public final class TownMobs {
         }
         if (back > 0) KingdomCore.LOGGER.info("Town mobs: {} put back in their pens, stalls or inside the walls", back);
         return back;
+    }
+
+    /**
+     * Play test 2026-12-17: villagers and cats kept ending up in the market fountain. The fountain now has a
+     * parapet nothing can walk over, and as a backstop any townsperson, cat or guard found in water (fountain,
+     * river, well) is put on the nearest dry ground. Farm animals in pens are left alone (their pens have a
+     * water hole to drink from). Returns how many were moved.
+     */
+    public static int keepDry(ServerLevel level, TownBuilder.Meta meta) {
+        KingdomData data = KingdomData.get(level.getServer());
+        int moved = 0;
+        for (Map.Entry<Integer, UUID> en : data.townMobIds().entrySet()) {
+            int i = en.getKey();
+            if (i < 0 || i >= meta.mobs().size()) continue;
+            Entity e = level.getEntity(en.getValue());
+            if (!(e instanceof Mob mob) || !e.isAlive() || !e.isInWater() || e.isPassenger() || mob.isLeashed()) continue;
+            if (meta.mobs().get(i).pen() != null && !(e instanceof AbstractVillager)) continue;
+            BlockPos to = dryLand(level, e.blockPosition(), Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE);
+            if (to == null) continue;
+            mob.getNavigation().stop();
+            e.teleportTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5);
+            moved++;
+        }
+        if (moved > 0) KingdomCore.LOGGER.info("Town mobs: {} taken out of the water", moved);
+        return moved;
+    }
+
+    /**
+     * The nearest spot within 10 blocks of {@code near} (and inside x0..x1, z0..z1) where a mob can stand on dry
+     * ground: a sturdy block below, two blocks of open air with no water. Null if there's none.
+     */
+    public static BlockPos dryLand(ServerLevel level, BlockPos near, int x0, int z0, int x1, int z1) {
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (int r = 1; r <= 10; r++) {
+            BlockPos best = null;
+            double bestD = Double.MAX_VALUE;
+            for (int dx = -r; dx <= r; dx++) {
+                for (int dz = -r; dz <= r; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
+                    int x = near.getX() + dx, z = near.getZ() + dz;
+                    if (x < x0 || x > x1 || z < z0 || z > z1) continue;
+                    for (int dy = -3; dy <= 3; dy++) {
+                        int y = near.getY() + dy;
+                        if (!standable(level, m, x, y, z)) continue;
+                        double d = dx * dx + dz * dz + dy * dy * 4;
+                        if (d < bestD) {
+                            bestD = d;
+                            best = new BlockPos(x, y, z);
+                        }
+                    }
+                }
+            }
+            if (best != null) return best;
+        }
+        return null;
+    }
+
+    private static boolean standable(ServerLevel level, BlockPos.MutableBlockPos m, int x, int y, int z) {
+        m.set(x, y - 1, z);
+        var below = level.getBlockState(m);
+        if (!below.isFaceSturdy(level, m, net.minecraft.core.Direction.UP) || !below.getFluidState().isEmpty()) return false;
+        for (int k = 0; k < 2; k++) {
+            m.set(x, y + k, z);
+            var s = level.getBlockState(m);
+            if (!s.getCollisionShape(level, m).isEmpty() || !s.getFluidState().isEmpty()) return false;
+        }
+        return true;
     }
 
     /**

@@ -79,6 +79,18 @@ public final class KingdomPayloads {
         }
     }
 
+    /** Where the player's party and clan mates are (party/MatesSync), as a JSON array, twice a second when it changes. */
+    public record Mates(String json) implements CustomPacketPayload {
+        public static final Type<Mates> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "mates"));
+        public static final StreamCodec<ByteBuf, Mates> STREAM_CODEC =
+                ByteBufCodecs.stringUtf8(1 << 16).map(Mates::new, Mates::json);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     /**
      * Ore Sense (mining/MiningPerks): ores to light up through walls for a while.
      * {"seconds":10,"ores":[[x,y,z,rgb,rich],...]} ({"ores":[]} clears them).
@@ -117,6 +129,9 @@ public final class KingdomPayloads {
         }));
         registrar.playToClient(CombatFx.TYPE, CombatFx.STREAM_CODEC, (payload, context) -> context.enqueueWork(() -> {
             if (FMLEnvironment.dist.isClient()) com.dominiontrademarketing.kingdomcore.client.CombatFxClient.receive(payload);
+        }));
+        registrar.playToClient(Mates.TYPE, Mates.STREAM_CODEC, (payload, context) -> context.enqueueWork(() -> {
+            if (FMLEnvironment.dist.isClient()) com.dominiontrademarketing.kingdomcore.client.MatesClient.receive(payload.json());
         }));
         registrar.playToClient(OreSense.TYPE, OreSense.STREAM_CODEC, (payload, context) -> context.enqueueWork(() -> {
             if (FMLEnvironment.dist.isClient()) com.dominiontrademarketing.kingdomcore.client.OreSenseClient.receive(payload.json());

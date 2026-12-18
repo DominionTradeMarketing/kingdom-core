@@ -33,6 +33,7 @@ public final class KingdomBook {
             d.chip("No clan yet", "warn");
             d.greet("Start a clan, beat the Naga, then plant your kingdom's Heart out in the world.");
             d.section("Get started");
+            d.action("minecraft:white_banner", "How to start a kingdom", "The steps, one at a time", "kingdom clan start");
             d.action("minecraft:writable_book", "Found a clan", "Free · type the name in chat", "kingdom clan create ");
             d.action("minecraft:compass", "Find the Clan Registrar", "In town · clans, parties and invites", "kingdom town track npc clan_registrar");
             d.section("What a kingdom gives you");
@@ -65,6 +66,9 @@ public final class KingdomBook {
         o.addProperty("unpaid", clan.unpaid);
         o.addProperty("coins", KingdomData.get(player.server).player(player.getUUID()).coins);
         o.addProperty("heart", clan.hasHeart());
+        // the kingdom's next first step (Heart, theme, Keep, Steward), shown at the top of the book with its button glowing
+        JsonObject guideStep = KingdomGuide.json(player);
+        if (guideStep != null) o.add("guide", guideStep);
         o.addProperty("maxLevel", k.maxLevelAt(clan.tier));
         if (clan.territory() != null) o.addProperty("land", clan.territory().describe());
 
