@@ -392,6 +392,9 @@ public final class KingdomCommand {
                         .executes(c -> reply(c, p -> editRecord(p, r -> r.bossClears.add(StringArgumentType.getString(c, "id")), "Clear granted.")))))
                 .then(Commands.literal("revokeclear").then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)
                         .executes(c -> reply(c, p -> editRecord(p, r -> r.bossClears.remove(StringArgumentType.getString(c, "id")), "Clear taken away.")))))
+                // Forget a fast travel point you found ("gate_hydra"), so it can be found again.
+                .then(Commands.literal("forgetspot").then(Commands.argument("id", StringArgumentType.word())
+                        .executes(c -> reply(c, p -> editRecord(p, r -> r.travelSpots.remove(StringArgumentType.getString(c, "id")), "Fast travel point forgotten.")))))
                 .then(Commands.literal("resetplayer").executes(c -> reply(c, p -> editRecord(p, r -> {
                     r.bossClears.clear();
                     r.companions.clear();

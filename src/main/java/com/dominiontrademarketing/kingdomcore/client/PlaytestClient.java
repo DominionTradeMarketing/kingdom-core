@@ -708,11 +708,13 @@ public final class PlaytestClient {
         }, 200);
         check(s, () -> CHAT.subList(Math.min(chatMark, CHAT.size()), CHAT.size()).stream().anyMatch(l -> l.contains("Win or fall"))
                 ? "/hub was refused after the win (chat: " + chatSince() + ")" : null);
-        waitTicks(s, 40);
-        check(s, () -> goalText().contains("Hydra") || goalText().contains("Defeat the") ? "the tracker still shows the raid after leaving: " + goalText() : null);
-        check(s, () -> ClientState.bool(ClientState.get(), "inDungeon") ? "still counted as in a dungeon after leaving" : null);
+        // the server can take a few seconds to load the town before its next HUD update goes out
+        waitFor(s, "the tracker to drop the raid after leaving", () -> !goalText().contains("Hydra") && !goalText().contains("Defeat the"), 300);
+        waitFor(s, "the HUD to stop counting us as in a dungeon", () -> !ClientState.bool(ClientState.get(), "inDungeon"), 100);
         close(s);
         cmd(s, "kingdom admin revokeclear hydra");
+        // standing on the Hydra's gate stone found its fast travel point: later sections expect only the Naga's
+        cmd(s, "kingdom admin forgetspot gate_hydra");
         // end where the Naga part used to: at the Naga gate
         tp(s, nagaGate[0] + 0.5, nagaGate[1], nagaGate[2] + 3.5, nagaGate[0], nagaGate[1] + 2, nagaGate[2]);
     }
