@@ -246,7 +246,8 @@
       "src/main/java/com/dominiontrademarketing/kingdomcore/qol/Titles.java",
       "src/main/java/com/dominiontrademarketing/kingdomcore/rules/LevelSettings.java",
       "src/main/resources/data/kingdom_core/kingdom_settings/levels.json",
-      "src/main/java/com/dominiontrademarketing/kingdomcore/command/KingdomCommand.java"
+      "src/main/java/com/dominiontrademarketing/kingdomcore/command/KingdomCommand.java",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/client/TargetPlate.java"
     ]
   },
   "section_names": {

@@ -1034,6 +1034,15 @@ public final class PlaytestClient {
             return bad.isEmpty() ? null : String.join("; ", bad);
         });
         shot(s, "mates-first-person");
+        // look at the bandit: its name and health show over its head (Neat-style target plate)
+        cmd(s, "tp @s ~ ~ ~ facing " + (x + 6.5) + " " + (y + 1) + " " + (z - 11.5));
+        waitTicks(s, 10);
+        check(s, () -> {
+            String name = TargetPlate.lastName();
+            note("target plate: '" + name + "'");
+            return name.isEmpty() ? "no name plate over the bandit you're looking at" : null;
+        });
+        shot(s, "enemy-name-plate");
         cmd(s, "tp @s ~ ~ ~ facing " + (x + 300) + " " + y + " " + (z + 300));
         waitTicks(s, 20);
         check(s, () -> {

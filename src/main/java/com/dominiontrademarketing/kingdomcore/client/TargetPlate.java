@@ -1,0 +1,158 @@
+package com.dominiontrademarketing.kingdomcore.client;
+
+import javax.annotation.Nullable;
+
+import org.joml.Matrix4f;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.common.NeoForge;
+
+/**
+ * Client only: look at an enemy and its name and health show over its head (person 2026-12-18: "make sure the name of
+ * enemies is shown when you look at them"). After Neat and Mob Plaques (a name and slim health bar over the mob you
+ * look at) and MMO target plates. Works past melee reach (up to {@link #RANGE} blocks, not through walls) and stays
+ * {@link #HOLD_TICKS} after you look away, so it doesn't flicker mid-fight. Drawn see-through, so it sits on top of
+ * the red enemy outline and shows even when the enemy steps behind a block. Bosses' names are gold.
+ */
+public final class TargetPlate {
+    /** Draft: how far you can look at an enemy to see its plate, blocks. */
+    static final double RANGE = 40;
+    /** Draft: how long the plate stays after you look away, ticks (2 s). */
+    static final int HOLD_TICKS = 40;
+    /** Enemies with this much health or more are bosses here (gold name), like the minimap's skulls. */
+    static final float BOSS_HEALTH = 100;
+
+    @Nullable
+    private static LivingEntity target;
+    private static int lastSeen;
+    private static int ticks;
+    /** Plates drawn last frame and the name on it (play test). */
+    private static volatile String lastName = "";
+    private static volatile int lastDrawn;
+
+    private TargetPlate() {}
+
+    public static void init() {
+        NeoForge.EVENT_BUS.addListener(TargetPlate::onClientTick);
+        NeoForge.EVENT_BUS.addListener(TargetPlate::onRenderLevel);
+    }
+
+    /** Play test: the name on the plate drawn last frame, or "" for none. */
+    public static String lastName() {
+        return lastDrawn > 0 ? lastName : "";
+    }
+
+    private static void onClientTick(ClientTickEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        ticks++;
+        if (mc.player == null || mc.level == null) {
+            target = null;
+            return;
+        }
+        LivingEntity looked = pick(mc);
+        if (looked != null) {
+            target = looked;
+            lastSeen = ticks;
+        } else if (target != null && (ticks - lastSeen > HOLD_TICKS || !target.isAlive() || target.isRemoved()
+                || target.level() != mc.level || target.distanceTo(mc.player) > RANGE + 8)) {
+            target = null;
+        }
+    }
+
+    /** The living enemy under the crosshair within RANGE, not behind a block, or null. */
+    @Nullable
+    static LivingEntity pick(Minecraft mc) {
+        Entity cam = mc.getCameraEntity() != null ? mc.getCameraEntity() : mc.player;
+        Vec3 eye = cam.getEyePosition();
+        Vec3 look = cam.getViewVector(1f);
+        Vec3 end = eye.add(look.scale(RANGE));
+        HitResult block = mc.level.clip(new ClipContext(eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, cam));
+        double reach = block.getType() == HitResult.Type.MISS ? RANGE : block.getLocation().distanceTo(eye);
+        Vec3 to = eye.add(look.scale(reach));
+        AABB box = cam.getBoundingBox().expandTowards(look.scale(reach)).inflate(1);
+        EntityHitResult hit = ProjectileUtil.getEntityHitResult(cam, eye, to, box,
+                e -> e instanceof Enemy && e instanceof LivingEntity l && l.isAlive() && !e.isInvisible(), reach * reach);
+        return hit != null && hit.getEntity() instanceof LivingEntity l ? l : null;
+    }
+
+    private static void onRenderLevel(RenderLevelStageEvent event) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
+        lastDrawn = 0;
+        LivingEntity e = target;
+        Minecraft mc = Minecraft.getInstance();
+        if (e == null || mc.level == null || mc.options.hideGui || !e.isAlive()) return;
+        float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        Camera camera = event.getCamera();
+        Vec3 cam = camera.getPosition();
+        Vec3 at = e.getPosition(partial).add(0, e.getBbHeight() + 0.55, 0);
+        double dist = at.distanceTo(cam);
+        PoseStack ps = event.getPoseStack();
+        Font font = mc.font;
+        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        boolean boss = e.getMaxHealth() >= BOSS_HEALTH;
+        Component name = e.getDisplayName();
+        String hp = Math.max(0, Math.round(e.getHealth())) + " / " + Math.round(e.getMaxHealth());
+
+        ps.pushPose();
+        ps.translate(at.x - cam.x, at.y - cam.y, at.z - cam.z);
+        ps.mulPose(camera.rotation());
+        // grows a little with distance so it stays readable far off
+        float s = 0.025f * (float) Math.max(1, Math.min(2.5, dist / 10));
+        ps.scale(s, -s, s);
+        Matrix4f m = ps.last().pose();
+        int nameW = font.width(name);
+        int barW = Math.max(40, Math.min(80, nameW));
+        // name: red for enemies, gold for bosses, with a dark backing
+        font.drawInBatch(name, -nameW / 2f, -12, boss ? 0xFFFFD84A : 0xFFFF6A5A, false, m, buffers,
+                Font.DisplayMode.SEE_THROUGH, 0x90000000, LightTexture.FULL_BRIGHT);
+        // health bar: dark rim, dark red track, red (or gold) fill
+        float frac = Math.max(0, Math.min(1, e.getHealth() / Math.max(1, e.getMaxHealth())));
+        VertexConsumer v = buffers.getBuffer(RenderType.textBackgroundSeeThrough());
+        quad(v, m, -barW / 2f - 1, -2, barW / 2f + 1, 3, 0xE0100808);
+        quad(v, m, -barW / 2f, -1, barW / 2f, 2, 0xFF3A0E0E);
+        quad(v, m, -barW / 2f, -1, -barW / 2f + barW * frac, 2, boss ? 0xFFE8B030 : 0xFFE03C3C);
+        // numbers under the bar, small
+        ps.pushPose();
+        ps.translate(0, 4.5, 0);
+        ps.scale(0.6f, 0.6f, 0.6f);
+        font.drawInBatch(hp, -font.width(hp) / 2f, 0, 0xFFF0ECE4, false, ps.last().pose(), buffers,
+                Font.DisplayMode.SEE_THROUGH, 0, LightTexture.FULL_BRIGHT);
+        ps.popPose();
+        ps.popPose();
+        buffers.endBatch();
+        lastName = name.getString();
+        lastDrawn = 1;
+    }
+
+    private static void quad(VertexConsumer v, Matrix4f m, float x0, float y0, float x1, float y1, int argb) {
+        // both windings, so it shows whichever way the face is culled
+        v.addVertex(m, x0, y0, 0).setColor(argb).setLight(LightTexture.FULL_BRIGHT);
+        v.addVertex(m, x0, y1, 0).setColor(argb).setLight(LightTexture.FULL_BRIGHT);
+        v.addVertex(m, x1, y1, 0).setColor(argb).setLight(LightTexture.FULL_BRIGHT);
+        v.addVertex(m, x1, y0, 0).setColor(argb).setLight(LightTexture.FULL_BRIGHT);
+        v.addVertex(m, x1, y0, 0).setColor(argb).setLight(LightTexture.FULL_BRIGHT);
+        v.addVertex(m, x1, y1, 0).setColor(argb).setLight(LightTexture.FULL_BRIGHT);
+        v.addVertex(m, x0, y1, 0).setColor(argb).setLight(LightTexture.FULL_BRIGHT);
+        v.addVertex(m, x0, y0, 0).setColor(argb).setLight(LightTexture.FULL_BRIGHT);
+    }
+}

@@ -68,6 +68,7 @@ public final class KingdomClient {
         KingdomMenu.init(modBus);
         com.dominiontrademarketing.kingdomcore.client.map.MapLandmarks.init(modBus);
         MatesClient.init(modBus);
+        TargetPlate.init();
         KingdomPreview.init(modBus);
         LootBeams.init();
         CombatFxClient.init();
