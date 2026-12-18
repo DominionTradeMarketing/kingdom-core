@@ -58,14 +58,14 @@ public final class MountMenus {
             for (MountDefinition def : Mounts.all().values()) {
                 if (!s.owned.contains(def.id())) continue;
                 String stats = MountProgress.levelText(def, s) + " · " + stats(def);
-                if (def.id().equals(s.active)) d.action(def.icon(), "Whistle your " + def.name() + " (active)", stats, "kingdom mount whistle");
+                if (def.id().equals(s.active)) d.action(def.icon(), "Whistle your " + def.name(), stats, "kingdom mount whistle");
                 else d.action(def.icon(), "Ride the " + def.name(), stats, "kingdom mount choose " + def.id());
             }
             if (active != null && active.coats().size() > 1) {
                 d.section(active.name() + " coats");
                 String current = s.coat(active);
                 for (MountDefinition.Coat coat : active.coats().values()) {
-                    if (coat.id().equals(current)) d.action("minecraft:leather_horse_armor", coat.name() + " (wearing)", "Your " + active.name() + " wears this now", "kingdom mount coat " + coat.id());
+                    if (coat.id().equals(current)) d.info("minecraft:leather_horse_armor", coat.name(), "Your " + active.name() + " wears this now").tag("Wearing");
                     else d.action("minecraft:leather_horse_armor", coat.name(), "Free · change any time", "kingdom mount coat " + coat.id());
                 }
             }
@@ -91,8 +91,8 @@ public final class MountMenus {
             anyElse = true;
             d.locked(def.icon(), def.name(), def.how().isEmpty() ? stats(def) : def.how());
         }
-        d.line("Whistle with Alt+R and open this journal with Ctrl+R (change them in Controls). Your mount goes home by itself "
-                + Mounts.settings().leaveSeconds() + "s after you step off, so it is never lost.");
+        d.after("Alt+R whistles your mount · Ctrl+R opens this journal");
+        d.after("Your mount goes home " + Mounts.settings().leaveSeconds() + "s after you step off, so it is never lost.");
         d.close(stable ? "Goodbye" : "Close");
         ClientSync.openDialog(player, d);
     }
@@ -112,7 +112,7 @@ public final class MountMenus {
             int cost = u.costs(set).get(rank);
             String next = "Rank " + (rank + 1) + ": " + u.effect(set, rank + 1) + " for " + cost + " coins";
             if (stable) d.action(u.icon(), (rank == 0 ? "Buy " : "Upgrade ") + u.title(), next + " · " + now, "kingdom mount upgrade " + u.id());
-            else d.locked(u.icon(), u.title(), now + " · next at the Stablemaster: " + next);
+            else d.info(u.icon(), u.title(), now + " · next: " + next + " at the Stablemaster");
         }
         int bagRank = s.upgrade(MountUpgrade.SADDLEBAGS);
         if (bagRank > 0) {

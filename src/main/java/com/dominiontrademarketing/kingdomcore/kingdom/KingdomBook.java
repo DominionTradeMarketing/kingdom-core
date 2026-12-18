@@ -29,12 +29,15 @@ public final class KingdomBook {
             // The Kingdom tab of the menu without a clan: what a kingdom is and how to start one.
             ClientSync.Dialog d = new ClientSync.Dialog("Your Kingdom", "minecraft:white_banner");
             d.tab("kingdom");
-            d.subtitle("Clan kingdoms");
+            d.subtitle("Build a home base with your friends");
             d.chip("No clan yet", "warn");
-            d.line("Found a clan with friends, then build your own kingdom out in the world: a Keep, workshops, guards and raids.");
-            d.line("Planting your kingdom's Heart needs the Naga beaten first.");
-            d.action("minecraft:writable_book", "Found a clan", "Type a name after the command", "kingdom clan create ");
-            d.action("minecraft:compass", "Find the Clan Registrar", "In town. Clans, parties and invites", "kingdom town track npc clan_registrar");
+            d.greet("Start a clan, beat the Naga, then plant your kingdom's Heart out in the world.");
+            d.section("Get started");
+            d.action("minecraft:writable_book", "Found a clan", "Free · type the name in chat", "kingdom clan create ");
+            d.action("minecraft:compass", "Find the Clan Registrar", "In town · clans, parties and invites", "kingdom town track npc clan_registrar");
+            d.section("What a kingdom gives you");
+            d.info("minecraft:anvil", "Workshops", "Craft gear and potions you can't get anywhere else");
+            d.info("minecraft:iron_sword", "Guards and raids", "Hire NPCs and defend your Heart from monster raids");
             d.close("Close");
             ClientSync.openDialog(player, d);
             return;

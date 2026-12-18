@@ -1,0 +1,12 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": {
+    "type": "neoforge:or",
+    "values": [
+      "#c:is_desert",
+      "#c:is_badlands"
+    ]
+  },
+  "features": "kingdom_core:ore_ruby",
+  "step": "underground_ores"
+}

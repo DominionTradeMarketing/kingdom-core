@@ -147,7 +147,7 @@ public final class Wilds {
                 long take = Math.min(stealPerHit, Coins.balance(p.server, p.getUUID()));
                 if (take > 0 && Coins.spend(p, take)) {
                     stolen += take;
-                    p.sendSystemMessage(Component.literal(getName().getString() + " snatched " + take + " coins! Catch it to get them back.")
+                    p.sendSystemMessage(Component.literal(getName().getString() + " stole " + take + " coins. Kill it to get them back.")
                             .withStyle(ChatFormatting.RED));
                     playSound(SoundEvents.ITEM_PICKUP, 1.0f, 1.4f);
                     fleeTicks = 160;

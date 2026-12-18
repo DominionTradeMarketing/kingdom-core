@@ -97,6 +97,7 @@ public final class GameplaySelfTest {
         out.add(part("quests and bounties", () -> quests(level, hero, center)));
         out.add(part("Getting started path: steps, HUD arrow, rewards, skip", () -> starterPath(level, hero, center)));
         out.add(part("town services: repair, cleanse, royal bounty", () -> townServices(level, hero, center)));
+        out.add(part("Jeweler: sells ore and gems, cuts gems, wanted list", () -> jeweler(level, hero, center)));
         out.add(part("werewolf and vampire curses, Alchemist cure", () -> curses(level, hero, center)));
         out.add(part("party", () -> party(hero, friend)));
         out.add(part("combat: dodge, counter, stagger, heavy attacks, combos, damage numbers",
@@ -995,7 +996,12 @@ public final class GameplaySelfTest {
     private static String discord() {
         if (DiscordBridge.isEnabled()) return "FAIL enabled with no webhook set";
         DiscordBridge.announce("smoke test");
-        return "OK";
+        // /join and !join answer with this; Discord refuses messages over 2000 characters
+        String join = DiscordBridge.joinText();
+        if (join.length() > 2000) return "FAIL join guide too long for Discord (" + join.length() + ")";
+        if (!join.contains("Install%20Kingdom%20Core.bat") || !join.contains("cried-welch.tun.ply.gg") || !join.contains("shortcut"))
+            return "FAIL join guide is missing the installer, address or shortcut step";
+        return "OK joinGuide=" + join.length();
     }
 
     // ------------------------------------------------------------ land guards
@@ -1437,6 +1443,16 @@ public final class GameplaySelfTest {
             hero.getInventory().clearContent();
         }
         return verdict(bad, "");
+    }
+
+    private static String jeweler(ServerLevel level, FakePlayer hero, BlockPos center) {
+        NpcEntity jeweler = npc(level, center, NpcManager.Role.JEWELER);
+        try {
+            List<String> bad = com.dominiontrademarketing.kingdomcore.mining.Jeweler.selfTest(hero);
+            return verdict(bad, "");
+        } finally {
+            jeweler.discard();
+        }
     }
 
     private static NpcEntity npc(ServerLevel level, BlockPos center, NpcManager.Role role) {
