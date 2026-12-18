@@ -826,6 +826,7 @@ def blacksmith(x0, z0):
     for y in range(y0 + 3, y0 + 16):
         put(x0 + 4, y, z0 + 7, "stone_bricks" if y % 3 else "cobblestone")
     put(x0 + 8, y0, z0 + 9, "anvil[facing=east]")
+    NPC_SPOTS_LIFE["forge"] = [x0 + 8, y0, z0 + 9]     # the smith's hammer rings here by day (TownAmbience)
     put(x0 + 10, y0, z0 + 9, "grindstone[face=floor,facing=east]")
     put(x0 + 12, y0, z0 + 7, "smithing_table")
     put(x0 + 13, y0, z0 + 7, "water_cauldron[level=3]")
@@ -1486,6 +1487,7 @@ def market():
     # village bell: the townsfolk gather here during the day
     put(cx, GROUND + 1, cz + 9, "polished_andesite")
     put(cx, GROUND + 2, cz + 9, "bell[attachment=floor,facing=north]")
+    NPC_SPOTS_LIFE["bell"] = [cx, GROUND + 2, cz + 9]   # tolls at dawn, dusk and midnight (TownAmbience)
     mob("iron_golem", cx - 9, GROUND + 1, cz + 12, name="Town Guard")
     for i in range(3):
         dx, dz = rng.randint(-12, 12), rng.randint(-12, 12)
@@ -2805,6 +2807,8 @@ def tavern_garden(x0, z0, x1, z1):
     put(x1 - 1, GROUND + 2, z0 + 3, "barrel[facing=east]")
     mark(x0, z0, x1, z1, 1)
     NPC_SPOTS_LIFE["bard"] = [(x0 + x1) // 2, GROUND + 2, sz + 1]
+    # the bard: a townsperson who keeps to the garden; the tunes play from the stage in the evening
+    mob("villager", (x0 + x1) // 2, GROUND + 1, sz - 2, name="Bard", home=[x0 + 1, z0 + 1, x1 - 1, z1 - 1])
     VIEWS["tavern-garden"] = [x0 + 2, GROUND + 4, z0 - 4, (x0 + x1) // 2, GROUND + 1, (z0 + z1) // 2]
     print("tavern garden tables:", tables)
     return True

@@ -577,6 +577,21 @@
    ]
   },
   {
+   "type": "minecraft:villager",
+   "pos": [
+    31,
+    4,
+    219
+   ],
+   "name": "Bard",
+   "home": [
+    21,
+    205,
+    41,
+    223
+   ]
+  },
+  {
    "type": "kingdom_core:training_dummy",
    "pos": [
     240,
@@ -3175,6 +3190,16 @@
   ]
  },
  "life": {
+  "bell": [
+   150,
+   5,
+   177
+  ],
+  "forge": [
+   192,
+   4,
+   195
+  ],
   "bard": [
    31,
    5,
