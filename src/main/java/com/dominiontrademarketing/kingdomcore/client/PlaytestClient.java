@@ -1529,6 +1529,16 @@ public final class PlaytestClient {
         cmd(s, "kill @e[tag=kingdom_core_raider]");
         cmd(s, "kingdom admin caves find");
         waitFor(s, "a cave entrance", () -> chatAll().contains("CAVE_ENTRANCE ") || chatAll().contains("No cave entrance"), 20 * 120);
+        // run on its own this section starts at the town gate, and no entrance is ever built within 320 blocks of
+        // town: go out to the hills east of town (where the full run already is after the clan section) and look again
+        later(s, x -> {
+            if (caveReply() != null) return;
+            note("no cave entrance near the start (" + chatAll() + "): looking again in the hills east of town");
+            cmd(x, "spreadplayers 968 9 0 4 false @s");
+            waitTicks(x, 300);
+            cmd(x, "kingdom admin caves find");
+            waitFor(x, "a cave entrance in the hills", () -> chatAll().contains("CAVE_ENTRANCE ") || chatAll().contains("No cave entrance"), 20 * 120);
+        });
         later(s, x -> {
             int[] e = caveReply();
             if (e == null) {
