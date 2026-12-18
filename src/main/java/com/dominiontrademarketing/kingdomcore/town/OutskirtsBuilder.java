@@ -125,6 +125,10 @@ public final class OutskirtsBuilder {
         for (List<int[]> road : plan.roads()) out.add(() -> w.road(road));
         for (Place p : plan.places()) out.add(() -> w.place(p));
         out.add(w::signposts);
+        // tree tops left hanging by the pads and slopes near the walls (the town's own pass ran before these)
+        out.add(() -> TownLand.floatingTrees(level, origin.getX() - TownBuilder.BLEND - 8, origin.getZ() - TownBuilder.BLEND - 8,
+                origin.getX() + meta.sizeX() + TownBuilder.BLEND + 8, origin.getZ() + meta.sizeZ() + TownBuilder.BLEND + 8,
+                TownBuilder.footprint(meta, origin), true, new ArrayList<>()));
         out.add(() -> {
             done.add(new Built(w.roadCells, w.bridges, w.lamps, w.signs, w.placed));
             KingdomCore.LOGGER.info("OUTSKIRTS built: road cells {} bridges {} lamps {} signs {} places {}",
@@ -223,6 +227,7 @@ public final class OutskirtsBuilder {
             for (int i = n - 2; i >= 0; i--) h[i] = Math.max(h[i + 1] - 1, Math.min(h[i + 1] + 1, h[i]));
             int half = plan.roadWidth() / 2;
             List<int[]> lampsHere = new ArrayList<>();
+            java.util.Map<Long, Integer> roadH = new java.util.HashMap<>();   // this road's dry core columns -> height
             int minX = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
             for (int i = 0; i < n; i++) {
                 int[] c = cells.get(i);
@@ -235,6 +240,7 @@ public final class OutskirtsBuilder {
                     if (edge && (core.contains(BlockPos.asLong(x, 0, z)) || (hash(x, z) & 1) == 0)) continue;
                     lay(x, z, h[i], edge, wet[i]);
                     if (!edge) core.add(BlockPos.asLong(x, 0, z));
+                    if (!edge && !wet[i]) roadH.put(BlockPos.asLong(x, 0, z), h[i]);
                 }
                 // fence rails along a bridge
                 if (wet[i]) {
@@ -256,16 +262,35 @@ public final class OutskirtsBuilder {
                 maxZ = Math.max(maxZ, c[1]);
             }
             // cuts and fills slope back out to the land, so a road never runs in a walled trench or on a wall
-            // (boot check 2026-12-18: notches and pits along the west road where it climbs the hill)
-            for (int i = 0; i < n; i++) {
-                if (wet[i]) continue;
-                int[] c = cells.get(i);
-                int px = -Integer.signum(c[3]), pz = Integer.signum(c[2]);
-                if (px == 0 && pz == 0) px = 1;
-                for (int side : new int[] {-1, 1}) {
-                    for (int k = half + 1; k <= half + SHOULDER; k++) {
-                        if (!shoulder(c[0] + px * side * k, c[1] + pz * side * k, h[i], k - half)) break;
+            // (boot check 2026-12-18: notches, pits and lone pillars along the west road where it climbs the hill).
+            // Spreads out from the road's core one ring at a time, so every column on the slope gets shaped.
+            java.util.ArrayDeque<long[]> queue = new java.util.ArrayDeque<>();   // x, z, road height, distance
+            Set<Long> seen = new HashSet<>(roadH.keySet());
+            for (Map.Entry<Long, Integer> e : roadH.entrySet()) {
+                BlockPos c = BlockPos.of(e.getKey());
+                queue.add(new long[] {c.getX(), c.getZ(), e.getValue(), 0});
+            }
+            List<long[]> shaped = new ArrayList<>();
+            while (!queue.isEmpty()) {
+                long[] q = queue.poll();
+                for (int dx = -1; dx <= 1; dx++) {
+                    for (int dz = -1; dz <= 1; dz++) {
+                        int x = (int) q[0] + dx, z = (int) q[1] + dz;
+                        int d = (int) q[3] + 1;
+                        if (d > SHOULDER || !seen.add(BlockPos.asLong(x, 0, z))) continue;
+                        if (inTown(x, z) || core.contains(BlockPos.asLong(x, 0, z))) continue;
+                        if (shoulder(x, z, (int) q[2], d) || d <= 2) queue.add(new long[] {x, z, q[2], d});
+                        shaped.add(new long[] {x, z});
                     }
+                }
+            }
+            // then no lone pillar or pit left on the slope
+            for (int pass = 0; pass < 2; pass++) {
+                for (long[] c : shaped) {
+                    int x = (int) c[0], z = (int) c[1];
+                    int top = TownBuilder.naturalTop(level, x, z);
+                    int fit = TownBuilder.bumpFit(level, x, z, top);
+                    if (fit != top) reshape(x, z, top, fit);
                 }
             }
             for (int[] l : lampsHere) lamp(l[0], l[1], l[2], l[3]);
@@ -275,29 +300,30 @@ public final class OutskirtsBuilder {
         }
 
         /**
-         * One shoulder column {@code d} blocks out from the road's core at road height {@code y}: cut down to at most
-         * {@code y + d} or filled up to at least {@code y - d}. False once the land already fits (nothing further out
-         * needs touching).
+         * One slope column {@code d} blocks out from a road's core at road height {@code y}: cut down to at most
+         * {@code y + d} or filled up to at least {@code y - d}. True if the land had to change (keep going outward).
          */
         boolean shoulder(int x, int z, int y, int d) {
-            if (inTown(x, z) || core.contains(BlockPos.asLong(x, 0, z))) return true;
             int nat = TownBuilder.naturalTop(level, x, z);
-            BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(x, nat, z);
-            if (!level.getBlockState(m).getFluidState().isEmpty()) return false;
+            if (!level.getBlockState(new BlockPos(x, nat, z)).getFluidState().isEmpty()) return false;
             if (nat > y + d) {
-                int target = y + d;
-                clearAbove(x, target, z, nat - target + 12);
-                TownBuilder.setQuiet(level, m.setY(target), Blocks.GRASS_BLOCK.defaultBlockState());
+                reshape(x, z, nat, y + d);
                 return true;
             }
             if (nat < y - d) {
-                int target = y - d;
-                for (int yy = nat; yy < target; yy++) TownBuilder.setQuiet(level, m.setY(yy), Blocks.DIRT.defaultBlockState());
-                TownBuilder.setQuiet(level, m.setY(target), Blocks.GRASS_BLOCK.defaultBlockState());
-                clearAbove(x, target, z, 6);
+                reshape(x, z, nat, y - d);
                 return true;
             }
-            return d <= 1;   // the edge column itself may fit while the next one out doesn't yet
+            return false;
+        }
+
+        /** Cuts or fills one column of land from {@code nat} to {@code target}, grass on top, nothing left above. */
+        void reshape(int x, int z, int nat, int target) {
+            BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(x, target, z);
+            if (!level.getBlockState(m.setY(nat)).getFluidState().isEmpty()) return;
+            for (int yy = nat; yy < target; yy++) TownBuilder.setQuiet(level, m.setY(yy), Blocks.DIRT.defaultBlockState());
+            TownBuilder.setQuiet(level, m.setY(target), Blocks.GRASS_BLOCK.defaultBlockState());
+            clearAbove(x, target, z, Math.max(nat - target, 0) + 12);
         }
 
         /** One road column at height {@code y}: fill or cut the land to it, pave it, and clear the air above. */
@@ -454,6 +480,18 @@ public final class OutskirtsBuilder {
                     }
                     TownBuilder.setQuiet(level, m.set(x, target, z), Blocks.GRASS_BLOCK.defaultBlockState());
                     clearAbove(x, target, z, out <= 0 ? 32 : Math.max(6, nat - target + 6));
+                }
+            }
+            // no lone pillar or pit left where the ring meets steep land
+            for (int pass = 0; pass < 2; pass++) {
+                for (int x = x0 - PAD_RING - 2; x < x0 + w + PAD_RING + 2; x++) {
+                    for (int z = z0 - PAD_RING - 2; z < z0 + d + PAD_RING + 2; z++) {
+                        int out = Math.max(Math.max(x0 - x, x - (x0 + w - 1)), Math.max(z0 - z, z - (z0 + d - 1)));
+                        if (out <= 0 || inTown(x, z) || core.contains(BlockPos.asLong(x, 0, z))) continue;
+                        int top = TownBuilder.naturalTop(level, x, z);
+                        int fit = TownBuilder.bumpFit(level, x, z, top);
+                        if (fit != top) reshape(x, z, top, fit);
+                    }
                 }
             }
         }
