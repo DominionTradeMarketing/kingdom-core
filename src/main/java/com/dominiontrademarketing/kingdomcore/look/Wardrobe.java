@@ -311,7 +311,7 @@ public final class Wardrobe {
             KingdomData.get(p.server).setDirty();
             Toasts.show(p, "found", "New costume", c.name(), earnedLine(c) + " · Wardrobe (Kingdom menu, Character)", List.of());
             p.sendSystemMessage(Component.literal("New costume: " + c.name() + ". ").withStyle(ChatFormatting.GOLD)
-                    .append(Chat.button("[Open Wardrobe]", "/kingdom wardrobe", "See it and put it on", ChatFormatting.GREEN)));
+                    .append(Chat.button("Open Wardrobe", "/kingdom wardrobe", "See it and put it on", ChatFormatting.GREEN)));
         }
     }
 
