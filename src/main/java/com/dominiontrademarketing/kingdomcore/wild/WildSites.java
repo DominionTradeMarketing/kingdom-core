@@ -773,7 +773,13 @@ public final class WildSites {
                     }
                 }
             }
+            // the ticket only lives 30 s: keep it alive while we wait, or land that takes longer to make is dropped
+            // half made and never comes (play test 2026-12-18: "land not loaded after 60 s" at mountain sites)
+            if (!ready) level.getChunkSource().addRegionTicket(FIND_TICKET, s.hit, 3, s.hit);
             if (!ready && level.getGameTime() - s.hitAt < 1200) continue;
+            if (ready && level.getGameTime() - s.hitAt > 200) {
+                KingdomCore.LOGGER.info("Wild find {}: land around chunk {} took {} ticks to load", s.siteId, s.hit, level.getGameTime() - s.hitAt);
+            }
             WildCacheBlockEntity be = ready ? cacheIn(level, s.siteId, s.box) : null;
             if (be == null) {
                 // why a site the generator should have put here has no cache (old land, a broken cache, land that
