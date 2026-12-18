@@ -58,6 +58,7 @@ public final class Mining {
                         .executes(c -> reply(c, Jeweler::open))
                         .then(Commands.literal("guide").executes(c -> reply(c, Jeweler::guide)))
                         .then(Commands.literal("crack").executes(c -> reply(c, Jeweler::crack)))
+                        .then(Commands.literal("ring").executes(c -> reply(c, Rings::make)))
                         .then(Commands.literal("socket").then(Commands.argument("gem", ResourceLocationArgument.id())
                                 .executes(c -> reply(c, p -> Jeweler.socket(p, ResourceLocationArgument.getId(c, "gem").toString())))))
                         .then(Commands.literal("unsocket").then(Commands.argument("index", IntegerArgumentType.integer(0, 8))

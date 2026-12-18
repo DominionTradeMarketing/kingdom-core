@@ -35,6 +35,7 @@ NICE_NAMES = {
     "complementary-reimagined": "Complementary Shaders - Reimagined",
     "twilightforest": "The Twilight Forest",
     "geckolib": "GeckoLib",
+    "curios": "Curios API",
 }
 OPTION_TEXT = {
     "iris": "Shaders support. Untick on a slow PC.",

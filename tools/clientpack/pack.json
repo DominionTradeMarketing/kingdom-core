@@ -33,6 +33,11 @@
       "path": "mods"
     },
     {
+      "slug": "curios",
+      "file": "curios-neoforge-9.6.1+1.21.1.jar",
+      "path": "mods"
+    },
+    {
       "slug": "sodium",
       "file": "sodium-neoforge-0.8.13+mc1.21.1.jar",
       "path": "mods"

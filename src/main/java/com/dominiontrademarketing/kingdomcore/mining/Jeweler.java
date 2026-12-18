@@ -205,6 +205,7 @@ public final class Jeweler {
         }
         d.action("minecraft:compass", "Where are gems found?", "Which land each gem grows in", "kingdom jeweler guide");
         d.action("minecraft:iron_pickaxe", "My mining rank", "Ore Sense, vein mining, rich ore and perks", "kingdom mining");
+        Rings.jewelerRow(p, d);
         d.close("Goodbye");
         ClientSync.openDialog(p, d);
         return Component.empty();
