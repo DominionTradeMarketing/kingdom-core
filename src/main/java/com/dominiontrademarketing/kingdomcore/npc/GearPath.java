@@ -84,7 +84,8 @@ public final class GearPath {
     /** The player's class sets, lowest tier first. Empty without a class. */
     public static List<GearDefinition> sets(String classId) {
         List<GearDefinition> out = new ArrayList<>();
-        for (GearDefinition d : Gear.definitions()) if (d.classId().equals(classId)) out.add(d);
+        String family = com.dominiontrademarketing.kingdomcore.data.Definitions.family(classId); // spin-offs use their base class's gear
+        for (GearDefinition d : Gear.definitions()) if (d.classId().equals(family)) out.add(d);
         out.sort(Comparator.comparingInt(GearDefinition::tier));
         return out;
     }

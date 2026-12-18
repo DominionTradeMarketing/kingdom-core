@@ -195,6 +195,22 @@ public final class PlaytestClient {
             cmd(x, "gamemode survival");
             tp(x, c[0] + 0.5, c[1] + 2, c[2] + 0.5, c[0], c[1] + 2, c[2] - 20);
             shot(x, "town-center-hud");
+            // quest tracker: quest name, one guidance row (arrow, target, distance and direction), objectives with counts
+            cmd(x, "kingdom quest accept spider_nest");
+            waitFor(x, "the quest tracker's guidance row", () -> {
+                JsonObject q = ClientState.shownQuest();
+                return q != null && q.has("step") && q.getAsJsonObject("step").has("target");
+            }, 200);
+            waitTicks(x, 10);
+            shot(x, "hud-quest-tracker");
+            check(x, () -> {
+                JsonObject step = ClientState.shownQuest() == null ? null : ClientState.shownQuest().getAsJsonObject("step");
+                if (step == null) return "no tracked quest step";
+                if (!step.has("x") && ClientState.str(step, "where").isEmpty() && ClientState.str(step, "note").isEmpty())
+                    return "tracked hunt has no arrow and no Where line: " + step;
+                return null;
+            });
+            cmd(x, "kingdom quest abandon spider_nest");
             // the town's showcase spots, as a player sees them (market, bounty board, castle, throne room...)
             if (world.has("views")) {
                 for (Map.Entry<String, com.google.gson.JsonElement> v : world.getAsJsonObject("views").entrySet()) {
@@ -259,7 +275,7 @@ public final class PlaytestClient {
         // Six groups on top; a group with several screens shows them on a second row. Every screen is reached by
         // clicking its group, then its tab.
         String[][] menu = {{"Journey", "Bosses"}, {"Journey", "Gear"}, {"Journey", "Level"}, {"Journey", "Guide"},
-                {"Quests", "Quests"}, {"Character", "Skills"}, {"Character", "Pouch"}, {"Character", "Mounts"}, {"Character", "Party"},
+                {"Quests", "Quests"}, {"Character", "Skills"}, {"Character", "Pouch"}, {"Character", "Vault"}, {"Character", "Mounts"}, {"Character", "Party"},
                 {"World", "Town"}, {"World", "Travel"}, {"Journal", "Lore"}, {"Journal", "Bestiary"}, {"Kingdom", "Kingdom"}};
         for (String[] gt : menu) {
             String group = gt[0], tab = gt[1];
@@ -323,6 +339,7 @@ public final class PlaytestClient {
 
         section(s, "Held weapons");
         heldWeapons(s);
+        gearLookbook(s);
 
         section(s, "Combat: Better Combat swings, dodge, damage numbers, heavy attack");
         combat(s);
@@ -589,6 +606,8 @@ public final class PlaytestClient {
                 // skills like Shadow Step move you, so walk back to the Class Master first
                 talkTo(x, NpcManager.Role.CLASS_MASTER.title(), p);
                 close(x);
+                // spin-off classes are earned in play (the boot check tests that); here they only have to work
+                if (!ClientState.str(e.getAsJsonObject(), "parent").isEmpty()) cmd(x, "kingdom admin class unlock " + id);
                 cmd(x, "kingdom class choose " + id);
                 waitFor(x, "class " + id + " to be chosen", () -> id.equals(ClientState.classId()), 100);
                 later(x, y -> learnAndCast(y, id));
@@ -1249,6 +1268,114 @@ public final class PlaytestClient {
         }
         cmd(s, "clear @s");
     }
+
+    /**
+     * The lookbook: every class in its tier 1, 6 and 10 set, seen from behind with the weapon put away (it must show
+     * on the back) and from the front with it in the hand. These are the pictures gear looks are judged from.
+     */
+    private static int lookArmorMark;
+
+    private static void gearLookbook(List<Step> s) {
+        // One tier from each armor look step (look/GearLooks: tiers 2-3, 4-5, 6-7 and 8-9 share a look).
+        int[] tiers = {1, 2, 4, 6, 8, 10};
+        check(s, () -> com.dominiontrademarketing.kingdomcore.look.GearLookClient.weaponModels() >= 40
+                && com.dominiontrademarketing.kingdomcore.look.GearLookClient.armorIcons() == 200 ? null
+                : "gear looks: only " + com.dominiontrademarketing.kingdomcore.look.GearLookClient.weaponModels() + " weapons and "
+                        + com.dominiontrademarketing.kingdomcore.look.GearLookClient.armorIcons() + " armor icons use the look mods' models (want 40 and 200)");
+        cmd(s, "clear @s");
+        cmd(s, "gamemode creative"); // creative may wear any tier; the level and boss gates aren't what this shows
+        cmd(s, "time set noon");
+        // A stone floor up in the open sky: nothing behind the player for the third-person camera to bump into.
+        run(s, () -> lookHome = Minecraft.getInstance().player.position());
+        cmd(s, "execute at @s run fill ~-4 199 ~-4 ~4 199 ~4 minecraft:smooth_stone");
+        cmd(s, "execute at @s run tp @s ~ 200 ~");
+        waitFor(s, "standing on the lookbook floor", () -> Math.abs(Minecraft.getInstance().player.getY() - 200) < 0.5
+                && Minecraft.getInstance().player.onGround(), 20 * 10);
+        cmd(s, "gamerule sendCommandFeedback false");
+        run(s, () -> {
+            Minecraft.getInstance().player.setXRot(8);
+            Minecraft.getInstance().options.hideGui = true;
+            Minecraft.getInstance().gui.getChat().clearMessages(false);
+        });
+        for (String cls : new String[] {"warrior", "archer", "mage", "assassin", "bastion"}) {
+            for (int tier : tiers) {
+                com.dominiontrademarketing.kingdomcore.gear.GearDefinition def = null;
+                for (com.dominiontrademarketing.kingdomcore.gear.GearDefinition d : com.dominiontrademarketing.kingdomcore.gear.Gear.definitions()) {
+                    if (d.classId().equals(cls) && d.tier() == tier) def = d;
+                }
+                String name = "look-" + cls + "-t" + tier;
+                if (def == null) {
+                    run(s, () -> problem("lookbook: no tier " + tier + " set for the " + cls));
+                    continue;
+                }
+                String set = def.id(), weapon = def.weapon().id();
+                cmd(s, "clear @s");
+                cmd(s, "item replace entity @s armor.head with kingdom_core:" + set + "_helmet");
+                cmd(s, "item replace entity @s armor.chest with kingdom_core:" + set + "_chestplate");
+                cmd(s, "item replace entity @s armor.legs with kingdom_core:" + set + "_leggings");
+                cmd(s, "item replace entity @s armor.feet with kingdom_core:" + set + "_boots");
+                cmd(s, "item replace entity @s hotbar.1 with kingdom_core:" + weapon);
+                run(s, () -> {
+                    Minecraft.getInstance().player.getInventory().selected = 0;
+                    lookMark = com.dominiontrademarketing.kingdomcore.look.SheathedWeaponClient.drawn();
+                    lookArmorMark = com.dominiontrademarketing.kingdomcore.look.GearLookClient.armorDrawn();
+                    Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+                });
+                waitFor(s, weapon + " showing put away on the " + cls + "'s back", () -> {
+                    net.minecraft.world.item.ItemStack shown = com.dominiontrademarketing.kingdomcore.look.SheathedWeaponClient.shown(Minecraft.getInstance().player);
+                    return net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(shown.getItem()).getPath().equals(weapon)
+                            && com.dominiontrademarketing.kingdomcore.look.SheathedWeaponClient.drawn() > lookMark;
+                }, 20 * 5);
+                check(s, () -> {
+                    net.minecraft.world.entity.player.Player p = Minecraft.getInstance().player;
+                    String worn = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).getItem()).getPath();
+                    return worn.equals(set + "_chestplate") ? null : "lookbook " + name + ": wearing " + worn + " on the chest, not " + set + "_chestplate";
+                });
+                // Four pieces a frame: a handful of frames of the 3D armor look, not the flat armor.
+                waitFor(s, set + " drawn with its 3D armor look", () ->
+                        com.dominiontrademarketing.kingdomcore.look.GearLookClient.armorDrawn() >= lookArmorMark + 16, 20 * 5);
+                net.minecraft.resources.ResourceLocation weaponLook = com.dominiontrademarketing.kingdomcore.look.GearLooks.weapon(def);
+                if (weaponLook != null) {
+                    boolean dagger = def.weapon().type() == com.dominiontrademarketing.kingdomcore.gear.GearDefinition.WeaponType.DAGGER;
+                    check(s, () -> {
+                        net.minecraft.world.entity.player.Player p = Minecraft.getInstance().player;
+                        net.minecraft.world.item.ItemStack held = p.getInventory().getItem(1);
+                        net.minecraft.world.item.ItemStack lookStack = new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(weaponLook));
+                        net.minecraft.client.renderer.entity.ItemRenderer items = Minecraft.getInstance().getItemRenderer();
+                        if (lookStack.isEmpty() || items.getModel(held, p.level(), null, 0) != items.getModel(lookStack, p.level(), null, 0)) {
+                            return "lookbook " + name + ": " + weapon + " isn't drawn with the model of " + weaponLook;
+                        }
+                        // Daggers are small on purpose; every other class weapon must be a big model in the hand.
+                        return dagger || com.dominiontrademarketing.kingdomcore.look.GearLookClient.bigModel(held, p) != null ? null
+                                : "lookbook " + name + ": " + weapon + " has no big in-hand model";
+                    });
+                }
+                waitTicks(s, 5);
+                shot(s, name + "-back");
+                run(s, () -> {
+                    Minecraft.getInstance().player.getInventory().selected = 1;
+                    Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
+                });
+                waitFor(s, weapon + " leaving the back once it is in the hand", () ->
+                        com.dominiontrademarketing.kingdomcore.look.SheathedWeaponClient.shown(Minecraft.getInstance().player).isEmpty(), 20 * 5);
+                waitTicks(s, 5);
+                shot(s, name + "-front");
+            }
+        }
+        run(s, () -> {
+            Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+            Minecraft.getInstance().options.hideGui = false;
+        });
+        cmd(s, "gamerule sendCommandFeedback true");
+        cmd(s, "clear @s");
+        cmd(s, "execute at @s run fill ~-4 199 ~-4 ~4 199 ~4 minecraft:air");
+        run(s, () -> Minecraft.getInstance().player.connection.sendCommand(String.format(Locale.ROOT, "tp @s %.2f %.2f %.2f", lookHome.x, lookHome.y, lookHome.z)));
+        waitFor(s, "back from the lookbook floor", () -> Minecraft.getInstance().player.position().distanceTo(lookHome) < 2, 20 * 10);
+        cmd(s, "gamemode survival");
+    }
+
+    private static int lookMark;
+    private static net.minecraft.world.phys.Vec3 lookHome = net.minecraft.world.phys.Vec3.ZERO;
 
     /**
      * Combat as a player meets it: Better Combat is loaded, tapping Left Alt dodges (the player moves), hitting a
@@ -2510,6 +2637,20 @@ public final class PlaytestClient {
         waitTicks(s, 10);
         cmd(s, "kingdom mount whistle");
         waitFor(s, "on the Cinder Drake", () -> Minecraft.getInstance().player.getVehicle() instanceof com.dominiontrademarketing.kingdomcore.mount.MountEntity me && me.flies(), 60);
+        // standing still on a flyer: it must stay "on the ground" every tick. It used to flip in and out of the air
+        // every other tick, which snapped its wings between the flying and the standing pose.
+        waitTicks(s, 20);
+        run(s, () -> standStill = new int[] {0, 0});
+        waitFor(s, "standing still on the Cinder Drake for 3 seconds", () -> {
+            net.minecraft.world.entity.Entity v = Minecraft.getInstance().player.getVehicle();
+            standStill[0]++;
+            if (v == null || !v.onGround() || (v instanceof com.dominiontrademarketing.kingdomcore.mount.GeoMountEntity g && g.airborne())) standStill[1]++;
+            return standStill[0] >= 60;
+        }, 200);
+        run(s, () -> {
+            if (standStill[1] > 2) problem("standing still, the Cinder Drake counted as in the air on " + standStill[1] + " of 60 ticks (its wings jump between flying and standing)");
+            else note("stood still on the Cinder Drake for 3 seconds: on the ground the whole time, wings folded");
+        });
         run(s, () -> {
             Minecraft mc = Minecraft.getInstance();
             mountStart = new double[] {mc.player.getY(), 0};
@@ -3077,6 +3218,7 @@ public final class PlaytestClient {
     }
 
     private static double[] farHome = {0, 0, 0};
+    private static int[] standStill = {0, 0};
 
     private static int[] wild() {
         if (world.has("wild")) return pos("wild");

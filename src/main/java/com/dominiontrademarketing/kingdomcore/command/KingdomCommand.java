@@ -319,6 +319,12 @@ public final class KingdomCommand {
         return Commands.literal("admin").requires(s -> s.hasPermission(2))
                 .then(protect())
                 .then(matesDemo())
+                // spin-off classes: unlock or lock one for yourself (testing, or making up for a lost unlock)
+                .then(Commands.literal("class")
+                        .then(Commands.literal("unlock").then(Commands.argument("id", StringArgumentType.word()).suggests(CLASSES)
+                                .executes(c -> reply(c, p -> com.dominiontrademarketing.kingdomcore.skills.SpinOffs.adminSet(p, StringArgumentType.getString(c, "id"), true)))))
+                        .then(Commands.literal("lock").then(Commands.argument("id", StringArgumentType.word()).suggests(CLASSES)
+                                .executes(c -> reply(c, p -> com.dominiontrademarketing.kingdomcore.skills.SpinOffs.adminSet(p, StringArgumentType.getString(c, "id"), false))))))
                 .then(Commands.literal("clan").then(Commands.literal("bank").then(Commands.argument("clan", StringArgumentType.word()).suggests(CLANS)
                         .then(Commands.argument("amount", IntegerArgumentType.integer(0))
                                 .executes(c -> server(c, s -> {

@@ -384,6 +384,7 @@ public final class ClientSync {
         // named places for Xaero's minimap and world map (client/map)
         o.add("landmarks", com.dominiontrademarketing.kingdomcore.travel.Landmarks.forPlayer(player, town));
         o.addProperty("class", r.classId);
+        o.addProperty("family", Definitions.family(r.classId));
         o.addProperty("inDungeon", DungeonManager.isInRun(player.getUUID()));
 
         JsonArray classes = new JsonArray();
@@ -393,7 +394,32 @@ public final class ClientSync {
             c.addProperty("name", def.name());
             c.addProperty("role", def.role());
             c.addProperty("icon", def.icon());
-            c.addProperty("switchCost", def.id().equals(r.classId) ? 0 : eco.classCost(r.classId, def.id()));
+            c.addProperty("switchCost", def.id().equals(r.classId) ? 0 : Skills.switchCost(r, def));
+            if (def.spinOff()) {
+                // spin-off classes: shown under their base class, locked with how to unlock them
+                c.addProperty("parent", def.parent());
+                boolean open = com.dominiontrademarketing.kingdomcore.skills.SpinOffs.unlocked(r, def);
+                c.addProperty("unlocked", open);
+                if (!open) {
+                    c.addProperty("hint", def.unlock().hint());
+                    JsonArray reqs = new JsonArray();
+                    for (var q : com.dominiontrademarketing.kingdomcore.skills.SpinOffs.requirements(player, def)) {
+                        JsonObject j = new JsonObject();
+                        j.addProperty("text", q.text());
+                        j.addProperty("done", q.done());
+                        if (q.need() > 0) {
+                            j.addProperty("have", q.have());
+                            j.addProperty("need", q.need());
+                        }
+                        reqs.add(j);
+                    }
+                    c.add("reqs", reqs);
+                }
+            }
+            if (!def.traitName().isEmpty()) {
+                c.addProperty("trait", def.traitName());
+                c.addProperty("traitText", def.traitDescription());
+            }
             Set<String> owned = r.skillsFor(def.id());
             JsonArray tiers = new JsonArray();
             JsonArray tierWhy = new JsonArray();
@@ -416,6 +442,7 @@ public final class ClientSync {
                 k.addProperty("cooldown", s.cooldownSeconds());
                 k.addProperty("description", s.description());
                 k.addProperty("icon", s.icon());
+                if (!s.from().isEmpty()) k.addProperty("kept", true);
                 boolean has = owned.contains(s.id());
                 k.addProperty("owned", has);
                 if (!has) k.addProperty("cost", SkillTree.cost(def, owned, s.id(), eco.tierCosts()));
@@ -702,33 +729,71 @@ public final class ClientSync {
                 case BOSS -> {
                     DungeonDefinition dungeon = Definitions.dungeons().get(ob.target());
                     String name = dungeon != null ? dungeon.name() : ob.target();
-                    return goalJson(hint.isEmpty() ? "Defeat the " + name + " at its gate" : hint, data.gates().get(ob.target()), player);
+                    JsonObject g = guide(goalJson(hint.isEmpty() ? "Defeat the " + name + " at its gate" : hint, data.gates().get(ob.target()), player),
+                            "The " + name + "'s gate", "Boss fight: bring your best gear");
+                    g.addProperty("where", "The " + name + "'s gate" + (data.gates().get(ob.target()) == null ? " (Travel menu)" : ""));
+                    return g;
                 }
-                case KILL -> {
+                case KILL, DELIVER -> {
                     if (hint.isEmpty()) {
-                        var type = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getOptional(net.minecraft.resources.ResourceLocation.tryParse(ob.target()));
-                        hint = "Hunt: " + type.map(t -> t.getDescription().getString()).orElse(ob.text());
+                        if (ob.type() == QuestDefinition.ObjectiveType.KILL) {
+                            var type = com.dominiontrademarketing.kingdomcore.quest.QuestHunt.type(ob.target());
+                            hint = "Hunt: " + (type != null ? type.getDescription().getString() : ob.text());
+                        } else {
+                            var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(net.minecraft.resources.ResourceLocation.tryParse(ob.target()));
+                            hint = "Get " + (ob.count() - have) + " " + item.map(it -> it.getDescription().getString()).orElse(ob.text());
+                        }
                     }
-                    return huntStep(player, ob, hint);
+                    return whereStep(player, data, quest.id() + "#" + i, ob, hint);
                 }
                 case VISIT -> {
                     NpcManager.Role role = NpcManager.Role.byId(ob.target());
                     String who = role != null ? role.title() : ob.target();
-                    JsonObject g = goalJson(hint.isEmpty() ? "Talk to the " + who : hint, role != null ? npc(data, role) : null, player);
+                    JsonObject g = guide(goalJson(hint.isEmpty() ? "Talk to the " + who : hint, role != null ? npc(data, role) : null, player),
+                            "The " + who, hint.isEmpty() ? "Talk to them" : hint);
                     g.addProperty("where", "In town: the " + who);
                     return g;
-                }
-                case DELIVER -> {
-                    if (hint.isEmpty()) {
-                        var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(net.minecraft.resources.ResourceLocation.tryParse(ob.target()));
-                        hint = "Get " + ob.count() + " " + item.map(it -> it.getDescription().getString()).orElse(ob.text());
-                    }
-                    return huntStep(player, ob, hint);
                 }
             }
         }
         if (QuestManager.fieldTurnIn(quest)) return goalJson((quest.repeatable() ? "Bounty" : "Quest") + " done! Hand it in from the quest log (J)", null, player);
-        return goalJson("Turn in " + quest.name() + " at the " + giverTitle(quest), giver == null ? null : npc(data, giver), player);
+        return guide(goalJson("Turn in " + quest.name() + " at the " + giverTitle(quest), giver == null ? null : npc(data, giver), player),
+                "The " + giverTitle(quest), "Hand in for your reward");
+    }
+
+    /**
+     * A kill or hand-in step with a place (quest/QuestWhere): creatures and their drops point at the prey or out to
+     * its ring, shop items at the NPC who sells them, ore and logs at the nearest block. Every step also carries a
+     * short "where" line, which the HUD shows whenever there's no arrow yet.
+     */
+    public static JsonObject whereStep(ServerPlayer player, KingdomData data, String key, QuestDefinition.Objective ob, String hint) {
+        var plan = com.dominiontrademarketing.kingdomcore.quest.QuestWhere.plan(ob);
+        JsonObject g;
+        if (plan == null) {
+            g = goalJson(hint, null, player);
+        } else {
+            switch (plan.kind()) {
+                case NPC -> {
+                    String buy = hint.startsWith("Get ") ? "Buy" + hint.substring(3) : "Buy " + ob.text();
+                    g = guide(goalJson(buy + " from the " + plan.npc().title(), npc(data, plan.npc()), player), plan.npc().title(), buy);
+                }
+                case BLOCK -> {
+                    net.minecraft.core.BlockPos at = player.level().dimension() == net.minecraft.world.level.Level.OVERWORLD
+                            ? com.dominiontrademarketing.kingdomcore.quest.QuestWhere.nearestBlock(player, key, plan.blocks()) : null;
+                    if (at != null) {
+                        int dy = at.getY() - player.getBlockY();
+                        String vert = dy < -3 ? -dy + " blocks down" : dy > 3 ? dy + " blocks up" : "";
+                        g = guide(goalJson(hint + (vert.isEmpty() ? "" : " (" + vert + ")"), GlobalPos.of(player.level().dimension(), at), player),
+                                player.level().getBlockState(at).getBlock().getName().getString(), vert);
+                    } else {
+                        g = guide(goalJson(hint, null, player), ob.text(), "");
+                    }
+                }
+                default -> g = huntStep(player, ob, hint);
+            }
+            g.addProperty("where", plan.where());
+        }
+        return g;
     }
 
     /**
@@ -739,25 +804,52 @@ public final class ClientSync {
         var type = com.dominiontrademarketing.kingdomcore.quest.QuestHunt.type(ob.hunt());
         if (type == null) return goalJson(hint, null, player);
         net.minecraft.core.BlockPos seen = com.dominiontrademarketing.kingdomcore.quest.QuestHunt.lastSeen(player, type);
+        String name = type.getDescription().getString();
         if (seen != null) {
-            JsonObject g = goalJson(hint, GlobalPos.of(player.level().dimension(), seen), player);
+            JsonObject g = guide(goalJson(hint, GlobalPos.of(player.level().dimension(), seen), player), name, "");
             g.addProperty("prey", true);
             return g;
         }
         var info = com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns.info(type);
+        if (info == null && com.dominiontrademarketing.kingdomcore.quest.QuestWhere.huntable(type)
+                && player.level().dimension() == net.minecraft.world.level.Level.OVERWORLD
+                && com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns.tierAt(player.server, player.blockPosition()) == 0) {
+            // Animals: none in sight inside town, so point out past the walls where they graze (and the helper brings some).
+            net.minecraft.core.BlockPos out = com.dominiontrademarketing.kingdomcore.quest.QuestHunt.outward(player.serverLevel(), player.blockPosition(), 1);
+            return guide(goalJson("Leave town: " + name + " graze outside the walls", GlobalPos.of(net.minecraft.world.level.Level.OVERWORLD, out), player),
+                    name, "Head out of town");
+        }
         if (info != null && player.level().dimension() == net.minecraft.world.level.Level.OVERWORLD) {
             int tier = com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns.tierAt(player.server, player.blockPosition());
+            // Night creatures by day: nothing to hunt yet, so say so and when (play test 2026-12-18: the Lich story's
+            // arrow led to an empty spot at noon). Sleeping skips to night.
+            boolean waitForNight = info.night() && player.level().isDay();
+            String nightNote = "";
+            if (waitForNight) {
+                long t = player.level().getDayTime() % 24000L;
+                long mins = Math.max(1, (13000L - t + 1199L) / 1200L);
+                nightNote = "Night only: " + mins + " min to dusk";
+            }
             if (tier < info.tier()) {
-                String name = type.getDescription().getString();
                 String text = tier == 0 ? "Leave town: " + name + " live past the safe ring" : "Head out: " + name + " live in tier " + info.tier() + " lands";
                 net.minecraft.core.BlockPos out = com.dominiontrademarketing.kingdomcore.quest.QuestHunt.outward(player.serverLevel(), player.blockPosition(), info.tier());
-                return goalJson(text, GlobalPos.of(net.minecraft.world.level.Level.OVERWORLD, out), player);
+                return guide(goalJson(text, GlobalPos.of(net.minecraft.world.level.Level.OVERWORLD, out), player),
+                        name, waitForNight ? nightNote + ". Head out meanwhile" : tier == 0 ? "Head out of town" : "Head farther from town");
             }
-            if (info.night() && player.level().isDay() && !hint.toLowerCase(java.util.Locale.ROOT).contains("night")) {
-                return goalJson(hint + " (they come out at night)", null, player);
+            if (waitForNight) {
+                return guide(goalJson("Wait for nightfall: " + name + " come out at night", null, player), name,
+                        "You're in their lands. " + nightNote);
             }
+            return guide(goalJson("Search nearby: " + name, null, player), name, "You're here. More come to you: look for the yellow !");
         }
-        return goalJson(hint, null, player);
+        return guide(goalJson(hint, null, player), name, "");
+    }
+
+    /** Adds the tracker's short guidance: what you're heading for and a muted note under it (HudLayer.guidance). */
+    static JsonObject guide(JsonObject g, String target, String note) {
+        g.addProperty("target", target);
+        if (!note.isEmpty()) g.addProperty("note", note);
+        return g;
     }
 
     @Nullable

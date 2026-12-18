@@ -18,6 +18,16 @@
       "path": "mods"
     },
     {
+      "slug": "fantasy_armor",
+      "file": "fantasy-armor-1.3.1-1.21.1-neoforge.jar",
+      "path": "mods"
+    },
+    {
+      "slug": "fantasy_weapons",
+      "file": "fantasy-weapons-1.0-1.21.1-neoforge.jar",
+      "path": "mods"
+    },
+    {
       "slug": "better-combat",
       "file": "bettercombat-neoforge-2.4.0+1.21.1.jar",
       "path": "mods"
@@ -81,8 +91,8 @@
       "path": "mods/twilightforest-4.8.3344-universal.jar"
     },
     {
-      "url": "https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/software/bernie/geckolib/geckolib-neoforge-1.21.1/4.7.1/geckolib-neoforge-1.21.1-4.7.1.jar",
-      "path": "mods/geckolib-neoforge-1.21.1-4.7.1.jar"
+      "url": "https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/software/bernie/geckolib/geckolib-neoforge-1.21.1/4.7.7/geckolib-neoforge-1.21.1-4.7.7.jar",
+      "path": "mods/geckolib-neoforge-1.21.1-4.7.7.jar"
     }
   ]
 }
