@@ -175,7 +175,8 @@ public final class KillCredit {
 
     /**
      * Boot check: a vindicator the hero hit, then burned to death 14 blocks away, dies in the hero's name; a burning
-     * kill's cooked pork comes out raw and lands at the hero's feet. (A vindicator, since town animals can't be hit.)
+     * kill's cooked pork comes out raw and lands at the hero's feet; a player's burn keeps burning once rain puts
+     * the fire out. (A vindicator, since town animals can't be hit.)
      */
     public static String selfTest(ServerLevel level, ServerPlayer hero) {
         List<String> bad = new ArrayList<>();
@@ -219,6 +220,33 @@ public final class KillCredit {
             if (stay.distanceTo(hero) < 10) bad.add("drop moved with the magnet off");
 
             if (uncooked(new ItemStack(Items.BREAD)) != null) bad.add("bread changed");
+
+            // Rain: a player's burn keeps burning after the fire is put out.
+            var wet = EntityType.VINDICATOR.create(level);
+            if (wet == null) bad.add("no vindicator for rain");
+            else {
+                wet.moveTo(hero.getX() + 3, hero.getY(), hero.getZ(), 0, 0);
+                wet.setNoAi(true);
+                level.addFreshEntity(wet);
+                try {
+                    com.dominiontrademarketing.kingdomcore.registry.ModEffects.burn(wet, 4, hero);
+                    if (!wet.isOnFire()) bad.add("burn didn't light the target");
+                    wet.clearFire(); // what rain or water does
+                    if (!com.dominiontrademarketing.kingdomcore.registry.ModEffects.burning(wet)) bad.add("burn gone once the fire was put out");
+                    float hp = wet.getHealth();
+                    wet.invulnerableTime = 0;
+                    com.dominiontrademarketing.kingdomcore.registry.ModEffects.SEARING.value().applyEffectTick(wet, 0);
+                    if (wet.getHealth() >= hp) bad.add("put-out burn did no damage");
+                    wet.setRemainingFireTicks(100);
+                    hp = wet.getHealth();
+                    wet.invulnerableTime = 0;
+                    com.dominiontrademarketing.kingdomcore.registry.ModEffects.SEARING.value().applyEffectTick(wet, 0);
+                    if (wet.getHealth() < hp) bad.add("burn hit twice while vanilla fire is lit");
+                } finally {
+                    wet.discard();
+                    LAST_HIT.remove(wet.getUUID());
+                }
+            }
             if (lingering(level.damageSources().genericKill())) bad.add("/kill counted as lingering");
         } finally {
             if (mob.isAlive()) mob.discard();
