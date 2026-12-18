@@ -356,6 +356,16 @@ public final class Watchtowers {
     }
 
     /** Builds a tower if its land is loaded and free. {@code test} skips the player checks (boot check). */
+    /** True if a spot or anything within about {@code r} blocks of it belongs to a kingdom, the town or a protected zone. */
+    static boolean nearClaim(MinecraftServer server, ServerLevel level, int x, int z, int r) {
+        for (int dx = -r; dx <= r; dx += r / 2) {
+            for (int dz = -r; dz <= r; dz += r / 2) {
+                if (Land.ownerAt(server, level.dimension(), new BlockPos(x + dx, 64, z + dz)) != null) return true;
+            }
+        }
+        return false;
+    }
+
     static Result tryBuild(ServerLevel level, Tower t, boolean test) {
         ChunkPos c = new ChunkPos(new BlockPos(t.x(), 0, t.z()));
         for (int dx = -1; dx <= 1; dx++) {
@@ -365,7 +375,9 @@ public final class Watchtowers {
         }
         MinecraftServer server = level.getServer();
         BlockPos mid = new BlockPos(t.x(), 64, t.z());
-        if (Land.ownerAt(server, level.dimension(), mid) != null) return Result.SKIPPED;
+        // not on or within 32 blocks of a kingdom, the town or a protected place (person 2026-12-18: a wild structure
+        // stood inside their kingdom)
+        if (nearClaim(server, level, t.x(), t.z(), 32)) return Result.SKIPPED;
         if (!test) {
             for (ServerPlayer p : level.players()) {
                 if (Math.hypot(p.getX() - t.x(), p.getZ() - t.z()) < PLAYER_GAP) return Result.WAIT;
