@@ -98,6 +98,9 @@ def main() -> int:
     with_cmds = Index(chunks + [{"id": "commands", "title": "Chat commands", "kind": "commands", "text": "/hub\n/tpa <player>"}])
     fixed = drop_unknown_commands("Tap Left Alt to dodge. You can also type /dodge in chat. Use /hub to go home.", with_cmds)
     assert "/dodge" not in fixed and "/hub" in fixed and "Left Alt" in fixed, fixed
+    from xela import drop_unknown_tabs
+    tabbed = drop_unknown_tabs("Press ` and select the Mining tab. Go to the **Party** tab and click Companions.", idx)
+    assert "Mining tab" not in tabbed and "Party" in tabbed, tabbed
     t, src = finish("I only know about Kingdom Core. [1]", pages, "")
     assert src == [], src
     mage = next(c for c in chunks if c["id"] == "kingdom_classes/mage")["text"]

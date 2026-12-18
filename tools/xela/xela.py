@@ -467,6 +467,7 @@ class Xela:
         if not raw:
             return fallback(chunks, "the AI gave an empty answer")
         raw = drop_unknown_commands(raw, self.index)
+        raw = drop_unknown_tabs(raw, self.index)
         text, sources = finish(raw, chunks, status)
         print(f"xela: answered with {model} in {time.time() - t:.1f}s", file=sys.stderr)
         return Answer(text[:1800], sources, model)
@@ -505,6 +506,28 @@ def drop_unknown_commands(text: str, index: Index) -> str:
     for line in text.split("\n"):
         parts = re.split(r"(?<=[.!?])\s+", line)
         kept = [p for p in parts if all(m in known for m in CMD.findall(p))]
+        if kept or not line.strip():
+            out.append(" ".join(kept))
+    cleaned = "\n".join(out).strip()
+    return cleaned or text
+
+
+TAB_SAID = re.compile(r'(?:\bthe\s+|\ba\s+)?[*"“]*([A-Z][A-Za-z]+(?: [a-z]+)?)[*"”]*\s+tab\b')
+
+
+def drop_unknown_tabs(text: str, index: Index) -> str:
+    """Remove sentences that send the player to a Kingdom menu tab that doesn't exist (e.g. a "Mining tab").
+    Real tabs come from the menu page; a name counts when it is one of them."""
+    menu = next((c for c in index.chunks if c.id == "menu"), None)
+    if not menu:
+        return text
+    tabs = {m.strip().lower() for m in re.findall(r"^- ([^(\n]+)", menu.text, re.M)}
+    if not tabs:
+        return text
+    out = []
+    for line in text.split("\n"):
+        parts = re.split(r"(?<=[.!?])\s+", line)
+        kept = [p for p in parts if all(m.lower() in tabs or m.lower().split()[0] in tabs for m in TAB_SAID.findall(p))]
         if kept or not line.strip():
             out.append(" ".join(kept))
     cleaned = "\n".join(out).strip()

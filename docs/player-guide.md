@@ -129,3 +129,15 @@ Each `## ` heading becomes one page in Xela's notes.
 - Walk up to the gate to enter; you have to be standing at it. Entering opens a lobby for a short time so friends at the gate can join, then the run starts.
 - A run is a few rooms of enemies and then the boss. Each gate inside opens when its room is clear. Clearing a room heals everyone, and if you fall you come back at the room you're on.
 - Once you have found a gate, you can fast travel to it (Alt+M).
+
+## Mining rank
+
+- Your mining rank goes up as your **total of ores mined** with a pickaxe grows; it takes many ores to reach each new rank, not one. Ores mined with Silk Touch don't count.
+- Each new rank pays coins once and adds perks (such as Ore Sense and Miner's Frenzy).
+- There is no Mining tab in the menu. Type `/kingdom mining` to see your rank, progress and perks.
+
+## Am I ready for a boss?
+
+- No level is needed to **enter** a boss dungeon. The only lock is the boss order: you must have beaten the boss before it.
+- The levels in the gear tiers are for **wearing** that gear. Gear named after a boss is unlocked by beating that boss; you never need it to get in.
+- The Bosses tab in the ` menu shows which boss is next for you.
