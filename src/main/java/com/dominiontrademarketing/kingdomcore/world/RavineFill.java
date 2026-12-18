@@ -697,7 +697,11 @@ public final class RavineFill {
             }
         }
         for (BlockPos floor : floors) {
-            if (!level.getBlockState(floor).blocksMotion()) return "no floor at " + floor.toShortString();
+            if (!level.getBlockState(floor).blocksMotion()) {
+                return "no floor at " + floor.toShortString() + " (" + BuiltInRegistries.BLOCK.getKey(level.getBlockState(floor).getBlock()).getPath()
+                        + " over " + BuiltInRegistries.BLOCK.getKey(level.getBlockState(floor.below()).getBlock()).getPath()
+                        + ", under " + BuiltInRegistries.BLOCK.getKey(level.getBlockState(floor.above()).getBlock()).getPath() + ")";
+            }
             for (int h = 1; h <= 3; h++) {
                 if (level.getBlockState(floor.above(h)).blocksMotion()) return "blocked at " + floor.above(h).toShortString();
             }
