@@ -353,7 +353,8 @@ public final class DungeonManager {
             ar.halls = new DungeonHalls(ar.def, ar.center, ar.token);
             ar.halls.build(level);
         } else {
-            List<Entity> bosses = spawnBosses(level, ar.def, ar.center, ar.token, ar.run.members().size());
+            List<Entity> bosses = spawnBosses(level, ar.def, ar.center, ar.token, ar.run.members().size(),
+                    PowerScaling.strongest(server, ar.run.members()));
             if (bosses.isEmpty()) {
                 ar.run.end(DungeonRun.Result.ABORTED);
                 tellMembers(server, ar, Chat.error("The " + ar.def.name() + " couldn't be spawned. Check the server log."));
@@ -394,13 +395,18 @@ public final class DungeonManager {
      * and the boss appears.
      */
     private static void wakeBoss(MinecraftServer server, ActiveRun ar, ServerLevel level) {
-        List<Entity> bosses = spawnBosses(level, ar.def, ar.center, ar.token, Math.max(1, watchersIn(server, ar).size()));
+        List<ServerPlayer> fighting = watchersIn(server, ar);
+        List<Entity> bosses = spawnBosses(level, ar.def, ar.center, ar.token, Math.max(1, fighting.size()),
+                PowerScaling.strongestOf(fighting));
         if (bosses.isEmpty()) {
             ar.run.end(DungeonRun.Result.ABORTED);
             tellMembers(server, ar, Chat.error("The " + ar.def.name() + " couldn't be spawned. Check the server log."));
             return;
         }
         for (Entity boss : bosses) ar.bossIds.add(boss.getUUID());
+        int power = bosses.get(0).getPersistentData().getInt(PowerScaling.LEVEL_KEY);
+        tellMembers(server, ar, Chat.info("The " + ar.def.name() + " fights at Lv " + power
+                + (power > com.dominiontrademarketing.kingdomcore.rules.BossPower.readyLevel(ar.def.tier()) ? " (it rises to your strongest fighter)." : ".")));
         ar.halls.wake(level);
         int i = 0;
         for (UUID id : ar.run.members()) {
@@ -471,11 +477,13 @@ public final class DungeonManager {
      * Spawns the dungeon's boss (or bosses, in a small circle around the center), made tougher for bigger parties
      * (see {@link #scaleBoss}). Empty if none could be spawned.
      */
-    public static List<Entity> spawnBosses(ServerLevel level, DungeonDefinition def, BlockPos center, String token, int players) {
+    public static List<Entity> spawnBosses(ServerLevel level, DungeonDefinition def, BlockPos center, String token, int players, int strongest) {
         List<Entity> out = new ArrayList<>();
+        int power = com.dominiontrademarketing.kingdomcore.rules.BossPower.powerLevel(def.tier(), strongest);
         for (int i = 0; i < def.bossCount(); i++) {
             Entity boss = spawnBoss(level, def, center, token, i);
             if (boss != null) {
+                PowerScaling.boss(boss, def, power);
                 scaleBoss(boss, players);
                 out.add(boss);
             }
@@ -1064,7 +1072,7 @@ public final class DungeonManager {
         DungeonHalls.clearSlot(level, center);
         ArenaBuilder.build(level, center, def.arenaRadius(), def.theme());
         String token = UUID.randomUUID().toString();
-        List<Entity> bosses = spawnBosses(level, def, center, token, 3);
+        List<Entity> bosses = spawnBosses(level, def, center, token, 3, 0);
         if (bosses.isEmpty()) return "FAIL boss " + def.boss() + " did not spawn";
         // Party scaling: three players means +120% health on every boss.
         boolean scaled = true;
@@ -1072,7 +1080,11 @@ public final class DungeonManager {
             if (boss instanceof LivingEntity le) {
                 var health = le.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH);
                 scaled &= health != null && health.getModifier(BOSS_HEALTH) != null && Math.abs(le.getHealth() - le.getMaxHealth()) < 0.01f
-                        && le.getMaxHealth() > health.getBaseValue() * 2.1;
+                        && le.getMaxHealth() > health.getBaseValue() * 2.1
+                        // Boss power (at its ready level): built for about BossPower.hits sword hits, and hits harder.
+                        && PowerScaling.effectiveHealth(le) >= com.dominiontrademarketing.kingdomcore.rules.BossPower.hits(def.id())
+                                * com.dominiontrademarketing.kingdomcore.rules.BossPower.hit(com.dominiontrademarketing.kingdomcore.rules.BossPower.readyLevel(def.tier())) * 2.1
+                        && PowerScaling.damageOf(le) > 1;
             }
         }
         boolean allHome = true;
