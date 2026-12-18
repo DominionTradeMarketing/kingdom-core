@@ -2040,6 +2040,13 @@ public final class PlaytestClient {
                 KingdomCore.LOGGER.error("{}layout of {} threw", PREFIX, label, e);
                 problems.add(label + " layout threw " + e);
             }
+            // readability (docs/ui-design-system.md) at GUI scale 2, 3 and 4, with a picture of each in screenshots/
+            for (int scale : Readability.SCALES) {
+                Readability.Result r = Readability.check(mc, screen, "ui-" + label, scale, mc.gameDirectory.toPath().resolve("screenshots"));
+                if (Readability.strict(screen)) problems.addAll(r.problems());
+                else r.problems().forEach(p -> note("readability (not yet strict): " + p));
+                r.notes().forEach(p -> note("readability: " + p));
+            }
             screen.init(mc, mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
             LayoutTest.check(screen, label, mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight(), problems);
             problems.forEach(PlaytestClient::problem);

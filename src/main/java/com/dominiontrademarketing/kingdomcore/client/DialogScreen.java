@@ -35,9 +35,9 @@ public class DialogScreen extends Screen implements LayoutCheck {
     private static final int ROW_GAP = 3;
     private static final int SECTION_H = 18;
     private static final int HEADER = 32;
-    private static final int FOOTER = 18;
-    /** Line height for text blocks: 9 px font + 2 px leading, easier to read than the tight 10 px chat spacing. */
-    private static final int LINE = 11;
+    private static final int FOOTER = HudStyle.FOOTER_H + 2;
+    /** Line height for text blocks: 9 px font + 3 px leading (docs/ui-design-system.md: 12 for paragraphs). */
+    private static final int LINE = 12;
     private static final int PARA = 5;
     /** A detail wraps to at most this many lines; longer text is a bug the layout check reports. */
     private static final int MAX_DETAIL_LINES = 3;
@@ -192,6 +192,7 @@ public class DialogScreen extends Screen implements LayoutCheck {
         panelH = Math.min(HEADER + contentH + FOOTER + 4, height - inset - 12);
         left = (width - panelW) / 2;
         top = inset + Math.max(6, (height - inset - panelH) / 2);
+        if (Nav.canBack()) addRenderableWidget(Nav.backButton(left + panelW - 8 - Nav.backWidth(), top + 9));
         for (Row r : rows) {
             if (r.section() != null) continue;
             RowWidget w = addRenderableWidget(new RowWidget(r));
@@ -276,7 +277,9 @@ public class DialogScreen extends Screen implements LayoutCheck {
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.renderBackground(g, mouseX, mouseY, partialTick);
-        Panels.panel(g, left, top, panelW, panelH);
+        HudStyle.screenPanel(g, left, top, panelW, panelH);
+        HudStyle.headerBar(g, left, top, panelW, HEADER - 2);
+        HudStyle.footerBar(g, left, top + panelH - HudStyle.FOOTER_H, panelW);
     }
 
     @Override
@@ -297,10 +300,11 @@ public class DialogScreen extends Screen implements LayoutCheck {
             Panels.slot(g, left + 8, top + 7, 18, 0xFF8A6A2A, 0xFF101018);
             g.renderItem(icon, left + 9, top + 8);
         }
-        g.drawString(font, title, left + 32, top + 7, 0xFFFFD84A, true);
+        int titleRight = left + panelW - 10 - (Nav.canBack() ? Nav.backWidth() + 4 : 0);
+        if (Nav.canBack()) HudStyle.breadcrumb(g, font, Nav.trail(), title.getString(), left + 32, top + 6, titleRight);
+        else g.drawString(font, HudStyle.fit(font, title.getString(), titleRight - left - 32), left + 32, top + 6, HudStyle.GOLD, true);
         String sub = ClientState.str(data, "subtitle");
-        if (!sub.isEmpty()) g.drawString(font, Panels.fit(font, sub, panelW - 44), left + 32, top + 18, 0xFF9A9AA8, false);
-        g.fill(left + 8, top + HEADER - 3, left + panelW - 8, top + HEADER - 2, 0x60E0B040);
+        if (!sub.isEmpty()) g.drawString(font, HudStyle.fit(font, sub, titleRight - left - 32), left + 32, top + 17, HudStyle.MUTED, false);
 
         int vTop = viewTop();
         int vBottom = vTop + viewH();
@@ -308,8 +312,9 @@ public class DialogScreen extends Screen implements LayoutCheck {
         g.enableScissor(left, vTop, left + panelW, vBottom);
         JsonObject pinOver = picture == null ? null : drawPicture(g, vTop + 2 - scroll, vTop, vBottom, mouseX, mouseY);
         int y = vTop + 2 - scroll + picBlock;
+        if (!greeting.isEmpty()) g.fill(x0 - 4, y - 1, x0 - 3, y + greeting.size() * LINE - 3, HudStyle.TRIM);
         for (FormattedCharSequence line : greeting) {
-            g.drawString(font, line, x0, y, 0xFFE8DCC0, false);
+            g.drawString(font, line, x0, y, HudStyle.TEXT, false);
             y += LINE;
         }
         for (int[] c : chipBoxes) {
@@ -319,8 +324,8 @@ public class DialogScreen extends Screen implements LayoutCheck {
             g.fill(cx, cy, cx + c[2], cy + 1, 0x40FFFFFF);
             g.drawString(font, chipTexts.get(c[4]), cx + 5, cy + 2, 0xFFFFFFFF, false);
         }
-        drawNotes(g, notes, x0, vTop + 2 - scroll + notesTop, 0xFFC4C4CC);
-        if (!after.isEmpty()) drawNotes(g, after, x0, vTop + 4 - scroll + afterTop, 0xFF8C8C96);
+        drawNotes(g, notes, x0, vTop + 2 - scroll + notesTop, HudStyle.TEXT);
+        if (!after.isEmpty()) drawNotes(g, after, x0, vTop + 4 - scroll + afterTop, HudStyle.MUTED);
 
         for (Row r : rows) {
             if (r.section() == null) continue;
@@ -345,10 +350,13 @@ public class DialogScreen extends Screen implements LayoutCheck {
             g.renderTooltip(font, tip, java.util.Optional.empty(), mouseX, mouseY);
         }
 
-        // Footer: how to leave.
-        String close = ClientState.str(data, "close");
-        String foot = "Esc: " + (close.isEmpty() ? "close" : close) + (rows.stream().anyMatch(r -> r.number() > 0) ? "   ·   1-9: choose" : "");
-        g.drawString(font, foot, left + (panelW - font.width(foot)) / 2, top + panelH - 13, 0xFF707078, false);
+        // Footer: the same key hints on every screen (Esc always closes, Backspace goes back).
+        int fy = top + panelH - HudStyle.FOOTER_H + 3;
+        int n = (int) rows.stream().filter(r -> r.number() > 0).count();
+        List<String> hints = new ArrayList<>(List.of("Esc", "Close"));
+        if (Nav.canBack()) hints.addAll(List.of("Backspace", "Back"));
+        if (n > 0) hints.addAll(List.of(n == 1 ? "1" : "1-" + Math.min(9, n), "Choose"));
+        HudStyle.keyHints(g, font, left + 8, fy, left + panelW - 8, hints.toArray(new String[0]));
     }
 
     /** For a portrait "player:<uuid>" (the Profile screen): that player's tab list entry, whose skin gives the face. */
@@ -388,11 +396,7 @@ public class DialogScreen extends Screen implements LayoutCheck {
             g.fill(px + 1, py - 8, px + 7, py - 3, 0xFF2A1A08);
             g.fill(px + 2, py - 7, px + 6, py - 4, lit ? 0xFFFFD84A : 0xFF8A8A8A);
             String label = ClientState.str(pin, "label");
-            g.pose().pushPose();
-            g.pose().translate(px + 4, py + 2, 0);
-            g.pose().scale(0.75f, 0.75f, 1f);
-            g.drawString(font, label, -font.width(label) / 2, 0, lit ? 0xFFFFFFFF : 0xFFB0B0B0, true);
-            g.pose().popPose();
+            HudStyle.outlined(g, font, label, px + 4 - font.width(label) / 2, py + 3, lit ? HudStyle.TEXT : HudStyle.MUTED);
             boolean inView = mouseY >= vTop && mouseY < vBottom;
             if (inView && mouseX >= px - 3 && mouseX <= px + 8 && mouseY >= py - 9 && mouseY <= py + 9) over = pin;
         }
@@ -403,12 +407,14 @@ public class DialogScreen extends Screen implements LayoutCheck {
         Font font = this.font;
         int rh = r.height();
         boolean dim = r.locked();
-        int bg = dim ? 0xFF19181E : r.info() ? 0xFF201F27 : hover ? 0xFF3A3020 : 0xFF28262F;
-        int border = dim || r.info() ? 0xFF2C2B33 : hover ? 0xFFE0B040 : 0xFF4A4250;
-        g.fill(rx - 1, ry - 1, rx + rw + 1, ry + rh + 1, border);
-        g.fill(rx, ry, rx + rw, ry + rh, bg);
-        // clickable rows get a gold strip on the left, so what can be pressed stands out from what only informs
-        if (r.number() > 0) g.fill(rx, ry, rx + 2, ry + rh, hover ? 0xFFFFD84A : 0xFFB08A30);
+        if (r.info() || dim) {
+            // only tells something: no row box, so it never looks like a button
+            g.fill(rx, ry, rx + rw, ry + rh, dim ? 0x00000000 : HudStyle.PANE);
+        } else {
+            HudStyle.row(g, rx, ry, rw, rh, hover, false);
+            // clickable rows get a bronze strip on the left (gold on hover), so what can be pressed stands out
+            if (!hover) g.fill(rx, ry, rx + 2, ry + rh, HudStyle.TRIM);
+        }
         int tx = rx + 6;
         if (!r.icon().isEmpty()) {
             int iy = ry + (r.detail().isEmpty() && r.labelLines().size() < 2 ? 2 : 4);
@@ -416,7 +422,7 @@ public class DialogScreen extends Screen implements LayoutCheck {
             if (dim) {
                 g.pose().pushPose();
                 g.pose().translate(0, 0, 200);
-                g.fill(rx + 5, iy, rx + 21, iy + 16, 0x9019181E);
+                g.fill(rx + 5, iy, rx + 21, iy + 16, 0x9016141A);
                 g.pose().popPose();
             }
             tx = rx + 25;
@@ -425,19 +431,17 @@ public class DialogScreen extends Screen implements LayoutCheck {
         String tag = r.tag();
         if (!tag.isEmpty()) {
             int tw = font.width(tag) + 6;
-            int tagBg = r.number() > 0 ? 0xFF4A4250 : dim ? 0xFF3A2A2E : tag.startsWith("\u2714") ? 0xFF2F5A34 : 0xFF34323C;
-            int tagFg = r.number() > 0 ? 0xFFE8E8F0 : dim ? 0xFFD0A0A0 : 0xFFE0E0E8;
-            g.fill(right - tw, ry + 4, right, ry + 16, tagBg);
-            g.drawString(font, tag, right - tw + 3, ry + 6, tagFg, false);
+            if (r.number() > 0 && tag.equals(String.valueOf(r.number()))) HudStyle.keycap(g, font, tag, right - tw, ry + 4);
+            else HudStyle.tag(g, font, tag, right - tw, ry + 4, dim ? HudStyle.BAD : tag.startsWith("\u2714") ? HudStyle.GOOD : HudStyle.GOLD);
         }
         int ly = ry + 6;
         for (FormattedCharSequence line : r.labelLines()) {
-            g.drawString(font, line, tx, ly, dim ? 0xFFA4A4AE : hover ? 0xFFFFE080 : 0xFFFFFFFF, false);
+            g.drawString(font, line, tx, ly, dim ? HudStyle.MUTED : hover ? HudStyle.GOLD : HudStyle.TEXT, false);
             ly += 10;
         }
         int dy = ly + 2;
         for (FormattedCharSequence line : r.detail()) {
-            g.drawString(font, line, tx, dy, dim ? 0xFF85858F : 0xFFB0B0BC, false);
+            g.drawString(font, line, tx, dy, dim ? HudStyle.DISABLED : HudStyle.MUTED, false);
             dy += 10;
         }
     }
@@ -478,11 +482,12 @@ public class DialogScreen extends Screen implements LayoutCheck {
         }
     }
 
-    /** A gold small-caps heading with a rule to the panel's edge, like the section titles of an RPG journal. */
+    /** A gold heading in sentence case with a rule to the panel's edge, like the section titles of an RPG journal. */
     private void heading(GuiGraphics g, String text, int x, int y) {
-        String head = text.toUpperCase(java.util.Locale.ROOT);
-        g.drawString(font, head, x, y, 0xFFD8B060, false);
-        g.fill(x + font.width(head) + 6, y + 4, left + panelW - 12, y + 5, 0x50C8A050);
+        String head = text.length() > 1 && text.equals(text.toUpperCase(java.util.Locale.ROOT))
+                ? text.charAt(0) + text.substring(1).toLowerCase(java.util.Locale.ROOT) : text;
+        g.drawString(font, head, x, y, HudStyle.GOLD, false);
+        g.fill(x + font.width(head) + 6, y + 4, left + panelW - 12, y + 5, 0x60C9A04A);
     }
 
     @Override
@@ -496,6 +501,7 @@ public class DialogScreen extends Screen implements LayoutCheck {
 
     private void run(Row r) {
         Minecraft mc = Minecraft.getInstance();
+        if (!r.command().isEmpty() && !r.command().endsWith(" ")) Nav.leaving(this);
         onClose();
         if (r.command().isEmpty() || mc.player == null) return;
         // A command ending in a space needs typing (like a clan name): open chat with it filled in.
