@@ -1466,6 +1466,7 @@ public final class PlaytestClient {
         cmd(s, "kill @e[type=!minecraft:player,distance=..64]");
         cmd(s, "time set noon");
         lookbook(s, w, ids);
+        bossLookbook(s, w);
         cmd(s, "forceload remove " + x1 + " " + z1 + " " + x2 + " " + z2);
     }
 
@@ -1492,6 +1493,37 @@ public final class PlaytestClient {
             cmd(s, "kill @e[type=!minecraft:player,distance=..16]");
             waitTicks(s, 20);
         }
+        run(s, () -> Minecraft.getInstance().options.hideGui = false);
+        cmd(s, "gamerule sendCommandFeedback true");
+    }
+
+    /** The rare bosses too (look-boss-<id>.png by day, look-boss-<id>-night.png at midnight for the glowing parts),
+     * with the camera pulled back for their size. Each is summoned frozen, pictured, then sent away quietly with the
+     * admin clear (no death, no rewards, no "moved on" message). */
+    private static void bossLookbook(List<Step> s, int[] w) {
+        double mx = w[0] + 0.5, mz = w[2] - 14.5;
+        cmd(s, "gamerule sendCommandFeedback false");
+        run(s, () -> Minecraft.getInstance().options.hideGui = true);
+        for (RareBosses.Boss b : RareBosses.BOSSES) {
+            EntityType<?> type = b.type().get();
+            String id = BuiltInRegistries.ENTITY_TYPE.getKey(type).getPath();
+            float h = Math.max(type.getHeight(), 2.0f);  // Mother Gloam's real size is set when she spawns
+            double d = 3.0 + h * 1.6;
+            tp(s, mx, w[1], mz + d, mx, w[1] + h * 0.55, mz);
+            for (boolean night : new boolean[] {false, true}) {
+                cmd(s, "time set " + (night ? "midnight" : "noon"));
+                cmd(s, "summon " + BuiltInRegistries.ENTITY_TYPE.getKey(type) + " " + mx + " " + w[1] + " " + mz
+                        + " {NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,Tags:[\"pt_look\"],Rotation:[20f,0f]}");
+                waitTicks(s, 30);
+                shot(s, "look-boss-" + id + (night ? "-night" : ""));
+                cmd(s, "kingdom admin rareboss clear");
+                cmd(s, "kill @e[type=!minecraft:player,distance=..24]");
+                waitTicks(s, 30);
+                cmd(s, "kill @e[type=!minecraft:player,distance=..24]");
+                waitTicks(s, 10);
+            }
+        }
+        cmd(s, "time set noon");
         run(s, () -> Minecraft.getInstance().options.hideGui = false);
         cmd(s, "gamerule sendCommandFeedback true");
     }

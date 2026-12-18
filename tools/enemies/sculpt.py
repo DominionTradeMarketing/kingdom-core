@@ -234,8 +234,24 @@ class Model(me.Geo):
         for a in (45 + turn, -45 + turn):
             self.cube(bone, (x - w / 2, y, z), (w, h, 0), paint, rot=(0, a, 0), pivot=(x, y, z))
 
+    def glowing(self, paint):
+        """Paint fn wrapper: the cube is painted as usual and also copied into the glow mask, so it shines in the dark
+        (GeckoLib AutoGlowingGeoLayer reads textures/entity/<name>_glowmask.png; decor layers read <id>_glow.png)."""
+        def fn(geo, faces):
+            paint(geo, faces)
+            if getattr(geo, "glow_img", None) is None:
+                from PIL import Image
+                geo.glow_img = Image.new("RGBA", geo.img.size, (0, 0, 0, 0))
+            for fx, fy, w, h in faces.values():
+                for y in range(fy, fy + h):
+                    for x in range(fx, fx + w):
+                        geo.glow_img.putpixel((x, y), geo.img.getpixel((x, y)))
+        return fn
+
     def write(self, anims, bounds=(4, 4)):
         super().write(anims)
+        if getattr(self, "glow_img", None) is not None:
+            self.glow_img.save(me.out("textures", "entity", self.name + "_glowmask.png"))
         import json
         p = me.out("geo", "entity", self.name + ".geo.json")
         geo = json.load(open(p))
