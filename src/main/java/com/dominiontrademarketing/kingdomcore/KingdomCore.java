@@ -82,6 +82,7 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.qol.QolItems.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.mining.MiningContent.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.wild.WildBlocks.register(modEventBus);
+        com.dominiontrademarketing.kingdomcore.relic.Relics.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.world.WorldGen.register(modEventBus);
         SkillRegistry.init();
         modEventBus.addListener(KingdomPayloads::register);

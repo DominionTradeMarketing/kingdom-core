@@ -73,6 +73,8 @@ public final class Profile {
         Clan clan = data.clanOf(who.getUUID());
         d.chip(clan == null ? "No clan" : "Clan " + clan.name, clan == null ? "info" : "good");
         if (!r.curse.isEmpty()) d.chip(Curses.title(r.curse), "warn");
+        String relic = com.dominiontrademarketing.kingdomcore.relic.Relics.heldName(who);
+        if (relic != null) d.chip("✦ " + relic, "good");
 
         // ---- titles
         d.section("Title");

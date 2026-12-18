@@ -274,6 +274,11 @@
       "src/main/java/com/dominiontrademarketing/kingdomcore/wild/**",
       "src/main/java/com/dominiontrademarketing/kingdomcore/rules/WildSettings.java",
       "src/main/resources/data/kingdom_core/kingdom_settings/wild.json",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/relic/**",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/rules/RelicSettings.java",
+      "src/main/resources/data/kingdom_core/kingdom_settings/relics.json",
+      "src/main/resources/assets/kingdom_core/blockstates/relic_pedestal.json",
+      "src/main/resources/assets/kingdom_core/models/block/relic_pedestal.json",
       "src/main/resources/data/kingdom_core/loot_table/wild/**",
       "src/main/resources/data/kingdom_core/worldgen/**",
       "src/main/resources/data/kingdom_core/structure/wild/**"

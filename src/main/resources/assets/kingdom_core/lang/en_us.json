@@ -526,5 +526,13 @@
   "item.kingdom_core.prospectors_charm": "Prospector's Charm",
   "item.kingdom_core.herbalists_charm": "Herbalist's Charm",
   "item.kingdom_core.riders_charm": "Rider's Charm",
-  "item.kingdom_core.hunters_charm": "Hunter's Charm"
+  "item.kingdom_core.hunters_charm": "Hunter's Charm",
+  "item.kingdom_core.golden_fleece": "Golden Fleece",
+  "item.kingdom_core.excalibur": "Excalibur",
+  "item.kingdom_core.holy_grail": "Holy Grail",
+  "item.kingdom_core.mjolnir": "Mjölnir",
+  "item.kingdom_core.pandoras_box": "Pandora's Box",
+  "item.kingdom_core.philosophers_stone": "Philosopher's Stone",
+  "item.kingdom_core.gjallarhorn": "Gjallarhorn",
+  "block.kingdom_core.relic_pedestal": "Relic Pedestal"
 }

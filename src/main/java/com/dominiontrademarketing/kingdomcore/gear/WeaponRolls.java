@@ -98,6 +98,8 @@ public final class WeaponRolls {
 
     /** Swords, axes, bows, crossbows, tridents, maces, and our class hammers, daggers, bows and staffs. */
     public static boolean isWeapon(Item item) {
+        // legendary relics are one of a kind: no random roll, no salvage, no reforge
+        if (item instanceof com.dominiontrademarketing.kingdomcore.relic.RelicItems.Marker) return false;
         return item instanceof SwordItem || item instanceof AxeItem || item instanceof ProjectileWeaponItem
                 || item instanceof TridentItem || item instanceof MaceItem || item instanceof GearWeapons.Staff;
     }

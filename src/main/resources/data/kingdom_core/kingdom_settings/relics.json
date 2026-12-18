@@ -1,0 +1,145 @@
+{
+  "_comment": "Legendary relics (Draft, owner's card 2026-12-18: one of each in the world, one relic per player). Each relic rests at one site, chosen once per world: 'ring' is the distance from the town centre in blocks, 'biomes' the biome tags (#) or ids it prefers. Clue pages come from Wild Caches once the player has beaten 'boss': 'clue_chance' per cache, a sure one after 'clue_pity' caches without. 'trial' is what a worthy player does at the pedestal: 'worthy' (nothing more), 'waves' (guardians, wave by wave; 'health' multiplies a named guardian's health) or 'offering' (hand over items). 'numbers' are that relic's power numbers. A relic goes home when its holder has not played for 'away_days'.",
+  "away_days": 14,
+  "clue_chance": 0.4,
+  "clue_pity": 3,
+  "trial_minutes": 10,
+  "relics": [
+    {
+      "id": "golden_fleece",
+      "name": "Golden Fleece",
+      "boss": "naga",
+      "boss_name": "the Naga",
+      "site": "the Fleece Grove",
+      "ring": [600, 900],
+      "biomes": ["#minecraft:is_forest"],
+      "legend": "A ram's fleece of living gold hangs on an old oak. The warden under it has not slept in a hundred years.",
+      "power": "While you carry it, you and your party earn 10% more coins.",
+      "how": "Beat the Sleepless Warden that guards the grove.",
+      "trial": {
+        "type": "waves",
+        "waves": [
+          [
+            {"id": "kingdom_core:greenwood_warden", "count": 1, "name": "The Sleepless Warden", "health": 3.0},
+            {"id": "kingdom_core:moss_wolf", "count": 2}
+          ]
+        ]
+      },
+      "numbers": {"coin_share": 0.10, "party_range": 64}
+    },
+    {
+      "id": "excalibur",
+      "name": "Excalibur",
+      "boss": "lich",
+      "boss_name": "the Twilight Lich",
+      "level": 15,
+      "site": "the Sword in the Stone",
+      "ring": [900, 1300],
+      "biomes": ["#minecraft:is_forest", "#c:is_plains"],
+      "legend": "A sword stands in a stone in a still pool. Many have pulled. It only comes free for the worthy.",
+      "power": "A sword for any class that always hits as hard as your best gear tier. 25% more damage to the undead, and a heavy attack sends out a wave of light.",
+      "how": "Be worthy: the Twilight Lich beaten and level 15. Then draw it.",
+      "trial": {"type": "worthy"},
+      "numbers": {"undead_bonus": 0.25, "wave_range": 7, "wave_share": 0.5, "wave_cooldown_seconds": 4}
+    },
+    {
+      "id": "holy_grail",
+      "name": "Holy Grail",
+      "boss": "minoshroom",
+      "boss_name": "the Minoshroom",
+      "site": "the Lost Chapel",
+      "ring": [1200, 1600],
+      "biomes": ["#minecraft:is_taiga", "#minecraft:is_forest", "#minecraft:is_hill"],
+      "legend": "The last keepers of the Grail still stand watch in a chapel no road leads to. The cup of a carpenter is not made of gold.",
+      "power": "Drink to fully heal yourself and every ally within 12 blocks. 5 minute cooldown.",
+      "how": "Pass the keepers' three trials, then pick the true cup.",
+      "trial": {
+        "type": "waves",
+        "choice": true,
+        "waves": [
+          [{"id": "kingdom_core:grave_knight", "count": 2}],
+          [{"id": "kingdom_core:bone_caller", "count": 1}, {"id": "kingdom_core:grave_knight", "count": 2}],
+          [{"id": "kingdom_core:grave_knight", "count": 1, "name": "Sir Hollow, the Last Keeper", "health": 3.0}, {"id": "kingdom_core:wailing_banshee", "count": 1}]
+        ]
+      },
+      "numbers": {"range": 12, "cooldown_seconds": 300}
+    },
+    {
+      "id": "mjolnir",
+      "name": "Mjölnir",
+      "boss": "hydra",
+      "boss_name": "the Hydra",
+      "site": "the Storm Peak",
+      "ring": [1600, 2100],
+      "biomes": ["#minecraft:is_mountain", "#minecraft:is_hill"],
+      "legend": "A hammer lies on a peak where the sky is never quiet. It answers only when the storm breaks.",
+      "power": "A hammer for any class that always hits as hard as your best gear tier. Right-click to throw it: it returns, and lightning jumps to 3 enemies nearby.",
+      "how": "Beat the storm spirits. The storm breaks, and then it can be lifted.",
+      "trial": {
+        "type": "waves",
+        "storm": true,
+        "waves": [
+          [{"id": "kingdom_core:cliff_harpy", "count": 3}],
+          [{"id": "kingdom_core:hill_troll", "count": 1, "name": "The Stormcaller", "health": 2.5}, {"id": "kingdom_core:cliff_harpy", "count": 2}]
+        ]
+      },
+      "numbers": {"throw_range": 16, "throw_cooldown_seconds": 8, "chain_targets": 3, "chain_range": 5, "chain_share": 0.5}
+    },
+    {
+      "id": "pandoras_box",
+      "name": "Pandora's Box",
+      "boss": "knight_phantom",
+      "boss_name": "the Knight Phantoms",
+      "site": "the Sealed Vault",
+      "ring": [1800, 2300],
+      "biomes": [],
+      "underground": true,
+      "legend": "Someone buried a box as deep as they could dig and sealed the door. They left a way down, so they must have wanted it found.",
+      "power": "Open it once a day. Usually a gift: coins, a gem or a blessing. Sometimes an ambush that pays well if you win.",
+      "how": "Drop into the vault in the Abyss and survive what guards the seal.",
+      "trial": {
+        "type": "waves",
+        "waves": [
+          [{"id": "kingdom_core:duskblade", "count": 2}, {"id": "kingdom_core:gloom_slime", "count": 2}],
+          [{"id": "kingdom_core:crystal_golem", "count": 1, "name": "The Vault Warden", "health": 2.5}]
+        ]
+      },
+      "numbers": {"cooldown_hours": 20, "ambush_chance": 0.3, "coins_min": 150, "coins_max": 400, "ambush_coins": 500, "blessing_minutes": 10}
+    },
+    {
+      "id": "philosophers_stone",
+      "name": "Philosopher's Stone",
+      "boss": "ur_ghast",
+      "boss_name": "the Ur-Ghast",
+      "site": "the Hidden Laboratory",
+      "ring": [2000, 2500],
+      "biomes": ["#minecraft:has_structure/swamp_hut", "#c:is_swamp", "#minecraft:is_forest"],
+      "legend": "The Alchemist's old master finished the Great Work and hid it. The stone asks a price: one perfect thing for another.",
+      "power": "Once a day, hold a gem in your other hand to raise it one grade, or a stack of common ore to turn it into coins.",
+      "how": "Lay a royal gem on the pedestal as the price.",
+      "trial": {"type": "offering", "offering": ["kingdom_core:royal_ruby", "kingdom_core:royal_sapphire", "kingdom_core:royal_topaz", "kingdom_core:royal_jade", "kingdom_core:royal_onyx", "kingdom_core:royal_moonstone"], "offering_name": "a royal gem"},
+      "numbers": {"cooldown_hours": 20, "ore_coins": 4}
+    },
+    {
+      "id": "gjallarhorn",
+      "name": "Gjallarhorn",
+      "boss": "alpha_yeti",
+      "boss_name": "the Alpha Yeti",
+      "site": "the Frozen Watch",
+      "ring": [2400, 3000],
+      "biomes": ["#c:is_snowy", "#minecraft:spawns_snow_foxes", "#minecraft:is_mountain"],
+      "legend": "A watchman's horn hangs at a post the snow took long ago. The dead who kept that watch still come when it sounds.",
+      "power": "Blow it to call 3 ghost warriors who fight beside you for 20 seconds. 10 minute cooldown, and the whole realm hears it.",
+      "how": "Hold the watch post against three waves from the ice.",
+      "trial": {
+        "type": "waves",
+        "waves": [
+          [{"id": "kingdom_core:blizzard_wraith", "count": 3}],
+          [{"id": "kingdom_core:frost_troll", "count": 1}, {"id": "kingdom_core:blizzard_wraith", "count": 2}],
+          [{"id": "kingdom_core:frost_troll", "count": 1, "name": "The Jarl of the Thaw", "health": 3.0}, {"id": "kingdom_core:blizzard_wraith", "count": 2}]
+        ]
+      },
+      "numbers": {"cooldown_seconds": 600, "warriors": 3, "seconds": 20, "strike_damage": 6, "strike_range": 10}
+    }
+  ]
+}
