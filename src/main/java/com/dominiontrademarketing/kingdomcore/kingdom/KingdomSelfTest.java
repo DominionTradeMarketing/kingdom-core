@@ -155,10 +155,12 @@ public final class KingdomSelfTest {
             if (!clan.crest.equals("wolf")) bad.add("crest: " + clan.crest);
 
             guideStep(king, "keep", bad);
-            // the Keep snaps to the Heart's cell even when aimed one cell over (the play test slid off the Heart)
+            // the first Keep can be moved to another cell of the land: the Heart goes with it
             Planner.Plan aimed = Planner.plan(level, clan, Definitions.modules().get("keep"), 1, new BlockPos(baseX + 3 - 16, Y, baseZ + 3 + 16), 0, null);
-            if (!aimed.area(clan.heartDim).contains(clan.heartDim, clan.heart.getX(), clan.heart.getZ()))
-                bad.add("keep aimed one cell over didn't snap to the Heart: " + aimed.origin());
+            if (!aimed.ok() || aimed.origin().getX() != baseX - 16 || aimed.origin().getZ() != baseZ + 16)
+                bad.add("first keep aimed one cell over: " + aimed.origin() + " " + aimed.problem());
+            BlockPos movedHeart = Planner.heartIn(Definitions.modules().get("keep"), aimed);
+            if (!aimed.area(clan.heartDim).contains(clan.heartDim, movedHeart.getX(), movedHeart.getZ())) bad.add("moved keep's heart outside it: " + movedHeart);
             // the Waykeeper's landing by a far gate whose chunk isn't loaded is on the ground, not the bottom of the world
             BlockPos farGate = new BlockPos(baseX + 4000, 90, baseZ + 4000);
             boolean wasLoaded = level.hasChunk((farGate.getX() + 12) >> 4, (farGate.getZ() + 12) >> 4);
@@ -211,6 +213,18 @@ public final class KingdomSelfTest {
                     if (!level.getBlockState(wallAt).equals(wallWas)) bad.add("repair: wall not restored (" + msg.getString() + ")");
                     if (!level.getBlockState(airAt).isAir()) bad.add("repair: dirt in the hall not cleared");
                     if (!level.getBlockState(airAt2).is(Blocks.DIAMOND_BLOCK)) bad.add("repair: removed a player's block");
+                    // after an update changes the blueprint, the building catches up on its own; a player's block stays
+                    keepM.blueprint = 0;
+                    level.setBlock(wallAt, Blocks.AIR.defaultBlockState(), 2);
+                    Clan.PlacedModule refreshed = null;
+                    for (int i = 0; i < 64 && refreshed != keepM; i++) {
+                        refreshed = Kingdoms.refreshOutdated(server);
+                        ModuleBuilder.finishAll();
+                        if (keepM.blueprint == Kingdoms.stampOf(keepM)) break;
+                    }
+                    if (keepM.blueprint != Kingdoms.stampOf(keepM)) bad.add("auto refresh: Keep not brought up to its blueprint");
+                    if (!level.getBlockState(wallAt).equals(wallWas)) bad.add("auto refresh: wall not restored");
+                    if (!level.getBlockState(airAt2).is(Blocks.DIAMOND_BLOCK)) bad.add("auto refresh: removed a player's block");
                     level.setBlock(airAt2, Blocks.AIR.defaultBlockState(), 2);
                     if (!Kingdoms.repairOps(level, keepM, Definitions.modules().get("keep"), Definitions.themes().get(keepM.theme)).isEmpty())
                         bad.add("repair: still blocks to fix after repairing");
@@ -254,6 +268,10 @@ public final class KingdomSelfTest {
                 if (!p.ok()) bad.add(mods[i] + ": " + p.message().getString());
                 else check(level, clan.firstOf(mods[i]), bad);
             }
+            // once other buildings stand, the Keep (were it rebuilt) snaps to the Heart's cell again
+            Planner.Plan snapped = Planner.plan(level, clan, Definitions.modules().get("keep"), 1, new BlockPos(baseX + 3 - 16, Y, baseZ + 3 + 16), 0, clan.firstOf("keep"));
+            if (!snapped.area(clan.heartDim).contains(clan.heartDim, clan.heart.getX(), clan.heart.getZ()))
+                bad.add("keep with buildings around didn't snap to the Heart: " + snapped.origin());
             // a wall along the north side of an empty cell, and a tower in its far corner
             Kingdoms.Placed wall = Kingdoms.placeResult(king, "wall", "dread", new BlockPos(baseX - 16 + 8, Y, baseZ - 16 + 1), 0, 0);
             ModuleBuilder.finishAll();
@@ -294,12 +312,34 @@ public final class KingdomSelfTest {
                     }
                 }
                 if (mine != null) level.setBlock(mine, Blocks.DIAMOND_BLOCK.defaultBlockState(), 2);
+                // a wall left over from an older version of the blueprint (another theme's block in a spot the upgrade
+                // doesn't change): the upgrade must still bring it to the new blueprint, no Repair needed
+                BlockPos stale = null;
+                BlockState staleWant = null;
+                BlockState staleBlock = null;
+                for (BlockState other : ModuleBlocks.blocks(Definitions.modules().get(forge.module),
+                        Definitions.themes().get(forge.theme.equals("dread") ? "arcane" : "dread"), 1, forge.origin, forge.rot).values()) {
+                    if (!other.isAir() && !other.hasBlockEntity() && other.isCollisionShapeFullBlock(level, forge.origin)) { staleBlock = other; break; }
+                }
+                for (Map.Entry<BlockPos, BlockState> e : l1.entrySet()) {
+                    BlockState next = l2.get(e.getKey());
+                    if (staleBlock != null && !e.getValue().isAir() && !e.getValue().hasBlockEntity() && next != null && next.equals(e.getValue())
+                            && e.getKey().getY() > Y + 1 && !e.getKey().equals(mine) && next.getBlock() != staleBlock.getBlock()) {
+                        stale = e.getKey();
+                        staleWant = next;
+                        break;
+                    }
+                }
+                if (stale != null) level.setBlock(stale, staleBlock, 2);
                 long bank = clan.bank;
                 var msg = Kingdoms.upgrade(king, forge.uid);
                 ModuleBuilder.finishAll();
                 if (forge.level != 2) bad.add("upgrade: " + msg.getString());
                 if (clan.bank >= bank) bad.add("upgrade was free");
                 if (mine != null && !level.getBlockState(mine).is(Blocks.DIAMOND_BLOCK)) bad.add("player block lost in upgrade");
+                if (stale == null) bad.add("upgrade: no spot found for the old-blueprint check");
+                else if (!ModuleBuilder.same(level.getBlockState(stale), staleWant))
+                    bad.add("upgrade left an old-blueprint block at " + stale + ": " + level.getBlockState(stale) + " (needed Repair)");
                 check(level, forge, bad, mine);
                 // re-theme
                 String to = forge.theme.equals("dread") ? "arcane" : "dread";
@@ -355,6 +395,24 @@ public final class KingdomSelfTest {
             Kingdoms.tierUp(king);
             ModuleBuilder.finishAll();
             if (clan.tier != 1) bad.add("tier up failed: " + Kingdoms.tierUpProblem(server, clan));
+            else {
+                // every tier-up raises the Keep a level, built right away
+                Clan.PlacedModule grown = clan.firstOf("keep");
+                if (grown == null || grown.level < 2) bad.add("tier up: Keep didn't grow to level II (" + (grown == null ? "no keep" : grown.level) + ")");
+                else check(level, grown, bad);
+            }
+
+            // Crown: every boss gate, not a final boss that doesn't exist yet
+            int tierWas = clan.tier;
+            clan.tier = com.dominiontrademarketing.kingdomcore.rules.KingdomTiers.MAX_TIER - 1;
+            String crown = Kingdoms.tierUpProblem(server, clan);
+            if (crown == null || !crown.contains("every boss gate")) bad.add("crown without every gate: " + crown);
+            java.util.Set<String> clears = data.player(king.getUUID()).bossClears;
+            java.util.Set<String> clearsWas = new java.util.HashSet<>(clears);
+            clears.addAll(Definitions.dungeons().keySet());
+            if (Kingdoms.tierUpProblem(server, clan) != null) bad.add("crown blocked with every gate beaten: " + Kingdoms.tierUpProblem(server, clan));
+            clears.retainAll(clearsWas);
+            clan.tier = tierWas;
 
             // crafting stations, wards, runes and production
             craftCheck(server, king, clan, bad, notes, baseX, baseZ);
@@ -489,11 +547,16 @@ public final class KingdomSelfTest {
             clan.stock.remove("minecraft:wheat");
             long now = System.currentTimeMillis();
             f.lastProduced = now - 2 * 3_600_000L;
-            int madeItems = Production.run(clan, now);
+            int madeItems = Production.run(clan, now, false);
             int wheat = clan.stock.getOrDefault("minecraft:wheat", 0);
             double expect = Definitions.production().rates("farm", 1).getOrDefault("minecraft:wheat", 0.0) * 2 * (1 + Definitions.production().bonus(Production.pylons(clan)));
             if (wheat != (int) Math.floor(expect)) bad.add("farm made " + wheat + " wheat, expected " + expect);
             notes.add("produced=" + madeItems);
+            // the Steward sells the farm's goods into the clan bank
+            long bankBefore = clan.bank;
+            Production.run(clan, now);
+            if (clan.bank <= bankBefore) bad.add("steward sold nothing (bank " + bankBefore + " -> " + clan.bank + ")");
+            if (clan.stock.getOrDefault("minecraft:wheat", 0) >= wheat) bad.add("steward left the wheat in the stock");
         }
         king.getInventory().clearContent();
     }
@@ -544,7 +607,7 @@ public final class KingdomSelfTest {
         if (farm != null) {
             clan.stock.remove("minecraft:wheat");
             farm.lastProduced = now - 2 * 3_600_000L;
-            Production.run(clan, now);
+            Production.run(clan, now, false);
             int wheat = clan.stock.getOrDefault("minecraft:wheat", 0);
             double expect = Definitions.production().rates("farm", farm.level).getOrDefault("minecraft:wheat", 0.0) * 2
                     * (1 + Definitions.production().bonus(Production.pylons(clan))) * 2;

@@ -85,7 +85,7 @@ public final class KingdomGuide {
         if (!clan.has("keep")) {
             String theme = clan.themes.iterator().next();
             return new Step(5, "keep", "Build the Keep on your Heart (free)",
-                    "Press the button for a Keep blueprint, hold it, look at the ground by the Heart and right-click. R turns it.",
+                    "Press the button for a Keep blueprint and hold it: a green ghost shows where it goes. Right-click to set it down, slide it with the arrow keys if you like (the Heart moves with it), then right-click again to build.",
                     "Get the Keep blueprint", "kingdom clan blueprint keep " + theme, heart, "press I, Build tab, Keep");
         }
         if (ClanNpcs.slotsUsed(clan) == 0) {
@@ -155,7 +155,7 @@ public final class KingdomGuide {
         d.subtitle("A home base for your clan");
         if (now == null) {
             d.chip("Kingdom started", "good");
-            d.greet("Your kingdom is up and running. Press I for the Kingdom Book to build more.");
+            d.greet("Your kingdom is up and running. Press I for the Kingdom Book to build more. Every building, upgrade and new tier costs clan coins only.");
         } else {
             d.chip("Step " + now.number() + " of " + STEPS, "info");
             d.greet(now.id().equals("naga") ? "Beat the Naga, and you can found a kingdom with your clan."
@@ -183,7 +183,9 @@ public final class KingdomGuide {
                 d.locked(all[i][1], n + ". " + all[i][2], "After step " + (n - 1) + ".");
             }
         }
-        d.after("The box on the right of your screen shows the current step too. Press I any time for the Kingdom Book.");
+        d.after("Building costs coins only, no blocks or boss drops. The clan bank pays first and the builder covers the rest; "
+                + "anyone can chip in from the Kingdom Book's Treasury tab. "
+                + "The box on the right of your screen shows the current step too. Press I any time for the Kingdom Book.");
         d.close("Close");
         ClientSync.openDialog(player, d);
     }

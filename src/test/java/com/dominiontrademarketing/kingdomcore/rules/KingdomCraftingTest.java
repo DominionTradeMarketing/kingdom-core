@@ -129,6 +129,21 @@ class KingdomCraftingTest {
         assertEquals(16.0, p.rates("farm", 1).get("minecraft:wheat"));
         assertTrue(p.cap(3) > p.cap(1) && p.cap(1) > p.cap(0));
         assertEquals(p.pylonBonusMax(), p.bonus(100));
+        // Farms and Lumber Yards earn coins; recipe goods are never sold
+        assertTrue(p.coinsPerHour(p.rates("farm", 1)) >= 5, "farm earns");
+        assertTrue(p.coinsPerHour(p.rates("lumber_yard", 1)) >= 5, "lumber yard earns");
+        for (String kept : List.of("minecraft:coal", "minecraft:raw_iron", "minecraft:golden_carrot", "kingdom_core:ley_crystal", "minecraft:amethyst_shard"))
+            assertFalse(p.sell().containsKey(kept), kept + " is a recipe good");
+    }
+
+    @Test
+    void stewardSellsWholeCoinsOnly() {
+        Map<String, Integer> stock = new HashMap<>(Map.of("minecraft:wheat", 10, "minecraft:coal", 5));
+        long coins = ProductionSettings.sell(Map.of("minecraft:wheat", 0.25), stock);
+        assertEquals(2, coins);
+        assertEquals(2, stock.get("minecraft:wheat"));
+        assertEquals(5, stock.get("minecraft:coal"));
+        assertEquals(0, ProductionSettings.sell(Map.of("minecraft:wheat", 0.25), stock));
     }
 
     @Test

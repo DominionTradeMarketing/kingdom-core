@@ -103,6 +103,7 @@ public class KingdomCore {
         bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownLabels::onEntityJoin);
         bus.addListener(Skills::onLogin);
         bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownMobs::onEntityJoin);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownChatter::onEntityJoin);
         bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownMobs::onLivingDeath);
         bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownMobs::onFinalizeSpawn);
         bus.addListener(com.dominiontrademarketing.kingdomcore.enemy.VanillaSpawns::onFinalizeSpawn);
@@ -174,6 +175,7 @@ public class KingdomCore {
         bus.addListener(KingdomCore::onServerTick);
         bus.addListener(KingdomCore::onServerStopped);
         DiscordBridge.register(bus);
+        com.dominiontrademarketing.kingdomcore.discord.PlayerCommandList.register(bus);
         com.dominiontrademarketing.kingdomcore.update.ClientVersion.register(bus);
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) com.dominiontrademarketing.kingdomcore.client.ClientVersionClient.init();
         com.dominiontrademarketing.kingdomcore.travel.FastTravel.register(bus);
@@ -203,6 +205,7 @@ public class KingdomCore {
         CompanionManager.tick(event.getServer());
         TownBuilder.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.town.TownMobs.tick(event.getServer());
+        com.dominiontrademarketing.kingdomcore.town.TownChatter.tick(event.getServer());
         ModuleBuilder.tick(event.getServer());
         Blueprints.tick(event.getServer());
         KingdomEvents.tick(event.getServer());

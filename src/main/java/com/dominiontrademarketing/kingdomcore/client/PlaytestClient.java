@@ -105,6 +105,9 @@ public final class PlaytestClient {
         SECTION_KEYS.put("World enemies", "enemies");
         SECTION_KEYS.put("Rare bosses", "bosses");
         SECTION_KEYS.put("Clan: Heart, Keep, Steward and raid", "clan");
+        SECTION_KEYS.put("Player levels: XP, level up, HUD bar, Level screen", "levels");
+        SECTION_KEYS.put("Combat: Better Combat swings, dodge, damage numbers, heavy attack", "combat");
+        SECTION_KEYS.put("Wild sites: natural ruins and camps, guards, your own share, the journal", "wild");
     }
     /** Sections that need another one first in a targeted run (fast travel needs the Naga gate visited). */
     private static final Map<String, List<String>> SECTION_NEEDS = Map.of("travel", List.of("naga"));
@@ -614,6 +617,9 @@ public final class PlaytestClient {
             return;
         }
         int[] g = arr(gates.getAsJsonArray("naga"));
+        // A section that fought just before (classes in a split run) leaves the player in combat, and
+        // dungeons can't be joined in combat: wait the combat timer out first.
+        waitTicks(s, (int) com.dominiontrademarketing.kingdomcore.rules.CombatTimer.COMBAT_TICKS + 30);
         // Stand 3 blocks from the gate stone: inside the enter range (6), clear of the shrine's posts, stumps and frame.
         tp(s, g[0] + 0.5, g[1], g[2] + 3.5, g[0], g[1] + 2, g[2]);
         shot(s, "naga-gate");
@@ -1556,8 +1562,11 @@ public final class PlaytestClient {
             return false;
         }, 100);
         shot(s, "clan-heart");
+        // the Kingdom Book's next-step strip while the kingdom starts: pick a theme (Kingdom tab), then the Keep (Build tab)
+        bookTab(s, "kingdom", "kingdom-book-step-theme", new int[] {4});
         // build the Keep from a blueprint, looking at the ground next to the Heart
         cmd(s, "kingdom clan theme stone");
+        bookTab(s, "build", "kingdom-book-step-keep", new int[] {4});
         // empty bag first: the starter weapons from trying every class fill the hotbar, and the blueprint must land in it
         cmd(s, "clear @s");
         cmd(s, "kingdom clan blueprint keep stone");
@@ -1596,6 +1605,20 @@ public final class PlaytestClient {
             });
         });
         shot(s, "keep-blueprint-preview");
+        // right-click sets the ghost down; then it slides a cell with the arrow keys (and back), and right-click builds
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+        });
+        waitFor(s, "the blueprint ghost to be set down", com.dominiontrademarketing.kingdomcore.client.KingdomPreview::isPinned, 60);
+        run(s, () -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(new com.dominiontrademarketing.kingdomcore.network.KingdomActionPayload(
+                com.dominiontrademarketing.kingdomcore.network.KingdomActionPayload.BLUEPRINT, com.dominiontrademarketing.kingdomcore.kingdom.Blueprints.LEFT)));
+        waitTicks(s, 15);
+        shot(s, "keep-blueprint-moved");
+        run(s, () -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(new com.dominiontrademarketing.kingdomcore.network.KingdomActionPayload(
+                com.dominiontrademarketing.kingdomcore.network.KingdomActionPayload.BLUEPRINT, com.dominiontrademarketing.kingdomcore.kingdom.Blueprints.RIGHT)));
+        waitTicks(s, 15);
+        check(s, () -> com.dominiontrademarketing.kingdomcore.client.KingdomPreview.isPinned() ? null : "the blueprint ghost came loose after moving it");
         run(s, () -> {
             chatMark = CHAT.size();
             Minecraft mc = Minecraft.getInstance();
@@ -1624,7 +1647,7 @@ public final class PlaytestClient {
             Minecraft mc = Minecraft.getInstance();
             net.minecraft.core.BlockPos heart = null;
             var at = new net.minecraft.core.BlockPos(w[0], w[1], w[2]);
-            for (var p : net.minecraft.core.BlockPos.betweenClosed(at.offset(-16, -12, -16), at.offset(16, 12, 16))) {
+            for (var p : net.minecraft.core.BlockPos.betweenClosed(at.offset(-28, -12, -28), at.offset(28, 12, 28))) {
                 if (com.dominiontrademarketing.kingdomcore.kingdom.HeartPedestal.isHeart(mc.level.getBlockState(p))) {
                     heart = p.immutable();
                     break;
@@ -1676,6 +1699,9 @@ public final class PlaytestClient {
             return true;
         });
         keyScreen(s, "key.kingdom_core.open_kingdom_book", "KingdomScreen", "kingdom-book");
+        // every tab of the book at the person's GUI scale (4 on 1920x1080) and the smaller ones: nothing may cross the
+        // spine, run off a page or sit under the footer (play test 2026-12-18: "Ui is bad")
+        for (String tab : new String[] {"kingdom", "build", "buildings", "treasury"}) bookTab(s, tab, "kingdom-book-" + tab, new int[] {4, 3, 2});
         cmd(s, "kingdom admin raid playtesters");
         // kingdom raids are called sieges in game now (the admin command keeps the old name)
         waitFor(s, "the siege to start", () -> chatSince().toLowerCase(Locale.ROOT).contains("siege"), 100);
@@ -1839,6 +1865,71 @@ public final class PlaytestClient {
             }
             return true;
         }, 140);
+        waterCrossing(s);
+    }
+
+    /**
+     * Water: a glass tank of deep water high above town (nothing of the town is touched). Drop in, whistle while
+     * swimming: the mount must rise and stand ON the water, then trot across it at land speed. Step off: the rider
+     * swims with the strong-swimmer bonus. The tank is removed again.
+     */
+    private static double[] waterHome = {0, 0, 0};
+
+    private static void waterCrossing(List<Step> s) {
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            waterHome = new double[] {mc.player.getX(), mc.player.getY(), mc.player.getZ()};
+        });
+        cmd(s, "execute at @s run fill ~-4 244 ~-4 ~4 254 ~40 glass");
+        cmd(s, "execute at @s run fill ~-3 245 ~-3 ~3 254 ~39 water");
+        cmd(s, "tp @s ~ 255.2 ~ 0 10");
+        waitFor(s, "swimming in the test tank", () -> Minecraft.getInstance().player.isInWater(), 60);
+        waitTicks(s, 10);
+        cmd(s, "kingdom mount whistle");
+        waitFor(s, "on the mount in deep water", () -> Minecraft.getInstance().player.getVehicle() instanceof com.dominiontrademarketing.kingdomcore.mount.MountEntity, 60);
+        waitFor(s, "the mount standing on the water", () -> {
+            net.minecraft.world.entity.Entity m = Minecraft.getInstance().player.getVehicle();
+            return m != null && m.onGround() && m.getY() > 254.3;
+        }, 80);
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            net.minecraft.world.entity.Entity m = mc.player.getVehicle();
+            if (m == null) problem("thrown off the mount in deep water");
+            else note(String.format(Locale.ROOT, "mount stands on the water at y %.2f (water top 254.89)", m.getY()));
+            if (mc.player.isEyeInFluid(net.minecraft.tags.FluidTags.WATER)) problem("the rider's head is under water while mounted");
+            mc.player.setYRot(0f);
+            mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+            mountStart = new double[] {mc.player.getX(), mc.player.getZ()};
+            mc.options.keyUp.setDown(true);
+        });
+        waitTicks(s, 50);
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            mc.options.keyUp.setDown(false);
+            double dx = mc.player.getX() - mountStart[0], dz = mc.player.getZ() - mountStart[1];
+            double moved = Math.sqrt(dx * dx + dz * dz);
+            note(String.format(Locale.ROOT, "rode %.1f blocks across water in 2.5 seconds (a swimming horse manages ~3)", moved));
+            if (moved < 8) problem(String.format(Locale.ROOT, "the mount only crossed %.1f blocks of water in 2.5 seconds", moved));
+            if (!(mc.player.getVehicle() instanceof com.dominiontrademarketing.kingdomcore.mount.MountEntity)) problem("thrown off the mount while crossing water");
+        });
+        shot(s, "mount-on-water");
+        run(s, () -> Minecraft.getInstance().options.keyShift.setDown(true));
+        waitTicks(s, 6);
+        run(s, () -> Minecraft.getInstance().options.keyShift.setDown(false));
+        waitFor(s, "off the mount, in the water", () -> !Minecraft.getInstance().player.isPassenger(), 40);
+        waitTicks(s, 10);
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+            double swim = mc.player.getAttributeValue(net.neoforged.neoforge.common.NeoForgeMod.SWIM_SPEED);
+            note(String.format(Locale.ROOT, "swim speed on the client: x%.2f", swim));
+            if (swim < 1.5) problem("no strong-swimmer bonus on the client (swim speed x" + swim + ")");
+        });
+        cmd(s, "execute at @s run fill ~-12 244 ~-44 ~12 254 ~44 air replace water");
+        cmd(s, "execute at @s run fill ~-12 244 ~-44 ~12 254 ~44 air replace glass");
+        run(s, () -> Minecraft.getInstance().player.connection.sendCommand(
+                String.format(Locale.ROOT, "tp @s %.2f %.2f %.2f", waterHome[0], waterHome[1], waterHome[2])));
+        waitTicks(s, 20);
     }
 
     private static void section(List<Step> s, String name) {
@@ -1971,6 +2062,28 @@ public final class PlaytestClient {
         check(s, () -> expect.isEmpty() || screenName().equals(expect) ? null : key + " opened " + screenName() + ", expected " + expect);
         layout(s, shotName);
         shot(s, shotName);
+        close(s);
+    }
+
+    /** Opens a Kingdom Book tab, checks its layout at every test size, and screenshots it at each GUI scale given. */
+    private static void bookTab(List<Step> s, String tab, String shotName, int[] scales) {
+        close(s);
+        cmd(s, "kingdom clan book " + tab);
+        waitFor(s, "the Kingdom Book (" + tab + ")", () -> screenName().equals("KingdomScreen"), 60);
+        layout(s, "Kingdom Book " + tab);
+        for (int scale : scales) {
+            run(s, () -> {
+                Minecraft mc = Minecraft.getInstance();
+                mc.options.guiScale().set(scale);
+                mc.resizeDisplay();
+            });
+            shot(s, shotName + "-gui" + scale);
+        }
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            mc.options.guiScale().set(0);
+            mc.resizeDisplay();
+        });
         close(s);
     }
 
