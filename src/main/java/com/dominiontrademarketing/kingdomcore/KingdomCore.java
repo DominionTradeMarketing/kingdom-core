@@ -122,6 +122,9 @@ public class KingdomCore {
         bus.addListener(EventPriority.LOWEST, DungeonManager::onLivingDeath);
         bus.addListener(DungeonManager::onExperienceDrop);
         bus.addListener(com.dominiontrademarketing.kingdomcore.dungeon.BossLoot::onDrops);
+        // Dungeon enemy drops go straight into the bag (lowest: after quest items and weapon rolls are added).
+        bus.addListener(EventPriority.LOWEST, com.dominiontrademarketing.kingdomcore.dungeon.DungeonFloor::onDrops);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.dungeon.DungeonFloor::onProjectileImpact);
         bus.addListener(com.dominiontrademarketing.kingdomcore.qol.SharedLoot::onLivingDeath);
         bus.addListener(DungeonManager::onClone);
         bus.addListener(net.neoforged.bus.api.EventPriority.LOWEST, com.dominiontrademarketing.kingdomcore.rules.KeepGear::onDeath);
@@ -201,6 +204,7 @@ public class KingdomCore {
         Abilities.tick(event.getServer());
         Passives.tick(event.getServer());
         DungeonManager.tick(event.getServer());
+        com.dominiontrademarketing.kingdomcore.dungeon.DungeonFloor.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.dungeon.BossGates.tick(event.getServer());
         CompanionManager.tick(event.getServer());
         TownBuilder.tick(event.getServer());
