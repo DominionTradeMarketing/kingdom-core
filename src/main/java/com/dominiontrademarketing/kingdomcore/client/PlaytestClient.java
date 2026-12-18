@@ -1829,22 +1829,28 @@ public final class PlaytestClient {
             tp(x, ox - e[3] * 4, e[1] + 2, oz - e[4] * 4, ox + e[3] * 5, e[1] - 2, oz + e[4] * 5);
             shot(x, "cave-entrance");
             tp(x, ox, e[1], oz, ox + e[3] * 10, e[1] - 3, oz + e[4] * 10);
-            // the spot in front of the mouth is level with the path (2026-12-18, entrance 968 179 9: it was a block
-            // lower, and W alone can't climb a full block)
             waitFor(x, "the land around the entrance to load", PlaytestClient::landLoaded, 20 * 60);
-            run(x, () -> {
-                // a worn path block is a little lower than a full block
-                double at = Minecraft.getInstance().player.getY();
-                if (at < e[1] - 0.2 || at > e[1] + 0.2) {
-                    problem("the spot in front of the cave mouth is at " + String.format(Locale.ROOT, "%.2f", at) + ", the path is at " + e[1] + " (not a level way in)");
-                }
-            });
             // nothing to push us off the steps: a 2026-12-18 run drifted sideways onto the ground beside the cut with
             // 8 creatures (clan helpers, animals) around
             cmd(x, "kill @e[type=!minecraft:player,type=!minecraft:item_frame,distance=..32]");
             // back on the middle of the path: siege raiders around us had pushed us two blocks sideways before they
             // were killed, and W then walked along the ground beside the cut (batch 2026-12-18 at 807 111 -23)
             tp(x, ox, e[1], oz, ox + e[3] * 10, e[1] - 3, oz + e[4] * 10);
+            // the spot in front of the mouth is level with the path (2026-12-18, entrance 968 179 9: it was a block
+            // lower, and W alone can't climb a full block). Checked here, after the mobs are gone and we are back on
+            // the spot: before that, siege raiders shoved us off it and down the slope (807 111 -23: "at 109.50")
+            waitTicks(x, 10);
+            run(x, () -> {
+                var p = Minecraft.getInstance().player;
+                boolean onSpot = Math.abs(p.getX() - ox) < 0.7 && Math.abs(p.getZ() - oz) < 0.7;
+                // a worn path block is a little lower than a full block
+                double at = p.getY();
+                if (onSpot && (at < e[1] - 0.2 || at > e[1] + 0.2)) {
+                    problem("the spot in front of the cave mouth is at " + String.format(Locale.ROOT, "%.2f", at) + " (" + p.blockPosition().toShortString()
+                            + "), the path is at " + e[1] + " (not a level way in)");
+                }
+                if (!onSpot) note("pushed off the spot in front of the mouth to " + p.blockPosition().toShortString() + " before the walk");
+            });
             // in: down the first flight, along the landing, down the second flight
             walk(x, e[3], e[4], (e[5] + 6) * 5 + 20);
             if (e[8] > 0) {
