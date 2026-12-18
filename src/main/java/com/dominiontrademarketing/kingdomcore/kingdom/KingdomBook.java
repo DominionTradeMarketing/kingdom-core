@@ -176,6 +176,17 @@ public final class KingdomBook {
             n.addProperty("boss", Kingdoms.bossName(boss));
             n.addProperty("bossBeaten", boss.isEmpty() || Kingdoms.bossBeaten(player.server, clan, boss));
             n.addProperty("cost", Kingdoms.costText(k.coinsFor(next), ModuleBlocks.materials(k.materialsFor(next), null)).getString());
+            // the same cost as icons for the Kingdom tab: coins, then each material with what the clan stock holds
+            n.addProperty("coins", k.coinsFor(next));
+            JsonArray items = new JsonArray();
+            for (Map.Entry<String, Integer> e : ModuleBlocks.materials(k.materialsFor(next), null).entrySet()) {
+                JsonObject j = new JsonObject();
+                j.addProperty("item", e.getKey());
+                j.addProperty("count", e.getValue());
+                j.addProperty("have", clan.stock.getOrDefault(e.getKey(), 0));
+                items.add(j);
+            }
+            n.add("items", items);
             n.addProperty("cells", KingdomTiers.cells(next));
             String problem = Kingdoms.tierUpProblem(player.server, clan);
             if (problem != null) n.addProperty("problem", problem);

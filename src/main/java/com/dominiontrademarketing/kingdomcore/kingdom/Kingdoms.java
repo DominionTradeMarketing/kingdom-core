@@ -409,11 +409,15 @@ public final class Kingdoms {
     }
 
     public static Placed placeResult(ServerPlayer player, String moduleId, String themeId, BlockPos target, int rot, int moveUid) {
-        Component msg = placeInner(player, moduleId, themeId, target, rot, moveUid);
+        return placeResult(player, moduleId, themeId, target, rot, moveUid, 0);
+    }
+
+    public static Placed placeResult(ServerPlayer player, String moduleId, String themeId, BlockPos target, int rot, int moveUid, int lift) {
+        Component msg = placeInner(player, moduleId, themeId, target, rot, moveUid, lift);
         return new Placed(msg.getStyle().getColor() != null && msg.getStyle().getColor().equals(net.minecraft.network.chat.TextColor.fromLegacyFormat(ChatFormatting.GREEN)), msg);
     }
 
-    private static Component placeInner(ServerPlayer player, String moduleId, String themeId, BlockPos target, int rot, int moveUid) {
+    private static Component placeInner(ServerPlayer player, String moduleId, String themeId, BlockPos target, int rot, int moveUid, int lift) {
         Clan clan = clanOf(player);
         if (clan == null) return Chat.error("You're not in a clan.");
         ModuleDefinition def = Definitions.modules().get(moduleId);
@@ -430,7 +434,7 @@ public final class Kingdoms {
             if (locked != null) return Chat.error(locked);
         }
         if (ModuleBuilder.busy()) return Chat.error("Builders are busy with another building. Try again in a few seconds.");
-        Planner.Plan plan = Planner.plan(level, clan, def, buildLevel, target, rot, moving);
+        Planner.Plan plan = Planner.plan(level, clan, def, buildLevel, target, rot, moving, lift);
         if (!plan.ok()) return Chat.error(plan.problem());
 
         Clan.PlacedModule placed;

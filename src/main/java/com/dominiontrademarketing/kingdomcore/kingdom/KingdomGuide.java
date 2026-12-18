@@ -85,7 +85,7 @@ public final class KingdomGuide {
         if (!clan.has("keep")) {
             String theme = clan.themes.iterator().next();
             return new Step(5, "keep", "Build the Keep on your Heart (free)",
-                    "Press the button for a Keep blueprint, hold it, look at the ground by the Heart and right-click. R turns it.",
+                    "Press the button for a Keep blueprint and hold it: a green ghost shows where it goes. Right-click to set it down, slide it with the arrow keys if you like (the Heart moves with it), then right-click again to build.",
                     "Get the Keep blueprint", "kingdom clan blueprint keep " + theme, heart, "press I, Build tab, Keep");
         }
         if (ClanNpcs.slotsUsed(clan) == 0) {
