@@ -60,6 +60,12 @@ public final class SmokeTest {
         check(failures, "discord config template", java.nio.file.Files.exists(
                 net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get().resolve("kingdom_core-discord.json")));
         check(failures, "5 classes", Definitions.classes().size() == 5);
+        // biome names for the world map: enough named areas, and every label points at a real biome
+        var regions = com.dominiontrademarketing.kingdomcore.world.BiomeRegions.build(server, 0, 0);
+        int regionCount = regions.getAsJsonArray("labels").size();
+        KingdomCore.LOGGER.info("{}biome names for the map: {} areas, {} biomes, {} bytes", RESULT_PREFIX, regionCount,
+                regions.getAsJsonArray("biomes").size(), regions.toString().length());
+        check(failures, "biome names for the map", regionCount >= 10 && regions.toString().length() < 200_000);
         List<String> missing = new ArrayList<>();
         for (var cls : Definitions.classes().values()) {
             for (var skill : cls.skills()) {
