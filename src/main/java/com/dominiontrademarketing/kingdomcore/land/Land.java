@@ -120,7 +120,7 @@ public final class Land {
             if (z.getValue().contains(dim, pos.getX(), pos.getZ())) return new Owner(zoneLabel(z.getKey()), null, false);
         }
         for (Clan c : KingdomData.get(server).clans().values()) {
-            Area t = c.territory();
+            Area t = c.walledLand();
             if (t != null && t.contains(dim, pos.getX(), pos.getZ())) return new Owner("the kingdom of " + c.name, c, false);
         }
         return null;

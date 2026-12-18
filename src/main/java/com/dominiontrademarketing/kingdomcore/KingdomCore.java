@@ -256,6 +256,7 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.dungeon.BossGates.reset();
         TownBuilder.reset();
         ModuleBuilder.reset();
+        com.dominiontrademarketing.kingdomcore.kingdom.KingdomRoads.reset();
         Land.reset();
         Clans.reset();
         com.dominiontrademarketing.kingdomcore.kingdom.ClanNpcs.reset();
