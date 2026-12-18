@@ -252,7 +252,8 @@ public final class SmokeTest {
             var area = new net.minecraft.world.phys.AABB(o).inflate(m.sizeX() + 40, 400, m.sizeZ() + 40);
             var labelEntities = lvl.getEntities((net.minecraft.world.entity.Entity) null, area,
                     e -> e.getTags().contains(com.dominiontrademarketing.kingdomcore.town.TownLabels.TAG)
-                            && !e.getTags().contains(com.dominiontrademarketing.kingdomcore.town.TownLabels.POSTER_TAG));
+                            && !e.getTags().contains(com.dominiontrademarketing.kingdomcore.town.TownLabels.POSTER_TAG)
+                            && !e.getTags().contains(com.dominiontrademarketing.kingdomcore.town.OutskirtsBuilder.TAG));
             int labels = labelEntities.size();
             java.util.Set<String> shown = new java.util.TreeSet<>();
             for (var e : labelEntities) shown.add(com.dominiontrademarketing.kingdomcore.town.TownLabels.savedText(e));
@@ -298,8 +299,14 @@ public final class SmokeTest {
             String market = marketSelfTest(lvl, m, o, area);
             signsOk = signsOk && market.startsWith("OK");
             boolean labelsOk = labels == m.labels().size() && labels > 0 && textsOk;
+            // roads out of the gates, the farmstead, lumber camp and quarry yard, signposts (town life plan item 5)
+            String outskirts = com.dominiontrademarketing.kingdomcore.town.OutskirtsBuilder.selfTest(lvl, m, o,
+                    com.dominiontrademarketing.kingdomcore.town.OutskirtsBuilder.load(server));
+            // the market bell, the smith's anvil, the bard's stage and the gate guard for the town's sounds
+            String ambience = com.dominiontrademarketing.kingdomcore.town.TownAmbience.selfTest(lvl, o);
             real = (placed.startsWith("OK") && edges.startsWith("OK") && items == 0 && dropped == 0 && once && labelsOk && logged.isEmpty()
-                    && mobsOk && signsOk ? "OK" : "FAIL")
+                    && mobsOk && signsOk && outskirts.startsWith("OK") && ambience.startsWith("OK") ? "OK" : "FAIL")
+                    + " outskirts=[" + outskirts + "] ambience=[" + ambience + "]"
                     + " townMobs=" + mobsNow + "/" + m.mobs().size() + " staleMobs=" + mobsStale + " refilledRightAway=" + mobsRefilled
                     + " pens=[" + pens + "]"
                     + " signs=" + m.signs().size() + (blankSigns.isEmpty() ? "" : " blankSigns=" + blankSigns) + " market=[" + market + "]"
@@ -381,6 +388,9 @@ public final class SmokeTest {
                         && !com.dominiontrademarketing.kingdomcore.boss.RareBossCore.showsBar(50 * 50, false)
                         && com.dominiontrademarketing.kingdomcore.boss.RareBossCore.showsBar(50 * 50, true));
 
+        String vanillaCuts = com.dominiontrademarketing.kingdomcore.qol.VanillaCuts.selfTest(server);
+        KingdomCore.LOGGER.info("{}vanilla cuts: {}", RESULT_PREFIX, vanillaCuts);
+        check(failures, "vanilla shortcuts cut (diamond/netherite gear, mace, totems; Nether and End closed)", vanillaCuts.startsWith("OK"));
         String twilight = com.dominiontrademarketing.kingdomcore.dungeon.TwilightTrim.selfTest(server);
         KingdomCore.LOGGER.info("{}twilight forest trim: {}", RESULT_PREFIX, twilight);
         check(failures, "Twilight Forest bosses drop only useful loot and no Twilight gear can be made", twilight.startsWith("OK"));

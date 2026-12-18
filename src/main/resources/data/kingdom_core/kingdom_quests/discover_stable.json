@@ -1,0 +1,16 @@
+{
+  "name": "Discover: Your Horse",
+  "giver": "stablemaster",
+  "description": "The Stablemaster gives every traveler a horse for free. Once you have it, whistle for it anywhere with Alt+R.",
+  "objectives": [
+    {
+      "type": "visit",
+      "target": "stablemaster",
+      "text": "Talk to the Stablemaster",
+      "hint": "Follow the arrow to the Stablemaster in town."
+    }
+  ],
+  "rewards": {
+    "coins": 25
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "Slay the Alpha Yeti",
+  "giver": "tavern",
+  "requires_quest": "yeti_troll_coats",
+  "description": "You're ready. Follow the arrow to the gate. The Alpha Yeti throws ice and slams the ground. Keep moving and hit it when it's dazed. Bring friends.",
+  "objectives": [
+    {
+      "type": "boss",
+      "target": "alpha_yeti",
+      "text": "Defeat the Alpha Yeti",
+      "hint": "Follow the arrow to its gate. Bring friends."
+    }
+  ],
+  "rewards": {
+    "coins": 340
+  }
+}

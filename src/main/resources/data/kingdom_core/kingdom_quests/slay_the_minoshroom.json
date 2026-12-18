@@ -1,0 +1,17 @@
+{
+  "name": "Slay the Minoshroom",
+  "giver": "tavern",
+  "requires_quest": "mino_eyes_on_the_maze",
+  "description": "You're ready. Follow the arrow to the gate. The maze has a master: the Minoshroom. Its charge hits hard, so step aside and strike its back. Bring friends.",
+  "objectives": [
+    {
+      "type": "boss",
+      "target": "minoshroom",
+      "text": "Defeat the Minoshroom",
+      "hint": "Follow the arrow to its gate. Bring friends."
+    }
+  ],
+  "rewards": {
+    "coins": 180
+  }
+}

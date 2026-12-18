@@ -204,9 +204,15 @@ public final class MatesClient {
     @Nullable
     public static Component icon(UUID player) {
         Mate m = BY_ID.get(player);
-        if (m == null) return null;
-        return Component.literal(m.party() ? "\ue000" : "\ue001").withStyle(st -> st.withFont(ICON_FONT))
+        // anyone whose clan flies a crest shows it; your party mates get the swords too
+        Minecraft mc = Minecraft.getInstance();
+        PlayerInfo info = mc.getConnection() == null ? null : mc.getConnection().getPlayerInfo(player);
+        Component crest = info == null ? null : Crest.glyph(Crest.of(info.getProfile().getName()));
+        if (m == null) return crest;
+        if (!m.party() && crest != null) return crest;
+        Component own = Component.literal(m.party() ? "\ue000" : "\ue001").withStyle(st -> st.withFont(ICON_FONT))
                 .append(Component.literal(" "));
+        return crest == null ? own : Component.empty().append(own).append(crest);
     }
 
     /**

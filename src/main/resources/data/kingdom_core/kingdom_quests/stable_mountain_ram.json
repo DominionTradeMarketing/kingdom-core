@@ -1,5 +1,6 @@
 {
   "name": "Stable: Up the Mountain",
+  "requires_boss": "minoshroom",
   "giver": "quest_board",
   "description": "Drive off the harpies so the Stable can fetch a ram.",
   "objectives": [

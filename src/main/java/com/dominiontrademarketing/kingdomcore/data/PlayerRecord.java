@@ -37,6 +37,8 @@ public final class PlayerRecord {
     public String training = "";
     /** Real time (ms) the training ends. */
     public long trainingDoneAt = 0;
+    /** Day (contracts clock) of the player's last Barracks drill, -1 = never. One drill a day gives XP (fix #15). */
+    public long drillDay = -1;
     /** Active quests: quest id to per-objective counts. */
     public final Map<String, int[]> activeQuests = new LinkedHashMap<>();
     public final Set<String> completedQuests = new LinkedHashSet<>();
@@ -200,6 +202,7 @@ public final class PlayerRecord {
         t.put("lore", strings(lore));
         t.putInt("chestsEarned", chestsEarned);
         t.putLong("contractDay", contractDay);
+        t.putLong("drillDay", drillDay);
         t.putIntArray("contractProgress", contractProgress);
         t.putInt("contractPaid", contractPaid);
         t.putBoolean("contractChest", contractChest);
@@ -270,6 +273,7 @@ public final class PlayerRecord {
         readStrings(t.getList("lore", Tag.TAG_STRING), r.lore);
         r.chestsEarned = t.getInt("chestsEarned");
         r.contractDay = t.contains("contractDay") ? t.getLong("contractDay") : -1;
+        r.drillDay = t.contains("drillDay") ? t.getLong("drillDay") : -1;
         r.contractProgress = t.getIntArray("contractProgress");
         r.contractPaid = t.getInt("contractPaid");
         r.contractChest = t.getBoolean("contractChest");
