@@ -36,7 +36,8 @@ ground around a held torch.
   Complementary's own handheld light does the same.
 - **Measured in the play test:** the `lighting` section takes pictures of the town at noon and midnight, the wilds at
   midnight and a closed stone room unlit, with a torch in the hand and with a torch on the floor, HUD hidden, and measures how bright the ground half of
-  each is. A place under its floor (`LIGHT_MIN_*` in `PlaytestClient`) fails the run. Each place is also measured at
+  each is. The checked night picture is a grass field and wall built for the test (the same every run); the wilds
+  picture is at a random spot and is only reported. A place under its floor (`LIGHT_MIN_*` in `PlaytestClient`) fails the run. Each place is also measured at
   50% brightness, so the report shows what the default buys.
 - **With shaders:** run Build by hand with `playtest_shaders` ticked (and `playtest_each` = `lighting` for only this
   section). Results and pictures go to the `playtest-results-shaders` branch.
