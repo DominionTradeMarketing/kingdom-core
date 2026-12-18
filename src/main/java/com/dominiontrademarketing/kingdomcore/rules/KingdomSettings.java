@@ -29,8 +29,8 @@ public record KingdomSettings(int themeCost, int themeUnlockTier, List<String> t
                               List<Map<String, Integer>> tierMaterials, int[] npcSlots, int[] levelTiers,
                               int fullRefundMinutes, double lateRefund, double rethemeShare, int maxFoundation) {
     public static final KingdomSettings DEFAULTS = new KingdomSettings(1000, 1,
-            List.of("naga", "lich", "hydra", "ur_ghast", "snow_queen", "final_boss"),
-            new long[] {0, 400, 900, 1800, 3000, 5000},
+            List.of("naga", "lich", "hydra", "ur_ghast", "snow_queen", "all_gates"),
+            new long[] {0, 200, 450, 900, 1500, 2500},
             List.of(Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of()),
             new int[] {1, 2, 3, 4, 5, 6}, new int[] {0, 2, 4}, 10, 0.5, 0.25, 8);
 
@@ -111,9 +111,12 @@ public record KingdomSettings(int themeCost, int themeUnlockTier, List<String> t
         return lvl;
     }
 
-    /** The Keep's level grows with the tier by itself. */
+    /**
+     * The Keep's level grows with the tier by itself: it has one level per tier (Camp = 1 ... Crown = 6), so every
+     * tier-up visibly changes it. Play test 2026-12-18: with three levels, rising to Outpost changed nothing.
+     */
     public int keepLevel(int tier) {
-        return maxLevelAt(tier);
+        return Math.max(1, tier + 1);
     }
 
     /** Share of the price refunded when demolishing something placed {@code minutesAgo} minutes ago. */
