@@ -1,0 +1,19 @@
+{
+  "name": "Troll-Hide Coats",
+  "giver": "tavern",
+  "requires_quest": "yeti_white_silence",
+  "description": "No one survives the high cave without warm coats. Frost troll hide is the warmest there is. Bring enough for the trip.",
+  "objectives": [
+    {
+      "type": "deliver",
+      "target": "kingdom_core:troll_hide",
+      "from": "kingdom_core:frost_troll",
+      "text": "Troll hides",
+      "hint": "Day or night, 1,700+ blocks from town. Every one drops it while you need it.",
+      "count": 4
+    }
+  ],
+  "rewards": {
+    "coins": 190
+  }
+}

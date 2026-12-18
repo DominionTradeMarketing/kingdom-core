@@ -1,0 +1,19 @@
+{
+  "name": "Lord of the Herd",
+  "giver": "tavern",
+  "requires_boss": "naga",
+  "description": "A thorn boar herd lord has been goring the farmers' fences. Beat his herd and he'll follow the strongest: you. The smith will fit him with iron plates.",
+  "objectives": [
+    {
+      "type": "kill",
+      "target": "kingdom_core:thorn_boar",
+      "count": 5,
+      "text": "Thorn boars bested",
+      "hint": "Day or night, 600+ blocks from town. Follow the arrow."
+    }
+  ],
+  "rewards": {
+    "companion": "war_boar",
+    "coins": 50
+  }
+}

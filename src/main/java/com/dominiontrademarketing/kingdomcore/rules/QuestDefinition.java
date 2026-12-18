@@ -37,11 +37,13 @@ public record QuestDefinition(
         return completed.contains(id) ? Status.DONE : Status.AVAILABLE;
     }
 
-    public enum ObjectiveType { KILL, DELIVER, BOSS }
+    public enum ObjectiveType { KILL, DELIVER, BOSS, VISIT }
 
     /**
      * KILL: defeat {@code count} of entity {@code target}. DELIVER: hand in {@code count} of item {@code target}.
      * BOSS: clear the boss dungeon {@code target} (like "naga"), alone or with friends; count is always 1.
+     * VISIT: talk to the town NPC whose role id is {@code target} (like "banker"); count is always 1. Used by the
+     * "Discover" quests that introduce a system, like FFXIV's feature quests.
      * {@code hint} (optional) tells a new player how and where, for the HUD tracker: "Spiders come out at night".
      * {@code from} (optional, DELIVER only) is the creature the item comes from, like minecraft:spider for spider eyes:
      * the HUD points at the nearest one, the hunt helper brings some near, and each one killed drops the item while
@@ -57,7 +59,7 @@ public record QuestDefinition(
             return switch (type) {
                 case KILL -> target;
                 case DELIVER -> from;
-                case BOSS -> "";
+                case BOSS, VISIT -> "";
             };
         }
     }
@@ -69,7 +71,7 @@ public record QuestDefinition(
             for (JsonElement element : array) {
                 JsonObject o = element.getAsJsonObject();
                 ObjectiveType type = ObjectiveType.valueOf(o.get("type").getAsString().toUpperCase(java.util.Locale.ROOT));
-                int count = type == ObjectiveType.BOSS ? 1 : o.has("count") ? o.get("count").getAsInt() : 1;
+                int count = type == ObjectiveType.BOSS || type == ObjectiveType.VISIT ? 1 : o.has("count") ? o.get("count").getAsInt() : 1;
                 if (count < 1) throw new IllegalArgumentException("Quest " + id + ": count must be at least 1");
                 objectives.add(new Objective(type, o.get("target").getAsString(), count, string(o, "text", ""), string(o, "hint", ""),
                         type == ObjectiveType.DELIVER ? string(o, "from", "") : ""));

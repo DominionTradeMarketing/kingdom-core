@@ -73,7 +73,7 @@ public final class QuestMarkers {
             if (!(mc.level.getEntity(id) instanceof LivingEntity e) || !e.isAlive()) continue;
             Vec3 head = e.getPosition(partial).add(0, e.getBbHeight() + 0.3, 0);
             float[] at = WorldToScreen.project(head, g.guiWidth(), g.guiHeight());
-            if (at == null) continue;
+            if (at == null || !TargetPlate.onScreen(at, g.guiWidth(), g.guiHeight())) continue;
             float t = (e.tickCount + partial) / 20f;
             int bob = Math.round((float) Math.sin(t * 3.0) * 1.5f);
             int plateTop = TargetPlate.plateTop(e);

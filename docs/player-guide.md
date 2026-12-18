@@ -47,7 +47,14 @@ Each `## ` heading becomes one page in Xela's notes.
 
 - Coins are the server's money. You earn them from monster kills, bounties (Bounty Master, repeatable), quests and the story (Tavern Keeper), the King's royal bounties for beaten bosses, boss dungeons, and by selling to the Market Trader or ores and gems to the Jeweler.
 - You spend them on class switches, skills (Class Master), gear (Blacksmith, Market Trader), potions (Alchemist), fast travel, mounts (Stablemaster) and your clan's kingdom.
+- Don't feel like chopping trees or fishing? The Market Trader sells the basics: Food (fish, bread, meat, all marked with how much they heal), Wood (every log, 16 for 5 coins), Stone (cobblestone, sand, glass...), Farming (seeds, crops, bone meal) and Crafting (leather, string, feathers, wool). Ores, ingots, gems, alloys and monster drops are never for sale. Repeatable bounties pay market goods back at what they cost you, so buying skips the grind but never makes coins; gather them yourself for the full pay.
 - Coins you carry can be lost when you die (see the Bank rules). Coins in the bank (Banker, in the market house) are always safe and earn a little interest each day.
+
+## Storing your things
+
+- **Pouch** (menu > Pouch): loot and materials go in by themselves when you pick them up. No size limit.
+- **Vault** (Alt+V, the Vault button under your inventory, or /vault): your own storage for gear and anything else, anywhere out of combat. Search, filter (weapons, armor, tools) and sort by tier, rarity or name. Hover or click an item to compare it with what you wear: green numbers are better, red worse. Right-click puts it on, Shift-click takes it out. "Store gear" moves the spare gear in your bag (not your hotbar) in one go. It starts with 45 slots; buy 45 more at a time with coins, up to 180. Nothing in it is lost when you die.
+- **Clan storage** (Vault > Clan storage, or the Kingdom Book): your clan's shared materials, from anywhere, no chests. Click items in your inventory or pouch to put them in; "Deposit materials" puts in every kingdom material you carry. Any clan member can take things out, and the log shows who put in or took what. The Storehouse sets how much of each item it holds; upgrade it for more space.
 
 ## Health, food and dying
 
@@ -74,3 +81,70 @@ Each `## ` heading becomes one page in Xela's notes.
 - O opens your party. Party members near a kill share its XP and coins, and kills count for everyone's quests.
 - Clans and clan kingdoms start at the Clan Registrar in town. A clan needs to beat the Naga before it can found a kingdom.
 - I opens the Kingdom Book (blueprints) once your clan has a kingdom.
+
+## Titles and collections
+
+- Open the Titles screen with the **Titles** button in the quest log (J), from your Profile tab in the ` menu, or by typing `/kingdom titles`.
+- Titles you have earned are listed first. Click one to wear it; "Wear no title" takes it off. You wear one title at a time, and it shows before your name in chat and the player list.
+- Titles you haven't earned yet are listed below with what it takes and your progress.
+- Titles come from bosses, hunts, the bestiary, world events, Daily Chests and finished collections.
+- Collections count what you gather (bones, ores, logs, crops, monster trophies). Each tier pays coins once.
+
+## Where to find things (menu)
+
+- Press ` (the key under Esc) for the Kingdom menu. Every screen is a tab there: Profile, Quests, Bosses, Skills, Level, Stronger, Pouch, Bestiary, Town, World map, Travel, Mounts, Party, Kingdom, Journal, Guide.
+- Not sure what to do next? The box on the right of your screen always shows your next step with an arrow. The **Stronger** tab lists every way to grow and who helps. The **Bosses** tab shows the boss path.
+- Most things in town are done by right-clicking the NPC who handles them (see the town NPC list).
+
+## Things that are not in the menu (companions, mining, shops, bank)
+
+- These things have **no tab** of their own: companions (open the **Party** tab and click Companions, or type `/kingdom companion`; G calls or dismisses your companion), mining rank and perks (type `/kingdom mining`), shops, the Blacksmith and the bank (talk to the NPC in town, or type `/blacksmith`, `/market`, `/bank` to go there).
+
+## Sending coins to a friend
+
+- Talk to the Banker in town (`/bank` takes you there) and click **Send to a player**, or type `/kingdom banker send` and pick your friend from the list. No fee.
+- Your friend must be **online**. Coins can't be sent to someone who is offline.
+- You choose whether the coins come from your bank or from the coins you carry.
+
+## Werewolf and vampire curses
+
+- You catch a curse by being **bitten**: werewolf beasts (and the Pale Alpha) can give you the werewolf curse, vampire nobles the vampire curse. Each bite only has a chance.
+- You never get a curse by attacking or biting them yourself.
+
+## Finding people and places in town
+
+- Type a short command to go straight to a town NPC (free; not during a fight or in a dungeon): `/tavern` or `/quest` (Tavern Keeper), `/bounty` (Bounty Master), `/classmaster`, `/blacksmith`, `/market` (Market Trader), `/alchemist`, `/king`, `/registrar` (Clan Registrar), `/scout` (Dungeon Scout), `/stable` (Stablemaster), `/jeweler`, `/bank` (Banker).
+- `/hub` takes you back to town from anywhere.
+- P opens the town map with every building's name. The Gate Guard at the main gate gives directions.
+- Right-click an NPC to talk to them.
+
+## Parties
+
+- Press O (or the Party tab in the ` menu) to open your party screen. Invite a friend from there; they get a Join button in chat and on their own party screen.
+- To join a party, someone in it has to invite you first. Then click the Join button, or type `/kingdom party accept`.
+- Party members near a kill share its XP and coins, and the kill counts for everyone's quests.
+
+## Bounties and daily contracts
+
+- Bounties come from the Bounty Master in the market (`/bounty` takes you there). They are repeatable hunts that pay coins and XP; take one, do it, and take it again later.
+- Daily contracts are three small goals a day, the same for everyone. They count by themselves (no NPC to visit), each pays coins, and finishing all three gives a Daily Chest. They reset at midnight. See them in the quest log (J).
+- The story quests come from the Tavern Keeper, and the King pays a royal bounty once for each boss you beat.
+
+## Boss dungeons: how to enter
+
+- Each boss has a gate out in the world. The Dungeon Scout (`/scout`) shows where each one is, and the Bosses tab in the ` menu shows which boss is next.
+- Walk up to the gate to enter; you have to be standing at it. Entering opens a lobby for a short time so friends at the gate can join, then the run starts.
+- A run is a few rooms of enemies and then the boss. Each gate inside opens when its room is clear. Clearing a room heals everyone, and if you fall you come back at the room you're on.
+- Once you have found a gate, you can fast travel to it (Alt+M).
+
+## Mining rank
+
+- Your mining rank goes up as your **total of ores mined** with a pickaxe grows; it takes many ores to reach each new rank, not one. Ores mined with Silk Touch don't count.
+- Each new rank pays coins once and adds perks (such as Ore Sense and Miner's Frenzy).
+- There is no Mining tab in the menu. Type `/kingdom mining` to see your rank, progress and perks.
+
+## Am I ready for a boss?
+
+- No level is needed to **enter** a boss dungeon. The only lock is the boss order: you must have beaten the boss before it.
+- The levels in the gear tiers are for **wearing** that gear. Gear named after a boss is unlocked by beating that boss; you never need it to get in.
+- The Bosses tab in the ` menu shows which boss is next for you.

@@ -202,7 +202,9 @@ public final class WorldMapLabels {
         for (int i = SPOTS.size() - 1; i >= 0; i--) {
             Spot sp = SPOTS.get(i);
             MapLandmarks.Landmark l = sp.here().get(0);
-            MapIcons.draw(g, l.kind(), l.known(), sp.x(), sp.y(), l.isBuilding() ? unit * 0.8f : unit, 255);
+            String crest = l.kind().equals("kingdom") || l.kind().equals("clan") ? com.dominiontrademarketing.kingdomcore.client.Crest.ofClan(l.name()) : "";
+            if (!crest.isEmpty()) com.dominiontrademarketing.kingdomcore.client.Crest.drawCentered(g, crest, sp.x(), sp.y(), 14 * unit);
+            else MapIcons.draw(g, l.kind(), l.known(), sp.x(), sp.y(), l.isBuilding() ? unit * 0.8f : unit, 255);
             icons++;
             if (sp.here().size() > 1) {
                 String more = "+" + (sp.here().size() - 1);

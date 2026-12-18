@@ -10,7 +10,7 @@ import com.google.gson.JsonObject;
  * A mount loaded from data/kingdom_core/kingdom_mounts/&lt;id&gt;.json. All numbers are Draft.
  *
  * <ul>
- *   <li>{@code model}: which body it uses ("horse" for now).</li>
+ *   <li>{@code model}: which body it uses: a GeckoLib model in Mounts.GEO (mount_&lt;model&gt;), or "horse" for the vanilla horse.</li>
  *   <li>{@code source}: how you get it. "starter" (free from the Stablemaster), "stable" (claimed there, free unless
  *       {@code price} coins is set), or anything else (not sold; {@code how} tells players where it comes from).</li>
  *   <li>{@code health}, {@code speed} (horse speed attribute; a vanilla horse is 0.11 to 0.34),

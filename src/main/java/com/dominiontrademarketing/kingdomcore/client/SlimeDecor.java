@@ -18,6 +18,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -45,7 +46,20 @@ public class SlimeDecor extends RenderLayer<Slime, SlimeModel<Slime>> {
                     {16, 0, 0, 16, 0, 2, -6, 0, 1, 2, 1, 0, 0, 0.05f, 0}},
             "gloom_slime", new float[][] {
                     {0, 0, -3, 16, -2, 0, -3, 0, 1, 3, 1, 0, 0, -0.35f, 0},
-                    {4, 0, 2, 16, -2, 0, -3, 0, 1, 3, 1, 0, 0, 0.35f, 0}});
+                    {4, 0, 2, 16, -2, 0, -3, 0, 1, 3, 1, 0, 0, 0.35f, 0}},
+            "mother_gloam", new float[][] {
+                    {0, 0, 0, 16, 1, -1, -7, -1, 2, 7, 2, 0.1f, 0, 0.08f, 0},
+                    {8, 0, -2, 16, 1, 0, -6, 0, 1, 6, 1, 0.15f, 0, -0.6f, 0},
+                    {12, 0, 2, 16, 1, -1, -6, 0, 1, 6, 1, 0.15f, 0, 0.6f, 0},
+                    {16, 0, -1, 11, 1, -1, -3, 0, 1, 3, 1, 0, 0, -0.9f, 0},
+                    {0, 10, -2, 16.5f, -3, -1.5f, -2, -1.5f, 3, 3, 3, 0.25f, 0.45f, 0, 0},
+                    {0, 18, 0, 16, -4.05f, -4, 0, 0, 8, 4, 0, 0, 0, 0, 0},
+                    {14, 18, 2, 15.9f, 1, -2, 0, -2, 4, 0, 4, 0, 0.4f, 0, 0},
+                    {24, 0, 0, 0, 0, -3.25f, 18, -4.1f, 2, 2, 0, 0, 0, 0, 0},
+                    {28, 0, 0, 0, 0, 1.25f, 18, -4.1f, 2, 2, 0, 0, 0, 0, 0}});
+
+    /** Slimes whose decor also has a full-bright pass (glowing eyes): textures/entity/enemy/&lt;name&gt;_decor_glow.png. */
+    private static final java.util.Set<String> GLOW = java.util.Set.of("mother_gloam");
 
     private final Map<String, ModelPart> models = new HashMap<>();
 
@@ -77,5 +91,9 @@ public class SlimeDecor extends RenderLayer<Slime, SlimeModel<Slime>> {
         ResourceLocation tex = ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "textures/entity/enemy/" + name + "_decor.png");
         part.render(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(tex)), light,
                 LivingEntityRenderer.getOverlayCoords(slime, 0.0F));
+        if (GLOW.contains(name)) {
+            ResourceLocation glow = ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "textures/entity/enemy/" + name + "_decor_glow.png");
+            part.render(pose, buffers.getBuffer(RenderType.eyes(glow)), 0xF000F0, OverlayTexture.NO_OVERLAY);
+        }
     }
 }

@@ -11,7 +11,7 @@ import com.google.gson.JsonObject;
  * @param cleanseCost       coins for the Alchemist to remove all bad effects
  * @param partySize         most players in one party
  * @param partyShareRange   party members within this many blocks share quest kills, XP and kill coins
- * @param partyXpShare      share of a kill's XP each nearby party member gets (1 = the same as the killer)
+ * @param partyXpShare      unused since vanilla XP was cut (lean loot 2026-12-18); Level XP is shared by Levels
  * @param partyCoinShare    share of a kill's coins each nearby party member gets (1 = the same as the killer)
  */
 public record TownSettings(int repairBase, double repairPerPercent, double enchantedRepairX, int cleanseCost,

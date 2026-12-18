@@ -8,6 +8,9 @@ Writes into src/main/resources/assets/kingdom_core/:
   textures/entity/captain_<theme>.png      GeckoLib raid captains (one per theme)
   textures/entity/enemy/raid_<theme>.png   player-model skins for the raid troops
   textures/entity/npc/steward_<theme>.png  player-model skins for the Steward in each theme's Keep
+
+The troop and Steward skins are painted by tools/kingdom/people.py. To repaint only those (and leave the captain
+models alone): python3 -c "import make_captains; make_captains.paint_people()" from tools/kingdom.
 """
 import math
 import os
@@ -18,8 +21,10 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "enemies"))
 sys.path.insert(0, os.path.join(HERE, "..", "skins"))
+sys.path.insert(0, HERE)
 import make_enemies  # noqa: E402  (GeckoLib model builder shared with the world enemies)
 import make_skins  # noqa: E402
+import people  # noqa: E402  (tools/kingdom/people.py: the painter for Stewards, workers and raid troops)
 from make_enemies import Geo, swing, keyframes, out  # noqa: E402
 from make_skins import hexc, shade  # noqa: E402
 
@@ -379,46 +384,58 @@ def archconjurer():
 # --------------------------------------------------------------------------- raid troops and Stewards (player skins)
 TROOPS = {
     # Bandits: dark hood, leather and brown straps.
-    "stone": dict(name="bandit", skin="c08a64", hair="2a1e14", eyes="3a2a1a", hood="2e2a26", stubble=True, fringe=1,
-                  top="6a4428", strap="3a2616", sleeve="5a3a22", legs="4a3420", boots="2e2016", gloves="3a2616", cuffs=False),
+    "stone": dict(name="bandit", skin="c89468", hair="2a1e14", eyes="3a2a1a", hood="3a3430", stubble=True, fringe=1,
+                  top="7a4e2c", strap="3a2616", sleeve="5e3e24", legs="4e3824", boots="2e2016", gloves="3a2616", cuffs=False),
     # Skeletal dread soldiers: bone with rusted plates and teal eyes.
-    "dread": dict(name="dread_soldier", skin="d8d0b0", hair="d8d0b0", eyes="40e0d8", bald_top=True, fringe=0,
-                  top="7a6a5a", chain="6a5e52", strap="5a4030", sleeve="d8d0b0", legs="d8d0b0", boots="6a5a4a",
-                  pauldrons="7a6050", cuffs=False, collar_skin=True),
-    # Vine archers: bark and leaves.
-    "sylvan": dict(name="vine_archer", skin="7a5a34", hair="4e7a2e", eyes="9af060", fringe=1, long_hair=False,
-                   top="6a4a2a", strap="4e7a2e", sleeve="6a4a2a", legs="5a3e22", boots="4a3018", gloves="4e7a2e", cuffs=False),
+    "dread": dict(name="dread_soldier", skin="d8d0b0", hair="d8d0b0", eyes="40e0d8", skull=True, fringe=0,
+                  top="7a6a5a", chain="6a5e52", strap="5a4030", sleeve="d8d0b0", legs="c8c0a0", boots="6a5a4a",
+                  pauldrons="8a5a40", cuffs=False),
+    # Vine archers: living wood with a leaf crown and glowing green eyes.
+    "sylvan": dict(name="vine_archer", skin="8a8458", hair="4e8a2e", eyes="b4ff60", bark=True, leaf_hair=True, fringe=1,
+                   top="6e6a40", strap="4e8a2e", sleeve="6e6a40", legs="5e5a36", boots="4a4424", gloves="4e8a2e", cuffs=False),
     # Mine goblins: green skin, goggles and a leather apron.
     "dwarven": dict(name="goblin", skin="6a9a3a", hair="3a2a1a", eyes="f0c040", fringe=1, goggles="8a6a3a", lens="f0b040",
-                    top="7a5a3a", apron="5a3e22", sleeve="6a4a30", legs="4a3a2a", boots="3a2a1e", gloves="5a3e22", cuffs=False),
-    # Rogue apprentices: purple robes, hoods and glowing eyes.
-    "arcane": dict(name="apprentice", skin="2a1a3a", hair="2a1a3a", eyes="c050ff", hood="5a2e84", fringe=2, robe="5a2e84",
-                   top="5a2e84", trim="d8b050", sleeve="5a2e84", legs="4a2470", boots="2a1a3a", cuffs=True),
+                    ears=True, top="7a5a3a", apron="5a3e22", sleeve="6a4a30", legs="4a3a2a", boots="3a2a1e", gloves="5a3e22",
+                    cuffs=False),
+    # Rogue apprentices: pale faces lit by violet eyes under a purple hood, robes with gold trim.
+    "arcane": dict(name="apprentice", skin="d4b8a8", hair="3a2450", eyes="c050ff", hood="5a2e84", fringe=1, robe="5a2e84",
+                   top="5a2e84", trim="d8b050", sleeve="4a2470", legs="4a2470", boots="2a1a3a", amulet="c050ff", cuffs=True),
 }
 
+# After kingdoms/concept/30-hearts-stewards.png. Every Steward has a clear, lit face (the dread one too: an ashen
+# face under the hood, not a black void).
 STEWARDS = {
-    "stone": dict(name="steward_stone", skin="d8a07a", hair="5a3a22", eyes="3a5a8a", fringe=1, top="23408a", trim="d8b050",
-                  sleeve="23408a", legs="1a1a2a", boots="3a2a1e", gloves="f0f0f0", pauldrons="d8b050", cuffs=True),
-    "dread": dict(name="steward_dread", skin="101014", hair="101014", eyes="40e0d8", hood="2a2228", cape="5a1418", fringe=2,
-                  top="2a2228", trim="8a1a22", sleeve="2a2228", legs="1a1418", boots="101014", gloves="3a3a3e", cuffs=False),
-    "sylvan": dict(name="steward_sylvan", skin="f0c8a0", hair="f0e0a0", eyes="3a8a3a", long_hair=True, fringe=1,
-                   top="f0ecd8", trim="4e8a2e", sleeve="f0ecd8", legs="4e8a2e", boots="6a4a2a", robe="f0ecd8", cuffs=True),
-    "dwarven": dict(name="steward_dwarven", skin="d8a07a", hair="9a4a1a", eyes="3a2a1a", beard="9a4a1a", beard_rows=4,
-                    goggles="8a6a3a", lens="c8a040", fringe=1, top="6a4a30", apron="4a3020", sleeve="5a5a5e",
-                    legs="4a3a2a", boots="3a2a1e", gloves="4a3020", cuffs=False),
-    "arcane": dict(name="steward_arcane", skin="d8a07a", hair="3a2a1e", eyes="7a3ab0", hood="5a2e84", fringe=1, robe="5a2e84",
-                   top="5a2e84", trim="d8b050", sleeve="5a2e84", legs="3a1e54", boots="2a1a3a", cuffs=True),
+    # blue coat with gold trim, buttons and epaulettes, white gloves
+    "stone": dict(name="steward_stone", skin="dca47c", hair="5a3a22", eyes="3a5a8a", fringe=1, top="2848a0", trim="e0b848",
+                  buttons="e0b848", sleeve="2848a0", legs="202438", boots="3a2a1e", gloves="f0f0f0", pauldrons="e0b848",
+                  cuffs=True),
+    # charcoal hooded robe, crimson front and cape, silver chain with a teal stone, ashen face
+    "dread": dict(name="steward_dread", skin="cdb9ac", hair="c8c8d0", brow="5a5560", eyes="2aa8a0", hood="453c50", fringe=1,
+                  robe=True, top="453c50", trim="b02434", trim_metal=False, cape="8a1c2a", sleeve="453c50", legs="2e2838",
+                  boots="2a2430", gloves="5a5562", amulet="40e0d8", belt="6a6470", cuffs=True),
+    # blond elf in a white robe with green trim and a gold circlet
+    "sylvan": dict(name="steward_sylvan", skin="f0c8a0", hair="f0dc90", eyes="3a8a3a", long_hair=True, fringe=1, ears=True,
+                   top="f0ecd8", trim="4e9a34", trim_metal=False, sleeve="f0ecd8", legs="4e9a34", boots="6a4a2a", robe=True,
+                   circlet="e0b848", gem="60d080", sash="4e9a34", cuffs=True),
+    # ginger beard, brass goggles, leather apron over a work shirt, steel shoulder plates
+    "dwarven": dict(name="steward_dwarven", skin="dca47c", hair="a8521c", eyes="3a2a1a", beard="a8521c", beard_rows=4,
+                    goggles="b08a3a", lens="8ad0e0", fringe=1, top="7a5236", apron="4e3422", sleeve="b8a078",
+                    pauldrons="8a8a90", legs="4a3a2a", boots="3a2a1e", gloves="4a3020", cuffs=False),
+    # purple hooded robe with gold trim and an amethyst pendant
+    "arcane": dict(name="steward_arcane", skin="dca47c", hair="3a2a1e", eyes="8a4ac8", hood="6a36a0", hood_trim=True, fringe=1,
+                   robe=True, top="6a36a0", trim="e0b848", sleeve="6a36a0", legs="3a1e54", boots="2a1a3a", amulet="c070ff",
+                   cuffs=True),
 }
 
 
 def paint_people():
     done = {}
     for theme, spec in TROOPS.items():
-        img = make_skins.paint(spec)
+        img = people.paint(spec)
         img.save(out("textures", "entity", "enemy", "raid_" + theme + ".png"))
         done["raid_" + theme] = img
     for theme, spec in STEWARDS.items():
-        img = make_skins.paint(spec)
+        img = people.paint(spec)
         img.save(out("textures", "entity", "npc", "steward_" + theme + ".png"))
         done["steward_" + theme] = img
     return done
