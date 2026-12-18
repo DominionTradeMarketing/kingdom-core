@@ -55,7 +55,7 @@ SYNONYMS = {
     "bank": ["bank", "banker"], "interest": ["bank"],
 }
 
-ALWAYS = ("controls", "npcs")
+ALWAYS = ("controls", "npcs", "menu")
 
 
 def stem(w: str) -> str:
@@ -261,7 +261,9 @@ How to answer:
 - Give a complete, useful answer: say exactly what to do, step by step, naming the real key, NPC, screen, button or command from the FACTS. Add the numbers that matter (cost, level, cooldown, limit) when the FACTS have them, and one helpful extra tip if the FACTS give one.
 - Prefer the easy way first (a key or a menu button), then the chat command if there is one.
 - Keys, commands and numbers: copy them exactly. "death loss percent: 10%" means 10 percent. In screen pages "…" stands for a value that changes (a name or a number); never print "…". Times given in ticks: 20 ticks = 1 second, so say seconds.
-- A key only does what the "Controls and hotkeys" fact says it does. If another fact names a different key for the same thing, the Controls fact wins. Only mention a command if it is written in the FACTS.
+- A key only does what the "Controls and hotkeys" fact says it does. If another fact names a different key for the same thing, the Controls fact wins. Only mention a command if it is written in the FACTS, with exactly the words after it that the FACTS show.
+- The Kingdom menu only has the tabs listed in "The Kingdom menu" fact. Never name a tab or menu screen that is not in that list; if a thing has no tab, give its NPC, key or command instead.
+- Do not add conditions, requirements, distances, times or "what happens if" that the FACTS do not state. If you are not sure who does what to whom, leave that detail out.
 - If the FACTS only cover part of the question, answer that part and say what you don't know. If they don't cover it at all, say "I'm not sure, that isn't in my notes yet." and point to the closest thing in game (the ` menu, the guide on H, or the NPC who handles it). Never invent keys, commands, numbers, places or items.
 - Speak as Xela ("I"), to the player ("you"). Plain, friendly words. No headings, no filler about Draft numbers.
 - Length: 2 to 6 short sentences, or up to 6 short bullets for steps.
@@ -444,12 +446,19 @@ class Xela:
         messages.append({"role": "user", "content": question})
         t = time.time()
         with gpu_lock(self.s.gpu_lock, wait=90):
-            try:
-                model = self.lm.pick()
-                raw = self.lm.chat(model, messages)
-            except ModelError as e:
-                print(f"xela: model error: {e}", file=sys.stderr)
-                return fallback(chunks, "the AI is busy or off")
+            raw = model = None
+            for attempt in (1, 2):
+                # The game server's start script unloads every model, which can cut an answer short:
+                # one more try loads the helper model again.
+                try:
+                    model = self.lm.pick()
+                    raw = self.lm.chat(model, messages)
+                    break
+                except ModelError as e:
+                    print(f"xela: model error (try {attempt}): {e}", file=sys.stderr)
+                    if attempt == 2:
+                        return fallback(chunks, "the AI is busy or off")
+                    time.sleep(3)
             if raw and self.s.verify and model == self.s.fallback_model and KEYISH.search(raw):
                 try:
                     raw = self.lm.chat(model, self._check(raw, chunks)) or raw

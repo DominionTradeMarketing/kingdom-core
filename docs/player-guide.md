@@ -89,6 +89,21 @@ Each `## ` heading becomes one page in Xela's notes.
 - Not sure what to do next? The box on the right of your screen always shows your next step with an arrow. The **Stronger** tab lists every way to grow and who helps. The **Bosses** tab shows the boss path.
 - Most things in town are done by right-clicking the NPC who handles them (see the town NPC list).
 
+## Things that are not in the menu (companions, mining, shops, bank)
+
+- These things have **no tab** of their own: companions (open the **Party** tab and click Companions, or type `/kingdom companion`; G calls or dismisses your companion), mining rank and perks (type `/kingdom mining`), shops, the Blacksmith and the bank (talk to the NPC in town, or type `/blacksmith`, `/market`, `/bank` to go there).
+
+## Sending coins to a friend
+
+- Talk to the Banker in town (`/bank` takes you there) and click **Send to a player**, or type `/kingdom banker send` and pick your friend from the list. No fee.
+- Your friend must be **online**. Coins can't be sent to someone who is offline.
+- You choose whether the coins come from your bank or from the coins you carry.
+
+## Werewolf and vampire curses
+
+- You catch a curse by being **bitten**: werewolf beasts (and the Pale Alpha) can give you the werewolf curse, vampire nobles the vampire curse. Each bite only has a chance.
+- You never get a curse by attacking or biting them yourself.
+
 ## Finding people and places in town
 
 - Type a short command to go straight to a town NPC (free; not during a fight or in a dungeon): `/tavern` or `/quest` (Tavern Keeper), `/bounty` (Bounty Master), `/classmaster`, `/blacksmith`, `/market` (Market Trader), `/alchemist`, `/king`, `/registrar` (Clan Registrar), `/scout` (Dungeon Scout), `/stable` (Stablemaster), `/jeweler`, `/bank` (Banker).

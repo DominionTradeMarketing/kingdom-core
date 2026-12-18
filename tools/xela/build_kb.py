@@ -455,7 +455,9 @@ def menu_chunk(repo: Path, lang: dict[str, str]) -> list[dict]:
         return []
     groups = re.findall(r'new Group\("([^"]+)"', src)
     text = ("The Kingdom menu holds every screen. Open it with the ` key (the key under Esc); press it again to close. "
-            "Tabs run along the top; click one to switch screen.\nTabs:\n" + "\n".join(rows))
+            "Tabs run along the top; click one to switch screen. These are ALL the tabs; nothing else has a tab of "
+            "its own (shops, the bank, mining and companions are reached through an NPC, a key or a chat command)."
+            "\nTabs:\n" + "\n".join(rows))
     if groups:
         text += "\nTab groups: " + ", ".join(dict.fromkeys(groups))
     return [{"id": "menu", "title": "The Kingdom menu (all screens and tabs)", "kind": "menu", "text": text}]
