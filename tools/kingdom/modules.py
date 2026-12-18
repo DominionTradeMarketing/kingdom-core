@@ -689,13 +689,14 @@ def keep_shape():
                             g.put(x, y, z, "PALISADE")
                         if (x + z) % 2 == 0:
                             g.put(x, 4, z, "SPIKE")
-            # timber hall
-            x0, z0, x1, z1 = 4, 3, 10, 8
+            # timber hall: 7 x 7 inside, so there's room to walk round the Heart (play test 2026-12-18: the old
+            # 5 x 4 hall was all Heart plinth and felt like a shaft)
+            x0, z0, x1, z1 = 3, 2, 11, 10
             floor(g, x0, z0, x1, z1, 0, "FOUNDATION")
             floor(g, x0 + 1, z0 + 1, x1 - 1, z1 - 1, 0, "FLOOR")
-            walls(g, x0, z0, x1, z1, 1, 4, wall="WALL2", beam="BEAM", door_at=7)
-            band(g, x0, z0, x1, z1, 5, "BEAM")
-            roof(g, style, x0, z0, x1, z1, 6)
+            walls(g, x0, z0, x1, z1, 1, 5, wall="WALL2", beam="BEAM", door_at=7)
+            band(g, x0, z0, x1, z1, 6, "BEAM")
+            roof(g, style, x0, z0, x1, z1, 7)
             lights_inside(g, x0, z0, x1, z1, 3)
             # wooden watchtower in the south-east corner
             for (x, z) in ((11, 11), (13, 11), (11, 13), (13, 13)):
@@ -740,8 +741,8 @@ def keep_shape():
                 else:
                     tower(g, cx, cz, 1, 1, tower_h, style, beam="TRIM")
                     g.put(cx, tower_h - 1, cz + 2 if cz < 8 else cz - 2, "BANNER_WALL[facing=south]" if cz < 8 else "BANNER_WALL[facing=north]")
-            # the keep itself
-            x0, z0, x1, z1 = 5, 4, 9, 8
+            # the keep itself: 5 x 5 inside (the old 3 x 3 was filled by the Heart's plinth)
+            x0, z0, x1, z1 = 4, 3, 10, 9
             floor(g, x0 - 1, z0 - 1, x1 + 1, z1 + 1, 0, "FOUNDATION")
             floor(g, x0 + 1, z0 + 1, x1 - 1, z1 - 1, 0, "FLOOR")
             storeys = 2 if lvl == 2 else 4
@@ -3282,7 +3283,7 @@ def building_set():
         about="Fields worked by a Farmer. Produces food and crops into the Storehouse.")
     add("watchtower", name="Watchtower", snap="cell", cells=(1, 1), tier=0, shape=watchtower_shape(),
         names=["Watchtower", "Bone Tower", "Lookout Tree", "Smokestack Tower", "Scrying Tower"],
-        about="Stops monsters spawning in the kingdom. Warns of raids.")
+        about="Keeps monsters back far beyond the kingdom's land. Warns of raids.")
     add("lumber_yard", name="Lumber Yard", snap="cell", cells=(1, 1), tier=0,
         shape=lumber_shape(),
         names=["Lumber Yard", "Gallows Mill", "Treewright", "Sawworks", "Wandwood Mill"],
