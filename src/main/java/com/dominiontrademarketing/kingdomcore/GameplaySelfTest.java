@@ -660,6 +660,9 @@ public final class GameplaySelfTest {
                 if (first.getAsJsonArray("steps").size() != 5) bad.add("boss path: Naga road has " + first.getAsJsonArray("steps").size() + " steps");
                 if (!first.has("action")) bad.add("boss path: no next-step button for the Naga");
                 if (first.getAsJsonArray("unlocks").isEmpty()) bad.add("boss path: the Naga unlocks nothing");
+                var naUnlocks = com.dominiontrademarketing.kingdomcore.quest.BossPath.unlockLines("naga");
+                if (naUnlocks.stream().noneMatch(l -> l.contains("gear")) || naUnlocks.stream().noneMatch(l -> l.contains("expedition")))
+                    bad.add("first-clear 'Unlocked' list for the Naga misses gear or the expedition: " + naUnlocks);
                 if (!list.get(1).getAsJsonObject().get("state").getAsString().equals("locked")) bad.add("boss path: boss 2 isn't locked");
             }
             QuestDefinition naga = Definitions.quests().get("slay_the_naga");

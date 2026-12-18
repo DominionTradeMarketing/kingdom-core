@@ -131,6 +131,22 @@ public final class BossPath {
         return dist < 60 ? "Right here" : "About " + dist + " blocks " + dir + " of you";
     }
 
+    /** Plain lines of what beating {@code dungeonId} opens up, for the "Unlocked" message on a first clear. */
+    public static List<String> unlockLines(String dungeonId) {
+        List<String> out = new java.util.ArrayList<>();
+        DungeonDefinition d = Definitions.dungeons().get(dungeonId);
+        if (d == null) return out;
+        for (var e : unlocks(d)) out.add(e.getAsString());
+        // also the smaller things (the Bosses tab has no room for them at small screen sizes)
+        for (QuestDefinition q : Definitions.quests().values()) {
+            if (d.id().equals(q.requiresBoss()) && q.rewardCompanion().isEmpty() && q.giver().equals("quest_board"))
+                out.add("New bounty at the Bounty Master: " + q.name().replaceFirst("^[A-Za-z]+: ", ""));
+        }
+        var trip = Definitions.clanNpcs().expedition(d.id());
+        if (trip != null) out.add("Clan Guards can go on the " + trip.name() + " expedition");
+        return out;
+    }
+
     /** What beating this boss opens up: companions, clan kingdom tiers, the next boss. */
     private static JsonArray unlocks(DungeonDefinition d) {
         JsonArray out = new JsonArray();
