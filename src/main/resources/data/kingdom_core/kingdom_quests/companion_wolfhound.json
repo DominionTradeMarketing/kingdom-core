@@ -1,0 +1,18 @@
+{
+  "name": "The Stray Hound",
+  "giver": "tavern",
+  "description": "Poachers on the road have been beating a stray hound to make it fight for them. Run them off and the hound is yours: it already likes you better.",
+  "objectives": [
+    {
+      "type": "kill",
+      "target": "kingdom_core:road_bandit",
+      "count": 5,
+      "text": "Poachers driven off",
+      "hint": "Day or night, 300+ blocks from town. They come to you; follow the arrow."
+    }
+  ],
+  "rewards": {
+    "companion": "wolfhound",
+    "coins": 30
+  }
+}

@@ -7,7 +7,7 @@ package com.dominiontrademarketing.kingdomcore.rules;
  */
 public final class EnemyRings {
     /** Blocks from the town centre where each tier starts. Index is the tier (index 0 unused). */
-    private static final int[] START = {0, 300, 600, 1000, 1700, 2600};
+    private static final int[] START = {0, 300, 600, 1000, 1700, 2100};
 
     private EnemyRings() {}
 

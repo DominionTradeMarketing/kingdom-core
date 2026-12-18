@@ -74,9 +74,16 @@ public class CompanionEntity extends PathfinderMob implements com.dominiontradem
     static final double LEASH = 16.0;
     /** Ticks between barks, so the action bar isn't spammed. */
     private static final int BARK_GAP = 20 * 8;
-    /** Healer: under this share of health gets the quick heal, under SAVE_AT the big one. */
-    static final float HEAL_AT = 0.9f, SAVE_AT = 0.4f;
-    static final int SAVE_COOLDOWN = 20 * 15, BLESS_COOLDOWN = 20 * 30;
+    /**
+     * Healer defaults (each can be tuned in the companion's JSON "tuning" block): the quick heal only for allies under
+     * HEAL_AT health, the big save under SAVE_AT, at most once per SAVE_SECONDS, a blessing once per BLESS_SECONDS.
+     * Play test 2026-12-18: "the cleric literally heals 24/7" (it was 12% every 3 s under 90%, a save every 15 s and
+     * regen on every blessing), so healing now only covers mistakes: about 1% of max health a second at most.
+     */
+    static final double HEAL_AT = 0.7, SAVE_AT = 0.35, SAVE_SECONDS = 45, BLESS_SECONDS = 60, SAVE_SHARE = 0.25;
+    /** Monsters an Owl marked, to the game time the mark ends: they take MARK_BONUS more damage from players and companions. */
+    private static final java.util.Map<LivingEntity, Long> MARKED = new java.util.WeakHashMap<>();
+    static final float MARK_BONUS = 0.2f;
 
     @Nullable
     private UUID ownerId;
@@ -302,9 +309,10 @@ public class CompanionEntity extends PathfinderMob implements com.dominiontradem
         attackCooldown = Math.round(def.attackSeconds() * 20);
         swing(InteractionHand.MAIN_HAND);
         if (!def.ranged()) {
+            onStrike();
             target.hurt(level.damageSources().mobAttack(this), dmg);
             level.sendParticles(ParticleTypes.CRIT, target.getX(), target.getY(0.6), target.getZ(), 6, 0.3, 0.3, 0.3, 0.1);
-            sound(SoundEvents.PLAYER_ATTACK_STRONG, 0.7f, 1.0f);
+            sound(strikeSound(), 0.7f, 1.0f);
             return;
         }
         ServerPlayer owner = owner();
@@ -326,12 +334,38 @@ public class CompanionEntity extends PathfinderMob implements com.dominiontradem
                 sound(SoundEvents.SPLASH_POTION_BREAK, 0.7f, 1.0f);
                 doing("Weakening");
             }
+            case "fairy" -> {
+                beam(target, ParticleTypes.WAX_OFF);
+                level.sendParticles(ParticleTypes.END_ROD, target.getX(), target.getY(0.6), target.getZ(), 4, 0.2, 0.2, 0.2, 0.02);
+                sound(SoundEvents.AMETHYST_BLOCK_CHIME, 0.9f, 1.8f);
+                onStrike();
+            }
+            case "breath" -> {
+                beam(target, ParticleTypes.FLAME);
+                target.igniteForSeconds(2);
+                sound(SoundEvents.BLAZE_SHOOT, 0.5f, 1.3f);
+                onStrike();
+            }
+            case "mark" -> {
+                beam(target, ParticleTypes.CRIT);
+                sound(SoundEvents.PARROT_FLY, 0.8f, 1.4f);
+                onStrike();
+            }
             default -> {
                 beam(target, ParticleTypes.ELECTRIC_SPARK);
                 sound(SoundEvents.BLAZE_SHOOT, 0.5f, 1.6f);
             }
         }
         target.hurt(src, dmg);
+    }
+
+    /** Called as it lands a melee hit, a leap or a pounce. Animals play their bite animation here. */
+    protected void onStrike() {
+    }
+
+    /** The sound of its melee hits: a sword swing for people, a bite or a tusk for animals. */
+    protected SoundEvent strikeSound() {
+        return SoundEvents.PLAYER_ATTACK_STRONG;
     }
 
     /** A line of particles from its hands to the target, so you see who it hit or healed. */
@@ -347,7 +381,7 @@ public class CompanionEntity extends PathfinderMob implements com.dominiontradem
         }
     }
 
-    private void sound(SoundEvent sound, float volume, float pitch) {
+    void sound(SoundEvent sound, float volume, float pitch) {
         level().playSound(null, getX(), getY(), getZ(), sound, SoundSource.NEUTRAL, volume, pitch);
     }
 
@@ -372,11 +406,16 @@ public class CompanionEntity extends PathfinderMob implements com.dominiontradem
             case "strength" -> buffAllies(def, owner, MobEffects.DAMAGE_BOOST, ParticleTypes.ANGRY_VILLAGER, SoundEvents.BREWING_STAND_BREW);
             case "resistance" -> buffAllies(def, owner, MobEffects.DAMAGE_RESISTANCE, ParticleTypes.ENCHANTED_HIT, SoundEvents.ARMOR_EQUIP_NETHERITE.value());
             case "taunt" -> {
-                buffAllies(def, owner, MobEffects.DAMAGE_RESISTANCE, ParticleTypes.ENCHANTED_HIT, SoundEvents.ARMOR_EQUIP_NETHERITE.value());
-                taunt(def, owner);
+                // Resistance only right after it pulls monsters (a shield wall), not all the time
+                if (taunt(def, owner) > 0) buffAllies(def, owner, MobEffects.DAMAGE_RESISTANCE, ParticleTypes.ENCHANTED_HIT, SoundEvents.ARMOR_EQUIP_NETHERITE.value());
             }
+            case "fairy" -> fairy(def, owner);
+            case "breath" -> breath(def, owner);
+            case "mark" -> mark(def, owner);
             case "lightning" -> lightning(def, owner);
             case "burst" -> burst(def, owner);
+            case "pounce" -> pounce(def, owner);
+            case "howl" -> howl(def, owner);
             default -> { }
         }
     }
@@ -385,7 +424,8 @@ public class CompanionEntity extends PathfinderMob implements com.dominiontradem
     private void buffAllies(CompanionDefinition def, ServerPlayer owner, Holder<MobEffect> effect, SimpleParticleType particle, SoundEvent sound) {
         ServerLevel level = (ServerLevel) level();
         int amplifier = Math.max(0, Math.round(def.amount() * power) - 1);
-        int ticks = (def.intervalSeconds() + 2) * 20;
+        // short bursts, not an always-on buff: "buff_seconds" (default: the whole interval, the old behaviour)
+        int ticks = (int) (def.tune("buff_seconds", def.intervalSeconds() + 2) * 20);
         List<LivingEntity> allies = allies(def.radius(), owner);
         for (LivingEntity ally : allies) {
             ally.addEffect(new MobEffectInstance(effect, ticks, amplifier, true, true), this);
@@ -443,6 +483,7 @@ public class CompanionEntity extends PathfinderMob implements com.dominiontradem
         }
         getLookControl().setLookAt(target);
         swing(InteractionHand.MAIN_HAND);
+        onStrike();
         float damage = def.amount() * power * levelScale;
         target.hurt(level.damageSources().mobAttack(this), damage);
         for (LivingEntity near : level.getEntitiesOfClass(LivingEntity.class, target.getBoundingBox().inflate(2.0),
@@ -452,6 +493,152 @@ public class CompanionEntity extends PathfinderMob implements com.dominiontradem
         level.sendParticles(ParticleTypes.SWEEP_ATTACK, target.getX(), target.getY(0.5), target.getZ(), 3, 0.5, 0.2, 0.5, 0);
         sound(SoundEvents.PLAYER_ATTACK_STRONG, 1f, 0.9f);
         doing("Leap strike!");
+    }
+
+    /**
+     * Wolfhound: leaps onto the monster it fights, bites hard and hamstrings it (Slowness II for 3 seconds), so it can't
+     * chase you or run off. Like a Guild Wars ranger's pet or Dogmeat pinning a raider.
+     */
+    private void pounce(CompanionDefinition def, ServerPlayer owner) {
+        LivingEntity target = foe != null && foe.distanceToSqr(this) < def.radius() * def.radius() * reach * reach ? foe : null;
+        if (target == null) return;
+        ServerLevel level = (ServerLevel) level();
+        var dir = target.position().subtract(position());
+        if (dir.lengthSqr() > 4) {
+            var to = target.position().subtract(dir.normalize().scale(1.0));
+            teleportTo(to.x, target.getY(), to.z);
+        }
+        getLookControl().setLookAt(target);
+        onStrike();
+        target.hurt(level.damageSources().mobAttack(this), def.amount() * power * levelScale);
+        target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 20 * 3, 1), this);
+        level.sendParticles(ParticleTypes.CRIT, target.getX(), target.getY(0.5), target.getZ(), 12, 0.4, 0.3, 0.4, 0.2);
+        level.sendParticles(ParticleTypes.CLOUD, getX(), getY(0.2), getZ(), 6, 0.3, 0.1, 0.3, 0.02);
+        sound(strikeSound(), 1f, 0.9f);
+        doing("Pounce!");
+        bark(owner, def, "pounce", false);
+    }
+
+    /**
+     * Spirit Wolf: howls in a fight, giving everyone near Speed and Strength (amount = Strength level), a little longer
+     * than the interval so it never drops while the fight goes on.
+     */
+    private void howl(CompanionDefinition def, ServerPlayer owner) {
+        if (foe == null) return;
+        ServerLevel level = (ServerLevel) level();
+        int amplifier = Math.max(0, Math.round(def.amount() * power) - 1);
+        int ticks = (def.intervalSeconds() + 2) * 20;
+        for (LivingEntity ally : allies(def.radius(), owner)) {
+            ally.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, ticks, 0, true, true), this);
+            ally.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, ticks, amplifier, true, true), this);
+            level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, ally.getX(), ally.getY(1.0) + 0.3, ally.getZ(), 6, 0.3, 0.3, 0.3, 0.01);
+        }
+        onStrike();
+        sound(SoundEvents.WOLF_HOWL, 1f, 1.1f);
+        level.sendParticles(ParticleTypes.SOUL, getX(), getY(0.9), getZ(), 12, 0.5, 0.5, 0.5, 0.03);
+        doing("Howling");
+        bark(owner, def, "howl", false);
+    }
+
+    /**
+     * Fairy: a little mend (amount % of max health) on whoever near is hurt worst, if under half health, and lifts the
+     * monster it fights into the air for a moment (Levitation), so it drops and can't hit back.
+     */
+    private void fairy(CompanionDefinition def, ServerPlayer owner) {
+        ServerLevel level = (ServerLevel) level();
+        LivingEntity worst = null;
+        for (LivingEntity a : allies(def.radius(), owner)) {
+            if (a.isDeadOrDying() || a.getHealth() >= a.getMaxHealth() * def.tune("heal_below", 0.5)) continue;
+            if (worst == null || a.getHealth() / a.getMaxHealth() < worst.getHealth() / worst.getMaxHealth()) worst = a;
+        }
+        if (worst != null) {
+            worst.heal(Math.max(1f, worst.getMaxHealth() * def.amount() / 100f * power));
+            if (worst != this) beam(worst, ParticleTypes.WAX_OFF);
+            level.sendParticles(ParticleTypes.HEART, worst.getX(), worst.getY(1.0) + 0.3, worst.getZ(), 2, 0.3, 0.2, 0.3, 0);
+            String who = worst == owner ? "you" : worst instanceof Player p ? p.getGameProfile().getName() : worst.getName().getString();
+            doing("Mending " + who);
+        }
+        LivingEntity target = foe != null && foe.distanceToSqr(this) < def.radius() * def.radius() * reach * reach ? foe : null;
+        if (target != null && !isBossLike(target)) {
+            target.addEffect(new MobEffectInstance(MobEffects.LEVITATION, (int) (def.tune("lift_seconds", 1.5) * 20), 0), this);
+            level.sendParticles(ParticleTypes.END_ROD, target.getX(), target.getY(0.3), target.getZ(), 16, 0.4, 0.2, 0.4, 0.05);
+            if (worst == null) doing("Fairy dust!");
+        }
+        if (worst != null || target != null) {
+            onStrike();
+            sound(SoundEvents.AMETHYST_BLOCK_RESONATE, 0.9f, 1.9f);
+            bark(owner, def, "dust", false);
+        }
+    }
+
+    /** Bosses and big brutes (more than 100 max health) can't be lifted, stunned or pushed around by companions. */
+    static boolean isBossLike(LivingEntity e) {
+        return e.getMaxHealth() > 100;
+    }
+
+    /** Ember Whelp: breathes fire in a cone in front of it (amount damage, sets monsters in the fight alight). */
+    private void breath(CompanionDefinition def, ServerPlayer owner) {
+        if (foe == null || foe.distanceToSqr(this) > 8 * 8) return;
+        ServerLevel level = (ServerLevel) level();
+        getLookControl().setLookAt(foe);
+        Vec3 from = position().add(0, getBbHeight() * 0.6, 0);
+        Vec3 dir = foe.position().add(0, foe.getBbHeight() * 0.5, 0).subtract(from).normalize();
+        int hit = 0;
+        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(7),
+                x -> x.isAlive() && inFight(x, owner))) {
+            Vec3 to = e.position().add(0, e.getBbHeight() * 0.5, 0).subtract(from);
+            if (to.length() > 7 || to.normalize().dot(dir) < 0.7) continue;  // a cone about 45 degrees each side
+            e.hurt(level.damageSources().indirectMagic(this, owner), def.amount() * power * levelScale);
+            e.igniteForSeconds((float) def.tune("burn_seconds", 3));
+            hit++;
+        }
+        for (int i = 1; i <= 14; i++) {
+            Vec3 p = from.add(dir.scale(i * 0.45));
+            double spread = i * 0.06;
+            level.sendParticles(ParticleTypes.FLAME, p.x, p.y, p.z, 3, spread, spread, spread, 0.01);
+        }
+        onStrike();
+        sound(SoundEvents.FIRECHARGE_USE, 0.8f, 1.2f);
+        if (hit > 0) {
+            doing("Fire breath!");
+            bark(owner, def, "breath", false);
+        }
+    }
+
+    /**
+     * Moss Owl: marks every monster in the fight near it for a few seconds (they glow, even through walls) and marked
+     * monsters take {@link #MARK_BONUS} more damage from players and companions. A hunter's mark, like a Guild Wars
+     * ranger's or WoW's Hunter's Mark.
+     */
+    private void mark(CompanionDefinition def, ServerPlayer owner) {
+        ServerLevel level = (ServerLevel) level();
+        int seconds = (int) def.tune("mark_seconds", 6);
+        int marked = 0;
+        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(def.radius() * reach),
+                x -> x.isAlive() && inFight(x, owner))) {
+            MARKED.put(e, level.getGameTime() + seconds * 20L);
+            e.addEffect(new MobEffectInstance(MobEffects.GLOWING, seconds * 20, 0), this);
+            level.sendParticles(ParticleTypes.CRIT, e.getX(), e.getY(1.0) + 0.4, e.getZ(), 6, 0.2, 0.1, 0.2, 0.1);
+            marked++;
+        }
+        if (marked == 0) return;
+        onStrike();
+        sound(SoundEvents.PARROT_IMITATE_PHANTOM, 0.6f, 1.5f);
+        doing("Marked " + marked);
+        bark(owner, def, "mark", false);
+    }
+
+    /** Whether an Owl's mark is on this monster right now. */
+    public static boolean marked(LivingEntity e) {
+        Long until = MARKED.get(e);
+        return until != null && until > e.level().getGameTime();
+    }
+
+    /** Marked monsters take more damage from players and companions. */
+    public static void onIncomingDamage(net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent event) {
+        if (event.getEntity().level().isClientSide || !marked(event.getEntity())) return;
+        var by = event.getSource().getEntity();
+        if (by instanceof Player || by instanceof CompanionEntity) event.setAmount(event.getAmount() * (1 + MARK_BONUS));
     }
 
     // ------------------------------------------------------------ healer
@@ -466,10 +653,10 @@ public class CompanionEntity extends PathfinderMob implements com.dominiontradem
         List<LivingEntity> allies = allies(def.radius(), owner);
         boolean fighting = foe != null || owner.getLastHurtByMob() != null;
         if (fighting && blessCooldown <= 0 && !allies.isEmpty()) {
-            blessCooldown = BLESS_COOLDOWN;
+            blessCooldown = (int) (def.tune("bless_seconds", BLESS_SECONDS) * 20);
             for (LivingEntity a : allies) {
-                a.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 20 * 8, 0, false, true), this);
-                a.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 20 * 12, 0, false, true), this);
+                // a small shield (2 hearts) and a cleanse; no regen, so it doesn't stack into endless healing
+                a.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 20 * 10, 0, false, true), this);
                 for (Holder<MobEffect> bad : List.of(MobEffects.POISON, MobEffects.WITHER, MobEffects.BLINDNESS, MobEffects.DARKNESS)) a.removeEffect(bad);
                 level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, a.getX(), a.getY(0.6), a.getZ(), 16, 0.4, 0.6, 0.4, 0.2);
             }
@@ -480,19 +667,16 @@ public class CompanionEntity extends PathfinderMob implements com.dominiontradem
         }
         LivingEntity worst = null;
         for (LivingEntity a : allies) {
-            if (a.isDeadOrDying() || a.getHealth() >= a.getMaxHealth() * HEAL_AT) continue;
+            if (a.isDeadOrDying() || a.getHealth() >= a.getMaxHealth() * def.tune("heal_below", HEAL_AT)) continue;
             if (worst == null || a.getHealth() / a.getMaxHealth() < worst.getHealth() / worst.getMaxHealth()) worst = a;
         }
         if (worst == null) return;
-        boolean save = worst.getHealth() < worst.getMaxHealth() * SAVE_AT && saveCooldown <= 0;
+        boolean save = worst.getHealth() < worst.getMaxHealth() * def.tune("save_below", SAVE_AT) && saveCooldown <= 0;
         if (!save && healCooldown > 0) return;
-        float share = (save ? 0.30f : def.amount() / 100f) * power;
-        float amount = Math.max(3f, worst.getMaxHealth() * share);
+        float share = (float) (save ? def.tune("save_share", SAVE_SHARE) : def.amount() / 100f) * power;
+        float amount = Math.max(2f, worst.getMaxHealth() * share);
         worst.heal(amount);
-        if (save) {
-            saveCooldown = SAVE_COOLDOWN;
-            worst.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 20 * 5, 1, false, true), this);
-        }
+        if (save) saveCooldown = (int) (def.tune("save_seconds", SAVE_SECONDS) * 20);
         healCooldown = def.intervalSeconds() * 20;
         getLookControl().setLookAt(worst);
         swing(InteractionHand.MAIN_HAND);

@@ -38,6 +38,7 @@ public final class MapIcons {
     private static final String[] CROWN = {"w.w.w", "w.w.w", "wwwww", "wwwww", "....."};
     private static final String[] SHIELD = {"wwwww", "wwwww", "wwwww", ".www.", "..w.."};
     private static final String[] GEM = {"..w..", ".www.", "wwwww", ".www.", "..w.."};
+    private static final String[] TOWER = {"w.w.w", "wwwww", ".www.", ".w.w.", ".www."};
     private static final String[] BANG = {"..w..", "..w..", "..w..", ".....", "..w.."};
 
     private MapIcons() {}
@@ -50,6 +51,7 @@ public final class MapIcons {
             case "kingdom" -> 0xFF9254C8;
             case "clan" -> 0xFF3D7FD6;
             case "site" -> known ? 0xFF2F9E68 : 0xFF6A6A6A;
+            case "tower" -> 0xFF6FD3E0;
             case "goal" -> 0xFFFFD84A;
             default -> 0xFFE8E8E8;
         };
@@ -64,6 +66,7 @@ public final class MapIcons {
             case "kingdom" -> "Your kingdom";
             case "clan" -> "Clan kingdom";
             case "site" -> known ? "Wild site" : "Wild site, not visited yet";
+            case "tower" -> "Watchtower";
             case "goal" -> "Quest target";
             default -> "";
         };
@@ -105,6 +108,7 @@ public final class MapIcons {
             case "kingdom" -> CROWN;
             case "clan" -> SHIELD;
             case "site" -> GEM;
+            case "tower" -> TOWER;
             case "goal" -> BANG;
             default -> null;
         };

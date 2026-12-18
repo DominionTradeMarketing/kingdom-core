@@ -161,8 +161,9 @@ public final class TownCheck {
         for (int x = x0 - 3; x <= x1 + 3; x++) {
             for (int z = z0 - 3; z <= z1 + 3; z++) {
                 if (x >= x0 && x <= x1 && z >= z0 && z <= z1) continue;
-                int top = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
                 n++;
+                if (OutskirtsBuilder.POSTS.contains(BlockPos.asLong(x, 0, z))) continue;   // a signpost by the gate
+                int top = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
                 if (Math.abs(top - ground) > 3) {
                     bad++;
                     if (example.isEmpty()) example = " e.g. " + x + "," + z + " top=" + top + " ground=" + ground
@@ -196,6 +197,7 @@ public final class TownCheck {
                     z = z1;
                     continue;
                 }
+                if (OutskirtsBuilder.POSTS.contains(BlockPos.asLong(x, 0, z))) continue;   // lamp posts and signposts
                 int top = TownBuilder.naturalTop(level, x, z);
                 int fit = TownBuilder.bumpFit(level, x, z, top);
                 if (fit != top) {

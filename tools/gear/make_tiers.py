@@ -242,10 +242,14 @@ def main():
         ("_comment", "Gear ladder (Draft, written by tools/gear/make_tiers.py). To USE a tier's gear a player needs its level "
                      "and its boss beaten (party credit counts). Armor above that goes back to the bag; a weapon above it hits "
                      "like the player's own top tier. The Blacksmith forges the next tier from the piece below plus the parts "
-                     "in its recipe. 'items' gives other gear a tier too (item id -> tier)."),
+                     "in its recipe. 'items' gives other gear a tier too (item id -> tier); 'item_ranks' lets a mining rank open such gear "
+                     "instead of its tier's level and boss."),
         ("tiers", tiers),
         ("items", OrderedDict([("kingdom_core:gemforged_helmet", 5), ("kingdom_core:gemforged_chestplate", 5),
                                ("kingdom_core:gemforged_leggings", 5), ("kingdom_core:gemforged_boots", 5)])),
+        # The mining set is opened by mining progress (rank id from mining.json), not by tier 5's level and boss.
+        ("item_ranks", OrderedDict([("kingdom_core:gemforged_helmet", "delver"), ("kingdom_core:gemforged_chestplate", "delver"),
+                                    ("kingdom_core:gemforged_leggings", "delver"), ("kingdom_core:gemforged_boots", "delver")])),
     ]))
     print("SETS (%d):" % len(order))
     for i in range(0, len(order), 5):

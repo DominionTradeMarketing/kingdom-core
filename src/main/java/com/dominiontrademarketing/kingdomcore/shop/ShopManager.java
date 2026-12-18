@@ -133,9 +133,13 @@ public final class ShopManager {
             return Chat.error("You need " + total + " coins. You have " + Coins.balance(player.server, player.getUUID()) + ".");
         }
         for (int i = 0; i < times; i++) {
-            // Puts it in the inventory, or drops it at the player's feet if full.
-            player.getInventory().placeItemBackInInventory(ShopItems.stack(entry));
+            // Puts it in the inventory, or drops it at the player's feet if full. The drop carries the player as its
+            // thrower, so bought goods never count toward collections (Titles) when picked up.
+            ItemStack st = ShopItems.stack(entry);
+            player.getInventory().add(st);
+            if (!st.isEmpty()) player.drop(st, false, true);
         }
+        MarketLedger.record(player, sample, entry.count() * times, total);
         player.level().playSound(null, player.blockPosition(), SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 0.6f, 1.0f);
         ClientSync.sync(player, true);
         int got = entry.count() * times;

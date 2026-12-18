@@ -125,6 +125,31 @@ class HallsTest {
     }
 
     @Test
+    void passagesAndTunnelOnlyCrossWallsThroughTheDoorway() {
+        // A passage or tunnel wider than the 3 wide doorway would carve the wall beside the lintel, and its lid would
+        // land in the taller room wall above the gate (the slot open to the sky, 2026-12-18).
+        for (int seed = 0; seed < 30; seed++) {
+            HallLayout l = new HallLayout(36, List.of(Kind.HALL, Kind.FLOODED, Kind.GREAT_HALL, Kind.PIT, Kind.GUARDIAN),
+                    HallLayout.randomShifts(5, new Random(seed)));
+            List<Rect> ways = new java.util.ArrayList<>(l.passages());
+            ways.add(l.tunnel());
+            for (int i = 0; i < l.rooms(); i++) {
+                Rect r = l.room(i);
+                for (int row : new int[] {l.exitZ(i), l.entranceZ(i)}) {
+                    for (Rect w : ways) {
+                        if (row < w.z0() || row > w.z1()) continue;
+                        for (int x = w.x0(); x <= w.x1(); x++) {
+                            if (x >= r.x0() - 1 && x <= r.x1() + 1) {
+                                assertTrue(Math.abs(x - r.cx()) <= 1, "seed " + seed + " room " + i + " wall row " + row + " cut at x " + x);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     void everyRoomIsJoinedToTheNextByPassages() {
         for (int seed = 0; seed < 30; seed++) {
             HallLayout l = new HallLayout(36, List.of(Kind.HALL, Kind.FLOODED, Kind.GREAT_HALL, Kind.PIT, Kind.GUARDIAN),

@@ -123,6 +123,12 @@ public final class FastTravel {
             out.add(new Point(id, Kingdoms.bossName(e.getKey()) + " Gate", "gate", icon, e.getValue(), unlocked,
                     unlocked ? (r.bossClears.contains(e.getKey()) ? "Boss beaten" : "Discovered") : "Walk to this gate once to unlock it"));
         }
+        // watchtowers the player has surveyed (wild/Watchtowers)
+        for (var t : com.dominiontrademarketing.kingdomcore.wild.Watchtowers.towers(server)) {
+            BlockPos door = com.dominiontrademarketing.kingdomcore.wild.Watchtowers.door(server, t);
+            if (door == null || !r.travelSpots.contains(t.travelId())) continue;
+            out.add(new Point(t.travelId(), t.name(), "tower", "minecraft:bell", GlobalPos.of(Level.OVERWORLD, door), true, "Surveyed"));
+        }
         return out;
     }
 
@@ -138,7 +144,7 @@ public final class FastTravel {
     }
 
     /** Built gates in the overworld, in dungeon order (Naga first). */
-    static Map<String, GlobalPos> orderedGates(MinecraftServer server) {
+    public static Map<String, GlobalPos> orderedGates(MinecraftServer server) {
         Map<String, GlobalPos> gates = KingdomData.get(server).gates();
         Map<String, GlobalPos> out = new LinkedHashMap<>();
         for (String id : Definitions.dungeons().keySet()) {
@@ -344,7 +350,7 @@ public final class FastTravel {
             }
         }
         if (best == null || bestD > settings().mapClickRadius()) {
-            return Chat.error("There's no fast travel point there. Pick a spot near the town, a gate you've found, or your kingdom (press R for the list).");
+            return Chat.error("There's no fast travel point there. Pick a spot near the town, a gate you've found, or your kingdom (press Alt+M for the list).");
         }
         return travel(player, best.id());
     }

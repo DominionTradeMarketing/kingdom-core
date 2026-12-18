@@ -49,7 +49,7 @@ public final class QuestManager {
     /** Progress on one objective, capped at its count. {@code kills} is the saved count for kill objectives. */
     public static int have(ServerPlayer player, QuestDefinition.Objective o, int kills) {
         int have = switch (o.type()) {
-            case KILL -> kills;
+            case KILL, VISIT -> kills;
             case DELIVER -> countItem(player, o.target());
             case BOSS -> KingdomData.get(player.server).player(player.getUUID()).bossClears.contains(o.target()) ? 1 : 0;
         };
@@ -278,9 +278,14 @@ public final class QuestManager {
             }
             c.addProperty("state", state);
             c.addProperty("order", order);
+            // nearest ring first, so the board reads easy to hard (fix #16)
+            c.addProperty("ring", QuestGuide.tier(quest));
+            // the level it's meant for, like Wynncraft's quest book (benchmark 2026-12-18)
+            c.addProperty("level", Definitions.levels().ringLevel(QuestGuide.tier(quest)));
             cards.add(c);
         }
-        cards.sort(java.util.Comparator.comparingInt(c -> c.get("order").getAsInt()));
+        cards.sort(java.util.Comparator.<com.google.gson.JsonObject>comparingInt(c -> c.get("order").getAsInt())
+                .thenComparingInt(c -> c.get("ring").getAsInt()));
         com.google.gson.JsonArray arr = new com.google.gson.JsonArray();
         cards.forEach(arr::add);
         o.add("bounties", arr);
@@ -350,7 +355,27 @@ public final class QuestManager {
     /** Quests with only kill and boss objectives finish by themselves the moment the last one is done. */
     public static boolean autoFinishes(QuestDefinition quest) {
         return !quest.objectives().isEmpty() && quest.objectives().stream()
-                .allMatch(o -> o.type() == QuestDefinition.ObjectiveType.KILL || o.type() == QuestDefinition.ObjectiveType.BOSS);
+                .allMatch(o -> o.type() == QuestDefinition.ObjectiveType.KILL || o.type() == QuestDefinition.ObjectiveType.BOSS
+                        || o.type() == QuestDefinition.ObjectiveType.VISIT);
+    }
+
+    /** The player talked to a town NPC: moves "Discover" (VISIT) objectives on, and finishes them on the spot. */
+    public static void visited(ServerPlayer player, NpcManager.Role role) {
+        PlayerRecord record = KingdomData.get(player.server).player(player.getUUID());
+        boolean changed = false;
+        for (var e : record.activeQuests.entrySet()) {
+            QuestDefinition quest = Definitions.quests().get(e.getKey());
+            if (quest == null) continue;
+            QuestProgress p = new QuestProgress(e.getValue());
+            if (p.recordVisit(quest, role.id())) {
+                e.setValue(p.counts());
+                changed = true;
+            }
+        }
+        if (!changed) return;
+        KingdomData.get(player.server).setDirty();
+        autoComplete(player);
+        ClientSync.sync(player, true);
     }
 
     /** Finishes every kill-only bounty the player has completed, right where they stand. */
@@ -379,6 +404,8 @@ public final class QuestManager {
         if (!canTurnIn(player, quest, progress)) {
             return Chat.error("Not done yet. ").append(questSummary(quest, progress, player));
         }
+        // market goods handed in to a repeatable bounty are paid back at cost, not for profit (shop/MarketLedger)
+        com.dominiontrademarketing.kingdomcore.shop.MarketLedger.Pay pay = com.dominiontrademarketing.kingdomcore.shop.MarketLedger.settle(player, quest);
         for (QuestDefinition.Objective o : quest.objectives()) {
             if (o.type() == QuestDefinition.ObjectiveType.DELIVER) removeItem(player, o.target(), o.count());
         }
@@ -395,10 +422,14 @@ public final class QuestManager {
         java.util.List<String> chips;
         com.dominiontrademarketing.kingdomcore.network.Toasts.begin(player);
         try {
-            com.dominiontrademarketing.kingdomcore.economy.Coins.give(player, quest.rewardCoins(), quest.name());
-            com.dominiontrademarketing.kingdomcore.level.Levels.onQuest(player, quest.name(), quest.rewardCoins());
+            com.dominiontrademarketing.kingdomcore.economy.Coins.give(player, pay.coins(), quest.name());
+            com.dominiontrademarketing.kingdomcore.level.Levels.onQuest(player, quest.name(), pay.coins());
         } finally {
             chips = com.dominiontrademarketing.kingdomcore.network.Toasts.end(player);
+        }
+        if (pay.reduced()) {
+            msg.append(Component.literal("Market goods are paid back at cost: " + pay.coins() + " of " + pay.full()
+                    + " coins. Gather them yourself for the full pay.").withStyle(net.minecraft.ChatFormatting.GRAY));
         }
         if (!quest.rewardCompanion().isEmpty()) {
             // a new companion is worth a chat line: it says how to call them
