@@ -274,7 +274,15 @@ public final class Land {
         event.getAffectedEntities().removeIf(e -> isSafe(e) && ownerAt(server, dim, e.blockPosition()) != null);
     }
 
-    private static boolean isSafe(Entity e) {
+    /**
+     * Things protected land keeps players from hitting: townsfolk, animals and props. Monsters and players are fair
+     * game, and so are projectiles (hitting one only knocks it back, which is how you beat the Lich: play test
+     * 2026-12-18 "i cant hit back the lich orbs") and parts of a monster (the Naga's body, the Hydra's heads, the Snow
+     * Queen's ice shields).
+     */
+    static boolean isSafe(Entity e) {
+        if (e instanceof net.minecraft.world.entity.projectile.Projectile) return false;
+        if (e instanceof net.neoforged.neoforge.entity.PartEntity<?> part) return isSafe(part.getParent());
         return !(e instanceof Enemy) && !(e instanceof Player);
     }
 

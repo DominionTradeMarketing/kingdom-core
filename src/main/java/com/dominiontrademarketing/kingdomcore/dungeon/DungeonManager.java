@@ -1032,11 +1032,43 @@ public final class DungeonManager {
                 for (ItemStack stack : BossLoot.roll(level, boss, level.damageSources().playerAttack(fake), fake, def.bossCount())) loot[i] += stack.getCount();
             }
         }
+        // Dungeon protection mustn't block boss mechanics: knocking projectiles back (the Lich's orbs) and hitting a
+        // boss's parts (the Naga's body, the Hydra's heads, the Snow Queen's shields). Ghast traps need their lever.
+        List<String> blocked = new ArrayList<>();
+        var tester = net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(level);
+        tester.moveTo(center.getX() + 0.5, center.getY(), center.getZ() + 2.5);
+        Entity orb = EntityType.byString("twilightforest:lich_bolt").orElse(EntityType.SNOWBALL).create(level);
+        if (orb != null) {
+            orb.moveTo(center.getX() + 0.5, center.getY() + 1, center.getZ() + 1.5);
+            var hit = new net.neoforged.neoforge.event.entity.player.AttackEntityEvent(tester, orb);
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(hit);
+            if (hit.isCanceled()) blocked.add("projectile");
+            orb.discard();
+        }
+        int parts = 0;
+        for (Entity boss : bosses) {
+            if (!boss.isMultipartEntity() || boss.getParts() == null) continue;
+            for (var part : boss.getParts()) {
+                parts++;
+                var hit = new net.neoforged.neoforge.event.entity.player.AttackEntityEvent(tester, part);
+                net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(hit);
+                if (hit.isCanceled()) blocked.add("part " + EntityType.getKey(part.getType()));
+                break;
+            }
+        }
+        if (ArenaTheme.get(def.theme()).ghastTraps) {
+            int levers = 0;
+            for (BlockPos p : BlockPos.betweenClosed(center.offset(-def.arenaRadius(), 0, -def.arenaRadius()), center.offset(def.arenaRadius(), 0, def.arenaRadius()))) {
+                if (level.getBlockState(p).is(net.minecraft.world.level.block.Blocks.LEVER)) levers++;
+            }
+            if (levers < 4) blocked.add("only " + levers + " ghast trap levers");
+        }
         String result = "boss=" + EntityType.getKey(bosses.get(0).getType()) + " x" + bosses.size() + " homePos=" + allHome + " scaled=" + scaled
+                + " mechanics=" + (blocked.isEmpty() ? "ok(parts " + parts + ")" : "blocked" + blocked)
                 + " loot=" + loot[0] + "+" + loot[1]
                 + " floor=" + floor.getBlock() + " barrier=" + barrier.getBlock();
         bosses.forEach(Entity::discard);
-        boolean ok = allHome && scaled && loot[0] > 0 && loot[1] > 0 && !floor.isAir() && barrier.is(net.minecraft.world.level.block.Blocks.BARRIER) && bosses.size() == def.bossCount();
+        boolean ok = allHome && scaled && blocked.isEmpty() && loot[0] > 0 && loot[1] > 0 && !floor.isAir() && barrier.is(net.minecraft.world.level.block.Blocks.BARRIER) && bosses.size() == def.bossCount();
         if (def.hasHalls()) {
             String halls = hallsSelfTest(server, level, def, center, token);
             result += " halls=" + halls;
