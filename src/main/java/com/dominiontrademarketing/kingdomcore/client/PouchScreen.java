@@ -187,6 +187,7 @@ public class PouchScreen extends Screen implements LayoutCheck {
     }
 
     private int maxScroll() {
+        if (cols <= 0) return 0; // before the first init()
         int needRows = (shown.size() + cols - 1) / cols;
         return Math.max(0, needRows - rows);
     }
