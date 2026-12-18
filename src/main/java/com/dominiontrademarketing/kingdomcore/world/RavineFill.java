@@ -521,7 +521,7 @@ public final class RavineFill {
                 + " columns, " + BLOCKS.get() + " blocks), left alone: " + SKIPPED_BUILT.get() + " with player blocks, "
                 + SKIPPED_PROTECTED.get() + " on protected or kingdom land, " + MISMATCH.get() + " chunks where the terrain didn't match. "
                 + ENTRANCES.get() + " cave entrances added to old land; " + CaveEntrances.PLACED.size() + " entrances built since start. "
-                + QUEUE.size() + " chunks waiting. Entrance " + CaveEntrances.failures() + ". " + OldLandOres.status());
+                + QUEUE.size() + " chunks waiting. Entrance " + CaveEntrances.failures() + ". " + OldLandOres.status() + " Old-style entrances lined: " + EntranceRestyle.RESTYLED.get() + ".");
     }
 
     /**

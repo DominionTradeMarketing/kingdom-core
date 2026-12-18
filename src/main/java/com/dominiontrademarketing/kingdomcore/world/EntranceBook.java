@@ -40,6 +40,12 @@ public final class EntranceBook extends SavedData {
         }
     }
 
+    /** Writes down an entrance found in the world (one built before the book existed). */
+    static void remember(MinecraftServer server, BlockPos outside) {
+        EntranceBook book = get(server);
+        if (book.spots.add(outside.asLong())) book.setDirty();
+    }
+
     /** The nearest entrance to {@code pos} (where to stand outside it), or null if none is known. */
     @Nullable
     public static BlockPos nearest(MinecraftServer server, BlockPos pos) {

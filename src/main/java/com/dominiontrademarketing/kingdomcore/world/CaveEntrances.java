@@ -279,6 +279,115 @@ public final class CaveEntrances {
         return was.is(BlockTags.SAND) ? Blocks.SANDSTONE.defaultBlockState() : Blocks.STONE.defaultBlockState();
     }
 
+    /**
+     * What the tunnel walls are lined with: stone bricks with moss and cracks and a little cobble near the top, the
+     * deepslate kinds down deep (like a real mine entrance build: one stone family, worn, not a mix of everything).
+     */
+    static BlockState lining(RandomSource rnd, int y) {
+        int r = rnd.nextInt(100);
+        if (y < 0) {
+            return (r < 40 ? Blocks.COBBLED_DEEPSLATE : r < 70 ? Blocks.DEEPSLATE_BRICKS : r < 85 ? Blocks.CRACKED_DEEPSLATE_BRICKS : Blocks.DEEPSLATE_TILES)
+                    .defaultBlockState();
+        }
+        return (r < 45 ? Blocks.STONE_BRICKS : r < 65 ? Blocks.MOSSY_STONE_BRICKS : r < 80 ? Blocks.CRACKED_STONE_BRICKS : r < 90 ? Blocks.COBBLESTONE
+                : Blocks.MOSSY_COBBLESTONE).defaultBlockState();
+    }
+
+    /** Natural ground (or a hole) that the lining may replace: not ore, not anything built, no water or lava. */
+    static boolean linable(BlockState st) {
+        if (!st.getFluidState().isEmpty() || RavineFill.playerMade(st, false)) return false;
+        if (st.is(net.neoforged.neoforge.common.Tags.Blocks.ORES) || st.is(BlockTags.LOGS) || st.is(Blocks.BEDROCK)) return false;
+        return st.isAir() || st.is(BlockTags.DIRT) || st.is(BlockTags.BASE_STONE_OVERWORLD) || st.is(BlockTags.SAND) || st.is(Blocks.GRAVEL)
+                || st.is(Blocks.CLAY) || st.is(BlockTags.TERRACOTTA) || st.is(Blocks.DRIPSTONE_BLOCK) || st.is(Blocks.CALCITE)
+                || st.is(Blocks.POINTED_DRIPSTONE) || st.is(Blocks.MOSS_BLOCK) || st.is(Blocks.SNOW_BLOCK) || st.is(Blocks.PACKED_ICE)
+                || st.is(Blocks.SANDSTONE) || st.is(Blocks.RED_SANDSTONE) || st.getBlock() instanceof FallingBlock;
+    }
+
+    /**
+     * Lines the walls and roof of the flights and the landing where they are under the ground (the top block of the
+     * ground is left, so the cut still meets the grass), and the landing's far wall.
+     */
+    private static void lineWalls(WorldGenLevel level, int sx, int gy, int sz, Route r, RandomSource rnd, Heightmap.Types hm, Predicate<BlockPos> canTouch) {
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        Direction d = r.d(), side = r.side();
+        for (Slice s : r.slices(gy)) {
+            if (s.kind() == OUTSIDE) continue;
+            int fy = s.fy();
+            for (int w = s.wFrom() - 1; w <= s.wTo() + 1; w++) {
+                boolean wall = w < s.wFrom() || w > s.wTo();
+                at(m, sx, sz, d, side, s.i(), w, 0);
+                int surf = surface(level, hm, m, canTouch);
+                if (surf == Integer.MIN_VALUE) continue;
+                int from = wall ? fy : fy + 5, to = wall ? fy + 4 : fy + 5;
+                for (int y = from; y <= Math.min(to, surf - 1); y++) {
+                    at(m, sx, sz, d, side, s.i(), w, y);
+                    if (linable(level.getBlockState(m))) set(level, m, lining(rnd, y));
+                }
+            }
+        }
+        if (r.b() > 0) {
+            for (int w = -1; w <= GAP + 1; w++) {
+                at(m, sx, sz, d, side, r.a() + LANDING + 1, w, 0);
+                if (!canTouch.test(m)) continue;
+                for (int y = gy - r.a() - 1; y <= gy - r.a() + 4; y++) {
+                    at(m, sx, sz, d, side, r.a() + LANDING + 1, w, y);
+                    if (linable(level.getBlockState(m))) set(level, m, lining(rnd, y));
+                }
+            }
+        }
+    }
+
+    /**
+     * Gives an entrance built before the lined look its lined walls (nothing else changes: stairs, supports and
+     * lanterns are already there, and anything a player put in it is left alone). Returns false if it isn't one.
+     */
+    public static boolean restyle(WorldGenLevel level, Entrance e) {
+        Direction d = e.dir();
+        int sx = e.outside().getX() + d.getStepX() * 2, sz = e.outside().getZ() + d.getStepZ() * 2, gy = e.outside().getY() - 1;
+        Direction side = e.steps2() > 0 ? e.turn() : d.getClockWise();
+        Route r = new Route(d, side, e.steps(), e.steps2());
+        RandomSource rnd = RandomSource.create(e.outside().asLong());
+        lineWalls(level, sx, gy, sz, r, rnd, Heightmap.Types.OCEAN_FLOOR, p -> true);
+        return true;
+    }
+
+    private static boolean entranceStair(BlockState st) {
+        return st.is(Blocks.STONE_BRICK_STAIRS) || st.is(Blocks.MOSSY_STONE_BRICK_STAIRS);
+    }
+
+    /**
+     * Works out the entrance a lamp post belongs to, from the blocks: {@code lamp} is the lantern on top of the post
+     * (two spruce fences under it). Null if it isn't an entrance's lamp post.
+     */
+    @Nullable
+    public static Entrance infer(net.minecraft.world.level.LevelReader level, BlockPos lamp) {
+        BlockPos base = lamp.below(2);
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            Direction cw = d.getClockWise();
+            for (int sign : new int[] {1, -1}) {
+                // the post stands at step -2, two blocks to one side of the path's middle
+                BlockPos mid = base.relative(cw, -2 * sign);
+                BlockPos step0 = mid.relative(d, 2);
+                for (int dy = -3; dy <= 1; dy++) {
+                    BlockPos s0 = step0.above(dy - 1);
+                    if (!entranceStair(level.getBlockState(s0)) || !entranceStair(level.getBlockState(s0.relative(d).below()))) continue;
+                    int gy = s0.getY();
+                    int a = 0;
+                    while (a < STRAIGHT_MAX + 2 && entranceStair(level.getBlockState(step0.relative(d, a + 1).atY(gy - a - 1)))) a++;
+                    BlockPos outside = new BlockPos(mid.getX(), gy + 1, mid.getZ());
+                    // a switchback: stairs back the other way, GAP to one side, under the landing
+                    for (Direction turn : new Direction[] {cw, cw.getOpposite()}) {
+                        int b = 0;
+                        while (b < SECOND_MAX + 2 && entranceStair(level.getBlockState(step0.relative(d, a - b).relative(turn, GAP).atY(gy - a - b - 1)))) b++;
+                        if (b > 0) return new Entrance(outside, d, a, turn, b);
+                    }
+                    return new Entrance(outside, d, a, cw, 0);
+                }
+            }
+        }
+        return null;
+    }
+
     private static void build(WorldGenLevel level, int sx, int gy, int sz, Route r, RandomSource rnd, Heightmap.Types hm, Predicate<BlockPos> canTouch) {
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         Direction d = r.d(), side = r.side();
@@ -342,6 +451,8 @@ public final class CaveEntrances {
                 }
             }
         }
+        // a lined tunnel, not raw dirt (person 2026-12-18 09:47 UTC on a dirt-walled landing: "What the hell is this?")
+        lineWalls(level, sx, gy, sz, r, rnd, hm, canTouch);
         // the far wall of the landing, and a lantern over its middle
         if (r.b() > 0) {
             for (int w = -1; w <= GAP + 1; w++) {

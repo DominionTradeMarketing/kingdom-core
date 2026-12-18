@@ -30,6 +30,10 @@ public final class WorldGen {
     public static final Supplier<AttachmentType<Integer>> ORE_PASS = ATTACHMENTS.register("ore_pass",
             () -> AttachmentType.builder(() -> 0).serialize(Codec.INT).build());
 
+    /** Saved on each overworld chunk: the {@link EntranceRestyle#VERSION} that last looked for old-style entrances in it. */
+    public static final Supplier<AttachmentType<Integer>> STYLE_PASS = ATTACHMENTS.register("entrance_style_pass",
+            () -> AttachmentType.builder(() -> 0).serialize(Codec.INT).build());
+
     private WorldGen() {}
 
     public static void register(IEventBus modBus) {
