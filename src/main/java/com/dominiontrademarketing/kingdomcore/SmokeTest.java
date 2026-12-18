@@ -59,6 +59,10 @@ public final class SmokeTest {
         check(failures, "cleric companion file", Definitions.companions().containsKey("cleric"));
         check(failures, "discord config template", java.nio.file.Files.exists(
                 net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get().resolve("kingdom_core-discord.json")));
+        // Xela (tools/xela) reads the player command list; it must hold player commands and no op-only ones.
+        List<String> playerCommands = com.dominiontrademarketing.kingdomcore.discord.PlayerCommandList.list(server);
+        check(failures, "player command list for Xela", playerCommands.contains("/hub") && playerCommands.stream().anyMatch(c -> c.startsWith("/tpa "))
+                && playerCommands.stream().noneMatch(c -> c.startsWith("/kingdom admin") || c.startsWith("/op ")));
         check(failures, "5 classes", Definitions.classes().size() == 5);
         // biome names for the world map: enough named areas, and every label points at a real biome
         var regions = com.dominiontrademarketing.kingdomcore.world.BiomeRegions.build(server, 0, 0);

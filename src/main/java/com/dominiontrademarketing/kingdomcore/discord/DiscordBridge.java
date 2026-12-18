@@ -337,6 +337,7 @@ public final class DiscordBridge {
                 content = (content + " [image]").strip();
             }
             if (content.isBlank()) continue;
+            if (isForXela(msg, content)) continue; // questions for Xela stay in Discord; she answers there
             if (content.equalsIgnoreCase("!join") || content.equalsIgnoreCase("!install")) {
                 post(config.webhookUrl, config.serverName, null, joinText());
                 continue;
@@ -355,6 +356,18 @@ public final class DiscordBridge {
                             .append(Component.literal(finalContent).withStyle(ChatFormatting.WHITE)),
                     false));
         }
+    }
+
+    /** "!ask ..." or a message that @mentions a bot: a question for Xela (tools/xela), not chat for the game. */
+    static boolean isForXela(JsonObject msg, String content) {
+        String c = content.toLowerCase(java.util.Locale.ROOT);
+        if (c.equals("!ask") || c.startsWith("!ask ") || c.startsWith("!xela")) return true;
+        if (msg.has("mentions") && msg.get("mentions").isJsonArray()) {
+            for (JsonElement m : msg.getAsJsonArray("mentions")) {
+                if (m.isJsonObject() && m.getAsJsonObject().has("bot") && m.getAsJsonObject().get("bot").getAsBoolean()) return true;
+            }
+        }
+        return false;
     }
 
     /** The join guide, for /join and !join. Same steps as server/xelabrain/post-modpack.sh. */
