@@ -61,6 +61,7 @@ final class ArcherSkills {
         if (Abilities.hasPassive(p, "archer", "wind_step")) p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 60, 1));
         p.serverLevel().sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY() + 0.3, p.getZ(), 10, 0.3, 0.1, 0.3, 0.02);
         p.serverLevel().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.PLAYER_ATTACK_NODAMAGE, SoundSource.PLAYERS, 1f, 1.5f);
+        SpinOffSkills.onRoll(p);
         return true;
     }
 

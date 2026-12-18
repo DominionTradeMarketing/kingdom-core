@@ -1,0 +1,90 @@
+{
+  "_comment": "Spin-off of the Archer (person 2026-12-17/18). Skills with \"from\" are the Archer's own (same code, and what a player bought as an Archer carries over). Numbers are Draft.",
+  "name": "Beastmaster",
+  "role": "Ranged with a pack",
+  "icon": "minecraft:bone",
+  "order": 17,
+  "parent": "archer",
+  "trait": {
+    "name": "Wild Bond",
+    "description": "Your beasts hunt whatever you hit, and while one of them is out you take 15% less damage."
+  },
+  "unlock": {
+    "level": 15,
+    "trial": {
+      "kills": 30,
+      "text": "Finish 30 enemies with Archer skills"
+    },
+    "hint": "Reach level 15 as an Archer, then finish 30 enemies with Archer skills. The Class Master counts them."
+  },
+  "skills": [
+    {
+      "id": "triple_shot",
+      "from": "archer"
+    },
+    {
+      "id": "roll",
+      "from": "archer"
+    },
+    {
+      "id": "hawk_strike",
+      "name": "Hawk Strike",
+      "tier": 1,
+      "type": "active",
+      "cooldown": 8,
+      "description": "Your hawk dives at the enemy you're looking at, up to 24 blocks away: 5 damage, and it is slowed and weakened for 3s.",
+      "icon": "minecraft:feather"
+    },
+    {
+      "id": "snare_arrow",
+      "from": "archer"
+    },
+    {
+      "id": "eagle_eye",
+      "from": "archer"
+    },
+    {
+      "id": "wolf_pack",
+      "name": "Wolf Pack",
+      "tier": 2,
+      "type": "active",
+      "cooldown": 40,
+      "description": "Call 2 wolves for 20s. They hunt whatever you hit and can't be killed.",
+      "icon": "minecraft:wolf_armor"
+    },
+    {
+      "id": "arrow_rain",
+      "from": "archer"
+    },
+    {
+      "id": "bear_roar",
+      "name": "Bear Roar",
+      "tier": 3,
+      "type": "active",
+      "cooldown": 25,
+      "description": "A roar throws back every enemy within 8 blocks and leaves them slowed and weakened for 4s (bosses and big brutes hold their ground). Enemies chasing you turn on your wolves.",
+      "icon": "minecraft:honeycomb"
+    },
+    {
+      "id": "pack_tactics",
+      "name": "Pack Tactics",
+      "tier": 3,
+      "type": "passive",
+      "description": "Your arrows deal 15% more damage to an enemy one of your beasts is fighting.",
+      "icon": "minecraft:rabbit_foot"
+    },
+    {
+      "id": "hunters_instinct",
+      "from": "archer"
+    },
+    {
+      "id": "stampede",
+      "name": "Stampede",
+      "tier": 4,
+      "type": "active",
+      "cooldown": 60,
+      "description": "A stampede charges 20 blocks ahead of you: enemies in its path take 12 damage and are thrown into the air.",
+      "icon": "minecraft:goat_horn"
+    }
+  ]
+}

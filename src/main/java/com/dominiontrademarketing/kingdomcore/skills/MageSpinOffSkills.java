@@ -2,7 +2,6 @@ package com.dominiontrademarketing.kingdomcore.skills;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -22,11 +21,7 @@ import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.animal.Wolf;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -46,14 +41,9 @@ final class MageSpinOffSkills {
     static final int MAX_SOULS = 5;
     static final float SOUL_DAMAGE = 0.04f;
     static final int SOUL_TICKS = 600;
-    /** Tag on a summoned Grave Hound. One that isn't in {@link #HOUNDS} (left by a crash) is removed as it loads. */
-    static final String HOUND_TAG = "kingdom_core_grave_hound";
     private static final int HOUND_TICKS = 400;
 
     private static final Map<UUID, Integer> SOULS = new HashMap<>();
-    /** Live hounds: hound id to its owner. */
-    private static final Map<UUID, UUID> HOUNDS = new HashMap<>();
-    private static final Set<UUID> ALLOWED_TO_JOIN = new HashSet<>();
 
     static final Set<String> PASSIVES = Set.of("witch:contagion", "necromancer:deaths_bargain");
 
@@ -215,77 +205,18 @@ final class MageSpinOffSkills {
         return true;
     }
 
-    /** 2 unkillable hounds for 20s (3 for a soul). They are tame wolves, so they hunt what the owner hits. */
+    /** 2 unkillable hounds for 20s (3 for a soul). They hunt what the owner hits. */
     private static boolean graveHounds(ServerPlayer p) {
-        dismissHounds(p.getUUID(), p.server);
         int count = 2;
         int have = souls(p);
         if (have > 0) {
             setSouls(p, have - 1);
             count = 3;
         }
-        ServerLevel level = p.serverLevel();
-        Vec3 look = Abilities.flatLook(p);
-        LivingEntity target = Abilities.lookTarget(p, 24);
-        List<Wolf> pack = new ArrayList<>();
-        for (int i = 0; i < count; i++) {
-            Wolf hound = EntityType.WOLF.create(level);
-            if (hound == null) continue;
-            Vec3 at = p.position().add(look.yRot((i - (count - 1) / 2f) * 0.9f).scale(1.6));
-            hound.moveTo(at.x, p.getY(), at.z, p.getYRot(), 0);
-            hound.tame(p);
-            hound.setInvulnerable(true);
-            hound.setCustomName(Component.literal("Grave Hound").withStyle(ChatFormatting.AQUA));
-            hound.addTag(HOUND_TAG);
-            var dmg = hound.getAttribute(Attributes.ATTACK_DAMAGE);
-            if (dmg != null) dmg.setBaseValue(5.0);
-            var speed = hound.getAttribute(Attributes.MOVEMENT_SPEED);
-            if (speed != null) speed.setBaseValue(0.38);
-            hound.addEffect(new MobEffectInstance(MobEffects.GLOWING, HOUND_TICKS, 0, false, false));
-            HOUNDS.put(hound.getUUID(), p.getUUID());
-            ALLOWED_TO_JOIN.add(hound.getUUID());
-            level.addFreshEntity(hound);
-            if (target != null) hound.setTarget(target);
-            level.sendParticles(ParticleTypes.SOUL, at.x, p.getY() + 0.5, at.z, 12, 0.3, 0.4, 0.3, 0.03);
-            pack.add(hound);
-        }
-        if (pack.isEmpty()) return false;
-        Abilities.later(p.server, HOUND_TICKS, () -> pack.forEach(MageSpinOffSkills::fade));
+        if (Summons.call(p, count, "Grave Hound", ChatFormatting.AQUA, HOUND_TICKS, 5.0, ParticleTypes.SOUL).isEmpty()) return false;
         sound(p, SoundEvents.WOLF_HOWL, 1.5f, 0.5f);
         sound(p, SoundEvents.SOUL_ESCAPE.value(), 2f, 0.7f);
         return true;
-    }
-
-    private static void fade(Wolf hound) {
-        HOUNDS.remove(hound.getUUID());
-        ALLOWED_TO_JOIN.remove(hound.getUUID());
-        if (hound.isRemoved()) return;
-        if (hound.level() instanceof ServerLevel level) {
-            level.sendParticles(ParticleTypes.SOUL, hound.getX(), hound.getY() + 0.5, hound.getZ(), 10, 0.3, 0.3, 0.3, 0.03);
-        }
-        hound.discard();
-    }
-
-    /** Sends a player's hounds away (new pack, class change, logout). */
-    static void dismissHounds(UUID owner, MinecraftServer server) {
-        List<UUID> mine = new ArrayList<>();
-        HOUNDS.forEach((hound, o) -> {
-            if (o.equals(owner)) mine.add(hound);
-        });
-        for (UUID id : mine) {
-            HOUNDS.remove(id);
-            ALLOWED_TO_JOIN.remove(id);
-            if (server == null) continue;
-            for (ServerLevel level : server.getAllLevels()) {
-                Entity e = level.getEntity(id);
-                if (e instanceof Wolf wolf) fade(wolf);
-            }
-        }
-    }
-
-    /** True for a Grave Hound this server did not just summon: one saved by a crash or an unloaded chunk. */
-    static boolean strayHound(Entity e) {
-        return e.getTags().contains(HOUND_TAG) && !ALLOWED_TO_JOIN.contains(e.getUUID());
     }
 
     /** 5 damage and a 4s root on everything within 4 of the looked-at spot. */
@@ -375,6 +306,6 @@ final class MageSpinOffSkills {
     static void clear(UUID player, MinecraftServer server) {
         SOULS.remove(player);
         Abilities.Timers.clear("souls", player);
-        dismissHounds(player, server);
+        Summons.dismiss(player, server);
     }
 }

@@ -56,6 +56,7 @@ public final class SpinOffSkills {
         SkillRegistry.register("berserker:undying_rage", SpinOffSkills::undyingRage);
         AssassinSpinOffSkills.register();
         MageSpinOffSkills.register();
+        ArcherSpinOffSkills.register();
     }
 
     /** Passives this file runs (the boot check compares Passives.KNOWN with the class files). */
@@ -65,6 +66,7 @@ public final class SpinOffSkills {
         Set<String> all = new HashSet<>(Set.of("werewolf:pack_hunter", "berserker:unstoppable", "berserker:rampage"));
         all.addAll(AssassinSpinOffSkills.PASSIVES);
         all.addAll(MageSpinOffSkills.PASSIVES);
+        all.addAll(ArcherSpinOffSkills.PASSIVES);
         return Set.copyOf(all);
     }
 
@@ -235,6 +237,7 @@ public final class SpinOffSkills {
      */
     static float onAttack(ServerPlayer p, LivingEntity victim, float amount, boolean own) {
         if (!own) return amount;
+        Summons.onOwnerHit(p, victim);
         amount = AssassinSpinOffSkills.onAttack(p, victim, amount, Abilities.isSkillHit());
         amount = MageSpinOffSkills.onAttack(p, victim, amount, Abilities.isSkillHit());
         if (SpinOffs.is(p, BERSERKER)) amount *= frenzy(p.getHealth(), p.getMaxHealth());
@@ -254,6 +257,7 @@ public final class SpinOffSkills {
         if (Abilities.Timers.active("undying", v.getUUID(), now) && v.getHealth() - amount < 1f) amount = Math.max(0f, v.getHealth() - 1f);
         amount = AssassinSpinOffSkills.onHurt(v, attacker, amount);
         amount = MageSpinOffSkills.onHurt(v, amount);
+        amount = ArcherSpinOffSkills.onHurt(v, amount);
         return amount;
     }
 
@@ -298,16 +302,27 @@ public final class SpinOffSkills {
         UNDYING_DEALT.remove(player);
         AssassinSpinOffSkills.clear(player);
         MageSpinOffSkills.clear(player, net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer());
+        ArcherSpinOffSkills.clear(player, net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer());
     }
 
-    /** A Grave Hound left behind by a crash (nobody summoned it this session) is removed as it loads. */
+    /** A summoned beast left behind by a crash (nobody summoned it this session) is removed as it loads. */
     public static void onEntityJoin(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event) {
-        if (!event.getLevel().isClientSide() && MageSpinOffSkills.strayHound(event.getEntity())) event.setCanceled(true);
+        if (!event.getLevel().isClientSide() && Summons.stray(event.getEntity())) event.setCanceled(true);
     }
 
-    /** Mist Form (Vampire): nothing hurts the player while it lasts. */
-    static boolean untouchable(ServerPlayer v) {
-        return AssassinSpinOffSkills.misty(v);
+    /** Mist Form (Vampire), Spirit Step (Spirit Hunter): nothing hurts the player while it lasts. */
+    public static boolean untouchable(ServerPlayer v) {
+        return AssassinSpinOffSkills.misty(v) || ArcherSpinOffSkills.spirit(v);
+    }
+
+    /** The player's own arrow hit (Beastmaster, Spirit Hunter). Returns the new amount. */
+    static float onArrow(ServerPlayer p, LivingEntity victim, float amount) {
+        return ArcherSpinOffSkills.onArrow(p, victim, amount);
+    }
+
+    /** The Archer family's Roll was used (Spirit Hunter: Spirit Step). */
+    static void onRoll(ServerPlayer p) {
+        ArcherSpinOffSkills.onRoll(p);
     }
 
     /** Souls a Necromancer holds right now (0 to 5). */

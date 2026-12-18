@@ -93,7 +93,7 @@ public final class GameplaySelfTest {
         com.dominiontrademarketing.kingdomcore.level.Levels.holdForTest = true;
         com.dominiontrademarketing.kingdomcore.network.KingdomPayloads.recorder = GameplaySelfTest::record;
         out.add(part("classes and skills", () -> classesAndSkills(level, hero, center)));
-        out.add(part("spin-off classes: locked until earned, trial, free family switch, shared skills, Blood Frenzy, Moonblood, Hex, Nightblood, Affliction, Soul Harvest",
+        out.add(part("spin-off classes: locked until earned, trial, free family switch, shared skills, Blood Frenzy, Moonblood, Hex, Nightblood, Affliction, Soul Harvest, Spirit Step, Wild Bond",
                 () -> spinOffs(level, hero, center)));
         out.add(part("skills indoors and on rough ground: Arrow Rain under ceilings, aim at walls, Piercing Shot, Shadow Step, Earthshatter, Taunt",
                 () -> com.dominiontrademarketing.kingdomcore.skills.SkillTerrainSelfTest.run(level, hero, center)));
@@ -646,12 +646,72 @@ public final class GameplaySelfTest {
                 SkillRegistry.Active hounds = SkillRegistry.active("necromancer:grave_hounds");
                 if (hounds == null || !hounds.use(hero)) bad.add("Grave Hounds refused");
                 var pack = level.getEntitiesOfClass(net.minecraft.world.entity.animal.Wolf.class, hero.getBoundingBox().inflate(6),
-                        w -> w.getTags().contains("kingdom_core_grave_hound"));
+                        w -> w.getTags().contains("kingdom_core_summoned"));
                 if (pack.size() != 3) bad.add("Grave Hounds: " + pack.size() + " hounds for a soul (want 3)");
                 if (pack.stream().anyMatch(w -> !w.isOwnedBy(hero))) bad.add("a Grave Hound isn't the caster's");
                 Skills.choose(hero, "mage");
                 if (pack.stream().anyMatch(w -> !w.isRemoved())) bad.add("Grave Hounds stayed after leaving the Necromancer class");
                 if (com.dominiontrademarketing.kingdomcore.skills.SpinOffSkills.souls(hero) != 0) bad.add("souls stayed after leaving the Necromancer class");
+            }
+
+            // ---- the Archer's pair
+            ClassDefinition beastmaster = Definitions.classes().get("beastmaster");
+            ClassDefinition spiritHunter = Definitions.classes().get("spirit_hunter");
+            if (beastmaster == null || spiritHunter == null) {
+                bad.add("beastmaster or spirit_hunter class missing");
+            } else {
+                Skills.choose(hero, "archer");
+                if (!"archer".equals(r.classId)) bad.add("couldn't pick Archer");
+                if (com.dominiontrademarketing.kingdomcore.skills.SpinOffs.requirements(hero, spiritHunter).size() != 1) bad.add("Spirit Hunter should need the Hollow Stag only");
+                if (com.dominiontrademarketing.kingdomcore.skills.SpinOffs.requirements(hero, beastmaster).size() != 2) bad.add("Beastmaster should need a level and a trial");
+                Skills.choose(hero, "spirit_hunter");
+                if ("spirit_hunter".equals(r.classId)) bad.add("picked the Spirit Hunter while locked");
+                com.dominiontrademarketing.kingdomcore.skills.SpinOffs.onRareBossKilled(hero, "kingdom_core:hollow_stag");
+                if (!r.classUnlocks.contains("spirit_hunter")) bad.add("Spirit Hunter didn't unlock with the Hollow Stag slain");
+                long archerCoins = r.coins;
+                Skills.choose(hero, "spirit_hunter");
+                if (!"spirit_hunter".equals(r.classId)) bad.add("couldn't pick the unlocked Spirit Hunter");
+                if (r.coins != archerCoins) bad.add("Archer to Spirit Hunter cost " + (archerCoins - r.coins));
+
+                // Spirit Step: Roll makes the hunter untouchable, and the next arrow hit (only that one) is stronger
+                if (com.dominiontrademarketing.kingdomcore.skills.SpinOffSkills.untouchable(hero)) bad.add("Spirit Step: untouchable before rolling");
+                SkillRegistry.Active roll = SkillRegistry.active("archer:roll");
+                if (roll == null || !roll.use(hero)) bad.add("Roll refused");
+                if (!com.dominiontrademarketing.kingdomcore.skills.SpinOffSkills.untouchable(hero)) bad.add("Spirit Step: Roll didn't make the Spirit Hunter untouchable");
+                hero.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+                dummy.removeAllEffects();
+                float[] shots = new float[2];
+                for (int i = 0; i < 2; i++) {
+                    net.minecraft.world.entity.projectile.Arrow shot = new net.minecraft.world.entity.projectile.Arrow(level, hero,
+                            new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ARROW), null);
+                    dummy.setHealth(1000);
+                    h0 = dummy.getHealth();
+                    dummy.invulnerableTime = 0;
+                    dummy.hurt(level.damageSources().arrow(shot, hero), 10f);
+                    shots[i] = h0 - dummy.getHealth();
+                    shot.discard();
+                }
+                if (!(shots[0] > shots[1] * 1.2f)) bad.add("Spirit Step: the arrow after a Roll did " + shots[0] + ", the next one " + shots[1]);
+
+                // Beastmaster: the trial unlocks it; the pack comes, hunts what its master hits, and leaves with the class
+                r.trialKills.put("beastmaster", beastmaster.unlock().trialKills());
+                com.dominiontrademarketing.kingdomcore.skills.SpinOffs.checkUnlocks(hero);
+                if (!r.classUnlocks.contains("beastmaster")) bad.add("Beastmaster didn't unlock after the trial");
+                Skills.choose(hero, "beastmaster");
+                if (!"beastmaster".equals(r.classId)) bad.add("couldn't pick the unlocked Beastmaster");
+                if (com.dominiontrademarketing.kingdomcore.skills.SpinOffSkills.untouchable(hero)) bad.add("Spirit Step stayed after leaving the Spirit Hunter class");
+                SkillRegistry.Active wolfPack = SkillRegistry.active("beastmaster:wolf_pack");
+                if (wolfPack == null || !wolfPack.use(hero)) bad.add("Wolf Pack refused");
+                var wolves = level.getEntitiesOfClass(net.minecraft.world.entity.animal.Wolf.class, hero.getBoundingBox().inflate(6),
+                        w -> w.getTags().contains("kingdom_core_summoned"));
+                if (wolves.size() != 2) bad.add("Wolf Pack: " + wolves.size() + " wolves (want 2)");
+                if (wolves.stream().anyMatch(w -> !w.isOwnedBy(hero))) bad.add("a Pack Wolf isn't the caster's");
+                dummy.setHealth(1000);
+                dummy.invulnerableTime = 0;
+                com.dominiontrademarketing.kingdomcore.skills.Abilities.hit(hero, dummy, 1f);
+                if (wolves.stream().anyMatch(w -> w.getTarget() != dummy)) bad.add("Wild Bond: the pack didn't go for the enemy its master hit");
+                Skills.choose(hero, "archer");
+                if (wolves.stream().anyMatch(w -> !w.isRemoved())) bad.add("the Wolf Pack stayed after leaving the Beastmaster class");
             }
         } finally {
             com.dominiontrademarketing.kingdomcore.skills.SpinOffSkills.clear(hero.getUUID());
