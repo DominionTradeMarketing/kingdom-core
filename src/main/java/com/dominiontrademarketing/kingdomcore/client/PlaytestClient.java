@@ -1750,14 +1750,15 @@ public final class PlaytestClient {
         for (RareBosses.Boss boss : RareBosses.BOSSES) {
             if (boss.nightOnly()) cmd(s, "time set midnight");
             cmd(s, "kingdom admin rareboss spawn " + boss.id());
-            waitTicks(s, 80);
-            check(s, () -> {
-                boolean seen = false;
+            // up to 15 s: in a targeted run this section starts with a fresh teleport, and the first bosses reach the
+            // client a few seconds after "spawned" while the land around is still loading (they showed up at 8-12 s)
+            waitFor(s, boss.name() + " to appear", () -> {
                 for (Entity e : Minecraft.getInstance().level.entitiesForRendering()) {
-                    if (e.getType() == boss.type().get()) seen = true;
+                    if (e.getType() == boss.type().get()) return true;
                 }
-                return seen ? null : boss.name() + " didn't appear (chat: " + chatSince() + ")";
-            });
+                return false;
+            }, 300);
+            waitTicks(s, 40);
             shot(s, "rareboss-" + boss.id());
             cmd(s, "kingdom admin rareboss clear");
             cmd(s, "time set noon");
