@@ -42,10 +42,26 @@ public final class QuestProgress {
         return changed;
     }
 
+    /**
+     * Records talking to the town NPC {@code roleId}.
+     * @return true if it moved any objective forward
+     */
+    public boolean recordVisit(QuestDefinition quest, String roleId) {
+        boolean changed = false;
+        for (int i = 0; i < quest.objectives().size() && i < counts.length; i++) {
+            QuestDefinition.Objective o = quest.objectives().get(i);
+            if (o.type() == QuestDefinition.ObjectiveType.VISIT && o.target().equals(roleId) && counts[i] < o.count()) {
+                counts[i] = o.count();
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
     public boolean killsDone(QuestDefinition quest) {
         for (int i = 0; i < quest.objectives().size(); i++) {
             QuestDefinition.Objective o = quest.objectives().get(i);
-            if (o.type() == QuestDefinition.ObjectiveType.KILL && count(i) < o.count()) return false;
+            if ((o.type() == QuestDefinition.ObjectiveType.KILL || o.type() == QuestDefinition.ObjectiveType.VISIT) && count(i) < o.count()) return false;
         }
         return true;
     }

@@ -37,6 +37,8 @@ public final class PlayerRecord {
     public String training = "";
     /** Real time (ms) the training ends. */
     public long trainingDoneAt = 0;
+    /** Day (contracts clock) of the player's last Barracks drill, -1 = never. One drill a day gives XP (fix #15). */
+    public long drillDay = -1;
     /** Active quests: quest id to per-objective counts. */
     public final Map<String, int[]> activeQuests = new LinkedHashMap<>();
     public final Set<String> completedQuests = new LinkedHashSet<>();
@@ -56,6 +58,8 @@ public final class PlayerRecord {
     public String curse = "";
     /** Fast travel points this player has unlocked by walking to them, like "gate:naga" (travel/FastTravel). */
     public final Set<String> travelSpots = new LinkedHashSet<>();
+    /** Wild sites marked on the map from a watchtower survey, "siteId|x|y|z" (wild/Watchtowers). */
+    public final Set<String> sitesRevealed = new LinkedHashSet<>();
     /** Where to send the player back to after a dungeon. Kept until they are home, so a disconnect or restart still returns them. */
     @Nullable
     public ReturnPoint returnPoint;
@@ -175,6 +179,7 @@ public final class PlayerRecord {
         t.putBoolean("mapShared", mapShared);
         t.putString("curse", curse);
         t.put("travelSpots", strings(travelSpots));
+        t.put("sitesRevealed", strings(sitesRevealed));
         CompoundTag ready = new CompoundTag();
         questReadyAt.forEach(ready::putLong);
         t.put("questReadyAt", ready);
@@ -200,6 +205,7 @@ public final class PlayerRecord {
         t.put("lore", strings(lore));
         t.putInt("chestsEarned", chestsEarned);
         t.putLong("contractDay", contractDay);
+        t.putLong("drillDay", drillDay);
         t.putIntArray("contractProgress", contractProgress);
         t.putInt("contractPaid", contractPaid);
         t.putBoolean("contractChest", contractChest);
@@ -245,6 +251,7 @@ public final class PlayerRecord {
         r.mapShared = t.getBoolean("mapShared");
         r.curse = t.getString("curse");
         readStrings(t.getList("travelSpots", Tag.TAG_STRING), r.travelSpots);
+        readStrings(t.getList("sitesRevealed", Tag.TAG_STRING), r.sitesRevealed);
         CompoundTag ready = t.getCompound("questReadyAt");
         for (String id : ready.getAllKeys()) r.questReadyAt.put(id, ready.getLong(id));
         CompoundTag pouchTag = t.getCompound("pouch");
@@ -270,6 +277,7 @@ public final class PlayerRecord {
         readStrings(t.getList("lore", Tag.TAG_STRING), r.lore);
         r.chestsEarned = t.getInt("chestsEarned");
         r.contractDay = t.contains("contractDay") ? t.getLong("contractDay") : -1;
+        r.drillDay = t.contains("drillDay") ? t.getLong("drillDay") : -1;
         r.contractProgress = t.getIntArray("contractProgress");
         r.contractPaid = t.getInt("contractPaid");
         r.contractChest = t.getBoolean("contractChest");

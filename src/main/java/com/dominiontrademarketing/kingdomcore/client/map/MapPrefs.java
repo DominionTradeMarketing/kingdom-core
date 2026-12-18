@@ -25,6 +25,7 @@ public final class MapPrefs {
             {"building", "Town buildings"},
             {"gate", "Boss gates"},
             {"kingdom", "Kingdoms"},
+            {"tower", "Watchtowers"},
             {"site", "Wild sites"},
             {"names", "Place names"},
     };

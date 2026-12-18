@@ -7,6 +7,6 @@ screenshots of the troll and harpy (2026-12-18). Use the in-game play test (`pla
 ```
 cd tools/enemies/viewer && npm install
 node render.js ../../../src/main/resources/assets/kingdom_core mossback_troll /tmp/troll.png walk 0.4 30 12
-node render.js <assets> --batch jobs.json   # [{"name","out","anim","time","yaw","pitch","w","h","glow"}]  glow: true = see-through full-bright (GlowGeoRenderer mobs)
+node render.js <assets> --batch jobs.json   # [{"name","out","anim","time","yaw","pitch","w","h","glow"}]  glow: true = see-through full-bright (GlowGeoRenderer mobs); night: true = dark scene, <name>_glowmask.png shown as emissive
 ```
 Uses the pre-installed Playwright Chromium.

@@ -29,6 +29,8 @@ public final class Wild {
         bus.addListener(WildSites::onGuardLeave);
         bus.addListener(OldLandSites::onChunkLoad);
         bus.addListener(OldLandSites::onTick);
+        bus.addListener(Watchtowers::onTick);
+        bus.addListener(Watchtowers::onUseBlock);
     }
 
     private static void onTick(ServerTickEvent.Post event) {
@@ -46,6 +48,9 @@ public final class Wild {
                                 .then(Commands.literal("info").executes(c -> reply(c, WildSites::adminInfo)))
                                 .then(Commands.literal("reset").executes(c -> reply(c, WildSites::adminReset)))
                                 .then(Commands.literal("oldland").executes(c -> reply(c, OldLandSites::adminInfo)))
+                                .then(Commands.literal("towers").executes(c -> reply(c, Watchtowers::adminInfo))
+                                        .then(Commands.literal("build").executes(c -> reply(c, Watchtowers::adminBuild)))
+                                        .then(Commands.literal("top").executes(c -> reply(c, Watchtowers::adminTop))))
                                 .then(Commands.literal("find").then(siteArg().executes(c -> reply(c, p -> WildSites.adminFind(p, StringArgumentType.getString(c, "site"))))))
                                 .then(Commands.literal("place").then(siteArg().executes(c -> reply(c, p -> WildSites.adminPlace(p, StringArgumentType.getString(c, "site"))))))
                                 .then(Commands.literal("set").then(siteArg().executes(c -> reply(c, p -> WildSites.adminSet(p, StringArgumentType.getString(c, "site")))))))));

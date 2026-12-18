@@ -1,0 +1,38 @@
+{
+  "_comment": "Animal, tank. Like the Vanguard: every interval pulls monsters near onto itself; when it does, everyone near gets Resistance for buff_seconds. Tusks hit hard but slow. Draft numbers.",
+  "name": "War Boar",
+  "role": "Tank",
+  "kind": "animal",
+  "model": "companion_war_boar",
+  "scale": 0.85,
+  "icon": "minecraft:iron_chestplate",
+  "summary": "An armored boar that squeals and charges so monsters turn on it instead of you, giving everyone near a moment of Resistance when it does. Tough as a wall.",
+  "ability": "taunt",
+  "amount": 1,
+  "interval_seconds": 8,
+  "radius": 10,
+  "recall_seconds": 60,
+  "max_health": 55,
+  "attack": "melee",
+  "attack_damage": 3.5,
+  "attack_seconds": 1.5,
+  "tuning": {
+    "buff_seconds": 4
+  },
+  "barks": {
+    "call": [
+      "*snorts*",
+      "*paws the ground*"
+    ],
+    "fight": [
+      "*squeals!*"
+    ],
+    "taunt": [
+      "*SQUEAL!* (they turn on the boar)",
+      "*stamps and charges!*"
+    ],
+    "down": [
+      "*grunts and limps off*"
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "Slay the Twilight Lich",
+  "giver": "tavern",
+  "requires_quest": "lich_veil_of_whispers",
+  "description": "You're ready. Follow the arrow to the gate. The whispers name a Lich in his tower. Break his shield orbs, then strike. Bring friends.",
+  "objectives": [
+    {
+      "type": "boss",
+      "target": "lich",
+      "text": "Defeat the Twilight Lich",
+      "hint": "Follow the arrow to its gate. Bring friends."
+    }
+  ],
+  "rewards": {
+    "coins": 160
+  }
+}

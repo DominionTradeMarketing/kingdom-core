@@ -100,6 +100,8 @@ public final class GameplaySelfTest {
         out.add(part("town services: repair, cleanse, royal bounty", () -> townServices(level, hero, center)));
         out.add(part("mining: Jeweler sells, cuts, cracks geodes; vein mining, rich ore, ranks, Ore Sense, Frenzy", () -> jeweler(level, hero, center)));
         out.add(part("Gear path: Blacksmith buys tier 1, forges tiers 2-10 behind level and boss gates, Get stronger page", () -> gearPath(level, hero, center)));
+        out.add(part("boss ready levels: boss path, level step", () -> bossReadyLevels(hero)));
+        out.add(part("tips: once each, gap, buttons work", () -> tips(hero)));
         out.add(part("werewolf and vampire curses, Alchemist cure", () -> curses(level, hero, center)));
         out.add(part("party", () -> party(hero, friend)));
         out.add(part("bank: deposit, withdraw, death loss, interest, /pay, clan bank", () -> bank(level, hero, friend, center)));
@@ -108,7 +110,13 @@ public final class GameplaySelfTest {
         out.add(part("death keeps weapons and equipment only", () -> com.dominiontrademarketing.kingdomcore.rules.KeepGear.selfTest(friend)));
         out.add(part("death grave: items and XP kept safe, compass, only the owner opens it", () -> com.dominiontrademarketing.kingdomcore.qol.Graves.selfTest(friend, hero)));
         out.add(part("loot pouch: pick-up, put in, take out, quests count it", () -> com.dominiontrademarketing.kingdomcore.qol.Pouch.selfTest(hero)));
+        out.add(part("personal Vault: put in, stack, store gear, take out, equip, full, expand, mid-fight lock, save", () -> com.dominiontrademarketing.kingdomcore.storage.Vault.selfTest(hero)));
+        out.add(part("clan storage: put in from inventory and pouch, Storehouse cap, take out, log, deposit materials", () -> com.dominiontrademarketing.kingdomcore.storage.ClanStorage.selfTest(hero, friend)));
         out.add(part("no hunger: food heals, no eating at full health, out-of-combat regen", () -> com.dominiontrademarketing.kingdomcore.qol.NoHunger.selfTest(hero)));
+        out.add(part("lean loot: no vanilla XP orbs, no chicken eggs, no cut item in any enemy/cache/chest loot",
+                () -> com.dominiontrademarketing.kingdomcore.qol.LeanLoot.selfTest(level, hero)));
+        out.add(part("loot notes: one chat line for gear, gems and rare drops, junk stays quiet",
+                () -> com.dominiontrademarketing.kingdomcore.qol.LootNotes.selfTest(hero)));
         out.add(part("item magnet pulls nearby loot", () -> com.dominiontrademarketing.kingdomcore.qol.Magnet.selfTest(hero)));
         out.add(part("burn and freeze kills count for the player: credit, raw meat, far drops come to you, burns last in rain", () -> com.dominiontrademarketing.kingdomcore.qol.KillCredit.selfTest(level, hero)));
         out.add(part("daily contracts: progress, coins once, Daily Chest, reset next day", () -> com.dominiontrademarketing.kingdomcore.qol.Contracts.selfTest(hero)));
@@ -125,6 +133,8 @@ public final class GameplaySelfTest {
         out.add(part("companions", () -> companions(level, hero, center)));
         out.add(part("companions fight: each one attacks in real AI ticks; Cleric heals and blesses, Vanguard taunts, Alchemist weakens; peaceful mobs left alone",
                 () -> companionsFight(level, hero, center)));
+        out.add(part("pets: tamed dogs never target or bite players, players can't hurt pets, the town keeps pets, a pet nobody is shown is tracked again",
+                () -> com.dominiontrademarketing.kingdomcore.qol.Pets.selfTest(level, hero, friend)));
         out.add(part("mounts: whistle, Stablemaster, buy, coats, knock out", () -> com.dominiontrademarketing.kingdomcore.mount.MountSelfTest.run(level, hero, center)));
         out.add(part("bestiary", () -> bestiary(hero)));
         out.add(part("no kiting: shot melee enemies leap and rush, trolls throw rocks", () -> antiKite(level, hero, center)));
@@ -133,6 +143,8 @@ public final class GameplaySelfTest {
         out.add(part("pistons and monsters can't grief protected land", () -> landGuards(level, center)));
         out.add(part("cave spiders find cave mouths", () -> caveMouths(level)));
         out.add(part("town building names", () -> townLabels(level)));
+        out.add(part("training dummy: counts player hits, never dies, ignores monsters and falls, heals after a burst",
+                () -> com.dominiontrademarketing.kingdomcore.town.TrainingDummy.selfTest(level, hero, center)));
         out.add(part("townsfolk chatter: a villager speaks, bubble over its head, line filled in, bubble goes away",
                 () -> com.dominiontrademarketing.kingdomcore.town.TownChatter.selfTest(level, hero, center)));
         out.add(part("every item, mob and effect has a name, model and icon", GameplaySelfTest::assets));
@@ -174,6 +186,8 @@ public final class GameplaySelfTest {
         KingdomData data = KingdomData.get(level.getServer());
         PlayerRecord r = data.player(hero.getUUID());
         r.coins = 1_000_000;
+        int savedLevel = r.level;
+        r.level = 50; // every skill tier open by level; the level gate is checked below
         int casts = 0;
 
         // no Class Master nearby: refused
@@ -277,6 +291,21 @@ public final class GameplaySelfTest {
             home(hero, center);
         }
         String notes = "casts=" + casts + (noEffect.isEmpty() ? "" : " noVisibleEffectOnDummy=" + noEffect);
+        // skill tiers follow player level: a Lv 1 hero can't learn a tier 2 skill even with the tier open by skills
+        r.level = 1;
+        for (ClassDefinition cls : Definitions.classes().values()) {
+            if (!cls.id().equals(r.classId)) continue;
+            for (ClassDefinition.Skill s : cls.skills()) {
+                if (s.tier() < 2 || Definitions.economy().tierLevel(s.tier()) <= 1) continue;
+                java.util.Set<String> owned = r.skillsFor(cls.id());
+                boolean had = owned.remove(s.id());
+                Skills.buy(hero, s.id());
+                if (owned.contains(s.id())) bad.add("Lv 1 learned tier " + s.tier() + " skill " + s.id());
+                if (had) owned.add(s.id());
+                break;
+            }
+        }
+        r.level = savedLevel;
         return verdict(bad, notes);
     }
 
@@ -353,6 +382,22 @@ public final class GameplaySelfTest {
                         if (r.coins != e.price() - 1 || count(hero, item) != 0) bad.add(shop.id() + "#" + i + " sold without enough coins");
                     }
                 }
+                // bag full: the goods land at your feet marked as yours, so they never count toward collections
+                for (int i = 0; i < shop.entries().size(); i++) {
+                    if (!shop.entries().get(i).item().equals("minecraft:oak_log")) continue;
+                    hero.getInventory().clearContent();
+                    for (int slot = 0; slot < 36; slot++) hero.getInventory().setItem(slot, new ItemStack(net.minecraft.world.item.Items.BEDROCK, 64));
+                    r.coins = 1_000_000;
+                    ShopManager.buy(hero, shop.id(), i, 1);
+                    var drops = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, hero.getBoundingBox().inflate(4),
+                            e -> e.getItem().is(net.minecraft.world.item.Items.OAK_LOG));
+                    if (drops.isEmpty()) bad.add("full bag: bought logs weren't dropped");
+                    for (var d : drops) {
+                        if (!d.saveWithoutId(new net.minecraft.nbt.CompoundTag()).hasUUID("Thrower")) bad.add("bought logs dropped with no owner (would count for collections)");
+                        d.discard();
+                    }
+                    hero.getInventory().clearContent();
+                }
                 r.coins = 1_000_000;
                 ShopManager.buy(hero, shop.id(), shop.entries().size() + 5, 1);
                 ShopManager.buy(hero, shop.id(), -1, 1);
@@ -363,6 +408,10 @@ public final class GameplaySelfTest {
             }
         }
         r.coins = 0;
+        // bounties pay back market goods at cost, never for profit; and the test's own purchases mustn't cut later bounty pay
+        if (com.dominiontrademarketing.kingdomcore.shop.MarketLedger.open(hero) == 0) bad.add("shop purchases weren't written to the market ledger");
+        bad.addAll(com.dominiontrademarketing.kingdomcore.shop.MarketLedger.selfTest(hero));
+        com.dominiontrademarketing.kingdomcore.shop.MarketLedger.clear(hero);
         return verdict(bad, "bought=" + bought);
     }
 
@@ -417,7 +466,8 @@ public final class GameplaySelfTest {
                 }
                 // Kill-only bounties pay out on the last kill, in the field (QuestManager.autoComplete).
                 boolean auto = QuestManager.autoFinishes(quest)
-                        && quest.objectives().stream().allMatch(o -> o.type() == QuestDefinition.ObjectiveType.KILL);
+                        && quest.objectives().stream().allMatch(o -> o.type() == QuestDefinition.ObjectiveType.KILL
+                                || o.type() == QuestDefinition.ObjectiveType.VISIT);
                 QuestDefinition.Objective lastObjective = quest.objectives().isEmpty() ? null : quest.objectives().get(quest.objectives().size() - 1);
                 for (QuestDefinition.Objective o : quest.objectives()) {
                     // Every creature a quest sends you after must spawn in our wilds, so the arrow and the hunt helper can
@@ -460,6 +510,12 @@ public final class GameplaySelfTest {
                         case BOSS -> {
                             if (Definitions.dungeon(o.target()) == null) bad.add(quest.id() + " boss " + o.target() + " doesn't exist");
                             r.bossClears.add(o.target());
+                        }
+                        case VISIT -> {
+                            // a Discover quest: talking to the NPC finishes it on the spot
+                            NpcManager.Role who = NpcManager.Role.byId(o.target());
+                            if (who == null) bad.add(quest.id() + " visit target " + o.target() + " is not an NPC");
+                            else QuestManager.visited(hero, who);
                         }
                     }
                 }
@@ -621,6 +677,20 @@ public final class GameplaySelfTest {
             var chains = com.dominiontrademarketing.kingdomcore.quest.StoryChains.chains();
             if (chains.isEmpty() || !chains.get(0).quests().equals(List.of("venom_tracks", "swamp_scout_recon", "the_poison_coil", "slay_the_naga")))
                 bad.add("Naga story chain is " + chains);
+            // every boss has its own story after the Naga's, each starting right after the boss quest before it
+            for (var d : com.dominiontrademarketing.kingdomcore.quest.BossPath.order()) {
+                if (chains.stream().noneMatch(c -> c.boss().equals(d.id()))) bad.add("no story chain leads to the " + d.id());
+            }
+            for (int ci = 1; ci < chains.size(); ci++) {
+                var prev = chains.get(ci - 1);
+                QuestDefinition first = Definitions.quests().get(chains.get(ci).quests().get(0));
+                String prevEnd = prev.quests().get(prev.quests().size() - 1);
+                if (first == null || !prevEnd.equals(first.requiresQuest()))
+                    bad.add(chains.get(ci).title() + " doesn't start after " + prevEnd);
+                var started = com.dominiontrademarketing.kingdomcore.quest.StoryChains.after(prevEnd);
+                if (started == null || first == null || !started.id().equals(first.id()))
+                    bad.add("after " + prevEnd + " the story goes to " + (started == null ? "nothing" : started.id()));
+            }
             // Quest log groups (quest/QuestGuide): every quest sorts into a kind, and a new player is pointed at the story.
             java.util.Map<String, String> kinds = java.util.Map.of("venom_tracks", "story", "zombie_cull", "bounty",
                     "bread_for_the_watch", "request", "stable_moss_pup", "mount", "alchemist", "companion");
@@ -649,9 +719,13 @@ public final class GameplaySelfTest {
                 if (!path.has("current") || !path.get("current").getAsString().equals("naga")) bad.add("boss path current is " + path.get("current"));
                 var first = list.get(0).getAsJsonObject();
                 if (!first.get("state").getAsString().equals("current")) bad.add("boss path: the Naga isn't current");
-                if (first.getAsJsonArray("steps").size() != 4) bad.add("boss path: Naga road has " + first.getAsJsonArray("steps").size() + " steps");
+                // the "Get to Lv 10" step (fix #10), then the four story parts
+                if (first.getAsJsonArray("steps").size() != 5) bad.add("boss path: Naga road has " + first.getAsJsonArray("steps").size() + " steps");
                 if (!first.has("action")) bad.add("boss path: no next-step button for the Naga");
                 if (first.getAsJsonArray("unlocks").isEmpty()) bad.add("boss path: the Naga unlocks nothing");
+                var naUnlocks = com.dominiontrademarketing.kingdomcore.quest.BossPath.unlockLines("naga");
+                if (naUnlocks.stream().noneMatch(l -> l.contains("gear")) || naUnlocks.stream().noneMatch(l -> l.contains("expedition")))
+                    bad.add("first-clear 'Unlocked' list for the Naga misses gear or the expedition: " + naUnlocks);
                 if (!list.get(1).getAsJsonObject().get("state").getAsString().equals("locked")) bad.add("boss path: boss 2 isn't locked");
             }
             QuestDefinition naga = Definitions.quests().get("slay_the_naga");
@@ -920,7 +994,7 @@ public final class GameplaySelfTest {
         PartyManager.hud(a);
         PartyManager.openScreen(a, "Party", "minecraft:writable_book", List.of());
 
-        // a friend's kill: XP and kill coins for the party mate too
+        // a friend's kill: kill coins for the party mate too (Level XP is shared by Levels; no vanilla XP)
         {
             var zombie = net.minecraft.world.entity.EntityType.ZOMBIE.create(a.serverLevel());
             if (zombie == null) {
@@ -934,7 +1008,7 @@ public final class GameplaySelfTest {
                 zombie.discard();
                 int wantCoins = (int) Math.round(Definitions.economy().mobKillCoins() * Definitions.town().partyCoinShare());
                 if (rb.coins - coinsBefore != wantCoins) bad.add("party mate got " + (rb.coins - coinsBefore) + " kill coins, expected " + wantCoins);
-                if (Definitions.town().partyXpShare() > 0 && b.totalExperience <= xpBefore) bad.add("party mate got no XP from a friend's kill");
+                if (b.totalExperience != xpBefore) bad.add("party mate got vanilla XP from a friend's kill (vanilla XP is cut)");
             }
         }
 
@@ -1020,13 +1094,15 @@ public final class GameplaySelfTest {
             if (!r.companions.contains(id)) bad.add(id + " not unlocked");
             r.companionReadyAt = 0;
             CompanionManager.summon(hero, id);
-            List<Entity> out = level.getEntities((Entity) null, hero.getBoundingBox().inflate(6), e -> e.getType() == ModEntities.COMPANION.get());
+            List<Entity> out = level.getEntities((Entity) null, hero.getBoundingBox().inflate(6), e -> e instanceof com.dominiontrademarketing.kingdomcore.companion.CompanionEntity);
             if (out.size() != 1) bad.add(id + " summoned " + out.size());
+            if (out.size() == 1 && Definitions.companions().get(id).animal() != out.get(0) instanceof com.dominiontrademarketing.kingdomcore.companion.AnimalCompanionEntity)
+                bad.add(id + " is the wrong kind of entity (animal or person)");
             // its ability does what it says: a hurt hero, a zombie after the hero
             if (out.size() == 1 && out.get(0) instanceof com.dominiontrademarketing.kingdomcore.companion.CompanionEntity c) {
                 String ability = Definitions.companions().get(id).ability();
                 hero.removeAllEffects();
-                hero.setHealth(hero.getMaxHealth() - 6);
+                hero.setHealth(hero.getMaxHealth() * 0.5f); // under the Cleric's 70% heal line
                 var zombie = net.minecraft.world.entity.EntityType.ZOMBIE.create(level);
                 if (zombie != null) {
                     zombie.moveTo(c.getX() + 3, c.getY(), c.getZ());
@@ -1043,7 +1119,14 @@ public final class GameplaySelfTest {
                     case "resistance" -> hero.hasEffect(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE) ? null : "gave no resistance";
                     case "taunt" -> !hero.hasEffect(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE) ? "gave no resistance"
                             : zombie != null && zombie.getTarget() != c ? "did not pull the zombie off the hero" : null;
-                    case "lightning", "burst" -> zombie != null && (!zombie.isAlive() || zombie.getHealth() < before) ? null : "did not hurt the zombie";
+                    case "lightning", "burst", "breath" -> zombie != null && (!zombie.isAlive() || zombie.getHealth() < before) ? null : "did not hurt the zombie";
+                    case "pounce" -> zombie == null || !(zombie.isAlive() && zombie.getHealth() >= before) && zombie.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN)
+                            ? null : "did not bite and slow the zombie";
+                    case "howl" -> hero.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED) && hero.hasEffect(net.minecraft.world.effect.MobEffects.DAMAGE_BOOST)
+                            ? null : "gave no speed and strength";
+                    case "fairy" -> zombie != null && zombie.hasEffect(net.minecraft.world.effect.MobEffects.LEVITATION) ? null : "did not lift the zombie";
+                    case "mark" -> zombie != null && com.dominiontrademarketing.kingdomcore.companion.CompanionEntity.marked(zombie)
+                            && zombie.hasEffect(net.minecraft.world.effect.MobEffects.GLOWING) ? null : "did not mark the zombie";
                     default -> "unknown ability " + ability;
                 };
                 if (miss != null) bad.add(id + " " + miss);
@@ -1052,7 +1135,7 @@ public final class GameplaySelfTest {
                 hero.setHealth(hero.getMaxHealth());
             }
             CompanionManager.dismiss(hero);
-            List<Entity> left = level.getEntities((Entity) null, hero.getBoundingBox().inflate(6), e -> e.getType() == ModEntities.COMPANION.get() && e.isAlive());
+            List<Entity> left = level.getEntities((Entity) null, hero.getBoundingBox().inflate(6), e -> e instanceof com.dominiontrademarketing.kingdomcore.companion.CompanionEntity && e.isAlive());
             if (!left.isEmpty()) bad.add(id + " still out after dismiss");
             count++;
         }
@@ -1075,14 +1158,14 @@ public final class GameplaySelfTest {
             r.companions.add(id);
             r.companionReadyAt = 0;
             CompanionManager.summon(hero, id);
-            List<Entity> out = level.getEntities((Entity) null, hero.getBoundingBox().inflate(6), e -> e.getType() == ModEntities.COMPANION.get());
+            List<Entity> out = level.getEntities((Entity) null, hero.getBoundingBox().inflate(6), e -> e instanceof com.dominiontrademarketing.kingdomcore.companion.CompanionEntity);
             if (out.size() != 1 || !(out.get(0) instanceof com.dominiontrademarketing.kingdomcore.companion.CompanionEntity c)) {
                 bad.add(id + " not summoned");
                 CompanionManager.dismiss(hero);
                 continue;
             }
-            boolean healer = "heal".equals(def.ability());
-            if (healer) hero.setHealth(hero.getMaxHealth() * 0.5f);
+            boolean healer = "heal".equals(def.ability()) || "fairy".equals(def.ability());
+            if (healer) hero.setHealth(hero.getMaxHealth() * ("fairy".equals(def.ability()) ? 0.4f : 0.5f));
             var zombie = net.minecraft.world.entity.EntityType.ZOMBIE.create(level);
             var cow = net.minecraft.world.entity.EntityType.COW.create(level);
             if (zombie == null || cow == null) {
@@ -1099,7 +1182,9 @@ public final class GameplaySelfTest {
             cow.setNoAi(true);
             level.addFreshEntity(cow);
             float heroStart = hero.getHealth();
-            boolean blessed = false, taunted = false, weakened = false, strength = false;
+            boolean blessed = false, taunted = false, weakened = false, strength = false, slowed = false, speed = false, burned = false, markedZ = false;
+            double startY = c.getY();
+            boolean rose = false;
             String seen = "";
             for (int t = 0; t < 240 && c.isAlive(); t++) {
                 zombie.invulnerableTime = 0;
@@ -1109,6 +1194,11 @@ public final class GameplaySelfTest {
                 if (zombie.getTarget() == c) taunted = true;
                 if (zombie.hasEffect(net.minecraft.world.effect.MobEffects.WEAKNESS)) weakened = true;
                 if (hero.hasEffect(net.minecraft.world.effect.MobEffects.DAMAGE_BOOST)) strength = true;
+                if (zombie.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN)) slowed = true;
+                if (hero.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED)) speed = true;
+                if (zombie.isOnFire()) burned = true;
+                if (com.dominiontrademarketing.kingdomcore.companion.CompanionEntity.marked(zombie)) markedZ = true;
+                if (c.getY() > startY + 1) rose = true;
                 if (!c.status().equals("Following") && !seen.contains(c.status())) seen += (seen.isEmpty() ? "" : "/") + c.status();
             }
             float dealt = 1000 - zombie.getHealth();
@@ -1117,7 +1207,31 @@ public final class GameplaySelfTest {
             if (dealt <= 0) bad.add(id + " never hurt the zombie");
             if (cow.getHealth() < cow.getMaxHealth()) bad.add(id + " hit a peaceful cow");
             if (healer && healed <= 0) bad.add(id + " did not heal the hurt hero");
-            if (healer && !blessed) bad.add(id + " gave no blessing in the fight");
+            if ("heal".equals(def.ability()) && !blessed) bad.add(id + " gave no blessing in the fight");
+            if ("pounce".equals(def.ability()) && !slowed) bad.add(id + " never slowed the zombie");
+            if ("howl".equals(def.ability()) && !(speed && strength)) bad.add(id + " never howled (speed + strength)");
+            if ("breath".equals(def.ability()) && !burned) bad.add(id + " never set the zombie alight");
+            if ("mark".equals(def.ability()) && !markedZ) bad.add(id + " never marked the zombie");
+            if (def.flies() && !rose) bad.add(id + " flies but never rose off the ground");
+            if (healer) {
+                // balance (play test 2026-12-18 "the cleric literally heals 24/7"): someone only a little hurt gets no
+                // healing; heals only cover real trouble
+                hero.removeAllEffects();
+                hero.setHealth(hero.getMaxHealth() * 0.8f);
+                // Judged by what the companion says it is doing, not by the hero's health: other systems heal too
+                // (out-of-combat regen, gear), and in a batch with them the hero's health rose without the companion.
+                String healedAs = "";
+                for (int t = 0; t < 200 && c.isAlive(); t++) {
+                    zombie.invulnerableTime = 0;
+                    hero.setHealth(hero.getMaxHealth() * 0.8f);
+                    c.tickCount++;
+                    c.tick();
+                    String st = c.status();
+                    // the first 2 seconds can still show the status of the heal from the fight above
+                    if (t > 45 && (st.startsWith("Healing") || st.startsWith("Saving") || st.startsWith("Mending"))) healedAs = st;
+                }
+                if (!healedAs.isEmpty()) bad.add(id + " still heals someone at 80% health (" + healedAs + ")");
+            }
             if ("taunt".equals(def.ability()) && !taunted) bad.add(id + " did not taunt the zombie");
             if ("strength".equals(def.ability()) && !weakened) bad.add(id + " flasks did not weaken the zombie");
             if ("strength".equals(def.ability()) && !strength) bad.add(id + " gave no Strength");
@@ -1368,7 +1482,7 @@ public final class GameplaySelfTest {
         for (String line : SCREENS) {
             kinds.merge(com.google.gson.JsonParser.parseString(line).getAsJsonObject().get("screen").getAsString(), 1, Integer::sum);
         }
-        boolean ok = kinds.keySet().containsAll(List.of("dialog", "shop", "skills", "bestiary", "questlog", "kingdom", "travel", "pouch"));
+        boolean ok = kinds.keySet().containsAll(List.of("dialog", "shop", "skills", "bestiary", "questlog", "kingdom", "travel", "pouch", "vault", "clan_storage"));
         return (ok ? "OK" : "FAIL missing kinds") + " " + kinds + " -> " + file;
     }
 
@@ -1706,9 +1820,15 @@ public final class GameplaySelfTest {
             var shot = new LivingIncomingDamageEvent(bandit, new DamageContainer(level.damageSources().arrow(arrow, hero), 2f));
             com.dominiontrademarketing.kingdomcore.enemy.AntiKite.onIncomingDamage(shot);
             if (bandit.getTarget() != hero) bad.add("shot bandit didn't target the archer");
+            // First the warning (stops, crouches), then the leap and rush, then it lands winded.
+            if (!bandit.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN)) bad.add("shot bandit gave no warning");
+            if (bandit.getDeltaMovement().y >= 0.3) bad.add("shot bandit leapt without a warning");
+            if (!com.dominiontrademarketing.kingdomcore.enemy.AntiKite.pounce(bandit, hero)) bad.add("bandit couldn't pounce");
             if (!bandit.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED)) bad.add("shot bandit didn't rush");
             if (bandit.getDeltaMovement().y < 0.3) bad.add("shot bandit didn't leap (dy " + bandit.getDeltaMovement().y + ")");
             if (bandit.getDeltaMovement().x >= 0) bad.add("bandit leapt away from the archer");
+            com.dominiontrademarketing.kingdomcore.enemy.AntiKite.winded(bandit);
+            if (!bandit.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN)) bad.add("bandit didn't land winded");
 
             troll.moveTo(center.getX() + 0.5, center.getY(), center.getZ() + 10.5, 0, 0);
             level.addFreshEntity(troll);
@@ -1859,7 +1979,7 @@ public final class GameplaySelfTest {
                     for (var s : steps) {
                         if (s.bought() || s.needs().isEmpty()) { bad.add(cls.id() + ": " + s.name() + " has no recipe"); continue; }
                         if (s.ready()) bad.add(cls.id() + ": " + s.name() + " ready before having the parts");
-                        if (tier == 3 && s.needs().stream().noneMatch(n -> n.where().equals("clan Forge"))) bad.add(cls.id() + ": " + s.name() + " doesn't say Naga Steel is from the clan Forge");
+                        if (tier == 3 && s.needs().stream().noneMatch(n -> n.where().equals("Blacksmith or clan Forge"))) bad.add(cls.id() + ": " + s.name() + " doesn't say Naga Steel comes from the Blacksmith or a clan Forge");
                         if (s.needs().stream().anyMatch(n -> n.where().isEmpty() && net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(n.item()).getNamespace().equals("kingdom_core")
                                 && com.dominiontrademarketing.kingdomcore.gear.Gear.of(new ItemStack(n.item())) == null)) {
                             bad.add(cls.id() + ": " + s.name() + " needs a part with no known source: " + s.needs().stream()
@@ -1883,6 +2003,35 @@ public final class GameplaySelfTest {
                 if (tier3Left(hero, cls)) bad.add(cls.id() + ": still has steps after the best set");
                 if (cls.id().equals(savedClass) || savedClass.isEmpty()) com.dominiontrademarketing.kingdomcore.npc.GetStronger.open(hero);
             }
+            // the Blacksmith smelts every gear alloy from the clan Forge recipe's parts plus a fee, once its gear tier is open
+            r.classId = Definitions.classes().keySet().iterator().next();
+            for (String alloyId : com.dominiontrademarketing.kingdomcore.kingdom.KingdomItems.ALLOYS) {
+                var alloy = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("kingdom_core", alloyId));
+                var parts = com.dominiontrademarketing.kingdomcore.npc.GearPath.alloyNeeds(hero, alloy);
+                if (parts.isEmpty()) { bad.add("no Forge recipe for alloy " + alloyId); continue; }
+                hero.getInventory().clearContent();
+                r.level = 1;
+                r.bossClears.clear();
+                r.coins = 1_000_000;
+                for (var n : parts) hero.getInventory().add(new ItemStack(n.item(), n.need()));
+                String id = "kingdom_core:" + alloyId;
+                if (!alloyId.equals("naga_steel") && count(hero, alloy) == 0) {
+                    com.dominiontrademarketing.kingdomcore.npc.GearPath.makeAlloy(hero, id);
+                    if (count(hero, alloy) != 0) bad.add("Blacksmith made " + alloyId + " before its gear tier opened");
+                }
+                r.level = 50;
+                for (var d : Definitions.dungeons().keySet()) r.bossClears.add(d);
+                int fee = com.dominiontrademarketing.kingdomcore.npc.GearPath.alloyFee(alloy);
+                int before = count(hero, alloy);
+                com.dominiontrademarketing.kingdomcore.npc.GearPath.makeAlloy(hero, id);
+                if (count(hero, alloy) != before + 1) bad.add("Blacksmith didn't make " + alloyId + " with all parts: " + parts);
+                else if (r.coins != 1_000_000 - fee) bad.add("Blacksmith fee for " + alloyId + " was " + (1_000_000 - r.coins) + ", expected " + fee);
+                else forged++;
+                r.coins = 0;
+                for (var n : parts) hero.getInventory().add(new ItemStack(n.item(), n.need()));
+                com.dominiontrademarketing.kingdomcore.npc.GearPath.makeAlloy(hero, id);
+                if (count(hero, alloy) != before + 1) bad.add("Blacksmith made " + alloyId + " without the coin fee");
+            }
             // away from the Blacksmith: refused
             smith.discard();
             hero.getInventory().clearContent();
@@ -1899,6 +2048,87 @@ public final class GameplaySelfTest {
             r.bossClears.addAll(savedClears);
         }
         return verdict(bad, "forged=" + forged);
+    }
+
+    /**
+     * Every boss says the level it's meant for (the level of the gear tier it opens, rising with the boss order), the
+     * boss path shows it with a "Get to Lv N" step while the player is under it, and the step is done once they reach it.
+     */
+    /**
+     * The one-time tips (qol/Tips): ids are unique, every button runs a real command, a tip shows once (relog or
+     * death don't repeat it), and a second tip waits for the two-minute gap.
+     */
+    private static String tips(FakePlayer hero) {
+        List<String> bad = new ArrayList<>();
+        var tips = com.dominiontrademarketing.kingdomcore.qol.Tips.TIPS;
+        java.util.Set<String> ids = new java.util.HashSet<>();
+        var dispatcher = hero.server.getCommands().getDispatcher();
+        var source = hero.createCommandSourceStack();
+        for (var t : tips) {
+            if (!ids.add(t.id())) bad.add("tip id twice: " + t.id());
+            var parsed = dispatcher.parse(t.command(), source);
+            if (parsed.getReader().canRead() || !parsed.getExceptions().isEmpty() || parsed.getContext().getCommand() == null)
+                bad.add("tip " + t.id() + " button runs no command: /" + t.command());
+        }
+        com.dominiontrademarketing.kingdomcore.qol.Tips.reset(hero);
+        try {
+            com.dominiontrademarketing.kingdomcore.qol.Tips.trigger(hero, "death");
+            if (!com.dominiontrademarketing.kingdomcore.qol.Tips.shown(hero, "death")) bad.add("death tip not remembered");
+            if (com.dominiontrademarketing.kingdomcore.qol.Tips.due(hero) != null) bad.add("a second tip came without the gap");
+            com.dominiontrademarketing.kingdomcore.qol.Tips.trigger(hero, "death");
+            if (com.dominiontrademarketing.kingdomcore.qol.Tips.shown(hero, "death")
+                    && hero.getPersistentData().getCompound(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG)
+                            .getString("kingdom_core_tips").split(",").length != 1) bad.add("death tip saved twice");
+            // Discover quests: every one exists, the bank tip starts its quest, talking to the Banker finishes it
+            for (var e : com.dominiontrademarketing.kingdomcore.qol.Tips.DISCOVER.entrySet()) {
+                var q = Definitions.quests().get(e.getValue());
+                if (q == null) bad.add("tip " + e.getKey() + " starts missing quest " + e.getValue());
+                else if (q.objectives().isEmpty() || q.objectives().get(0).type() != QuestDefinition.ObjectiveType.VISIT
+                        || NpcManager.Role.byId(q.objectives().get(0).target()) == null) bad.add(e.getValue() + " doesn't send you to a town NPC");
+            }
+            PlayerRecord pr = KingdomData.get(hero.server).player(hero.getUUID());
+            pr.activeQuests.remove("discover_banker");
+            pr.completedQuests.remove("discover_banker");
+            com.dominiontrademarketing.kingdomcore.qol.Tips.trigger(hero, "bank");
+            if (!pr.activeQuests.containsKey("discover_banker")) bad.add("bank tip didn't start the Discover quest");
+            QuestManager.visited(hero, NpcManager.Role.BANKER);
+            if (pr.activeQuests.containsKey("discover_banker") || !pr.completedQuests.contains("discover_banker"))
+                bad.add("talking to the Banker didn't finish the Discover quest");
+            pr.completedQuests.remove("discover_banker");
+        } finally {
+            com.dominiontrademarketing.kingdomcore.qol.Tips.reset(hero);
+        }
+        return verdict(bad, tips.size() + " tips");
+    }
+
+    private static String bossReadyLevels(FakePlayer hero) {
+        List<String> bad = new ArrayList<>();
+        PlayerRecord r = KingdomData.get(hero.server).player(hero.getUUID());
+        int savedLevel = r.level;
+        java.util.Set<String> savedClears = new java.util.LinkedHashSet<>(r.bossClears);
+        try {
+            int last = 0;
+            for (var d : com.dominiontrademarketing.kingdomcore.quest.BossPath.order()) {
+                int ready = com.dominiontrademarketing.kingdomcore.quest.BossPath.readyLevel(d.id());
+                if (ready <= 0) bad.add(d.id() + " has no ready level");
+                else if (ready <= last) bad.add(d.id() + " ready at Lv " + ready + ", not above the boss before (Lv " + last + ")");
+                last = Math.max(last, ready);
+            }
+            r.bossClears.clear();
+            r.level = 1;
+            var first = com.dominiontrademarketing.kingdomcore.quest.BossPath.json(hero).getAsJsonArray("bosses").get(0).getAsJsonObject();
+            if (!first.has("ready")) bad.add("boss path has no ready level for " + first.get("id").getAsString());
+            String steps = first.getAsJsonArray("steps").toString();
+            if (!steps.contains("Get to Lv")) bad.add("boss path at Lv 1 has no level step: " + steps);
+            r.level = 50;
+            steps = com.dominiontrademarketing.kingdomcore.quest.BossPath.json(hero).getAsJsonArray("bosses").get(0).getAsJsonObject().getAsJsonArray("steps").toString();
+            if (steps.contains("Get to Lv")) bad.add("boss path at Lv 50 still asks to level up: " + steps);
+        } finally {
+            r.level = savedLevel;
+            r.bossClears.clear();
+            r.bossClears.addAll(savedClears);
+        }
+        return verdict(bad, "");
     }
 
     private static boolean tier3Left(FakePlayer hero, com.dominiontrademarketing.kingdomcore.rules.ClassDefinition cls) {

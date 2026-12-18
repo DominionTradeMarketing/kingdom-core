@@ -74,6 +74,19 @@ public final class Skills {
                 + (kit ? " Your starter weapon is in your bag." : "")).withStyle(ChatFormatting.GOLD);
     }
 
+    /** Admin and play test: switch class with no Class Master, cost or starter kit. */
+    public static Component adminSetClass(ServerPlayer player, String classId) {
+        ClassDefinition def = Definitions.classes().get(classId);
+        if (def == null) return Chat.error("No class called " + classId + ".");
+        KingdomData data = KingdomData.get(player.server);
+        data.player(player.getUUID()).classId = def.id();
+        data.setDirty();
+        COOLDOWNS.remove(player.getUUID());
+        Passives.refresh(player);
+        com.dominiontrademarketing.kingdomcore.network.ClientSync.sync(player, true);
+        return Chat.info("Class set to " + def.name() + ".");
+    }
+
     /** Given once to every player on their first login (Draft): food for the first days. */
     static final java.util.Map<String, Integer> WELCOME_KIT = java.util.Map.of("minecraft:bread", 32);
     /** Key in {@link PlayerRecord#starterKits} that marks the welcome kit as given. */
@@ -131,6 +144,10 @@ public final class Skills {
             }
             case OK -> { }
         }
+        int needLevel = eco.tierLevel(def.skill(skillId).tier());
+        if (r.level < needLevel) {
+            return Chat.error("Tier " + def.skill(skillId).tier() + " skills open at Lv " + needLevel + " (you're Lv " + r.level + ").");
+        }
         int cost = SkillTree.cost(def, owned, skillId, eco.tierCosts());
         if (!Coins.spend(player, cost)) return Chat.error("That costs " + cost + " coins. You have " + r.coins + ".");
         ClassDefinition.Skill skill = def.skill(skillId);
@@ -172,8 +189,12 @@ public final class Skills {
         MutableComponent msg = Component.literal(def.name() + " skill tree").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
                 .append(Component.literal("  " + r.coins + " coins\n").withStyle(ChatFormatting.YELLOW));
         for (int tier = 1; tier <= ClassDefinition.MAX_TIER; tier++) {
-            boolean open = SkillTree.tierOpen(def, owned, tier, eco.skillsPerTier());
-            msg.append(Component.literal("Tier " + tier + (open ? "" : " (locked: learn " + (tier - 1) * eco.skillsPerTier() + " lower skills)") + "\n")
+            boolean bySkills = SkillTree.tierOpen(def, owned, tier, eco.skillsPerTier());
+            boolean byLevel = r.level >= eco.tierLevel(tier);
+            boolean open = bySkills && byLevel;
+            String lock = !byLevel ? " (opens at Lv " + eco.tierLevel(tier) + ")"
+                    : !bySkills ? " (locked: learn " + (tier - 1) * eco.skillsPerTier() + " lower skills)" : "";
+            msg.append(Component.literal("Tier " + tier + lock + "\n")
                     .withStyle(open ? ChatFormatting.YELLOW : ChatFormatting.DARK_GRAY));
             for (ClassDefinition.Skill s : def.skills()) {
                 if (s.tier() != tier) continue;

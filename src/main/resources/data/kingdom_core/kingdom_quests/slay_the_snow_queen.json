@@ -1,0 +1,17 @@
+{
+  "name": "Slay the Snow Queen",
+  "giver": "tavern",
+  "requires_quest": "queen_shards_of_winter",
+  "description": "You're ready. Follow the arrow to the gate. The Snow Queen. Break her ice shields, then strike. End the winter and the realm calls you king. Bring friends.",
+  "objectives": [
+    {
+      "type": "boss",
+      "target": "snow_queen",
+      "text": "Defeat the Snow Queen",
+      "hint": "Follow the arrow to its gate. Bring friends."
+    }
+  ],
+  "rewards": {
+    "coins": 500
+  }
+}
