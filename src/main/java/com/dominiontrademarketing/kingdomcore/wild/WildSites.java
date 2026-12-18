@@ -608,8 +608,6 @@ public final class WildSites {
 
     /** Radius of an operator's search for a site, in chunks (1600 blocks). */
     static final int FIND_RADIUS_CHUNKS = 100;
-    /** Server time a site search may use per tick, so a long search never stalls the game (or times players out). */
-    static final long FIND_BUDGET_NANOS = 12_000_000L;
     /** Keeps a found site's chunks loading while the search waits for them (30 s). */
     static final net.minecraft.server.level.TicketType<ChunkPos> FIND_TICKET =
             net.minecraft.server.level.TicketType.create("kingdom_core_wild_find", java.util.Comparator.comparingLong(ChunkPos::toLong), 600);
@@ -625,10 +623,44 @@ public final class WildSites {
         final net.minecraft.core.Holder<net.minecraft.world.level.levelgen.structure.Structure> structure;
         final net.minecraft.world.level.levelgen.structure.StructureSet set;
         final List<ChunkPos> candidates;
-        int next;
-        @Nullable ChunkPos hit;
-        @Nullable net.minecraft.world.level.levelgen.structure.BoundingBox box;
+        volatile int next;
+        @Nullable volatile ChunkPos hit;
+        @Nullable volatile net.minecraft.world.level.levelgen.structure.BoundingBox box;
         long hitAt;
+        /** The candidates are looked through on a thread of their own; see {@link #scan}. */
+        volatile boolean scanning, cancelled;
+        boolean ticketed;
+
+        /**
+         * Looks through the candidates from {@code next} on until one holds the site, off the server thread. Inside the
+         * tick (12 ms a tick) a search took 8 s on a quiet server but over two minutes on one busy making chunks,
+         * where ticks run long and every generator height is slower (play test 2026-12-18).
+         */
+        void scan(ServerLevel level) {
+            scanning = true;
+            Thread t = new Thread(() -> {
+                try {
+                    while (!cancelled && next < candidates.size()) {
+                        ChunkPos c = candidates.get(next++);
+                        // cheap biome look first: with sites every 11 chunks a 1600-block search has ~440 grid chunks
+                        if (!biomeMayFit(level, structure, c)) continue;
+                        var start = startAt(level, set, c, structure);
+                        if (start != null) {
+                            box = start.getBoundingBox();
+                            hit = c;
+                            break;
+                        }
+                    }
+                } catch (RuntimeException e) {
+                    KingdomCore.LOGGER.error("Wild site search for {} failed", siteId, e);
+                    next = candidates.size();
+                } finally {
+                    scanning = false;
+                }
+            }, "kingdom-core-wild-find");
+            t.setDaemon(true);
+            t.start();
+        }
 
         Search(UUID player, String siteId, net.minecraft.core.Holder<net.minecraft.world.level.levelgen.structure.Structure> structure,
                 net.minecraft.world.level.levelgen.structure.StructureSet set, List<ChunkPos> candidates) {
@@ -656,7 +688,11 @@ public final class WildSites {
                 || !(set.placement() instanceof net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement spread)) {
             return Chat.error("The wild sites aren't set up in this world.");
         }
-        SEARCHES.removeIf(s -> s.player.equals(p.getUUID()));
+        SEARCHES.removeIf(s -> {
+            if (!s.player.equals(p.getUUID())) return false;
+            s.cancelled = true;
+            return true;
+        });
         long seed = level.getChunkSource().getGeneratorState().getLevelSeed();
         ChunkPos at = p.chunkPosition();
         int spacing = spread.spacing(), cells = FIND_RADIUS_CHUNKS / spacing + 1;
@@ -727,38 +763,32 @@ public final class WildSites {
         return false;
     }
 
-    /** Moves operators' site searches along, within the tick budget. */
+    /** Moves operators' site searches along: the looking happens on the searches' own threads, the rest here. */
     public static void tickSearches(MinecraftServer server) {
         if (SEARCHES.isEmpty()) return;
-        long end = System.nanoTime() + FIND_BUDGET_NANOS;
         for (var it = SEARCHES.iterator(); it.hasNext();) {
             Search s = it.next();
             ServerPlayer p = server.getPlayerList().getPlayer(s.player);
             if (p == null) {
+                s.cancelled = true;
                 it.remove();
                 continue;
             }
             ServerLevel level = p.serverLevel();
+            if (s.scanning) continue;
             if (s.hit == null) {
-                while (s.hit == null && s.next < s.candidates.size() && System.nanoTime() < end) {
-                    ChunkPos c = s.candidates.get(s.next++);
-                    // cheap biome look first: with sites every 11 chunks a 1600-block search has ~440 grid chunks, and
-                    // working out the full site pick for each took over two minutes for a mountain-only site
-                    if (!biomeMayFit(level, s.structure, c)) continue;
-                    var start = startAt(level, s.set, c, s.structure);
-                    if (start != null) {
-                        s.hit = c;
-                        s.box = start.getBoundingBox();
-                        s.hitAt = level.getGameTime();
-                        level.getChunkSource().addRegionTicket(FIND_TICKET, c, 3, c);
-                    }
-                }
-                if (s.hit == null) {
-                    if (s.next < s.candidates.size()) continue; // out of time this tick
-                    it.remove();
-                    p.sendSystemMessage(Chat.error("No " + s.siteId + " within 1600 blocks (it only generates in its own biomes)."));
+                if (s.next < s.candidates.size()) {
+                    s.scan(level);
                     continue;
                 }
+                it.remove();
+                p.sendSystemMessage(Chat.error("No " + s.siteId + " within 1600 blocks (it only generates in its own biomes)."));
+                continue;
+            }
+            if (!s.ticketed) {
+                s.ticketed = true;
+                s.hitAt = level.getGameTime();
+                level.getChunkSource().addRegionTicket(FIND_TICKET, s.hit, 3, s.hit);
             }
             // found: wait (without blocking) until its chunks are loaded, then go there
             boolean ready = true;
@@ -775,6 +805,7 @@ public final class WildSites {
             if (be == null && s.next < s.candidates.size()) {
                 // land made before the wild sites existed (or a cache someone broke): keep looking
                 s.hit = null;
+                s.ticketed = false;
                 continue;
             }
             it.remove();
