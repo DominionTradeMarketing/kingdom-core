@@ -5,9 +5,11 @@ import java.util.List;
 import java.util.Map;
 
 import com.dominiontrademarketing.kingdomcore.KingdomCore;
+import com.dominiontrademarketing.kingdomcore.data.Definitions;
 import com.dominiontrademarketing.kingdomcore.data.KingdomData;
 import com.dominiontrademarketing.kingdomcore.data.PlayerRecord;
 import com.dominiontrademarketing.kingdomcore.network.KingdomPayloads;
+import com.dominiontrademarketing.kingdomcore.skills.ArcherAmmo;
 import com.dominiontrademarketing.kingdomcore.util.Chat;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -60,8 +62,35 @@ public final class Pouch {
 
     /** Whether picking this up puts it straight in the pouch for this player. */
     public static boolean collects(PlayerRecord r, ItemStack stack) {
-        if (!r.pouchAuto || !fits(stack)) return false;
+        if (!r.pouchAuto) return false;
+        if (spareArrows(r, stack)) return true;
+        if (!fits(stack)) return false;
         return stack.is(POUCH) || (r.pouchJunk && stack.is(JUNK));
+    }
+
+    /**
+     * Plain arrows an Archer carries: Archers shoot free arrows (skills/ArcherAmmo), so the ones they pick up only
+     * fill slots. They go in the pouch (to sell, or for a friend); every other class keeps arrows in the bag.
+     */
+    public static boolean spareArrows(PlayerRecord r, ItemStack stack) {
+        return stack.is(Items.ARROW) && stack.getComponentsPatch().isEmpty()
+                && ArcherAmmo.ARCHER.equals(Definitions.family(r.classId));
+    }
+
+    /**
+     * Hands a player loot the game gives them without a pick-up (shared party loot, boss loot, chests that open into
+     * the bag, raid supplies, station recipes): pouch items go to the pouch like a pick-up would, the rest goes in
+     * the bag, and what doesn't fit drops at their feet. The stack passed in is left alone. True if it went in the pouch.
+     */
+    public static boolean give(ServerPlayer p, ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        ItemStack copy = stack.copy();
+        if (collects(p, copy)) {
+            add(p, copy);
+            return true;
+        }
+        if (!p.getInventory().add(copy) && !copy.isEmpty()) p.drop(copy, false);
+        return false;
     }
 
     /** {@link #collects} for a player. */
@@ -149,7 +178,9 @@ public final class Pouch {
         o.addProperty("magnet", r.magnet);
         int canDeposit = 0;
         Inventory inv = p.getInventory();
-        for (int i = 0; i < inv.items.size(); i++) if (stashes(inv, i)) canDeposit += inv.items.get(i).getCount();
+        for (int i = 0; i < inv.items.size(); i++) {
+            if (stashes(inv, i) || spareArrows(r, inv.items.get(i))) canDeposit += inv.items.get(i).getCount();
+        }
         o.addProperty("deposit", canDeposit);
         return o;
     }
@@ -200,9 +231,10 @@ public final class Pouch {
     /** {@link #deposit(ServerPlayer)}; {@code refresh} re-sends the pouch screen (not when stashing from the inventory). */
     public static Component deposit(ServerPlayer p, boolean refresh) {
         Inventory inv = p.getInventory();
+        PlayerRecord r = record(p);
         int moved = 0;
         for (int i = 0; i < inv.items.size(); i++) {
-            if (!stashes(inv, i)) continue;
+            if (!stashes(inv, i) && !spareArrows(r, inv.items.get(i))) continue;
             ItemStack s = inv.items.get(i);
             moved += s.getCount();
             add(p, s);
@@ -356,6 +388,36 @@ public final class Pouch {
         if (count(p, "minecraft:bone") != 136) bad.add("withdraw one stack of 200 bones left " + count(p, "minecraft:bone"));
         withdraw(p, "minecraft:bone", -1);
         if (count(p, "minecraft:bone") != 0 || p.getInventory().countItem(Items.BONE) != 200) bad.add("withdraw all bones");
+
+        // loot handed over without a pick-up: pouch items to the pouch, the rest to the bag
+        inv.clearContent();
+        r.pouch.clear();
+        ItemStack handed = new ItemStack(Items.BONE, 6);
+        if (!give(p, handed) || count(p, "minecraft:bone") != 6 || inv.countItem(Items.BONE) != 0) bad.add("handed bones didn't go to the pouch");
+        if (handed.getCount() != 6) bad.add("give changed the stack it was handed");
+        if (give(p, new ItemStack(Items.COOKED_BEEF, 4)) || inv.countItem(Items.COOKED_BEEF) != 4) bad.add("handed food didn't go to the bag");
+        if (give(p, new ItemStack(Items.IRON_SWORD)) || inv.countItem(Items.IRON_SWORD) != 1) bad.add("handed sword didn't go to the bag");
+        r.pouchAuto = false;
+        if (give(p, new ItemStack(Items.BONE, 2)) || inv.countItem(Items.BONE) != 2) bad.add("auto-collect off: handed bones didn't go to the bag");
+        r.pouchAuto = true;
+
+        // an Archer's plain arrows go in the pouch (they shoot free ones); every other class keeps them
+        inv.clearContent();
+        r.pouch.clear();
+        String wasClass = r.classId;
+        r.classId = "warrior";
+        if (give(p, new ItemStack(Items.ARROW, 16)) || inv.countItem(Items.ARROW) != 16) bad.add("a warrior's arrows went in the pouch");
+        deposit(p);
+        if (inv.countItem(Items.ARROW) != 16) bad.add("Stash took a warrior's arrows");
+        r.classId = "archer";
+        if (!give(p, new ItemStack(Items.ARROW, 8)) || count(p, "minecraft:arrow") != 8) bad.add("an archer's arrows didn't go to the pouch");
+        if (collects(r, new ItemStack(Items.SPECTRAL_ARROW))) bad.add("an archer's spectral arrows went in the pouch");
+        deposit(p);
+        if (inv.countItem(Items.ARROW) != 0 || count(p, "minecraft:arrow") != 24) bad.add("Stash left an archer's arrows: inv "
+                + inv.countItem(Items.ARROW) + " pouch " + count(p, "minecraft:arrow"));
+        r.classId = wasClass;
+        inv.clearContent();
+        r.pouch.clear();
 
         // quests count and take from the pouch
         p.getInventory().clearContent();

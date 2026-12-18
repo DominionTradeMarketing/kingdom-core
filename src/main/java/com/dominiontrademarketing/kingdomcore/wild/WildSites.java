@@ -408,7 +408,7 @@ public final class WildSites {
         for (ItemStack st : loot) {
             if (st.isEmpty()) continue;
             if (next < slots.size()) share.set(slots.get(next++), st);
-            else if (!p.getInventory().add(st)) p.drop(st, false);
+            else com.dominiontrademarketing.kingdomcore.qol.Pouch.give(p, st);
         }
         be.looted.add(p.getUUID());
         be.setChanged();
