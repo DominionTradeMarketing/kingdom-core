@@ -1059,7 +1059,7 @@ public final class DungeonManager {
                 scaled &= health != null && health.getModifier(BOSS_HEALTH) != null && Math.abs(le.getHealth() - le.getMaxHealth()) < 0.01f
                         && le.getMaxHealth() > health.getBaseValue() * 2.1
                         // Boss power (at its ready level): built for about BossPower.hits sword hits, and hits harder.
-                        && le.getMaxHealth() >= com.dominiontrademarketing.kingdomcore.rules.BossPower.hits(def.id())
+                        && PowerScaling.effectiveHealth(le) >= com.dominiontrademarketing.kingdomcore.rules.BossPower.hits(def.id())
                                 * com.dominiontrademarketing.kingdomcore.rules.BossPower.hit(com.dominiontrademarketing.kingdomcore.rules.BossPower.readyLevel(def.tier())) * 2.1
                         && PowerScaling.damageOf(le) > 1;
             }

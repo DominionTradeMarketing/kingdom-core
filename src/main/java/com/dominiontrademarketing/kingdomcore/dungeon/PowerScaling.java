@@ -48,18 +48,35 @@ public final class PowerScaling {
         return best;
     }
 
-    /** A gate boss at a power level (before party scaling). */
+    /** Persistent-data key: the share of incoming damage a boss takes (its power health above its own health). */
+    public static final String TAKEN_KEY = KingdomCore.MODID + ":power_taken";
+
+    /**
+     * A gate boss at a power level (before party scaling). Minecraft caps max health at 1024, and Twilight Forest
+     * runs phases off health shares, so the boss keeps its own health and takes a share of every hit instead: same
+     * number of hits, same phases.
+     */
     public static void boss(Entity e, DungeonDefinition def, int power) {
         if (!(e instanceof LivingEntity le)) return;
         AttributeInstance health = le.getAttribute(Attributes.MAX_HEALTH);
         if (health != null) {
             double own = health.getBaseValue();
-            double target = BossPower.bossHealth(def.id(), def.tier(), own, power);
-            setMultiplier(health, target / own);
-            le.setHealth(le.getMaxHealth());
+            double times = BossPower.bossHealth(def.id(), def.tier(), own, power) / own;
+            if (BossPower.hits(def.id()) <= 0) {
+                setMultiplier(health, times); // small (the level gap only): real health
+                le.setHealth(le.getMaxHealth());
+            } else if (times > 1.0001) {
+                le.getPersistentData().putDouble(TAKEN_KEY, 1 / times);
+            }
         }
         le.getPersistentData().putDouble(DAMAGE_KEY, BossPower.bossDamage(def.id(), def.tier(), power));
         le.getPersistentData().putInt(LEVEL_KEY, power);
+    }
+
+    /** Max health counting the damage share the boss takes. */
+    public static double effectiveHealth(LivingEntity le) {
+        double taken = le.getPersistentData().contains(TAKEN_KEY) ? le.getPersistentData().getDouble(TAKEN_KEY) : 1;
+        return le.getMaxHealth() / taken;
     }
 
     /** A hall enemy (before elite or guardian boosts). */
@@ -85,10 +102,16 @@ public final class PowerScaling {
         return owner.getPersistentData().contains(DAMAGE_KEY) ? owner.getPersistentData().getDouble(DAMAGE_KEY) : 1;
     }
 
-    /** Players take the attacker's power multiplier. */
+    /** Players take the attacker's power multiplier; a powered boss takes its share of every hit. */
     public static void onIncomingDamage(LivingIncomingDamageEvent event) {
-        if (!(event.getEntity() instanceof Player) || event.getEntity().level().isClientSide()) return;
-        double times = damageOf(event.getSource().getEntity());
-        if (times != 1) event.setAmount((float) (event.getAmount() * times));
+        LivingEntity victim = event.getEntity();
+        if (victim.level().isClientSide()) return;
+        if (victim instanceof Player) {
+            double times = damageOf(event.getSource().getEntity());
+            if (times != 1) event.setAmount((float) (event.getAmount() * times));
+        } else if (victim.getPersistentData().contains(TAKEN_KEY)
+                && !event.getSource().is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            event.setAmount((float) (event.getAmount() * victim.getPersistentData().getDouble(TAKEN_KEY)));
+        }
     }
 }
