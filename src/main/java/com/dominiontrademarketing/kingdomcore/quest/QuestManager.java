@@ -278,6 +278,8 @@ public final class QuestManager {
             c.addProperty("order", order);
             // nearest ring first, so the board reads easy to hard (fix #16)
             c.addProperty("ring", QuestGuide.tier(quest));
+            // the level it's meant for, like Wynncraft's quest book (benchmark 2026-12-18)
+            c.addProperty("level", Definitions.levels().ringLevel(QuestGuide.tier(quest)));
             cards.add(c);
         }
         cards.sort(java.util.Comparator.<com.google.gson.JsonObject>comparingInt(c -> c.get("order").getAsInt())
