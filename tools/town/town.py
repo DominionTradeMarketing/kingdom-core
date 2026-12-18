@@ -274,8 +274,9 @@ def build_roads():
     road_line([(150, 292), (150, SQUARE_C[1])], 9)
     road_line([(150, SQUARE_C[1]), (150, 124), (158, 110), (170, 102)], 7)
     # east-west street
-    road_line([(18, 172), (60, 170), (SQUARE_C[0], SQUARE_C[1])], 6)
-    road_line([(SQUARE_C[0], SQUARE_C[1]), (230, 160), (282, 158)], 6)
+    # ... out through the west and east gates (town life plan item 5: roads leave town on three sides)
+    road_line([(0, WEST_GATE_Z), (18, 172), (60, 170), (SQUARE_C[0], SQUARE_C[1])], 6)
+    road_line([(SQUARE_C[0], SQUARE_C[1]), (230, 160), (276, 166), (SIZE - 1, EAST_GATE_Z)], 6)
     # to the scout tower (crosses the river on a bridge)
     road_line([(126, 150), (90, 110), (60, 80), (44, 58)], 5)
     # to the tavern and the west houses
@@ -1500,6 +1501,9 @@ WALL_IN = 4          # wall from x/z = 2..4 (3 thick)
 WALL_H = 10
 WALL_DOORS = []  # (x, y, z, dx, dz) of each tower door onto the wall walk
 GATE_X = 150
+# side gates (town life plan item 5): where the east-west street meets the west and east walls
+WEST_GATE_Z = 172
+EAST_GATE_Z = 168
 
 
 def town_wall():
@@ -1542,6 +1546,8 @@ def town_wall():
                     continue
                 wall_tower(x, z)
     gatehouse()
+    side_gate("west", WEST_GATE_Z)
+    side_gate("east", EAST_GATE_Z)
     # play test camera spots: the slope outside the north wall and a tower door from the wall walk
     walk = y0 + WALL_H + 1
     VIEWS["north-wall-outside"] = [60, walk, lo + 1, 92, GROUND - 2, lo - 14]
@@ -1562,6 +1568,44 @@ def town_wall():
             if i % 3 == 1:
                 put(x, y0 + i + 2, hi - 5, "lantern[hanging=false]")
             mark(min(x, x), hi - 5, x, hi - 3)
+
+
+
+def side_gate(side, zc):
+    """An arched gateway through the west or east wall where the east-west street leaves town. The wall walk
+    carries on over the arch; lanterns outside, banners inside. Person 2026-12-18: roads leave town on three
+    sides now, so players heading west or east don't have to go round by the main gate."""
+    lo, hi = 2, SIZE - 3
+    xs = range(lo, lo + 3) if side == "west" else range(hi - 2, hi + 1)
+    y0 = GROUND + 1
+    out_x = lo - 1 if side == "west" else hi + 1
+    in_x = lo + 3 if side == "west" else hi - 3
+    out_face = "west" if side == "west" else "east"
+    in_face = OPP[out_face]
+    for x in xs:
+        for z in range(zc - 2, zc + 3):
+            put(x, GROUND, z, mix(*PATH))
+            for y in range(y0, y0 + 5):
+                put(x, y, z, "air")
+        # rounded top: upside-down stairs in the corners
+        put(x, y0 + 4, zc - 2, "stone_brick_stairs[facing=south,half=top]")
+        put(x, y0 + 4, zc + 2, "stone_brick_stairs[facing=north,half=top]")
+        put(x, y0 + 5, zc, "chiseled_stone_bricks")
+    for z in (zc - 3, zc + 3):
+        put(in_x, y0 + 4, z, f"red_wall_banner[facing={in_face}]")
+    # lantern posts either side of the arch, outside and in
+    for x in (out_x, in_x):
+        for z in (zc - 4, zc + 4):
+            if 0 <= x < SIZE:
+                for y in range(y0, y0 + 2):
+                    put(x, y, z, "dark_oak_fence")
+                put(x, y0 + 2, z, "lantern")
+    PLACES[f"{side} gate"] = [in_x, y0, zc]
+    GATES_OUT[side] = [out_x, zc]
+    VIEWS[f"{side}-gate"] = [in_x + (8 if side == "west" else -8), y0 + 3, zc + 3, xs[0], y0 + 2, zc]
+
+
+GATES_OUT = {"south": [GATE_X, SIZE - 1]}   # where each road leaves the town, just outside the wall
 
 
 def wall_tower(cx, cz):
@@ -3046,6 +3090,203 @@ def build():
     return n
 
 
+
+# ---------------------------------------------------------------- outskirts (town life plan item 5)
+
+# Roads leave town through the three gates and run out ~150 blocks past the walls (to ~300 from the middle),
+# through the monster-free margin, with a farmstead, a lumber camp and a quarry yard along them. The game lays the
+# roads over the real land and sets each place down on a levelled pad (town/OutskirtsBuilder.java); the thread
+# "Make the world feel alive" carries the roads on from "road_ends" into the wilds. Positions are relative to the
+# town's north-west corner like everything else in town.json (so they can be negative or past 300).
+ROAD_REACH = 150
+
+
+def _wiggle(points, amp, seed):
+    """Gentle bends: every inner point nudged sideways a little (same every run)."""
+    r = random.Random(seed)
+    out = [points[0]]
+    for (x, z) in points[1:-1]:
+        out.append([x + r.randint(-amp, amp), z + r.randint(-amp, amp)])
+    out.append(points[-1])
+    return out
+
+
+def outskirts_plan():
+    gx, gz = GATES_OUT["south"]
+    wx, wz = GATES_OUT.get("west", [1, WEST_GATE_Z])
+    ex, ez = GATES_OUT.get("east", [SIZE - 2, EAST_GATE_Z])
+    south = _wiggle([[gx, gz + 1]] + [[gx, gz + 1 + k] for k in range(30, ROAD_REACH, 30)] + [[gx, SIZE + ROAD_REACH]], 4, 1)
+    west = _wiggle([[wx - 1, wz]] + [[wx - 1 - k, wz] for k in range(30, ROAD_REACH, 30)] + [[-ROAD_REACH, wz]], 4, 2)
+    east = _wiggle([[ex + 1, ez]] + [[ex + 1 + k, ez] for k in range(30, ROAD_REACH, 30)] + [[SIZE + ROAD_REACH, ez]], 4, 3)
+    roads = [{"gate": "south", "points": south}, {"gate": "west", "points": west}, {"gate": "east", "points": east}]
+    road_ends = [{"gate": "south", "x": south[-1][0], "z": south[-1][1], "dir": "S", "width": 3},
+                 {"gate": "west", "x": west[-1][0], "z": west[-1][1], "dir": "W", "width": 3},
+                 {"gate": "east", "x": east[-1][0], "z": east[-1][1], "dir": "E", "width": 3}]
+    signposts = [{"x": gx + 4, "z": gz + 4}, {"x": wx - 4, "z": wz + 4}, {"x": ex + 4, "z": ez + 4},
+                 {"x": south[-1][0] + 3, "z": south[-1][1] - 2}, {"x": west[-1][0] + 2, "z": west[-1][1] + 3},
+                 {"x": east[-1][0] - 2, "z": east[-1][1] + 3}]
+    return {"road_width": 3, "lamp_every": 24, "roads": roads, "road_ends": road_ends, "signposts": signposts,
+            "places": [dict(p) for p in OUTSKIRTS]}
+
+
+# name, template min corner (x, z) relative to the town, size; the label floats over "label_at" (template-relative)
+OUTSKIRTS = []
+
+
+def _outskirts_reset():
+    W[:] = 0
+    HMAP[:] = GROUND
+    USED[:] = False
+    ROAD_MASK[:] = False
+    RIVER_MASK[:] = False
+    fill(0, 0, 0, SIZE - 1, GROUND - 1, SIZE - 1, "dirt")
+    fill(0, GROUND, 0, SIZE - 1, GROUND, SIZE - 1, "grass_block")
+
+
+def farmstead(x0, z0):
+    """Two wheat fields, a windmill, a farmhouse facing the road (east), hay and a cart."""
+    farm(x0 + 2, z0 + 2, 15, 11)
+    farm(x0 + 2, z0 + 15, 15, 11)
+    windmill(x0 + 26, z0 + 7)
+    cottage(x0 + 21, z0 + 17, 9, 7, "east")
+    for (dx, dz) in ((19, 3), (19, 4), (20, 3)):
+        put(x0 + dx, GROUND + 1, z0 + dz, "hay_block[axis=y]")
+    put(x0 + 19, GROUND + 2, z0 + 3, "hay_block[axis=x]")
+    # cart: two wheels (dark oak trapdoors would float), a plank bed with barrels
+    for dz in (13, 14):
+        put(x0 + 32, GROUND + 1, z0 + dz, "spruce_slab[type=top]")
+    put(x0 + 31, GROUND + 1, z0 + 13, "barrel[facing=up]")
+    put(x0 + 33, GROUND + 1, z0 + 14, "composter")
+    lantern_post(x0 + 34, z0 + 25)
+    return [x0 + 26, GROUND + 14, z0 + 7]
+
+
+def lumber_camp(x0, z0):
+    """Log piles, stumps, a sawhorse, a cabin facing the road (south), a cold fire ring with log benches."""
+    cottage(x0 + 2, z0 + 2, 7, 7, "south")
+    # two log piles under slab roofs
+    for (px, pz) in ((x0 + 12, z0 + 2), (x0 + 12, z0 + 7)):
+        for i in range(5):
+            for dy in (1, 2):
+                put(px + i, GROUND + dy, pz, "spruce_log[axis=z]" if i % 2 else "oak_log[axis=z]")
+                put(px + i, GROUND + dy, pz + 1, "spruce_log[axis=z]" if i % 2 == 0 else "oak_log[axis=z]")
+            put(px + i, GROUND + 3, pz, "spruce_slab[type=bottom]")
+            put(px + i, GROUND + 3, pz + 1, "spruce_slab[type=bottom]")
+    # sawhorse with a log across it
+    put(x0 + 19, GROUND + 1, z0 + 12, "spruce_fence")
+    put(x0 + 21, GROUND + 1, z0 + 12, "spruce_fence")
+    for x in range(x0 + 18, x0 + 23):
+        put(x, GROUND + 2, z0 + 12, "stripped_spruce_log[axis=x]")
+    # stumps and chips
+    for (dx, dz) in ((4, 13), (9, 15), (16, 16), (22, 5), (23, 15)):
+        put(x0 + dx, GROUND + 1, z0 + dz, "stripped_oak_log[axis=y]")
+    for x in range(x0, x0 + 26):
+        for z in range(z0, z0 + 20):
+            if get(x, GROUND + 1, z) == "minecraft:air" and rng.random() < 0.12:
+                put(x, GROUND, z, "coarse_dirt")
+    # fire ring (unlit: a lit campfire burns players who step on it) with log benches
+    cx, cz = x0 + 11, z0 + 14
+    put(cx, GROUND + 1, cz, "campfire[lit=false]")
+    put(cx - 2, GROUND + 1, cz, "spruce_log[axis=z]")
+    put(cx + 2, GROUND + 1, cz, "spruce_log[axis=z]")
+    put(cx, GROUND + 1, cz + 2, "spruce_log[axis=x]")
+    lantern_post(x0 + 24, z0 + 18)
+    for (dx, dz) in ((0, 18), (25, 0), (24, 9)):
+        tree(x0 + dx, z0 + dz, "spruce")
+    return [x0 + 13, GROUND + 6, z0 + 10]
+
+
+def quarry_yard(x0, z0):
+    """Cut stone stacked in blocks, a timber crane, a mason's shed facing the road (north), gravel underfoot."""
+    for x in range(x0, x0 + 26):
+        for z in range(z0, z0 + 20):
+            put(x, GROUND, z, mix(("gravel", 3), ("andesite", 2), ("coarse_dirt", 2), ("stone", 1), ("grass_block", 2)))
+    cottage(x0 + 17, z0 + 2, 7, 7, "north")
+    # stacks of cut stone
+    for (px, pz, h) in ((x0 + 2, z0 + 2, 2), (x0 + 6, z0 + 2, 3), (x0 + 2, z0 + 7, 1), (x0 + 10, z0 + 6, 2)):
+        for dx in range(3):
+            for dz in range(3):
+                for dy in range(1, h + 1):
+                    put(px + dx, GROUND + dy, pz + dz, mix(("stone_bricks", 3), ("smooth_stone", 2), ("cobblestone", 1)))
+    # crane: a post, an arm, a chain with a block hanging off it
+    cx, cz = x0 + 8, z0 + 14
+    for y in range(GROUND + 1, GROUND + 9):
+        put(cx, y, cz, "dark_oak_log[axis=y]")
+    for x in range(cx + 1, cx + 6):
+        put(x, GROUND + 8, cz, "dark_oak_log[axis=x]")
+    for y in range(GROUND + 4, GROUND + 8):
+        put(cx + 5, y, cz, "chain[axis=y]")
+    put(cx + 5, GROUND + 3, cz, "stone_bricks")
+    put(cx + 5, GROUND + 2, cz, "stone_bricks")
+    put(cx + 5, GROUND + 1, cz, "stone_bricks")
+    # mason's tools: stonecutter, barrels
+    put(x0 + 15, GROUND + 1, z0 + 12, "stonecutter[facing=north]")
+    put(x0 + 16, GROUND + 1, z0 + 12, "barrel[facing=up]")
+    lantern_post(x0 + 24, z0 + 18)
+    return [x0 + 12, GROUND + 6, z0 + 10]
+
+
+def build_outskirts(out_dir):
+    """Writes the outskirts places as their own structure templates (town/outskirts_<name>.nbt)."""
+    import os
+    _outskirts_reset()
+    kinds = [("farmstead", farmstead, 36, 28, "Farmstead"), ("lumber_camp", lumber_camp, 26, 20, "Lumber Camp"),
+             ("quarry_yard", quarry_yard, 26, 20, "Quarry Yard")]
+    x, spots = 12, []
+    for name, fn, w, d, label in kinds:
+        fn(x, 12)
+        spots.append((name, x, w, d))
+        x += w + 12
+    storybook_theme()   # same colours as the town (cottage banners and wool)
+    fix_windows()
+    for name, x, w, d in spots:
+        h, n = write_nbt(os.path.join(out_dir, f"outskirts_{name}.nbt"), x, 12, w, d)
+        print(f"outskirts {name}: {w}x{h}x{d} blocks={n}")
+    ok = check_floating()
+    ok = check_outskirts() and ok
+    return check_windows() and ok
+
+
+def check_outskirts():
+    """Fail if an outskirts place sits on a road or inside the town's land blend ring, or a road end is past
+    ROAD_REACH (the world thread carries the roads on from there)."""
+    plan = outskirts_plan()
+    bad = []
+    road = set()
+    for r in plan["roads"]:
+        pts = r["points"]
+        for (ax, az), (bx, bz) in zip(pts, pts[1:]):
+            n = max(abs(bx - ax), abs(bz - az))
+            for t in range(n + 1):
+                x, z = round(ax + (bx - ax) * t / n), round(az + (bz - az) * t / n)
+                for dx in range(-3, 4):
+                    for dz in range(-3, 4):
+                        road.add((x + dx, z + dz))
+    for p in plan["places"]:
+        x0, z0, (w, d) = p["x"], p["z"], p["size"]
+        if any((x, z) in road for x in range(x0, x0 + w) for z in range(z0, z0 + d)):
+            bad.append(p["name"] + " is on a road")
+        if x0 + w > -20 and x0 < SIZE + 20 and z0 + d > -20 and z0 < SIZE + 20:
+            bad.append(p["name"] + " is inside the town's edge ring")
+    for e in plan["road_ends"]:
+        if max(-e["x"], e["x"] - SIZE, -e["z"], e["z"] - SIZE) > ROAD_REACH:
+            bad.append(e["gate"] + " road runs past ROAD_REACH")
+    for b in bad:
+        print("check_outskirts:", b)
+    print(f"check_outskirts: places={len(plan['places'])} roads={len(plan['roads'])} problems={len(bad)}")
+    return not bad
+
+
+OUTSKIRT_SPOTS = {
+    # template min corner relative to the town (Draft): beside each road, a little way out from the gate
+    "farmstead": {"x": 108, "z": 330, "label": "Farmstead", "label_at": [26, 16, 7], "size": [36, 28]},
+    "lumber_camp": {"x": -104, "z": 142, "label": "Lumber Camp", "label_at": [6, 10, 6], "size": [26, 20]},
+    "quarry_yard": {"x": 372, "z": 176, "label": "Quarry Yard", "label_at": [20, 10, 6], "size": [26, 20]},
+}
+for _n, _p in OUTSKIRT_SPOTS.items():
+    OUTSKIRTS.append(dict(_p, name=_n, template="town/outskirts_" + _n, ground_y=GROUND))
+
+
 # ---------------------------------------------------------------- dark theme
 
 # Swaps the bright stone/plaster/blue-and-gold look for a darker one without
@@ -3534,6 +3775,7 @@ def export(out_dir):
         "regions": REGIONS,
         "views": VIEWS,
         "life": NPC_SPOTS_LIFE,
+        "outskirts": outskirts_plan(),
         "spawn": [GATE_X, GROUND + 1, SIZE - 20],
     }
     with open(os.path.join(out_dir, "town.json"), "w") as f:
@@ -4001,6 +4243,7 @@ if __name__ == "__main__":
     np.save("/tmp/town_blocks.npy", W)
     with open("/tmp/town_palette.json", "w") as f:
         json.dump(PALETTE, f)
+    ok = build_outskirts(out) and ok
     total = sum(t["blocks"] for t in meta["tiles"])
     print(f"houses={houses} blocks={total} palette={len(PALETTE)} npcs={list(NPCS)}")
     if not ok:

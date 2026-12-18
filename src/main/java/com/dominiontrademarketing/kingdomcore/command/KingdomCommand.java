@@ -327,6 +327,12 @@ public final class KingdomCommand {
                                     c.getSource().sendSuccess(() -> msg, true);
                                     return 1;
                                 }))))
+                        // Lays the roads, signposts and outskirts places around the placed town again; console too.
+                        .then(Commands.literal("outskirts").executes(c -> {
+                            Component msg = com.dominiontrademarketing.kingdomcore.town.OutskirtsBuilder.rebuild(c.getSource().getServer());
+                            c.getSource().sendSuccess(() -> msg, true);
+                            return 1;
+                        }))
                         // Re-places one part of the placed town (e.g. "market") from the current tiles; console too.
                         .then(Commands.literal("redo").then(Commands.argument("part", StringArgumentType.word())
                                 .suggests((c, b) -> {
