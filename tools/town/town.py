@@ -3730,7 +3730,9 @@ def check_doorways():
 
 # blocks the game counts as solid on top of a dirt path, which turns the path to dirt (boot check: "dirt_path
 # can't survive" under the Training Yard banners)
-PATH_BREAKERS = ("banner", "sign", "pressure_plate", "candle", "lantern", "torch")
+# (also stairs, fences, slabs and most other blocks); only these keep the path
+PATH_KEEPERS = ("fence_gate", "carpet", "short_grass", "tall_grass", "fern", "flower", "tulip", "poppy", "dandelion",
+                "daisy", "allium", "orchid", "cornflower", "bluet", "lily_of_the_valley", "rail", "button", "tripwire")
 
 
 def fix_paths():
@@ -3739,7 +3741,7 @@ def fix_paths():
     n = 0
     for x, y, z in np.argwhere(np.isin(W, paths)):
         above = _base(get(int(x), int(y) + 1, int(z)))
-        if above not in ("air", "light") and (_is_full(above) or any(k in above for k in PATH_BREAKERS)):
+        if above not in ("air", "light") and not any(k in above for k in PATH_KEEPERS):
             put(int(x), int(y), int(z), "coarse_dirt")
             n += 1
     print(f"fix_paths: {n} paths under something solid laid as coarse dirt")
