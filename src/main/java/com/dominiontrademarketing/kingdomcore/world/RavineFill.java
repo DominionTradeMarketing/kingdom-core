@@ -744,8 +744,15 @@ public final class RavineFill {
                         + " over " + BuiltInRegistries.BLOCK.getKey(level.getBlockState(floor.below()).getBlock()).getPath()
                         + ", under " + BuiltInRegistries.BLOCK.getKey(level.getBlockState(floor.above()).getBlock()).getPath() + ")";
             }
+            // anything you can't walk through counts, not only full blocks: a fence, a wall, deep snow, a cobweb or powder
+            // snow in the way stopped the play test at 968 179 9 (2026-12-18 21:16-22:40 UTC) while this check passed
             for (int h = 1; h <= 3; h++) {
-                if (level.getBlockState(floor.above(h)).blocksMotion()) return "blocked at " + floor.above(h).toShortString();
+                BlockPos q = floor.above(h);
+                BlockState st = level.getBlockState(q);
+                if (st.blocksMotion() || !st.getCollisionShape(level, q).isEmpty() || st.is(net.minecraft.world.level.block.Blocks.COBWEB)
+                        || st.is(net.minecraft.world.level.block.Blocks.POWDER_SNOW) || !st.getFluidState().isEmpty()) {
+                    return "blocked at " + q.toShortString() + " by " + BuiltInRegistries.BLOCK.getKey(st.getBlock()).getPath();
+                }
             }
         }
         return null;
