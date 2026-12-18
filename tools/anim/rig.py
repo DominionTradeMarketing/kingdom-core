@@ -14,8 +14,11 @@ AXES = ["pitch", "yaw", "roll", "x", "y", "z"]
 DEFAULT_POS = {"head": (0.0, 0.0, 0.0), "body": (0.0, 0.0, 0.0), "rightArm": (-5.0, 2.0, 0.0),
                "leftArm": (5.0, 2.0, 0.0), "rightLeg": (-1.9, 12.0, 0.1), "leftLeg": (1.9, 12.0, 0.1),
                "rightItem": (0.0, 0.0, 0.0)}
-# rightItem turns the held item about the shoulder, in the arm's own space, before vanilla moves it
-# into the hand (ItemInHandLayer.renderArmWithItem); vanilla's grip point in that space, in pixels:
+# Player Animator applies rightItem in ItemInHandLayer.renderArmWithItem right before the item is drawn:
+# after vanilla's Rx(-90) Ry(180) and its move to the grip, so it turns the item about the grip, in the
+# item's own axes (Rz(roll) Ry(yaw) Rx(pitch)), and moves it in those axes in pixels. ITEM_BASIS takes
+# item axes to arm axes (item x = -arm x, item y = -arm z, item z = -arm y); HAND is the grip point in
+# arm space, in pixels, for previews.
 HAND = (-1.0, 10.0, -2.0)
 MODEL_SCALE = 0.9375  # the player renderer shrinks the model to 15/16
 HIP = 0.7             # body rotation pivot, blocks above the feet
@@ -88,6 +91,12 @@ def rot(pitch, yaw, roll):
     return mm(mm(rz(roll), ry(yaw)), rx(pitch))
 
 
+def item_turn(pitch, yaw, roll):
+    """A turn of the held item about the grip given in arm axes -> rightItem (pitch, yaw, roll)."""
+    b = ITEM_BASIS
+    return euler(mm(mm(tr(b), rot(pitch, yaw, roll)), b))
+
+
 def euler(m):
     """(pitch, yaw, roll) with m = Rz(roll) Ry(yaw) Rx(pitch)."""
     yaw = math.asin(max(-1.0, min(1.0, -m[2][0])))
@@ -96,6 +105,7 @@ def euler(m):
     return pitch, yaw, roll
 
 
+ITEM_BASIS = mm(rx(-math.pi / 2), ry(math.pi))
 S = [[-1, 0, 0], [0, -1, 0], [0, 0, 1]]  # model axes <-> render axes
 
 
