@@ -79,7 +79,8 @@ public final class Mounts {
         return "mount_" + model;
     }
 
-    /** How much bigger than modelled each GeckoLib mount is drawn (seat height and hitbox already include it). */
+    /** How much bigger than modelled each GeckoLib mount is drawn (the seat height includes it). Hitboxes stay at most
+     * horse-sized (1.4 x 1.8) on purpose, so a big mount still fits where a horse would when whistled. */
     private static final Map<String, Float> SCALE = new java.util.HashMap<>();
 
     public static float renderScale(String model) {
@@ -88,23 +89,23 @@ public final class Mounts {
 
     static {
         // seat = the saddle's top in the model (remodel_mounts.SEAT), in pixels before scaling
-        geo("moss_wolf", 1.3f, 1.7f, 23, 1.2f);
-        geo("thorn_boar", 1.5f, 1.7f, 23, 1.2f);
-        geo("ridge_ram", 1.3f, 1.9f, 25, 1.15f);
-        geo("dune_strider", 1.2f, 1.9f, 25, 1.15f);
-        geo("ghost_stag", 1.4f, 2.4f, 32, 1.15f);
-        geo("pale_dire_wolf", 1.6f, 2.0f, 23, 1.45f);
-        geo("cinder_drake", 1.8f, 2.1f, 20, 1.6f);
+        geo("moss_wolf", 1.3f, 1.6f, 23, 1.2f);
+        geo("thorn_boar", 1.4f, 1.6f, 23, 1.2f);
+        geo("ridge_ram", 1.3f, 1.8f, 25, 1.15f);
+        geo("dune_strider", 1.2f, 1.8f, 25, 1.15f);
+        geo("ghost_stag", 1.4f, 1.8f, 32, 1.15f);
+        geo("pale_dire_wolf", 1.4f, 1.8f, 23, 1.45f);
+        geo("cinder_drake", 1.4f, 1.8f, 20, 1.6f);
         // clan Beast Roost flyers: Griffin, Moss Owl, Clockwork Hawk (feathered) and two dragons
-        geo("roost_stone", 1.6f, 2.0f, 24, 1.35f);
-        geo("roost_sylvan", 1.6f, 2.0f, 24, 1.35f);
-        geo("roost_dwarven", 1.6f, 2.0f, 24, 1.35f);
-        geo("roost_dread", 1.8f, 2.1f, 20, 1.6f);
-        geo("roost_arcane", 1.8f, 2.1f, 20, 1.6f);
+        geo("roost_stone", 1.4f, 1.8f, 24, 1.35f);
+        geo("roost_sylvan", 1.4f, 1.8f, 24, 1.35f);
+        geo("roost_dwarven", 1.4f, 1.8f, 24, 1.35f);
+        geo("roost_dread", 1.4f, 1.8f, 20, 1.6f);
+        geo("roost_arcane", 1.4f, 1.8f, 20, 1.6f);
         // horses: one model each, a texture per coat (mount_<model>_<coat>.png)
-        geo("trail_horse", 1.4f, 1.8f, 25, 1.0f);
-        geo("swift_courser", 1.3f, 1.8f, 25, 1.0f);
-        geo("war_charger", 1.5f, 2.0f, 25, 1.1f);
+        geo("trail_horse", 1.4f, 1.7f, 25, 1.0f);
+        geo("swift_courser", 1.3f, 1.7f, 25, 1.0f);
+        geo("war_charger", 1.4f, 1.8f, 25, 1.1f);
     }
 
     private static void geo(String model, float width, float height, int seatPixels, float scale) {

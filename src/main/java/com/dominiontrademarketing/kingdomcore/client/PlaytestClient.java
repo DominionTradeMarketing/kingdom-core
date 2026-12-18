@@ -1648,6 +1648,9 @@ public final class PlaytestClient {
         fillYard(s, yx1, yx2, yard[1] - 1, yz1, yz2, 1);
         cmd(s, "time set noon");
         tp(s, yard[0] + 0.5, yard[1], yard[2] + 0.5, yard[0] + 0.5, yard[1] + 1, yard[2] - 12);
+        // the teleport left the mount behind in town: whistle it over (choosing another one below swaps it while riding)
+        cmd(s, "kingdom mount whistle");
+        waitFor(s, "riding on the yard", () -> Minecraft.getInstance().player.isPassenger(), 100);
         // (Roost flyers too: an operator's give keeps them without a clan Roost.) The Cinder Drake stays last for the flight test.
         for (String m : List.of("trail_horse", "swift_courser", "war_charger", "moss_wolf", "thorn_boar", "ridge_ram", "dune_strider", "ghost_stag", "pale_dire_wolf",
                 "roost_stone", "roost_sylvan", "roost_dwarven", "roost_dread", "roost_arcane", "cinder_drake")) {
