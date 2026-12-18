@@ -82,6 +82,7 @@ public final class WildRoads {
     private static final Map<Integer, List<int[]>> CELLS = new HashMap<>();
     private static volatile boolean planning;
     private static int tick;
+    private static int retryAt;
     /** What the last built stretch laid, for the boot check: path, bridge, ford cells and lamps. */
     static int lastPath, lastBridge, lastFord, lastLamps, lastSigns;
 
@@ -122,13 +123,17 @@ public final class WildRoads {
                 Saved s = Saved.get(server);
                 s.roads.clear();
                 s.roads.addAll(done);
-                s.planned = true;
+                // nothing in reach (the town was just moved, no tower built yet): look again later instead of settling on no roads
+                s.planned = !done.isEmpty();
+                if (done.isEmpty()) retryAt = tick + 20 * 60 * 10;
                 s.setDirty();
                 CELLS.clear();
                 planning = false;
                 int total = 0;
                 for (Road r : done) total += r.length();
-                KingdomCore.LOGGER.info("Wild roads planned: {} roads, {} blocks", done.size(), total);
+                long ends = nodes.stream().filter(n -> n.kind().equals("end")).count();
+                KingdomCore.LOGGER.info("Wild roads planned: {} roads, {} blocks (from {} town road ends to {} towers and gates)",
+                        done.size(), total, ends, nodes.size() - ends);
             });
         }, "kingdom-core-wild-roads");
         t.setDaemon(true);
@@ -308,7 +313,7 @@ public final class WildRoads {
         Saved s = Saved.get(server);
         if (!s.planned) {
             // after the town is placed and the towers are planned
-            if (!planning && Watchtowers.planned(server) && !RoadKit.roadEnds(server).isEmpty()) startPlan(server);
+            if (!planning && tick >= retryAt && Watchtowers.planned(server) && !RoadKit.roadEnds(server).isEmpty()) startPlan(server);
             return;
         }
         ServerLevel level = server.overworld();
@@ -369,7 +374,19 @@ public final class WildRoads {
             lo = Math.min(lo, nat[i]);
             hi = Math.max(hi, nat[i]);
         }
-        if (OldLandSites.playerMade(level, new BoundingBox(minX - 3, lo, minZ - 3, maxX + 3, hi, maxZ + 3), lo, hi)) return Result.SKIPPED;
+        // someone's camp or build in the way: leave this stretch out. Not within 32 blocks of a town road's end, where
+        // the town's own signpost and lantern posts stand (boot check 2026-12-18: the first stretch was skipped for them).
+        int bx0 = Integer.MAX_VALUE, bz0 = Integer.MAX_VALUE, bx1 = Integer.MIN_VALUE, bz1 = Integer.MIN_VALUE;
+        boolean fromTown = r.from().equals("Town");
+        for (int i = from; i < to; i++) {
+            int[] c = cells.get(i);
+            if (fromTown && Math.hypot(c[0] - r.xs()[0], c[1] - r.zs()[0]) < 32) continue;
+            bx0 = Math.min(bx0, c[0]);
+            bx1 = Math.max(bx1, c[0]);
+            bz0 = Math.min(bz0, c[1]);
+            bz1 = Math.max(bz1, c[1]);
+        }
+        if (bx0 <= bx1 && OldLandSites.playerMade(level, new BoundingBox(bx0 - 3, lo, bz0 - 3, bx1 + 3, hi, bz1 + 3), lo, hi)) return Result.SKIPPED;
         // the height along the road: the land smoothed, then never more than one up or down per block
         int[] h = new int[m];
         for (int i = 0; i < m; i++) {
