@@ -54,11 +54,18 @@ public final class BossSoloSelfTest {
             for (int i = 0; i < AlphaYetiRules.ARROWS_TO_PROVOKE; i++) provoked = AlphaYetiRules.arrowHit(tester, boss);
             if (!provoked || !AlphaYetiRules.flag(boss, "canRampage")) bad.add("arrows don't provoke the rampage");
         }
+        // A part that blocks on purpose (the Snow Queen's ice shields) isn't the only thing in reach: then the boss is.
         float melee = dealt(boss, () -> hitbox.hurt(tester.damageSources().playerAttack(tester), 7f));
+        Entity target = hitbox;
+        if (melee <= 0 && hitbox != boss) {
+            melee = dealt(boss, () -> boss.hurt(tester.damageSources().playerAttack(tester), 7f));
+            target = boss;
+        }
         if (melee <= 0) bad.add("sword");
+        Entity shotAt = target;
 
         Arrow arrow = new Arrow(level, tester, new ItemStack(Items.ARROW), null);
-        float shot = dealt(boss, () -> hitbox.hurt(tester.damageSources().arrow(arrow, tester), 6f));
+        float shot = dealt(boss, () -> shotAt.hurt(tester.damageSources().arrow(arrow, tester), 6f));
         arrow.discard();
         if (shot <= 0) bad.add("arrow");
 
