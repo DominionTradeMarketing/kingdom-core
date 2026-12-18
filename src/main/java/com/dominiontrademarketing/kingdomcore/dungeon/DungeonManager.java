@@ -1057,11 +1057,6 @@ public final class DungeonManager {
                 for (ItemStack stack : BossLoot.roll(level, boss, level.damageSources().playerAttack(fake), fake, def.bossCount())) loot[i] += stack.getCount();
             }
         }
-        // Every participant gets the clear, even a helper who hasn't beaten the boss before this one.
-        UUID helper = UUID.nameUUIDFromBytes(("credit-test-" + dungeonId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        KingdomData.get(server).player(helper).bossClears.clear();
-        boolean credited = creditClear(server, def, helper) && !creditClear(server, def, helper)
-                && KingdomData.get(server).player(helper).bossClears.contains(def.id());
         String result = "boss=" + EntityType.getKey(bosses.get(0).getType()) + " x" + bosses.size() + " homePos=" + allHome + " scaled=" + scaled
                 + " loot=" + loot[0] + "+" + loot[1]
                 + " floor=" + floor.getBlock() + " barrier=" + barrier.getBlock();
@@ -1072,6 +1067,11 @@ public final class DungeonManager {
             result += " halls=" + halls;
             ok &= halls.startsWith("ok");
         }
+        // Every participant gets the clear, even a helper who hasn't beaten the boss before this one.
+        UUID helper = UUID.nameUUIDFromBytes(("credit-test-" + dungeonId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        KingdomData.get(server).player(helper).bossClears.clear();
+        boolean credited = creditClear(server, def, helper) && !creditClear(server, def, helper)
+                && KingdomData.get(server).player(helper).bossClears.contains(def.id());
         result += " credit=" + credited;
         ok &= credited;
         return (ok ? "OK " : "FAIL ") + result;
