@@ -1377,6 +1377,7 @@ public final class PlaytestClient {
     private static double hydraStartDist;
     private static double hydraFastest;
     private static net.minecraft.world.phys.Vec3 hydraLast;
+    private static Entity hydraTarget;
 
     @Nullable
     private static Entity hydra() {
@@ -1393,6 +1394,8 @@ public final class PlaytestClient {
     private static void hydraFight(List<Step> s, int[] w) {
         cmd(s, "effect give @s minecraft:fire_resistance infinite 0 true");
         cmd(s, "item replace entity @s weapon.mainhand with minecraft:diamond_sword");
+        // Start where the Hydra can see us: earlier steps leave us anywhere.
+        cmd(s, String.format(Locale.ROOT, "tp @s %d %d %d facing %d %d %d", w[0], w[1], w[2], w[0], w[1], w[2] - 24));
         cmd(s, String.format(Locale.ROOT, "summon twilightforest:hydra %d %d %d", w[0], w[1] + 1, w[2] - 24));
         waitFor(s, "the Hydra", () -> hydra() != null, 200);
         waitTicks(s, 20);
@@ -1421,24 +1424,32 @@ public final class PlaytestClient {
             return hydraFastest < 0.5 ? String.format(Locale.ROOT, "the Hydra never charged (fastest step %.2f)", hydraFastest) : null;
         });
         shot(s, "hydra-after-charge");
-        // A real swing on its lowest part (a leg or the body) from 2 blocks away.
+        // A real swing on the part nearest to us (a neck or the body), from 3 blocks out, outside its body.
         s.add((mc, t) -> {
             Entity h = hydra();
             if (h == null || h.getParts() == null) return true;
-            Entity low = null;
-            for (Entity part : h.getParts()) {
-                // Heads that haven't grown yet park far away (at the world origin): only parts on the body count.
-                if (part.getBbWidth() > 0.1f && part.distanceTo(h) < 12 && (low == null || part.getY() < low.getY())) low = part;
-            }
-            if (low == null) return true;
             if (t == 0) {
+                Entity near = null;
+                for (Entity part : h.getParts()) {
+                    // Heads that haven't grown yet park far away (at the world origin): only parts on the body count.
+                    if (part.getBbWidth() > 0.1f && part.distanceTo(h) < 12 && (near == null || part.distanceTo(mc.player) < near.distanceTo(mc.player))) near = part;
+                }
+                if (near == null) return true;
+                hydraTarget = near;
+                net.minecraft.world.phys.Vec3 c = near.getBoundingBox().getCenter();
+                net.minecraft.world.phys.Vec3 out = c.subtract(h.position()).multiply(1, 0, 1);
+                out = out.lengthSqr() < 0.01 ? new net.minecraft.world.phys.Vec3(1, 0, 0) : out.normalize();
+                net.minecraft.world.phys.Vec3 at = c.add(out.scale(near.getBbWidth() / 2 + 2.5));
                 mc.player.connection.sendCommand(String.format(Locale.ROOT, "tp @s %.1f %.1f %.1f facing %.1f %.1f %.1f",
-                        low.getX() + 2, h.getY(), low.getZ(), low.getX(), low.getY() + low.getBbHeight() / 2, low.getZ()));
+                        at.x, near.getY(), at.z, c.x, c.y, c.z));
                 return false;
             }
             if (t < 30) return false; // full swing charge
+            Entity target = hydraTarget;
             hydraStartDist = ((net.minecraft.world.entity.LivingEntity) h).getHealth();
-            mc.gameMode.attack(mc.player, low);
+            note(String.format(Locale.ROOT, "swinging at %s (%.1f blocks away)", target == null ? "nothing" : BuiltInRegistries.ENTITY_TYPE.getKey(target.getType()),
+                    target == null ? 0 : target.distanceTo(mc.player)));
+            if (target != null) mc.gameMode.attack(mc.player, target);
             mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
             return true;
         });

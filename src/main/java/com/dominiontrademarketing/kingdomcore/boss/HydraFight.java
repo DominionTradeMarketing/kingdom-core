@@ -449,7 +449,10 @@ public final class HydraFight {
         boolean full = exposed(hydra);
         float damage = meleeDamage(p, hydra) * (full ? 1f : CHIP);
         p.resetAttackStrengthTicker();
-        if (damage > 0 && hitExposed(hydra, p.damageSources().playerAttack(p), damage)) {
+        boolean landed = damage > 0 && hitExposed(hydra, p.damageSources().playerAttack(p), damage);
+        KingdomCore.LOGGER.debug("Hydra swing by {} on {}: {} damage, exposed {}, landed {}", p.getGameProfile().getName(),
+                net.minecraft.world.entity.EntityType.getKey(event.getTarget().getType()), damage, full, landed);
+        if (landed) {
             p.level().playSound(null, p.getX(), p.getY(), p.getZ(), full ? SoundEvents.PLAYER_ATTACK_STRONG : SoundEvents.PLAYER_ATTACK_WEAK,
                     SoundSource.PLAYERS, 1f, 1f);
             if (!full) chipNotice(p);
