@@ -468,17 +468,17 @@ public final class WildRoads {
         Direction[] stair = new Direction[m];
         for (int i = 0; i + 1 < m; i++) {
             if (Math.abs(h[i + 1] - h[i]) != 1 || wet[i] || wet[i + 1]) continue;
-            int lo = h[i] < h[i + 1] ? i : i + 1, hi = lo == i ? i + 1 : i;
-            if (half[lo]) continue;
-            int dx = cells.get(c0 + hi)[0] - cells.get(c0 + lo)[0], dz = cells.get(c0 + hi)[1] - cells.get(c0 + lo)[1];
+            int low = h[i] < h[i + 1] ? i : i + 1, high = low == i ? i + 1 : i;
+            if (half[low]) continue;
+            int dx = cells.get(c0 + high)[0] - cells.get(c0 + low)[0], dz = cells.get(c0 + high)[1] - cells.get(c0 + low)[1];
             if (dx != 0 && dz != 0) {
                 // a diagonal step: face the way the road as a whole is heading
-                int[] dir = cells.get(c0 + hi);
-                int sx = hi > lo ? dir[2] : -dir[2], sz = hi > lo ? dir[3] : -dir[3];
+                int[] dir = cells.get(c0 + high);
+                int sx = high > low ? dir[2] : -dir[2], sz = high > low ? dir[3] : -dir[3];
                 if (Math.abs(sx) >= Math.abs(sz)) dz = 0;
                 else dx = 0;
             }
-            stair[hi] = dx > 0 ? Direction.EAST : dx < 0 ? Direction.WEST : dz > 0 ? Direction.SOUTH : Direction.NORTH;
+            stair[high] = dx > 0 ? Direction.EAST : dx < 0 ? Direction.WEST : dz > 0 ? Direction.SOUTH : Direction.NORTH;
         }
         saved.heights.put(r.id() + ":" + from, h[from - c0]);
         saved.heights.put(r.id() + ":" + (to - 1), h[to - 1 - c0]);
