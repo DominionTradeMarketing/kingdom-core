@@ -109,6 +109,9 @@ public class KingdomCore {
         bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownMobs::onFinalizeSpawn);
         bus.addListener(com.dominiontrademarketing.kingdomcore.enemy.VanillaSpawns::onFinalizeSpawn);
         bus.addListener(com.dominiontrademarketing.kingdomcore.enemy.AntiKite::onIncomingDamage);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.enemy.ai.EnemyBrain::onJoin);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.enemy.ai.EnemyBrain::onIncomingDamage);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.enemy.ai.EnemyBrain::onTick);
         bus.addListener(com.dominiontrademarketing.kingdomcore.enemy.VanillaSpawns::onServerStarted);
         bus.addListener(com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner::onFinalizeSpawn);
         bus.addListener(QuestManager::onLivingDeath);
