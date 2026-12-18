@@ -1,6 +1,6 @@
 {
   "_comment": "Bestiary entry. Text is Draft. dungeon links to kingdom_dungeons; king_bounty is the King's one-time reward.",
-  "name": "Kharzul the Forge Titan",
+  "name": "Forge Titan",
   "entity": "kingdom_core:forge_titan",
   "icon": "kingdom_core:forge_titan_trophy",
   "order": 10,
