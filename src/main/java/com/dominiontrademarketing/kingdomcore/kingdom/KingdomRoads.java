@@ -243,6 +243,7 @@ public final class KingdomRoads {
     /** The ground and buildings around a kingdom, one column per block, for routing. */
     static final class Grid {
         final ServerLevel level;
+        final Clan clan;
         final int ox, oz, w, d;
         final int[] h;
         final boolean[] open;
@@ -257,6 +258,7 @@ public final class KingdomRoads {
 
         Grid(ServerLevel level, Clan clan) {
             this.level = level;
+            this.clan = clan;
             Area a = clan.territory().grow(REACH);
             ox = a.minX();
             oz = a.minZ();
@@ -495,7 +497,10 @@ public final class KingdomRoads {
 
         boolean roomForLamp(int j) {
             for (int dy = 1; dy <= 3; dy++) {
-                BlockState s = level.getBlockState(new BlockPos(ox + j / d, h[j] + dy, oz + j % d));
+                BlockPos p = new BlockPos(ox + j / d, h[j] + dy, oz + j % d);
+                // a lamp post of ours already standing here is room enough: it stays where it is
+                if (clan.roads.containsKey(p.asLong())) continue;
+                BlockState s = level.getBlockState(p);
                 if (!s.isAir() && !(s.canBeReplaced() && ModuleBuilder.natural(s))) return false;
             }
             return true;

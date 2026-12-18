@@ -1867,6 +1867,18 @@ public final class PlaytestClient {
             tp(x, w[0] + 0.5, gy + 8, w[2] + 30.5, w[0] + 0.5, w[1] + 4, w[2] + 0.5);
         });
         shot(s, "keep-built");
+        // the clan's crest hangs over the Keep's door as soon as the King picks one (beside the Heart's crystal: two item displays)
+        cmd(s, "kingdom clan crest lion");
+        waitFor(s, "the crest banner over the Keep's door", () -> {
+            Minecraft mc = Minecraft.getInstance();
+            int n = 0;
+            for (var e : mc.level.entitiesForRendering()) {
+                if (e instanceof net.minecraft.world.entity.Display.ItemDisplay && e.distanceToSqr(w[0] + 0.5, w[1], w[2] + 0.5) < 400) n++;
+            }
+            return n >= 2;
+        }, 200);
+        later(s, x -> tp(x, w[0] + 0.5, w[1] + 2, w[2] + 11.5, w[0] + 0.5, w[1] + 3.5, w[2] + 0.5));
+        shot(s, "keep-crest");
         // inside the hall: room to walk round the Heart, standing up
         later(s, x -> {
             Minecraft mc = Minecraft.getInstance();
