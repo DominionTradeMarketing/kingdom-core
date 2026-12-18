@@ -587,7 +587,15 @@ public final class TownBuilder {
         /** Removes old entities; returns how many dropped items it found. */
         private int clearOldEntities() {
             Map<String, Integer> items = new java.util.TreeMap<>();
+            // players' pets (a friend's dogs left sitting in town) are kept, and moved out of anything built on them
             for (Entity e : level.getEntities((Entity) null, area(BLEND + 8), e -> !(e instanceof Player))) {
+                if (com.dominiontrademarketing.kingdomcore.qol.Pets.isPet(e)) {
+                    if (e instanceof Mob pet && !level.noCollision(pet)) {
+                        BlockPos to = TownMobs.dryLand(level, pet.blockPosition(), Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE);
+                        if (to != null) pet.teleportTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5);
+                    }
+                    continue;
+                }
                 if (e instanceof net.minecraft.world.entity.item.ItemEntity it) {
                     items.merge(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(it.getItem().getItem()).getPath()
                             + "@" + it.blockPosition().subtract(origin).toShortString(), 1, Integer::sum);

@@ -121,6 +121,8 @@ public final class GameplaySelfTest {
         out.add(part("companions", () -> companions(level, hero, center)));
         out.add(part("companions fight: each one attacks in real AI ticks; Cleric heals and blesses, Vanguard taunts, Alchemist weakens; peaceful mobs left alone",
                 () -> companionsFight(level, hero, center)));
+        out.add(part("pets: tamed dogs never target or bite players, players can't hurt pets, the town keeps pets, a pet nobody is shown is tracked again",
+                () -> com.dominiontrademarketing.kingdomcore.qol.Pets.selfTest(level, hero, friend)));
         out.add(part("mounts: whistle, Stablemaster, buy, coats, knock out", () -> com.dominiontrademarketing.kingdomcore.mount.MountSelfTest.run(level, hero, center)));
         out.add(part("bestiary", () -> bestiary(hero)));
         out.add(part("no kiting: shot melee enemies leap and rush, trolls throw rocks", () -> antiKite(level, hero, center)));
