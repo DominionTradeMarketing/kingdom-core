@@ -1,0 +1,246 @@
+"""Act 2 gate bosses (bosses past the Snow Queen, thread "Design endgame bosses past the Snow Queen").
+
+Same reference style as remodel.py (sculpt.py toolkit: exaggerated shapes, limbs split at the joints, cutout planes
+for drapes, hue-shifted ramps, clustered shading). Each make_* writes geo/entity/<name>.geo.json,
+animations/entity/<name>.animation.json and textures/entity/<name>.png with the bone and animation names the Java
+boss uses.
+
+Run: python3 tools/enemies/act2.py [name ...]   (make_enemies.py also runs every model in ACT2)
+"""
+import sculpt as S
+from sculpt import Mat, Ramp, keys, osc, overlay, put, rect
+
+# ---- palettes (darkest -> lightest, cool shadows, warm lights) ---------------------------------------------------
+ROBE = Ramp("101c22", "1a2e36", "28444c", "3a5e62", "54807e")          # sea-rotted vestments
+TRIM = Ramp("3e2a0e", "6e4e18", "a07c28", "d0aa48", "ecd27e")          # tarnished gold
+DROWNED = Ramp("34423c", "52645a", "768a7e", "9cb0a2", "c2d2c4")       # bloated drowned skin
+BRONZE = Ramp("2e1e0e", "5a3a1a", "8a5e2a", "b88a44", "dcb46e")
+VERDIGRIS = Ramp("1e4a3e", "2e6a56", "468c70", "6aae8c")
+IRON = Ramp("16181c", "262a30", "3c424a", "5a626c", "7c8690")
+RUST = Ramp("3a1a0c", "5e2c12", "84441c", "a8622a")
+KELP = Ramp("10240e", "1a3a16", "28561e", "3c722a", "5a8e36")
+BARNACLE = Ramp("5a5448", "8a8270", "b8b098", "dcd6c0")
+SEA_GLOW = "7affd8"
+SEA_GLOW_CORE = "e6fff6"
+
+
+def _barnacles(mat, ramp, seed, every=5):
+    """Paint fn: base material with little barnacle rings scattered on the side faces."""
+    def fn(geo, f):
+        mat(geo, f)
+        for face in ("north", "south", "east", "west", "top"):
+            fx, fy, w, h = f[face]
+            for i in range(max(1, (w * h) // (every * every))):
+                x = int(S._h(fx, fy, i, seed) * w)
+                y = int(S._h(fy, fx, i, seed + 1) * h)
+                put(geo, f, face, x, y, ramp[3])
+                put(geo, f, face, x + 1, y, ramp[2])
+                put(geo, f, face, x, y + 1, ramp[1])
+    return fn
+
+
+def make_drowned_bishop(name="drowned_bishop", seed=48):
+    """The Drowned Bishop (Act 2 boss 9): a bloated priest of the sunken cathedral, risen with the tide. Tall mitre
+    crusted with barnacles, rotted teal vestments with a tarnished gold stole, kelp hanging off him, a bronze
+    bell (his toll) in the right hand and a rusted anchor on a chain in the left. Hunched, belly forward, small
+    glowing sea-green eyes in a swollen face.
+    Refs: Bloodborne's Celestial Emissary / Vicar silhouettes (tall hat, hunched cleric), Mowzie's Mobs barako
+    (bloated brute), Born in Chaos drowned for the palette; kept original."""
+    g = S.Model(name, 256, 256, seed)
+    robe = Mat(ROBE, seed=seed, scale=2.4, streak=True, lo=0.3, hi=0.7)
+    robe_d = Mat(ROBE, mid=1, seed=seed + 1, scale=2.4, streak=True, lo=0.3, hi=0.7)
+    robe_rot = overlay(robe, S.drip(Mat(KELP, mid=1, seed=seed + 9, scale=1.6), band=0, var=2, top=False, seed=seed))
+    trim = Mat(TRIM, seed=seed + 2, scale=1.4, lo=0.35, hi=0.62)
+    skin = Mat(DROWNED, seed=seed + 3, scale=2.8, lo=0.25, hi=0.75)
+    skin_l = Mat(DROWNED, mid=3, seed=seed + 4, scale=2.8, lo=0.25, hi=0.75)
+    bronze = _barnacles(Mat(BRONZE, seed=seed + 5, scale=1.6), VERDIGRIS, seed, every=4)
+    iron = _barnacles(Mat(IRON, seed=seed + 6, scale=1.4), RUST, seed + 1, every=4)
+    mitre = _barnacles(Mat(ROBE, mid=3, seed=seed + 7, scale=2.0), BARNACLE, seed + 2, every=4)
+    kelp = S.ragged_plane(Mat(KELP, seed=seed + 8, scale=1.2, streak=True, ao=False), var=5, holes=0.06, seed=seed)
+    kelp_s = S.ragged_plane(Mat(KELP, mid=1, seed=seed + 10, scale=1.2, streak=True, ao=False), var=3, seed=seed + 3)
+    hem = S.ragged_plane(Mat(ROBE, mid=1, seed=seed + 11, scale=1.8, streak=True, ao=False), var=3, holes=0.04, seed=seed + 4)
+    stole = S.ragged_plane(Mat(TRIM, mid=2, seed=seed + 12, scale=1.2, ao=False), var=2, seed=seed + 5)
+
+    def face_paint(geo, f):
+        skin(geo, f)
+        fx, fy, w, h = f["north"]                               # 9 x 9
+        rect(geo, f, "north", 0, 0, w, 2, DROWNED[1])           # shade under the mitre band
+        for ex in (1, w - 3):                                   # small sunken eyes, glowing
+            rect(geo, f, "north", ex, 3, 2, 1, SEA_GLOW)
+            put(geo, f, "north", ex + (1 if ex == 1 else 0), 3, SEA_GLOW_CORE)
+            rect(geo, f, "north", ex, 2, 2, 1, DROWNED[0])
+        rect(geo, f, "north", 3, 4, 3, 2, DROWNED[3])           # swollen nose
+        put(geo, f, "north", 4, 5, DROWNED[1])
+        rect(geo, f, "north", 2, 7, 5, 1, "1a1412")             # slack mouth
+        put(geo, f, "north", 3, 7, BARNACLE[2]); put(geo, f, "north", 5, 7, BARNACLE[1])   # rotten teeth
+        rect(geo, f, "north", 1, 6, 1, 2, DROWNED[1]); rect(geo, f, "north", w - 2, 6, 1, 2, DROWNED[1])  # jowl creases
+
+    def mitre_paint(geo, f):
+        mitre(geo, f)
+        for face in ("north", "south"):                         # gold cross and band
+            fx, fy, w, h = f[face]
+            rect(geo, f, face, w // 2 - 1, 1, 2, h - 2, TRIM[3])
+            rect(geo, f, face, 1, 3, w - 2, 1, TRIM[3])
+            rect(geo, f, face, 0, h - 1, w, 1, TRIM[2])
+
+    def belly_paint(geo, f):
+        skin_l(geo, f)
+        fx, fy, w, h = f["north"]
+        rect(geo, f, "north", w // 2, h // 2, 1, 1, DROWNED[1])  # navel
+        for x in range(0, w, 3):                                # pale stretch streaks
+            put(geo, f, "north", x, 2 + (x % 4), DROWNED[4])
+
+    def robe_trimmed(geo, f):
+        robe_rot(geo, f)
+        for face in ("north", "south", "east", "west"):
+            fx, fy, w, h = f[face]
+            rect(geo, f, face, 0, 0, w, 1, TRIM[2])
+
+    root = g.bone("root", (0, 0, 0))
+    # legs: short and hidden under the skirt, only the bare swollen feet show at the hem
+    for side, sx in (("right", -1), ("left", 1)):
+        xo = lambda a, w: (a if sx > 0 else -a - w)  # noqa: E731
+        leg = g.bone(f"{side}_leg", (3.5 * sx, 9, 0), root)
+        g.cube(leg, (xo(1.5, 5), 2, -2.5), (5, 8, 5), robe_d)
+        g.cube(leg, (xo(1, 6), 0, -5), (6, 3, 7), skin)                                     # bare foot
+        for dx in (0, 2, 4):
+            g.cube(leg, (xo(1 + dx, 1), 0, -6), (1, 1, 1), skin_l)                          # toes
+
+    body = g.bone("body", (0, 12, 0), root)
+    g.cube(body, (-10, 2, -7), (20, 4, 15), robe_rot)                                      # flared hem
+    g.cube(body, (-9, 6, -6.5), (18, 8, 14), robe)                                         # skirt
+    for z, w in ((-7.2, 20), (8.2, 20)):
+        g.plane(body, (-10, -1, z), w, 5, hem)                                             # tattered hem fringe
+    for sx in (-1, 1):
+        g.plane(body, (-7.5, -1, 0), 15, 5, hem, rot=(0, 90, 0), pivot=(10.2 * sx, -1, 0))
+    g.plane(body, (-1.5, 0, -7.3), 3, 14, stole)                                           # stole hanging down the front
+
+    belly = g.bone("belly", (0, 14, 0), body, rotation=(-6, 0, 0))
+    g.cube(belly, (-9.5, 13, -8), (19, 10, 15), robe_trimmed)                              # bloated middle
+    g.cube(belly, (-6, 14, -10), (12, 9, 3), belly_paint)                                  # belly through the torn robe
+    chest = g.bone("chest", (0, 23, 1), belly, rotation=(16, 0, 0))
+    g.cube(chest, (-8.5, 22, -6), (17, 8, 13), robe)
+    g.cube(chest, (-10.5, 28, -7), (21, 4, 15), robe_trimmed)                              # heavy mantle
+    g.cube(chest, (-11, 30, -6), (22, 2, 13), trim)                                        # gold collar
+    for sx in (-1, 1):
+        g.plane(chest, (3.5 * sx - 1.5, 14, -7.4), 3, 17, stole)                           # stole ends
+    g.plane(chest, (-9, 12, 8.2), 18, 19, kelp)                                            # kelp down the back
+    for sx in (-1, 1):
+        g.plane(chest, (-6, 15, 0), 12, 16, kelp_s, rot=(0, 90, 0), pivot=(10.7 * sx, 15, 0))
+
+    head = g.bone("head", (0, 31, -2), chest, rotation=(-18, 0, 0))
+    g.cube(head, (-4.5, 31, -7), (9, 9, 8), face_paint)
+    g.cube(head, (-5.5, 30, -6), (11, 4, 7), skin, inflate=0.2)                            # jowls / double chin
+    g.cube(head, (-4.5, 39.5, -6), (9, 2, 7), trim)                                        # mitre band
+    g.cube(head, (-4, 41.5, -5.5), (8, 8, 6), mitre_paint, rot=(0, 0, 4))
+    g.cube(head, (-3, 49, -4.5), (6, 5, 4), mitre_paint, rot=(0, 0, 9), pivot=(0, 49, -2.5))
+    g.cube(head, (-1.5, 53.5, -3.5), (3, 3, 2), mitre, rot=(0, 0, 14), pivot=(0, 53.5, -2.5))
+    g.plane(head, (-4, 33, 1.2), 8, 10, kelp_s, rot=(-8, 0, 0), pivot=(0, 41, 1.2))         # lappets / weed behind
+
+    # right arm: the bronze bell (his toll)
+    arm_r = g.bone("right_arm", (-10.5, 29, 0), chest, rotation=(-10, 0, 8))
+    g.cube(arm_r, (-16, 21, -3.5), (6, 10, 7), robe_trimmed)                                # wide sleeve
+    fore_r = g.bone("right_forearm", (-13, 21.5, -0.5), arm_r, rotation=(-30, 0, 0))
+    g.cube(fore_r, (-16.5, 13, -4), (7, 9, 7), robe)
+    g.plane(fore_r, (-16.5, 8, 3.2), 7, 6, kelp_s)                                         # sleeve weed
+    g.cube(fore_r, (-15, 9.5, -2.5), (4, 4, 4), skin)                                      # hand
+    bell = g.bone("bell", (-13, 9.5, -0.5), fore_r)
+    g.cube(bell, (-13.5, 7, -1), (1, 3, 1), iron)                                          # handle
+    g.cube(bell, (-16, 1.5, -3.5), (6, 6, 6), bronze)                                      # bell
+    g.cube(bell, (-17, -0.5, -4.5), (8, 2, 8), bronze)                                     # flared lip
+    g.cube(bell, (-14, -2, -1.5), (2, 2, 2), iron)                                         # clapper
+
+    # left arm: the anchor on its chain
+    arm_l = g.bone("left_arm", (10.5, 29, 0), chest, rotation=(-6, 0, -8))
+    g.cube(arm_l, (10, 21, -3.5), (6, 10, 7), robe_trimmed)
+    fore_l = g.bone("left_forearm", (13, 21.5, -0.5), arm_l, rotation=(-14, 0, 0))
+    g.cube(fore_l, (9.5, 13, -4), (7, 9, 7), robe)
+    g.plane(fore_l, (9.5, 8, 3.2), 7, 6, kelp_s)
+    g.cube(fore_l, (11, 9.5, -2.5), (4, 4, 4), skin)
+    anchor = g.bone("anchor", (13, 10, -0.5), fore_l, rotation=(28, 0, 0))                  # dragged behind him
+    g.cube(anchor, (12.5, 7.5, -1), (1, 3, 1), iron)                                       # chain
+    g.cube(anchor, (11.5, 4.5, -2), (3, 3, 3), iron)                                       # ring
+    g.cube(anchor, (12, -7, -1.5), (2, 12, 2), iron)                                       # shank
+    g.cube(anchor, (9, 1.5, -1.5), (8, 2, 2), iron)                                        # stock
+    g.cube(anchor, (7, -9, -1.5), (12, 3, 2), iron)                                        # crown arms
+    for dx in (7, 17):
+        g.cube(anchor, (dx, -7, -2), (2, 5, 3), iron, rot=(0, 0, 18 if dx < 10 else -18), pivot=(dx + 1, -9, -0.5))  # flukes
+
+    # ---- animations (DrownedBishop.java: idle, walk, attack, toll, hook, dazed, summon) ----
+    I = 3.2
+    idle = {
+        "root": {"position": osc(I, (0, 0.4, 0))},
+        "belly": {"rotation": osc(I, (2, 0, 1.5))},                                         # heavy, wet breathing
+        "head": {"rotation": osc(I, (3, 8, 2), (0, 0, 0), 0.8)},
+        "right_arm": {"rotation": osc(I, (3, 0, 2), (0, 0, 0), 0.3)},
+        "left_arm": {"rotation": osc(I, (3, 0, -2), (0, 0, 0), 0.5)},
+        "bell": {"rotation": osc(I / 2, (0, 0, 6))},
+        "anchor": {"rotation": osc(I, (5, 0, 3), (0, 0, 0), 0.9)},
+    }
+    W = 1.4
+    walk = {  # a slow, rolling waddle: body rolls side to side, anchor drags and swings
+        "root": {"position": osc(W, (0, 0.8, 0), (0, 0, 0), 0, 2)},
+        "body": {"rotation": osc(W, (0, 4, 6))},
+        "belly": {"rotation": osc(W, (3, 0, -3), (0, 0, 0), 0.4)},
+        "head": {"rotation": osc(W, (2, -4, -4), (0, 0, 0), 0.8)},
+        "right_leg": {"rotation": osc(W, (22, 0, 0))}, "left_leg": {"rotation": osc(W, (-22, 0, 0))},
+        "right_arm": {"rotation": osc(W, (-10, 0, 0))}, "left_arm": {"rotation": osc(W, (10, 0, 0))},
+        "bell": {"rotation": osc(W, (0, 0, 12), (0, 0, 0), 0.6)},
+        "anchor": {"rotation": osc(W, (12, 0, 4), (0, 0, 0), 1.0)},
+    }
+    attack = {  # wind the anchor up over his shoulder, then bring it down hard
+        "chest": {"rotation": keys((0, [0, 0, 0]), (0.3, [-14, -18, 0]), (0.5, [20, 10, 0]), (0.9, [0, 0, 0]))},
+        "left_arm": {"rotation": keys((0, [0, 0, 0]), (0.3, [-160, 0, -20]), (0.5, [-30, 0, 0]), (0.9, [0, 0, 0]))},
+        "left_forearm": {"rotation": keys((0, [0, 0, 0]), (0.3, [-20, 0, 0]), (0.5, [0, 0, 0]), (0.9, [0, 0, 0]))},
+        "anchor": {"rotation": keys((0, [0, 0, 0]), (0.3, [-30, 0, 0]), (0.5, [40, 0, 0]), (0.9, [0, 0, 0]))},
+        "head": {"rotation": keys((0, [0, 0, 0]), (0.3, [-10, 0, 0]), (0.5, [12, 0, 0]), (0.9, [0, 0, 0]))},
+    }
+    toll = {  # lift the bell high and shake it (1.5 s wind-up the Java waits for, then the ring goes out)
+        "chest": {"rotation": keys((0, [0, 0, 0]), (0.4, [-12, 0, 0]), (1.4, [-12, 0, 0]), (1.6, [8, 0, 0]), (2.0, [0, 0, 0]))},
+        "head": {"rotation": keys((0, [0, 0, 0]), (0.4, [-20, 0, 0]), (1.4, [-20, 0, 0]), (2.0, [0, 0, 0]))},
+        "right_arm": {"rotation": keys((0, [0, 0, 0]), (0.4, [-170, 0, 10]), (1.4, [-170, 0, 10]), (1.6, [-120, 0, 0]), (2.0, [0, 0, 0]))},
+        "right_forearm": {"rotation": keys((0, [0, 0, 0]), (0.4, [20, 0, 0]), (2.0, [0, 0, 0]))},
+        "bell": {"rotation": {**{f"{0.4 + 0.1 * i:.4f}": [0, 0, 24 if i % 2 else -24] for i in range(11)},
+                              "0.0000": [0, 0, 0], "1.6000": [0, 0, 30], "2.0000": [0, 0, 0]}},
+    }
+    hook = {  # whip the anchor out at someone far away, then haul it in
+        "chest": {"rotation": keys((0, [0, 0, 0]), (0.5, [-8, 25, 0]), (0.7, [10, -20, 0]), (1.4, [0, 0, 0]))},
+        "left_arm": {"rotation": keys((0, [0, 0, 0]), (0.5, [-40, 0, -70]), (0.7, [-90, 0, 0]), (1.0, [-70, 0, 0]), (1.4, [0, 0, 0]))},
+        "anchor": {"rotation": keys((0, [0, 0, 0]), (0.5, [0, 0, -40]), (0.7, [-80, 0, 0]), (1.0, [-60, 0, 0]), (1.4, [0, 0, 0]))},
+    }
+    D = 1.0
+    dazed = {  # slumped, swaying, bell hanging: the punish window
+        "chest": {"rotation": osc(D, (3, 0, 6), (26, 0, 0))},
+        "head": {"rotation": osc(D, (4, 0, 10), (28, 0, 0), 0.6)},
+        "right_arm": {"rotation": osc(D, (4, 0, 3), (10, 0, 12), 0.3)},
+        "left_arm": {"rotation": osc(D, (4, 0, -3), (10, 0, -12), 0.3)},
+        "bell": {"rotation": osc(D, (0, 0, 8), (0, 0, 0), 1.0)},
+        "root": {"position": osc(D, (0, 0.3, 0), (0, -1.5, 0))},
+    }
+    summon = {  # both arms to the sky: the tide comes
+        "chest": {"rotation": keys((0, [0, 0, 0]), (0.5, [-22, 0, 0]), (1.5, [-22, 0, 0]), (2.0, [0, 0, 0]))},
+        "head": {"rotation": keys((0, [0, 0, 0]), (0.5, [-30, 0, 0]), (1.5, [-30, 0, 0]), (2.0, [0, 0, 0]))},
+        "right_arm": {"rotation": keys((0, [0, 0, 0]), (0.5, [-160, 0, 30]), (1.5, [-160, 0, 30]), (2.0, [0, 0, 0]))},
+        "left_arm": {"rotation": keys((0, [0, 0, 0]), (0.5, [-160, 0, -30]), (1.5, [-160, 0, -30]), (2.0, [0, 0, 0]))},
+        "bell": {"rotation": osc(0.4, (0, 0, 20))},
+    }
+    g.write({
+        "idle": {"loop": True, "animation_length": I, "bones": idle},
+        "walk": {"loop": True, "animation_length": W, "bones": walk},
+        "attack": {"loop": False, "animation_length": 0.9, "bones": attack},
+        "toll": {"loop": False, "animation_length": 2.0, "bones": toll},
+        "hook": {"loop": False, "animation_length": 1.4, "bones": hook},
+        "dazed": {"loop": True, "animation_length": D, "bones": dazed},
+        "summon": {"loop": False, "animation_length": 2.0, "bones": summon},
+    }, bounds=(5, 5))
+    return g.img
+
+
+ACT2 = ["drowned_bishop"]
+
+
+if __name__ == "__main__":
+    import sys
+    for n in sys.argv[1:] or ACT2:
+        globals()["make_" + n]()
+        print("wrote", n)
