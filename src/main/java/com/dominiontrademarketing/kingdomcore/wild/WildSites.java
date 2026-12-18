@@ -702,6 +702,26 @@ public final class WildSites {
         return null;
     }
 
+    /**
+     * True if the structure's biomes include the biome at the grid chunk's corner or middle, near the surface (a little
+     * above and below). Only a quick filter for searches: world generation itself checks one exact spot.
+     */
+    static boolean biomeMayFit(ServerLevel level, net.minecraft.core.Holder<net.minecraft.world.level.levelgen.structure.Structure> structure, ChunkPos c) {
+        var source = level.getChunkSource();
+        var gen = source.getGenerator();
+        var sampler = source.randomState().sampler();
+        var biomes = structure.value().biomes();
+        for (int[] xz : new int[][] {{c.getMinBlockX(), c.getMinBlockZ()}, {c.getMiddleBlockX(), c.getMiddleBlockZ()}}) {
+            int y = gen.getBaseHeight(xz[0], xz[1], Heightmap.Types.WORLD_SURFACE_WG, level, source.randomState());
+            for (int dy = -12; dy <= 12; dy += 4) {
+                var b = gen.getBiomeSource().getNoiseBiome(net.minecraft.core.QuartPos.fromBlock(xz[0]),
+                        net.minecraft.core.QuartPos.fromBlock(y + dy), net.minecraft.core.QuartPos.fromBlock(xz[1]), sampler);
+                if (biomes.contains(b)) return true;
+            }
+        }
+        return false;
+    }
+
     /** Moves operators' site searches along, within the tick budget. */
     public static void tickSearches(MinecraftServer server) {
         if (SEARCHES.isEmpty()) return;
@@ -717,6 +737,9 @@ public final class WildSites {
             if (s.hit == null) {
                 while (s.hit == null && s.next < s.candidates.size() && System.nanoTime() < end) {
                     ChunkPos c = s.candidates.get(s.next++);
+                    // cheap biome look first: with sites every 11 chunks a 1600-block search has ~440 grid chunks, and
+                    // working out the full site pick for each took over two minutes for a mountain-only site
+                    if (!biomeMayFit(level, s.structure, c)) continue;
                     var start = startAt(level, s.set, c, s.structure);
                     if (start != null) {
                         s.hit = c;
