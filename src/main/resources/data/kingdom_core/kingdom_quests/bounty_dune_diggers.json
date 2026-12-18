@@ -3,7 +3,7 @@
   "giver": "quest_board",
   "repeatable": true,
   "cooldown_minutes": 60,
-  "description": "Burrowers tunnel under the desert roads. Dig them out.",
+  "description": "Burrowers tunnel under desert roads. Dig them out.",
   "objectives": [
     {
       "type": "kill",

@@ -3,7 +3,7 @@
   "giver": "quest_board",
   "repeatable": true,
   "cooldown_minutes": 60,
-  "description": "Bone callers raise the dead with their song. Stop them.",
+  "description": "Bone callers raise the dead. Stop their song.",
   "objectives": [
     {
       "type": "kill",
