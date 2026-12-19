@@ -11,7 +11,7 @@
       "tier": 1,
       "type": "active",
       "cooldown": 4,
-      "description": "Fire bolt (24 blocks) that bursts on impact and sets enemies alight.",
+      "description": "Fire bolt (24 blocks) that bursts on impact and sets enemies alight. Snaps onto the enemy near your crosshair.",
       "icon": "minecraft:fire_charge"
     },
     {
@@ -38,7 +38,7 @@
       "tier": 2,
       "type": "active",
       "cooldown": 14,
-      "description": "Lightning that jumps between up to 5 enemies.",
+      "description": "Lightning that jumps between up to 5 enemies, starting at the one near your crosshair.",
       "icon": "minecraft:lightning_rod"
     },
     {
@@ -55,7 +55,7 @@
       "tier": 3,
       "type": "active",
       "cooldown": 40,
-      "description": "Call a meteor onto the spot you look at. Lands after 1.5s.",
+      "description": "Call a meteor onto the enemy near your crosshair (or the spot you look at). Lands after 1.5s.",
       "icon": "minecraft:magma_block"
     },
     {
@@ -81,7 +81,7 @@
       "tier": 4,
       "type": "active",
       "cooldown": 45,
-      "description": "Freezing storm on the spot you look at for 6s.",
+      "description": "Freezing storm on the enemy near your crosshair (or the spot you look at) for 6s.",
       "icon": "minecraft:snowball"
     },
     {

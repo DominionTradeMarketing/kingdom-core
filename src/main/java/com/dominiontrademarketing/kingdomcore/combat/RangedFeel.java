@@ -35,10 +35,13 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
  * <ul>
  * <li><b>Walk while drawing:</b> Archers keep 60% of their speed while drawing a bow (vanilla: 20%). Client side,
  * see {@code client.RangedFeelClient}.</li>
+ * <li><b>Quick shot:</b> one click looses a full arrow at once; the bow then rests for what is left of a draw.</li>
+ * <li><b>Hit sounds:</b> the shooter hears a soft tick on every hit (bolts too), a ding on a headshot.</li>
  * <li><b>Fast draw, hold to fire:</b> a full-power Archer shot takes 0.5 s instead of 1 s, and holding the button keeps
  * shooting (client). Each shot does 85% of the old damage.</li>
  * <li><b>Flatter arrows with aim help:</b> Archer arrows fly 30% faster (same damage, less drop) and gently curve
- * (up to 4 degrees a tick) toward the enemy closest to where they were aimed (within 7 degrees).</li>
+ * (up to 6 degrees a tick) toward the enemy closest to where they were aimed (within 12 degrees). Skill arrows
+ * curve too.</li>
  * <li><b>Point blank:</b> an arrow from 5 blocks or closer knocks the enemy back hard.</li>
  * <li><b>Every skill projectile lands.</b> Minecraft ignores a second hit within half a second, so Triple Shot, Barrage,
  * Ricochet and skill combos mostly did nothing on one target. Skill hits on enemies now skip that wait.</li>
@@ -62,19 +65,21 @@ public final class RangedFeel {
     public static final float DRAW_MOVE_FACTOR = 3.0f;
     /** Archer arrow speed multiplier; base damage is divided by it, so hits do the same damage. Draft. */
     public static final double ARROW_SPEED = 1.3;
-    /** Aim help: enemies within this angle of the shot (cosine of 7 degrees) and range are homed on. Draft. */
-    static final double AIM_CONE_COS = Math.cos(Math.toRadians(7));
+    /** Aim help: enemies within this angle of the shot (12 degrees; was 7, "make the aiming easier") are homed on. Draft. */
+    static final double AIM_CONE_COS = Math.cos(Math.toRadians(12));
     static final double AIM_RANGE = 48;
     /**
      * How far an aimed arrow may turn toward its target each tick, in degrees, and for how many ticks. A share of the
      * angle per tick was too weak: a fast arrow covers 12 blocks in 3 ticks and only just clipped the target. Draft.
      */
-    static final double AIM_TURN_DEGREES = 4;
+    static final double AIM_TURN_DEGREES = 6;
     static final int AIM_TICKS = 40;
     /** Point-blank knockback: range in blocks and strength (vanilla sword knockback is 0.4). Draft. */
     public static final double POINT_BLANK_RANGE = 5;
     static final double POINT_BLANK_KNOCKBACK = 1.0;
     public static final String AIMED = "kingdom_core_aimed";
+    /** Set on an arrow that scored a headshot, so it doesn't also play the plain hit tick. */
+    static final String HEADSHOT_TAG = "kingdom_core_headshot";
     private static final String AIM_TARGET = "kingdom_core_aim_target";
     /** Extra damage for an arrow headshot. Draft. */
     public static final double HEADSHOT_BONUS = 0.5;
@@ -119,9 +124,23 @@ public final class RangedFeel {
 
     // ------------------------------------------------------------ archer draw speed
 
+    /**
+     * Quick shot (person 2026-12-19: "let it fire instantly through single click"): an Archer's bow always looses a
+     * full-power arrow, even from a tap. A tap then rests the bow for the rest of a full draw, so clicking fast is never
+     * quicker than holding (damage over time unchanged); a held, fully drawn shot has no rest. Runs on both sides, so
+     * the client's bow agrees about the rest.
+     */
     static void onArrowLoose(ArrowLooseEvent event) {
         if (event.getCharge() <= 0 || !ArcherAmmo.isArcher(event.getEntity())) return;
-        event.setCharge(drawCharge(event.getCharge()));
+        int drawn = event.getCharge();
+        event.setCharge(Math.max(drawCharge(drawn), 20));
+        int rest = quickShotRest(drawn);
+        if (rest > 0) event.getEntity().getCooldowns().addCooldown(event.getBow().getItem(), rest);
+    }
+
+    /** Ticks a bow rests after an Archer lets go after {@code drawn} ticks: what is left of a full draw. */
+    public static int quickShotRest(int drawn) {
+        return Math.max(0, FULL_DRAW_TICKS - drawn);
     }
 
     /** The charge an Archer's bow counts for after {@code ticks} of drawing. */
@@ -135,9 +154,36 @@ public final class RangedFeel {
     static void onArrowJoin(EntityJoinLevelEvent event) {
         if (event.getLevel().isClientSide() || event.loadedFromDisk()) return;
         if (event.getEntity() instanceof AbstractArrow arrow && arrow.getOwner() instanceof ServerPlayer p
-                && arrow.tickCount == 0 && !isSkillDamage(arrow) && ArcherAmmo.isArcher(p)) {
-            aim(p, arrow);
+                && arrow.tickCount == 0 && ArcherAmmo.isArcher(p)) {
+            if (!isSkillDamage(arrow)) {
+                aim(p, arrow);
+                shootFx(p);
+            } else if (arrow.getTags().contains(Abilities.SKILL_PROJECTILE)) {
+                lockOn(p, arrow); // skill arrows (Snare, Explosive, Barrage...) get the aim help too, same speed and damage
+            }
         }
+    }
+
+    /** Locks a skill arrow onto the enemy nearest its line (aim help only, nothing else changes). */
+    public static void lockOn(ServerPlayer p, AbstractArrow arrow) {
+        if (arrow.getTags().contains(AIMED)) return;
+        arrow.addTag(AIMED);
+        LivingEntity target = aimTarget(p, arrow.position(), arrow.getDeltaMovement());
+        if (target != null) {
+            arrow.getPersistentData().putInt(AIM_TARGET, target.getId());
+            steer(arrow);
+        }
+    }
+
+    /** A crisp layer on the bow twang for the shooter, so a quick shot feels like a shot. */
+    static void shootFx(ServerPlayer p) {
+        p.playNotifySound(SoundEvents.CROSSBOW_SHOOT, SoundSource.PLAYERS, 0.35f, 1.6f + p.getRandom().nextFloat() * 0.2f);
+    }
+
+    /** The shooter hears a soft tick when an arrow or bolt lands (louder and higher for a burst). */
+    public static void hitConfirm(ServerPlayer p, boolean big) {
+        p.playNotifySound(big ? SoundEvents.AMETHYST_BLOCK_BREAK : SoundEvents.ARROW_HIT_PLAYER, SoundSource.PLAYERS,
+                big ? 0.9f : 0.35f, big ? 1.2f : 1.3f + p.getRandom().nextFloat() * 0.2f);
     }
 
     /** Speeds up an Archer's arrow (same damage) and locks it onto the enemy nearest its line, if any. */
@@ -207,6 +253,7 @@ public final class RangedFeel {
         if (event.getNewDamage() <= 0 || !victim.isAlive()) return;
         if (!(event.getSource().getDirectEntity() instanceof AbstractArrow arrow) || isSkillDamage(arrow)) return;
         if (!(event.getSource().getEntity() instanceof ServerPlayer p) || !Abilities.isEnemy(victim, p)) return;
+        if (!arrow.getTags().contains(HEADSHOT_TAG)) hitConfirm(p, false);
         pointBlank(p, victim);
     }
 

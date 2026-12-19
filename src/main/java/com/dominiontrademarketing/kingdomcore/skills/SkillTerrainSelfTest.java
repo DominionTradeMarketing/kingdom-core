@@ -45,7 +45,7 @@ public final class SkillTerrainSelfTest {
             hero.setDeltaMovement(0, 0, 0);
             hero.removeAllEffects();
         }
-        return bad.isEmpty() ? "OK Arrow Rain under 3-high and 2-high ceilings and in the open, aim at walls and ceilings, Piercing Shot stops at walls, "
+        return bad.isEmpty() ? "OK Arrow Rain under 3-high and 2-high ceilings and in the open, aim at walls and ceilings, Piercing Shot stops at walls, skill aim help 8 degrees off, "
                 + "Shadow Step against a wall under a low ceiling, Earthshatter climbs a step and stops at a wall, Taunt with nothing near" : "FAIL " + bad;
     }
 
@@ -127,6 +127,18 @@ public final class SkillTerrainSelfTest {
         fill(level, o, -1, 1, 1, 1, 4, 1, false);
         ArcherSkills.piercingShot(hero);
         if (dummy.getHealth() >= dummy.getMaxHealth()) bad.add("Piercing Shot missed an enemy in a clear line");
+        // Aim help: 8 degrees off to the side (about 1.3 blocks at 9) still snaps onto the enemy, for the
+        // line and for ground skills (Arrow Rain, Meteor, Blizzard).
+        stand(hero, o, 0.5, -5.5);
+        Vec3 eye = dummy.getEyePosition();
+        double off = Math.tan(Math.toRadians(8)) * eye.distanceTo(hero.getEyePosition());
+        hero.lookAt(EntityAnchorArgument.Anchor.EYES, eye.add(off, 0, 0));
+        dummy.setHealth(dummy.getMaxHealth());
+        dummy.invulnerableTime = 0;
+        ArcherSkills.piercingShot(hero);
+        if (dummy.getHealth() >= dummy.getMaxHealth()) bad.add("Piercing Shot aim help missed an enemy 8 degrees off");
+        Vec3 assisted = Abilities.groundTarget(hero, 30);
+        if (assisted.distanceTo(dummy.position()) > 0.2) bad.add("ground skill aim help missed an enemy 8 degrees off (" + rel(assisted, o) + ")");
         dummy.discard();
     }
 
