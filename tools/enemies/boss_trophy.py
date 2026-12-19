@@ -71,7 +71,7 @@ def build(boss, bone, neck, mid):
 
     # The icon in a slot, like the Twilight Forest trophies: the head turned 45 degrees in front of a gold ring.
     # The ring is a sheet behind the head, turned to face the screen (the slot view turns the model by 225 degrees).
-    s = round(15.5 / top, 3)
+    s = round(17 / top, 3)  # the hat pokes a little past the ring, as the Twilight Forest heads do
     r = round(7.75 / s, 2)
     mid_y = round(top / 2, 2)
     ring = {"from": [8 - r, mid_y - r, 17], "to": [8 + r, mid_y + r, 17.02], "shade": False,
@@ -98,12 +98,13 @@ def build(boss, bone, neck, mid):
 def ring():
     """The gold ring behind every trophy icon (textures/item/trophy_ring.png), in the crest art's golds."""
     im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
-    edge, gold, light, dark = (58, 38, 10, 255), (214, 168, 56, 255), (250, 220, 120, 255), (150, 104, 30, 255)
+    # drawn brighter than the crest golds: the slot view lights this sheet from the side, which dims it
+    edge, gold, light, dark = (120, 80, 10, 255), (255, 216, 48, 255), (255, 244, 150, 255), (236, 170, 24, 255)
     for y in range(16):
         for x in range(16):
             d = ((x - 7.5) ** 2 + (y - 7.5) ** 2) ** 0.5
-            if 4.6 <= d <= 8.1:
-                c = edge if d > 7.3 or d < 5.2 else light if (x + y) < 12 else dark if (x + y) > 19 else gold
+            if 3.9 <= d <= 8.1:
+                c = edge if d > 7.4 or d < 4.5 else light if (x + y) < 12 else dark if (x + y) > 19 else gold
                 im.putpixel((x, y), c)
     im.save(ASSETS / "textures/item/trophy_ring.png")
 
