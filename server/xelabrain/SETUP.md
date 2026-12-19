@@ -83,7 +83,8 @@ regions-unexplored, lithostitched (Regions Unexplored adds new blocks), geckolib
 better-combat with playeranimator and cloth-config (animated swings and combos), and fantasy_armor with
 fantasy_weapons (the 3D armor and big weapon models our class gear wears; approved 2026-12-18).
 Tectonic is server only. The friends' pack also adds client-only AmbientSounds with its library CreativeCore
-(birds, crickets, wind and water sounds; approved 2026-12-18); the server doesn't need them.
+(birds, crickets, wind and water sounds; approved 2026-12-18); the server doesn't need them. It also adds client-only
+LambDynamicLights (a held torch lights the ground around you; approved 2026-12-18, see `docs/lighting.md`).
 
 ## 6. Keep the laptop awake
 
@@ -158,6 +159,13 @@ and bring Discord messages into the game. No extra mod or bot program.
 Typing `!online` or `/online` in the channel lists who is playing. `/join` or `!join` (anyone can use it) posts how to install the modpack and join: the installer link, the desktop-shortcut rule and the server address (`serverAddress` in the config). The slash commands need the bot token; the bot adds them to the channel's Discord server on start. If the log says they couldn't be added, re-invite the bot with the `bot` and `applications.commands` scopes. `!join` works either way. Set `slashCommands` to false to turn them off. Nobody gets pinged by in-game chat (@everyone is blocked).
 Keep this file private: anyone with the webhook URL or bot token can post as it.
 
+
+**Update notes in #updates:** after every auto-deploy, `autodeploy.sh` runs `post-update-notes.py`, which posts what changed
+(the titles of the pull requests in that update, without the build and test ones) to the `#updates` channel as the bot.
+The bot's role needs **Send Messages** in that channel. Another channel: `UPDATES_CHANNEL_ID=<id>` in
+`~/kingdom-core-server/autodeploy.conf`. Off: `UPDATE_NOTES=off` there. A hand-written update:
+`python3 ~/kingdom-core/server/xelabrain/post-update-notes.py --text notes.txt` (add `--dry-run` to preview).
+Players read pull request titles there, so write titles the way you would tell a player.
 
 **Xela answers players' questions (optional):** with the bot token set, `setup.sh` also installs Xela, the Discord
 helper (`tools/xela/README.md`). Players use `/ask`, `!ask ...` or @mention the bot. She answers from the game's own

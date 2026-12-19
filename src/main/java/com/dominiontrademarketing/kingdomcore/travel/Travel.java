@@ -72,12 +72,11 @@ public final class Travel {
     public static Component toNpc(ServerPlayer player, com.dominiontrademarketing.kingdomcore.npc.NpcManager.Role role) {
         net.minecraft.core.GlobalPos at = KingdomData.get(player.server).npcs().get(role.id());
         if (at == null) return Chat.error("The " + role.title() + " isn't in town yet.");
-        if (DungeonManager.isInRun(player.getUUID()) || inDungeonWorld(player)) return Chat.error("You can't leave a dungeon that way. Win or fall!");
-        if (player.getLastHurtByMob() != null && player.tickCount - player.getLastHurtByMobTimestamp() < COMBAT_SECONDS * 20) {
-            return Chat.error("You're in a fight. Wait " + COMBAT_SECONDS + " seconds after the last hit.");
-        }
+        Component held = heldBack(player);
+        if (held != null) return held;
         ServerLevel level = player.server.getLevel(at.dimension());
         if (level == null) return Chat.error("The " + role.title() + "'s world isn't loaded.");
+        DungeonManager.leaveAfterWin(player);
         BlockPos npc = at.pos();
         BlockPos spot = standSpot(level, npc);
         double x = spot.getX() + 0.5, z = spot.getZ() + 0.5;
@@ -124,6 +123,7 @@ public final class Travel {
         if (no != null) return no;
         ServerLevel overworld = player.server.overworld();
         BlockPos spawn = overworld.getSharedSpawnPos();
+        DungeonManager.leaveAfterWin(player);
         go(player, overworld, spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5, 180f);
         return Component.literal("Welcome back to town.").withStyle(ChatFormatting.GOLD);
     }
@@ -145,20 +145,32 @@ public final class Travel {
         ResourceLocation dim = ResourceLocation.tryParse(h.dimension());
         ServerLevel level = dim == null ? null : player.server.getLevel(ResourceKey.create(Registries.DIMENSION, dim));
         if (level == null) return Chat.error("Your home's world is gone. Set a new one with /sethome.");
+        DungeonManager.leaveAfterWin(player);
         go(player, level, h.x(), h.y(), h.z(), h.yaw());
         return Component.literal("Home.").withStyle(ChatFormatting.GOLD);
     }
 
     /** Why the player can't travel right now, or null if they can. */
     private static Component blocked(ServerPlayer player) {
-        if (DungeonManager.isInRun(player.getUUID()) || inDungeonWorld(player)) return Chat.error("You can't leave a dungeon that way. Win or fall!");
-        if (player.getLastHurtByMob() != null && player.tickCount - player.getLastHurtByMobTimestamp() < COMBAT_SECONDS * 20) {
-            return Chat.error("You're in a fight. Wait " + COMBAT_SECONDS + " seconds after the last hit.");
-        }
+        Component held = heldBack(player);
+        if (held != null) return held;
         long now = System.currentTimeMillis();
         Long last = LAST_TRIP.get(player.getUUID());
         if (last != null && now - last < COOLDOWN_SECONDS * 1000L && !player.hasPermissions(2)) {
             return Chat.error("Travel is ready in " + ((COOLDOWN_SECONDS * 1000L - (now - last)) / 1000 + 1) + " s.");
+        }
+        return null;
+    }
+
+    /**
+     * Why a dungeon or a fight holds the player where they are, or null. Once the boss is down (the loot window) the
+     * dungeon is free to leave, right away: the fight is won, so the last hit doesn't count as combat.
+     */
+    private static Component heldBack(ServerPlayer player) {
+        if (DungeonManager.wonAndWaiting(player.getUUID())) return null;
+        if (DungeonManager.isInRun(player.getUUID()) || inDungeonWorld(player)) return Chat.error("You can't leave a dungeon that way. Win or fall!");
+        if (player.getLastHurtByMob() != null && player.tickCount - player.getLastHurtByMobTimestamp() < COMBAT_SECONDS * 20) {
+            return Chat.error("You're in a fight. Wait " + COMBAT_SECONDS + " seconds after the last hit.");
         }
         return null;
     }

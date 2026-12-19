@@ -157,11 +157,11 @@ public final class TownClient {
         } else {
             double hp = m.has("hp") ? m.get("hp").getAsDouble() : 0;
             double max = m.has("max") ? Math.max(1, m.get("max").getAsDouble()) : 20;
-            float f = (float) Math.min(1, Math.max(0, hp / max));
+            float f = com.dominiontrademarketing.kingdomcore.rules.HealthText.fill(hp, max);
             if (f < 0.3f) HudArt.tint(1f, 0.55f, 0.45f, 1f);
             HudArt.part(g, "health_full", tx, by, bw, bh, 192, 36, f <= 0 ? 0 : 0.141f + f * (0.958f - 0.141f));
             HudArt.tint(1f, 1f, 1f, 1f);
-            inBar = away ? "Elsewhere" : (int) Math.ceil(hp) + " / " + (int) Math.round(max);
+            inBar = away ? "Elsewhere" : com.dominiontrademarketing.kingdomcore.rules.HealthText.of(hp, max);
             if (away) inColor = HudStyle.MUTED;
         }
         g.pose().pushPose();

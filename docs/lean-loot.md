@@ -43,3 +43,16 @@ gold chat line, `✦ Loot: Rough Ruby x3, Steel Longsword`, for pickups that mat
 rare/epic rarity and item tag `#kingdom_core:notable_loot` (gems, geodes, silver/deepsteel, gear alloys, Moonfang,
 Noble's Signet, Golem Crystal, Blood Vial, diamonds, golden apples, ender pearls, Twilight Forest trophies). Pickups
 within one second are grouped; names are hoverable. Covers ground pickups, the loot pouch and boss loot. Junk stays quiet.
+
+## Loot that skipped the pouch (2026-12-18)
+
+Person: "Look how crowded my inventory gets from normal gameplay, fix it with our systems." The screenshot had pouch
+loot (string, bones, leather, hides, blood) and five single healing potions in the bag. Causes and fixes:
+
+- Loot the game hands over without a pick-up went straight to the bag: shared party/raid/event loot (`SharedLoot.give`),
+  boss loot (`BossLoot`), world event rewards, the Daily Chest, rare boss items, Wild Cache overflow, kingdom station
+  output. All of them now call `Pouch.give`: pouch items to the pouch, the rest to the bag. **New hand-outs use `Pouch.give` too.**
+- Potions took a slot each. `qol/PotionStacks`: drinkable, splash and lingering potions stack to 16 (Draft); the empty
+  bottle goes to the pouch (glass bottles are in `#kingdom_core:pouch`, Apothecary recipes take them from there).
+- Archers shoot free arrows, so plain arrows only filled slots: `Pouch.spareArrows` sends an Archer's plain arrows to
+  the pouch (pick-up, hand-outs, Stash) and raid supplies give Archers none. Other classes are unchanged.
