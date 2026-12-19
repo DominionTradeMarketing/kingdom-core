@@ -633,18 +633,24 @@ public final class ClientSync {
         return g;
     }
 
+    /** What kind of step this is, for the tracker card's header and icon (HudLayer.Kind): fight, grave, event, waypoint. */
+    private static JsonObject kind(JsonObject g, String kind) {
+        g.addProperty("kind", kind);
+        return g;
+    }
+
     private static JsonObject mainGoal(ServerPlayer player, PlayerRecord r, KingdomData data) {
-        if (DungeonManager.isInRun(player.getUUID())) return quiet(goalJson("Defeat the boss!", null, player));
+        if (DungeonManager.isInRun(player.getUUID())) return kind(quiet(goalJson("Defeat the boss!", null, player)), "fight");
         // Just died: point the way back to the grave for a while (the Grave Compass keeps pointing after that).
         var grave = com.dominiontrademarketing.kingdomcore.qol.Graves.nearest(player);
         if (grave != null && System.currentTimeMillis() - grave.createdAt < 30 * 60_000L) {
-            return quiet(goalJson("Get your things back from your grave", grave.pos, player));
+            return kind(quiet(goalJson("Get your things back from your grave", grave.pos, player)), "grave");
         }
         // A world event nearby, for players who turned them on
         var event = com.dominiontrademarketing.kingdomcore.qol.WorldEvents.goal(player);
-        if (event != null) return quiet(goalJson(event.text(), event.pos(), player));
+        if (event != null) return kind(quiet(goalJson(event.text(), event.pos(), player)), "event");
         Waypoints.Waypoint waypoint = Waypoints.get(player);
-        if (waypoint != null) return goalJson(waypoint.label(), waypoint.pos(), player);
+        if (waypoint != null) return kind(goalJson(waypoint.label(), waypoint.pos(), player), "waypoint");
         // New players: the "Getting started" path, one step at a time with a reward each (quest/StarterPath).
         JsonObject starter = com.dominiontrademarketing.kingdomcore.quest.StarterPath.goal(player, r, data);
         if (starter != null) return starter;
