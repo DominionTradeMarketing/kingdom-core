@@ -910,6 +910,44 @@ public final class GameplaySelfTest {
                 if (started == null || first == null || !started.id().equals(first.id()))
                     bad.add("after " + prevEnd + " the story goes to " + (started == null ? "nothing" : started.id()));
             }
+            // The story lock (rules/StoryLock, person 2026-12-18): every boss fight is sealed until the lead-up parts of
+            // its story are handed in, the sealed gate names the next part, and a boss already beaten stays open.
+            {
+                var savedDone = new java.util.HashSet<>(r.completedQuests);
+                var savedClears = new java.util.HashSet<>(r.bossClears);
+                try {
+                    for (var c : chains) {
+                        var def = Definitions.dungeon(c.boss());
+                        if (def == null) continue;
+                        if (c.parts() < 2) bad.add(c.title() + " has no lead-up quest, so nothing locks the fight");
+                        r.completedQuests.clear();
+                        r.bossClears.clear();
+                        var sealed = com.dominiontrademarketing.kingdomcore.quest.StoryChains.lockedMessage(hero, def);
+                        QuestDefinition firstPart = Definitions.quests().get(c.quests().get(0));
+                        if (sealed == null) bad.add("the " + c.boss() + " fight is open with none of its story done");
+                        else if (firstPart != null && !sealed.getString().contains(firstPart.name()))
+                            bad.add("sealed " + c.boss() + " gate doesn't name " + firstPart.name() + ": '" + sealed.getString() + "'");
+                        if (c.parts() >= 2) {
+                            r.completedQuests.addAll(c.quests().subList(0, c.parts() - 2));
+                            var almost = com.dominiontrademarketing.kingdomcore.quest.StoryChains.blocking(r, c.boss());
+                            if (almost == null || !almost.id().equals(c.quests().get(c.parts() - 2)))
+                                bad.add("the " + c.boss() + " fight opens with a story part still to do");
+                            r.completedQuests.add(c.quests().get(c.parts() - 2));
+                            if (com.dominiontrademarketing.kingdomcore.quest.StoryChains.lockedMessage(hero, def) != null)
+                                bad.add("the " + c.boss() + " fight is still sealed after its whole lead-up story");
+                        }
+                        r.completedQuests.clear();
+                        r.bossClears.add(c.boss());
+                        if (com.dominiontrademarketing.kingdomcore.quest.StoryChains.lockedMessage(hero, def) != null)
+                            bad.add("the " + c.boss() + " fight is sealed for a player who already beat it");
+                    }
+                } finally {
+                    r.completedQuests.clear();
+                    r.completedQuests.addAll(savedDone);
+                    r.bossClears.clear();
+                    r.bossClears.addAll(savedClears);
+                }
+            }
             // Quest log groups (quest/QuestGuide): every quest sorts into a kind, and a new player is pointed at the story.
             java.util.Map<String, String> kinds = java.util.Map.of("venom_tracks", "story", "zombie_cull", "bounty",
                     "bread_for_the_watch", "request", "stable_moss_pup", "mount", "alchemist", "companion");

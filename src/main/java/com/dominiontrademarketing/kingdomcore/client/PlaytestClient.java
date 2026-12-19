@@ -771,6 +771,21 @@ public final class PlaytestClient {
         // Stand 3 blocks from the gate stone: inside the enter range (6), clear of the shrine's posts, stumps and frame.
         tp(s, g[0] + 0.5, g[1], g[2] + 3.5, g[0], g[1] + 2, g[2]);
         shot(s, "naga-gate");
+        // The story lock: with the Naga story not done, the gate refuses and says which story part is next.
+        run(s, () -> chatMark = CHAT.size());
+        cmd(s, "kingdom dungeon enter naga private");
+        waitTicks(s, 40);
+        check(s, () -> {
+            boolean inside = Minecraft.getInstance().level.dimension().location().toString().equals("kingdom_core:dungeons");
+            boolean told = CHAT.subList(Math.min(chatMark, CHAT.size()), CHAT.size()).stream()
+                    .anyMatch(l -> l.contains("sealed until you finish its story") && l.contains("Venom Tracks"));
+            if (inside) return "the Naga gate let a player in who hasn't done the Naga story";
+            return told ? null : "the sealed Naga gate didn't say which story part is next (chat: " + chatSince() + ")";
+        });
+        shot(s, "naga-gate-sealed");
+        // every boss, not just the Naga: later steps and sections enter other bosses' gates too (the Hydra raid win)
+        cmd(s, "kingdom admin story unlock @s all");
+        waitTicks(s, 10);
         cmd(s, "kingdom dungeon enter naga private");
         waitFor(s, "the Naga arena", () -> Minecraft.getInstance().level.dimension().location().toString().equals("kingdom_core:dungeons"), 400);
         waitTicks(s, 60);

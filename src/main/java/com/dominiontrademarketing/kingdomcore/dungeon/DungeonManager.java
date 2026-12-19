@@ -248,6 +248,12 @@ public final class DungeonManager {
             LAST_GATE_PROMPT.put(player.getUUID(), at);
             DungeonDefinition def = Definitions.dungeon(at);
             if (def == null) continue;
+            // sealed by the story lock: say what's left instead of offering buttons that would refuse
+            Component sealed = com.dominiontrademarketing.kingdomcore.quest.StoryChains.lockedMessage(player, def);
+            if (sealed != null) {
+                player.sendSystemMessage(sealed);
+                continue;
+            }
             player.sendSystemMessage(Component.literal("The " + ArenaTheme.get(def.theme()).lairName + ". ").withStyle(ChatFormatting.DARK_PURPLE)
                     .append(Chat.button("Enter: Public", "/kingdom dungeon enter " + at + " public", "Post a JOIN button in chat. 60 second lobby.", ChatFormatting.GREEN))
                     .append(" ")
@@ -265,6 +271,9 @@ public final class DungeonManager {
         if (!nearGate(player, dungeonId)) return Chat.error("Walk up to the " + def.name() + "'s gate to enter.");
         Component blocked = cantJoinReason(player);
         if (blocked != null) return blocked;
+        // the story lock: the boss's story comes first (person 2026-12-18), unless you've beaten it before
+        Component sealed = com.dominiontrademarketing.kingdomcore.quest.StoryChains.lockedMessage(player, def);
+        if (sealed != null) return sealed;
         warnUnderLevel(player, def);
 
         long now = now(player.server);
@@ -301,6 +310,9 @@ public final class DungeonManager {
         if (ar.run.isMember(player.getUUID())) return Chat.info("You're already in this one.");
         Component blocked = cantJoinReason(player);
         if (blocked != null) return blocked;
+        // joining a friend's fight needs the boss's story too: everyone in the fight has earned it
+        Component sealed = com.dominiontrademarketing.kingdomcore.quest.StoryChains.lockedMessage(player, ar.def);
+        if (sealed != null) return sealed;
         return switch (ar.run.join(player.getUUID())) {
             case OK -> {
                 broadcastLobby(player.server, ar, player.getGameProfile().getName() + " joined the fight against the " + ar.def.name());
@@ -678,8 +690,8 @@ public final class DungeonManager {
         KingdomData data = KingdomData.get(server);
         List<String> names = new ArrayList<>();
         // Everyone who took part gets the full clear (play test 2026-12-18: a friend got the Hydra, the person didn't):
-        // every fighter of the run, fallen or not, plus their party members watching in the arena. Helping always
-        // counts, even ahead of your own story.
+        // every fighter of the run, fallen or not, plus their party members watching in the arena. Every fighter
+        // has done this boss's story (or beaten it before): the story lock in enter/join sees to that.
         for (UUID id : creditedFor(server, ar)) {
             ServerPlayer p = server.getPlayerList().getPlayer(id);
             if (p != null) names.add(p.getGameProfile().getName());

@@ -161,6 +161,7 @@ Each `## ` heading becomes one page in Xela's notes.
 ## Boss dungeons: how to enter
 
 - Each boss has a gate out in the world. The Dungeon Scout (`/scout`) shows where each one is, and the Bosses tab in the ` menu shows which boss is next.
+- You have to finish a boss's story quests before you can fight it (see "Am I ready for a boss?").
 - Walk up to the gate to enter; you have to be standing at it. Entering opens a lobby for a short time so friends at the gate can join, then the run starts.
 - A run is a few rooms of enemies and then the boss. Each gate inside opens when its room is clear. Clearing a room heals everyone, and if you fall you come back at the room you're on.
 - Once you have found a gate, you can fast travel to it (Alt+M).
@@ -173,6 +174,8 @@ Each `## ` heading becomes one page in Xela's notes.
 
 ## Am I ready for a boss?
 
-- No level is needed to **enter** a boss dungeon. The only lock is the boss order: you must have beaten the boss before it.
+- No level is needed to **enter** a boss dungeon. The lock is the boss's story: finish the story quests that lead up to it (Tavern Keeper, or the Bosses tab) and its gate opens. Each boss's story starts once you beat the boss before it.
+- This goes for joining a friend's fight too: everyone needs that boss's story done. A boss you have already beaten stays open, so you can always go back and help.
+- At a sealed gate the game tells you which story part is next, with a button to start it.
 - The levels in the gear tiers are for **wearing** that gear. Gear named after a boss is unlocked by beating that boss; you never need it to get in.
 - The Bosses tab in the ` menu shows which boss is next for you.
