@@ -71,13 +71,16 @@ def jobs(run, attempt=None):
 
 
 def job_log(job_id):
-    """A job's log. Right after a run ends the log can be missing for a while, so ask a few times."""
-    for _ in range(9):
-        text = gh(f"repos/{REPO}/actions/jobs/{job_id}/logs", parse=False, check=False)
-        if text:
+    """A finished job's whole log. Right after a run ends the log can be missing or cut short (it then has no
+    "FAIL in" lines yet, which made the blame step treat a whole group as failed), so ask until its last lines
+    are there."""
+    text = ""
+    for _ in range(18):
+        text = gh(f"repos/{REPO}/actions/jobs/{job_id}/logs", parse=False, check=False) or ""
+        if "Cleaning up orphan processes" in text or "Post job cleanup" in text:
             return text
         time.sleep(10)
-    return ""
+    return text
 
 
 def group_of(name):
