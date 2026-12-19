@@ -70,6 +70,7 @@ Each `## ` heading becomes one page in Xela's notes.
 - You gain XP and levels from kills, bosses, quests, bounties, events and finding new places. Levels raise your damage, speed and hearts on their own; there are no points to spend.
 - New skills are bought at the Class Master (K opens your skills). Abilities go on Z, X, C and V.
 - Better gear comes from the Blacksmith and from bosses. Beating bosses in order opens the next tier.
+- Every weapon has its own rarity and perks. The Blacksmith can **reforge** one for coins: he makes 2 new versions at the same rarity and you take one or keep yours, so a weapon never gets worse by accident. He can also **raise its rarity** for coins once you have the level (Rare at 10, Epic at 20, Legendary at 30); that keeps everything and adds more. A clan's own Blacksmith does your first reforge each day for free.
 - Boss dungeons go in this order: Naga, Lich, Minoshroom, Hydra, Knight Phantoms, Ur-Ghast, Alpha Yeti, Snow Queen. The Dungeon Scout points the way, and each gate unlocks fast travel once you find it.
 
 ## Getting around

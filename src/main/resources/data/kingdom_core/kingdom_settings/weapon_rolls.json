@@ -23,6 +23,17 @@
   "plain_names": ["Trusty", "Sturdy", "Honest", "Steady"],
   "legendary_titles": ["of the Fallen King", "of Ashen Vows", "the Kingmaker", "of the Last Dawn", "of Hollow Stars",
     "the Wyrmbane", "of a Thousand Oaths", "the Widowmaker", "of the Drowned Crown", "the Unbroken"],
+  "reforge": {
+    "_comment": "Reforging at the town Blacksmith or a clan's own Blacksmith (Draft numbers). One reforge costs 'cost' coins by the weapon's rarity and shows 'offers' new versions at the SAME rarity; the player takes one or keeps their own, so nothing is ever lost by accident. A clan Blacksmith gives each member one free reforge a day. 'raise' lifts a weapon TO that rarity for coins once the player has the level: it keeps everything and adds the new rarity's extras.",
+    "offers": 2,
+    "cost": {"common": 15, "uncommon": 25, "rare": 45, "epic": 80, "legendary": 150},
+    "raise": {
+      "uncommon":  {"coins": 60,   "level": 1},
+      "rare":      {"coins": 150,  "level": 10},
+      "epic":      {"coins": 400,  "level": 20},
+      "legendary": {"coins": 1000, "level": 30}
+    }
+  },
   "boss_floor": "rare",
   "crit_multiplier": 1.5,
   "shock_share": 0.4,
