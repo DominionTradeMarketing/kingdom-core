@@ -83,9 +83,7 @@ public final class EnemyAiSelfTest {
     private static void power(List<String> bad, ServerLevel level, FakePlayer hero, BlockPos center, List<Mob> mobs) {
         Wilds.GraveKnight k = spawn(level, ModEnemies.GRAVE_KNIGHT.get(), center, 4, 4, mobs);
         if (k.getAttributeValue(Attributes.STEP_HEIGHT) < 1.0) bad.add("grave knight can't walk up a block (step " + k.getAttributeValue(Attributes.STEP_HEIGHT) + ")");
-        int tier = com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns.tierAt(level.getServer(), k.blockPosition());
-        if (tier == 0 && k.getPersistentData().contains(EnemyBrain.POWER_TAG)) bad.add("an enemy by town got scaled");
-        if (tier > 0 && !k.getPersistentData().contains(EnemyBrain.POWER_TAG)) bad.add("an enemy in ring " + tier + " wasn't scaled");
+        if (k.getPersistentData().contains(EnemyBrain.POWER_TAG)) bad.add("a scripted (not wild) spawn got scaled");
         double base = k.getAttribute(Attributes.MAX_HEALTH).getBaseValue();
         EnemyBrain.applyPower(k, 17);
         double want = base * EnemyPower.healthMultiplier(17);

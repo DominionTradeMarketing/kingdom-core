@@ -45,7 +45,8 @@ import software.bernie.geckolib.animatable.GeoEntity;
  * {@link #HEAR_SNEAKING}), checked 4 times a second. The first enemy to engage calls its pack within
  * {@link #PACK_RANGE} blocks, with a red "!" puff and its growl.</li>
  * <li><b>Walks up blocks</b> (step height 1) instead of hopping, and {@link SmartMeleeGoal} unsticks itself.</li>
- * <li><b>Power</b>: health and every hit it deals scale with its power level ({@link EnemyPower}).</li>
+ * <li><b>Power</b>: a wild spawn's health and every hit it deals scale with its power level ({@link EnemyPower}).
+ * Scripted spawns (relic guardians, site guards, event waves, raiders) keep the stats their feature gives them.</li>
  * </ul>
  * Draft numbers.
  */
@@ -99,6 +100,10 @@ public final class EnemyBrain {
         if (mob.getPersistentData().contains(POWER_TAG) || mob.getPersistentData().getBoolean(NO_POWER_TAG)) return;
         // Only the overworld: dungeon halls scale their own enemies (dungeon/PowerScaling).
         if (level.dimension() != Level.OVERWORLD) return;
+        // Only wild spawns (and the quest hunt helper, which places as a natural spawn). Scripted ones set their own
+        // stats: relic guardians, wild site guards, event waves, raiders, summons.
+        net.minecraft.world.entity.MobSpawnType how = mob.getSpawnType();
+        if (how != net.minecraft.world.entity.MobSpawnType.NATURAL && how != net.minecraft.world.entity.MobSpawnType.CHUNK_GENERATION) return;
         int tier = EnemySpawns.tierAt(level.getServer(), mob.blockPosition());
         // The town margin (tier 0) keeps base stats: quest and event spawns near town stay as they were.
         if (tier <= 0) return;
