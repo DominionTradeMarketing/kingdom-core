@@ -143,6 +143,7 @@ public class KingdomCore {
         bus.addListener(net.neoforged.bus.api.EventPriority.LOWEST, com.dominiontrademarketing.kingdomcore.qol.Graves::onDeath);
         bus.addListener(com.dominiontrademarketing.kingdomcore.rules.KeepGear::onClone);
         bus.addListener(DungeonManager::onRespawn);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.dungeon.PowerScaling::onIncomingDamage);
         bus.addListener(DungeonManager::onLogin);
         bus.addListener(DungeonManager::onIncomingDamage);
         bus.addListener(DungeonManager::onEntityJoin);
