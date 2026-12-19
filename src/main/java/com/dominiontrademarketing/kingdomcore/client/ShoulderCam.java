@@ -104,7 +104,8 @@ public final class ShoulderCam {
         modBus.addListener(ShoulderCam::onRegisterKeys);
         modBus.addListener(ShoulderCam::onRegisterGuiLayers);
         NeoForge.EVENT_BUS.addListener(ShoulderCam::onTick);
-        NeoForge.EVENT_BUS.addListener(ShoulderCam::onRenderPlayer);
+        // first, so the arm-hiding Pre/Post pair in GearLookClient never sees a cancelled render
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, ShoulderCam::onRenderPlayer);
         load();
     }
 
