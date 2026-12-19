@@ -8,6 +8,7 @@ The model only sees the facts retrieved for the question and is told to say so w
 """
 from __future__ import annotations
 
+import difflib
 import hashlib
 import json
 import math
@@ -53,9 +54,14 @@ SYNONYMS = {
     "werewolf": ["curse", "werewolf"], "vampire": ["curse", "vampire"],
     "sell": ["sell", "trader"], "buy": ["shop", "price"], "shop": ["shop", "trader"],
     "bank": ["bank", "banker"], "interest": ["bank"],
+    "town": ["hub"], "return": ["hub", "home"], "spawn": ["hub"], "home": ["hub", "sethome"], "lost": ["hub", "map"],
+    "craft": ["forge", "blacksmith", "recipe"], "crafting": ["forge", "blacksmith", "recipe"], "recipe": ["forge", "blacksmith"],
+    "drop": ["drops"], "loot": ["drops", "cache"], "upgrade": ["forge", "blacksmith", "tier"],
+    "storage": ["vault", "pouch"], "chest": ["vault", "cache"], "inventory": ["pouch", "vault"],
 }
 
 ALWAYS = ("controls", "npcs", "menu")
+NAMED = ("item", "geartier", "bestiary", "dungeons", "classes", "mounts", "companions", "gear", "modules", "quests")  # pages about one named thing
 
 
 def stem(w: str) -> str:
@@ -88,6 +94,13 @@ class Chunk:
     length: int = 0
 
     @property
+    def name_tokens(self) -> list[str]:
+        toks = self.__dict__.get("_name_tokens")
+        if toks is None:
+            toks = self.__dict__["_name_tokens"] = [stem(w) for w in re.findall(r"[a-z0-9]+", self.name) if w != "the"]
+        return toks
+
+    @property
     def name(self) -> str:
         """'Bestiary: Alpha Yeti (part 2)' -> 'alpha yeti'."""
         n = self.title.split(":", 1)[-1]
@@ -114,6 +127,22 @@ class Index:
         self.avg = sum(c.length for c in self.chunks) / n
         self.idf = {t: math.log(1 + (n - d + 0.5) / (d + 0.5)) for t, d in df.items()}
 
+    @staticmethod
+    def _named(c: Chunk, qtoks: list[str]) -> bool:
+        """True when every word of the page's own name is in the question, small typos allowed
+        ("lichbond silver", "exaniminate essence")."""
+        name = c.name_tokens
+        if not name or not any(len(t) > 3 for t in name):
+            return False
+        for t in name:
+            if t in qtoks:
+                continue
+            if len(t) >= 6 and any(abs(len(q) - len(t)) <= 2 and q[0] == t[0]
+                                   and difflib.SequenceMatcher(None, q, t).ratio() >= 0.8 for q in qtoks):
+                continue
+            return False
+        return True
+
     @classmethod
     def load(cls, path: Path) -> "Index":
         return cls(json.loads(path.read_text(encoding="utf-8")))
@@ -123,6 +152,8 @@ class Index:
         if qset & {"party", "clan", "dungeon", "kingdom", "fight"}:
             qset -= {"installer"}  # "join a party" is not "join the server"
         lowered = " " + " ".join(re.findall(r"[a-z0-9']+", question.lower())) + " "
+        qtoks = [stem(w) for w in re.findall(r"[a-z0-9]+", question.lower())]
+        tier_asked = re.search(r"\b(?:tier|t)\s?(\d{1,2})\b", question.lower())
         scored = []
         for c in self.chunks:
             s = 0.0
@@ -133,6 +164,19 @@ class Index:
             name = c.name
             if len(name) > 3 and (f" {name} " in lowered or f" {name}s " in lowered):
                 s += 8.0
+            elif c.kind in NAMED and self._named(c, qtoks):
+                s += 6.0
+            elif c.kind in ("bestiary", "dungeons") and s > 0:
+                # "the lich", "the countess": the one telling word of a creature's name is enough
+                rare = max((t for t in c.name_tokens if len(t) > 3), key=lambda t: self.idf.get(t, 0), default=None)
+                if rare and rare in qtoks:
+                    s += 4.0
+            if c.kind == "geartier" and tier_asked and c.id == f"geartier/{tier_asked.group(1)}":
+                s += 20.0
+            if c.kind in ("item", "geartier") and s > 0 and self._named(c, qtoks):
+                # the page that is all about the thing asked for goes first; longer names win ("Lichbound Staff"
+                # over "Lichbound Silver" when the staff is named)
+                s += 6.0 + 3.0 * len(c.name_tokens)
             if s > 0:
                 scored.append((s, c))
         scored.sort(key=lambda x: -x[0])
@@ -161,6 +205,14 @@ class Index:
                 fused[c.id] = fused.get(c.id, 0) + 1.0 / (20 + rank)
                 by_id[c.id] = c
             ranked = [by_id[i] for i in sorted(fused, key=lambda i: -fused[i])]
+        # No more than two pages with the same name up front (five classes each have a "Gear set: Lichbound"):
+        # the rest wait behind the other candidates, so one name can't crowd out the page that answers.
+        seen: dict[str, int] = {}
+        front, back = [], []
+        for c in ranked:
+            seen[c.name] = seen.get(c.name, 0) + 1
+            (front if seen[c.name] <= 2 else back).append(c)
+        ranked = front + back
         picked, used = [], 0
         for c in ranked:
             if len(picked) >= k:
@@ -254,12 +306,13 @@ class Embedder:
 # ---------------------------------------------------------------- the model
 
 SYSTEM = """You are Xela, the friendly helper of Kingdom Core, a fantasy RPG Minecraft server for a small group of friends.
-Players ask you how the game works in Discord.
+Players ask you how the game works, in Discord or in the game chat.
 
 How to answer:
 - Use ONLY the FACTS below. They are the game's own data: guide pages, rules, in-game screens with their real button names, and the messages the game shows.
 - Give a complete, useful answer: say exactly what to do, step by step, naming the real key, NPC, screen, button or command from the FACTS. Add the numbers that matter (cost, level, cooldown, limit) when the FACTS have them, and one helpful extra tip if the FACTS give one.
 - Prefer the easy way first (a key or a menu button), then the chat command if there is one.
+- A fact titled "Item: X" or "Gear tier N: X" is the whole page about X. When the question is about X, answer from that page: say every way to get it that the page lists (who makes or sells it and what it takes, or what drops it and where), and where the ingredients come from. Never say an NPC has, sells or makes something unless a fact says exactly that.
 - Keys, commands and numbers: copy them exactly. "death loss percent: 10%" means 10 percent. In screen pages "…" stands for a value that changes (a name or a number); never print "…". Times given in ticks: 20 ticks = 1 second, so say seconds.
 - A key only does what the "Controls and hotkeys" fact says it does. If another fact names a different key for the same thing, the Controls fact wins. Only mention a command if it is written in the FACTS, with exactly the words after it that the FACTS show.
 - The Kingdom menu only has the tabs listed in "The Kingdom menu" fact. Never name a tab or menu screen that is not in that list; if a thing has no tab, give its NPC, key or command instead.
@@ -284,6 +337,7 @@ class Settings:
     gpu_lock: str = "~/imagegen/gpu.lock"  # shared with kc-img so art and answers don't fight over the GPU
     timeout: int = 180
     max_tokens: int = 700
+    game_port: int = 25588                 # /ask in game: the mod sends questions to 127.0.0.1:<this> (0 = off)
     verify: bool = True                    # second quick pass that checks keys and commands in the draft
 
     @classmethod
@@ -522,6 +576,8 @@ def drop_unknown_tabs(text: str, index: Index) -> str:
     if not menu:
         return text
     tabs = {m.strip().lower() for m in re.findall(r"^- ([^(\n]+)", menu.text, re.M)}
+    for groups in re.findall(r"^Tab groups: (.+)$", menu.text, re.M):  # "the Character tab" is real too
+        tabs.update(g.strip().lower() for g in groups.split(","))
     if not tabs:
         return text
     out = []
