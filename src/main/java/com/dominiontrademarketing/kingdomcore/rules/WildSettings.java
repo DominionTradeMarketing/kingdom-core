@@ -48,10 +48,23 @@ public record WildSettings(String realm, int discoverRadius, int guardRadius, in
      * @param guards ordinary guards (empty for quiet sites like shrines)
      * @param elites the strongest one that fits the tier leads the guards
      * @param pages  journal pages this site gives first (then the general ones)
+     * @param layers for underground finds (built in caves by code, no structure): weight per depth layer id
+     *               ("shallows", "hollows", "deeprock", "abyss"); empty for surface sites
      */
-    public record Site(String id, String name, String text, String loot, List<Guard> guards, List<Guard> elites, List<String> pages) {
+    public record Site(String id, String name, String text, String loot, List<Guard> guards, List<Guard> elites, List<String> pages,
+            Map<String, Integer> layers) {
         public boolean guarded() {
             return !guards.isEmpty();
+        }
+
+        /** An underground find: built in caves as players explore them, not a worldgen structure. */
+        public boolean underground() {
+            return !layers.isEmpty();
+        }
+
+        /** This find's weight in a depth layer (0 = never there). */
+        public int weight(String layer) {
+            return layers.getOrDefault(layer, 0);
         }
 
         public List<Guard> guardsAt(int tier) {
@@ -80,9 +93,16 @@ public record WildSettings(String realm, int discoverRadius, int guardRadius, in
                 String sid = s.get("id").getAsString();
                 List<String> pages = new ArrayList<>();
                 if (s.has("pages")) for (JsonElement p : s.getAsJsonArray("pages")) pages.add(p.getAsString());
+                Map<String, Integer> layers = new LinkedHashMap<>();
+                if (s.has("layers")) {
+                    for (var l : s.getAsJsonObject("layers").entrySet()) {
+                        int w = l.getValue().getAsInt();
+                        if (w > 0) layers.put(l.getKey(), w);
+                    }
+                }
                 sites.put(sid, new Site(sid, s.get("name").getAsString(), s.has("text") ? s.get("text").getAsString() : "",
                         s.has("loot") ? s.get("loot").getAsString() : "kingdom_core:wild/" + sid,
-                        guards(s.getAsJsonArray("guards")), guards(s.getAsJsonArray("elites")), List.copyOf(pages)));
+                        guards(s.getAsJsonArray("guards")), guards(s.getAsJsonArray("elites")), List.copyOf(pages), Map.copyOf(layers)));
             }
         }
         List<Page> pages = new ArrayList<>();
@@ -124,6 +144,16 @@ public record WildSettings(String realm, int discoverRadius, int guardRadius, in
                     g.has("name") ? g.get("name").getAsString() : ""));
         }
         return List.copyOf(out);
+    }
+
+    /** Underground finds. */
+    public List<Site> underground() {
+        return sites.values().stream().filter(Site::underground).toList();
+    }
+
+    /** Surface sites (worldgen structures). */
+    public List<Site> surface() {
+        return sites.values().stream().filter(s -> !s.underground()).toList();
     }
 
     @Nullable

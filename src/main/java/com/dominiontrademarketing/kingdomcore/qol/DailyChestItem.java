@@ -64,7 +64,7 @@ public class DailyChestItem extends Item {
         for (ItemStack s : loot) {
             if (got.length() > 0) got.append(", ");
             got.append(s.getCount()).append(" ").append(s.getHoverName().getString());
-            if (!p.getInventory().add(s)) p.drop(s, false);
+            Pouch.give(p, s);
         }
         p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.CHEST_OPEN, SoundSource.PLAYERS, 0.8f, 1.1f);
         p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.0f, 1.2f);

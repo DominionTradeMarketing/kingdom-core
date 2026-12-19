@@ -144,6 +144,7 @@ public class KingdomCore {
         bus.addListener(net.neoforged.bus.api.EventPriority.LOWEST, com.dominiontrademarketing.kingdomcore.qol.Graves::onDeath);
         bus.addListener(com.dominiontrademarketing.kingdomcore.rules.KeepGear::onClone);
         bus.addListener(DungeonManager::onRespawn);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.dungeon.PowerScaling::onIncomingDamage);
         bus.addListener(DungeonManager::onLogin);
         bus.addListener(DungeonManager::onIncomingDamage);
         bus.addListener(DungeonManager::onEntityJoin);
@@ -198,6 +199,7 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.travel.FastTravel.register(bus);
         com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.register(bus);
         com.dominiontrademarketing.kingdomcore.qol.Qol.register(bus);
+        com.dominiontrademarketing.kingdomcore.qol.PotionStacks.register(modEventBus, bus);
         com.dominiontrademarketing.kingdomcore.qol.VanillaCuts.register(bus);
         com.dominiontrademarketing.kingdomcore.wild.Wild.register(bus);
         com.dominiontrademarketing.kingdomcore.combat.Combat.register(bus);
@@ -214,6 +216,8 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.world.BiomeMap.register(bus);
         com.dominiontrademarketing.kingdomcore.world.BiomeRegions.register(bus);
         com.dominiontrademarketing.kingdomcore.world.RavineFill.register(bus);
+        com.dominiontrademarketing.kingdomcore.world.OldLandOres.register(bus);
+        com.dominiontrademarketing.kingdomcore.world.EntranceRestyle.register(bus);
     }
 
     private static void onServerTick(ServerTickEvent.Post event) {
@@ -243,6 +247,7 @@ public class KingdomCore {
         ClientSync.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.party.MatesSync.tick(event.getServer());
         EnemySpawns.tick(event.getServer());
+        com.dominiontrademarketing.kingdomcore.world.Depths.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.quest.QuestHunt.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.quest.StoryChains.tick(event.getServer());
@@ -265,6 +270,7 @@ public class KingdomCore {
             PartyManager.onLogout(player);
             Blueprints.forget(player.getUUID());
             EnemySpawns.forget(player.getUUID());
+            com.dominiontrademarketing.kingdomcore.world.Depths.forget(player.getUUID());
             com.dominiontrademarketing.kingdomcore.quest.QuestHunt.forget(player.getUUID());
             com.dominiontrademarketing.kingdomcore.quest.QuestWhere.forget(player.getUUID());
             SecretItems.forget(player.getUUID());

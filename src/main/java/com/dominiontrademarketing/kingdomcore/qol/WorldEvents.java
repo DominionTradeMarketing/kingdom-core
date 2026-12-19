@@ -404,9 +404,7 @@ public final class WorldEvents {
             WeaponRolls.rollIfNew(w, RANDOM, a.tier >= 3 ? "rare" : "uncommon");
             loot.add(w);
         }
-        for (ItemStack stack : loot) {
-            if (!p.getInventory().add(stack)) p.drop(stack, false);
-        }
+        for (ItemStack stack : loot) Pouch.give(p, stack);
         p.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 0.6f, 1.0f);
     }
 

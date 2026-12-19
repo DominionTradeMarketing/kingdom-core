@@ -16,7 +16,8 @@ git -C "$T/repo" config user.email ci@example.com; git -C "$T/repo" config user.
 # three commits: a start, one that changes no town files, one that does
 git -C "$T/repo" checkout -q -B main
 C1=$(git -C "$T/repo" rev-parse HEAD)
-echo x >> "$T/repo/README.md"; git -C "$T/repo" commit -qam "plain change"; C2=$(git -C "$T/repo" rev-parse HEAD)
+echo x >> "$T/repo/README.md"; git -C "$T/repo" commit -qam "Merge pull request #5 (batch)" -m "Shiny new mounts (fixes the mounts play test)"
+echo y >> "$T/repo/README.md"; git -C "$T/repo" commit -qam "Merge pull request #6 (batch)" -m "CI: faster boot check"; C2=$(git -C "$T/repo" rev-parse HEAD)
 mkdir -p "$T/repo/src/main/resources/data/kingdom_core/structure/town"
 echo x >> "$T/repo/src/main/resources/data/kingdom_core/structure/town/ci-marker"
 git -C "$T/repo" add -A; git -C "$T/repo" commit -qm "town change"; C3=$(git -C "$T/repo" rev-parse HEAD)
@@ -50,6 +51,8 @@ mkpack() { # commit jar-content
     "$(sha256sum "$T/pack/mods/kingdom_core-0.1.0.jar" | cut -d' ' -f1)" > "$T/pack/index.toml"
 }
 export SERVER_DIR="$T/server" REPO_DIR="$T/repo" PACK_BASE="file://$T/pack" PACK_SHA=local SETUP_CMD=true
+# update notes go to a file instead of Discord
+export NOTES_CMD="python3 $ROOT/server/xelabrain/post-update-notes.py --dry-run --out $T/notes.txt"
 echo "WARN_SECONDS=6" > "$T/server/autodeploy.conf"
 S="$T/server"; jar() { cat "$S"/mods/kingdom_core-*.jar; }; up() { tmux has-session -t kingdom 2>/dev/null; }
 logs() { cat "$S/logs/all.log" "$S/logs/latest.log" 2>/dev/null; }
@@ -65,11 +68,16 @@ check "players got the countdown" 'logs | grep -q "restarts in 6 seconds"'
 check "repo moved to the new commit" '[ "$(git -C "$T/repo" rev-parse HEAD)" = "$C2" ]'
 check "no town change: town not re-placed, NPCs checked" '! logs | grep -q placeat && logs | grep -q "town npcs"'
 
+check "update notes: player-facing titles only, test asides dropped" \
+  'grep -qx -- "- Shiny new mounts" "$T/notes.txt" && ! grep -qi "boot check\|play test" "$T/notes.txt" && grep -q "desktop shortcut" "$T/notes.txt"'
+rm -f "$T/notes.txt"
+
 rm -f "$S/online"; N=$(wc -l < "$S/starts.txt"); bash "$AD"
 check "already up to date: no restart" '[ "$(wc -l < "$S/starts.txt")" = "$N" ]'
 
 mkpack "$C3" "jar v3"; bash "$AD"
 check "town files changed: town re-placed" 'logs | grep -q "placeat -3960 -1688" && grep -q "Town re-placed" "$S/logs/autodeploy.log"'
+check "nothing player-facing in an update: no notes" '[ ! -e "$T/notes.txt" ]'
 check "empty server: no countdown this time" '[ "$(logs | grep -c "restarts in")" = 1 ]'
 
 mkpack "$C4" "BROKEN jar"; bash "$AD"

@@ -66,12 +66,28 @@ public final class RewardToasts {
     private RewardToasts() {}
 
     public static void init() {
-        NeoForge.EVENT_BUS.addListener(RewardToasts::onBossBar);
+        // First in line: Twilight Forest draws its own boss bars from this event and cancels it, and a cancelled
+        // event skips later listeners, so at normal priority its bars could slip past us.
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, RewardToasts::onBossBar);
     }
 
     private static void onBossBar(CustomizeGuiOverlayEvent.BossEventProgress event) {
+        // A beaten raid boss keeps its bar, empty, for as long as it takes to die (the Hydra: 10 seconds, play test
+        // 2026-12-18). In a dungeon an empty bar is a dead boss or a cleared room: don't draw it.
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (event.getBossEvent().getProgress() <= 0.001f && mc.level != null
+                && mc.level.dimension().location().toString().equals("kingdom_core:dungeons")) {
+            event.setCanceled(true);
+            event.setIncrement(0);
+            return;
+        }
         bossBottom = Math.max(event.getY() + event.getIncrement(), bossBottom);
         bossFrameAt = System.nanoTime();
+    }
+
+    /** True if a boss bar was drawn in the last half second (the play test checks a dead boss leaves none). */
+    public static boolean bossBarShowing() {
+        return System.nanoTime() - bossFrameAt < 500_000_000L;
     }
 
     static Toast parse(JsonObject o) {
