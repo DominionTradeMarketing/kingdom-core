@@ -402,7 +402,8 @@ public class VaultScreen extends Screen implements LayoutCheck {
         var v = StorageUi.viewer();
         var player = net.minecraft.client.Minecraft.getInstance().player;
         var mine = com.dominiontrademarketing.kingdomcore.gear.ItemStats.stats(s, v);
-        ItemStack rival = com.dominiontrademarketing.kingdomcore.gear.ItemStats.rival(s, player, v);
+        ItemStack rival = com.dominiontrademarketing.kingdomcore.gear.ItemStats.inUse(s, player) ? ItemStack.EMPTY
+                : com.dominiontrademarketing.kingdomcore.gear.ItemStats.rival(s, player, v);
         var r = com.dominiontrademarketing.kingdomcore.rules.StatCompare.compare(mine,
                 rival.isEmpty() ? null : com.dominiontrademarketing.kingdomcore.gear.ItemStats.stats(rival, v));
         String head;

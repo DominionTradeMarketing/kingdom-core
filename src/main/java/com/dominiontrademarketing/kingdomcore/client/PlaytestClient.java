@@ -1474,6 +1474,7 @@ public final class PlaytestClient {
                 }
                 if (!shot[1].isEmpty() && !all.contains("\u25B2") && !all.contains("\u25BC")) return id + ": no green/red arrows: " + all;
                 if (id.equals("fletcher_shortbow") && !all.contains("Your current bow")) return "the held bow doesn't say it's the current one: " + all;
+                if (id.equals("fletcher_shortbow") && (all.contains("\u25B2") || all.contains("\u25BC"))) return "the held bow is compared with itself: " + all;
                 note("tooltip " + id + ": " + all);
                 return null;
             });

@@ -100,7 +100,8 @@ final class GearClient {
         ItemStats.Viewer v = viewer();
         List<StatCompare.Stat> mine = ItemStats.stats(stack, v);
         if (mine.isEmpty()) return;
-        ItemStack rival = ItemStats.rival(stack, player, v);
+        // the item you use right now is what others are measured against, so it gets no arrows of its own
+        ItemStack rival = ItemStats.inUse(stack, player) ? ItemStack.EMPTY : ItemStats.rival(stack, player, v);
         StatCompare.Result r = StatCompare.compare(mine, rival.isEmpty() ? null : ItemStats.stats(rival, v));
         List<Component> lines = new java.util.ArrayList<>();
         if (ItemStats.inUse(stack, player)) {
