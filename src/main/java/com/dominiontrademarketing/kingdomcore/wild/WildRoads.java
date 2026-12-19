@@ -169,7 +169,11 @@ public final class WildRoads {
             server.execute(() -> {
                 Saved s = Saved.get(server);
                 s.roads.clear();
-                s.roads.addAll(done);
+                for (Road r : done) {
+                    Watchtowers.Tower t = r.toKind().equals("tower") ? towerNamed(server, r.to()) : null;
+                    Road nr = t == null ? null : leadIn(server, r, t);
+                    s.roads.add(nr == null ? r : nr);
+                }
                 // nothing in reach (the town was just moved, no tower built yet): look again later instead of settling on no roads
                 s.planned = !done.isEmpty();
                 if (done.isEmpty()) retryAt = tick + 20 * 60 * 10;
@@ -402,7 +406,7 @@ public final class WildRoads {
             for (Watchtowers.Tower o : Watchtowers.towers(server)) tw.add(new BlockPos(o.x(), 0, o.z()));
             towerSpots = tw;
         }
-        if (!s.towerEnds) fixTowerEnds(server, s);
+        if (!s.towerLeadIn) fixTowerEnds(server, s);
         if (!s.trenchesChecked) {
             // one time: every stretch built before cuts were capped is laid again when someone comes near
             // (a stretch skipped for someone's build is skipped again by the same check)
@@ -451,38 +455,62 @@ public final class WildRoads {
             if (!r.toKind().equals("tower")) continue;
             Watchtowers.Tower t = towerNamed(server, r.to());
             if (t == null) continue;
-            int[] f = Watchtowers.roadEnd(server, t);
-            int n = r.xs().length, lx = r.xs()[n - 1], lz = r.zs()[n - 1];
-            if (Math.hypot(lx - f[0], lz - f[1]) <= 3) continue;
-            Direction face = Watchtowers.facing(server, t);
-            int fx = face.getStepX(), fz = face.getStepZ(), px = -fz, pz = fx;
-            int rx = lx - t.x(), rz = lz - t.z();
-            List<int[]> add = new ArrayList<>();
-            if (rx * fx + rz * fz < 4) {
-                // from beside or behind: round the side it is on, then in front of the door
-                int side = rx * px + rz * pz >= 0 ? 1 : -1;
-                add.add(new int[] {t.x() + px * side * 13, t.z() + pz * side * 13});
-                add.add(new int[] {t.x() + px * side * 13 + fx * Watchtowers.ROAD_END, t.z() + pz * side * 13 + fz * Watchtowers.ROAD_END});
-            }
-            add.add(f);
-            int[] xs = java.util.Arrays.copyOf(r.xs(), n + add.size()), zs = java.util.Arrays.copyOf(r.zs(), n + add.size());
-            for (int k = 0; k < add.size(); k++) {
-                xs[n + k] = add.get(k)[0];
-                zs[n + k] = add.get(k)[1];
-            }
+            Road nr = leadIn(server, r, t);
+            if (nr == null) continue;
             int oldCells = cells(r).size();
-            Road nr = new Road(r.id(), r.from(), r.to(), r.toKind(), xs, zs);
             s.roads.set(i, nr);
             CELLS.remove(r.id());
-            // the stretch the old end was in, and everything after it, are built again
-            int firstSeg = Math.max(0, (oldCells - 1) / SEG - 0);
+            // the stretch the old end came near the tower in, and everything after it, are built again
+            int firstSeg = Math.max(0, (oldCells - 1) / SEG - 1);
             int newSegs = (cells(nr).size() + SEG - 1) / SEG;
-            for (int seg = firstSeg; seg < newSegs + 1; seg++) s.done.remove(r.id() + ":" + seg);
-            s.heights.keySet().removeIf(k -> k.startsWith(r.id() + ":") && Integer.parseInt(k.substring(k.indexOf(':') + 1)) >= firstSeg * SEG);
-            KingdomCore.LOGGER.info("Wild road to {} carried on to the foot of the door's steps ({} more points)", t.name(), add.size());
+            for (int seg = firstSeg; seg < Math.max(newSegs, (oldCells + SEG - 1) / SEG) + 1; seg++) s.done.remove(r.id() + ":" + seg);
+            final int cut = firstSeg * SEG;
+            s.heights.keySet().removeIf(k -> k.startsWith(r.id() + ":") && Integer.parseInt(k.substring(k.indexOf(':') + 1)) >= cut);
+            KingdomCore.LOGGER.info("Wild road to {} now comes straight in to the foot of the door's steps", t.name());
         }
         s.towerEnds = true;
+        s.towerLeadIn = true;
         s.setDirty();
+    }
+
+    /** How far out from the tower's middle a road runs straight in toward the door's steps. */
+    static final int LEAD = Watchtowers.ROAD_END + 14;
+
+    /**
+     * The road with its end redone to come straight in along the door's line: everything within LEAD + 2 of the
+     * tower's middle dropped, round the side if it comes from beside or behind, then out at LEAD in front of the door
+     * and in to the foot of the steps. Coming in at a slant, its last cells ran alongside the raised steps, a 2-block
+     * drop onto them (play test 2026-12-19). Null when it already ends that way.
+     */
+    @Nullable
+    static Road leadIn(MinecraftServer server, Road r, Watchtowers.Tower t) {
+        Direction face = Watchtowers.facing(server, t);
+        int fx = face.getStepX(), fz = face.getStepZ(), px = -fz, pz = fx;
+        int[] f = Watchtowers.roadEnd(server, t);
+        int[] lead = {t.x() + fx * LEAD, t.z() + fz * LEAD};
+        int n = r.xs().length;
+        if (n >= 2 && r.xs()[n - 1] == f[0] && r.zs()[n - 1] == f[1] && r.xs()[n - 2] == lead[0] && r.zs()[n - 2] == lead[1]) return null;
+        List<int[]> pts = new ArrayList<>();
+        for (int k = 0; k < n; k++) pts.add(new int[] {r.xs()[k], r.zs()[k]});
+        while (pts.size() > 1 && Math.hypot(pts.get(pts.size() - 1)[0] - t.x(), pts.get(pts.size() - 1)[1] - t.z()) < LEAD + 2) {
+            pts.remove(pts.size() - 1);
+        }
+        int[] last = pts.get(pts.size() - 1);
+        int rx = last[0] - t.x(), rz = last[1] - t.z();
+        if (rx * fx + rz * fz < LEAD / 2) {
+            // from beside or behind: round the side it is on, then out in front of the door
+            int side = rx * px + rz * pz >= 0 ? 1 : -1;
+            pts.add(new int[] {t.x() + px * side * LEAD, t.z() + pz * side * LEAD});
+            pts.add(new int[] {t.x() + px * side * LEAD + fx * LEAD, t.z() + pz * side * LEAD + fz * LEAD});
+        }
+        pts.add(lead);
+        pts.add(f);
+        int[] xs = new int[pts.size()], zs = new int[pts.size()];
+        for (int k = 0; k < pts.size(); k++) {
+            xs[k] = pts.get(k)[0];
+            zs[k] = pts.get(k)[1];
+        }
+        return new Road(r.id(), r.from(), r.to(), r.toKind(), xs, zs);
     }
 
     private static List<List<int[]>> fixTown;
@@ -1360,7 +1388,8 @@ public final class WildRoads {
             if (first < 0 && i >= 2 && ys[i] % 2 == 0) first = i;
             if (prev != Integer.MIN_VALUE) {
                 int d = Math.abs(ys[i] - prev);
-                if (d > step) stepAt = cells.get(i)[0] + " " + ys[i] / 2 + " " + cells.get(i)[1] + " (cell " + i + ")";
+                if (d > step) stepAt = cells.get(i)[0] + " " + ys[i] / 2 + " " + cells.get(i)[1] + " (cell " + i + ": "
+                        + column(level, cells.get(i)) + " | before " + column(level, cells.get(i - 1)) + ")";
                 step = Math.max(step, d);
                 // a stair block as the upper cell is a ramp, not a jump
                 int[] up = cells.get(ys[i] > prev ? i : i - 1);
@@ -1385,6 +1414,20 @@ public final class WildRoads {
      * Twice the height of the top of the road surface in this column (path, bridge planks, ford gravel, or a slab half
      * step), or Integer.MIN_VALUE where there is no road.
      */
+    /** The top few blocks of a road cell's column, for a report: "y name, ..." from the surface down. */
+    private static String column(ServerLevel level, int[] c) {
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        int top = level.getHeight(Heightmap.Types.WORLD_SURFACE, c[0], c[1]);
+        StringBuilder b = new StringBuilder(c[0] + " " + c[1] + ":");
+        for (int y = top, k = 0; y > top - 12 && k < 4; y--) {
+            BlockState st = level.getBlockState(m.set(c[0], y, c[1]));
+            if (st.isAir()) continue;
+            b.append(' ').append(y).append(' ').append(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(st.getBlock()).getPath());
+            k++;
+        }
+        return b.toString();
+    }
+
     private static int pavedTop(ServerLevel level, int x, int z) {
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         int top = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
@@ -1432,9 +1475,13 @@ public final class WildRoads {
         Map<String, Integer> savedHeights = new HashMap<>(s.heights);
         try {
             s.roads.clear();
-            s.roads.addAll(plan);
+            for (Road pr : plan) {
+                Watchtowers.Tower pt = pr.toKind().equals("tower") ? towerNamed(server, pr.to()) : null;
+                Road nr = pt == null ? null : leadIn(server, pr, pt);
+                s.roads.add(nr == null ? pr : nr);
+            }
             CELLS.clear();
-            Road r = plan.get(0);
+            Road r = s.roads.get(0);
             List<int[]> cells = cells(r);
             int to = Math.min(cells.size(), SEG);
             for (int i = 0; i < Math.min(cells.size(), to + 8); i++) {
@@ -1492,6 +1539,8 @@ public final class WildRoads {
         boolean bridgesFixed;
         /** Roads to towers carried on to the foot of the door's steps (fixTowerEnds). */
         boolean towerEnds;
+        /** Roads to towers come straight in along the door's line (fixTowerEnds, second version). */
+        boolean towerLeadIn;
         /** Stretches being laid again once (trench fix), until they are. */
         final Set<String> rebuild = new HashSet<>();
         boolean trenchesChecked;
@@ -1515,6 +1564,7 @@ public final class WildRoads {
             for (String k : heights.getAllKeys()) s.heights.put(k, heights.getInt(k));
             s.bridgesFixed = tag.getBoolean("bridgesFixed");
             s.towerEnds = tag.getBoolean("towerEnds");
+            s.towerLeadIn = tag.getBoolean("towerLeadIn");
             s.trenchesChecked = tag.getBoolean("trenchesChecked");
             ListTag rb = tag.getList("rebuild", Tag.TAG_STRING);
             for (int i = 0; i < rb.size(); i++) s.rebuild.add(rb.getString(i));
@@ -1546,6 +1596,7 @@ public final class WildRoads {
             tag.put("heights", h);
             tag.putBoolean("bridgesFixed", bridgesFixed);
             tag.putBoolean("towerEnds", towerEnds);
+            tag.putBoolean("towerLeadIn", towerLeadIn);
             tag.putBoolean("trenchesChecked", trenchesChecked);
             ListTag rb = new ListTag();
             for (String k : rebuild) rb.add(net.minecraft.nbt.StringTag.valueOf(k));
