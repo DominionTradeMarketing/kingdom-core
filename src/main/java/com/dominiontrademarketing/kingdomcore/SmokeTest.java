@@ -1201,6 +1201,9 @@ public final class SmokeTest {
             }
             if (com.dominiontrademarketing.kingdomcore.registry.ModItems.drop(boss.item()) == net.minecraft.world.item.Items.AIR) problems.add("item " + boss.item());
         }
+        // The Hollow Stag's reworked moves (play test 2026-12-19): charge lane, stomp reach, wolves for the party.
+        String stag = com.dominiontrademarketing.kingdomcore.boss.HollowStag.selfTest();
+        if (stag != null) problems.add("hollow stag: " + stag);
         for (String item : com.dominiontrademarketing.kingdomcore.registry.ModItems.SECRETS) {
             if (KingdomCore.class.getResource("/assets/kingdom_core/textures/item/" + item + ".png") == null) problems.add("texture " + item);
         }

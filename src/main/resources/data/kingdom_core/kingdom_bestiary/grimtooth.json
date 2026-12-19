@@ -9,7 +9,9 @@
   "description": "A huge river troll who picks a spot on the river and asks travellers for a toll. Pay and pass in peace, or refuse and fight.",
   "tips": [
     "Right-click him to pay the toll if you don't want a fight.",
-    "He slams the ground every few seconds and knocks everyone back: don't fight by deep water."
+    "Red ring around him = slam coming: step out. Red ring on you = he's about to leap there: move off it.",
+    "His leap lands him hard: he's staggered for a moment, hit him then.",
+    "Don't fight by deep water: the slam knocks you back."
   ],
   "drops": [
     "Tollbreaker Maul (secret item, for everyone who helped)",

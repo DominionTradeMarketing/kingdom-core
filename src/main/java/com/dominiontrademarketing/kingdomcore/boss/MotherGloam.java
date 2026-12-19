@@ -79,12 +79,25 @@ public class MotherGloam extends KingdomSlime {
         // A huge hop onto anyone keeping their distance (play test 2026-12-18: no kiting).
         if (hopCooldown > 0) hopCooldown--;
         LivingEntity target = getTarget();
-        if (hopCooldown == 0 && swallowed == null && target != null && target.isAlive() && distanceTo(target) > 6 && distanceTo(target) < 22
-                && com.dominiontrademarketing.kingdomcore.enemy.AntiKite.leapAt(this, target, 1.5)) {
+        // The hop: a red ring where she'll come down (on you) for HOP_WINDUP ticks first, then the jump.
+        if (hopWindup >= 0 && target != null) {
+            hopLand = target.position();
+            if (hopWindup % 2 == 0) Telegraphs.ring(level, hopLand, 3, Telegraphs.RED);
+            if (--hopWindup < 0 && com.dominiontrademarketing.kingdomcore.enemy.AntiKite.leapAt(this, target, 1.5)) {
+                playSound(SoundEvents.SLIME_JUMP, 2.0f, 0.4f);
+            }
+            return;
+        }
+        if (hopCooldown == 0 && swallowed == null && gulpWindup < 0 && target != null && target.isAlive() && distanceTo(target) > 6 && distanceTo(target) < 22 && onGround()) {
             hopCooldown = 80;
-            playSound(SoundEvents.SLIME_JUMP, 2.0f, 0.4f);
+            hopWindup = HOP_WINDUP;
+            playSound(SoundEvents.SLIME_SQUISH, 2.0f, 0.5f);
         }
     }
+
+    static final int HOP_WINDUP = 14;
+    private int hopWindup = -1;
+    @Nullable private net.minecraft.world.phys.Vec3 hopLand;
 
     private int hopCooldown = 60;
 
@@ -115,17 +128,43 @@ public class MotherGloam extends KingdomSlime {
             swallowCooldown--;
             return;
         }
-        LivingEntity target = getTarget();
-        if (target instanceof Player p && !p.isCreative() && distanceTo(p) < 4) {
-            swallowed = p;
-            swallowLeft = SWALLOW_TICKS;
+        // The gulp is telegraphed (play test 2026-12-19: rare boss attacks "didn't make sense"): her mouth opens with a
+        // red ring for GULP_WINDUP ticks. Anyone still inside when it shuts is swallowed; if nobody is, she gulps air
+        // and wobbles, staggered for GULP_MISS_TICKS.
+        if (gulpWindup >= 0) {
+            getNavigation().stop();
+            if (gulpWindup % 2 == 0) Telegraphs.ring(level, position(), GULP_RADIUS, Telegraphs.RED);
+            if (--gulpWindup >= 0) return;
             swallowCooldown = SWALLOW_COOLDOWN;
+            Player inside = null;
+            for (Player p : level.getEntitiesOfClass(Player.class, getBoundingBox().inflate(GULP_RADIUS), Player::isAlive)) {
+                if (p.isCreative() || p.isSpectator() || p.position().subtract(position()).horizontalDistanceSqr() > GULP_RADIUS * GULP_RADIUS) continue;
+                if (inside == null || p.distanceToSqr(this) < inside.distanceToSqr(this)) inside = p;
+            }
+            if (inside == null) {
+                com.dominiontrademarketing.kingdomcore.combat.Stagger.stagger(this, GULP_MISS_TICKS);
+                Telegraphs.tell(level, this, Component.literal("Mother Gloam gulps air and wobbles! Strike now!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+                return;
+            }
+            swallowed = inside;
+            swallowLeft = SWALLOW_TICKS;
             playSound(SoundEvents.SLIME_ATTACK, 2.0f, 0.4f);
-            if (p instanceof ServerPlayer sp) {
+            if (inside instanceof ServerPlayer sp) {
                 sp.sendSystemMessage(Component.literal("Mother Gloam swallows you whole!").withStyle(ChatFormatting.DARK_GREEN));
             }
+            return;
+        }
+        LivingEntity target = getTarget();
+        if (target instanceof Player p && !p.isCreative() && distanceTo(p) < 4 && !hasEffect(com.dominiontrademarketing.kingdomcore.registry.ModEffects.STAGGERED)) {
+            gulpWindup = GULP_WINDUP;
+            playSound(SoundEvents.SLIME_SQUISH, 2.5f, 0.3f);
+            Telegraphs.tell(level, this, Component.literal("⚠ Mother Gloam opens wide: get out of the red ring!").withStyle(ChatFormatting.RED));
         }
     }
+
+    static final int GULP_WINDUP = 18, GULP_MISS_TICKS = 50;
+    static final double GULP_RADIUS = 4;
+    private int gulpWindup = -1;
 
     private void release() {
         if (swallowed != null && level() instanceof ServerLevel level) {
