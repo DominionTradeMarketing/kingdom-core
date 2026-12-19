@@ -144,6 +144,13 @@ public final class HydraFight {
 
     public static void onEntityTick(EntityTickEvent.Post event) {
         Entity e = event.getEntity();
+        // Twilight Forest places the Hydra's body, tail and legs from its body turn, which the client and the server
+        // each work out on their own; once it walks they drift apart, and a sword hit on the body the client shows
+        // lands where the server has no body (#258: "5 blocks" away). Both sides now turn the body with the Hydra.
+        if (e instanceof LivingEntity body && BossParts.isHydra(e)) {
+            body.yBodyRot = body.getYRot();
+            body.yBodyRotO = body.yRotO;
+        }
         if (!(e.level() instanceof ServerLevel level) || !(e instanceof Mob hydra) || !hydra.isAlive() || !BossParts.isHydra(e)) return;
         tick(level, hydra);
     }
