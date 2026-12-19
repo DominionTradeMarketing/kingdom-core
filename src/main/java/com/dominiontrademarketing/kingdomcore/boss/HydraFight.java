@@ -462,18 +462,40 @@ public final class HydraFight {
         if (!(owner instanceof LivingEntity hydra) || !BossParts.isHydra(owner)) return;
         if (event.getTarget() != owner && BossParts.mouthOpen(event.getTarget()) > 0.5f) return; // already a full hit
         event.setCanceled(true);
-        if (tooFar(p, hydra)) return;
+        if (tooFar(p, hydra)) {
+            testNote(p, "too far (" + Math.round(p.distanceTo(hydra)) + " blocks from its middle)");
+            return;
+        }
         boolean full = exposed(hydra);
+        float charge = p.getAttackStrengthScale(0.5f);
         float damage = meleeDamage(p, hydra) * (full ? 1f : CHIP);
         p.resetAttackStrengthTicker();
+        float before = hydra.getHealth();
         boolean landed = damage > 0 && hitExposed(hydra, p.damageSources().playerAttack(p), damage);
         KingdomCore.LOGGER.debug("Hydra swing by {} on {}: {} damage, exposed {}, landed {}", p.getGameProfile().getName(),
                 net.minecraft.world.entity.EntityType.getKey(event.getTarget().getType()), damage, full, landed);
+        testNote(p, String.format(java.util.Locale.ROOT, "%s, charge %.2f, damage %.2f, exposed %s, landed %s, health %.1f -> %.1f, invulnerable %d",
+                event.getTarget().getClass().getSimpleName(), charge, damage, full, landed, before, hydra.getHealth(), hydra.invulnerableTime));
         if (landed) {
             p.level().playSound(null, p.getX(), p.getY(), p.getZ(), full ? SoundEvents.PLAYER_ATTACK_STRONG : SoundEvents.PLAYER_ATTACK_WEAK,
                     SoundSource.PLAYERS, 1f, 1f);
             if (!full) chipNotice(p);
         }
+    }
+
+    /**
+     * On the CI play test server only: tells the tester what the server made of a swing on the Hydra (the play test
+     * puts the chat in its failure message). Main run 50436893118 read 0 health lost with nothing to say why.
+     */
+    static void testNote(ServerPlayer p, String what) {
+        if (com.dominiontrademarketing.kingdomcore.PlaytestServer.active()) p.sendSystemMessage(Component.literal("[test] Hydra swing: " + what));
+    }
+
+    /** Runs before every other attack listener, canceled or not: a swing that never reaches {@link #onAttack} says who stopped it. */
+    public static void onAttackSeen(AttackEntityEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer p) || !com.dominiontrademarketing.kingdomcore.PlaytestServer.active()) return;
+        if (BossParts.isHydra(BossParts.owner(event.getTarget()))) testNote(p, "reached the server on " + event.getTarget().getClass().getSimpleName()
+                + (event.isCanceled() ? " (already canceled)" : ""));
     }
 
     /** Chip hits deal this share of the damage: steady, but the open mouths and the winded windows are where it dies. */

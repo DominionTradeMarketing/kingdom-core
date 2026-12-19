@@ -43,6 +43,11 @@ public final class PlaytestServer {
 
     private PlaytestServer() {}
 
+    /** True on the CI play test server: lets fights report why a test hit did nothing. */
+    public static boolean active() {
+        return out != null;
+    }
+
     public static void register(IEventBus bus) {
         String file = System.getProperty("kingdom_core.playtest");
         if (file == null || file.isBlank()) return;
