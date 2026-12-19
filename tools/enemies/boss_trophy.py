@@ -73,7 +73,7 @@ def build(boss, bone, neck, mid):
     # The ring is a sheet behind the head, turned to face the screen (the slot view turns the model by 225 degrees).
     # the hat may poke a little past the ring, as the Twilight Forest heads do; a wide, flat head is sized by its width
     wide = max(e["to"][0] for e in elements) - min(e["from"][0] for e in elements)
-    s = round(min(17 / top, 12 / wide), 3)
+    s = round(min(17 / top, 10 / wide), 3)
     r = round(7.75 / s, 2)
     mid_y = round(top / 2, 2)
     ring = {"from": [8 - r, mid_y - r, 17], "to": [8 + r, mid_y + r, 17.02], "shade": False,
