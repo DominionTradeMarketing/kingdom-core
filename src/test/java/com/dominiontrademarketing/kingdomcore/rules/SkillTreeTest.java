@@ -89,8 +89,10 @@ class SkillTreeTest {
         parents.put("necromancer", "mage");
         parents.put("beastmaster", "archer");
         parents.put("spirit_hunter", "archer");
+        parents.put("paladin", "bastion");
+        parents.put("grave_knight", "bastion");
         java.util.Map<String, ClassDefinition> all = new java.util.LinkedHashMap<>();
-        for (String cls : new String[] {"warrior", "assassin", "mage", "werewolf", "berserker", "vampire", "hexblade", "witch", "necromancer", "archer", "beastmaster", "spirit_hunter"}) {
+        for (String cls : new String[] {"warrior", "assassin", "mage", "werewolf", "berserker", "vampire", "hexblade", "witch", "necromancer", "archer", "beastmaster", "spirit_hunter", "bastion", "paladin", "grave_knight"}) {
             String json = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/resources/data/kingdom_core/kingdom_classes/" + cls + ".json"));
             all.put(cls, ClassDefinition.fromJson(cls, JsonParser.parseString(json).getAsJsonObject()));
         }
