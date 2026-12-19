@@ -458,6 +458,32 @@ public final class PlaytestClient {
             return px >= Nav.hudScale() ? null : "the hotbar and bars are drawn smaller (" + px + ") than the rest of the HUD";
         });
         shot(s, "hud-after-join");
+        // the health bar itself is on screen, not only its "20 / 20" (person, 2026-12-19: "Healthbar glitched": the
+        // scaled bottom HUD clipped the bar away). Counts red bar pixels in the strip left of the numbers.
+        check(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            double k = mc.getWindow().getGuiScale();
+            float bs = Nav.bottomScale();
+            int w = mc.getWindow().getGuiScaledWidth(), h = mc.getWindow().getGuiScaledHeight();
+            // the bar's GUI box (VitalsHud: left = w/2-91, 10 px above the XP bar), then scaled about the bottom middle
+            // (inside of the red fill only: the bar is BAR_H 17 tall, 18 px above the XP bar's top at h - 31)
+            double bx0 = w / 2.0 - 70, bx1 = w / 2.0 + 20, by0 = h - 31 - 18 + 6, by1 = h - 31 - 18 + 12;
+            int x0 = (int) ((w / 2.0 + (bx0 - w / 2.0) * bs) * k), x1 = (int) ((w / 2.0 + (bx1 - w / 2.0) * bs) * k);
+            int y0 = (int) ((h - (h - by0) * bs) * k), y1 = (int) ((h - (h - by1) * bs) * k);
+            int red = 0, n = 0;
+            try (NativeImage img = Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
+                for (int y = Math.max(0, y0); y < Math.min(img.getHeight(), y1); y += 2) {
+                    for (int x = Math.max(0, x0); x < Math.min(img.getWidth(), x1); x += 2) {
+                        int p = img.getPixelRGBA(x, y);
+                        int r = p & 0xFF, gr = p >> 8 & 0xFF, b = p >> 16 & 0xFF;
+                        n++;
+                        if (r > 120 && r > gr * 2 && r > b * 2) red++;
+                    }
+                }
+            }
+            note("health bar: " + red + " red of " + n + " pixels (bottom scale " + bs + ")");
+            return n > 0 && red * 3 >= n ? null : "the health bar isn't drawn (only " + red + " red of " + n + " pixels where it should be)";
+        });
         run(s, () -> {
             Minecraft mc = Minecraft.getInstance();
             if (!ClientState.hasData()) problem("no Kingdom Core data reached the client");
