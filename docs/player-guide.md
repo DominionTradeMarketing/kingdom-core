@@ -55,7 +55,7 @@ Each `## ` heading becomes one page in Xela's notes.
 
 ## Storing your things
 
-- **Pouch** (menu > Pouch): loot and materials go in by themselves, whether you pick them up or the game hands them to you (party loot, boss loot, raid rewards, chests that open into your bag, things you make at a kingdom station). No size limit. The **Stash** button under your inventory sends any loot still in your bag there in one click.
+- **Pouch** (menu > Pouch): loot and materials go in by themselves, whether you pick them up or the game hands them to you (party loot, boss loot, raid rewards, chests that open into your bag, things you make at a kingdom station). No size limit. Start typing to search it by name; right-click the search box to clear it. The **Stash** button under your inventory sends any loot still in your bag there in one click.
 - **Potions stack** to 16 of the same kind in one slot. The empty bottle goes to your pouch.
 - **Archers** shoot free arrows, so arrows they get go to the pouch instead of the bag, and raid supplies skip them.
 - **Vault** (menu > Character > Vault, Alt+V, the Vault button under your inventory, or /vault): your own storage for gear and anything else, anywhere out of combat. Search, filter (weapons, armor, tools) and sort by tier, rarity or name. Hover or click an item to compare it with what you wear: green numbers are better, red worse. Right-click puts it on, Shift-click takes it out. "Store gear" moves the spare gear in your bag (not your hotbar) in one go. It starts with 45 slots; buy 45 more at a time with coins, up to 180. Nothing in it is lost when you die.

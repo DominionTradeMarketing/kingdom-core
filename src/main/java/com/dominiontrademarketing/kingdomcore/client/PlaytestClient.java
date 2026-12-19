@@ -1058,6 +1058,27 @@ public final class PlaytestClient {
                 : "cobblestone still in the inventory after clicking it in");
         check(s, () -> Minecraft.getInstance().player.getInventory().countItem(net.minecraft.world.item.Items.IRON_PICKAXE) == 1 ? null
                 : "the pickaxe went in the pouch");
+        // search: the grid narrows to the matching items, a search with no match says so, and clearing brings all back
+        run(s, () -> {
+            if (Minecraft.getInstance().screen instanceof PouchScreen p) p.search("cobble");
+        });
+        waitTicks(s, 4);
+        check(s, () -> Minecraft.getInstance().screen instanceof PouchScreen p && p.shownIds().equals(java.util.List.of("minecraft:cobblestone")) ? null
+                : "searching the pouch for \"cobble\" shows " + (Minecraft.getInstance().screen instanceof PouchScreen q ? q.shownIds() : "no pouch"));
+        layout(s, "pouch-search");
+        shot(s, "pouch-search");
+        run(s, () -> {
+            if (Minecraft.getInstance().screen instanceof PouchScreen p) p.search("no such thing");
+        });
+        waitTicks(s, 4);
+        check(s, () -> Minecraft.getInstance().screen instanceof PouchScreen p && p.shownIds().isEmpty() ? null : "a search with no match still shows items");
+        shot(s, "pouch-search-empty");
+        run(s, () -> {
+            if (Minecraft.getInstance().screen instanceof PouchScreen p) p.search("");
+        });
+        waitTicks(s, 4);
+        check(s, () -> Minecraft.getInstance().screen instanceof PouchScreen p && p.shownIds().contains("minecraft:cobblestone") && p.shownIds().size() >= 1 ? null
+                : "clearing the search didn't bring the pouch items back");
         cmd(s, "kingdom pouch take minecraft:cobblestone 0");
         waitTicks(s, 10);
         check(s, () -> Minecraft.getInstance().player.getInventory().countItem(net.minecraft.world.item.Items.COBBLESTONE) == 40 ? null
