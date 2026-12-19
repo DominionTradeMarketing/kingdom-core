@@ -226,7 +226,7 @@ public final class VitalsHud {
     /** Height of the riding plate's inside; the plate's rim adds 2 px on each side. */
     private static final int MOUNT_ROW_H = 11;
     /** GUI pixels the riding plate takes above the chips, gap included (chips' rim 2, gap 3, plate rim 2 + 11 + 2). */
-    static final int MOUNT_ROW_SPACE = 18;
+    static final int MOUNT_ROW_SPACE = 20;
     /** Where the riding plate and the chips were last drawn (x0, y0, x1, y1 in GUI pixels, rims included), for the play test. */
     public static int[] lastMountBox = null, lastChipsBox = null;
 
