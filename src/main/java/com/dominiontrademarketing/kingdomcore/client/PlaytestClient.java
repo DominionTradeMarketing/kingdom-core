@@ -206,6 +206,16 @@ public final class PlaytestClient {
             }, 200);
             waitTicks(x, 10);
             shot(x, "hud-quest-tracker");
+            // each thing to do is its own card, with a gap between (person 2026-12-19: "it kinda all feels merged together")
+            check(x, () -> {
+                List<int[]> cards = HudLayer.lastCards;
+                note("tracker cards: " + cards.size());
+                if (cards.isEmpty()) return "the tracker shows no cards while on a quest";
+                for (int i = 1; i < cards.size(); i++) {
+                    if (cards.get(i)[0] < cards.get(i - 1)[1] + 2) return "tracker cards " + i + " and " + (i + 1) + " touch";
+                }
+                return null;
+            });
             check(x, () -> {
                 JsonObject step = ClientState.shownQuest() == null ? null : ClientState.shownQuest().getAsJsonObject("step");
                 if (step == null) return "no tracked quest step";
