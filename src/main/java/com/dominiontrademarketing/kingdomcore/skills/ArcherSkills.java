@@ -17,7 +17,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 
 /** Archer: ranged. Skill arrows need no ammo and can't be picked up. Numbers are Draft. */
-final class ArcherSkills {
+public final class ArcherSkills {
     static final String EXPLOSIVE = "kingdom_core_explosive";
     /** Tag on Arrow Rain arrows. */
     static final String RAIN = "kingdom_core_rain";
