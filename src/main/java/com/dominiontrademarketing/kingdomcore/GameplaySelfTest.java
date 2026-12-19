@@ -128,6 +128,8 @@ public final class GameplaySelfTest {
         out.add(part("daily contracts: progress, coins once, Daily Chest, reset next day", () -> com.dominiontrademarketing.kingdomcore.qol.Contracts.selfTest(hero)));
         out.add(part("optional world events: opt-in only, waves, elite, rewards, fade", () -> com.dominiontrademarketing.kingdomcore.qol.WorldEvents.selfTest(level, hero, friend, center)));
         out.add(part("titles and collections: tiers pay once, titles earned and worn", () -> com.dominiontrademarketing.kingdomcore.qol.Titles.selfTest(hero)));
+        out.add(part("wardrobe: costumes bought once, boss and level costumes only when earned, try-on never stays, armor pieces hide",
+                () -> com.dominiontrademarketing.kingdomcore.look.Wardrobe.selfTest(hero)));
         out.add(part("profile: own and a friend's, clan, titles, stats, coins kept private", () -> com.dominiontrademarketing.kingdomcore.qol.Profile.selfTest(hero, friend)));
         out.add(part("underground: depth layers, +1 tier deep (not under town), way-out trail", () -> com.dominiontrademarketing.kingdomcore.world.Depths.worldTest(level, center)));
         out.add(part("old land ores: gems, silver and Deepsteel added to land explored before mining (not town, not twice)", () -> com.dominiontrademarketing.kingdomcore.world.OldLandOres.selfTest(level, center)));

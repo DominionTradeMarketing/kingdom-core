@@ -1421,7 +1421,108 @@ public final class PlaytestClient {
      */
     private static int lookArmorMark;
 
+    private static int costumeMark, hiddenMark;
+
+    /** The Wardrobe page: opens as a tab of the menu, shows a try-on with its Buy row, and fits at every GUI scale. */
+    private static void wardrobePage(List<Step> s) {
+        cmd(s, "kingdom wardrobe");
+        waitFor(s, "the Wardrobe tab", () -> KingdomMenu.tabOf(Minecraft.getInstance().screen) == KingdomMenu.Tab.WARDROBE, 60);
+        layout(s, "wardrobe");
+        shot(s, "wardrobe");
+        cmd(s, "kingdom wardrobe try crimson_duelist");
+        waitFor(s, "Crimson Duelist tried on", () -> {
+            com.dominiontrademarketing.kingdomcore.look.WardrobeClient.Look look =
+                    com.dominiontrademarketing.kingdomcore.look.WardrobeClient.of(Minecraft.getInstance().player);
+            return look != null && look.costume() != null && look.costume().id().equals("crimson_duelist")
+                    && KingdomMenu.tabOf(Minecraft.getInstance().screen) == KingdomMenu.Tab.WARDROBE;
+        }, 60);
+        waitTicks(s, 10);
+        layout(s, "wardrobe trying on");
+        shot(s, "wardrobe-try-on");
+        cmd(s, "kingdom wardrobe wear none");
+        waitFor(s, "the try-on taken off", () ->
+                com.dominiontrademarketing.kingdomcore.look.WardrobeClient.of(Minecraft.getInstance().player) == null, 60);
+        waitTicks(s, 10);
+        close(s);
+    }
+
+    /**
+     * Every costume from the front (costume-<id>.png), on top of the armor still worn from the gear lookbook; the last
+     * one again with no armor at all (a costume needs none under it); then the armor back on with all four pieces
+     * hidden (armor-hidden.png: bare skin, arms showing).
+     */
+    private static void costumeLookbook(List<Step> s) {
+        run(s, () -> {
+            Minecraft.getInstance().player.getInventory().selected = 0;
+            Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
+        });
+        String last = "";
+        for (com.dominiontrademarketing.kingdomcore.look.Costumes.Costume c : com.dominiontrademarketing.kingdomcore.look.Costumes.named()) {
+            String id = c.id();
+            last = id;
+            run(s, () -> costumeMark = com.dominiontrademarketing.kingdomcore.look.WardrobeClient.costumeDrawn());
+            cmd(s, "kingdom admin wardrobe show @s " + id);
+            waitFor(s, "costume " + id + " drawn on all four pieces", () -> {
+                com.dominiontrademarketing.kingdomcore.look.WardrobeClient.Look look =
+                        com.dominiontrademarketing.kingdomcore.look.WardrobeClient.of(Minecraft.getInstance().player);
+                return look != null && look.costume() != null && look.costume().id().equals(id)
+                        && com.dominiontrademarketing.kingdomcore.look.WardrobeClient.costumeDrawn() >= costumeMark + 16;
+            }, 20 * 8);
+            waitTicks(s, 5);
+            shot(s, "costume-" + id);
+        }
+        String worn = last;
+        cmd(s, "clear @s");
+        waitFor(s, "the armor gone", () -> Minecraft.getInstance().player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).isEmpty(), 20 * 5);
+        run(s, () -> {
+            costumeMark = com.dominiontrademarketing.kingdomcore.look.WardrobeClient.costumeDrawn();
+            lookArmorMark = com.dominiontrademarketing.kingdomcore.look.GearLookClient.armorDrawn();
+        });
+        waitFor(s, "costume " + worn + " drawn with no armor under it", () ->
+                com.dominiontrademarketing.kingdomcore.look.WardrobeClient.costumeDrawn() >= costumeMark + 16, 20 * 5);
+        shot(s, "costume-" + worn + "-no-armor");
+        cmd(s, "kingdom admin wardrobe show @s none");
+        waitFor(s, "the costume off", () ->
+                com.dominiontrademarketing.kingdomcore.look.WardrobeClient.of(Minecraft.getInstance().player) == null, 20 * 5);
+        // armor back on, then hidden: nothing of it may be drawn
+        String set = "";
+        for (com.dominiontrademarketing.kingdomcore.gear.GearDefinition d : com.dominiontrademarketing.kingdomcore.gear.Gear.definitions()) {
+            if (d.classId().equals("warrior") && d.tier() == 1) set = d.id();
+        }
+        cmd(s, "item replace entity @s armor.head with kingdom_core:" + set + "_helmet");
+        cmd(s, "item replace entity @s armor.chest with kingdom_core:" + set + "_chestplate");
+        cmd(s, "item replace entity @s armor.legs with kingdom_core:" + set + "_leggings");
+        cmd(s, "item replace entity @s armor.feet with kingdom_core:" + set + "_boots");
+        waitFor(s, "the armor back on", () -> !Minecraft.getInstance().player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).isEmpty(), 20 * 5);
+        cmd(s, "kingdom wardrobe toggle all");
+        waitFor(s, "all four pieces hidden", () -> {
+            com.dominiontrademarketing.kingdomcore.look.WardrobeClient.Look look =
+                    com.dominiontrademarketing.kingdomcore.look.WardrobeClient.of(Minecraft.getInstance().player);
+            return look != null && look.hidden() == 15 && KingdomMenu.tabOf(Minecraft.getInstance().screen) == KingdomMenu.Tab.WARDROBE;
+        }, 20 * 5);
+        close(s);
+        waitTicks(s, 5);
+        run(s, () -> {
+            hiddenMark = com.dominiontrademarketing.kingdomcore.look.WardrobeClient.hiddenSkipped();
+            lookArmorMark = com.dominiontrademarketing.kingdomcore.look.GearLookClient.armorDrawn();
+        });
+        waitFor(s, "hidden armor pieces skipped", () ->
+                com.dominiontrademarketing.kingdomcore.look.WardrobeClient.hiddenSkipped() >= hiddenMark + 16, 20 * 5);
+        check(s, () -> com.dominiontrademarketing.kingdomcore.look.GearLookClient.armorDrawn() == lookArmorMark ? null
+                : "hidden armor was still drawn (" + (com.dominiontrademarketing.kingdomcore.look.GearLookClient.armorDrawn() - lookArmorMark) + " pieces)");
+        shot(s, "armor-hidden");
+        cmd(s, "kingdom wardrobe toggle none");
+        waitFor(s, "all four pieces showing again", () ->
+                com.dominiontrademarketing.kingdomcore.look.WardrobeClient.of(Minecraft.getInstance().player) == null
+                        && KingdomMenu.tabOf(Minecraft.getInstance().screen) == KingdomMenu.Tab.WARDROBE, 20 * 5);
+        close(s);
+        run(s, () -> lookArmorMark = com.dominiontrademarketing.kingdomcore.look.GearLookClient.armorDrawn());
+        waitFor(s, "the armor drawn again once shown", () ->
+                com.dominiontrademarketing.kingdomcore.look.GearLookClient.armorDrawn() >= lookArmorMark + 16, 20 * 5);
+    }
+
     private static void gearLookbook(List<Step> s) {
+        wardrobePage(s);
         // One tier from each armor look step (look/GearLooks: tiers 2-3, 4-5, 6-7 and 8-9 share a look).
         int[] tiers = {1, 2, 4, 6, 8, 10};
         check(s, () -> com.dominiontrademarketing.kingdomcore.look.GearLookClient.weaponModels() >= 40
@@ -1508,6 +1609,7 @@ public final class PlaytestClient {
                 shot(s, name + "-front");
             }
         }
+        costumeLookbook(s);
         run(s, () -> {
             Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
             Minecraft.getInstance().options.hideGui = false;
