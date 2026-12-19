@@ -112,6 +112,7 @@ public final class PlaytestClient {
         SECTION_KEYS.put("Caves: marked cave entrances you can walk down", "caves");
         SECTION_KEYS.put("World ambience: fireflies, falling leaves, pollen, birds", "ambience");
         SECTION_KEYS.put("Watchtowers: a tower on a hilltop, the view from the top, ringing the bell", "towers");
+        SECTION_KEYS.put("Wild roads: the road on from a town road's end", "roads");
         SECTION_KEYS.put("Lighting: how bright the town, the night, the wilds and an unlit cave room look", "lighting");
     }
     /** Sections that need another one first in a targeted run (fast travel needs the Naga gate visited). */
@@ -375,6 +376,9 @@ public final class PlaytestClient {
 
         section(s, "Watchtowers: a tower on a hilltop, the view from the top, ringing the bell");
         later(s, PlaytestClient::towers);
+
+        section(s, "Wild roads: the road on from a town road's end");
+        later(s, PlaytestClient::roads);
 
         section(s, "Lighting: how bright the town, the night, the wilds and an unlit cave room look");
         later(s, PlaytestClient::lighting);
@@ -2325,6 +2329,62 @@ public final class PlaytestClient {
             shot(x, "tower-survey-done");
             check(x, () -> chatAll().contains("Fast travel here is unlocked") ? null : "ringing the bell didn't finish a survey (chat: " + chatSince() + ")");
             run(x, () -> note("watchtower: " + name + " at " + bell.toShortString()));
+        });
+    }
+
+    /** Builds the start of the wild road nearest the town's south gate, stands on it and walks along it. */
+    private static void roads(List<Step> s) {
+        cmd(s, "time set noon");
+        cmd(s, "weather clear");
+        cmd(s, "gamemode survival");
+        later(s, x -> {
+            int[] c = pos("spawn");
+            // the town's south road ends about 320 blocks south of the main gate
+            tp(x, c[0] + 0.5, c[1] + 40, c[2] + 300.5, c[0], c[1], c[2] + 400);
+            run(x, () -> chatMark = CHAT.size());
+            cmd(x, "kingdom admin wild roads build");
+            waitFor(x, "a wild road", () -> chatSince().contains("ROAD ") || chatSince().contains("No wild roads") || chatSince().contains("No town roads"), 20 * 240);
+            check(x, () -> chatSince().contains("ROAD ") ? null : "no wild road was built (chat: " + chatSince() + ")");
+            // the road must really be there: most cells of the first stretches paved, no step over one block
+            check(x, () -> {
+                var m = java.util.regex.Pattern.compile("paved (\\d+) of (\\d+) cells, blocked \\d+.*?, biggest step ([0-9.]+), jumps (\\d+)").matcher(chatSince());
+                if (!m.find()) return chatSince().contains("ROAD ") ? "the road report has no paved count (chat: " + chatSince() + ")" : null;
+                int paved = Integer.parseInt(m.group(1)), cells = Integer.parseInt(m.group(2)), jumps = Integer.parseInt(m.group(4));
+                double step = Double.parseDouble(m.group(3));
+                if (paved * 10 < cells * 7) return "only " + paved + " of " + cells + " road cells are paved (chat: " + chatSince() + ")";
+                if (step > 1) return "the road has a step of " + step + " blocks (chat: " + chatSince() + ")";
+                if (chatSince().contains("NO route")) return "the road is a straight line, no route was found (chat: " + chatSince() + ")";
+                // a full-block step every other cell is a staircase to jump up, not a road
+                return jumps * 4 > paved ? "the road is a staircase: " + jumps + " jumps in " + paved + " paved cells (chat: " + chatSince() + ")" : null;
+            });
+            waitTicks(x, 100);
+            shot(x, "road-start");
+            double[] at = new double[3];
+            run(x, () -> {
+                var pl = Minecraft.getInstance().player;
+                var p = pl.blockPosition();
+                at[0] = pl.getX();
+                at[1] = pl.getY();
+                at[2] = pl.getZ();
+                var under = Minecraft.getInstance().level.getBlockState(p.below());
+                var feet = Minecraft.getInstance().level.getBlockState(p);
+                note("standing on " + under.getBlock().getName().getString() + " / " + feet.getBlock().getName().getString() + " at " + p.toShortString());
+            });
+            cmd(x, "time set 13000");
+            waitTicks(x, 60);
+            shot(x, "road-dusk-lanterns");
+            cmd(x, "time set noon");
+            // from above and behind, along the road
+            cmd(x, "gamemode spectator");
+            cmd(x, "tp @s ^ ^10 ^-8");
+            cmd(x, "tp @s ~ ~ ~ ~ 30");
+            waitTicks(x, 80);
+            shot(x, "road-overview");
+            later(x, y -> {
+                cmd(y, String.format(java.util.Locale.ROOT, "tp @s %.2f %.2f %.2f", at[0], at[1], at[2]));
+                cmd(y, "gamemode survival");
+            });
+            cmd(x, "time set noon");
         });
     }
 
