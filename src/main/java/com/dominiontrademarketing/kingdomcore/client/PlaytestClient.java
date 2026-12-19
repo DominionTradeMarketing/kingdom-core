@@ -1877,6 +1877,11 @@ public final class PlaytestClient {
         // so this section also works on its own in a targeted run
         int[] w = wild();
         tp(s, w[0] + 0.5, w[1] + 1, w[2] + 0.5, w[0], w[1] + 1, w[2] - 12);
+        // A boss spawned before the client has the land around it is sent late (run 50428643756: the first two
+        // took over a minute to show up), so wait for the land, then a few seconds for the server to settle.
+        waitFor(s, "the wilds around the rare boss spot to load", PlaytestClient::landLoaded, 20 * 60);
+        waitTicks(s, 60);
+
         for (RareBosses.Boss boss : RareBosses.BOSSES) {
             if (boss.nightOnly()) cmd(s, "time set midnight");
             cmd(s, "kingdom admin rareboss spawn " + boss.id());
