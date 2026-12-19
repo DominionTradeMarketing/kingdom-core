@@ -334,28 +334,28 @@ public final class CombatSelfTest {
         if (RangedFeel.pointBlank(hero, mark)) bad.add("point-blank shove at 10 blocks");
 
         // Triple Shot: all three arrows curve onto the enemy at the crosshair, even with another enemy right by a
-        // side arrow's line.
-        Monster side = spawn(level, center.offset(10, 0, 1), mobs);
+        // side arrow's line. Its own lane, clear of the mobs the other checks left standing.
+        Monster focusMark = spawn(level, center.offset(10, 0, -6), mobs);
+        Monster side = spawn(level, center.offset(10, 0, -5), mobs);
+        Vec3 fc = focusMark.getBoundingBox().getCenter();
         Vec3 heroAt = hero.position();
         float yRot = hero.getYRot(), xRot = hero.getXRot();
-        hero.moveTo(c.x - 10, mark.getY(), c.z, 0, 0);
-        hero.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, c);
+        hero.moveTo(fc.x - 10, focusMark.getY(), fc.z, 0, 0);
+        hero.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, fc);
         var arrowsBox = hero.getBoundingBox().inflate(3);
         level.getEntitiesOfClass(net.minecraft.world.entity.projectile.Arrow.class, arrowsBox).forEach(net.minecraft.world.entity.Entity::discard);
         var focus = RangedFeel.focusTarget(hero);
-        if (focus != mark) bad.add("Triple Shot focus is " + (focus == null ? "nobody" : focus == side ? "the side enemy" : focus.getName().getString())
-                + " (hero eye " + hero.getEyePosition() + " view " + hero.getViewVector(1f) + ", mark " + c + " alive " + mark.isAlive()
-                + " sight " + hero.hasLineOfSight(mark) + " look " + Abilities.lookTarget(hero, 48) + ")");
+        if (focus != focusMark) bad.add("Triple Shot focus is " + (focus == null ? "nobody" : focus == side ? "the side enemy" : focus.toString()));
         com.dominiontrademarketing.kingdomcore.skills.ArcherSkills.tripleShot(hero);
         var fan = level.getEntitiesOfClass(net.minecraft.world.entity.projectile.Arrow.class, arrowsBox, a -> a.getTags().contains(Abilities.SKILL_PROJECTILE));
         if (fan.size() != 3) bad.add("Triple Shot made " + fan.size() + " arrows");
         for (var a : fan) {
             int id = RangedFeel.aimTargetId(a);
-            if (id != mark.getId()) bad.add("a Triple Shot arrow aims at " + (id == side.getId() ? "the side enemy" : id < 0 ? "nothing" : "entity " + id)
-                    + " (tags " + a.getTags() + ", speed " + a.getDeltaMovement().length() + ")");
+            if (id != focusMark.getId()) bad.add("a Triple Shot arrow aims at " + (id == side.getId() ? "the side enemy" : id < 0 ? "nothing" : "entity " + id));
             a.discard();
         }
         side.discard();
+        focusMark.discard();
         hero.moveTo(heroAt.x, heroAt.y, heroAt.z, yRot, xRot);
 
         // Arcane Burst: every 4th bolt hit.
