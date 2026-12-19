@@ -161,6 +161,7 @@
     ],
     "qol": [
       "src/main/java/com/dominiontrademarketing/kingdomcore/qol/**",
+      "src/main/resources/data/kingdom_core/curios/**",
       "src/main/java/com/dominiontrademarketing/kingdomcore/client/LootBeams.java",
       "src/main/java/com/dominiontrademarketing/kingdomcore/client/PouchScreen.java",
       "src/main/java/com/dominiontrademarketing/kingdomcore/rules/ContractSettings.java",

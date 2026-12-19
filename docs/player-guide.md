@@ -63,6 +63,7 @@ Each `## ` heading becomes one page in Xela's notes.
 - There is no hunger. Food heals you instead; you can't eat at full health.
 - Out of combat (about 10 seconds without being hit) your health refills by itself, except while poisoned, withering or burning, and not inside dungeon runs.
 - When you die you can lose some of the coins you carry. Low-level players are safe. Banked coins are never lost.
+- Dying never takes your gear: weapons, armor, your offhand and your jewelry (rings, amulet, charm) stay on you. Everything else waits in a grave where you fell.
 
 ## Getting stronger
 

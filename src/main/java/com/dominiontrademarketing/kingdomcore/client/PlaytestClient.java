@@ -978,6 +978,11 @@ public final class PlaytestClient {
         // dying in town: the grave
         cmd(s, "give @s minecraft:torch 20");
         cmd(s, "give @s minecraft:oak_log 16");
+        // jewelry is worn gear: it stays on through a death (it used to fall on the ground as loose items)
+        cmd(s, "curios replace ring 0 @s with kingdom_core:ruby_ring 1");
+        cmd(s, "curios replace necklace 0 @s with kingdom_core:valor_amulet 1");
+        cmd(s, "curios replace charm 0 @s with kingdom_core:misers_charm 1");
+        waitFor(s, "the ring, amulet and charm on", () -> wornAccessories().size() == 3, 100);
         cmd(s, "kill @s");
         waitFor(s, "the death screen", () -> Minecraft.getInstance().screen instanceof net.minecraft.client.gui.screens.DeathScreen, 100);
         run(s, () -> {
@@ -998,6 +1003,16 @@ public final class PlaytestClient {
             return g != null && ClientState.str(g, "text").contains("grave") && g.has("x") ? null : "the HUD doesn't point at the grave (" + g + ")";
         });
         shot(s, "grave-compass-hud");
+        check(s, () -> {
+            List<String> worn = wornAccessories();
+            return worn.size() == 3 ? null : "after dying only these accessories are still worn: " + worn + " (want ring, amulet, charm)";
+        });
+        check(s, () -> {
+            for (ItemStack st : Minecraft.getInstance().player.getInventory().items)
+                if (PLAYTEST_JEWELRY.contains(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).getPath())) return "an accessory came back in the bag, not worn: " + st;
+            return null;
+        });
+        cmd(s, "curios clear @s");
         later(s, x -> {
             JsonObject g = ClientState.goal();
             if (g == null || !g.has("x")) return;
@@ -3205,6 +3220,19 @@ public final class PlaytestClient {
             }
             return false;
         });
+    }
+
+    private static final java.util.Set<String> PLAYTEST_JEWELRY = java.util.Set.of("ruby_ring", "valor_amulet", "misers_charm");
+
+    /** The play test's ring, amulet and charm in the player's Curios slots, as the client sees them. */
+    private static List<String> wornAccessories() {
+        List<String> out = new java.util.ArrayList<>();
+        var p = Minecraft.getInstance().player;
+        if (p == null) return out;
+        top.theillusivec4.curios.api.CuriosApi.getCuriosInventory(p).ifPresent(h -> h
+                .findCurios(st -> PLAYTEST_JEWELRY.contains(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).getPath()))
+                .forEach(r -> out.add(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(r.stack().getItem()).getPath())));
+        return out;
     }
 
     private static void cmd(List<Step> s, String command) {
