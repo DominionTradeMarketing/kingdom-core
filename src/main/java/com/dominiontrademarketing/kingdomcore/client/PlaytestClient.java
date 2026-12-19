@@ -2096,7 +2096,7 @@ public final class PlaytestClient {
             });
             shot(x, "cave-inside");
             // light in the cave: glow spots around us and the lantern trail on from the foot of the stairs
-            cmd(x, "kingdom admin caves light");
+            cmd(x, "kingdom admin caves light " + e[0] + " " + e[1] + " " + e[2]);
             waitFor(x, "the cave light report", () -> chatAll().contains("CAVE_LIGHT "), 200);
             run(x, () -> {
                 String chat = chatAll();

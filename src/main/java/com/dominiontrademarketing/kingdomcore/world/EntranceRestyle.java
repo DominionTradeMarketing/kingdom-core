@@ -29,7 +29,8 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
  * {@link WorldGen#STYLE_PASS}. A couple of milliseconds a tick at most.
  */
 public final class EntranceRestyle {
-    public static final int VERSION = 1;
+    /** 2: also closes up entrances that crowd another (chunks looked at by version 1 get another look). */
+    public static final int VERSION = 2;
     private static final long BUDGET_NS = 2_000_000L;
     private static final Queue<Long> QUEUE = new ConcurrentLinkedQueue<>();
     private static final Set<Long> QUEUED = ConcurrentHashMap.newKeySet();

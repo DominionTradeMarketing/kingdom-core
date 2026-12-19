@@ -466,15 +466,30 @@ public final class CaveLight {
             }
         }
         int posts = -1, route = 0;
+        String why = "";
         if (entrance != null) {
             route = route(level, entrance).size();
+            if (route == 0) why = " (" + whyNoRoute(level, entrance) + ")";
             LevelChunk chunk = level.getChunkSource().getChunkNow(entrance.getX() >> 4, entrance.getZ() >> 4);
             if (chunk != null && chunk.getData(WorldGen.LIGHT_PASS.get()) < DONE) {
                 posts = trail(level, entrance);
                 set(chunk, DONE);
             }
         }
-        return "CAVE_LIGHT nodes=" + nodes + " lichen=" + lichen + " trail=" + posts + " route=" + route;
+        int lanterns = 0;
+        if (entrance != null) {
+            for (BlockPos p : BlockPos.betweenClosed(entrance.offset(-40, -45, -40), entrance.offset(40, 3, 40))) if (level.getBlockState(p).is(Blocks.LANTERN)) lanterns++;
+        }
+        return "CAVE_LIGHT nodes=" + nodes + " lichen=" + lichen + " trail=" + posts + " route=" + route + why + " lanterns=" + lanterns
+                + (entrance == null ? " entrance=none" : " entrance=" + entrance.toShortString().replace(",", ""));
+    }
+
+    /** Why {@link #route} found nothing from {@code outside} (for the report). */
+    static String whyNoRoute(ServerLevel level, BlockPos outside) {
+        for (int dy = 1; dy >= -2; dy--) if (standable(level, outside.above(dy))) return "a spot to stand, but no covered cave in reach";
+        BlockPos f = outside.below();
+        return "nowhere to stand at the entrance: " + net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(outside).getBlock()).getPath()
+                + " on " + net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(f).getBlock()).getPath();
     }
 
     /** {@link #lightNow} around {@code near}, with the nearest marked entrance within 64 blocks. */
