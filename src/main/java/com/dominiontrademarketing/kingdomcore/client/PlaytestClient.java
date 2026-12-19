@@ -1840,8 +1840,8 @@ public final class PlaytestClient {
 
     /**
      * Third person you can play in, first person that feels alive (person 2026-12-19). Over-the-shoulder F5 view: the
-     * camera sits behind and to the right, the crosshair is drawn on what the aim ray really hits (a dummy 3.5 blocks
-     * out), U swaps shoulders, a wall right behind pulls the camera in without showing the inside of a block, and a
+     * camera sits behind and to the right, the crosshair is drawn on what the aim ray really hits (a dummy 2.5 blocks
+     * out, inside the 3-block reach), U swaps shoulders, a wall right behind pulls the camera in without showing the inside of a block, and a
      * hit lands in third person. First person: strafing tilts the view. On the stone pad {@link #combat} built.
      */
     private static void cameraFeel(List<Step> s, double[] home) {
@@ -1850,7 +1850,7 @@ public final class PlaytestClient {
         later(s, x -> {
             cmd(x, String.format(Locale.ROOT, "tp @s %.1f 181 %.1f 0 0", home[0], home[2]));
             cmd(x, String.format(Locale.ROOT, "summon minecraft:husk %.1f 181 %.1f {NoAI:1b,NoGravity:1b,PersistenceRequired:1b,Tags:[\"pt_dummy\"],"
-                    + "Health:1000f,attributes:[{id:\"minecraft:generic.max_health\",base:1000}]}", home[0], home[2] + 3.5));
+                    + "Health:1000f,attributes:[{id:\"minecraft:generic.max_health\",base:1000}]}", home[0], home[2] + 2.5));
         });
         waitTicks(s, 30);
         run(s, () -> {
@@ -1869,7 +1869,7 @@ public final class PlaytestClient {
         shot(s, "camera-third-person-shoulder");
         check(s, () -> {
             Minecraft mc = Minecraft.getInstance();
-            Entity d = dummyAt(home[0], home[2] + 3.5);
+            Entity d = dummyAt(home[0], home[2] + 2.5);
             note(String.format(Locale.ROOT, "shoulder cam: %.2f blocks from the eyes, %.2f to the right; crosshair at %.0f,%.0f of %dx%d (%d frames), on enemy %s, aim hits %s",
                     ShoulderCam.lastDistance, ShoulderCam.lastRight, ShoulderCam.crossX, ShoulderCam.crossY,
                     mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight(), ShoulderCam.crosshairFrames,
@@ -1913,8 +1913,8 @@ public final class PlaytestClient {
         });
         // a wall right behind: the camera comes in and never ends up inside the stone
         later(s, x -> {
-            cmd(x, String.format(Locale.ROOT, "fill %d 181 %d %d 184 %d minecraft:stone", (int) Math.floor(home[0]) - 3, (int) Math.floor(home[2]) - 2,
-                    (int) Math.floor(home[0]) + 3, (int) Math.floor(home[2]) - 2));
+            cmd(x, String.format(Locale.ROOT, "fill %d 181 %d %d 184 %d minecraft:stone", (int) Math.floor(home[0]) - 3, (int) Math.floor(home[2]) - 3,
+                    (int) Math.floor(home[0]) + 3, (int) Math.floor(home[2]) - 3));
             cmd(x, String.format(Locale.ROOT, "tp @s %.1f 181 %.1f 0 0", home[0], home[2]));
         });
         waitTicks(s, 30);
@@ -1924,11 +1924,11 @@ public final class PlaytestClient {
             var cam = mc.gameRenderer.getMainCamera().getPosition();
             var state = mc.level.getBlockState(net.minecraft.core.BlockPos.containing(cam));
             note(String.format(Locale.ROOT, "wall behind: camera %.2f blocks from the eyes, in %s", ShoulderCam.lastDistance, state.getBlock()));
-            if (ShoulderCam.lastDistance > 2.0) return "camera went through the wall 1.5 blocks behind (" + ShoulderCam.lastDistance + ")";
+            if (ShoulderCam.lastDistance > 2.4) return "camera went through the wall 2 blocks behind (" + ShoulderCam.lastDistance + ")";
             return state.isSolidRender(mc.level, net.minecraft.core.BlockPos.containing(cam)) ? "camera ended up inside the wall" : null;
         });
-        later(s, x -> cmd(x, String.format(Locale.ROOT, "fill %d 181 %d %d 184 %d minecraft:air", (int) Math.floor(home[0]) - 3, (int) Math.floor(home[2]) - 2,
-                (int) Math.floor(home[0]) + 3, (int) Math.floor(home[2]) - 2)));
+        later(s, x -> cmd(x, String.format(Locale.ROOT, "fill %d 181 %d %d 184 %d minecraft:air", (int) Math.floor(home[0]) - 3, (int) Math.floor(home[2]) - 3,
+                (int) Math.floor(home[0]) + 3, (int) Math.floor(home[2]) - 3)));
         // first person: strafing right tilts the view
         final float[] most = new float[1];
         run(s, () -> {
