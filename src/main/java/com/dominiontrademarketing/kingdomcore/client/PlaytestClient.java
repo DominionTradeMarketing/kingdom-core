@@ -1885,10 +1885,17 @@ public final class PlaytestClient {
                     + " if loaded " + x2 + " " + y + " " + z1 + " if loaded " + x1 + " " + y + " " + z2
                     + " if loaded " + x2 + " " + y + " " + z2);
         });
-        waitFor(s, "the yard loaded reply", () -> CHAT.size() - chatMark >= 1, 400);
+        // The reply can take a while when the server is busy loading the yard (batch run 2026-12-19: 25 s), so a
+        // slow reply is not a failure: wait up to a minute, then check again.
+        s.add((mc, t) -> CHAT.size() - chatMark >= 1 || t >= 1200);
         later(s, x -> {
             String reply = chatSince();
             if (reply.contains("Test passed")) return;
+            if (reply.isEmpty() && attempt < 12) {
+                note("no reply to the yard loaded check yet (attempt " + attempt + "), asking again");
+                yardLoaded(x, x1, x2, y, z1, z2, attempt + 1);
+                return;
+            }
             if (attempt >= 12) {
                 problem("the enemy yard never finished loading (chat: " + reply + ")");
                 return;
