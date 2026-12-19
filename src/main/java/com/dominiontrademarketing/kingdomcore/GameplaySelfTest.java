@@ -625,6 +625,8 @@ public final class GameplaySelfTest {
     private static String coins(FakePlayer hero) {
         List<String> bad = new ArrayList<>();
         PlayerRecord r = KingdomData.get(hero.server).player(hero.getUUID());
+        long bank0 = r.bank;
+        r.bank = 0;
         r.coins = 10;
         if (Coins.spend(hero, 11)) bad.add("spent more than the balance");
         if (r.coins != 10) bad.add("failed spend changed the balance");
@@ -636,7 +638,20 @@ public final class GameplaySelfTest {
         r.coins = Long.MAX_VALUE - 1;
         Coins.give(hero, 1000, null);
         if (r.coins < 0) bad.add("balance overflowed");
+        // the bank pays: carried coins first, then the bank covers the rest
+        r.coins = 30;
+        r.bank = 100;
+        if (Coins.balance(hero.server, hero.getUUID()) != 130) bad.add("balance isn't carried + banked");
+        if (!Coins.spend(hero, 50) || r.coins != 0 || r.bank != 80) bad.add("bank top-up: carry " + r.coins + ", bank " + r.bank);
+        if (Coins.spend(hero, 81) || r.bank != 80) bad.add("spent more than carried + banked");
+        if (!Coins.spend(hero, 80) || r.bank != 0) bad.add("exact spend from the bank");
+        // cash-only deals ignore the bank
+        r.coins = 5;
+        r.bank = 500;
+        if (Coins.spendCash(hero, 6) || r.coins != 5 || r.bank != 500) bad.add("cash deal took bank coins");
+        if (!Coins.spendCash(hero, 5) || r.coins != 0 || r.bank != 500) bad.add("cash deal");
         r.coins = 0;
+        r.bank = bank0;
         return verdict(bad, "");
     }
 

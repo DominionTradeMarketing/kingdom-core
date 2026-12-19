@@ -20,6 +20,8 @@ public final class PlayerRecord {
     public long bank = 0;
     /** Last day (contracts day number) bank interest was paid for; -1 before the first bank visit. */
     public long bankDay = -1;
+    /** Pocket money picked at the Banker: carried coins above it go to the bank in town; -1 = the default. */
+    public long pocket = -1;
     /** Skills bought, per class id. Kept when switching class. */
     public final Map<String, Set<String>> skills = new LinkedHashMap<>();
     /** Active skill in each key slot (Z, X, C, V), per class id. Empty string = nothing. */
@@ -168,6 +170,7 @@ public final class PlayerRecord {
         t.putLong("coins", coins);
         t.putLong("bank", bank);
         t.putLong("bankDay", bankDay);
+        t.putLong("pocket", pocket);
         CompoundTag sk = new CompoundTag();
         skills.forEach((cls, set) -> sk.put(cls, strings(set)));
         t.put("skills", sk);
@@ -260,6 +263,7 @@ public final class PlayerRecord {
         r.coins = t.getLong("coins");
         r.bank = Math.max(0, t.getLong("bank"));
         r.bankDay = t.contains("bankDay") ? t.getLong("bankDay") : -1;
+        r.pocket = t.contains("pocket") ? t.getLong("pocket") : -1;
         CompoundTag sk = t.getCompound("skills");
         for (String cls : sk.getAllKeys()) readStrings(sk.getList(cls, Tag.TAG_STRING), r.skillsFor(cls));
         CompoundTag sl = t.getCompound("slots");

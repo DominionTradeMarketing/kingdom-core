@@ -76,7 +76,9 @@ public final class KingdomBook {
         o.addProperty("npcSlots", k.npcSlots(clan.tier));
         o.addProperty("wages", ClanNpcs.wages(clan));
         o.addProperty("unpaid", clan.unpaid);
-        o.addProperty("coins", KingdomData.get(player.server).player(player.getUUID()).coins);
+        o.addProperty("coins", com.dominiontrademarketing.kingdomcore.economy.Coins.balance(player.server, player.getUUID()));
+        o.addProperty("carried", KingdomData.get(player.server).player(player.getUUID()).coins);
+        o.addProperty("banked", KingdomData.get(player.server).player(player.getUUID()).bank);
         o.addProperty("heart", clan.hasHeart());
         // the kingdom's next first step (Heart, theme, Keep, Steward), shown at the top of the book with its button glowing
         JsonObject guideStep = KingdomGuide.json(player);

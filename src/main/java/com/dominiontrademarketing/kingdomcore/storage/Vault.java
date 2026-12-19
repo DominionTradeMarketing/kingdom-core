@@ -126,7 +126,7 @@ public final class Vault {
         o.add("items", items);
         o.addProperty("size", size(box));
         o.addProperty("nextCost", nextCost(box));
-        o.addProperty("coins", KingdomData.get(p.server).player(p.getUUID()).coins);
+        o.addProperty("coins", com.dominiontrademarketing.kingdomcore.economy.Coins.balance(p.server, p.getUUID()));
         // inventory items' tiers and locks, so the compare pane can show them for hovered inventory gear too
         JsonObject inv = new JsonObject();
         Inventory in = p.getInventory();
@@ -324,7 +324,7 @@ public final class Vault {
         long cost = nextCost(box);
         if (cost < 0) return Chat.info("Your Vault is as big as it gets (" + size(box) + " slots).");
         if (!Coins.spend(p, cost)) return Chat.error("Expanding costs " + cost + " coins. You have "
-                + KingdomData.get(p.server).player(p.getUUID()).coins + ".");
+                + com.dominiontrademarketing.kingdomcore.economy.Coins.balance(p.server, p.getUUID()) + ".");
         box.expansions++;
         StorageData.get(p.server).setDirty();
         send(p);

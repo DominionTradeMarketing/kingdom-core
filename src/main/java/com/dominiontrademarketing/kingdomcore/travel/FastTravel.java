@@ -190,7 +190,7 @@ public final class FastTravel {
         here.add(player.getBlockZ());
         o.add("here", here);
         o.addProperty("overworld", player.level().dimension().equals(Level.OVERWORLD));
-        o.addProperty("coins", KingdomData.get(player.server).player(player.getUUID()).coins);
+        o.addProperty("coins", com.dominiontrademarketing.kingdomcore.economy.Coins.balance(player.server, player.getUUID()));
         String blocked = blockedReason(player);
         if (blocked != null) o.addProperty("blocked", blocked);
         JsonArray arr = new JsonArray();
@@ -236,7 +236,7 @@ public final class FastTravel {
         double d = distance(player, p);
         if (d >= 0 && d < settings().minDistance()) return Chat.error("You're already at " + p.name() + ".");
         int cost = cost(player, p);
-        long coins = KingdomData.get(player.server).player(player.getUUID()).coins;
+        long coins = com.dominiontrademarketing.kingdomcore.economy.Coins.balance(player.server, player.getUUID());
         if (coins < cost) return Chat.error("Travelling to " + p.name() + " costs " + cost + " coins. You have " + coins + ".");
         if (player.isPassenger()) player.stopRiding();
         int warm = settings().warmupSeconds();

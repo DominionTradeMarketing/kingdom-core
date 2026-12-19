@@ -271,6 +271,14 @@ public final class VitalsHud {
         int x = rightEdge - font.width(text) - 6;
         chip(g, font, text, x, y, 0xFFFFD84A);
         HudArt.icon(g, "coin", x + 2, y, 10);
+        // the bank next to the purse: prices draw on it too, so it's money you have (carried coins first)
+        long bank = ClientState.bank();
+        if (bank > 0) {
+            String banked = "    " + String.format(java.util.Locale.ROOT, "%,d", bank);
+            int bx = x - font.width(banked) - 10;
+            chip(g, font, banked, bx, y, 0xFFE8D9A8);
+            HudArt.icon(g, "bank", bx + 2, y, 10);
+        }
         long age = now - gainedAt;
         if (gained > 0 && age < POPUP_MS) {
             float t = age / (float) POPUP_MS;

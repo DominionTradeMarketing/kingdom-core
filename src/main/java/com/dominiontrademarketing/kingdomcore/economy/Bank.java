@@ -44,8 +44,11 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
  * The town bank. Coins a player carries (the HUD purse) can be lost on death: a small share, capped, never below the
  * safe level and never in a dungeon. Coins in the bank are always safe and earn a little interest once a day (the
  * daily reset of contracts.json; missed days catch up when the player next logs in, up to a limit). Deposit and
- * withdraw at the Banker in the market house. Coins go to other players with /pay (from what you carry, anywhere) or
- * from the Banker's menu (from the bank), and to the clan bank from the Banker's menu. Numbers: kingdom_settings/bank.json.
+ * withdraw at the Banker in the market house. Every price in the game is paid from carried coins first and then the bank
+ * (Coins.spend), so banked coins are the everyday money. Walking into the town or your own kingdom banks carried coins
+ * above your pocket money (picked at the Banker). Cash (carried coins) is for cash-only deals: /pay from anywhere,
+ * Grimtooth's toll, and it's what thieves steal and deaths drop. Coins go to other players with /pay or from the Banker's
+ * menu (from the bank), and to the clan bank from the Banker's menu. Numbers: kingdom_settings/bank.json.
  */
 public final class Bank {
     private Bank() {}
@@ -111,10 +114,46 @@ public final class Bank {
         if (event.getEntity() instanceof ServerPlayer p && !(p instanceof FakePlayer)) payInterest(p);
     }
 
-    /** Once a minute, pays the new day's interest to players who are online when the day turns. */
+    /**
+     * Every few seconds banks carried coins above the pocket money of players in the town or their own kingdom; once a
+     * minute pays the new day's interest to players who are online when the day turns.
+     */
     private static void onTick(ServerTickEvent.Post event) {
-        if (++tick % 1200 != 0) return;
+        ++tick;
+        if (tick % 100 == 0) {
+            for (ServerPlayer p : event.getServer().getPlayerList().getPlayers()) {
+                if (!(p instanceof FakePlayer) && p.isAlive() && safeHome(p)) autoBank(p);
+            }
+        }
+        if (tick % 1200 != 0) return;
         for (ServerPlayer p : event.getServer().getPlayerList().getPlayers()) payInterest(p);
+    }
+
+    /** True in the town (and spawn) or inside the walls of the player's own kingdom: where coins get banked by themselves. */
+    static boolean safeHome(ServerPlayer p) {
+        var o = com.dominiontrademarketing.kingdomcore.land.Land.ownerAt(p.server, p.level().dimension(), p.blockPosition());
+        if (o == null) return false;
+        if (o.clan() != null) return o.clan().members.contains(p.getUUID());
+        return o.label().equals("the town") || o.label().equals("the spawn");
+    }
+
+    /** Banks carried coins above the player's pocket money. Returns how many were banked. */
+    static long autoBank(ServerPlayer p) {
+        PlayerRecord r = record(p);
+        long n = BankSettings.autoDeposit(r.coins, settings().pocket(r.pocket));
+        if (n <= 0) return 0;
+        open(r, p);
+        r.coins -= n;
+        r.bank = Wallet.add(r.bank, n);
+        KingdomData.get(p.server).setDirty();
+        com.dominiontrademarketing.kingdomcore.network.Toasts.reward(p, "Banked " + coins(n), "safe in the bank");
+        p.level().playSound(null, p.blockPosition(), SoundEvents.CHAIN_PLACE, SoundSource.PLAYERS, 0.5f, 1.6f);
+        ClientSync.sync(p, false);
+        return n;
+    }
+
+    private static String pocketName(long pocket) {
+        return pocket == BankSettings.KEEP_ALL ? "keep everything" : pocket == 0 ? "no cash" : coins(pocket);
     }
 
     /** Pays the interest due since it was last paid. Returns the coins paid. */
@@ -170,6 +209,7 @@ public final class Bank {
         d.chip("Bank " + coins(r.bank), "good");
         long next = s.dailyInterest(r.bank);
         if (next > 0) d.chip("+" + next + " interest tomorrow", "good");
+        long pocket = s.pocket(r.pocket);
 
         if (r.coins > 0) {
             d.section("Deposit");
@@ -197,13 +237,23 @@ public final class Bank {
         } else {
             d.line("You have no coins yet. Bounties, contracts and monsters pay coins; bring them here to keep them safe.");
         }
+        d.section("Pocket money: " + pocketName(pocket));
+        d.info("minecraft:chest", "Auto-banking", "In town or your own kingdom, carried coins above your pocket money go into the bank by themselves.");
+        for (long c : s.pocketChoices()) {
+            if (c != pocket) d.action("minecraft:bundle", "Carry " + pocketName(c), c == 0 ? "Bank every coin" : "Cash for tolls and /pay", "kingdom banker pocket " + c);
+        }
+        if (pocket != BankSettings.KEEP_ALL) d.action("minecraft:barrier", "Keep everything I carry", "Turns auto-banking off", "kingdom banker pocket all");
         com.dominiontrademarketing.kingdomcore.accessory.AccessoryShop.charmRow(p, ROLE, d);
         d.after("## How the bank works");
+        d.after("Your bank pays for everything: shops, the Blacksmith, Wardrobe, mounts, travel and your kingdom take carried coins first, "
+                + "then the rest from the bank. You never need to withdraw to buy things.");
+        d.after("Cash (carried coins) is for cash-only deals: /pay a friend from anywhere and Grimtooth's bridge toll. Thieves can only steal "
+                + "cash, and deaths only drop cash.");
         d.after("When you die you drop " + pct(s.deathLossPercent()) + " of the coins you carry (at most " + s.deathLossMax()
                 + ")" + (s.safeBelowLevel() > 1 ? ", from level " + s.safeBelowLevel() : "") + ". Banked coins are always safe.");
         d.after("Banked coins earn " + pct(s.interestPercent()) + " a day (at most " + s.interestMax() + " a day), even while you're away (up to "
                 + s.catchUpDays() + " days).");
-        d.after("/bank brings you here. /pay <player> <amount> sends carried coins from anywhere.");
+        d.after("/bank brings you here. /pay <player> <amount> sends cash from anywhere.");
         d.close("Goodbye");
         ClientSync.openDialog(p, d);
         return Component.empty();
@@ -307,6 +357,15 @@ public final class Bank {
         return Component.empty();
     }
 
+    /** Sets the pocket money ({@code amount} {@link BankSettings#KEEP_ALL} = keep everything). */
+    public static Component setPocket(ServerPlayer p, long amount) {
+        if (!NpcManager.isNear(p, ROLE)) return tooFar();
+        PlayerRecord r = record(p);
+        r.pocket = Math.max(0, amount);
+        done(p, "Pocket money: " + pocketName(r.pocket) + ".");
+        return Component.empty();
+    }
+
     /** Takes {@code n} coins from the bank or the purse. False if there aren't enough. */
     private static boolean take(PlayerRecord r, String from, long n) {
         if (n <= 0) return false;
@@ -404,6 +463,10 @@ public final class Bank {
                         .then(Commands.literal("all").executes(c -> reply(c, p -> withdraw(p, -1))))
                         .then(Commands.argument("amount", LongArgumentType.longArg(1))
                                 .executes(c -> reply(c, p -> withdraw(p, LongArgumentType.getLong(c, "amount"))))))
+                .then(Commands.literal("pocket")
+                        .then(Commands.literal("all").executes(c -> reply(c, p -> setPocket(p, BankSettings.KEEP_ALL))))
+                        .then(Commands.argument("amount", LongArgumentType.longArg(0))
+                                .executes(c -> reply(c, p -> setPocket(p, LongArgumentType.getLong(c, "amount"))))))
                 .then(Commands.literal("clan")
                         .executes(c -> reply(c, Bank::clanMenu))
                         .then(Commands.argument("from", StringArgumentType.word()).suggests((c, b) -> b.suggest("bank").suggest("carried").buildFuture())
@@ -451,6 +514,7 @@ public final class Bank {
         PlayerRecord f = record(friend);
         LongSupplier was = clock;
         long coins0 = r.coins, bank0 = r.bank, day0 = r.bankDay, fCoins0 = f.coins;
+        long pocket0 = r.pocket;
         int level0 = r.level;
         BankSettings s = settings();
         try {
@@ -526,6 +590,21 @@ public final class Bank {
                     data.clans().remove(clan.id);
                 }
             }
+            // pocket money: auto-banking keeps the pick, banks the rest
+            r.coins = 340;
+            r.bank = 0;
+            r.pocket = -1;
+            long keep = s.pocket(-1);
+            long banked = autoBank(hero);
+            if (banked != Math.max(0, 340 - keep) || r.coins != Math.min(340, keep) || r.bank != banked) bad.add("auto-bank: banked " + banked + ", carry " + r.coins);
+            setPocket(hero, 0);
+            if (r.pocket != 0) bad.add("pocket money not saved");
+            autoBank(hero);
+            if (r.coins != 0 || r.bank != 340) bad.add("pocket 0 left " + r.coins + " carried");
+            setPocket(hero, BankSettings.KEEP_ALL);
+            r.coins = 999;
+            if (autoBank(hero) != 0 || r.coins != 999) bad.add("keep everything still banked coins");
+            r.pocket = -1;
             menu(hero);
             sendMenu(hero);
             sendAmounts(hero, friend);
@@ -534,6 +613,7 @@ public final class Bank {
             r.coins = coins0;
             r.bank = bank0;
             r.bankDay = day0;
+            r.pocket = pocket0;
             r.level = level0;
             f.coins = fCoins0;
             data.setDirty();

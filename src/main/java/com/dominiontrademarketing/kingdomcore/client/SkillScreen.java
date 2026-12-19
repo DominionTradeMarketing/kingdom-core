@@ -141,9 +141,9 @@ public class SkillScreen extends Screen implements LayoutCheck {
             if (!atMaster) {
                 b.active = false;
                 b.setTooltip(Tooltip.create(Component.literal("Talk to the Class Master to pick a class.")));
-            } else if (ClientState.coins() < cost) {
+            } else if (ClientState.spendable() < cost) {
                 b.active = false;
-                b.setTooltip(Tooltip.create(Component.literal("You need " + cost + " coins. You have " + ClientState.coins() + ".")));
+                b.setTooltip(Tooltip.create(Component.literal("You need " + cost + " coins. You have " + ClientState.spendable() + ".")));
             } else if (!first && cost == 0) {
                 b.setTooltip(Tooltip.create(Component.literal("Free: it's in your class's family, and the skills you share come with you.")));
             } else if (!first) {
@@ -163,7 +163,7 @@ public class SkillScreen extends Screen implements LayoutCheck {
             String why = null;
             if (!open) why = tierWhy(cls, ClientState.integer(skill, "tier"));
             else if (!atMaster) why = "Skills are learned at the Class Master.";
-            else if (ClientState.coins() < cost) why = "You need " + cost + " coins. You have " + ClientState.coins() + ".";
+            else if (ClientState.spendable() < cost) why = "You need " + cost + " coins. You have " + ClientState.spendable() + ".";
             if (why != null) {
                 b.active = false;
                 b.setTooltip(Tooltip.create(Component.literal(why)));
@@ -346,7 +346,7 @@ public class SkillScreen extends Screen implements LayoutCheck {
         super.render(g, mouseX, mouseY, partialTick);
         String header = atMaster ? "Class Master" : "Your skills";
         g.drawString(font, header, left + 10, top + 10, 0xFFFFD84A, true);
-        String coins = ClientState.coins() + " coins";
+        String coins = ClientState.spendable() + " coins";
         g.renderItem(ClientState.icon("minecraft:gold_nugget"), left + panelW - 26 - font.width(coins), top + 5);
         g.drawString(font, coins, left + panelW - 8 - font.width(coins), top + 10, 0xFFFFD84A, true);
 
@@ -439,7 +439,7 @@ public class SkillScreen extends Screen implements LayoutCheck {
             boolean owned = ClientState.bool(s, "owned");
             boolean open = tierOpen(cls, ClientState.integer(s, "tier"));
             int cost = ClientState.integer(s, "cost");
-            boolean buyable = own && !owned && open && ClientState.coins() >= cost;
+            boolean buyable = own && !owned && open && ClientState.spendable() >= cost;
             int border = owned ? 0xFF4CC24C : buyable ? 0xFFE0B040 : open ? 0xFF6A6A6A : 0xFF333333;
             if (id.equals(selected)) border = 0xFFFFFFFF;
             Panels.slot(g, x, y, TILE, border, 0xFF101018);

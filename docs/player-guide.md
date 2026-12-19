@@ -51,7 +51,10 @@ Each `## ` heading becomes one page in Xela's notes.
 - Coins are the server's money. You earn them from monster kills, bounties (Bounty Master, repeatable), quests and the story (Tavern Keeper), the King's royal bounties for beaten bosses, boss dungeons, and by selling to the Market Trader or ores and gems to the Jeweler.
 - You spend them on class switches, skills (Class Master), gear (Blacksmith, Market Trader), potions (Alchemist), fast travel, mounts (Stablemaster) and your clan's kingdom.
 - Don't feel like chopping trees or fishing? The Market Trader sells the basics: Food (fish, bread, meat, all marked with how much they heal), Wood (every log, 16 for 5 coins), Stone (cobblestone, sand, glass...), Farming (seeds, crops, bone meal) and Crafting (leather, string, feathers, wool). Ores, ingots, gems, alloys and monster drops are never for sale. Repeatable bounties pay market goods back at what they cost you, so buying skips the grind but never makes coins; gather them yourself for the full pay.
-- Coins you carry can be lost when you die (see the Bank rules). Coins in the bank (Banker, in the market house) are always safe and earn a little interest each day.
+- **Your bank pays for everything.** Every price (shops, Blacksmith, Wardrobe, Vault space, mounts, fast travel, your kingdom and chipping in to the clan bank) takes the coins you carry first, then the rest from your bank. You never have to withdraw to buy something. The HUD shows both: your carried coins, and your bank beside them (the little bank icon).
+- **Auto-banking:** when you walk into the town or your own kingdom, carried coins above your **pocket money** go into the bank by themselves. Pocket money starts at 100; change it at the Banker (no cash, 50, 100, 250, 500, or keep everything).
+- **Cash (coins you carry) is for cash-only deals:** `/pay` a friend from anywhere, and Grimtooth's bridge toll (50, no bank notes). Cash is also what thieves steal and what you can drop when you die, so carry only what you need.
+- Coins in the bank (Banker, in the market house) are always safe and earn a little interest each day.
 
 ## Storing your things
 
@@ -145,6 +148,7 @@ Each `## ` heading becomes one page in Xela's notes.
 - Talk to the Banker in town (`/bank` takes you there) and click **Send to a player**, or type `/kingdom banker send` and pick your friend from the list. No fee.
 - Your friend must be **online**. Coins can't be sent to someone who is offline.
 - You choose whether the coins come from your bank or from the coins you carry.
+- Out in the world, `/pay <player> <amount>` sends cash (coins you carry) from anywhere.
 
 ## Werewolf and vampire curses
 

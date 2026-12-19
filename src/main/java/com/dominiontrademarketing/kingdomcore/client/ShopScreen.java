@@ -299,13 +299,13 @@ public class ShopScreen extends Screen implements LayoutCheck {
         }
         if (junkButton != null) junkButton.active = atNpc && junkItems > 0;
         if (buyBack != null) {
-            buyBack.active = atNpc && selBack != null && ClientState.coins() >= selBack.cost();
+            buyBack.active = atNpc && selBack != null && ClientState.spendable() >= selBack.cost();
             buyBack.setMessage(Component.literal(selBack == null ? "Buy back" : "Buy back for " + selBack.cost() + "c"));
         }
         if (buyOne == null) return;
         boolean can = selected != null && atNpc;
-        buyOne.active = can && ClientState.coins() >= selected.price();
-        buyFive.active = can && ClientState.coins() >= selected.price() * 5L;
+        buyOne.active = can && ClientState.spendable() >= selected.price();
+        buyFive.active = can && ClientState.spendable() >= selected.price() * 5L;
         buyOne.setMessage(Component.literal(selected == null ? "Buy" : "Buy  " + selected.price() + "c"));
         buyFive.setMessage(Component.literal(selected == null ? "Buy 5" : "Buy 5  " + selected.price() * 5 + "c"));
     }
@@ -344,7 +344,7 @@ public class ShopScreen extends Screen implements LayoutCheck {
         Panels.slot(g, left + 8, top + 7, 18, 0xFF8A6A2A, 0xFF101018);
         g.renderItem(ClientState.icon("minecraft:emerald"), left + 9, top + 8);
         int right = left + panelW - 10 - (Nav.canBack() ? Nav.backWidth() + 6 : 0);
-        String coins = ClientState.coins() + " coins";
+        String coins = ClientState.spendable() + " coins";
         int coinsX = right - font.width(coins);
         HudArt.icon(g, "coin", coinsX - 12, top + 5, 10);
         g.drawString(font, coins, coinsX, top + 6, HudStyle.GOLD, false);
@@ -443,7 +443,7 @@ public class ShopScreen extends Screen implements LayoutCheck {
         rowBase(g, x, y, w, hover, it == selBack);
         g.renderItem(it.stack(), x + 4, y + 3);
         g.renderItemDecorations(font, it.stack(), x + 4, y + 3, PouchScreen.compact(it.count()));
-        boolean afford = ClientState.coins() >= it.cost();
+        boolean afford = ClientState.spendable() >= it.cost();
         int px = coinTag(g, String.valueOf(it.cost()), x, y, w, afford ? HudStyle.GOLD : HudStyle.BAD);
         int tx = x + 24;
         g.drawString(font, HudStyle.fit(font, it.name(), px - 14 - tx), tx, y + 3, HudStyle.TEXT, false);
@@ -531,14 +531,14 @@ public class ShopScreen extends Screen implements LayoutCheck {
         }
         BackRow it = selBack;
         int cy = detailHead(g, it.stack(), it.name(), "Sold, x" + it.count());
-        long have = ClientState.coins();
+        long have = ClientState.spendable();
         cy = fact(g, "Costs", it.cost() + (it.cost() == 1 ? " coin" : " coins"), cy, HudStyle.GOLD);
         cy = fact(g, "You have", have + " coins", cy, have >= it.cost() ? HudStyle.GOOD : HudStyle.BAD);
         para(g, "You pay back exactly what the sale gave you. The list clears when the server restarts.", cy + 4, detailBottom() - 2, HudStyle.MUTED);
     }
 
     private void drawRow(GuiGraphics g, Item it, int x, int y, int w, boolean hover, boolean sel) {
-        boolean afford = ClientState.coins() >= it.price();
+        boolean afford = ClientState.spendable() >= it.price();
         rowBase(g, x, y, w, hover, sel);
         g.renderItem(it.stack(), x + 4, y + 3);
         g.renderItemDecorations(font, it.stack(), x + 4, y + 3);
@@ -591,7 +591,7 @@ public class ShopScreen extends Screen implements LayoutCheck {
         }
 
         // Price and what you can afford.
-        long have = ClientState.coins();
+        long have = ClientState.spendable();
         g.fill(x + 4, priceY - 3, x + w - 4, priceY - 2, HudStyle.BAR_LINE);
         HudArt.icon(g, "coin", x + 6, priceY, 10);
         g.drawString(font, selected.price() + " coins", x + 19, priceY + 1, HudStyle.GOLD, false);

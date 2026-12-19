@@ -1,10 +1,12 @@
 {
-  "_about": "The town bank (Banker NPC in the market house). Draft numbers. Coins you carry can be lost on death; banked coins are always safe and earn interest once a day (the daily reset of contracts.json).",
+  "_about": "The town bank (Banker NPC in the market house). Draft numbers. Every price is paid from carried coins first, then the bank. Walking into the town or your own kingdom banks carried coins above your pocket money (pocket_default until you pick one at the Banker). Carried coins (cash) can be lost on death and stolen by thieves, and are what /pay and Grimtooth's toll use; banked coins are always safe and earn interest once a day (the daily reset of contracts.json).",
   "death_loss_percent": 10,
   "death_loss_max": 150,
   "safe_below_level": 5,
   "interest_percent_per_day": 1,
   "interest_max_per_day": 50,
   "catch_up_days": 7,
-  "quick_amounts": [10, 50, 100, 500]
+  "quick_amounts": [10, 50, 100, 500],
+  "pocket_default": 100,
+  "pocket_choices": [0, 50, 100, 250, 500]
 }

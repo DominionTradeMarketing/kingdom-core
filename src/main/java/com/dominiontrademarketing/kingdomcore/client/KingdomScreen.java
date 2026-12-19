@@ -908,18 +908,23 @@ public class KingdomScreen extends Screen implements LayoutCheck {
 
     // ------------------------------------------------------------ Treasury
 
+    private static String fmt(long n) {
+        return String.format(java.util.Locale.ROOT, "%,d", n);
+    }
+
     private void initTreasury() {
         int y = listTop;
         long coins = data.get("coins").getAsLong();
         text(lx, y + 2, "Clan bank: " + data.get("bank").getAsLong() + " coins", 0xFFFFD84A,
                 "Buildings, upgrades, new tiers, themes and wages are paid from here, in coins only. When the bank is short for a building, "
                         + "upgrade or new tier, whoever builds pays the rest from their own coins.", lw);
-        text(lx, y + 12, "Your coins: " + coins, 0xFFB0B0B0, "", lw);
+        text(lx, y + 12, "Your coins: " + fmt(ClientState.integer(data, "carried")) + " + " + fmt(ClientState.integer(data, "banked")) + " banked",
+                0xFFB0B0B0, "Carried coins + your bank. Chipping in takes carried coins first, then your bank.", lw);
         int bw = (lw - 8) / 3;
         int[] amounts = {10, 100, 1000};
         for (int i = 0; i < amounts.length; i++) {
             int amount = amounts[i];
-            Button b = button("+" + amount, lx + i * (bw + 4), y + 24, bw, "Put " + amount + " of your coins in the clan bank.",
+            Button b = button("+" + amount, lx + i * (bw + 4), y + 24, bw, "Put " + amount + " of your coins in the clan bank (carried first, then your bank).",
                     () -> run("kingdom clan bank deposit " + amount, true));
             b.active = coins >= amount;
         }

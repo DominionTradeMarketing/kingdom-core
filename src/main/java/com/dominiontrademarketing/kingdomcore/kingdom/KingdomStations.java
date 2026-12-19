@@ -176,7 +176,7 @@ public final class KingdomStations {
         JsonObject o = new JsonObject();
         o.addProperty("uid", m.uid);
         o.addProperty("title", def.nameIn(m.theme) + " " + Kingdoms.roman(m.level));
-        o.addProperty("coins", KingdomData.get(player.server).player(player.getUUID()).coins);
+        o.addProperty("coins", com.dominiontrademarketing.kingdomcore.economy.Coins.balance(player.server, player.getUUID()));
         Map<String, Integer> have = supplies(player, clan);
         JsonArray recipes = new JsonArray();
         for (StationRecipe r : Definitions.recipes().values()) {

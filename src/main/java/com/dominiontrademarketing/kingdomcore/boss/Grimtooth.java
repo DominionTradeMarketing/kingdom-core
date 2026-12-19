@@ -239,12 +239,12 @@ public class Grimtooth extends Monster implements GeoEntity {
             sp.sendSystemMessage(Component.literal("Grimtooth: \"Too late for coin now!\"").withStyle(ChatFormatting.RED));
         } else if (paid.contains(id)) {
             sp.sendSystemMessage(Component.literal("Grimtooth: \"You paid. Go on, cross.\"").withStyle(ChatFormatting.DARK_GREEN));
-        } else if (Coins.spend(sp, TOLL)) {
+        } else if (Coins.spendCash(sp, TOLL)) {
             paid.add(id);
             sp.sendSystemMessage(Component.literal("Grimtooth: \"Heh. Pleasure doing business.\" (-" + TOLL + " coins)").withStyle(ChatFormatting.DARK_GREEN));
             playSound(SoundEvents.CHAIN_PLACE, 1.5f, 0.7f);
         } else {
-            sp.sendSystemMessage(Component.literal("Grimtooth: \"That's not " + TOLL + " coins. Come back richer, or fight.\"").withStyle(ChatFormatting.DARK_GREEN));
+            sp.sendSystemMessage(Component.literal("Grimtooth: \"Cash, not bank notes! " + TOLL + " coins in your purse, or fight.\" (Withdraw at the Banker, or /bank)").withStyle(ChatFormatting.DARK_GREEN));
         }
         return InteractionResult.SUCCESS;
     }

@@ -120,7 +120,7 @@ public final class AccessoryShop {
         if (rec.level < c.level()) return Chat.error("Class rings are made from Lv " + c.level() + ". You are Lv " + rec.level + ".");
         if (Jeweler.count(p, gem) < 1) return Chat.error("It needs a " + Jeweler.name(gem) + ". I cut 3 polished gems into a flawless one.");
         if (Jeweler.count(p, SILVER) < c.silver()) return Chat.error("It needs " + c.silver() + " Silver Ingots. Smelt silver ore.");
-        if (!Coins.spend(p, c.coins())) return Chat.error("It costs " + c.coins() + " coins. You have " + rec.coins + ".");
+        if (!Coins.spend(p, c.coins())) return Chat.error("It costs " + c.coins() + " coins. You have " + Coins.balance(p.server, p.getUUID()) + ".");
         Jeweler.take(p, gem, 1);
         Jeweler.take(p, SILVER, c.silver());
         return give(p, Accessories.make(item, 0, 1), "Made your " + item.getDescription().getString() + ": " + r.text());

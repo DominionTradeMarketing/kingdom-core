@@ -130,7 +130,7 @@ public final class Kingdoms {
     @Nullable
     static String pay(ServerPlayer player, Clan clan, long coins, Map<String, Integer> materials) {
         KingdomData data = KingdomData.get(player.server);
-        long purse = data.player(player.getUUID()).coins;
+        long purse = com.dominiontrademarketing.kingdomcore.economy.Coins.balance(player.server, player.getUUID());
         long[] split = KingdomCosts.splitCoins(coins, clan.bank, purse);
         if (split == null) {
             return "It costs " + coins + " coins: the clan bank has " + clan.bank + " and you have " + purse + ", "

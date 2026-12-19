@@ -255,7 +255,7 @@ public final class Wardrobe {
         PlayerRecord r = record(p);
         if (owns(p, c)) return wear(p, id);
         if (c.source() != Costumes.Source.SHOP) return Chat.error(c.name() + " can't be bought: " + how(c) + ".");
-        if (!Coins.spend(p, c.coins())) return Chat.error(c.name() + " costs " + c.coins() + " coins. You have " + r.coins + ".");
+        if (!Coins.spend(p, c.coins())) return Chat.error(c.name() + " costs " + c.coins() + " coins. You have " + Coins.balance(p.server, p.getUUID()) + ".");
         r.costumes.add(c.id());
         r.costume = c.id();
         TRYING.remove(p.getUUID());

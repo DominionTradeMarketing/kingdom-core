@@ -68,7 +68,10 @@ public final class Profile {
         Title worn = r.title.isEmpty() ? null : Definitions.titles().title(r.title);
         d.greet(greeting(who, r, worn, self));
 
-        if (self) d.chip(r.coins + " coins", "info");
+        if (self) {
+            d.chip(r.coins + " coins", "info");
+            if (r.bank > 0) d.chip(String.format(java.util.Locale.ROOT, "%,d", r.bank) + " banked", "good");
+        }
         d.chip("Played " + playTime(who), "info");
         Clan clan = data.clanOf(who.getUUID());
         d.chip(clan == null ? "No clan" : "Clan " + clan.name, clan == null ? "info" : "good");
