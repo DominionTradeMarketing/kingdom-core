@@ -114,7 +114,18 @@ public final class RangedFeel {
         if (victim.level().isClientSide()) return;
         if (!(event.getSource().getEntity() instanceof ServerPlayer p) || !Abilities.isEnemy(victim, p)) return;
         // Runs before Minecraft's "hit again too soon" check, so clearing it here lets this hit count.
-        if (isSkillDamage(event.getSource().getDirectEntity())) victim.invulnerableTime = 0;
+        if (isSkillDamage(event.getSource().getDirectEntity()) || hollowhornVolley(event.getSource().getDirectEntity())) victim.invulnerableTime = 0;
+    }
+
+    /**
+     * The Hollowhorn's shot: its arrow and the 2 ghost arrows it looses with it. Without this the ghosts hit the same
+     * target a few ticks after the arrow and Minecraft dropped them (person 2026-12-19: Hollow Stag drop).
+     */
+    static boolean hollowhornVolley(Entity direct) {
+        if (!(direct instanceof net.minecraft.world.entity.projectile.AbstractArrow arrow)) return false;
+        if (arrow.getTags().contains(com.dominiontrademarketing.kingdomcore.item.SecretItems.Hollowhorn.GHOST_TAG)) return true;
+        net.minecraft.world.item.ItemStack bow = arrow.getWeaponItem();
+        return bow != null && bow.getItem() instanceof com.dominiontrademarketing.kingdomcore.item.SecretItems.Hollowhorn;
     }
 
     // ------------------------------------------------------------ archer draw speed

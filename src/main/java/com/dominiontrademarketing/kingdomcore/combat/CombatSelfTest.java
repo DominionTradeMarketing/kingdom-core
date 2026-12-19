@@ -259,6 +259,22 @@ public final class CombatSelfTest {
         if (dummy.getHealth() >= a1) bad.add("second skill arrow in the same tick was swallowed");
         skillArrow.discard();
 
+        // Hollowhorn: its arrow and both ghost arrows land on one target in the same moment (they used to be swallowed).
+        dummy.setHealth(dummy.getMaxHealth());
+        dummy.invulnerableTime = 0;
+        ItemStack horn = new ItemStack(com.dominiontrademarketing.kingdomcore.registry.ModItems.drop("hollowhorn"));
+        var main = new net.minecraft.world.entity.projectile.Arrow(level, hero, new ItemStack(Items.ARROW), horn);
+        dummy.hurt(hero.damageSources().arrow(main, hero), 4f);
+        for (int g = 0; g < com.dominiontrademarketing.kingdomcore.item.SecretItems.Hollowhorn.GHOST_ARROWS; g++) {
+            float before = dummy.getHealth();
+            var ghost = new net.minecraft.world.entity.projectile.Arrow(level, hero, new ItemStack(Items.ARROW), null);
+            ghost.addTag(com.dominiontrademarketing.kingdomcore.item.SecretItems.Hollowhorn.GHOST_TAG);
+            dummy.hurt(hero.damageSources().arrow(ghost, hero), 2f);
+            if (dummy.getHealth() >= before) bad.add("Hollowhorn ghost arrow " + (g + 1) + " was swallowed on the arrow's target");
+            ghost.discard();
+        }
+        main.discard();
+
         // Faster draw: 15 ticks is a full-power shot for an Archer.
         if (net.minecraft.world.item.BowItem.getPowerForTime(RangedFeel.drawCharge(RangedFeel.FULL_DRAW_TICKS)) < 1f) bad.add("a full draw isn't full power");
         if (RangedFeel.FULL_DRAW_TICKS > 10) bad.add("full draw takes " + RangedFeel.FULL_DRAW_TICKS + " ticks");

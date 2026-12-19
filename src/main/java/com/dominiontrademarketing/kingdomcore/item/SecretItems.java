@@ -138,6 +138,8 @@ public final class SecretItems {
         /** Ghost arrows per shot, and their base damage as a share of the real arrow's (the tooltip reads both). */
         public static final int GHOST_ARROWS = 2;
         public static final double GHOST_SHARE = 0.6;
+        /** On the ghost arrows: their hits skip Minecraft's "hit again too soon" wait, so all three land on one target. */
+        public static final String GHOST_TAG = "kingdom_core_ghost_arrow";
 
         public Hollowhorn() {
             super(props().durability(500));
@@ -152,6 +154,7 @@ public final class SecretItems {
             for (int g = 0; g < GHOST_ARROWS; g++) {
                 float spread = (g % 2 == 0 ? -12.0f : 12.0f) * (1 + g / 2);
                 GhostArrow ghost = new GhostArrow(level, shooter);
+                ghost.addTag(GHOST_TAG);
                 ghost.setBaseDamage(damage);
                 ghost.pickup = net.minecraft.world.entity.projectile.AbstractArrow.Pickup.DISALLOWED;
                 ghost.shootFromRotation(shooter, shooter.getXRot(), shooter.getYRot() + angle + spread, 0.0f, velocity, 1.0f);

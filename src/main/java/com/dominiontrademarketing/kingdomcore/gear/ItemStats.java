@@ -149,16 +149,17 @@ public final class ItemStats {
                 * (1 + Sockets.rubyDamage(s)) * GearTiers.scale(v.allowedTier(), s);
         double low = hit * mult, high = (hit + critMax) * mult, avg = (hit + critMax / 2.0) * mult;
         double draw = crossbow ? CROSSBOW_CHARGE_SECONDS : archer ? RangedFeel.FULL_DRAW_TICKS / 20.0 : 1.0;
-        List<Stat> out = new ArrayList<>();
-        out.add(new Stat("dps", "Damage per second", avg / draw, Unit.NUMBER).asMain());
-        out.add(new Stat("arrow", "Arrow damage", avg, Unit.NUMBER).withText(StatCompare.number(low) + "-" + StatCompare.number(high)));
-        out.add(new Stat("draw", crossbow ? "Reload time" : "Full draw", draw, Unit.SECONDS).lowerBetter());
+        // the Hollowhorn's ghosts: plain arrows (no bow bonus, no crit) that home in and land on the same target too
+        int ghost = 0, ghosts = 0;
         if (s.getItem() instanceof SecretItems.Hollowhorn) {
-            // the ghosts are plain arrows (no bow bonus, no crit); they home in on foes near the shot
-            int ghost = (int) Math.ceil(BOW_SPEED * ARROW_BASE * SecretItems.Hollowhorn.GHOST_SHARE * shot - 1e-9);
-            int n = SecretItems.Hollowhorn.GHOST_ARROWS;
-            out.add(new Stat("extra_arrows", "Homing ghost arrows", n * ghost, Unit.NUMBER).withText(n + " x " + ghost));
+            ghost = (int) Math.ceil(BOW_SPEED * ARROW_BASE * SecretItems.Hollowhorn.GHOST_SHARE * shot - 1e-9);
+            ghosts = SecretItems.Hollowhorn.GHOST_ARROWS;
         }
+        List<Stat> out = new ArrayList<>();
+        out.add(new Stat("dps", "Damage per second", (avg + ghosts * ghost) / draw, Unit.NUMBER).asMain());
+        out.add(new Stat("arrow", "Arrow damage", avg, Unit.NUMBER).withText(StatCompare.number(low) + "-" + StatCompare.number(high)));
+        if (ghosts > 0) out.add(new Stat("extra_arrows", "Homing ghost arrows", ghosts * ghost, Unit.NUMBER).withText(ghosts + " x " + ghost));
+        out.add(new Stat("draw", crossbow ? "Reload time" : "Full draw", draw, Unit.SECONDS).lowerBetter());
         perks(s, out);
         Attrs.of(s, EquipmentSlot.MAINHAND).others(out);
         return out;
