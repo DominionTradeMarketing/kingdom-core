@@ -1622,6 +1622,11 @@ public final class PlaytestClient {
         waitTicks(s, 60);
         // the wild spot's y is the first air block above the ground, so the floor goes one below it
         fillYard(s, x1, x2, w[1] - 1, z1, z2, 1);
+        // A chunk can take blocks well before it holds entities the game can see: 2026-12-18 on main, 8 of 37
+        // enemies summoned into the two far-west chunks were "Summoned" and then on nobody's list (not the
+        // client's, not /kill's), because those chunks were still loading their neighbours. Wait until every
+        // corner of the yard is fully loaded (entity ticking) before summoning.
+        yardLoaded(s, x1, x2, w[1], z1, z2, 1);
         for (int i = 0; i < ids.size(); i++) {
             int col = i % 7, row = i / 7;
             cmd(s, "summon " + ids.get(i) + " " + (w[0] + col * 3 - 9) + " " + w[1] + " " + (w[2] - 8 - row * 5)
@@ -1739,6 +1744,28 @@ public final class PlaytestClient {
             note("yard not loaded yet (attempt " + attempt + "), retrying");
             waitTicks(x, 100);
             fillYard(x, x1, x2, y, z1, z2, attempt + 1);
+        });
+    }
+
+    /** Waits (up to about a minute) until all four corners of the yard are fully loaded for entities. */
+    private static void yardLoaded(List<Step> s, int x1, int x2, int y, int z1, int z2, int attempt) {
+        run(s, () -> {
+            chatMark = CHAT.size();
+            Minecraft.getInstance().player.connection.sendCommand("execute if loaded " + x1 + " " + y + " " + z1
+                    + " if loaded " + x2 + " " + y + " " + z1 + " if loaded " + x1 + " " + y + " " + z2
+                    + " if loaded " + x2 + " " + y + " " + z2);
+        });
+        waitFor(s, "the yard loaded reply", () -> CHAT.size() - chatMark >= 1, 400);
+        later(s, x -> {
+            String reply = chatSince();
+            if (reply.contains("Test passed")) return;
+            if (attempt >= 12) {
+                problem("the enemy yard never finished loading (chat: " + reply + ")");
+                return;
+            }
+            note("yard not ready for entities yet (attempt " + attempt + "), waiting");
+            waitTicks(x, 100);
+            yardLoaded(x, x1, x2, y, z1, z2, attempt + 1);
         });
     }
 
