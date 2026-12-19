@@ -184,7 +184,7 @@ public final class PlaytestClient {
                 "kingdom admin coins 500000")) {
             cmd(s, c);
         }
-        waitFor(s, "coins to reach the client", () -> ClientState.coins() >= 500000, 200);
+        waitFor(s, "coins to reach the client", () -> ClientState.spendable() >= 500000, 200);
 
         section(s, "Town, HUD and building names");
         later(s, x -> {
@@ -477,7 +477,7 @@ public final class PlaytestClient {
                     layout(more, role.title() + " shop");
                     shot(more, "shop-" + role.id());
                     run(more, () -> {
-                        coinsBefore = ClientState.coins();
+                        coinsBefore = ClientState.spendable();
                         chatMark = CHAT.size();
                         // buy the first thing on the shelf the way a player does: pick its row, then press Buy
                         ShopScreen sc = (ShopScreen) Minecraft.getInstance().screen;
@@ -487,7 +487,7 @@ public final class PlaytestClient {
                         sc.mouseClicked(buy[0], buy[1], 0);
                     });
                     waitTicks(more, 30);
-                    check(more, () -> ClientState.coins() < coinsBefore ? null
+                    check(more, () -> ClientState.spendable() < coinsBefore ? null
                             : role.title() + " shop: clicking the first item didn't buy it (chat: " + chatSince() + ")");
                     basicsTab(more, role);
                     sellTabs(more, role);
@@ -562,7 +562,7 @@ public final class PlaytestClient {
             layout(more, role.title() + " wood tab");
             shot(more, "shop-" + role.id() + "-wood");
             run(more, () -> {
-                coinsBefore = ClientState.coins();
+                coinsBefore = ClientState.spendable();
                 chatMark = CHAT.size();
                 ShopScreen sh = (ShopScreen) Minecraft.getInstance().screen;
                 double[] at = sh.firstItemCenter();
@@ -578,8 +578,8 @@ public final class PlaytestClient {
                 if (basicsItem == null || !net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(basicsItem).getPath().endsWith("_log"))
                     return role.title() + ": the Wood tab's first row isn't a log (" + basicsItem + ")";
                 int got = p.getInventory().countItem(basicsItem) - basicsBefore;
-                if (got <= 0 || ClientState.coins() >= coinsBefore) return role.title() + ": buying logs gave " + got + " (chat: " + chatSince() + ")";
-                note(role.title() + ": bought " + got + " logs for " + (coinsBefore - ClientState.coins()) + " coins");
+                if (got <= 0 || ClientState.spendable() >= coinsBefore) return role.title() + ": buying logs gave " + got + " (chat: " + chatSince() + ")";
+                note(role.title() + ": bought " + got + " logs for " + (coinsBefore - ClientState.spendable()) + " coins");
                 return null;
             });
             // Food tab: every row says how much it heals
@@ -614,7 +614,7 @@ public final class PlaytestClient {
             layout(more, role.title() + " sell tab");
             shot(more, "shop-" + role.id() + "-sell");
             run(more, () -> {
-                coinsBefore = ClientState.coins();
+                coinsBefore = ClientState.spendable();
                 chatMark = CHAT.size();
                 ShopScreen sh = (ShopScreen) Minecraft.getInstance().screen;
                 double[] row = sh.sellRowCenter("minecraft:cobblestone");
@@ -626,7 +626,7 @@ public final class PlaytestClient {
             waitTicks(more, 30);
             check(more, () -> chatSince().contains("Sold") ? null
                     : role.title() + ": Sell all on the cobblestone didn't sell it (chat: " + chatSince() + ")");
-            check(more, () -> ClientState.coins() > coinsBefore ? null
+            check(more, () -> ClientState.spendable() > coinsBefore ? null
                     : role.title() + ": a stack of cobblestone paid no coin");
             run(more, () -> {
                 if (!(Minecraft.getInstance().screen instanceof ShopScreen sh)) return;

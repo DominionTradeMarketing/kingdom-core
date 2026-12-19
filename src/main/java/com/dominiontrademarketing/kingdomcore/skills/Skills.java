@@ -65,7 +65,7 @@ public final class Skills {
             return Chat.error(def.name() + " is locked. " + def.unlock().hint());
         }
         int cost = switchCost(r, def);
-        if (!Coins.spend(player, cost)) return Chat.error("Switching costs " + cost + " coins. You have " + r.coins + ".");
+        if (!Coins.spend(player, cost)) return Chat.error("Switching costs " + cost + " coins. You have " + Coins.balance(player.server, player.getUUID()) + ".");
         r.classId = def.id();
         SpinOffs.syncFamily(r, def.id());
         SpinOffs.fillEmptyKeys(r, def);
@@ -179,7 +179,7 @@ public final class Skills {
             return Chat.error("Tier " + def.skill(skillId).tier() + " skills open at Lv " + needLevel + " (you're Lv " + r.level + ").");
         }
         int cost = SkillTree.cost(def, owned, skillId, eco.tierCosts());
-        if (!Coins.spend(player, cost)) return Chat.error("That costs " + cost + " coins. You have " + r.coins + ".");
+        if (!Coins.spend(player, cost)) return Chat.error("That costs " + cost + " coins. You have " + Coins.balance(player.server, player.getUUID()) + ".");
         ClassDefinition.Skill skill = def.skill(skillId);
         owned.add(skillId);
         SpinOffs.syncFamily(r, def.id());
@@ -218,7 +218,7 @@ public final class Skills {
         boolean atMaster = NpcManager.isNear(player, NpcManager.Role.CLASS_MASTER);
 
         MutableComponent msg = Component.literal(def.name() + " skill tree").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
-                .append(Component.literal("  " + r.coins + " coins\n").withStyle(ChatFormatting.YELLOW));
+                .append(Component.literal("  " + Coins.balance(player.server, player.getUUID()) + " coins\n").withStyle(ChatFormatting.YELLOW));
         for (int tier = 1; tier <= ClassDefinition.MAX_TIER; tier++) {
             boolean bySkills = SkillTree.tierOpen(def, owned, tier, eco.skillsPerTier());
             boolean byLevel = r.level >= eco.tierLevel(tier);

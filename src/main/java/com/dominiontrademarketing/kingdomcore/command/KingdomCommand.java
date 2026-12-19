@@ -85,7 +85,7 @@ public final class KingdomCommand {
         d.register(Commands.literal("kingdom")
                 .then(Commands.literal("status").executes(c -> reply(c, KingdomCommand::status)))
                 .then(classes())
-                .then(Commands.literal("coins").executes(c -> reply(c, p -> Chat.info("You have " + KingdomData.get(p.server).player(p.getUUID()).coins + " coins."))))
+                .then(Commands.literal("coins").executes(c -> reply(c, p -> Chat.info("You carry " + KingdomData.get(p.server).player(p.getUUID()).coins + " coins and have " + KingdomData.get(p.server).player(p.getUUID()).bank + " in the bank."))))
                 .then(Commands.literal("skills")
                         .executes(c -> reply(c, p -> { ClientSync.openSkills(p, true); return Component.empty(); }))
                         .then(Commands.literal("list").executes(c -> reply(c, Skills::tree)))
@@ -473,7 +473,7 @@ public final class KingdomCommand {
         ClassDefinition kc = Definitions.classes().get(r.classId);
         MutableComponent msg = Component.literal("Kingdom Core\n").withStyle(ChatFormatting.GOLD);
         msg.append(Chat.info("Class: " + (kc != null ? kc.name() + " (" + r.skillsFor(kc.id()).size() + "/" + kc.skills().size() + " skills)" : "none") + "\n"));
-        msg.append(Chat.info("Coins: " + r.coins + "\n"));
+        msg.append(Chat.info("Coins: " + r.coins + " carried, " + r.bank + " in the bank\n"));
         msg.append(Chat.info("Bosses beaten: " + (r.bossClears.isEmpty() ? "none" : String.join(", ", r.bossClears)) + "\n"));
         msg.append(Chat.info("Companions: " + (r.companions.isEmpty() ? "none" : String.join(", ", r.companions))
                 + (r.activeCompanion.isEmpty() ? "" : " (active: " + r.activeCompanion + (r.companionOut ? ", out" : "") + ")") + "\n"));

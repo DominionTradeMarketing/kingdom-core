@@ -383,7 +383,7 @@ public final class Jeweler {
         int cost = perks.crackCost();
         long n = Math.min(have, MAX_CRACK);
         if (cost > 0) {
-            long afford = KingdomData.get(p.server).player(p.getUUID()).coins / cost;
+            long afford = com.dominiontrademarketing.kingdomcore.economy.Coins.balance(p.server, p.getUUID()) / cost;
             n = Math.min(n, afford);
             if (n <= 0) return Chat.error("Cracking a geode costs " + cost + " coins.");
         }

@@ -152,7 +152,7 @@ public final class SilverBane {
             return Chat.error("Silver Edge needs " + INGOTS + " silver ingots. You have " + have
                     + ". Mine silver ore underground and smelt it.");
         }
-        if (r.coins < COINS) return Chat.error("Silver Edge costs " + COINS + " coins. You have " + r.coins + ".");
+        if (Coins.balance(p.server, p.getUUID()) < COINS) return Chat.error("Silver Edge costs " + COINS + " coins. You have " + Coins.balance(p.server, p.getUUID()) + ".");
         if (!Coins.spend(p, COINS)) return Chat.error("Silver Edge costs " + COINS + " coins.");
         int left = INGOTS;
         var inv = p.getInventory();

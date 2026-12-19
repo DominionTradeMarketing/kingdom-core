@@ -136,7 +136,7 @@ public final class ClanNpcs {
     }
 
     static long purse(ServerPlayer player) {
-        return KingdomData.get(player.server).player(player.getUUID()).coins;
+        return com.dominiontrademarketing.kingdomcore.economy.Coins.balance(player.server, player.getUUID());
     }
 
     static String buildingName(String module) {

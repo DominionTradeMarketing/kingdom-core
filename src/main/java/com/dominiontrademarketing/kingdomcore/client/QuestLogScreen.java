@@ -206,7 +206,7 @@ public class QuestLogScreen extends Screen implements LayoutCheck {
         super.render(g, mouseX, mouseY, partialTick);
         g.renderItem(ClientState.icon("minecraft:writable_book"), left + 8, top + 5);
         g.drawString(font, "Quest log", left + 28, top + 9, 0xFFFFD84A, true);
-        String coins = ClientState.coins() + " coins";
+        String coins = ClientState.spendable() + " coins";
         g.drawString(font, coins, left + panelW - 8 - font.width(coins), top + 9, 0xFFFFD84A, true);
         renderList(g, mouseX, mouseY);
         renderDetail(g);

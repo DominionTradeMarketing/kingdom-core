@@ -144,8 +144,9 @@ public final class Wilds {
         public boolean doHurtTarget(Entity target) {
             boolean hit = super.doHurtTarget(target);
             if (hit && target instanceof ServerPlayer p && fleeTicks == 0) {
-                long take = Math.min(stealPerHit, Coins.balance(p.server, p.getUUID()));
-                if (take > 0 && Coins.spend(p, take)) {
+                // thieves can only grab carried coins: banked coins are safe
+                long take = Math.min(stealPerHit, Coins.carried(p.server, p.getUUID()));
+                if (take > 0 && Coins.spendCash(p, take)) {
                     stolen += take;
                     p.sendSystemMessage(Component.literal(getName().getString() + " stole " + take + " coins. Kill it to get them back.")
                             .withStyle(ChatFormatting.RED));

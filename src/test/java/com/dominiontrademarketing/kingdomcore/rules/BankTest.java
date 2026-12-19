@@ -56,4 +56,18 @@ class BankTest {
         assertEquals(b.deathLossMax(), empty.deathLossMax());
         assertArrayEquals(b.quickAmounts(), empty.quickAmounts());
     }
+
+    @Test
+    void pocketMoney() {
+        assertEquals(100, b.pocket(-1), "default pocket");
+        assertEquals(0, b.pocket(0));
+        assertEquals(240, BankSettings.autoDeposit(340, 100));
+        assertEquals(0, BankSettings.autoDeposit(80, 100), "below the pocket stays carried");
+        assertEquals(340, BankSettings.autoDeposit(340, 0));
+        assertEquals(0, BankSettings.autoDeposit(1_000_000, BankSettings.KEEP_ALL), "keep everything");
+        BankSettings s = BankSettings.fromJson("bank", JsonParser.parseString(
+                "{\"pocket_default\": 250, \"pocket_choices\": [0, -5, 1000]}").getAsJsonObject());
+        assertEquals(250, s.pocket(-1));
+        assertArrayEquals(new long[] {0, 1000}, s.pocketChoices());
+    }
 }

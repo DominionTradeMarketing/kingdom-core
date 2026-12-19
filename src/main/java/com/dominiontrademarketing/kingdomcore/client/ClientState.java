@@ -145,8 +145,19 @@ public final class ClientState {
         return state.has("classes");
     }
 
+    /** Coins the player carries (the purse). */
     public static long coins() {
         return state.has("coins") ? state.get("coins").getAsLong() : 0;
+    }
+
+    /** Coins in the town bank. */
+    public static long bank() {
+        return state.has("bank") ? state.get("bank").getAsLong() : 0;
+    }
+
+    /** What prices can draw on: carried coins first, then the bank. */
+    public static long spendable() {
+        return coins() + bank();
     }
 
     /** Player level (0 before the server has sent one). */
