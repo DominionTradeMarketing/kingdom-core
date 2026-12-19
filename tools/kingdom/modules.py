@@ -198,7 +198,38 @@ def roof(g, style, x0, z0, x1, z1, y):
         return roof_spire(g, x0, z0, x1, z1, y)
     if style == "dome":
         return roof_dome(g, x0, z0, x1, z1, y)
+    if style == "hip":
+        return roof_hip(g, x0, z0, x1, z1, y)
     return roof_flat(g, x0, z0, x1, z1, y)
+
+
+def roof_hip(g, x0, z0, x1, z1, y):
+    """Four-sided pointed roof for a square tower: it reads as a roof from every side. (A gable on the wall ring's
+    corner towers looked like a flat black slab from two sides, play test 2026-12-18.)"""
+    xa, za, xb, zb = x0, z0, x1, z1
+    yy = y
+    while xb - xa >= 2 and zb - za >= 2:
+        for x in range(xa, xb + 1):
+            for z in range(za, zb + 1):
+                edge_x = x in (xa, xb)
+                edge_z = z in (za, zb)
+                if edge_x and edge_z:
+                    g.put(x, yy, z, slab("ROOF_SLAB"))
+                elif z == za:
+                    g.put(x, yy, z, stairs("ROOF_STAIRS", "south"))
+                elif z == zb:
+                    g.put(x, yy, z, stairs("ROOF_STAIRS", "north"))
+                elif x == xa:
+                    g.put(x, yy, z, stairs("ROOF_STAIRS", "east"))
+                elif x == xb:
+                    g.put(x, yy, z, stairs("ROOF_STAIRS", "west"))
+        xa, za, xb, zb = xa + 1, za + 1, xb - 1, zb - 1
+        yy += 1
+    cx, cz = (x0 + x1) // 2, (z0 + z1) // 2
+    g.put(cx, yy, cz, "ROOF")
+    g.put(cx, yy + 1, cz, "ROOF")
+    g.put(cx, yy + 2, cz, slab("ROOF_SLAB"))
+    return yy + 3
 
 
 def roof_gable(g, x0, z0, x1, z1, y, curve=False):
@@ -328,7 +359,7 @@ def roof_flat(g, x0, z0, x1, z1, y):
 
 # ------------------------------------------------------------------ module templates
 
-def tower(g, cx, cz, r, y0, h, style, door_side=None, beam="BEAM"):
+def tower(g, cx, cz, r, y0, h, style, door_side=None, beam="BEAM", roof_style=None):
     """Square tower centered on cx cz, half-width r."""
     x0, z0, x1, z1 = cx - r, cz - r, cx + r, cz + r
     walls(g, x0, z0, x1, z1, y0, h, beam=beam, windows=True)
@@ -341,7 +372,7 @@ def tower(g, cx, cz, r, y0, h, style, door_side=None, beam="BEAM"):
     if door_side == "south":
         door(g, cx, y0 + 1, z1)
     band(g, x0, z0, x1, z1, y0 + h, "TRIM")
-    return roof(g, style, x0, z0, x1, z1, y0 + h + 1)
+    return roof(g, roof_style or style, x0, z0, x1, z1, y0 + h + 1)
 
 
 def building(name, size_cells=(1, 1), interior=None, storeys=(1, 2, 3), body=(12, 10), tower_at_level=2,
@@ -2874,8 +2905,9 @@ def corner_tower_shape():
         for x in range(7):
             for z in range(7):
                 g.put(x, 0, z, "FOUNDATION")
-        h = 9 + lvl * 3
-        top = tower(g, 3, 3, 3, 1, h, style)
+        # about twice the wall beside it (walls are 4, 7, 10 high), not three times
+        h = 4 + lvl * 3
+        top = tower(g, 3, 3, 3, 1, h, style, roof_style="hip" if style == "gable" else None)
         door(g, 3, 1, 6)
         if style == "spire":
             # spiky crown and a hanging chain with a soul lantern
@@ -3354,7 +3386,7 @@ def building_set():
         shape=lumber_shape(),
         names=["Lumber Yard", "Gallows Mill", "Treewright", "Sawworks", "Wandwood Mill"],
         about="Produces logs and planks into the Storehouse.")
-    add("forge", name="Forge", snap="cell", cells=(1, 1), tier=1,
+    add("forge", name="Forge", snap="cell", cells=(1, 1), tier=0,
         shape=forge_shape(),
         names=["Forge", "Hellforge", "Moon Anvil", "Great Foundry", "Runesmithy"],
         about="Kingdom Forge: refines boss materials into kingdom alloys and upgrades gear.")

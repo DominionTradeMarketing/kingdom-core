@@ -95,9 +95,12 @@ public final class GameplaySelfTest {
         out.add(part("classes and skills", () -> classesAndSkills(level, hero, center)));
         out.add(part("spin-off classes: locked until earned, trial, free family switch, shared skills, Blood Frenzy, Moonblood",
                 () -> spinOffs(level, hero, center)));
+        out.add(part("skills indoors and on rough ground: Arrow Rain under ceilings, aim at walls, Piercing Shot, Shadow Step, Earthshatter, Taunt",
+                () -> com.dominiontrademarketing.kingdomcore.skills.SkillTerrainSelfTest.run(level, hero, center)));
         out.add(part("coins", () -> coins(hero)));
         out.add(part("shops", () -> shops(level, hero, center)));
         out.add(part("quests and bounties", () -> quests(level, hero, center)));
+        out.add(part("every quest objective and daily contract shows where to go (arrow or Where line)", () -> questWhere(level, hero, center)));
         out.add(part("Getting started path: steps, HUD arrow, rewards, skip", () -> starterPath(level, hero, center)));
         out.add(part("town services: repair, cleanse, royal bounty", () -> townServices(level, hero, center)));
         out.add(part("mining: Jeweler sells, cuts, cracks geodes; vein mining, rich ore, ranks, Ore Sense, Frenzy", () -> jeweler(level, hero, center)));
@@ -112,6 +115,7 @@ public final class GameplaySelfTest {
         out.add(part("death keeps weapons and equipment only", () -> com.dominiontrademarketing.kingdomcore.rules.KeepGear.selfTest(friend)));
         out.add(part("death grave: items and XP kept safe, compass, only the owner opens it", () -> com.dominiontrademarketing.kingdomcore.qol.Graves.selfTest(friend, hero)));
         out.add(part("loot pouch: pick-up, put in, take out, quests count it", () -> com.dominiontrademarketing.kingdomcore.qol.Pouch.selfTest(hero)));
+        out.add(part("potions stack, empty bottles go to the pouch", () -> com.dominiontrademarketing.kingdomcore.qol.PotionStacks.selfTest(hero)));
         out.add(part("personal Vault: put in, stack, store gear, take out, equip, full, expand, mid-fight lock, save", () -> com.dominiontrademarketing.kingdomcore.storage.Vault.selfTest(hero)));
         out.add(part("clan storage: put in from inventory and pouch, Storehouse cap, take out, log, deposit materials", () -> com.dominiontrademarketing.kingdomcore.storage.ClanStorage.selfTest(hero, friend)));
         out.add(part("no hunger: food heals, no eating at full health, out-of-combat regen", () -> com.dominiontrademarketing.kingdomcore.qol.NoHunger.selfTest(hero)));
@@ -124,10 +128,17 @@ public final class GameplaySelfTest {
         out.add(part("daily contracts: progress, coins once, Daily Chest, reset next day", () -> com.dominiontrademarketing.kingdomcore.qol.Contracts.selfTest(hero)));
         out.add(part("optional world events: opt-in only, waves, elite, rewards, fade", () -> com.dominiontrademarketing.kingdomcore.qol.WorldEvents.selfTest(level, hero, friend, center)));
         out.add(part("titles and collections: tiers pay once, titles earned and worn", () -> com.dominiontrademarketing.kingdomcore.qol.Titles.selfTest(hero)));
+        out.add(part("wardrobe: costumes bought once, boss and level costumes only when earned, try-on never stays, armor pieces hide",
+                () -> com.dominiontrademarketing.kingdomcore.look.Wardrobe.selfTest(hero)));
         out.add(part("profile: own and a friend's, clan, titles, stats, coins kept private", () -> com.dominiontrademarketing.kingdomcore.qol.Profile.selfTest(hero, friend)));
+        out.add(part("underground: depth layers, +1 tier deep (not under town), way-out trail", () -> com.dominiontrademarketing.kingdomcore.world.Depths.worldTest(level, center)));
+        out.add(part("old land ores: gems, silver and Deepsteel added to land explored before mining (not town, not twice)", () -> com.dominiontrademarketing.kingdomcore.world.OldLandOres.selfTest(level, center)));
         out.add(part("old land: ravines filled back to the ground (not with player blocks in them), marked cave entrances you can walk down", () -> com.dominiontrademarketing.kingdomcore.world.RavineFill.selfTest(level, center)));
+        out.add(part("cave entrances: lined walls (no dirt pit), old ones found again from their lamp posts", () -> com.dominiontrademarketing.kingdomcore.world.EntranceRestyle.selfTest(level)));
         out.add(part("wild sites: all 10 generate, guards lock the cache, own share each, journal pages", () -> com.dominiontrademarketing.kingdomcore.wild.WildSelfTest.run(level, hero, friend, center)));
+        out.add(part("underground finds: Delver's Caches, Miner Camps, Crystal Grottos built in caves (one per square per layer, never under town)", () -> com.dominiontrademarketing.kingdomcore.wild.CaveFinds.worldTest(level, center)));
         out.add(part("player levels: XP, level ups, rewards, stats, powers, name badge, Level screen", () -> com.dominiontrademarketing.kingdomcore.level.LevelSelfTest.run(level, hero)));
+        out.add(part("class stats: every class has strengths and a weakness, and each one changes the player", () -> com.dominiontrademarketing.kingdomcore.skills.ClassStatHooks.selfTest(level, hero)));
         out.add(part("companions", () -> companions(level, hero, center)));
         out.add(part("companions fight: each one attacks in real AI ticks; Cleric heals and blesses, Vanguard taunts, Alchemist weakens; peaceful mobs left alone",
                 () -> companionsFight(level, hero, center)));
@@ -138,6 +149,8 @@ public final class GameplaySelfTest {
         out.add(part("no kiting: shot melee enemies leap and rush, trolls throw rocks", () -> antiKite(level, hero, center)));
         out.add(part("screens and HUD data", () -> screens(level, hero, center)));
         out.add(part("discord bridge off without a config", GameplaySelfTest::discord));
+        out.add(part("/ask in game: question reaches Xela's helper, answer becomes chat with clickable commands, helper off is friendly",
+                com.dominiontrademarketing.kingdomcore.discord.XelaAsk::selfTest));
         out.add(part("pistons and monsters can't grief protected land", () -> landGuards(level, center)));
         out.add(part("cave spiders find cave mouths", () -> caveMouths(level)));
         out.add(part("town building names", () -> townLabels(level)));
@@ -174,6 +187,69 @@ public final class GameplaySelfTest {
     private static String verdict(List<String> bad, String notes) {
         return (bad.isEmpty() ? "OK" : "FAIL " + bad.subList(0, Math.min(25, bad.size())) + (bad.size() > 25 ? " +" + (bad.size() - 25) + " more" : ""))
                 + (notes.isEmpty() ? "" : " " + notes);
+    }
+
+    // ------------------------------------------------------------ quest guidance
+
+    /**
+     * Every objective of every quest (story, bounty, request, companion, mount) and every daily contract can tell a
+     * player where to go: quest/QuestWhere has a plan for it, and the HUD step built from it has an arrow or a "Where:"
+     * line. Play test 2026-12-18: a companion quest asked for Twilight Forest redcaps and boss scales with no arrow.
+     */
+    private static String questWhere(ServerLevel level, FakePlayer hero, BlockPos center) {
+        List<String> bad = new ArrayList<>(com.dominiontrademarketing.kingdomcore.quest.QuestWhere.problems());
+        home(hero, center);
+        com.dominiontrademarketing.kingdomcore.data.KingdomData data = com.dominiontrademarketing.kingdomcore.data.KingdomData.get(level.getServer());
+        int steps = 0;
+        for (QuestDefinition q : Definitions.quests().values()) {
+            for (int i = 0; i < q.objectives().size(); i++) {
+                QuestDefinition.Objective o = q.objectives().get(i);
+                var plan = com.dominiontrademarketing.kingdomcore.quest.QuestWhere.plan(o);
+                if (plan == null) continue; // already listed by problems()
+                if (plan.where().isBlank()) bad.add(q.id() + " #" + (i + 1) + " has an empty Where line");
+                if (o.type() == QuestDefinition.ObjectiveType.BOSS || o.type() == QuestDefinition.ObjectiveType.VISIT) continue; // the gate arrow: checked by the quest and boss path parts
+                var step = com.dominiontrademarketing.kingdomcore.network.ClientSync.whereStep(hero, data, q.id() + "#" + i, o, "x");
+                if (!step.has("x") && (!step.has("where") || step.get("where").getAsString().isBlank()))
+                    bad.add(q.id() + " #" + (i + 1) + " HUD step has neither an arrow nor a Where line");
+                steps++;
+            }
+        }
+        // The companion quest from the play test: no Twilight Forest-only creatures, and the scales come from a creature.
+        QuestDefinition cleric = Definitions.quests().get("cleric");
+        if (cleric != null) {
+            for (QuestDefinition.Objective o : cleric.objectives()) {
+                var plan = com.dominiontrademarketing.kingdomcore.quest.QuestWhere.plan(o);
+                if (plan == null || plan.kind() != com.dominiontrademarketing.kingdomcore.quest.QuestWhere.Kind.PREY)
+                    bad.add("cleric objective " + o.target() + " isn't a hunt with an arrow");
+            }
+        }
+        // Ore and logs: the block finder points at the nearest one.
+        BlockPos ore = center.offset(5, -2, 3);
+        net.minecraft.world.level.block.state.BlockState before = level.getBlockState(ore);
+        try {
+            level.setBlock(ore, Blocks.COAL_ORE.defaultBlockState(), 3);
+            BlockPos found = com.dominiontrademarketing.kingdomcore.quest.QuestWhere.find(level, center,
+                    s -> s.is(Blocks.COAL_ORE) || s.is(Blocks.DEEPSLATE_COAL_ORE), 8);
+            if (found == null) bad.add("block finder missed coal ore 6 blocks away");
+            else if (found.distSqr(center) > ore.distSqr(center)) bad.add("block finder found " + found + ", nearer coal ore is at " + ore);
+            var coal = new QuestDefinition.Objective(QuestDefinition.ObjectiveType.DELIVER, "minecraft:coal", 4, "Coal", "");
+            com.dominiontrademarketing.kingdomcore.quest.QuestWhere.forget(hero.getUUID());
+            var step = com.dominiontrademarketing.kingdomcore.network.ClientSync.whereStep(hero, data, "selftest#coal", coal, "Get 4 Coal");
+            if (!step.has("x")) bad.add("coal objective has no arrow with coal ore 6 blocks away");
+        } finally {
+            level.setBlock(ore, before, 3);
+            com.dominiontrademarketing.kingdomcore.quest.QuestWhere.forget(hero.getUUID());
+        }
+        // A shop item points at the NPC who sells it.
+        var bread = com.dominiontrademarketing.kingdomcore.quest.QuestWhere.plan(
+                new QuestDefinition.Objective(QuestDefinition.ObjectiveType.DELIVER, "minecraft:bread", 4, "Bread", ""));
+        if (bread == null || bread.kind() != com.dominiontrademarketing.kingdomcore.quest.QuestWhere.Kind.NPC)
+            bad.add("bread isn't pointed at the Market Trader");
+        // A quest asking for a creature that never spawns in our wilds is caught.
+        if (com.dominiontrademarketing.kingdomcore.quest.QuestWhere.plan(
+                new QuestDefinition.Objective(QuestDefinition.ObjectiveType.KILL, "minecraft:enderman", 1, "Endermen", "")) != null)
+            bad.add("an objective for endermen (not in our wilds) counted as guided");
+        return verdict(bad, steps + " quest steps checked, " + Definitions.contracts().contracts().size() + " contracts");
     }
 
     // ------------------------------------------------------------ classes and skills
@@ -834,6 +910,44 @@ public final class GameplaySelfTest {
                 if (started == null || first == null || !started.id().equals(first.id()))
                     bad.add("after " + prevEnd + " the story goes to " + (started == null ? "nothing" : started.id()));
             }
+            // The story lock (rules/StoryLock, person 2026-12-18): every boss fight is sealed until the lead-up parts of
+            // its story are handed in, the sealed gate names the next part, and a boss already beaten stays open.
+            {
+                var savedDone = new java.util.HashSet<>(r.completedQuests);
+                var savedClears = new java.util.HashSet<>(r.bossClears);
+                try {
+                    for (var c : chains) {
+                        var def = Definitions.dungeon(c.boss());
+                        if (def == null) continue;
+                        if (c.parts() < 2) bad.add(c.title() + " has no lead-up quest, so nothing locks the fight");
+                        r.completedQuests.clear();
+                        r.bossClears.clear();
+                        var sealed = com.dominiontrademarketing.kingdomcore.quest.StoryChains.lockedMessage(hero, def);
+                        QuestDefinition firstPart = Definitions.quests().get(c.quests().get(0));
+                        if (sealed == null) bad.add("the " + c.boss() + " fight is open with none of its story done");
+                        else if (firstPart != null && !sealed.getString().contains(firstPart.name()))
+                            bad.add("sealed " + c.boss() + " gate doesn't name " + firstPart.name() + ": '" + sealed.getString() + "'");
+                        if (c.parts() >= 2) {
+                            r.completedQuests.addAll(c.quests().subList(0, c.parts() - 2));
+                            var almost = com.dominiontrademarketing.kingdomcore.quest.StoryChains.blocking(r, c.boss());
+                            if (almost == null || !almost.id().equals(c.quests().get(c.parts() - 2)))
+                                bad.add("the " + c.boss() + " fight opens with a story part still to do");
+                            r.completedQuests.add(c.quests().get(c.parts() - 2));
+                            if (com.dominiontrademarketing.kingdomcore.quest.StoryChains.lockedMessage(hero, def) != null)
+                                bad.add("the " + c.boss() + " fight is still sealed after its whole lead-up story");
+                        }
+                        r.completedQuests.clear();
+                        r.bossClears.add(c.boss());
+                        if (com.dominiontrademarketing.kingdomcore.quest.StoryChains.lockedMessage(hero, def) != null)
+                            bad.add("the " + c.boss() + " fight is sealed for a player who already beat it");
+                    }
+                } finally {
+                    r.completedQuests.clear();
+                    r.completedQuests.addAll(savedDone);
+                    r.bossClears.clear();
+                    r.bossClears.addAll(savedClears);
+                }
+            }
             // Quest log groups (quest/QuestGuide): every quest sorts into a kind, and a new player is pointed at the story.
             java.util.Map<String, String> kinds = java.util.Map.of("venom_tracks", "story", "zombie_cull", "bounty",
                     "bread_for_the_watch", "request", "stable_moss_pup", "mount", "alchemist", "companion");
@@ -1064,6 +1178,7 @@ public final class GameplaySelfTest {
             if (r.coins != 100_000) bad.add("charged for a repair");
             hero.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
             bad.addAll(com.dominiontrademarketing.kingdomcore.qol.Salvage.selfTest(hero));
+            bad.addAll(com.dominiontrademarketing.kingdomcore.npc.Reforge.selfTest(hero));
             var silverWolf = com.dominiontrademarketing.kingdomcore.registry.ModEnemies.WEREWOLF.get().create(level);
             var silverBandit = com.dominiontrademarketing.kingdomcore.registry.ModEnemies.ROAD_BANDIT.get().create(level);
             if (silverWolf == null || silverBandit == null) bad.add("silver bane: could not make test enemies");
@@ -1179,6 +1294,8 @@ public final class GameplaySelfTest {
                 if (again != 0) bad.add("party mate rolled the same kill twice");
                 if (a.getInventory().countItem(net.minecraft.world.item.Items.BEEF) > 0) bad.add("killer got a shared roll on top of the drops");
                 b.getInventory().clearOrCountMatchingItems(st -> st.is(net.minecraft.world.item.Items.BEEF), -1, b.inventoryMenu.getCraftSlots());
+                // the leather of that roll went to the mate's pouch (qol/Pouch.give); leave it as it was
+                com.dominiontrademarketing.kingdomcore.qol.Pouch.take(b, "minecraft:leather", Long.MAX_VALUE);
             }
         }
 

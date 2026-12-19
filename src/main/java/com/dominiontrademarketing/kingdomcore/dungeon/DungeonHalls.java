@@ -950,7 +950,8 @@ final class DungeonHalls {
             p.removeEffect(MobEffects.POISON);
             p.removeEffect(MobEffects.WITHER);
             if (room.coinReward() > 0) Coins.give(p, room.coinReward(), room.name() + " cleared");
-            if (room.supplies()) p.sendSystemMessage(Chat.info("Supplies from " + room.name() + " are in your bag: a healing potion, food and arrows."));
+            if (room.supplies()) p.sendSystemMessage(Chat.info("Supplies from " + room.name() + " are in your bag: a healing potion and food"
+                    + (com.dominiontrademarketing.kingdomcore.skills.ArcherAmmo.isArcher(p) ? "." : ", and arrows.")));
         }
         current++;
         bar.removeAllPlayers();
@@ -966,10 +967,13 @@ final class DungeonHalls {
     private void supplies(Collection<ServerPlayer> fighters) {
         supplied[current] = true;
         for (ServerPlayer p : fighters) {
-            com.dominiontrademarketing.kingdomcore.qol.SharedLoot.give(p, List.of(
+            // Archers shoot free arrows (skills/ArcherAmmo), so they get none to carry around.
+            boolean archer = com.dominiontrademarketing.kingdomcore.skills.ArcherAmmo.isArcher(p);
+            List<ItemStack> kit = new java.util.ArrayList<>(List.of(
                     PotionContents.createItemStack(Items.SPLASH_POTION, Potions.HEALING),
-                    new ItemStack(Items.COOKED_BEEF, 4),
-                    new ItemStack(Items.ARROW, 16)));
+                    new ItemStack(Items.COOKED_BEEF, 4)));
+            if (!archer) kit.add(new ItemStack(Items.ARROW, 16));
+            com.dominiontrademarketing.kingdomcore.qol.SharedLoot.give(p, kit);
         }
     }
 

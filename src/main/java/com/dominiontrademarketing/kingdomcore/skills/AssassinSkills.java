@@ -13,7 +13,6 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.phys.Vec3;
 
 /** Assassin: burst and mobility. Numbers are Draft. */
@@ -36,7 +35,7 @@ final class AssassinSkills {
     }
 
     private static float weapon(ServerPlayer p) {
-        return (float) p.getAttributeValue(Attributes.ATTACK_DAMAGE);
+        return Abilities.weaponDamage(p);
     }
 
     private static LivingEntity nearestInFront(ServerPlayer p, double range) {
@@ -69,17 +68,44 @@ final class AssassinSkills {
         LivingEntity t = Abilities.lookTarget(p, 16);
         if (t == null) return Skills.noTarget(p);
         ServerLevel level = p.serverLevel();
-        Vec3 facing = Vec3.directionFromRotation(0, t.getYHeadRot());
-        Vec3 behind = t.position().subtract(facing.scale(t.getBbWidth() / 2 + 1.0));
+        Vec3 dest = stepSpot(p, level, t);
+        if (dest == null) {
+            p.displayClientMessage(net.minecraft.network.chat.Component.literal("No room to step there"), true);
+            return false;
+        }
         Vec3 from = p.position();
-        boolean free = level.noCollision(p, p.getBoundingBox().move(behind.subtract(p.position())));
-        Vec3 dest = free ? behind : t.position().add(0, t.getBbHeight(), 0);
+        Vec3 look = t.position().subtract(dest);
+        float yaw = look.horizontalDistanceSqr() < 1.0E-4 ? t.getYHeadRot() : (float) (net.minecraft.util.Mth.atan2(look.z, look.x) * 180 / Math.PI) - 90f;
         level.sendParticles(ParticleTypes.LARGE_SMOKE, from.x, from.y + 1, from.z, 20, 0.3, 0.5, 0.3, 0.02);
-        p.teleportTo(level, dest.x, dest.y, dest.z, t.getYHeadRot(), p.getXRot());
+        p.teleportTo(level, dest.x, dest.y, dest.z, yaw, p.getXRot());
         p.fallDistance = 0;
         level.sendParticles(ParticleTypes.PORTAL, dest.x, dest.y + 1, dest.z, 30, 0.3, 0.5, 0.3, 0.3);
         level.playSound(null, dest.x, dest.y, dest.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.8f, 1.3f);
         return true;
+    }
+
+    /**
+     * Where Shadow Step puts you: behind the target if you fit there, else the nearest free side, else the target's own
+     * spot. Never inside a wall or ceiling, never through a wall from the target, never over a drop. Null if nothing fits.
+     */
+    @javax.annotation.Nullable
+    static Vec3 stepSpot(ServerPlayer p, ServerLevel level, LivingEntity t) {
+        Vec3 facing = Vec3.directionFromRotation(0, t.getYHeadRot());
+        double reach = t.getBbWidth() / 2 + 1.0;
+        Vec3 chest = t.position().add(0, Math.min(1.0, t.getBbHeight() * 0.5), 0);
+        var ctx = net.minecraft.world.phys.shapes.CollisionContext.empty();
+        for (float turn : new float[] {180, 135, 225, 90, 270, 45, 315, 0}) {
+            Vec3 spot = t.position().add(facing.yRot((float) Math.toRadians(turn)).scale(reach));
+            if (!level.noCollision(p, p.getBoundingBox().move(spot.subtract(p.position())))) continue;
+            Vec3 mid = new Vec3(spot.x, chest.y, spot.z);
+            if (level.clip(new net.minecraft.world.level.ClipContext(chest, mid, net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                    net.minecraft.world.level.ClipContext.Fluid.NONE, ctx)).getType() != net.minecraft.world.phys.HitResult.Type.MISS) continue;
+            Vec3 floor = Abilities.floorBelow(level, spot.add(0, 0.2, 0), 4);
+            if (floor.y >= spot.y + 0.19) continue; // nothing to stand on within 4 blocks
+            return spot;
+        }
+        Vec3 onTop = t.position();
+        return level.noCollision(p, p.getBoundingBox().move(onTop.subtract(p.position()))) ? onTop : null;
     }
 
     private static boolean smokeBomb(ServerPlayer p) {

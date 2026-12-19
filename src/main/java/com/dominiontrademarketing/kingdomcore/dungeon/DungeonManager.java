@@ -121,6 +121,10 @@ public final class DungeonManager {
 
     // ---------------------------------------------------------------- queries
 
+    /**
+     * True while the player is taking part in a run (lobby, fighting, or down and able to rejoin). Not for someone
+     * who left or was sent home, even while their party fights on.
+     */
     public static boolean isInRun(UUID player) {
         return runOf(player) != null;
     }
@@ -132,9 +136,38 @@ public final class DungeonManager {
     @Nullable
     private static ActiveRun runOf(UUID player) {
         for (ActiveRun ar : RUNS.values()) {
-            if (ar.run.phase() != DungeonRun.Phase.ENDED && ar.run.isMember(player)) return ar;
+            if (ar.run.isActive(player)) return ar;
         }
         return null;
+    }
+
+    /** The tracker line for a player taking part in a run ("Defeat the Hydra!", "Hydra defeated!"), or null. */
+    @Nullable
+    public static String goalFor(UUID player) {
+        ActiveRun ar = runOf(player);
+        return ar == null ? null : ar.run.goal(player, ar.def.name(), ar.inHalls());
+    }
+
+    /** True in the loot window after a win: the fight is over and the player may leave any way they like. */
+    public static boolean wonAndWaiting(UUID player) {
+        ActiveRun ar = runOf(player);
+        return ar != null && ar.run.phase() == DungeonRun.Phase.LOOT;
+    }
+
+    /**
+     * Takes a player out of a won run without moving them (they're about to travel: /hub, /home, an NPC trip), so
+     * nothing of the dungeon follows them: not the run, the spirit form or the way back.
+     * @return true if they were in a loot window
+     */
+    public static boolean leaveAfterWin(ServerPlayer player) {
+        if (!wonAndWaiting(player.getUUID())) return false;
+        ActiveRun ar = runOf(player.getUUID());
+        ar.run.leave(player.getUUID());
+        restoreFromSpirit(player);
+        KingdomData data = KingdomData.get(player.server);
+        data.player(player.getUUID()).returnPoint = null;
+        data.setDirty();
+        return true;
     }
 
     private static long now(MinecraftServer server) {
@@ -215,6 +248,12 @@ public final class DungeonManager {
             LAST_GATE_PROMPT.put(player.getUUID(), at);
             DungeonDefinition def = Definitions.dungeon(at);
             if (def == null) continue;
+            // sealed by the story lock: say what's left instead of offering buttons that would refuse
+            Component sealed = com.dominiontrademarketing.kingdomcore.quest.StoryChains.lockedMessage(player, def);
+            if (sealed != null) {
+                player.sendSystemMessage(sealed);
+                continue;
+            }
             player.sendSystemMessage(Component.literal("The " + ArenaTheme.get(def.theme()).lairName + ". ").withStyle(ChatFormatting.DARK_PURPLE)
                     .append(Chat.button("Enter: Public", "/kingdom dungeon enter " + at + " public", "Post a JOIN button in chat. 60 second lobby.", ChatFormatting.GREEN))
                     .append(" ")
@@ -232,6 +271,9 @@ public final class DungeonManager {
         if (!nearGate(player, dungeonId)) return Chat.error("Walk up to the " + def.name() + "'s gate to enter.");
         Component blocked = cantJoinReason(player);
         if (blocked != null) return blocked;
+        // the story lock: the boss's story comes first (person 2026-12-18), unless you've beaten it before
+        Component sealed = com.dominiontrademarketing.kingdomcore.quest.StoryChains.lockedMessage(player, def);
+        if (sealed != null) return sealed;
         warnUnderLevel(player, def);
 
         long now = now(player.server);
@@ -268,6 +310,9 @@ public final class DungeonManager {
         if (ar.run.isMember(player.getUUID())) return Chat.info("You're already in this one.");
         Component blocked = cantJoinReason(player);
         if (blocked != null) return blocked;
+        // joining a friend's fight needs the boss's story too: everyone in the fight has earned it
+        Component sealed = com.dominiontrademarketing.kingdomcore.quest.StoryChains.lockedMessage(player, ar.def);
+        if (sealed != null) return sealed;
         return switch (ar.run.join(player.getUUID())) {
             case OK -> {
                 broadcastLobby(player.server, ar, player.getGameProfile().getName() + " joined the fight against the " + ar.def.name());
@@ -636,11 +681,17 @@ public final class DungeonManager {
 
     private static void onBossKilled(MinecraftServer server, ActiveRun ar) {
         ar.run.bossKilled(now(server), ar.def.lootSeconds() * 20L);
+        // The fight is over for everyone: nobody stays "in combat", and the fallen stand up for the loot window.
+        for (UUID id : ar.run.fought()) COMBAT.forget(id);
+        for (UUID id : new ArrayList<>(ar.run.downed())) {
+            ServerPlayer p = server.getPlayerList().getPlayer(id);
+            if (p != null && p.isAlive()) reviveForLoot(p, ar);
+        }
         KingdomData data = KingdomData.get(server);
         List<String> names = new ArrayList<>();
         // Everyone who took part gets the full clear (play test 2026-12-18: a friend got the Hydra, the person didn't):
-        // every fighter of the run, fallen or not, plus their party members watching in the arena. Helping always
-        // counts, even ahead of your own story.
+        // every fighter of the run, fallen or not, plus their party members watching in the arena. Every fighter
+        // has done this boss's story (or beaten it before): the story lock in enter/join sees to that.
         for (UUID id : creditedFor(server, ar)) {
             ServerPlayer p = server.getPlayerList().getPlayer(id);
             if (p != null) names.add(p.getGameProfile().getName());
@@ -651,6 +702,22 @@ public final class DungeonManager {
                 .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), false);
         tellMembers(server, ar, Chat.info("Loot window: " + ar.def.lootSeconds() + "s. Your loot went straight into your bag (each of you rolled your own). ")
                 .append(Chat.button("Leave now", "/kingdom dungeon leave", "Go back to where you were", ChatFormatting.GRAY)));
+    }
+
+    /**
+     * After a win a fallen fighter (a spirit, or someone just respawning) is put back on their feet in the arena for
+     * the loot window, and goes home with everyone else.
+     */
+    private static void reviveForLoot(ServerPlayer player, ActiveRun ar) {
+        if (!ar.run.revive(player.getUUID())) return;
+        restoreFromSpirit(player);
+        ServerLevel level = player.server.getLevel(DUNGEON_DIMENSION);
+        if (level != null && ar.center != null) {
+            double[] at = entrance(ar, 0, 1);
+            player.teleportTo(level, at[0], ArenaBuilder.FLOOR_Y, at[1], 180f, 0f);
+        }
+        player.setHealth(player.getMaxHealth());
+        player.sendSystemMessage(Chat.info("The " + ar.def.name() + " is down! You're back on your feet until everyone heads home."));
     }
 
     /** Grants every criterion of a Twilight Forest progress advancement, so its biomes unlock too. */
@@ -803,10 +870,14 @@ public final class DungeonManager {
                     }
                 }
                 case LOOT -> {
-                    tickFallen(server, ar, dungeons, now);
+                    // Nobody waits as a spirit after a win: anyone who respawns now stands up in the arena.
+                    for (UUID id : new ArrayList<>(run.downed())) {
+                        ServerPlayer p = server.getPlayerList().getPlayer(id);
+                        if (p != null && p.isAlive()) reviveForLoot(p, ar);
+                    }
                     // The boss's own shared chest (Twilight Forest) would give one player everything: loot is per player now.
                     if (dungeons != null && ar.center != null) BossLoot.removeChests(dungeons, ar.center);
-                    if (run.lootExpired(now)) {
+                    if (run.lootExpired(now) || run.lootAbandoned()) {
                         run.end(DungeonRun.Result.WIN);
                     } else {
                         long secs = Cooldowns.ticksToSeconds(run.lootTicksLeft(now));
@@ -884,9 +955,11 @@ public final class DungeonManager {
 
     public static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
         if (event.isEndConquered() || !(event.getEntity() instanceof ServerPlayer player)) return;
+        BossLoot.handWaiting(player);
         ActiveRun downedIn = runOf(player.getUUID());
         if (downedIn != null && downedIn.run.isDowned(player.getUUID())) {
-            becomeSpirit(player, downedIn);
+            if (downedIn.run.phase() == DungeonRun.Phase.LOOT) reviveForLoot(player, downedIn);
+            else becomeSpirit(player, downedIn);
             return;
         }
         if (KingdomData.get(player.server).player(player.getUUID()).returnPoint != null && !isFighting(player.getUUID())) {
@@ -1258,6 +1331,7 @@ public final class DungeonManager {
     /** Clears all runs, for server stop. Players are returned on their next login. */
     public static void reset() {
         RUNS.clear();
+        BossLoot.reset();
         KEPT_ITEMS.clear();
         PROMPTED.clear();
         LAST_GATE_PROMPT.clear();

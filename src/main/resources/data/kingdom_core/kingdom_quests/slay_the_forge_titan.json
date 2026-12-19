@@ -1,0 +1,17 @@
+{
+  "name": "Slay the Forge Titan",
+  "giver": "tavern",
+  "requires_quest": "titan_the_living_ore",
+  "description": "You're ready. Follow the arrow to the molten foundry. Break Kharzul's shoulder plates, get behind him for the back plate, and stay out of the red lanes. Bring friends.",
+  "objectives": [
+    {
+      "type": "boss",
+      "target": "forge_titan",
+      "text": "Defeat Kharzul the Forge Titan",
+      "hint": "Follow the arrow to its gate. Bring friends."
+    }
+  ],
+  "rewards": {
+    "coins": 650
+  }
+}

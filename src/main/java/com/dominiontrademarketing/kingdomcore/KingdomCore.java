@@ -87,6 +87,8 @@ public class KingdomCore {
         SkillRegistry.init();
         modEventBus.addListener(KingdomPayloads::register);
         com.dominiontrademarketing.kingdomcore.anim.SkillAnims.register(modEventBus);
+        com.dominiontrademarketing.kingdomcore.look.SheathedWeapons.register(modEventBus);
+        com.dominiontrademarketing.kingdomcore.look.GearLooks.register(modEventBus);
         if (FMLEnvironment.dist == Dist.CLIENT) {
             KingdomClient.init(modEventBus);
         }
@@ -211,17 +213,20 @@ public class KingdomCore {
         bus.addListener(KingdomCore::onServerStopped);
         DiscordBridge.register(bus);
         com.dominiontrademarketing.kingdomcore.discord.PlayerCommandList.register(bus);
+        com.dominiontrademarketing.kingdomcore.discord.XelaAsk.register(bus);
         com.dominiontrademarketing.kingdomcore.update.ClientVersion.register(bus);
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) com.dominiontrademarketing.kingdomcore.client.ClientVersionClient.init();
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) com.dominiontrademarketing.kingdomcore.client.TwilightTooltips.init();
         com.dominiontrademarketing.kingdomcore.travel.FastTravel.register(bus);
         com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.register(bus);
         com.dominiontrademarketing.kingdomcore.qol.Qol.register(bus);
+        com.dominiontrademarketing.kingdomcore.qol.PotionStacks.register(modEventBus, bus);
         com.dominiontrademarketing.kingdomcore.qol.VanillaCuts.register(bus);
         com.dominiontrademarketing.kingdomcore.wild.Wild.register(bus);
         com.dominiontrademarketing.kingdomcore.combat.Combat.register(bus);
         com.dominiontrademarketing.kingdomcore.qol.Pets.register(bus);
         com.dominiontrademarketing.kingdomcore.level.Levels.register(bus);
+        com.dominiontrademarketing.kingdomcore.skills.ClassStatHooks.register(bus);
         com.dominiontrademarketing.kingdomcore.mining.Mining.register(bus);
         com.dominiontrademarketing.kingdomcore.economy.Bank.register(bus);
         com.dominiontrademarketing.kingdomcore.storage.Storage.register(bus);
@@ -233,6 +238,8 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.world.BiomeMap.register(bus);
         com.dominiontrademarketing.kingdomcore.world.BiomeRegions.register(bus);
         com.dominiontrademarketing.kingdomcore.world.RavineFill.register(bus);
+        com.dominiontrademarketing.kingdomcore.world.OldLandOres.register(bus);
+        com.dominiontrademarketing.kingdomcore.world.EntranceRestyle.register(bus);
     }
 
     private static void onServerTick(ServerTickEvent.Post event) {
@@ -256,12 +263,14 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.kingdom.Raids.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.kingdom.HeartCrystals.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.kingdom.KingdomCrests.tick(event.getServer());
+        com.dominiontrademarketing.kingdomcore.kingdom.KingdomClearing.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.kingdom.WarCamps.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.kingdom.KingdomGuide.tick(event.getServer());
         Land.tick(event.getServer());
         ClientSync.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.party.MatesSync.tick(event.getServer());
         EnemySpawns.tick(event.getServer());
+        com.dominiontrademarketing.kingdomcore.world.Depths.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.quest.QuestHunt.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.quest.StoryChains.tick(event.getServer());
@@ -284,7 +293,9 @@ public class KingdomCore {
             PartyManager.onLogout(player);
             Blueprints.forget(player.getUUID());
             EnemySpawns.forget(player.getUUID());
+            com.dominiontrademarketing.kingdomcore.world.Depths.forget(player.getUUID());
             com.dominiontrademarketing.kingdomcore.quest.QuestHunt.forget(player.getUUID());
+            com.dominiontrademarketing.kingdomcore.quest.QuestWhere.forget(player.getUUID());
             SecretItems.forget(player.getUUID());
             com.dominiontrademarketing.kingdomcore.curse.Curses.forget(player.getUUID());
         }

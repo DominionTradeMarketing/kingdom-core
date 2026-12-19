@@ -118,13 +118,14 @@ final class WarriorSkills {
     /** A shockwave travelling 12 blocks forward along the ground. */
     private static boolean earthshatter(ServerPlayer p) {
         Vec3 dir = Abilities.flatLook(p);
-        Vec3 start = p.position();
+        ServerLevel level = p.serverLevel();
+        // Follows the ground: up steps, down ledges, and it stops at a wall.
+        java.util.List<Vec3> path = Abilities.groundPath(level, p.position(), dir, 12);
         Set<Integer> hit = new HashSet<>();
-        for (int i = 1; i <= 12; i++) {
+        for (int i = 1; i <= path.size(); i++) {
             int step = i;
+            Vec3 at = path.get(i - 1);
             Abilities.later(p.server, i, () -> {
-                Vec3 at = start.add(dir.scale(step));
-                ServerLevel level = p.serverLevel();
                 level.sendParticles(ParticleTypes.EXPLOSION, at.x, at.y + 0.3, at.z, 1, 0.2, 0.1, 0.2, 0);
                 level.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, at.x, at.y + 0.2, at.z, 3, 0.4, 0.1, 0.4, 0.01);
                 for (LivingEntity t : Abilities.enemiesNear(p, at, 1.8)) {

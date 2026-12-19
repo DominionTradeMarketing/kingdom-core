@@ -7,7 +7,7 @@
     "forester":   {"name": "Forester", "building": "lumber_yard", "hire": 150, "wage": 15, "boosts": "lumber_yard", "skin": "kingdom_core:textures/entity/npc/worker_forester.png", "hand": "minecraft:iron_axe", "job": "Works the Lumber Yard: it makes twice as much."},
     "beastkeeper":{"name": "Beastkeeper", "building": "beast_roost", "hire": 200, "wage": 20, "boosts": "beast_roost", "skin": "kingdom_core:textures/entity/npc/worker_beastkeeper.png", "hand": "minecraft:lead", "job": "Tends the Beast Roost: it makes twice as much."},
     "miner":      {"name": "Miner", "building": "mine_shaft", "hire": 400, "wage": 40, "boosts": "mine_shaft", "skin": "kingdom_core:textures/entity/npc/worker_miner.png", "hand": "minecraft:iron_pickaxe", "job": "Runs the Mine Shaft: it makes twice as much."},
-    "blacksmith": {"name": "Blacksmith", "building": "forge", "hire": 300, "wage": 30, "skin": "kingdom_core:textures/entity/npc/worker_blacksmith.png", "hand": "minecraft:mace", "job": "Reforges (re-rolls) the weapon in your hand for free, once a day."},
+    "blacksmith": {"name": "Blacksmith", "building": "forge", "hire": 300, "wage": 30, "skin": "kingdom_core:textures/entity/npc/worker_blacksmith.png", "hand": "minecraft:mace", "job": "Reforges your weapons like the town Blacksmith, and your first reforge each day is free."},
     "alchemist":  {"name": "Alchemist", "building": "apothecary", "hire": 300, "wage": 30, "skin": "kingdom_core:textures/entity/npc/worker_alchemist.png", "hand": "minecraft:brewing_stand", "job": "Brews one extra of every ward and potion at the Apothecary."},
     "merchant":   {"name": "Merchant", "building": "trading_post", "hire": 400, "wage": 40, "skin": "kingdom_core:textures/entity/npc/worker_merchant.png", "hand": "minecraft:emerald", "job": "Buys spare mob loot. The coins go to the clan bank."},
     "priest":     {"name": "Priest", "building": "chapel", "hire": 400, "wage": 40, "skin": "kingdom_core:textures/entity/npc/worker_priest.png", "hand": "minecraft:totem_of_undying", "job": "Blesses you before a boss: more health and less damage for a while."},
@@ -35,7 +35,8 @@
     {"boss": "ur_ghast", "map": [0.75, 0.26], "name": "Dark Tower", "hours": 6, "loot": {"twilightforest:fiery_tears": 3, "twilightforest:carminite": 3, "minecraft:gold_ingot": 2}},
     {"boss": "alpha_yeti", "map": [0.4, 0.17], "name": "Yeti Lair", "hours": 7, "loot": {"twilightforest:alpha_yeti_fur": 2, "minecraft:blue_ice": 2, "minecraft:diamond": 2, "twilightforest:arctic_fur": 6}},
     {"boss": "snow_queen", "map": [0.513, 0.13], "name": "Aurora Palace", "hours": 8, "loot": {"minecraft:packed_ice": 16, "minecraft:gold_block": 2, "twilightforest:alpha_yeti_fur": 1, "twilightforest:arctic_fur": 6}},
-    {"boss": "drowned_bishop", "map": [0.86, 0.9], "name": "Sunken Cathedral", "hours": 9, "loot": {"kingdom_core:tideglass": 2, "minecraft:prismarine_shard": 12, "minecraft:gold_ingot": 4}}
+    {"boss": "drowned_bishop", "map": [0.86, 0.9], "name": "Sunken Cathedral", "hours": 9, "loot": {"kingdom_core:tideglass": 2, "minecraft:prismarine_shard": 12, "minecraft:gold_ingot": 4}},
+    {"boss": "forge_titan", "map": [0.93, 0.52], "name": "Molten Foundry", "hours": 10, "loot": {"kingdom_core:emberiron": 2, "minecraft:iron_ingot": 12, "minecraft:copper_ingot": 8}}
   ],
   "training": {"max_level": 5, "minutes_per_level": 20, "coins_per_level": 100, "grounds_speed": 2, "health_per_level": 0.2, "power_per_level": 0.2, "empowered_level": 3}
 }

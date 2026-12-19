@@ -260,7 +260,8 @@ public final class CombatSelfTest {
         skillArrow.discard();
 
         // Faster draw: 15 ticks is a full-power shot for an Archer.
-        if (net.minecraft.world.item.BowItem.getPowerForTime(RangedFeel.drawCharge(15)) < 1f) bad.add("15-tick draw isn't full power");
+        if (net.minecraft.world.item.BowItem.getPowerForTime(RangedFeel.drawCharge(RangedFeel.FULL_DRAW_TICKS)) < 1f) bad.add("a full draw isn't full power");
+        if (RangedFeel.FULL_DRAW_TICKS > 10) bad.add("full draw takes " + RangedFeel.FULL_DRAW_TICKS + " ticks");
 
         // Aim help: an arrow shot just past an enemy curves onto it; one shot far off doesn't.
         Monster mark = spawn(level, center.offset(10, 0, 0), mobs);
@@ -271,7 +272,7 @@ public final class CombatSelfTest {
         shot.setBaseDamage(2.0);
         RangedFeel.aim(hero, shot);
         if (Math.abs(shot.getDeltaMovement().length() - 3 * RangedFeel.ARROW_SPEED) > 0.01) bad.add("archer arrow not faster");
-        if (Math.abs(shot.getBaseDamage() * RangedFeel.ARROW_SPEED - 2.0) > 0.01) bad.add("faster arrow changed its damage");
+        if (Math.abs(shot.getBaseDamage() * RangedFeel.ARROW_SPEED - 2.0 * RangedFeel.SHOT_DAMAGE) > 0.01) bad.add("archer arrow damage isn't 85% of the old shot");
         for (int i = 0; i < 3; i++) RangedFeel.steer(shot);
         if (shot.getDeltaMovement().z <= 0.01) bad.add("aimed arrow didn't curve toward the enemy (" + shot.getDeltaMovement() + ")");
         if (shot.getDeltaMovement().normalize().dot(c.subtract(shot.position()).normalize()) < Math.cos(Math.toRadians(1))) {

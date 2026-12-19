@@ -71,7 +71,10 @@ public final class KingdomMenu {
         QUESTS(Group.QUESTS, "Quests", "minecraft:writable_book", "key.kingdom_core.quests"),
         SKILLS(Group.CHARACTER, "Skills", "minecraft:iron_sword", "key.kingdom_core.skills"),
         PROFILE(Group.CHARACTER, "Profile", "minecraft:player_head", ""),
+        // "Looks", not "Wardrobe": a longer name pushes the whole row to icons only at GUI scale 4 (play test 2026-12-18)
+        WARDROBE(Group.CHARACTER, "Looks", "minecraft:leather_chestplate", ""),
         POUCH(Group.CHARACTER, "Pouch", "minecraft:bundle", "key.kingdom_core.pouch"),
+        VAULT(Group.CHARACTER, "Vault", "minecraft:ender_chest", "key.kingdom_core.vault"),
         MOUNTS(Group.CHARACTER, "Mounts", "minecraft:saddle", "key.kingdom_core.mount_journal"),
         PARTY(Group.CHARACTER, "Party", "minecraft:totem_of_undying", "key.kingdom_core.party"),
         TOWN(Group.WORLD, "Town", "minecraft:filled_map", "key.kingdom_core.town_map"),
@@ -151,6 +154,8 @@ public final class KingdomMenu {
         if (screen instanceof BossPathScreen) return Tab.BOSSES;
         if (screen instanceof SkillScreen) return Tab.SKILLS;
         if (screen instanceof PouchScreen) return Tab.POUCH;
+        if (screen instanceof VaultScreen) return Tab.VAULT;
+        if (screen instanceof ClanStorageScreen) return Tab.KINGDOM;
         if (screen instanceof BestiaryScreen) return Tab.BESTIARY;
         if (screen instanceof TownMapScreen) return Tab.TOWN;
         if (screen instanceof TravelScreen) return Tab.TRAVEL;
@@ -158,6 +163,7 @@ public final class KingdomMenu {
         if (screen instanceof DialogScreen d) {
             return switch (d.menuTab()) {
                 case "profile" -> Tab.PROFILE;
+                case "wardrobe" -> Tab.WARDROBE;
                 case "party" -> Tab.PARTY;
                 case "level" -> Tab.LEVEL;
                 case "stronger" -> Tab.STRONGER;
@@ -225,10 +231,12 @@ public final class KingdomMenu {
         if (tab != Tab.WORLD) LAST_IN.put(tab.group, tab);
         switch (tab) {
             case PROFILE -> mc.player.connection.sendCommand("kingdom profile");
+            case WARDROBE -> mc.player.connection.sendCommand("kingdom wardrobe");
             case QUESTS -> mc.setScreen(new QuestLogScreen());
             case BOSSES -> mc.player.connection.sendCommand("kingdom bosses");
             case SKILLS -> mc.setScreen(new SkillScreen(false));
             case POUCH -> mc.player.connection.sendCommand("kingdom pouch");
+            case VAULT -> mc.player.connection.sendCommand("kingdom vault");
             case LEVEL -> mc.player.connection.sendCommand("kingdom level");
             case STRONGER -> mc.player.connection.sendCommand("kingdom stronger");
             case TOWN -> TownMapScreen.open();

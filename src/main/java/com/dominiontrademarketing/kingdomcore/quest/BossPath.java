@@ -145,6 +145,10 @@ public final class BossPath {
             if (d.id().equals(q.requiresBoss()) && q.rewardCompanion().isEmpty() && q.giver().equals("quest_board"))
                 out.add("New bounty at the Bounty Master: " + q.name().replaceFirst("^[A-Za-z]+: ", ""));
         }
+        for (var c : com.dominiontrademarketing.kingdomcore.look.Costumes.named()) {
+            if (c.source() == com.dominiontrademarketing.kingdomcore.look.Costumes.Source.BOSS && c.target().equals(d.id()))
+                out.add("New costume in your Wardrobe: " + c.name());
+        }
         var trip = Definitions.clanNpcs().expedition(d.id());
         if (trip != null) out.add("Clan Guards can go on the " + trip.name() + " expedition");
         return out;
