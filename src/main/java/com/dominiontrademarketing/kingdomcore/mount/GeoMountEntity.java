@@ -38,29 +38,38 @@ public class GeoMountEntity extends MountEntity implements GeoEntity {
 
     static final int AIR_TICKS = 5;
 
+    /** Ground speed in blocks a tick, smoothed over a few ticks (a single tick's step is jumpy on other players' screens). */
+    private double groundSpeed;
+    /** 0 idle, 1 walk, 2 run. Kept between frames so the gait only changes when the speed clearly crosses a line. */
+    private int gait;
+
     @Override
     public void tick() {
         super.tick();
         airTicks = onGround() || isInWater() ? 0 : Math.min(airTicks + 1, 100);
+        double dx = getX() - xo, dz = getZ() - zo;
+        groundSpeed = groundSpeed * 0.6 + Math.sqrt(dx * dx + dz * dz) * 0.4;
+        gait = nextGait(gait, groundSpeed);
+    }
+
+    /**
+     * The gait for this speed, given the gait it had: each line has a gap between going up and coming back down, so a
+     * mount moving right at a line doesn't flip between two animations every frame.
+     */
+    static int nextGait(int gait, double speed) {
+        if (speed < 0.015) return 0;
+        if (gait == 0) return speed > 0.03 ? (speed > 0.24 ? 2 : 1) : 0;
+        if (gait == 1) return speed > 0.24 ? 2 : 1;
+        return speed < 0.16 ? 1 : 2;
     }
 
     private PlayState animate(AnimationState<GeoMountEntity> state) {
-        double dx = getX() - xo, dz = getZ() - zo;
-        double speed = Math.sqrt(dx * dx + dz * dz);
-        if (flies() && airborne()) {
-            state.getController().setAnimationSpeed(1.0);
-            return state.setAndContinue(FLY);
-        }
-        if (speed < 0.02) {
-            state.getController().setAnimationSpeed(1.0);
-            return state.setAndContinue(IDLE);
-        }
-        if (speed > 0.2) {
-            state.getController().setAnimationSpeed(Math.min(1.6, 0.8 + speed * 1.5));
-            return state.setAndContinue(RUN);
-        }
-        state.getController().setAnimationSpeed(Math.max(0.6, speed * 7));
-        return state.setAndContinue(WALK);
+        // The animation speed stays at 1 on purpose. GeckoLib multiplies the whole time an animation has been playing
+        // by its speed, so changing the speed while it plays (it used to follow the mount's pace every frame) made the
+        // legs jump to another point of the stride: the run and walk stuttered whenever the pace changed a little.
+        state.getController().setAnimationSpeed(1.0);
+        if (flies() && airborne()) return state.setAndContinue(FLY);
+        return state.setAndContinue(gait == 2 ? RUN : gait == 1 ? WALK : IDLE);
     }
 
     @Override
