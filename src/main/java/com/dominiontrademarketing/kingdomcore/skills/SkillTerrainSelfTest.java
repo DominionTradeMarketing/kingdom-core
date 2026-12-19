@@ -37,6 +37,7 @@ public final class SkillTerrainSelfTest {
             shadowStep(level, hero, o, made, bad);
             groundWave(level, o, bad);
             taunt(level, hero, o, made, bad);
+            aimHelpLimits(level, hero, o, made, bad);
         } finally {
             made.forEach(Entity::discard);
             rainArrows(level, o).forEach(Entity::discard);
@@ -46,7 +47,8 @@ public final class SkillTerrainSelfTest {
             hero.removeAllEffects();
         }
         return bad.isEmpty() ? "OK Arrow Rain under 3-high and 2-high ceilings and in the open, aim at walls and ceilings, Piercing Shot stops at walls, skill aim help 8 degrees off, "
-                + "Shadow Step against a wall under a low ceiling, Earthshatter climbs a step and stops at a wall, Taunt with nothing near" : "FAIL " + bad;
+                + "Shadow Step against a wall under a low ceiling, Earthshatter climbs a step and stops at a wall, Taunt with nothing near, "
+                + "aim help skips enemies far off the crosshair or behind a wall" : "FAIL " + bad;
     }
 
     // ------------------------------------------------------------ parts
@@ -202,6 +204,24 @@ public final class SkillTerrainSelfTest {
         fill(level, o, -6, 1, -6, 6, 7, 6, false);
         fill(level, o, -6, 0, -6, 6, 0, 6, true);
         if (ceilingAt > 0) fill(level, o, -6, ceilingAt, -6, 6, ceilingAt, 6, true);
+    }
+
+    private static void aimHelpLimits(ServerLevel level, ServerPlayer hero, BlockPos o, List<Entity> made, List<String> bad) {
+        // Targeted skills (Chain Lightning, Death Mark, Feral Leap, Curse Brand) use the aim help: a near miss
+        // counts (a mage's C key felt dead when the exact ray missed), aiming far off or through a wall does not.
+        room(level, o, 6);
+        Mob dummy = dummy(level, o, 0.5, 4.5, made);
+        stand(hero, o, 0.5, -5.5);
+        hero.lookAt(EntityAnchorArgument.Anchor.EYES, dummy.getEyePosition().add(1.4, 0, 0));
+        if (Abilities.lookTarget(hero, 20) != null) bad.add("aim check: the near miss already hits the exact ray, move it further off");
+        if (Abilities.assistTarget(hero, 20) != dummy) bad.add("a targeted skill aimed just beside an enemy finds no target");
+        hero.lookAt(EntityAnchorArgument.Anchor.EYES, dummy.getEyePosition().add(5, 0, 0));
+        if (Abilities.assistTarget(hero, 20) != null) bad.add("a targeted skill aimed well away from an enemy still locks onto it");
+        hero.lookAt(EntityAnchorArgument.Anchor.EYES, dummy.getEyePosition().add(1.4, 0, 0));
+        fill(level, o, -6, 1, 1, 6, 5, 1, true);
+        if (Abilities.assistTarget(hero, 20) != null) bad.add("a targeted skill locks onto an enemy behind a wall");
+        fill(level, o, -6, 1, 1, 6, 5, 1, false);
+        dummy.discard();
     }
 
     private static void fill(ServerLevel level, BlockPos o, int x0, int y0, int z0, int x1, int y1, int z1, boolean stone) {
