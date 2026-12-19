@@ -57,7 +57,8 @@ burrowers, duskblades, sun-cursed; guardians The Slagheart and Forgemaster Brann
 Root eruption: a purple ring (2.5 blocks) under each fighter for 1.2 s, then roots burst up: 0.9x hit and held in
 place for 1.5 s. Every 3rd eruption tears her roots loose (3.5 s punish window). Thorn lash: 0.9 s wind-up with the
 cone marked (7.5 blocks, 60 degrees each side), then a full hit, a throw and 3 s of poison: get behind her. Vine
-pull: anyone over 10 blocks away is dragged in unless they closed to 6.5. Blight bloom at 75%, 50% and 25%:
+pull: every 3.5 s anyone over 10 blocks away gets a 0.9 s warning, then is dragged in unless they closed to 6.5
+(standing at range and shooting does not work). Blight bloom at 75%, 50% and 25%:
 thornlings (3 + 1 per extra player) sprout 6 blocks around her. She is not warded; each living thornling regrows
 0.25% of her bar a second (sap lines show it), at most 10% per bloom, so it is a race, not a wall. Enraged below
 25%: a second ring lands where each fighter is heading and eruptions come faster. Drops Heartwood (gear tier 13

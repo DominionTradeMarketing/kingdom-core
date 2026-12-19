@@ -54,12 +54,12 @@ import net.minecraft.world.phys.Vec3;
  * </ul>
  */
 public class Rootmother extends GateBoss {
-    public static final int ERUPT_WINDUP = 24, ERUPT_EVERY = 130, ERUPT_EVERY_ENRAGED = 90, ROOTED_TICKS = 30, TORN_TICKS = 70;
+    public static final int ERUPT_WINDUP = 24, ERUPT_EVERY = 110, ERUPT_EVERY_ENRAGED = 75, ROOTED_TICKS = 30, TORN_TICKS = 70;
     public static final double ERUPT_RADIUS = 2.5;
     public static final int MAX_RINGS = 6;
-    public static final int LASH_WINDUP = 18, LASH_EVERY = 110;
+    public static final int LASH_WINDUP = 18, LASH_EVERY = 90;
     public static final double LASH_RANGE = 7.5, LASH_HALF_ANGLE_COS = 0.5; // 60 degrees each side
-    public static final int PULL_WINDUP = 24, PULL_EVERY = 150;
+    public static final int PULL_WINDUP = 18, PULL_EVERY = 70;
     public static final double PULL_FROM = 10, PULL_SAFE = 6.5;
     public static final int BLOOM_WINDUP = 30;
     /** Health she regrows each second per living thornling, and the most one bloom can give back (shares of her bar). */
@@ -76,7 +76,7 @@ public class Rootmother extends GateBoss {
     private int lashCooldown = 50;
     private int lashTimer = -1;
     private Vec3 lashDir = new Vec3(0, 0, 1);
-    private int pullCooldown = 70;
+    private int pullCooldown = 50;
     private int pullTimer = -1;
     @Nullable private UUID pullTarget;
     private int blooms;
@@ -89,7 +89,7 @@ public class Rootmother extends GateBoss {
     }
 
     public static AttributeSupplier.Builder createAttributes() {
-        return gateAttributes(15, 0.2);
+        return gateAttributes(15, 0.29);
     }
 
     @Override
