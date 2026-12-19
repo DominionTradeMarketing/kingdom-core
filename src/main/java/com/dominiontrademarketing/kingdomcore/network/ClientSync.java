@@ -550,6 +550,9 @@ public final class ClientSync {
             o.add("questNext", n);
         }
         o.add("goal", goal(player, r, data));
+        // In a raid the tracker line follows the run: the rooms, the boss by name, the win, a fall.
+        String raidGoal = DungeonManager.goalFor(player.getUUID());
+        if (raidGoal != null && o.get("goal") instanceof JsonObject raidLine) raidLine.addProperty("text", raidGoal);
         // a second, quieter pointer into the wild: the nearest tower to survey or marked site to visit (wild/Watchtowers)
         JsonObject explore = DungeonManager.isInRun(player.getUUID()) ? null
                 : com.dominiontrademarketing.kingdomcore.wild.Watchtowers.explorePointer(player, r);

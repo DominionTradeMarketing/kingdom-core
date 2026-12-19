@@ -36,9 +36,33 @@ import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 public final class BossLoot {
     private BossLoot() {}
 
+    /** Loot rolled for a fighter who was dead at that moment: handed over when they respawn. */
+    private static final java.util.Map<UUID, List<ItemStack>> WAITING = new java.util.HashMap<>();
+
+    /** After a respawn: the boss loot rolled while the player was dead goes into their bag (at their feet if full). */
+    static void handWaiting(ServerPlayer player) {
+        List<ItemStack> kept = WAITING.remove(player.getUUID());
+        if (kept == null || kept.isEmpty()) return;
+        int n = 0;
+        for (ItemStack stack : kept) {
+            n += stack.getCount();
+            if (!player.getInventory().add(stack) && !stack.isEmpty()) player.drop(stack, false);
+        }
+        player.sendSystemMessage(Component.literal("Boss loot: " + n + (n == 1 ? " item" : " items") + " added to your bag.")
+                .withStyle(ChatFormatting.GOLD));
+    }
+
+    /** Server stop. */
+    static void reset() {
+        WAITING.clear();
+    }
+
     /**
-     * Rolls the boss's loot for each fighter still in the dungeon and gives it to them. A boss that comes as a group
-     * (the six Knight Phantoms) rolls its table once per boss, like Twilight Forest does, plus its "_defeated" table.
+     * Rolls the boss's loot for every fighter of the run and gives it to them, wherever they are (person 2026-12-18:
+     * "all loot from gameplay is shared to all participants"): a fighter who fell and was sent home still gets
+     * their roll, and one on the death screen gets it when they respawn. Only someone who logged off misses out.
+     * A boss that comes as a group (the six Knight Phantoms) rolls its table once per boss, like Twilight Forest
+     * does, plus its "_defeated" table.
      */
     static void give(MinecraftServer server, Collection<UUID> fighters, LivingEntity boss, DamageSource source, int bosses) {
         if (!(boss.level() instanceof ServerLevel level)) return;
@@ -51,7 +75,15 @@ public final class BossLoot {
         var data = com.dominiontrademarketing.kingdomcore.data.KingdomData.get(server);
         for (UUID id : fighters) {
             ServerPlayer p = server.getPlayerList().getPlayer(id);
-            if (p == null || p.level() != level) continue;
+            if (p == null) continue;
+            if (!p.isAlive()) {
+                // a dead player's bag doesn't survive the respawn: keep their roll until they're back
+                List<ItemStack> kept = WAITING.computeIfAbsent(id, k -> new java.util.ArrayList<>());
+                boolean firstClear = dungeonId == null || !data.player(id).bossClears.contains(dungeonId);
+                for (ItemStack stack : TwilightTrim.forClear(roll(level, boss, source, p, bosses), firstClear)) if (!stack.isEmpty()) kept.add(stack.copy());
+                p.sendSystemMessage(Component.literal("Boss loot is waiting for you: respawn to get it.").withStyle(ChatFormatting.GOLD));
+                continue;
+            }
             // Trophies are a keepsake: only the first clear gives one (the clear is recorded after this).
             boolean first = dungeonId == null || !data.player(id).bossClears.contains(dungeonId);
             List<ItemStack> items = TwilightTrim.forClear(roll(level, boss, source, p, bosses), first);
