@@ -104,7 +104,9 @@ public final class KingdomWalls {
                     if (!e.getValue().isAir() && e.getKey().getY() > old.origin.getY()) away.add(e.getKey().asLong());
                 }
                 removals.addAll(ModuleBuilder.removeOps(level, blocks, old.origin.getY()));
-                removals.addAll(hangingFoundation(level, old, away));
+                // only a ring from the broken rebuild (BUILD 2) can be left hanging; any other ring over air stands
+                // on purpose (a foundation can reach only so deep, the boot check builds on a platform in the sky)
+                if (clan.wallBuild == BROKEN_BUILD) removals.addAll(hangingFoundation(level, old, away));
             }
             removals.sort((a, b) -> Integer.compare(b.pos().getY(), a.pos().getY()));
             ops.addAll(removals);
@@ -173,6 +175,8 @@ public final class KingdomWalls {
 
     /** The way the ring is built now. Raise it when the ring's shape or heights change: standing rings are rebuilt once. */
     static final int BUILD = 3;
+    /** The rebuild that stood new rings on top of the old ones (2026-12-19): its rings may hang in the air. */
+    static final int BROKEN_BUILD = 2;
     /** A piece is never raised more than this above its own ground to meet a neighbour (no wall on stilts). */
     static final int MAX_RAISE = 5;
     /** How far down a wall's foundation reaches where the ground falls away under it. */
