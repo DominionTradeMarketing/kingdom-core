@@ -229,6 +229,12 @@ public final class NpcManager {
             if (!hello.isEmpty()) player.sendSystemMessage(com.dominiontrademarketing.kingdomcore.util.Chat.npc(role.title(), hello));
         }
         QuestManager.visited(player, role);
+        com.dominiontrademarketing.kingdomcore.network.StayOpen.talking(player, role);
+        talk(player, role);
+    }
+
+    /** Opens an NPC's screen (also how a dialog refreshes after an action, network/StayOpen). */
+    public static void talk(ServerPlayer player, Role role) {
         switch (role) {
             case TAVERN, QUEST_BOARD -> QuestManager.talk(player, role);
             case CLASS_MASTER -> ClientSync.openSkills(player, true);

@@ -208,6 +208,10 @@ public class DialogScreen extends Screen implements LayoutCheck {
             w.active = r.number() > 0;
             widgets.add(w);
         }
+        if (System.currentTimeMillis() < keepUntil && title.getString().equals(keepTitle)) {
+            scroll = keepScroll;
+            keepUntil = 0;
+        }
         setScroll(scroll);
     }
 
@@ -378,7 +382,9 @@ public class DialogScreen extends Screen implements LayoutCheck {
         List<String> hints = new ArrayList<>(List.of("Esc", "Close"));
         if (Nav.canBack()) hints.addAll(List.of("Backspace", "Back"));
         if (n > 0) hints.addAll(List.of(n == 1 ? "1" : "1-" + Math.min(9, n), "Choose"));
-        HudStyle.keyHints(g, font, left + 8, fy, left + panelW - 8, hints.toArray(new String[0]));
+        if (!Notice.draw(g, font, left + 8, fy, left + panelW - 8)) {
+            HudStyle.keyHints(g, font, left + 8, fy, left + panelW - 8, hints.toArray(new String[0]));
+        }
     }
 
     /** For a portrait "player:<uuid>" (the Profile screen): that player's tab list entry, whose skin gives the face. */
@@ -521,8 +527,33 @@ public class DialogScreen extends Screen implements LayoutCheck {
         return Math.max(12, viewH() * viewH() / Math.max(1, contentH));
     }
 
+    /**
+     * Buttons that take you somewhere, or end the talk, still close the dialog; every other action keeps it open and
+     * the server shows it again with the new state (network/StayOpen; person, 2026-12-19: "I hate how a menu closes
+     * everytime you do an action").
+     */
+    private static final java.util.regex.Pattern GOES_AWAY = java.util.regex.Pattern.compile(
+            "^@|\\b(track|travel|whistle|dungeon|tpa?|tpahere|hub|home|spawn|warp|leave|rejoin)\\b");
+
+    /** Where the last dialog was scrolled, so the refreshed one opens at the same place. */
+    private static String keepTitle = "";
+    private static int keepScroll;
+    private static long keepUntil;
+
+    private boolean staysOpen(String command) {
+        return ClientState.bool(data, "refresh") && !command.isEmpty() && !command.endsWith(" ") && !GOES_AWAY.matcher(command).find();
+    }
+
     private void run(Row r) {
         Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null && staysOpen(r.command())) {
+            keepTitle = title.getString();
+            keepScroll = scroll;
+            keepUntil = System.currentTimeMillis() + 3000;
+            Notice.acting(this);
+            mc.player.connection.sendCommand("kingdom ui stay " + r.command());
+            return;
+        }
         if (!r.command().isEmpty() && !r.command().endsWith(" ")) Nav.leaving(this);
         onClose();
         if (r.command().isEmpty() || mc.player == null) return;

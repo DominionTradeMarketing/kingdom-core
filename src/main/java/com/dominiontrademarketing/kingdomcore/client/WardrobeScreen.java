@@ -29,7 +29,8 @@ import net.minecraft.world.item.ItemStack;
  * picked costume at once, with one button to wear or buy it and a switch per armor piece. Picking only previews; the
  * screen never closes for an action (person 2026-12-19: "make it easier to navigate them though. I hate how a menu
  * closes everytime you do an action"): the server answers a wear, buy or hide by sending the screen again, which
- * refreshes this one in place, keeping the tab, the pick and the scroll.
+ * refreshes this one in place, keeping the tab, the pick and the scroll; its chat answer shows in the footer
+ * (client/Notice), like every menu that stays open.
  */
 public class WardrobeScreen extends Screen implements LayoutCheck {
     private static final int HEADER = 24, TABS = 18, ROW_H = 24, PAD = 8, BUTTON_H = 18;
@@ -228,6 +229,7 @@ public class WardrobeScreen extends Screen implements LayoutCheck {
     private void send(String command) {
         Minecraft mc = Minecraft.getInstance();
         if (command.isEmpty() || mc.player == null) return;
+        Notice.acting(this);
         mc.player.connection.sendCommand(command);
     }
 
@@ -404,7 +406,10 @@ public class WardrobeScreen extends Screen implements LayoutCheck {
         }
         hints.add("Esc");
         hints.add("Close");
-        HudStyle.keyHints(g, font, left + 8, fy, left + panelW - 8, hints.toArray(new String[0]));
+        // the answer to the last action ("You're wearing ...", "costs 300 coins") shows here for a few seconds (client/Notice)
+        if (!Notice.draw(g, font, left + 8, fy, left + panelW - 8)) {
+            HudStyle.keyHints(g, font, left + 8, fy, left + panelW - 8, hints.toArray(new String[0]));
+        }
     }
 
     /** A costume in the list: icon, name, a short second line, and a tag on the right (Wearing, Yours, a price, x / y). */

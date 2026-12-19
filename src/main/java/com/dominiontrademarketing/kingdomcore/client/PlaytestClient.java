@@ -460,6 +460,29 @@ public final class PlaytestClient {
                 blacksmithMenu(s, p);
                 talkTo(s, role.title(), p);
             }
+            if (role == NpcManager.Role.BANKER) {
+                // menus stay open after an action and show the new state (person, 2026-12-19: "I hate how a menu
+                // closes everytime you do an action"): deposit a little, then take it all back, without leaving
+                for (String[] step : new String[][] {{"Deposit ", "Withdraw"}, {"Withdraw everything", "Deposit"}}) {
+                    s.add((mc, t) -> {
+                        AbstractWidget b = widget(mc.screen, l -> l.startsWith(step[0]) && !l.contains("everything") || l.equals(step[0]) || l.startsWith(step[0] + " ("));
+                        if (b == null && t < 40) return false;
+                        if (b == null) problem("Banker: no '" + step[0] + "' button (buttons: " + widgetsText(mc.screen) + ")");
+                        else clickWidget(b);
+                        return true;
+                    });
+                    waitTicks(s, 30);
+                    check(s, () -> {
+                        Screen sc = Minecraft.getInstance().screen;
+                        if (!(sc instanceof DialogScreen) || !sc.getTitle().getString().equals(role.title())) {
+                            return "Banker: the menu closed after '" + step[0] + "' (screen " + screenName() + ")";
+                        }
+                        return widget(sc, l -> l.startsWith(step[1])) != null ? null
+                                : "Banker: after '" + step[0] + "' the menu didn't show the new state (no '" + step[1] + "' button)";
+                    });
+                }
+                shot(s, "npc-banker-after-actions");
+            }
             // shops: the button that opens one, or the NPC opens it straight away
             s.add((mc, t) -> {
                 if (mc.screen instanceof ShopScreen) return true;

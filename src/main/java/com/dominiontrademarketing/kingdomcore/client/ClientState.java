@@ -76,6 +76,11 @@ public final class ClientState {
             open.update(o);
             return;
         }
+        // a dialog action with nothing left to show (network/StayOpen): close it, as buttons used to
+        if (screen.equals("close")) {
+            if (Minecraft.getInstance().screen instanceof DialogScreen) Minecraft.getInstance().setScreen(null);
+            return;
+        }
         if (screen.equals("vault") && Minecraft.getInstance().screen instanceof VaultScreen open) {
             open.update(o);
             return;

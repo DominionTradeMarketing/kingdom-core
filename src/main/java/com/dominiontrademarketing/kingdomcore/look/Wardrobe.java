@@ -468,17 +468,13 @@ public final class Wardrobe {
     }
 
     /**
-     * A Wardrobe button: do it and refresh the open screen in place. The screen shows what changed, so only a refusal
-     * ("costs 300 coins, you have 120") goes to chat.
+     * A Wardrobe button: do it, say what happened (the open screen shows it in its footer, client/Notice), and refresh
+     * the screen in place so the next change is one click away.
      */
     private static int act(CommandContext<CommandSourceStack> c, Function<ServerPlayer, Component> action) throws CommandSyntaxException {
-        ServerPlayer player = c.getSource().getPlayerOrException();
-        Component msg = action.apply(player);
-        if (msg != null && msg.getStyle().getColor() != null && msg.getStyle().getColor().equals(net.minecraft.network.chat.TextColor.fromLegacyFormat(ChatFormatting.RED))) {
-            c.getSource().sendFailure(msg);
-        }
-        open(player);
-        return 1;
+        int out = reply(c, action);
+        open(c.getSource().getPlayerOrException());
+        return out;
     }
 
     // ------------------------------------------------------------ self test

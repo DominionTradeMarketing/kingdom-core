@@ -112,3 +112,9 @@ the minimap and world map. Code: `client/Crest`; the HUD sync sends `crests` and
 - Rules: the first tab is the thing players come for and opens on the first row that is ready; a number on the tab says how many are ready; nothing is behind "More"; every need shows have / need in green or red and where it comes from; keys 1-9 pick a tab, Up/Down a row, Enter presses the button.
 - The Blacksmith (`npc/BlacksmithMenu`): Upgrade, Alloys, Reforge, Extras (amulet, Silver Edge), Salvage, Shop. Rows that other systems add with `ClientSync.Dialog` are converted as they are, so those systems need no change. Without a class he is still the short dialog that sends you to the Class Master.
 - The play test opens it as a Warrior and runs the layout and readability checks on the Upgrade, Alloys and Extras tabs.
+
+## Menus stay open after an action (added 2026-12-19)
+- Person: "I hate how a menu closes everytime you do an action". A dialog button that does something (buy, equip, claim, deposit, upgrade) keeps the menu open and the server shows it again with the new state (`network/StayOpen`, sent as `/kingdom ui stay <command>`). Scroll position is kept.
+- Buttons that take you somewhere or end the talk still close it: track, travel, whistle, dungeon, teleports, hub/home, leave.
+- The reply that used to land in hidden chat ("Bought ...", "You need 40 coins") shows in the menu footer for a few seconds (`client/Notice`).
+- New menus: refresh in place after an action; never close unless the action moves the player or opens another screen.
