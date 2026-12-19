@@ -278,7 +278,7 @@ public final class PlaytestClient {
         // Six groups on top; a group with several screens shows them on a second row. Every screen is reached by
         // clicking its group, then its tab.
         String[][] menu = {{"Journey", "Bosses"}, {"Journey", "Gear"}, {"Journey", "Level"}, {"Journey", "Guide"},
-                {"Quests", "Quests"}, {"Character", "Skills"}, {"Character", "Pouch"}, {"Character", "Vault"}, {"Character", "Mounts"}, {"Character", "Party"},
+                {"Quests", "Quests"}, {"Character", "Skills"}, {"Character", "Pouch"}, {"Character", "Vault"}, {"Character", "Mounts"}, {"Character", "Companions"}, {"Character", "Party"},
                 {"World", "Town"}, {"World", "Travel"}, {"Journal", "Lore"}, {"Journal", "Bestiary"}, {"Kingdom", "Kingdom"}};
         for (String[] gt : menu) {
             String group = gt[0], tab = gt[1];
@@ -309,6 +309,41 @@ public final class PlaytestClient {
             return t != null && t.group() == KingdomMenu.Group.CHARACTER;
         }, 40);
         close(s);
+        // Companions tab: open a companion's page, call it, give it a look and a name; both show on it in the world.
+        cmd(s, "kingdom admin companion give wolfhound");
+        cmd(s, "kingdom companion");
+        waitFor(s, "the Companions tab", () -> KingdomMenu.tabOf(Minecraft.getInstance().screen) == KingdomMenu.Tab.COMPANIONS, 60);
+        click(s, "the Wolfhound's row", l -> l.startsWith("Wolfhound"));
+        waitFor(s, "the Wolfhound's page", () -> widget(Minecraft.getInstance().screen, l -> l.equals("Give a name")) != null, 60);
+        check(s, () -> KingdomMenu.tabOf(Minecraft.getInstance().screen) == KingdomMenu.Tab.COMPANIONS ? null : "a companion's page lost the menu tabs");
+        // (the look rows can be below the fold on a small window, so this looks at every row, shown or not)
+        check(s, () -> ("| " + widgetsText(Minecraft.getInstance().screen) + " |").contains("| Snow |") ? null
+                : "no Snow look on the Wolfhound's page (buttons: " + widgetsText(Minecraft.getInstance().screen) + ")");
+        layout(s, "companion page");
+        shot(s, "companion-page");
+        // "Give a name" opens the chat with the command typed in, ready for the name
+        click(s, "Give a name", l -> l.equals("Give a name"));
+        waitFor(s, "the chat ready for a name", () -> Minecraft.getInstance().screen instanceof net.minecraft.client.gui.screens.ChatScreen, 40);
+        close(s);
+        cmd(s, "kingdom companion summon wolfhound");
+        waitFor(s, "the Wolfhound beside me", () -> myCompanion() != null, 100);
+        cmd(s, "kingdom companion look wolfhound snow");
+        waitFor(s, "the Snow coat on the Wolfhound", () -> myCompanion() instanceof com.dominiontrademarketing.kingdomcore.companion.AnimalCompanionEntity a
+                && a.texture().endsWith("companion_wolfhound_snow.png"), 60);
+        cmd(s, "kingdom companion name wolfhound Biscuit");
+        waitFor(s, "the name Biscuit on its name tag", () -> myCompanion() != null && myCompanion().getCustomName() != null
+                && myCompanion().getCustomName().getString().startsWith("Biscuit"), 60);
+        waitFor(s, "the page again, with the name", () -> Minecraft.getInstance().screen instanceof DialogScreen
+                && widget(Minecraft.getInstance().screen, l -> l.equals("Change the name")) != null, 60);
+        layout(s, "companion page, named");
+        shot(s, "companion-page-named");
+        close(s);
+        run(s, () -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT));
+        waitTicks(s, 20);
+        shot(s, "companion-renamed-snow");
+        run(s, () -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+        cmd(s, "kingdom admin companion take wolfhound");
+        waitFor(s, "the Wolfhound to go home", () -> myCompanion() == null, 60);
 
         section(s, "Player levels: XP, level up, HUD bar, Level screen");
         cmd(s, "kingdom admin level 1");
@@ -3643,6 +3678,17 @@ public final class PlaytestClient {
             mc.resizeDisplay();
         });
         close(s);
+    }
+
+    /** The companion entity near the player (the bot is alone, so it is the bot's own), or null. */
+    @Nullable
+    private static com.dominiontrademarketing.kingdomcore.companion.CompanionEntity myCompanion() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) return null;
+        for (Entity e : mc.level.entitiesForRendering()) {
+            if (e instanceof com.dominiontrademarketing.kingdomcore.companion.CompanionEntity c && c.isAlive() && c.distanceTo(mc.player) < 24) return c;
+        }
+        return null;
     }
 
     private static void press(List<Step> s, String name) {

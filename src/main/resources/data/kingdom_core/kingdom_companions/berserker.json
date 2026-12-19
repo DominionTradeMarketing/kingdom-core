@@ -2,6 +2,12 @@
   "_comment": "Melee damage. Fast axe hits, and every interval leaps at the monster it fights (amount = damage, 40% splash). Rebalanced 2026-12-18 (12 every 5 s, 6-damage hits every second). Draft numbers.",
   "name": "Berserker",
   "role": "Damage (melee)",
+  "look_name": "Traveler",
+  "looks": {
+    "bear_hide": { "name": "Bear Hide", "texture": "kingdom_core:textures/entity/companion/berserker_bear_hide.png" },
+    "blood_oath": { "name": "Blood Oath", "texture": "kingdom_core:textures/entity/companion/berserker_blood_oath.png" },
+    "frost_raider": { "name": "Frost Raider", "texture": "kingdom_core:textures/entity/companion/berserker_frost_raider.png" }
+  },
   "summary": "Charges into the fight with fast axe hits and leaps at monsters for a big splash hit every few seconds. Kills things fast, but can't take much.",
   "ability": "burst",
   "amount": 9,

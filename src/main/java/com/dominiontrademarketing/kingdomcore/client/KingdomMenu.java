@@ -26,7 +26,7 @@ import net.neoforged.neoforge.common.NeoForge;
 
 /**
  * Client only: the Kingdom menu. One key (` by default, rebindable) opens it; every Kingdom screen (profile, quest log, skills,
- * bestiary, town map, Xaero's world map, fast travel, party, kingdom book, guide) gets the same rows of tabs across the
+ * bestiary, town map, Xaero's world map, fast travel, mounts, companions, party, kingdom book, guide) gets the same rows of tabs across the
  * top, so players move between them with a click instead of remembering J/K/N/P/M/Alt+M/O/I/H (those keys still work).
  * Six groups on the top row, the current group's screens on a second row. The survival inventory gets the group
  * buttons just above it. Like the tab rows of an RPG's game menu.
@@ -43,7 +43,7 @@ public final class KingdomMenu {
      * The top row of the menu: six groups, each holding the screens that answer the same kind of question (person
      * 2026-12-18: "do the merges"). Every screen stays; a group with more than one opens a second row of sub-tabs.
      * Journey = am I ready for the next boss (bosses, gear, level, guide); Character = me (skills, profile, pouch,
-     * mounts, party); World = getting around; Journal = what I've found (lore, bestiary).
+     * mounts, companions, party); World = getting around; Journal = what I've found (lore, bestiary).
      */
     public enum Group {
         JOURNEY("Journey", "minecraft:wither_skeleton_skull"),
@@ -76,6 +76,7 @@ public final class KingdomMenu {
         POUCH(Group.CHARACTER, "Pouch", "minecraft:bundle", "key.kingdom_core.pouch"),
         VAULT(Group.CHARACTER, "Vault", "minecraft:ender_chest", "key.kingdom_core.vault"),
         MOUNTS(Group.CHARACTER, "Mounts", "minecraft:saddle", "key.kingdom_core.mount_journal"),
+        COMPANIONS(Group.CHARACTER, "Companions", "minecraft:goat_horn", ""),
         PARTY(Group.CHARACTER, "Party", "minecraft:totem_of_undying", "key.kingdom_core.party"),
         TOWN(Group.WORLD, "Town", "minecraft:filled_map", "key.kingdom_core.town_map"),
         WORLD(Group.WORLD, "World map", "minecraft:compass", ""),
@@ -168,6 +169,7 @@ public final class KingdomMenu {
                 case "level" -> Tab.LEVEL;
                 case "stronger" -> Tab.STRONGER;
                 case "mounts" -> Tab.MOUNTS;
+                case "companions" -> Tab.COMPANIONS;
                 case "guide" -> Tab.GUIDE;
                 case "kingdom" -> Tab.KINGDOM;
                 case "journal" -> Tab.JOURNAL;
@@ -248,6 +250,7 @@ public final class KingdomMenu {
             case BESTIARY -> mc.player.connection.sendCommand("kingdom bestiary");
             case TRAVEL -> TravelClient.open();
             case MOUNTS -> mc.player.connection.sendCommand("kingdom mount journal");
+            case COMPANIONS -> mc.player.connection.sendCommand("kingdom companion");
             case PARTY -> mc.player.connection.sendCommand("kingdom party");
             case KINGDOM -> mc.player.connection.sendCommand("kingdom clan book");
             case JOURNAL -> mc.player.connection.sendCommand("kingdom journal");
@@ -304,38 +307,56 @@ public final class KingdomMenu {
         List<Group> groups = groups();
         List<String> labels = new ArrayList<>();
         for (Group g : groups) labels.add(g.label);
-        int[] xs = layout(width, labels);
+        Row row = layout(width, labels);
         for (int i = 0; i < groups.size(); i++) {
             Group g = groups.get(i);
-            out.add(new TabButton(xs[i], 1, xs[groups.size()], TAB_H, null, g, g == current.group, xs[groups.size() + 1] == 1));
+            out.add(new TabButton(row.x[i], 1, row.w[i], TAB_H, null, g, g == current.group, row.labels));
         }
         List<Tab> sub = tabsIn(current.group);
         if (sub.size() > 1) {
             labels.clear();
             for (Tab t : sub) labels.add(t.label);
-            xs = layout(width, labels);
+            row = layout(width, labels);
             for (int i = 0; i < sub.size(); i++) {
-                out.add(new TabButton(xs[i], 1 + SUB_ROW, xs[sub.size()], TAB_H, sub.get(i), null, sub.get(i) == current, xs[sub.size() + 1] == 1));
+                out.add(new TabButton(row.x[i], 1 + SUB_ROW, row.w[i], TAB_H, sub.get(i), null, sub.get(i) == current, row.labels));
             }
         }
         return out;
     }
 
-    /** x of each button in a centered row, then the button width, then 1 when names fit (else icons only). */
-    private static int[] layout(int width, List<String> labels) {
+    /** A centered row of buttons: each one's x and width, and whether names fit (else icons only). */
+    record Row(int[] x, int[] w, boolean labels) {}
+
+    /**
+     * Lays a row out. Buttons are all as wide as the longest name when that fits; when it doesn't (one long name like
+     * "Companions" in a narrow window), each is as wide as its own name; only when that doesn't fit either are they
+     * icons only.
+     */
+    static Row layout(int width, List<String> labels) {
         int n = labels.size();
         var font = Minecraft.getInstance().font;
-        int widest = 0;
-        for (String l : labels) widest = Math.max(widest, font.width(l));
-        int withLabels = 22 + widest;
-        int tabW = Math.min(withLabels, Math.max(20, (width - 8) / n - 2));
-        int total = n * tabW + (n - 1) * 2;
-        int x = (width - total) / 2;
-        int[] out = new int[n + 2];
-        for (int i = 0; i < n; i++) out[i] = x + i * (tabW + 2);
-        out[n] = tabW;
-        out[n + 1] = tabW >= withLabels ? 1 : 0;
-        return out;
+        int[] w = new int[n];
+        int widest = 0, own = (n - 1) * 2;
+        for (int i = 0; i < n; i++) {
+            w[i] = 22 + font.width(labels.get(i));
+            widest = Math.max(widest, w[i]);
+            own += w[i];
+        }
+        boolean named = true;
+        if (n * widest + (n - 1) * 2 <= width - 8) java.util.Arrays.fill(w, widest);
+        else if (own > width - 8) {
+            named = false;
+            java.util.Arrays.fill(w, Math.min(widest, Math.max(20, (width - 8) / n - 2)));
+        }
+        int total = (n - 1) * 2;
+        for (int v : w) total += v;
+        int[] x = new int[n];
+        int at = (width - total) / 2;
+        for (int i = 0; i < n; i++) {
+            x[i] = at;
+            at += w[i] + 2;
+        }
+        return new Row(x, w, named);
     }
 
     /** True for the menu's own tab buttons (the CI layout check lets them sit outside a screen's panel). */

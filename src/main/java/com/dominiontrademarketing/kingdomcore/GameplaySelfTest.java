@@ -142,6 +142,12 @@ public final class GameplaySelfTest {
         out.add(part("player levels: XP, level ups, rewards, stats, powers, name badge, Level screen", () -> com.dominiontrademarketing.kingdomcore.level.LevelSelfTest.run(level, hero)));
         out.add(part("class stats: every class has strengths and a weakness, and each one changes the player", () -> com.dominiontrademarketing.kingdomcore.skills.ClassStatHooks.selfTest(level, hero)));
         out.add(part("companions", () -> companions(level, hero, center)));
+        out.add(part("companions tab: name a companion, change its look, shows on the one that is out and on the next call",
+                () -> {
+                    home(hero, center);
+                    return verdict(CompanionManager.selfTestNamesAndLooks(hero), "looks="
+                            + Definitions.companions().values().stream().mapToInt(d -> d.looks().size()).sum());
+                }));
         out.add(part("companions fight: each one attacks in real AI ticks; Cleric heals and blesses, Vanguard taunts, Alchemist weakens; peaceful mobs left alone",
                 () -> companionsFight(level, hero, center)));
         out.add(part("pets: tamed dogs never target or bite players, players can't hurt pets, the town keeps pets, a pet nobody is shown is tracked again",
