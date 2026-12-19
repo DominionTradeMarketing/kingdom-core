@@ -19,6 +19,7 @@ import com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns;
 import com.dominiontrademarketing.kingdomcore.gear.WeaponRolls;
 import com.dominiontrademarketing.kingdomcore.land.Land;
 import com.dominiontrademarketing.kingdomcore.network.ClientSync;
+import com.dominiontrademarketing.kingdomcore.rules.Area;
 import com.dominiontrademarketing.kingdomcore.rules.WorldEventSettings;
 import com.dominiontrademarketing.kingdomcore.rules.WorldEventSettings.Kind;
 import com.dominiontrademarketing.kingdomcore.util.Chat;
@@ -201,6 +202,10 @@ public final class WorldEvents {
     @Nullable
     private static BlockPos findSpot(ServerLevel level, BlockPos around, Kind kind, boolean forced) {
         WorldEventSettings s = settings();
+        // Never inside town, not even an admin's forced start: the town clears out every hostile inside its walls
+        // (TownMobs.clearInside), so an event there would lose its enemies at once and end as an empty win.
+        Area town = townKeepOut(level);
+        String dim = level.dimension().location().toString();
         for (int i = 0; i < 24; i++) {
             double angle = RANDOM.nextDouble() * Math.PI * 2;
             int dist = s.minDistance() + RANDOM.nextInt(Math.max(1, s.maxDistance() - s.minDistance() + 1));
@@ -208,10 +213,42 @@ public final class WorldEvents {
             int z = around.getZ() + (int) Math.round(Math.sin(angle) * dist);
             BlockPos spot = ground(level, x, z);
             if (spot == null) continue;
+            if (town != null && town.contains(dim, spot.getX(), spot.getZ())) continue;
             if (!forced && EnemySpawns.tierAt(level.getServer(), spot) < kind.minTier()) continue;
-            // never on claimed land or in town (an admin's forced start may be, for testing)
+            // never on claimed land (an admin's forced start may be, for testing)
             if (!forced && Land.ownerAt(level.getServer(), level.dimension(), spot) != null) continue;
             return spot;
+        }
+        // An admin start from deep in town: just past the nearest wall instead.
+        return forced && town != null && town.contains(dim, around.getX(), around.getZ()) ? outsideTown(level, around, town) : null;
+    }
+
+    /** How far past the town zone an event keeps its fight, so its enemies stay clear of the walls. */
+    static final int TOWN_GAP = 16;
+
+    @Nullable
+    private static Area townKeepOut(ServerLevel level) {
+        if (level != level.getServer().overworld()) return null;
+        Area town = KingdomData.get(level.getServer()).zones().get("town");
+        return town == null ? null : town.grow(TOWN_GAP);
+    }
+
+    /** Ground just outside {@code town} on the side nearest {@code from}, or null when none is loaded. */
+    @Nullable
+    private static BlockPos outsideTown(ServerLevel level, BlockPos from, Area town) {
+        int x = from.getX(), z = from.getZ();
+        int west = x - town.minX(), east = town.maxX() - x, north = z - town.minZ(), south = town.maxZ() - z;
+        int least = Math.min(Math.min(west, east), Math.min(north, south));
+        for (int out = 8; out <= 40; out += 8) {
+            for (int along = 0; along <= 48; along = along <= 0 ? -along + 8 : -along) {
+                int sx, sz;
+                if (least == west) { sx = town.minX() - out; sz = z + along; }
+                else if (least == east) { sx = town.maxX() + out; sz = z + along; }
+                else if (least == north) { sx = x + along; sz = town.minZ() - out; }
+                else { sx = x + along; sz = town.maxZ() + out; }
+                BlockPos spot = ground(level, sx, sz);
+                if (spot != null) return spot;
+            }
         }
         return null;
     }
@@ -570,6 +607,19 @@ public final class WorldEvents {
             }
             Kind kind = settings().kind("bandit_ambush");
             if (kind == null) kind = settings().events().get(0);
+            // an admin start from the middle of town lands outside it (inside, the town would clear its enemies)
+            Area town = townKeepOut(level);
+            if (town != null) {
+                BlockPos mid = new BlockPos((town.minX() + town.maxX()) / 2, 64, (town.minZ() + town.maxZ()) / 2);
+                String dim = level.dimension().location().toString();
+                for (int i = 0; i < 5; i++) {
+                    BlockPos at = findSpot(level, mid, kind, true);
+                    if (at != null && town.contains(dim, at.getX(), at.getZ())) {
+                        bad.add("a forced start from town picked " + at.toShortString() + ", inside town");
+                        break;
+                    }
+                }
+            }
             BlockPos spot = center.offset(6, 0, 0);
             spot = new BlockPos(spot.getX(), level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, spot.getX(), spot.getZ()), spot.getZ());
             startAt(level, spot, kind, 1);
