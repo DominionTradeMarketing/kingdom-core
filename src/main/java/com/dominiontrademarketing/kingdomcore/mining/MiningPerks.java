@@ -362,6 +362,7 @@ public final class MiningPerks {
         if (r.geodesCracked > 0) d.chip(r.geodesCracked + " geodes cracked", "info");
         d.line(next == null ? "Top rank. Nothing left to unlock: well dug!"
                 : (next.ores() - r.oresMined) + " more ores to " + next.name() + ": " + perkLine(next, rank));
+        d.line(Jeweler.whereToDig(p));
         d.section("How to");
         d.line("Ore Sense: right-click with a pickaxe at the air. Ores within " + rank.senseRadius() + " blocks glow through walls ("
                 + perks.senseCooldown() + "s cooldown).");
