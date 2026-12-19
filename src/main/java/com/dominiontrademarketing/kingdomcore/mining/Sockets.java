@@ -223,6 +223,11 @@ public final class Sockets {
         if (leech > 0) p.heal((float) (event.getAmount() * leech));
     }
 
+    /** A weapon's ruby damage bonus (0.05 = +5%), for its tooltip. */
+    public static double rubyDamage(ItemStack weapon) {
+        return sum(weapon, "ruby", true);
+    }
+
     /** Damage multiplier from ruby, onyx (bosses) and moonstone (night) gems in a weapon. */
     static double hitMultiplier(ItemStack weapon, LivingEntity victim) {
         double m = 1 + sum(weapon, "ruby", true);

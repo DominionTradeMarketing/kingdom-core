@@ -189,6 +189,7 @@
       "src/main/java/com/dominiontrademarketing/kingdomcore/registry/ModItems.java",
       "src/main/resources/data/kingdom_core/kingdom_gear/**",
       "src/main/java/com/dominiontrademarketing/kingdomcore/rules/GearMagicSettings.java",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/rules/StatCompare.java",
       "src/main/resources/data/kingdom_core/kingdom_settings/gear_magic.json",
       "src/main/resources/assets/kingdom_core/textures/item/**",
       "src/main/resources/assets/kingdom_core/models/item/**",

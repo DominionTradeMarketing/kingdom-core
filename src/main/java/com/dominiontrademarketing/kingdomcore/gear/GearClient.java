@@ -3,6 +3,8 @@ package com.dominiontrademarketing.kingdomcore.gear;
 import java.util.List;
 import java.util.Locale;
 
+import com.dominiontrademarketing.kingdomcore.rules.StatCompare;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -26,6 +28,9 @@ final class GearClient {
     static void init(IEventBus modBus) {
         modBus.addListener(GearClient::onSetup);
         NeoForge.EVENT_BUS.addListener(GearClient::onTooltip);
+        // lowest: runs after every other tooltip line is in, so the stats sit right under the name
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, GearClient::onStatsTooltip);
+        NeoForge.EVENT_BUS.addListener(GearClient::onSkipAttributes);
     }
 
     private static void onSetup(FMLClientSetupEvent event) {
@@ -64,12 +69,76 @@ final class GearClient {
             lines.add(Component.literal(" " + def.bonus().text()).withStyle(worn == 4 ? ChatFormatting.GREEN : ChatFormatting.DARK_GRAY));
         } else {
             GearDefinition.Weapon w = def.weapon();
-            if (w.boltDamage() > 0) lines.add(Component.literal("Right-click (hold to keep casting): magic bolt, " + number(w.boltDamage()) + " damage, every 4th hit bursts (" + cls + " only)").withStyle(ChatFormatting.GRAY));
-            if (w.skillBonus() > 0) lines.add(Component.literal("+" + percent(w.skillBonus()) + " skill damage (" + cls + " only)").withStyle(ChatFormatting.GRAY));
-            if (w.arrowBonus() > 0) lines.add(Component.literal("+" + percent(w.arrowBonus()) + " arrow damage").withStyle(ChatFormatting.GRAY));
+            // the numbers (bolt, skill and arrow damage) are in the stat block above
+            if (w.boltDamage() > 0) lines.add(Component.literal("Right-click (hold to keep casting): magic bolt, every 4th hit bursts (" + cls + " only)").withStyle(ChatFormatting.GRAY));
         }
         upgradeHint(event.getItemStack(), lines);
         event.getToolTip().addAll(Math.min(1, event.getToolTip().size()), lines);
+    }
+
+    // ------------------------------------------------------------ real stats and the better/worse check
+
+    /** The viewer for tooltip numbers: this player's class family and top gear tier. */
+    static ItemStats.Viewer viewer() {
+        return new ItemStats.Viewer(com.dominiontrademarketing.kingdomcore.client.ClientState.family(),
+                Math.max(1, com.dominiontrademarketing.kingdomcore.client.ClientState.gearTier()));
+    }
+
+    /** Our stat block replaces vanilla's "When in Main Hand: ..." lines (it lists every attribute too). */
+    private static void onSkipAttributes(net.neoforged.neoforge.client.event.GatherSkippedAttributeTooltipsEvent event) {
+        if (ItemStats.kind(event.getStack()) != ItemStats.Kind.NONE) event.setSkipAll(true);
+    }
+
+    /**
+     * Every weapon and armor piece: a verdict line against the item it would replace ("▲ Upgrade: +22% damage per
+     * second vs your Greenwood Longbow"), then each stat with a green ▲ or red ▼ change, like Diablo 4 and Borderlands.
+     */
+    private static void onStatsTooltip(ItemTooltipEvent event) {
+        ItemStack stack = event.getItemStack();
+        if (ItemStats.kind(stack) == ItemStats.Kind.NONE) return;
+        net.minecraft.world.entity.player.Player player = event.getEntity();
+        ItemStats.Viewer v = viewer();
+        List<StatCompare.Stat> mine = ItemStats.stats(stack, v);
+        if (mine.isEmpty()) return;
+        ItemStack rival = ItemStats.rival(stack, player, v);
+        StatCompare.Result r = StatCompare.compare(mine, rival.isEmpty() ? null : ItemStats.stats(rival, v));
+        List<Component> lines = new java.util.ArrayList<>();
+        if (ItemStats.inUse(stack, player)) {
+            lines.add(Component.literal("\u2714 " + (stack.getItem() instanceof ArmorItem ? "Wearing this" : "Your current " + ItemStats.kindName(stack)))
+                    .withStyle(ChatFormatting.GRAY));
+        } else if (r.verdict() != StatCompare.Verdict.NOTHING_TO_COMPARE) {
+            lines.add(Component.literal(StatCompare.verdictText(r, rival.getHoverName().getString())).withStyle(switch (r.verdict()) {
+                case UPGRADE -> ChatFormatting.GREEN;
+                case DOWNGRADE -> ChatFormatting.RED;
+                default -> ChatFormatting.YELLOW;
+            }));
+        } else if (player != null) {
+            lines.add(Component.literal("No " + ItemStats.kindName(stack) + " of yours to compare with").withStyle(ChatFormatting.DARK_GRAY));
+        }
+        for (StatCompare.Line l : r.lines()) lines.add(statLine(l));
+        if (GearTiers.scale(v.allowedTier(), stack) < 1) {
+            lines.add(Component.literal(" Numbers are what it does for you now (your tier " + v.allowedTier() + " cap)")
+                    .withStyle(ChatFormatting.DARK_GRAY));
+        }
+        hideRollNumbers(stack, event.getToolTip());
+        event.getToolTip().addAll(Math.min(1, event.getToolTip().size()), lines);
+    }
+
+    private static Component statLine(StatCompare.Line l) {
+        StatCompare.Stat st = l.stat();
+        var line = Component.literal(" " + st.label() + ": ").withStyle(ChatFormatting.GRAY)
+                .append(Component.literal(st.shown()).withStyle(st.main() ? ChatFormatting.GOLD : ChatFormatting.WHITE));
+        String arrow = StatCompare.arrow(l);
+        if (!arrow.isEmpty()) {
+            line.append(Component.literal("  " + arrow).withStyle(l.better() ? ChatFormatting.GREEN : ChatFormatting.RED));
+        }
+        return line;
+    }
+
+    /** A roll's "+12% damage", crit and life steal lore lines are in the stat block now; its rarity and element stay. */
+    private static void hideRollNumbers(ItemStack stack, List<Component> tip) {
+        if (WeaponRolls.roll(stack) == null) return;
+        tip.removeIf(c -> WeaponRolls.isNumberLore(c.getString()));
     }
 
     /** Smithing upgrades aren't in the recipe book, so the item itself says what it can become. */
@@ -88,13 +157,5 @@ final class GearClient {
     private static Component name(Ingredient ingredient) {
         ItemStack[] items = ingredient.getItems();
         return items.length == 0 ? Component.literal("?") : items[0].getHoverName();
-    }
-
-    private static String percent(float share) {
-        return Math.round(share * 100) + "%";
-    }
-
-    private static String number(float f) {
-        return f == Math.round(f) ? String.valueOf(Math.round(f)) : String.valueOf(f);
     }
 }

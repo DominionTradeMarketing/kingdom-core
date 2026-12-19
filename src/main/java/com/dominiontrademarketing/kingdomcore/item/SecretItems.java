@@ -135,6 +135,10 @@ public final class SecretItems {
      * nearest monster. Ghost arrows can't be picked up and fade after 3 seconds.
      */
     public static class Hollowhorn extends net.minecraft.world.item.BowItem {
+        /** Ghost arrows per shot, and their base damage as a share of the real arrow's (the tooltip reads both). */
+        public static final int GHOST_ARROWS = 2;
+        public static final double GHOST_SHARE = 0.6;
+
         public Hollowhorn() {
             super(props().durability(500));
         }
@@ -144,8 +148,9 @@ public final class SecretItems {
                 float velocity, float inaccuracy, float angle, @javax.annotation.Nullable LivingEntity target) {
             super.shootProjectile(shooter, projectile, index, velocity, inaccuracy, angle, target);
             if (index != 0 || !(shooter.level() instanceof ServerLevel level)) return;
-            double damage = projectile instanceof net.minecraft.world.entity.projectile.AbstractArrow a ? a.getBaseDamage() * 0.6 : 1.2;
-            for (float spread : new float[] {-12.0f, 12.0f}) {
+            double damage = projectile instanceof net.minecraft.world.entity.projectile.AbstractArrow a ? a.getBaseDamage() * GHOST_SHARE : 2.0 * GHOST_SHARE;
+            for (int g = 0; g < GHOST_ARROWS; g++) {
+                float spread = (g % 2 == 0 ? -12.0f : 12.0f) * (1 + g / 2);
                 GhostArrow ghost = new GhostArrow(level, shooter);
                 ghost.setBaseDamage(damage);
                 ghost.pickup = net.minecraft.world.entity.projectile.AbstractArrow.Pickup.DISALLOWED;

@@ -253,6 +253,15 @@ public final class WeaponRolls {
         return out;
     }
 
+    /**
+     * True for a roll's number lines ("+12% damage", attack speed, crit, life steal, reach): tooltips and the Vault
+     * show those as stats with a compare arrow instead (see {@link ItemStats}), so the lore line would be a repeat.
+     */
+    public static boolean isNumberLore(String text) {
+        return text.matches("\\+\\d+% (damage|attack speed)") || text.contains("chance to crit") || text.startsWith("Heals you for ")
+                || text.endsWith(" blocks reach");
+    }
+
     private static Component line(String text, ChatFormatting color) {
         return Component.literal(text).setStyle(Style.EMPTY.withItalic(false).withColor(color));
     }

@@ -188,9 +188,13 @@ public final class GearTiers {
 
     /** 1 for a weapon the player may use, otherwise its power at their top tier over its own power. */
     public static double scale(ServerPlayer p, ItemStack weapon) {
+        return scale(allowed(p), weapon);
+    }
+
+    /** {@link #scale(ServerPlayer, ItemStack)} for a holder whose top tier is {@code allowed} (the tooltip uses it on the client). */
+    public static double scale(int allowed, ItemStack weapon) {
         GearDefinition def = weapon.getItem() instanceof ArmorItem ? null : Gear.of(weapon);
         if (def == null) return 1;
-        int allowed = allowed(p);
         if (def.tier() <= allowed) return 1;
         GearDefinition own = null;
         for (GearDefinition d : Gear.definitions()) {
