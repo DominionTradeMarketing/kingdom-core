@@ -2758,7 +2758,7 @@
       ]
      }
     },
-    "front_right": {
+    "trail_horse": {
      "rotation": {
       "0.0": [
        -50,
@@ -2767,7 +2767,7 @@
       ]
      }
     },
-    "front_right_low": {
+    "trail_horse_low": {
      "rotation": {
       "0.0": [
        60,
@@ -2776,7 +2776,7 @@
       ]
      }
     },
-    "front_left": {
+    "swift_courser": {
      "rotation": {
       "0.0": [
        -50,
@@ -2785,7 +2785,7 @@
       ]
      }
     },
-    "front_left_low": {
+    "swift_courser_low": {
      "rotation": {
       "0.0": [
        60,
@@ -2794,37 +2794,235 @@
       ]
      }
     },
-    "back_right": {
+    "war_charger": {
      "rotation": {
       "0.0": [
-       55,
+       -50,
        0,
        0
       ]
      }
     },
-    "back_right_low": {
+    "war_charger_low": {
      "rotation": {
       "0.0": [
-       -40,
+       60,
        0,
        0
       ]
      }
     },
-    "back_left": {
+    "moss_wolf": {
      "rotation": {
       "0.0": [
-       55,
+       -50,
        0,
        0
       ]
      }
     },
-    "back_left_low": {
+    "moss_wolf_low": {
      "rotation": {
       "0.0": [
-       -40,
+       60,
+       0,
+       0
+      ]
+     }
+    },
+    "pale_dire_wolf": {
+     "rotation": {
+      "0.0": [
+       -50,
+       0,
+       0
+      ]
+     }
+    },
+    "pale_dire_wolf_low": {
+     "rotation": {
+      "0.0": [
+       60,
+       0,
+       0
+      ]
+     }
+    },
+    "thorn_boar": {
+     "rotation": {
+      "0.0": [
+       -50,
+       0,
+       0
+      ]
+     }
+    },
+    "thorn_boar_low": {
+     "rotation": {
+      "0.0": [
+       60,
+       0,
+       0
+      ]
+     }
+    },
+    "ridge_ram": {
+     "rotation": {
+      "0.0": [
+       -50,
+       0,
+       0
+      ]
+     }
+    },
+    "ridge_ram_low": {
+     "rotation": {
+      "0.0": [
+       60,
+       0,
+       0
+      ]
+     }
+    },
+    "dune_strider": {
+     "rotation": {
+      "0.0": [
+       -50,
+       0,
+       0
+      ]
+     }
+    },
+    "dune_strider_low": {
+     "rotation": {
+      "0.0": [
+       60,
+       0,
+       0
+      ]
+     }
+    },
+    "ghost_stag": {
+     "rotation": {
+      "0.0": [
+       -50,
+       0,
+       0
+      ]
+     }
+    },
+    "ghost_stag_low": {
+     "rotation": {
+      "0.0": [
+       60,
+       0,
+       0
+      ]
+     }
+    },
+    "roost_stone": {
+     "rotation": {
+      "0.0": [
+       -50,
+       0,
+       0
+      ]
+     }
+    },
+    "roost_stone_low": {
+     "rotation": {
+      "0.0": [
+       60,
+       0,
+       0
+      ]
+     }
+    },
+    "roost_sylvan": {
+     "rotation": {
+      "0.0": [
+       -50,
+       0,
+       0
+      ]
+     }
+    },
+    "roost_sylvan_low": {
+     "rotation": {
+      "0.0": [
+       60,
+       0,
+       0
+      ]
+     }
+    },
+    "roost_dwarven": {
+     "rotation": {
+      "0.0": [
+       -50,
+       0,
+       0
+      ]
+     }
+    },
+    "roost_dwarven_low": {
+     "rotation": {
+      "0.0": [
+       60,
+       0,
+       0
+      ]
+     }
+    },
+    "cinder_drake": {
+     "rotation": {
+      "0.0": [
+       -50,
+       0,
+       0
+      ]
+     }
+    },
+    "cinder_drake_low": {
+     "rotation": {
+      "0.0": [
+       60,
+       0,
+       0
+      ]
+     }
+    },
+    "roost_dread": {
+     "rotation": {
+      "0.0": [
+       -50,
+       0,
+       0
+      ]
+     }
+    },
+    "roost_dread_low": {
+     "rotation": {
+      "0.0": [
+       60,
+       0,
+       0
+      ]
+     }
+    },
+    "roost_arcane": {
+     "rotation": {
+      "0.0": [
+       -50,
+       0,
+       0
+      ]
+     }
+    },
+    "roost_arcane_low": {
+     "rotation": {
+      "0.0": [
+       60,
        0,
        0
       ]

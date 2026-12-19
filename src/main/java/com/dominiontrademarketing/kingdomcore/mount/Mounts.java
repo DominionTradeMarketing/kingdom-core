@@ -89,23 +89,23 @@ public final class Mounts {
 
     static {
         // seat = the saddle's top in the model (remodel_mounts.SEAT), in pixels before scaling
-        geo("moss_wolf", 1.3f, 1.6f, 23, 1.2f);
-        geo("thorn_boar", 1.4f, 1.6f, 23, 1.2f);
-        geo("ridge_ram", 1.3f, 1.8f, 25, 1.15f);
-        geo("dune_strider", 1.2f, 1.8f, 25, 1.15f);
+        geo("moss_wolf", 1.3f, 1.6f, 26, 1.2f);
+        geo("thorn_boar", 1.4f, 1.6f, 25, 1.2f);
+        geo("ridge_ram", 1.3f, 1.8f, 28, 1.15f);
+        geo("dune_strider", 1.2f, 1.8f, 26, 1.15f);
         geo("ghost_stag", 1.4f, 1.8f, 32, 1.15f);
-        geo("pale_dire_wolf", 1.4f, 1.8f, 23, 1.45f);
-        geo("cinder_drake", 1.4f, 1.8f, 20, 1.6f);
+        geo("pale_dire_wolf", 1.4f, 1.8f, 26, 1.45f);
+        geo("cinder_drake", 1.4f, 1.8f, 27, 1.6f);
         // clan Beast Roost flyers: Griffin, Moss Owl, Clockwork Hawk (feathered) and two dragons
-        geo("roost_stone", 1.4f, 1.8f, 24, 1.35f);
-        geo("roost_sylvan", 1.4f, 1.8f, 24, 1.35f);
-        geo("roost_dwarven", 1.4f, 1.8f, 24, 1.35f);
-        geo("roost_dread", 1.4f, 1.8f, 20, 1.6f);
-        geo("roost_arcane", 1.4f, 1.8f, 20, 1.6f);
+        geo("roost_stone", 1.4f, 1.8f, 29, 1.35f);
+        geo("roost_sylvan", 1.4f, 1.8f, 29, 1.35f);
+        geo("roost_dwarven", 1.4f, 1.8f, 29, 1.35f);
+        geo("roost_dread", 1.4f, 1.8f, 27, 1.6f);
+        geo("roost_arcane", 1.4f, 1.8f, 27, 1.6f);
         // horses: one model each, a texture per coat (mount_<model>_<coat>.png)
-        geo("trail_horse", 1.4f, 1.7f, 25, 1.0f);
-        geo("swift_courser", 1.3f, 1.7f, 25, 1.0f);
-        geo("war_charger", 1.4f, 1.8f, 25, 1.1f);
+        geo("trail_horse", 1.4f, 1.7f, 27, 1.0f);
+        geo("swift_courser", 1.3f, 1.7f, 27, 1.0f);
+        geo("war_charger", 1.4f, 1.8f, 27, 1.1f);
     }
 
     private static void geo(String model, float width, float height, int seatPixels, float scale) {

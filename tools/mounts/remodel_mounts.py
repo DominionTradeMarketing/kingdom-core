@@ -58,7 +58,7 @@ def make_dune_strider():
     bird's), a long scaled body with darker bands and a cream belly, an S-neck, a head with a fanned red-orange frill
     and spines, a crest of spikes down the back and a long whip tail. Striped desert blanket, water skins and a
     bedroll on the saddle. Refs: Alex's Mobs komodo/caiman scales, ARK/Horizon raptor-runner proportions."""
-    g = S.Model("mount_dune_strider", 128, 128, 304)
+    g = S.Model("mount_dune_strider", 256, 128, 304)
     scale = Mat(SAND_SCALE, mid=3, seed=304, scale=1.1, lo=0.38, hi=0.64)
     scale_d = Mat(SAND_SCALE, mid=2, seed=305, scale=1.1)
     belly = Mat(SAND_BELLY, mid=3, seed=306)
@@ -108,7 +108,7 @@ def make_dune_strider():
             continue                                                                         # saddle sits here
         g.cube(body, (-0.5, 23, z), (1, 2 + i % 2, 2), spike, rot=(-25, 0, 0), pivot=(0, 23, z + 1))
     top = saddle(g, body, 23, -7, 10, 9, blanket=S.ragged_plane(Mat(DESERT_CLOTH, mid=3, seed=310, ao=False), var=1, seed=2))
-    assert top == SEAT["dune_strider"], top
+    assert top == SEAT_BASE["dune_strider"], top
     for sx in (-1, 1):
         g.cube(body, (5 * sx - (0 if sx > 0 else 3), 16, 4), (3, 5, 3), Mat(Ramp("4a3418", "6a4c24", "8a6830", "a88440"), mid=2, seed=311))  # water skin
     g.cube(body, (-4, 24, 3), (8, 3, 3), Mat(Ramp("3a2a1a", "5a4028", "7a5836", "9a7448"), mid=2, seed=312))   # bedroll
@@ -218,7 +218,7 @@ def make_dragon(key):
 
     def mount(g, body, flap):
         top = saddle(g, body, 18, -8, 10, 9, blanket=S.ragged_plane(Mat(d["blanket"], mid=2, seed=21, ao=False), var=1, seed=3))
-        assert top == SEAT[key], top
+        assert top == SEAT_BASE[key], top
         if d.get("crystals"):
             cr = Ramp("3a2068", "6440a8", "9470d8", "bca0f4", "e0d0ff", "ffffff")
             for i, (x, z, h, rx, rz) in enumerate(((-2, -11, 5, -20, 15), (1.5, -11.5, 4, -25, -20), (0, 6, 6, 25, 0),
@@ -404,7 +404,7 @@ def make_dire_wolf(name, fur, eye, eye_core, seed, pale=False):
     g.plane(body, (-6.8, 17, -13.4), 13.6, 7, shag_top, rot=(-30, 0, 0), pivot=(0, 22, -13.4))           # mane over neck
     top = saddle(g, body, 21, -8, 11, 11,
                  blanket=S.ragged_plane(Mat(BLOOD_CLOTH if pale else MOSS_BLANKET, mid=2, seed=seed + 6, ao=False), var=1, seed=4))
-    assert top == SEAT[name.replace("mount_", "")], (name, top)
+    assert top == SEAT_BASE[name.replace("mount_", "")], (name, top)
     if pale:
         for sx in (-1, 1):                                                                 # bone pauldrons + spikes
             pb = g.bone(f"pauldron_{'l' if sx > 0 else 'r'}", (6 * sx, 20, -9), body, rotation=(0, 0, -18 * sx))
@@ -514,7 +514,7 @@ def make_thorn_boar():
     g.cube(body, (-5.5, 8, -9), (11, 2, 16), hide_d)                                        # belly
     g.cube(body, (0, 22, -15), (0, 6, 10), bristle, rot=(10, 0, 0), pivot=(0, 22, -10))     # bristle crest on the hump
     top = saddle(g, body, 21, -5, 10, 12, blanket=S.ragged_plane(Mat(Ramp("2a1a0a", "4a2e12", "6a4418", "8a5c22", "c49c38"), mid=2, seed=418, ao=False), var=1, seed=5))
-    assert top == SEAT["thorn_boar"], top
+    assert top == SEAT_BASE["thorn_boar"], top
     for i, (x, z, h, rx, rz) in enumerate(((-4, 6, 10, 20, 25), (3.5, 6.5, 11, 18, -28), (0, 8.5, 9, 35, 5),
                                            (-5, 2, 7, 5, 40), (5, 2.5, 7, 8, -40))):
         tb = g.bone(f"thorn{i}", (x, 20, z), body, rotation=(rx, 0, rz))
@@ -597,7 +597,7 @@ def make_ridge_ram():
         g.cube(body, (6.1 * sx, 9, -11), (0, 6, 20), fringe, rot=(0, 0, 8 * sx), pivot=(6 * sx, 15, 0))   # wool fringe
     g.plane(body, (-6, 7, -12.6), 12, 7, fringe)                                            # chest fringe
     top = saddle(g, body, 23, -6, 11, 12, blanket=S.ragged_plane(Mat(CLOTH_BLUE, mid=2, seed=426, ao=False), var=1, seed=6))
-    assert top == SEAT["ridge_ram"], top
+    assert top == SEAT_BASE["ridge_ram"], top
     g.cube(body, (-1, 10, -14), (2, 3, 2), Mat(Ramp("5a4012", "7c5a1a", "a07a26", "c49c38", "e0c050"), mid=3, seed=1))   # bell
 
     neck = g.bone("neck", (0, 21, -12), body, rotation=(-20, 0, 0))
@@ -681,7 +681,7 @@ def make_ghost_stag():
     g.cube(body, (-6, 19, -11), (12, 11, 22), ghost, inflate=0.5)                          # ghost flesh
     top = saddle(g, body, 30, -6, 10, 12, leather=SPIRIT_CLOTH, trim=silver,
                  blanket=S.ragged_plane(Mat(SPIRIT_CLOTH, mid=2, seed=437, ao=False), var=2, seed=8))
-    assert top == SEAT["ghost_stag"], top
+    assert top == SEAT_BASE["ghost_stag"], top
     for i, (x, z, rz) in enumerate(((-2.5, 6, 20), (2.5, 8, -25), (0, 10, 10))):
         g.plane(body, (x - 3, 29, z), 6, 9, wisp, rot=(-75, 0, rz), pivot=(x, 29, z))        # wisps streaming back
     tail = g.bone("tail", (0, 28, 11), body, rotation=(30, 0, 0))
@@ -805,7 +805,7 @@ def make_roost_flyer(theme):
     g.cube(body, (-5.5, 11, -1), (11, 10, 12), plated(bodym))                                 # back half (lion / owl / iron)
     g.plane(body, (-6, 7, -12.2), 12, 7, ruff)                                                  # chest ruff
     top = saddle(g, body, 22, -8, 11, 12, blanket=S.ragged_plane(Mat(k["cloth"], mid=2, seed=seed + 8, ao=False), var=1, seed=4))
-    assert top == SEAT[f"roost_{theme}"], top
+    assert top == SEAT_BASE[f"roost_{theme}"], top
     if k.get("clock"):
         for sx in (-1, 1):                                                                       # gears on the flanks
             gb = g.bone(f"gear_{'l' if sx > 0 else 'r'}", (6 * sx, 16, 5), body)
@@ -967,7 +967,7 @@ def make_horse(kind, coat, name):
                  blanket={"trail": S.ragged_plane(Mat(Ramp("3a2a14", "5a4020", "7a5a2e", "9a7640", "c4a04a"), mid=2, seed=seed, ao=False), var=1, seed=2),
                           "elven": S.ragged_plane(Mat(ELVEN_CLOTH, mid=2, seed=seed, ao=False), var=2, seed=3),
                           "plate": None}[tack])
-    assert top == SEAT[kind], top
+    assert top == SEAT_BASE[kind], top
     if tack == "trail":
         for sx in (-1, 1):
             g.cube(body, (xo(sx, 5, 2), 15, 3), (2, 5, 5), Mat(LEATHER, mid=2, seed=seed + 8))     # saddlebags
@@ -1064,6 +1064,75 @@ MAKERS = {"dune_strider": make_dune_strider, "cinder_drake": make_cinder_drake,
           "war_charger": lambda: make_horses("war_charger")}
 
 
+# ---- leg proportions ------------------------------------------------------------------------------------------
+# Played in game, the legs read too short and spindly under the big bodies (2026-12-19). Refs: real horses stand
+# about as tall at the withers as they are long, with the leg (elbow to ground) about as long as the chest is deep;
+# wolves, rams and griffins likewise stand on legs at least as long as the body is deep, and Minecraft-style mods
+# (Mo' Creatures, Alex's Mobs, Ice and Fire) keep legs chunky (4+ px) so they read at a distance.
+# LEGS[mount] = (lift px, thickness): every leg is stretched from the ground up so its hip rises by `lift`, the rest
+# of the model rises with it (legs stay attached), and leg cubes get `thickness` times wider and deeper.
+LEGS = {"trail_horse": (2, 1.3), "swift_courser": (2, 1.25), "war_charger": (2, 1.3),
+        "moss_wolf": (3, 1.25), "pale_dire_wolf": (3, 1.25), "thorn_boar": (2, 1.15), "ridge_ram": (3, 1.2),
+        "dune_strider": (1, 1.15), "ghost_stag": (0, 1.2),
+        "roost_stone": (5, 1.3), "roost_sylvan": (5, 1.3), "roost_dwarven": (5, 1.3),
+        "cinder_drake": (7, 1.4), "roost_dread": (7, 1.4), "roost_arcane": (7, 1.4)}
+LEG_TOPS = ("front_right", "front_left", "back_right", "back_left", "right_arm", "left_arm", "right_leg", "left_leg")
+SEAT_BASE = dict(SEAT)   # saddle tops as each maker builds them, before LegRig lifts them
+for _k, (_lift, _) in LEGS.items():
+    SEAT[_k] = SEAT[_k] + _lift
+
+
+class LegRig:
+    """While a maker runs, stretches the legs and lifts everything else, before textures are laid out (so the box UV
+    of each stretched cube gets its own correctly sized space)."""
+
+    def __init__(self, lift, thick):
+        self.lift, self.thick = lift, thick
+        self.k = {}          # leg bone -> stretch factor (shared down the leg)
+
+    def __enter__(self):
+        rig = self
+        self.bone0, self.cube0 = S.Model.bone, S.Model.cube
+
+        def bone(geo, name, pivot, parent=None, rotation=None):
+            x, y, z = pivot
+            if name in LEG_TOPS and parent in ("root", "body", None) and y > 0:
+                rig.k[name] = (y + rig.lift) / y
+            elif parent in rig.k:
+                rig.k[name] = rig.k[parent]
+            k = rig.k.get(name)
+            y = y * k if k else y + rig.lift
+            return rig.bone0(geo, name, (x, y, z), parent, rotation)
+
+        def cube(geo, bone_, origin, size, paint, inflate=0, rot=None, pivot=None, mirror=False):
+            ox, oy, oz = origin
+            w, h, d = size
+            k = rig.k.get(bone_)
+            if k:
+                t = rig.thick
+                if w > 0:
+                    ox, w = ox - w * (t - 1) / 2, round(w * t * 2) / 2
+                if d > 0:
+                    oz, d = oz - d * (t - 1) / 2, round(d * t * 2) / 2
+                oy, h = oy * k, (round(h * k * 2) / 2 if h > 0 else 0)
+                if pivot:
+                    pivot = (pivot[0], pivot[1] * k, pivot[2])
+                elif rot:
+                    pivot = (origin[0] + size[0] / 2, origin[1] * k, origin[2] + size[2] / 2)
+            else:
+                oy += rig.lift
+                if pivot:
+                    pivot = (pivot[0], pivot[1] + rig.lift, pivot[2])
+                elif rot:
+                    pivot = (origin[0] + size[0] / 2, origin[1] + rig.lift, origin[2] + size[2] / 2)
+            return rig.cube0(geo, bone_, (ox, oy, oz), (w, h, d), paint, inflate=inflate, rot=rot, pivot=pivot, mirror=mirror)
+
+        S.Model.bone, S.Model.cube = bone, cube
+        return self
+
+    def __exit__(self, *exc):
+        S.Model.bone, S.Model.cube = self.bone0, self.cube0
+
 def fit_loops(name):
     """Every looping channel must end where it starts, at the animation's own length. A channel sampled over a longer
     period (Cinderwing's tail sways over two wing beats) snapped back each time the loop restarted, so it is squeezed
@@ -1092,7 +1161,9 @@ def fit_loops(name):
 
 def _fitted(key, make):
     def run():
-        out = make()
+        lift, thick = LEGS.get(key, (0, 1.0))
+        with LegRig(lift, thick):
+            out = make()
         fit_loops("mount_" + key)
         return out
     return run
