@@ -1502,7 +1502,9 @@ def make_hollow_stag():
 
     for name, x, z, back in (("front_right", -3, -6, False), ("front_left", 3, -6, False),
                              ("back_right", -3, 7, True), ("back_left", 3, 7, True)):
-        leg = g.bone(name, (x, 24, z), root, rotation=(-14 if back else 0, 0, 0))
+        # on the body (2026-12-19 play test: "animations were glitchy af"): with the legs on the root, every rear and
+        # lunge lifted the body off its legs. Back legs counter-rotate in those animations to stay planted.
+        leg = g.bone(name, (x, 24, z), body, rotation=(-14 if back else 0, 0, 0))
         g.cube(leg, (x - 1, 14, z - 1), (2, 10, 2), bone)
         g.cube(leg, (x - 2, 15, z - 2), (4, 9, 4), ghost)
         low = g.bone(name + "_low", (x, 14, z), leg, rotation=(22 if back else 0, 0, 0))
@@ -1512,7 +1514,7 @@ def make_hollow_stag():
 
     W = 1.2
     gait = {"front_right": 0.0, "back_left": 0.4, "front_left": math.pi, "back_right": math.pi + 0.4}
-    walk = {"body": {"position": osc(W, (0, 0.6, 0), freq=2)}, "neck": {"rotation": osc(W, (4, 0, 0), freq=2)},
+    walk = {"body": {"position": osc(W, (0, 0.3, 0), freq=2)}, "neck": {"rotation": osc(W, (4, 0, 0), freq=2)},
             "tail": {"rotation": osc(W, (0, 10, 0))}}
     for leg, ph in gait.items():
         walk[leg] = {"rotation": osc(W, (24, 0, 0), phase=ph)}
@@ -1520,17 +1522,73 @@ def make_hollow_stag():
     I = 3.0
     idle = {"neck": {"rotation": osc(I, (4, 6, 0))}, "head": {"rotation": osc(I, (4, 8, 0), phase=1)},
             "body": {"position": osc(I, (0, 0.4, 0))}, "tail": {"rotation": osc(I / 2, (0, 12, 0))}}
-    attack = {  # rear up, then drive the antlers down and forward
-        "body": {"rotation": keys((0, [0, 0, 0]), (0.3, [-22, 0, 0]), (0.55, [10, 0, 0]), (0.9, [0, 0, 0])),
-                 "position": keys((0, [0, 0, 0]), (0.3, [0, 3, 2]), (0.55, [0, 0, -2]), (0.9, [0, 0, 0]))},
+
+    def planted(*pairs):
+        """Back legs turned against the body's pitch so the hooves stay on the ground."""
+        return {leg: {"rotation": keys(*[(t, [-p, 0, 0]) for t, p in pairs])} for leg in ("back_right", "back_left")}
+
+    attack = {  # rear up a little, then drive the antlers down and forward
+        "body": {"rotation": keys((0, [0, 0, 0]), (0.3, [-18, 0, 0]), (0.55, [8, 0, 0]), (0.9, [0, 0, 0])),
+                 "position": keys((0, [0, 0, 0]), (0.3, [0, 1, 1]), (0.55, [0, 0, -1]), (0.9, [0, 0, 0]))},
         "neck": {"rotation": keys((0, [0, 0, 0]), (0.3, [-15, 0, 0]), (0.55, [35, 0, 0]), (0.9, [0, 0, 0]))},
         "head": {"rotation": keys((0, [0, 0, 0]), (0.3, [-10, 0, 0]), (0.55, [30, 0, 0]), (0.9, [0, 0, 0]))},
-        "front_right": {"rotation": keys((0, [0, 0, 0]), (0.3, [-55, 0, 0]), (0.55, [10, 0, 0]), (0.9, [0, 0, 0]))},
-        "front_left": {"rotation": keys((0, [0, 0, 0]), (0.3, [-45, 0, 0]), (0.55, [10, 0, 0]), (0.9, [0, 0, 0]))},
+        "front_right": {"rotation": keys((0, [0, 0, 0]), (0.3, [-40, 0, 0]), (0.55, [10, 0, 0]), (0.9, [0, 0, 0]))},
+        "front_left": {"rotation": keys((0, [0, 0, 0]), (0.3, [-30, 0, 0]), (0.55, [10, 0, 0]), (0.9, [0, 0, 0]))},
+        **planted((0, 0), (0.3, -18), (0.55, 8), (0.9, 0)),
     }
+    # Charge wind-up (held until the charge starts): rears, paws the air, antlers high. The red lane shows meanwhile.
+    rear = {
+        "body": {"rotation": keys((0, [0, 0, 0]), (0.5, [-26, 0, 0]), (1.2, [-26, 0, 0])),
+                 "position": keys((0, [0, 0, 0]), (0.5, [0, 1, 1]), (1.2, [0, 1, 1]))},
+        "neck": {"rotation": keys((0, [0, 0, 0]), (0.5, [-22, 0, 0]), (1.2, [-22, 0, 0]))},
+        "head": {"rotation": keys((0, [0, 0, 0]), (0.5, [-12, 0, 0]), (1.2, [-12, 0, 0]))},
+        "front_right": {"rotation": keys((0, [0, 0, 0]), (0.5, [-60, 0, 0]), (0.75, [-35, 0, 0]), (1.0, [-60, 0, 0]), (1.2, [-45, 0, 0]))},
+        "front_right_low": {"rotation": keys((0, [0, 0, 0]), (0.5, [55, 0, 0]), (1.2, [55, 0, 0]))},
+        "front_left": {"rotation": keys((0, [0, 0, 0]), (0.5, [-40, 0, 0]), (0.75, [-62, 0, 0]), (1.0, [-38, 0, 0]), (1.2, [-55, 0, 0]))},
+        "front_left_low": {"rotation": keys((0, [0, 0, 0]), (0.5, [55, 0, 0]), (1.2, [55, 0, 0]))},
+        "tail": {"rotation": keys((0, [0, 0, 0]), (0.5, [-30, 0, 0]), (1.2, [-30, 0, 0]))},
+        **planted((0, 0), (0.5, -26), (1.2, -26)),
+    }
+    # The charge: head down, antlers level, a fast gallop.
+    C = 0.5
+    charge = {"body": {"rotation": keys((0, [6, 0, 0]), (C, [6, 0, 0])), "position": osc(C, (0, 0.8, 0), freq=2)},
+              "neck": {"rotation": keys((0, [38, 0, 0]), (C, [38, 0, 0]))},
+              "head": {"rotation": keys((0, [22, 0, 0]), (C, [22, 0, 0]))},
+              "tail": {"rotation": keys((0, [-35, 0, 0]), (C, [-35, 0, 0]))}}
+    gallop = {"front_right": 0.0, "front_left": 0.5, "back_right": math.pi, "back_left": math.pi + 0.5}
+    for leg, ph in gallop.items():
+        back = leg.startswith("back")
+        charge[leg] = {"rotation": osc(C, (38, 0, 0), (-6 if back else 0, 0, 0), ph)}
+        charge[leg + "_low"] = {"rotation": osc(C, (24, 0, 0), (16, 0, 0), ph - 1.2)}
+    # Hoof stomp: rears, then slams both front hooves down (the ring on the ground shows the reach).
+    stomp = {
+        "body": {"rotation": keys((0, [0, 0, 0]), (0.45, [-28, 0, 0]), (0.6, [8, 0, 0]), (1.0, [0, 0, 0])),
+                 "position": keys((0, [0, 0, 0]), (0.45, [0, 1, 1]), (0.6, [0, -0.5, -1]), (1.0, [0, 0, 0]))},
+        "neck": {"rotation": keys((0, [0, 0, 0]), (0.45, [-20, 0, 0]), (0.6, [25, 0, 0]), (1.0, [0, 0, 0]))},
+        "front_right": {"rotation": keys((0, [0, 0, 0]), (0.45, [-65, 0, 0]), (0.6, [12, 0, 0]), (1.0, [0, 0, 0]))},
+        "front_left": {"rotation": keys((0, [0, 0, 0]), (0.45, [-65, 0, 0]), (0.6, [12, 0, 0]), (1.0, [0, 0, 0]))},
+        "front_right_low": {"rotation": keys((0, [0, 0, 0]), (0.45, [50, 0, 0]), (0.6, [0, 0, 0]))},
+        "front_left_low": {"rotation": keys((0, [0, 0, 0]), (0.45, [50, 0, 0]), (0.6, [0, 0, 0]))},
+        **planted((0, 0), (0.45, -28), (0.6, 8), (1.0, 0)),
+    }
+    # Antlers caught after a missed charge: head low, wrenching side to side. The punish window.
+    S_ = 1.0
+    stuck = {"body": {"rotation": keys((0, [10, 0, 0]), (S_, [10, 0, 0]))},
+             "neck": {"rotation": keys((0, [42, 0, 0]), (S_, [42, 0, 0]))},
+             "head": {"rotation": osc(S_, (0, 14, 6), (12, 0, 0), freq=2)},
+             "front_right": {"rotation": keys((0, [14, 0, 0]), (S_, [14, 0, 0]))},
+             "front_left": {"rotation": keys((0, [18, 0, 0]), (S_, [18, 0, 0]))},
+             "front_right_low": {"rotation": keys((0, [-20, 0, 0]), (S_, [-20, 0, 0]))},
+             "front_left_low": {"rotation": keys((0, [-24, 0, 0]), (S_, [-24, 0, 0]))},
+             "tail": {"rotation": osc(S_, (0, 20, 0), freq=2)},
+             **planted((0, 10), (S_, 10))}
     g.write({"idle": {"loop": True, "animation_length": I, "bones": idle},
              "walk": {"loop": True, "animation_length": W, "bones": walk},
-             "attack": {"loop": False, "animation_length": 0.9, "bones": attack}}, bounds=(4, 5))
+             "attack": {"loop": False, "animation_length": 0.9, "bones": attack},
+             "rear": {"loop": "hold_on_last_frame", "animation_length": 1.2, "bones": rear},
+             "charge": {"loop": True, "animation_length": C, "bones": charge},
+             "stomp": {"loop": False, "animation_length": 1.0, "bones": stomp},
+             "stuck": {"loop": True, "animation_length": S_, "bones": stuck}}, bounds=(4, 5))
     return g.img
 
 

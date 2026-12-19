@@ -6,11 +6,13 @@
   "icon": "kingdom_core:hollowhorn",
   "order": 54,
   "where": "Forests, at night. Gone at dawn. Comes about every 3 hours; a server message hints at the direction.",
-  "description": "A huge stag of mist and bone. Blinks from tree to tree, calls spirit wolves of blue light and charges with its antlers. Its chill slows everyone near it.",
+  "description": "A huge stag of mist and bone. It rears before it charges down a red lane, stomps a ring of blue fire when you're close, and steps out of the mist beside anyone who keeps their distance. At 2/3 and 1/3 health it howls up spirit wolves.",
   "tips": [
-    "Follow the glow of its antlers in the fog.",
-    "Kill the spirit wolves fast; they break easily.",
-    "Fight in a clearing so it has no trees to blink between."
+    "When it rears and the red lane appears, step sideways out of the lane.",
+    "A charge that misses or hits a tree gets its antlers stuck: that's your moment to hit hard.",
+    "Back out of the ring of blue fire before the stomp lands.",
+    "Shooting from far off makes it step out of the mist right next to you, already stomping. Be ready to back off.",
+    "Kill the spirit wolves fast; they break easily."
   ],
   "drops": [
     "Hollowhorn (secret item, for everyone who helped)",
