@@ -210,11 +210,15 @@ public final class Depths {
         if (EnemySpawns.tierAt(server, up) != ring) bad.append("surface tier " + EnemySpawns.tierAt(server, up) + " in ring " + ring + "; ");
         level.getChunk(town.getX() >> 4, town.getZ() >> 4);
         if (EnemySpawns.tierAt(server, town.atY(-50)) != 0) bad.append("under town isn't safe; ");
-        // each cave enemy lives in its own layers
-        int[][] want = {{0, Integer.MAX_VALUE}, {1, Layer.HOLLOWS.top}, {2, Layer.DEEPROCK.top}, {3, Layer.ABYSS.top}};
+        // each cave enemy lives in its own layers. Gloom Slimes are the exception: their gel gates tier 3 mage gear,
+        // and a mage found none in an hour when they were Hollows-only (2026-12-18), so they live in any cave at any
+        // depth and anywhere at night (checked in the boot check's wild spawns, SmokeTest.gloomSlimes).
+        int[][] want = {{0, Integer.MAX_VALUE}, {1, Layer.DEEPROCK.top}, {2, Layer.ABYSS.top}};
         net.minecraft.world.entity.EntityType<?>[] types = {com.dominiontrademarketing.kingdomcore.registry.ModEnemies.TUNNEL_GOBLIN.get(),
-                com.dominiontrademarketing.kingdomcore.registry.ModEnemies.GLOOM_SLIME.get(), com.dominiontrademarketing.kingdomcore.registry.ModEnemies.DUSKBLADE.get(),
+                com.dominiontrademarketing.kingdomcore.registry.ModEnemies.DUSKBLADE.get(),
                 com.dominiontrademarketing.kingdomcore.registry.ModEnemies.CRYSTAL_GOLEM.get()};
+        var gloom = EnemySpawns.info(com.dominiontrademarketing.kingdomcore.registry.ModEnemies.GLOOM_SLIME.get());
+        if (gloom == null || gloom.caves()) bad.append("gloom slimes are locked to a cave layer again (they must live in any cave or at night); ");
         for (int[] w : want) {
             var info = EnemySpawns.info(types[w[0]]);
             if (info == null || !info.caves() || info.maxY() != w[1]) bad.append(types[w[0]].getDescriptionId() + " lives down to " + (info == null ? "?" : info.maxY()) + ", not " + w[1] + "; ");

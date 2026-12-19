@@ -1,0 +1,17 @@
+{
+  "name": "Slay the Storm Wyrm",
+  "giver": "tavern",
+  "requires_quest": "wyrm_the_frozen_stair",
+  "description": "You're ready. Follow the arrow to the thunder peak. Step out of the blue rings, sidestep its dives, and when it calls the storm, get in close. Bring friends.",
+  "objectives": [
+    {
+      "type": "boss",
+      "target": "storm_wyrm",
+      "text": "Defeat Sereth the Storm Wyrm",
+      "hint": "Follow the arrow to its gate. Bring friends."
+    }
+  ],
+  "rewards": {
+    "coins": 750
+  }
+}

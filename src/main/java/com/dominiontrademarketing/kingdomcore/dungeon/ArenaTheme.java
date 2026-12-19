@@ -69,7 +69,7 @@ public final class ArenaTheme {
     }
 
     public static final List<String> IDS = List.of("naga", "lich", "minoshroom", "hydra", "knight_phantom", "ur_ghast", "alpha_yeti", "snow_queen",
-            "drowned_bishop", "forge_titan", "rootmother");
+            "drowned_bishop", "forge_titan", "rootmother", "storm_wyrm");
 
     /** The theme with this id, or the Naga's courtyard if unknown. Built fresh each time so blocks resolve after mods load. */
     public static ArenaTheme get(String id) {
@@ -84,6 +84,7 @@ public final class ArenaTheme {
             case "drowned_bishop" -> drownedBishop();
             case "forge_titan" -> forgeTitan();
             case "rootmother" -> rootmother();
+            case "storm_wyrm" -> stormWyrm();
             default -> naga();
         };
     }
@@ -466,6 +467,37 @@ public final class ArenaTheme {
         t.sceneryLogs = of(b(Blocks.DARK_OAK_LOG), b(Blocks.DARK_OAK_LOG), b(Blocks.MANGROVE_ROOTS));
         t.sceneryLeaves = new BlockState[] {b(Blocks.DARK_OAK_LEAVES), null, null};
         t.plants = of(b(Blocks.FERN), b(Blocks.BROWN_MUSHROOM), b(Blocks.MOSS_CARPET), b(Blocks.SHORT_GRASS));
+        return t;
+    }
+
+    /** Sereth's thunder peak: bare stone, tuff and calcite, copper lightning rods, sea lanterns, snow on the slopes. */
+    private static ArenaTheme stormWyrm() {
+        ArenaTheme t = new ArenaTheme("storm_wyrm", "Storm Wyrm's thunder peak");
+        BlockState stone = b(Blocks.STONE), tuff = b(Blocks.POLISHED_TUFF), calcite = b(Blocks.CALCITE);
+        t.top = of(stone, stone, b(Blocks.ANDESITE), b(Blocks.TUFF), b(Blocks.GRAVEL), b(Blocks.SNOW_BLOCK), calcite);
+        t.under = b(Blocks.STONE);
+        t.base = b(Blocks.DEEPSLATE);
+        t.plaza = of(tuff, tuff, b(Blocks.TUFF_BRICKS), b(Blocks.POLISHED_ANDESITE), calcite);
+        t.plazaEdge = b(Blocks.WAXED_OXIDIZED_CUT_COPPER);
+        t.path = of(b(Blocks.TUFF_BRICKS), b(Blocks.STONE_BRICKS), b(Blocks.CRACKED_STONE_BRICKS), b(Blocks.ANDESITE));
+        t.pillar = b(Blocks.TUFF_BRICK_WALL);
+        t.pillarAlt = b(Blocks.STONE_BRICK_WALL);
+        t.pillarBroken = b(Blocks.COBBLESTONE_WALL);
+        t.pillarHead = b(Blocks.SEA_LANTERN);
+        t.pillarBase = b(Blocks.CHISELED_TUFF_BRICKS);
+        t.pillarSlabs = of(b(Blocks.TUFF_BRICK_SLAB), b(Blocks.STONE_BRICK_SLAB));
+        t.wall = of(b(Blocks.TUFF_BRICKS), b(Blocks.STONE_BRICKS), b(Blocks.CRACKED_STONE_BRICKS), b(Blocks.POLISHED_TUFF), b(Blocks.ANDESITE));
+        t.wallSlab = b(Blocks.TUFF_BRICK_SLAB);
+        t.wallCarpet = b(Blocks.LIGHT_GRAY_CARPET);
+        t.bush = null; // a bare peak: no shrubs
+        t.smallTreeLog = null;
+        t.edge = b(Blocks.TUFF_BRICKS);
+        t.edgeTop = b(Blocks.TUFF_BRICK_WALL);
+        t.edgeHeight = 6;
+        t.scenery = Scenery.DEAD_TREES;
+        t.sceneryLogs = of(b(Blocks.SPRUCE_LOG), b(Blocks.STONE), b(Blocks.TUFF));
+        t.sceneryLeaves = new BlockState[] {null, null, null};
+        t.plants = of(b(Blocks.LIGHTNING_ROD), b(Blocks.SNOW), b(Blocks.SNOW));
         return t;
     }
 }

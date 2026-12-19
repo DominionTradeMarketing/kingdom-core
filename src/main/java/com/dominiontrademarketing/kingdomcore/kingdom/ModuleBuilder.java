@@ -273,6 +273,16 @@ public final class ModuleBuilder {
      */
     public static List<Op> placeOps(ServerLevel level, Map<BlockPos, BlockState> template, BlockPos origin, int width, int depth,
                                     int height, boolean pad, BlockState foundation, int maxFoundation) {
+        return placeOps(level, template, origin, width, depth, height, pad, foundation, maxFoundation, p -> false);
+    }
+
+    /**
+     * The same, where {@code goingAway} blocks are taken away earlier in the same build (an old wall ring): the
+     * foundation reaches down through them to the real ground instead of stopping on them.
+     */
+    public static List<Op> placeOps(ServerLevel level, Map<BlockPos, BlockState> template, BlockPos origin, int width, int depth,
+                                    int height, boolean pad, BlockState foundation, int maxFoundation,
+                                    java.util.function.Predicate<BlockPos> goingAway) {
         List<Op> ops = new ArrayList<>();
         BlockState air = Blocks.AIR.defaultBlockState();
         if (pad) {
@@ -284,7 +294,7 @@ public final class ModuleBuilder {
                     for (int dy = 1; dy <= maxFoundation; dy++) {
                         BlockPos p = new BlockPos(wx, origin.getY() - dy, wz);
                         BlockState s = level.getBlockState(p);
-                        if (!s.isAir() && !s.canBeReplaced()) break;
+                        if (!s.isAir() && !s.canBeReplaced() && !goingAway.test(p)) break;
                         ops.add(new Op(p, foundation));
                     }
                     // clear trees, plants and raised ground above the ground layer

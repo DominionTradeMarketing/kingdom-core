@@ -9,7 +9,7 @@ fought as dungeon raids like the first 8 gates.
 | 9 | Drowned Bishop | Lv 48 | Sunken cathedral, swamps SE, 2750 blocks | built |
 | 10 | Kharzul, the Forge Titan | Lv 50 | Molten foundry, badlands E, 3000 blocks | built |
 | 11 | Vorath, the Rootmother | Lv 52 | Blighted grove, forests SW, 3250 blocks | built |
-| 12 | Sereth, the Storm Wyrm | Lv 54 | Thunder peak, mountains | planned |
+| 12 | Sereth, the Storm Wyrm | Lv 54 | Thunder peak, mountains NW, 3500 blocks | built |
 | 13 | The Pale Choir | Lv 56 | Hall of echoes | planned |
 | 14 | Sir Aldric the Oathbreaker | Lv 58 | Black citadel | planned |
 | 15 | The Hollow King (final) | Lv 60 | Throne of Ash | planned |
@@ -33,7 +33,7 @@ fought as dungeon raids like the first 8 gates.
 ## Drowned Bishop (9)
 
 Bell toll: 1.5 s wind-up (bubble ring), then a wave rolls out to 18 blocks: jump it. Every 3rd toll he reels for
-3.5 s (double damage). Anchor hook: anyone over 10 blocks away gets a chain line for 1.2 s, then is hauled in unless
+3.5 s (double damage). Anchor hook: anyone over 10 blocks away gets a chain line for 0.9 s (every 3.5 s), then is hauled to his feet, slowed for 3 s and met by a bell toll, unless
 they closed to 7 blocks. Tide at 66% and 33%: drowned servants (3 + 1 per extra player) and a ward until they fall
 (max 20 s). Enraged below 25%: faster tolls and wave. Drops Tideglass (gear tier 11 part, 3-5) and the trophy.
 Hall enemies: ghouls, mire grabbers, grave knights, bone callers, crones, wisps; guardians The Bellringer and the
@@ -65,6 +65,17 @@ thornlings (3 + 1 per extra player) sprout 6 blocks around her. She is not warde
 25%: a second ring lands where each fighter is heading and eruptions come faster. Drops Heartwood (gear tier 13
 part) and the trophy. Hall enemies: thornlings, moss wolves, greenwood archers and wardens, thorn boars, bog slimes,
 crones, wisps, bats; guardians Old Mossjaw and Warden Ysolde the Lost.
+
+## Sereth the Storm Wyrm (12)
+
+Lightning call: a blue ring (2.2 blocks) under each fighter for 1.1 s, then a bolt (0.9x hit + slow). Storm
+breath: a marked lane (13 blocks) toward its target for 0.9 s, then it crackles for 1.2 s (0.35x hits). Dive: every
+3 s anyone over 9 blocks away gets a lane and a 0.9 s warning, then it charges down the lane and past them (1.0x hit
+and throw). If a dive hits nobody it skids and lies dazed for 3 s (punish window). Storm at 66% and 33%: it rears up
+and channels for 8 s without moving; bolts land on marked spots across the arena and on anyone outside the eye (6
+blocks around it), so the answer is to get in close and hit it. Enraged below 25%: dives chain twice, lightning
+comes faster. Walks 0.3. Immune to lightning. Drops Stormscale (gear tier 14 part) and the trophy. Hall enemies:
+harpies, slimes, golems, duskblades, bats, wisps, wraiths, trolls; guardians The Lodestone and Old Galebeard.
 
 ## Still to do
 

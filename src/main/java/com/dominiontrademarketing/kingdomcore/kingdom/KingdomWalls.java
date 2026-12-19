@@ -92,7 +92,28 @@ public final class KingdomWalls {
                 ops.addAll(ModuleBuilder.changeOps(level, before, ModuleBlocks.blocks(m), new int[1]));
             }
         } else {
-            for (Clan.PlacedModule old : clan.walls) ops.addAll(ModuleBuilder.removeOps(level, ModuleBlocks.blocks(old), old.origin.getY()));
+            // the old ring goes first. Everything about the new one is worked out as if it were already gone: live
+            // 2026-12-19 the rebuild read the old wall's top as the ground, so the new ring stood on it and was left
+            // hanging in the air once the old one came down
+            java.util.Set<Long> away = new java.util.HashSet<>();
+            // the old ring's ground layer stays (as grass) but is no player's block in the new ring's way
+            java.util.Set<Long> oldRing = new java.util.HashSet<>();
+            List<ModuleBuilder.Op> removals = new ArrayList<>();
+            for (Clan.PlacedModule old : clan.walls) {
+                Map<BlockPos, BlockState> blocks = ModuleBlocks.blocks(old);
+                // its ground layer turns to grass and stays as ground; everything above it goes
+                for (Map.Entry<BlockPos, BlockState> e : blocks.entrySet()) {
+                    if (e.getValue().isAir()) continue;
+                    oldRing.add(e.getKey().asLong());
+                    if (e.getKey().getY() > old.origin.getY()) away.add(e.getKey().asLong());
+                }
+                removals.addAll(ModuleBuilder.removeOps(level, blocks, old.origin.getY()));
+                // only a ring from the broken rebuild (BUILD 2) can be left hanging; any other ring over air stands
+                // on purpose (a foundation can reach only so deep, the boot check builds on a platform in the sky)
+                if (clan.wallBuild == BROKEN_BUILD) removals.addAll(hangingFoundation(level, old, away));
+            }
+            removals.sort((a, b) -> Integer.compare(b.pos().getY(), a.pos().getY()));
+            ops.addAll(removals);
             clan.walls.clear();
             int skipped = 0;
             // every piece and the ground under it
@@ -111,7 +132,7 @@ public final class KingdomWalls {
                 defs.add(def);
                 spots.add(f);
             }
-            int[] ys = heights(level, pieces, spots, level0 <= 1 ? 2 : 3);
+            int[] ys = heights(level, pieces, spots, level0 <= 1 ? 2 : 3, away);
             int deep = Math.max(Definitions.kingdom().maxFoundation(), FOUNDATION);
             for (int i = 0; i < pieces.size(); i++) {
                 WallLayout.Piece p = pieces.get(i);
@@ -120,7 +141,7 @@ public final class KingdomWalls {
                 int lv = Math.min(def.maxLevel(), level0);
                 int y = ys[i];
                 int height = Planner.height(def, lv);
-                if (blocked(level, clan, f, y, height)) {
+                if (blocked(level, clan, f, y, height, q -> oldRing.contains(q) || away.contains(q))) {
                     skipped++;
                     continue;
                 }
@@ -129,7 +150,7 @@ public final class KingdomWalls {
                 clan.walls.add(m);
                 ModuleBuilder.evacuate(level, f.minX(), f.minZ(), f.maxX(), f.maxZ(), y - 2, y + height + 6, inside(level, clan, f));
                 ops.addAll(ModuleBuilder.placeOps(level, ModuleBlocks.blocks(m), m.origin, f.maxX() - f.minX() + 1, f.maxZ() - f.minZ() + 1,
-                        height, true, ModuleBlocks.state(theme, "FOUNDATION", 0), deep));
+                        height, true, ModuleBlocks.state(theme, "FOUNDATION", 0), deep, q -> away.contains(q.asLong())));
             }
             if (skipped > 0) KingdomCore.LOGGER.info("Clan {}: {} wall pieces skipped (player blocks or a neighbour in the way)", clan.name, skipped);
         }
@@ -157,7 +178,11 @@ public final class KingdomWalls {
     }
 
     /** The way the ring is built now. Raise it when the ring's shape or heights change: standing rings are rebuilt once. */
-    static final int BUILD = 2;
+    static final int BUILD = 3;
+    /** The rebuild that stood new rings on top of the old ones (2026-12-19): its rings may hang in the air. */
+    static final int BROKEN_BUILD = 2;
+    /** A piece is never raised more than this above its own ground to meet a neighbour (no wall on stilts). */
+    static final int MAX_RAISE = 5;
     /** How far down a wall's foundation reaches where the ground falls away under it. */
     static final int FOUNDATION = 24;
 
@@ -166,32 +191,72 @@ public final class KingdomWalls {
      * sections didn't meet each other): every piece starts on its own ground, then a piece more than {@code step}
      * blocks below a neighbour is raised to within a step of it (its foundation reaches down to the ground).
      */
-    static int[] heights(ServerLevel level, List<WallLayout.Piece> pieces, List<Area> spots, int step) {
+    static int[] heights(ServerLevel level, List<WallLayout.Piece> pieces, List<Area> spots, int step, java.util.Set<Long> away) {
         int n = pieces.size();
         int[] raw = new int[n];
-        for (int i = 0; i < n; i++) raw[i] = groundY(level, spots.get(i));
-        return WallLayout.level(raw, spots, step);
+        for (int i = 0; i < n; i++) raw[i] = groundY(level, spots.get(i), away);
+        return WallLayout.level(raw, spots, step, MAX_RAISE);
     }
 
-    /** The middle ground height under a footprint (corners and centre, like the Planner). */
-    static int groundY(ServerLevel level, Area f) {
+    /** The middle ground height under a footprint, not counting blocks that are about to be taken away. */
+    static int groundY(ServerLevel level, Area f, java.util.Set<Long> away) {
         int[] ys = {
-                ModuleBuilder.groundY(level, f.minX(), f.minZ()), ModuleBuilder.groundY(level, f.maxX(), f.minZ()),
-                ModuleBuilder.groundY(level, f.minX(), f.maxZ()), ModuleBuilder.groundY(level, f.maxX(), f.maxZ()),
-                ModuleBuilder.groundY(level, (f.minX() + f.maxX()) / 2, (f.minZ() + f.maxZ()) / 2)};
+                groundAt(level, f.minX(), f.minZ(), away), groundAt(level, f.maxX(), f.minZ(), away),
+                groundAt(level, f.minX(), f.maxZ(), away), groundAt(level, f.maxX(), f.maxZ(), away),
+                groundAt(level, (f.minX() + f.maxX()) / 2, (f.minZ() + f.maxZ()) / 2, away)};
         java.util.Arrays.sort(ys);
         return ys[2];
     }
 
-    /** True if a player's own (not natural, not kingdom-laid) blocks stand where the piece would go. */
-    static boolean blocked(ServerLevel level, Clan clan, Area f, int y, int height) {
+    /** The top ground block at x z (like ModuleBuilder.groundY), looking through anything in {@code away}. */
+    static int groundAt(ServerLevel level, int x, int z, java.util.Set<Long> away) {
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos(x, ModuleBuilder.groundY(level, x, z), z);
+        while (p.getY() > level.getMinBuildHeight()) {
+            BlockState s = level.getBlockState(p);
+            if (!away.contains(p.asLong()) && !s.isAir() && !s.canBeReplaced() && !s.is(net.minecraft.tags.BlockTags.LEAVES)) break;
+            p.move(0, -1, 0);
+        }
+        return p.getY();
+    }
+
+    /**
+     * The part of an old piece that would be left hanging (the ring left in the air by the 2026-12-19 bug): where the
+     * column under its ground layer is air, or a run of the theme's foundation block with air below it, the ground
+     * layer and that run go too, and are added to {@code away}. Foundation that stands on the ground stays.
+     */
+    static List<ModuleBuilder.Op> hangingFoundation(ServerLevel level, Clan.PlacedModule old, java.util.Set<Long> away) {
+        List<ModuleBuilder.Op> ops = new ArrayList<>();
+        Area f = footprint(old);
+        ThemeDefinition t = Definitions.themes().get(old.theme);
+        if (f == null || t == null) return ops;
+        BlockState foundation = ModuleBlocks.state(t, "FOUNDATION", 0);
+        BlockState air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        int top = old.origin.getY();
+        for (int x = f.minX(); x <= f.maxX(); x++) {
+            for (int z = f.minZ(); z <= f.maxZ(); z++) {
+                int bottom = top - 1;
+                while (bottom > top - 1 - FOUNDATION && level.getBlockState(p.set(x, bottom, z)).equals(foundation)) bottom--;
+                BlockState below = level.getBlockState(p.set(x, bottom, z));
+                if (!below.isAir() && !below.canBeReplaced()) continue; // it stands on the ground
+                for (int yy = top; yy > bottom; yy--) {
+                    BlockPos q = new BlockPos(x, yy, z);
+                    away.add(q.asLong());
+                    ops.add(new ModuleBuilder.Op(q, air));
+                }
+            }
+        }
+        return ops;
+    }
+
+    static boolean blocked(ServerLevel level, Clan clan, Area f, int y, int height, java.util.function.LongPredicate ours) {
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
         for (int x = f.minX(); x <= f.maxX(); x++) {
             for (int z = f.minZ(); z <= f.maxZ(); z++) {
                 for (int yy = y; yy <= y + height; yy++) {
                     p.set(x, yy, z);
                     BlockState s = level.getBlockState(p);
-                    if (ModuleBuilder.natural(s) || clan.roads.containsKey(p.asLong())) continue;
+                    if (ModuleBuilder.natural(s) || clan.roads.containsKey(p.asLong()) || ours.test(p.asLong())) continue;
                     return true;
                 }
             }

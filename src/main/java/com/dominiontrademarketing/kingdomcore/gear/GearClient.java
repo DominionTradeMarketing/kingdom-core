@@ -33,9 +33,7 @@ final class GearClient {
             for (Item item : Gear.items()) {
                 if (!(item instanceof GearWeapons.Bow)) continue;
                 ItemProperties.register(item, ResourceLocation.withDefaultNamespace("pull"), (stack, level, entity, seed) ->
-                        entity == null || entity.getUseItem() != stack ? 0f : entity instanceof net.minecraft.world.entity.player.Player pl
-                                ? com.dominiontrademarketing.kingdomcore.client.RangedFeelClient.pull(pl, stack.getUseDuration(entity) - entity.getUseItemRemainingTicks())
-                                : (stack.getUseDuration(entity) - entity.getUseItemRemainingTicks()) / 20f);
+                        com.dominiontrademarketing.kingdomcore.anim.ArcherPose.pull(entity, stack));
                 ItemProperties.register(item, ResourceLocation.withDefaultNamespace("pulling"), (stack, level, entity, seed) ->
                         entity != null && entity.isUsingItem() && entity.getUseItem() == stack ? 1f : 0f);
             }

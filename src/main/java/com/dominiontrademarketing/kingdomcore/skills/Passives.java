@@ -128,7 +128,10 @@ public final class Passives {
             if (has(p, "mage", "frostbite") && victim.getTicksFrozen() > 0) mult *= 1.2f;
             if (skillHit && has(p, "mage", "arcane_mastery")) mult *= 1.15f;
             amount *= mult;
-            amount = SpinOffSkills.onAttack(p, victim, amount, direct == p || skillHit);
+            boolean arrow = direct instanceof AbstractArrow;
+            if (arrow) amount = SpinOffSkills.onArrow(p, victim, amount);
+            // own hits only: a companion's spell is credited to its owner, but is never the owner's arrow, swing or skill
+            amount = SpinOffSkills.onAttack(p, victim, amount, direct == p || skillHit || arrow);
             if (skillHit && has(p, "warrior", "bloodlust")) p.heal(amount * 0.15f);
         }
 

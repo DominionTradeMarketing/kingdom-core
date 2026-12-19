@@ -118,4 +118,15 @@ class WallLayoutTest {
         List<Area> apart = List.of(new Area(Area.OVERWORLD, 0, 0, 15, 2), new Area(Area.OVERWORLD, 40, 0, 55, 2));
         assertEquals(60, WallLayout.level(new int[] {80, 60}, apart, 3)[1]);
     }
+
+    @Test
+    void noPieceIsRaisedOnStilts() {
+        // live 2026-12-19: a ring chained up from one high piece hung in the air; a piece rises at most maxRaise
+        List<Area> spots = List.of(new Area(Area.OVERWORLD, 0, 0, 15, 2), new Area(Area.OVERWORLD, 16, 0, 31, 2),
+                new Area(Area.OVERWORLD, 32, 0, 47, 2));
+        int[] y = WallLayout.level(new int[] {90, 64, 64}, spots, 3, 5);
+        assertEquals(90, y[0]);
+        assertEquals(69, y[1]);
+        assertEquals(66, y[2]);
+    }
 }

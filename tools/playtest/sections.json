@@ -153,6 +153,9 @@
       "src/main/resources/assets/kingdom_core/models/block/rootmother_trophy.json",
       "src/main/resources/assets/kingdom_core/textures/block/rootmother_trophy.png",
       "src/main/resources/assets/kingdom_core/blockstates/rootmother_trophy.json",
+      "src/main/resources/assets/kingdom_core/models/block/storm_wyrm_trophy.json",
+      "src/main/resources/assets/kingdom_core/textures/block/storm_wyrm_trophy.png",
+      "src/main/resources/assets/kingdom_core/blockstates/storm_wyrm_trophy.json",
       "src/main/java/com/dominiontrademarketing/kingdomcore/boss/gate/TrophyBlock.java",
       "tools/enemies/boss_trophy.py"
     ],

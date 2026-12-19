@@ -17,6 +17,7 @@
   },
   "mixins": [
     "server.ChunkMapAccess",
+    "server.HydraInteractReach",
     "server.TrackedEntityAccess"
   ]
 }

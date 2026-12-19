@@ -1,5 +1,7 @@
 package com.dominiontrademarketing.kingdomcore.skills;
 
+import com.dominiontrademarketing.kingdomcore.anim.ArcherSignal;
+import com.dominiontrademarketing.kingdomcore.anim.ArcherSignal.Kind;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -47,7 +49,7 @@ final class ArcherSkills {
     }
 
     private static boolean tripleShot(ServerPlayer p) {
-        for (float off : new float[] {-8f, 0f, 8f}) p.serverLevel().addFreshEntity(arrow(p, off, 3f, 2.5));
+        for (float off : new float[] {-8f, 0f, 8f}) p.serverLevel().addFreshEntity(ArcherSignal.mark(arrow(p, off, 3f, 2.5), Kind.FAN));
         shootSound(p, 1.1f);
         return true;
     }
@@ -61,11 +63,12 @@ final class ArcherSkills {
         if (Abilities.hasPassive(p, "archer", "wind_step")) p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 60, 1));
         p.serverLevel().sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY() + 0.3, p.getZ(), 10, 0.3, 0.1, 0.3, 0.02);
         p.serverLevel().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.PLAYER_ATTACK_NODAMAGE, SoundSource.PLAYERS, 1f, 1.5f);
+        SpinOffSkills.onRoll(p);
         return true;
     }
 
     private static boolean snareArrow(ServerPlayer p) {
-        Arrow a = arrow(p, 0, 3.2f, 3.0);
+        Arrow a = ArcherSignal.mark(arrow(p, 0, 3.2f, 3.0), Kind.SNARE);
         a.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 6));
         a.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 60, 0));
         p.serverLevel().addFreshEntity(a);
@@ -74,7 +77,7 @@ final class ArcherSkills {
     }
 
     private static boolean explosiveArrow(ServerPlayer p) {
-        Arrow a = arrow(p, 0, 3f, 2.0);
+        Arrow a = ArcherSignal.mark(arrow(p, 0, 3f, 2.0), Kind.BLAST);
         a.addTag(EXPLOSIVE);
         p.serverLevel().addFreshEntity(a);
         shootSound(p, 0.6f);
@@ -104,6 +107,7 @@ final class ArcherSkills {
         Vec3 target = Abilities.groundTarget(p, 30);
         ServerLevel level = p.serverLevel();
         Abilities.repeat(p.server, RAIN_WAVES, 10, () -> rainWave(p, level, target));
+        ArcherSignal.point(p, Kind.CANOPY, target);
         Abilities.ring(level, ParticleTypes.CRIT, target, RAIN_RADIUS, 20);
         shootSound(p, 0.5f);
         return true;
@@ -153,16 +157,18 @@ final class ArcherSkills {
         a.pickup = AbstractArrow.Pickup.DISALLOWED;
         a.addTag(Abilities.SKILL_PROJECTILE);
         a.addTag(RAIN);
-        level.addFreshEntity(a);
+        level.addFreshEntity(ArcherSignal.mark(a, Kind.RAIN));
         // Spent arrows don't pile up on the floor.
         Abilities.later(p.server, 60, a::discard);
     }
 
     static boolean piercingShot(ServerPlayer p) {
         Vec3 eye = p.getEyePosition();
+        // Aim help like the bow: the line snaps onto the enemy nearest the crosshair (person 2026-12-19).
+        LivingEntity aimed = Abilities.assistTarget(p, 30);
+        Vec3 dir = aimed != null ? aimed.getBoundingBox().getCenter().subtract(eye).normalize() : p.getViewVector(1f).normalize();
         // Stops at the first wall: it goes through enemies, not through stone.
-        double reach = Abilities.sightReach(p, 30);
-        Vec3 dir = p.getViewVector(1f).normalize();
+        double reach = Abilities.sightReach(p, dir, 30);
         Vec3 end = eye.add(dir.scale(reach));
         ServerLevel level = p.serverLevel();
         for (LivingEntity t : Abilities.enemiesNear(p, eye.add(dir.scale(15)), 16)) {
@@ -170,8 +176,11 @@ final class ArcherSkills {
             double along = mid.subtract(eye).dot(dir);
             if (along < 0 || along > reach + t.getBbWidth() / 2) continue;
             Vec3 closest = eye.add(dir.scale(along));
-            if (closest.distanceTo(mid) <= t.getBbWidth() / 2 + 0.8) Abilities.hit(p, t, 9f);
+            if (closest.distanceTo(mid) <= t.getBbWidth() / 2 + 0.8 && Abilities.hit(p, t, 9f)) {
+                ArcherSignal.point(p, Kind.THROUGH, closest);
+            }
         }
+        ArcherSignal.point(p, Kind.PIERCE, eye);
         Abilities.line(level, ParticleTypes.CRIT, eye.subtract(0, 0.2, 0), end, 0.7);
         Abilities.line(level, ParticleTypes.END_ROD, eye.subtract(0, 0.2, 0), end, 2.0);
         shootSound(p, 1.6f);
@@ -179,9 +188,12 @@ final class ArcherSkills {
     }
 
     private static boolean barrage(ServerPlayer p) {
+        int[] shot = {0};
         Abilities.repeat(p.server, 10, 2, () -> {
             if (!p.isAlive()) return;
-            p.serverLevel().addFreshEntity(arrow(p, (p.getRandom().nextFloat() - 0.5f) * 4f, 3.2f, 2.0));
+            Kind beat = ++shot[0] == 10 ? Kind.FINISH : Kind.VOLLEY;
+            p.serverLevel().addFreshEntity(ArcherSignal.mark(
+                    arrow(p, (p.getRandom().nextFloat() - 0.5f) * 4f, 3.2f, 2.0), beat));
             shootSound(p, 1.3f);
         });
         return true;

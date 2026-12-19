@@ -48,7 +48,7 @@ final class MageSkills {
     }
 
     private static boolean fireball(ServerPlayer p) {
-        LivingEntity target = Abilities.lookTarget(p, 24);
+        LivingEntity target = Abilities.assistTarget(p, 24);
         Vec3 from = p.getEyePosition().subtract(0, 0.2, 0);
         Vec3 impact = target != null ? target.position().add(0, target.getBbHeight() / 2, 0) : Abilities.lookPoint(p, 24);
         ServerLevel level = p.serverLevel();
@@ -109,7 +109,7 @@ final class MageSkills {
     }
 
     private static boolean chainLightning(ServerPlayer p) {
-        LivingEntity first = Abilities.lookTarget(p, 20);
+        LivingEntity first = Abilities.assistTarget(p, 20);
         if (first == null) return Skills.noTarget(p);
         ServerLevel level = p.serverLevel();
         Set<Integer> hit = new HashSet<>();

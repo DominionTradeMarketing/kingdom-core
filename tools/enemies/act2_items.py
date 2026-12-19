@@ -92,4 +92,25 @@ HEARTWOOD = [
 ]
 draw(HEARTWOOD, {"o": "140c08", "L": "7a5236", "H": "5e3e28", "M": "44291a", "D": "2c1a10", "P": "6a3a8e",
                  "A": "c8781a", "Y": "ffc23a", "W": "fff0b0"}, "heartwood")
+
+# Stormscale: a dark slate scale with a bright lightning crack across it (Sereth the Storm Wyrm, gear tier 14 part).
+STORMSCALE = [
+    "................",
+    "................",
+    "......oooo......",
+    ".....oLLHHo.....",
+    "....oLHHHMMo....",
+    "...oLHHHWMMDo...",
+    "...oHHHWBMMDo...",
+    "..oHHMWBMMMDDo..",
+    "..oHMMBWWMMDDo..",
+    "..oMMMMMBWMDDo..",
+    "...oMMMMWBDDo...",
+    "...oDMMMMBDDo...",
+    "....oDDMDDDo....",
+    ".....oDDDDo.....",
+    "......oooo......",
+    "................",
+]
+draw(STORMSCALE, {"o": "0c101a", "L": "5a7090", "H": "40546e", "M": "2c3a50", "D": "1e2838", "B": "3aa6e0", "W": "e6f8ff"}, "stormscale")
 print("wrote item icons")

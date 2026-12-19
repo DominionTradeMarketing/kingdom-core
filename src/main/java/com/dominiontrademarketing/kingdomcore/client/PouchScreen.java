@@ -2,6 +2,7 @@ package com.dominiontrademarketing.kingdomcore.client;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -9,6 +10,7 @@ import com.google.gson.JsonObject;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.RenderType;
@@ -21,7 +23,8 @@ import net.minecraft.world.item.Items;
  * counts; click takes a stack, shift-click takes all, right-click takes one. Bottom: the player's own inventory; click
  * a stack to put it in, shift-click to put in every stack of that item (after Hypixel SkyBlock's sacks and backpack
  * mods: both sides on one screen, one click each way). Buttons: Stash (all loot and junk in one go), auto-collect,
- * junk blocks and the item magnet.
+ * junk blocks and the item magnet. The search box in the header narrows the pouch grid to the items whose name matches;
+ * just start typing to use it.
  */
 public class PouchScreen extends Screen implements LayoutCheck {
     private static final int CELL = 20;
@@ -38,6 +41,10 @@ public class PouchScreen extends Screen implements LayoutCheck {
     private int rows;
     private int scroll;
     private final List<JsonObject> items = new ArrayList<>();
+    /** The items the grid shows: all of them, or the ones the search matches. */
+    private final List<JsonObject> shown = new ArrayList<>();
+    private String search = "";
+    private EditBox searchBox;
     private Button stash;
     private int stashCount = -1;
 
@@ -51,12 +58,34 @@ public class PouchScreen extends Screen implements LayoutCheck {
     void update(JsonObject data) {
         this.data = data;
         readItems();
+        boolean typing = searchBox != null && searchBox.isFocused();
         rebuildWidgets();
+        if (typing && searchBox != null) setFocused(searchBox);
     }
 
     private void readItems() {
         items.clear();
         if (data.has("items")) for (JsonElement e : data.getAsJsonArray("items")) items.add(e.getAsJsonObject());
+        refilter();
+    }
+
+    /** Fills {@link #shown}: every word typed has to be in the item's name (or its id), in any order. */
+    private void refilter() {
+        shown.clear();
+        String[] words = search.trim().toLowerCase(Locale.ROOT).split("\\s+");
+        for (JsonObject it : items) {
+            String id = ClientState.str(it, "id");
+            String text = (ClientState.icon(id).getHoverName().getString() + " " + id.replace('_', ' ')).toLowerCase(Locale.ROOT);
+            boolean match = true;
+            for (String w : words) if (!text.contains(w)) match = false;
+            if (match) shown.add(it);
+        }
+        scroll = Math.max(0, Math.min(scroll, maxScroll()));
+    }
+
+    private String countText() {
+        long total = data.has("total") ? data.get("total").getAsLong() : 0;
+        return compact(total) + (total == 1 ? " item" : " items");
     }
 
     @Override
@@ -71,6 +100,23 @@ public class PouchScreen extends Screen implements LayoutCheck {
         cols = Math.max(1, (panelW - 16) / CELL);
         rows = Math.max(1, (panelH - fixed) / CELL);
         scroll = Math.max(0, Math.min(scroll, maxScroll()));
+
+        // search box in the header, between the title and the item count
+        searchBox = null;
+        int sx = left + 28 + font.width("Loot Pouch") + 8;
+        int sw = left + panelW - 8 - font.width(countText()) - 6 - sx;
+        if (sw >= 40) {
+            EditBox box = new EditBox(font, sx, top + 6, sw, 14, Component.literal("Search the pouch"));
+            box.setHint(Component.literal("Search").withColor(HudStyle.DISABLED & 0xFFFFFF));
+            box.setMaxLength(32);
+            box.setValue(search);
+            box.setResponder(s -> {
+                search = s;
+                scroll = 0;
+                refilter();
+            });
+            searchBox = addRenderableWidget(box);
+        }
 
         int by = top + panelH - 26;
         int gap = 4;
@@ -141,7 +187,8 @@ public class PouchScreen extends Screen implements LayoutCheck {
     }
 
     private int maxScroll() {
-        int needRows = (items.size() + cols - 1) / cols;
+        if (cols <= 0) return 0; // before the first init()
+        int needRows = (shown.size() + cols - 1) / cols;
         return Math.max(0, needRows - rows);
     }
 
@@ -197,12 +244,19 @@ public class PouchScreen extends Screen implements LayoutCheck {
         int gy = gridY();
         if (mx < gx || my < gy || mx >= gx + cols * CELL || my >= gy + rows * CELL) return -1;
         int i = ((int) (my - gy) / CELL + scroll) * cols + (int) (mx - gx) / CELL;
-        return i < items.size() ? i : -1;
+        return i < shown.size() ? i : -1;
     }
 
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
+        if (searchBox != null && searchBox.isMouseOver(mx, my) && button == 1) {
+            // right-click clears, like the search boxes in JEI and the creative inventory
+            searchBox.setValue("");
+            setFocused(searchBox);
+            return true;
+        }
         if (super.mouseClicked(mx, my, button)) return true;
+        if (searchBox != null && searchBox.isFocused()) setFocused(null);
         int slot = invSlotAt(mx, my);
         if (slot >= 0) {
             List<ItemStack> inv = inventory();
@@ -211,10 +265,17 @@ public class PouchScreen extends Screen implements LayoutCheck {
         }
         int i = indexAt(mx, my);
         if (i < 0) return false;
-        String id = ClientState.str(items.get(i), "id");
+        String id = ClientState.str(shown.get(i), "id");
         int amount = button == 1 ? 1 : hasShiftDown() ? -1 : 0;
         command("kingdom pouch take " + id + " " + amount);
         return true;
+    }
+
+    /** Typing anywhere on the screen starts a search: no need to click the box first. */
+    @Override
+    public boolean charTyped(char c, int modifiers) {
+        if (searchBox != null && !searchBox.isFocused() && Character.isLetterOrDigit(c)) setFocused(searchBox);
+        return super.charTyped(c, modifiers);
     }
 
     @Override
@@ -235,8 +296,7 @@ public class PouchScreen extends Screen implements LayoutCheck {
         super.render(g, mouseX, mouseY, partialTick);
         g.renderItem(new ItemStack(Items.BUNDLE), left + 8, top + 5);
         g.drawString(font, "Loot Pouch", left + 28, top + 9, 0xFFFFD84A, true);
-        long total = data.has("total") ? data.get("total").getAsLong() : 0;
-        String count = compact(total) + (total == 1 ? " item" : " items");
+        String count = countText();
         g.drawString(font, count, left + panelW - 8 - font.width(count), top + 9, HudStyle.MUTED, true);
 
         int gx = gridX();
@@ -249,8 +309,8 @@ public class PouchScreen extends Screen implements LayoutCheck {
         int hover = indexAt(mouseX, mouseY);
         for (int k = 0; k < rows * cols; k++) {
             int i = scroll * cols + k;
-            if (i >= items.size()) break;
-            JsonObject it = items.get(i);
+            if (i >= shown.size()) break;
+            JsonObject it = shown.get(i);
             int x = gx + (k % cols) * CELL + 2;
             int y = gy + (k / cols) * CELL + 2;
             ItemStack stack = ClientState.icon(ClientState.str(it, "id"));
@@ -258,9 +318,11 @@ public class PouchScreen extends Screen implements LayoutCheck {
             g.renderItem(stack, x, y);
             g.renderItemDecorations(font, stack, x, y, compact(it.get("count").getAsLong()));
         }
-        if (items.isEmpty()) {
-            String[] lines = {"Your pouch is empty. Loot goes in here when you pick it up,", "or click items in your inventory below.",
-                    "Nothing in it is lost when you die."};
+        if (shown.isEmpty()) {
+            String[] lines = items.isEmpty()
+                    ? new String[] {"Your pouch is empty. Loot goes in here when you pick it up,", "or click items in your inventory below.",
+                            "Nothing in it is lost when you die."}
+                    : new String[] {"Nothing in your pouch matches \"" + search.trim() + "\".", "Right-click the search box to clear it."};
             int shown = Math.min(lines.length, Math.max(1, (rows * CELL - 4) / 11));
             for (int i = 0; i < shown; i++) {
                 g.drawCenteredString(font, Panels.fit(font, lines[i], panelW - 16), left + panelW / 2, gy + 4 + i * 11, i == 0 ? 0xFFE0E0E0 : 0xFF909090);
@@ -305,7 +367,7 @@ public class PouchScreen extends Screen implements LayoutCheck {
             g.renderComponentTooltip(font, tip, mouseX, mouseY);
         }
         if (hover >= 0) {
-            JsonObject it = items.get(hover);
+            JsonObject it = shown.get(hover);
             ItemStack stack = ClientState.icon(ClientState.str(it, "id"));
             List<Component> tip = new ArrayList<>();
             tip.add(stack.getHoverName());
@@ -325,6 +387,18 @@ public class PouchScreen extends Screen implements LayoutCheck {
     public long count(String itemId) {
         for (JsonObject it : items) if (ClientState.str(it, "id").equals(itemId)) return it.get("count").getAsLong();
         return 0;
+    }
+
+    /** Types {@code text} in the search box (the agent play test uses it). */
+    public void search(String text) {
+        if (searchBox != null) searchBox.setValue(text);
+    }
+
+    /** The ids of the items the grid shows right now, after the search (the agent play test reads it). */
+    public List<String> shownIds() {
+        List<String> ids = new ArrayList<>();
+        for (JsonObject it : shown) ids.add(ClientState.str(it, "id"));
+        return ids;
     }
 
     /** 950, 1.2k, 34k, 1.5M */

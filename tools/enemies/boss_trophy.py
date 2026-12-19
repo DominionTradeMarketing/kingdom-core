@@ -15,7 +15,8 @@ SIZE = 64  # trophy texture, square
 
 # boss id -> (bone(s) with the head, y of the neck in the model, z of the head's middle)
 BOSSES = {"drowned_bishop": ("head", 30.0, -3.0), "forge_titan": ("head", 38.0, -4.0),
-          "rootmother": (("head", "crown"), 36.0, -3.0)}
+          "rootmother": (("head", "crown"), 36.0, -3.0),
+          "storm_wyrm": (("head", "jaw"), 16.0, -38.0)}
 
 
 def snap(angle):
@@ -58,11 +59,12 @@ def build(boss, bone, neck, mid):
             el["from"] = [round(8 + px, 3), el["from"][1], round(8 + pz - w / 2 - mid, 3)]
             el["to"] = [round(8 + px + 0.02, 3), el["to"][1], round(8 + pz + w / 2 - mid, 3)]
             names = {"north": "west", "south": "east"}
-        elif rot[2]:
-            # GeckoLib mirrors the model's x, so the model's z turn shows the other way round in a block model
-            a = snap(-rot[2])
+        elif rot[0] or rot[2]:
+            # a block model turns an element on one axis only: the bigger of the two turns. GeckoLib mirrors the
+            # model's x, so a z turn shows the other way round; an x turn tilts as drawn (the wyrm's horns rise back)
+            axis, a = ("z", snap(-rot[2])) if abs(rot[2]) >= abs(rot[0]) else ("x", snap(rot[0]))
             if a:
-                el["rotation"] = {"origin": [round(8 + px, 3), round(py - neck + lift, 3), round(8 + pz - mid, 3)], "axis": "z", "angle": a}
+                el["rotation"] = {"origin": [round(8 + px, 3), round(py - neck + lift, 3), round(8 + pz - mid, 3)], "axis": axis, "angle": a}
         for name, (fx, fy, fw, fh) in faces(c).items():
             name = names.get(name, name)
             if x + fw > SIZE:
@@ -107,7 +109,8 @@ def build(boss, bone, neck, mid):
     # The icon in a slot, like the Twilight Forest trophies: the head turned 45 degrees in front of a gold ring.
     # The ring is a sheet behind the head, turned to face the screen (the slot view turns the model by 225 degrees).
     # the hat may poke a little past the ring, as the Twilight Forest heads do; a wide, flat head is sized by its width
-    wide = max(e["to"][0] for e in elements) - min(e["from"][0] for e in elements)
+    wide = max(max(e["to"][0] for e in elements) - min(e["from"][0] for e in elements),
+               0.75 * (max(e["to"][2] for e in elements) - min(e["from"][2] for e in elements)))  # a long snout, seen at 45 degrees
     s = round(min(17 / top, 10 / wide), 3)
     r = round(7.75 / s, 2)
     mid_y = round(top / 2, 2)

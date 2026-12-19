@@ -73,6 +73,10 @@ public final class MountSelfTest {
             if (i > 0 && n != g) flips++;
             g = n;
         }
+        // the rider's keys: press forward and the legs move at once; let go and they stop at once
+        if (GeoMountEntity.gaitForInput(0, 1f, 0f, 0.0) != 1) bad.add("pressing forward from a stop doesn't start the walk at once");
+        if (GeoMountEntity.gaitForInput(2, 0f, 0f, 0.05) != 0) bad.add("letting go doesn't stop the legs at once");
+        if (GeoMountEntity.gaitForInput(1, 1f, 0f, 0.3) != 2) bad.add("at full speed with forward held it doesn't gallop");
         if (flips > 0) bad.add("the gait flips " + flips + " times at a steady pace near the run line");
         if (GeoMountEntity.nextGait(1, 0.5) != 2 || GeoMountEntity.nextGait(2, 0.1) != 1 || GeoMountEntity.nextGait(2, 0.0) != 0
                 || GeoMountEntity.nextGait(0, 0.1) != 1) bad.add("gaits don't follow the speed (idle, walk, run)");

@@ -1,0 +1,18 @@
+{
+  "name": "The Frozen Stair",
+  "giver": "tavern",
+  "requires_quest": "wyrm_thunder_in_the_north",
+  "description": "The only way up the peak is a stair of ice, and the wraiths of climbers who never made it guard it still. Clear the way.",
+  "objectives": [
+    {
+      "type": "kill",
+      "target": "kingdom_core:blizzard_wraith",
+      "text": "Wraiths on the stair laid to rest",
+      "hint": "Follow the arrow. They freeze you: keep moving.",
+      "count": 6
+    }
+  ],
+  "rewards": {
+    "coins": 400
+  }
+}

@@ -1369,7 +1369,7 @@
        ]
       }
      ],
-     "parent": "root",
+     "parent": "body",
      "rotation": [
       0,
       0,
@@ -1482,7 +1482,7 @@
        ]
       }
      ],
-     "parent": "root",
+     "parent": "body",
      "rotation": [
       0,
       0,
@@ -1595,7 +1595,7 @@
        ]
       }
      ],
-     "parent": "root",
+     "parent": "body",
      "rotation": [
       -14,
       0,
@@ -1708,7 +1708,7 @@
        ]
       }
      ],
-     "parent": "root",
+     "parent": "body",
      "rotation": [
       -14,
       0,

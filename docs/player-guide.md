@@ -55,7 +55,7 @@ Each `## ` heading becomes one page in Xela's notes.
 
 ## Storing your things
 
-- **Pouch** (menu > Pouch): loot and materials go in by themselves, whether you pick them up or the game hands them to you (party loot, boss loot, raid rewards, chests that open into your bag, things you make at a kingdom station). No size limit. The **Stash** button under your inventory sends any loot still in your bag there in one click.
+- **Pouch** (menu > Pouch): loot and materials go in by themselves, whether you pick them up or the game hands them to you (party loot, boss loot, raid rewards, chests that open into your bag, things you make at a kingdom station). No size limit. Start typing to search it by name; right-click the search box to clear it. The **Stash** button under your inventory sends any loot still in your bag there in one click.
 - **Potions stack** to 16 of the same kind in one slot. The empty bottle goes to your pouch.
 - **Archers** shoot free arrows, so arrows they get go to the pouch instead of the bag, and raid supplies skip them.
 - **Vault** (menu > Character > Vault, Alt+V, the Vault button under your inventory, or /vault): your own storage for gear and anything else, anywhere out of combat. Search, filter (weapons, armor, tools) and sort by tier, rarity or name. Hover or click an item to compare it with what you wear: green numbers are better, red worse. Right-click puts it on, Shift-click takes it out. "Store gear" moves the spare gear in your bag (not your hotbar) in one go. It starts with 45 slots; buy 45 more at a time with coins, up to 180. Nothing in it is lost when you die.
@@ -78,6 +78,7 @@ Each `## ` heading becomes one page in Xela's notes.
   - **Archer**: +8% movement speed, dodge cooldown 25% shorter. -1 heart, melee damage -25%.
   - **Mage**: skill cooldowns 10% shorter, fire and magic hurt 20% less. -2 hearts, melee damage -30%.
   - **Bastion**: +3 hearts, enemy hits hurt 8% less, shrugs off 40% of knockback, +15% healing received. -5% movement speed, melee damage -10%, dodge cooldown 20% longer.
+- **Bows and staffs aim for you a little.** An Archer's bow fires on a single click or keeps firing while you hold right-click (sneak to hold a shot), and arrows curve onto an enemy near your crosshair. Mage bolts do the same. Archer and Mage skills (Triple Shot, Arrow Rain, Piercing Shot, Fireball, Chain Lightning, Meteor, Blizzard and the rest) snap onto the enemy nearest your crosshair too, so you don't need a perfect aim.
 - Better gear comes from the Blacksmith and from bosses. Beating bosses in order opens the next tier.
 - Every weapon has its own rarity and perks. The Blacksmith can **reforge** one for coins: he makes 2 new versions at the same rarity and you take one or keep yours, so a weapon never gets worse by accident. He can also **raise its rarity** for coins once you have the level (Rare at 10, Epic at 20, Legendary at 30); that keeps everything and adds more. A clan's own Blacksmith does your first reforge each day for free.
 - Boss dungeons go in this order: Naga, Lich, Minoshroom, Hydra, Knight Phantoms, Ur-Ghast, Alpha Yeti, Snow Queen. The Dungeon Scout points the way, and each gate unlocks fast travel once you find it.
@@ -145,6 +146,18 @@ Each `## ` heading becomes one page in Xela's notes.
 - Talk to the Banker in town (`/bank` takes you there) and click **Send to a player**, or type `/kingdom banker send` and pick your friend from the list. No fee.
 - Your friend must be **online**. Coins can't be sent to someone who is offline.
 - You choose whether the coins come from your bank or from the coins you carry.
+
+## Spin-off classes (how to get the new classes)
+
+- Every starting class has **two spin-off classes**. They play like the class they come from with a twist, and they are locked until you earn them.
+- The **Class Master** (`/classmaster`) shows every locked class, what it needs and how far you are. When you earn one you get a message, and you pick it at the Class Master.
+- Skills you bought in your class carry over, and switching between a class and its own spin-offs is free.
+- Warrior: **Berserker** (reach level 15 as a Warrior, then finish 30 enemies with Warrior skills). **Werewolf** (carry the werewolf curse and slay the Pale Alpha).
+- Assassin: **Hexblade** (reach level 15 as an Assassin, then finish 30 enemies with Assassin skills). **Vampire** (carry the vampire curse and slay the Crimson Countess).
+- Mage: **Necromancer** (reach level 15 as a Mage, then finish 30 enemies with Mage skills). **Witch** (slay Mother Gloam).
+- Archer: **Beastmaster** (reach level 15 as an Archer, then finish 30 enemies with Archer skills). **Spirit Hunter** (slay the Hollow Stag).
+- Bastion: its spin-off classes are not in the game yet.
+- For the boss ones, helping to slay the rare boss counts. The 30 enemies only count once you are level 15 and playing the starting class.
 
 ## Werewolf and vampire curses
 

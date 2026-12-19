@@ -37,7 +37,8 @@
     {"boss": "snow_queen", "map": [0.513, 0.13], "name": "Aurora Palace", "hours": 8, "loot": {"minecraft:packed_ice": 16, "minecraft:gold_block": 2, "twilightforest:alpha_yeti_fur": 1, "twilightforest:arctic_fur": 6}},
     {"boss": "drowned_bishop", "map": [0.86, 0.9], "name": "Sunken Cathedral", "hours": 9, "loot": {"kingdom_core:tideglass": 2, "minecraft:prismarine_shard": 12, "minecraft:gold_ingot": 4}},
     {"boss": "forge_titan", "map": [0.93, 0.52], "name": "Molten Foundry", "hours": 10, "loot": {"kingdom_core:emberiron": 2, "minecraft:iron_ingot": 12, "minecraft:copper_ingot": 8}},
-    {"boss": "rootmother", "map": [0.24, 0.78], "name": "Blighted Grove", "hours": 11, "loot": {"kingdom_core:heartwood": 2, "minecraft:dark_oak_log": 16, "minecraft:gold_ingot": 4}}
+    {"boss": "rootmother", "map": [0.24, 0.78], "name": "Blighted Grove", "hours": 11, "loot": {"kingdom_core:heartwood": 2, "minecraft:dark_oak_log": 16, "minecraft:gold_ingot": 4}},
+    {"boss": "storm_wyrm", "map": [0.12, 0.2], "name": "Thunder Peak", "hours": 12, "loot": {"kingdom_core:stormscale": 2, "minecraft:copper_ingot": 12, "minecraft:diamond": 2}}
   ],
   "training": {"max_level": 5, "minutes_per_level": 20, "coins_per_level": 100, "grounds_speed": 2, "health_per_level": 0.2, "power_per_level": 0.2, "empowered_level": 3}
 }

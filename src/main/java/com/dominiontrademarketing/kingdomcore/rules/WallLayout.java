@@ -70,6 +70,11 @@ public final class WallLayout {
      * @param spots  each piece's footprint (pieces whose footprints touch are neighbours)
      */
     public static int[] level(int[] ground, List<Area> spots, int step) {
+        return level(ground, spots, step, 10_000); // no limit (MAX_VALUE would overflow ground + maxRaise)
+    }
+
+    /** The same, but no piece is raised more than {@code maxRaise} above its own ground (no wall on stilts). */
+    public static int[] level(int[] ground, List<Area> spots, int step, int maxRaise) {
         int n = ground.length;
         int[] y = ground.clone();
         boolean[][] touch = new boolean[n][n];
@@ -78,8 +83,8 @@ public final class WallLayout {
             boolean changed = false;
             for (int i = 0; i < n; i++) {
                 for (int j = 0; j < n; j++) {
-                    if (touch[i][j] && y[i] < y[j] - step) {
-                        y[i] = y[j] - step;
+                    if (touch[i][j] && y[i] < y[j] - step && y[i] < ground[i] + maxRaise) {
+                        y[i] = Math.min(y[j] - step, ground[i] + maxRaise);
                         changed = true;
                     }
                 }
