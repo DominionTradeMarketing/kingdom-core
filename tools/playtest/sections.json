@@ -276,7 +276,11 @@
       "src/main/resources/data/kingdom_core/weapon_attributes/**",
       "src/main/java/com/dominiontrademarketing/kingdomcore/client/RangedFeelClient.java",
       "src/main/java/com/dominiontrademarketing/kingdomcore/gear/GearWeapons.java",
-      "src/main/java/com/dominiontrademarketing/kingdomcore/enemy/AntiKite.java"
+      "src/main/java/com/dominiontrademarketing/kingdomcore/enemy/AntiKite.java",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/client/ShoulderCam.java",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/client/CameraFeel.java",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/mixin/client/CameraShoulderMixin.java",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/mixin/client/HandSwayMixin.java"
     ],
     "wild": [
       "src/main/java/com/dominiontrademarketing/kingdomcore/wild/**",

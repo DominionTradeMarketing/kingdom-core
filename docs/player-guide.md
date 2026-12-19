@@ -95,6 +95,14 @@ Each `## ` heading becomes one page in Xela's notes.
 - `/tpa <player>` asks to teleport to a friend, `/tpahere <player>` asks them to come to you.
 - Mounts: buy or earn one at the Stablemaster, then whistle for it with Alt+R. Ctrl+R opens the Mount Journal.
 
+## Camera: first and third person
+
+- **F5** switches to third person. The camera sits over your right shoulder and the crosshair shows exactly what you will hit (it turns red with a ring on an enemy), so you can fight, mine, build and use skills the whole game in third person.
+- **U** swaps the camera to your left shoulder, then centered, then back. Your choice is remembered.
+- Walls and tunnels pull the camera in; it glides back out in the open. Sprinting and riding pull it back a little further.
+- First person: the view tilts a little when you strafe or turn fast, dips when you land, and your weapon sways. Turn **View Bobbing** off in Video Settings to switch all of that off.
+- Press F5 twice for the front view (good for looking at your costume).
+
 ## Playing with friends
 
 - O opens your party. Party members near a kill share its XP and coins, and kills count for everyone's quests.

@@ -79,6 +79,8 @@ public final class KingdomClient {
         LootBeams.init();
         CombatFxClient.init();
         RangedFeelClient.init();
+        ShoulderCam.init(modBus);
+        CameraFeel.init();
         OreSenseClient.init();
         Ambience.init(modBus);
         Brightness.init();
