@@ -6,6 +6,12 @@
   "model": "companion_wolfhound",
   "scale": 0.85,
   "icon": "minecraft:bone",
+  "look_name": "Brindle",
+  "looks": {
+    "black": { "name": "Black", "texture": "kingdom_core:textures/entity/companion_wolfhound_black.png" },
+    "snow": { "name": "Snow", "texture": "kingdom_core:textures/entity/companion_wolfhound_snow.png" },
+    "russet": { "name": "Russet", "texture": "kingdom_core:textures/entity/companion_wolfhound_russet.png" }
+  },
   "summary": "A loyal hound that bites what you fight and pounces on it every few seconds, slowing it so it can't chase you or run off.",
   "ability": "pounce",
   "amount": 6,

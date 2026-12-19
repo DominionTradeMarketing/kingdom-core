@@ -366,6 +366,12 @@ public final class Abilities {
             return until != null && now < until;
         }
 
+        /** The server tick this timer runs to, or null if it was never set (it may be over). */
+        @Nullable
+        public static Long until(String name, UUID id) {
+            return UNTIL.getOrDefault(name, Map.of()).get(id);
+        }
+
         public static void clear(String name, UUID id) {
             Map<UUID, Long> m = UNTIL.get(name);
             if (m != null) m.remove(id);

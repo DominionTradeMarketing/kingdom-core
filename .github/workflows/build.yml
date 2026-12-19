@@ -415,10 +415,15 @@ jobs:
           sudo apt-get install -y -qq xvfb libgl1-mesa-dri > /dev/null
           test -s run-smoke/screens.jsonl || { echo "::error::The boot check saved no screens"; exit 1; }
           export LIBGL_ALWAYS_SOFTWARE=1
-          timeout 15m xvfb-run -a -s "-screen 0 1920x1080x24" ./gradlew runLayoutTestClient 2>&1 | tee layout.log || true
+          # A full run takes 8.5 to 13 minutes (2026-12-19); 15 was too tight for a slow runner.
+          timeout 22m xvfb-run -a -s "-screen 0 1920x1080x24" ./gradlew runLayoutTestClient 2>&1 | tee layout.log
+          code=${PIPESTATUS[0]}
           grep "KINGDOM_CORE_LAYOUT_TEST" layout.log | tail -80
           if grep -q "KINGDOM_CORE_LAYOUT_TEST: PASS" layout.log; then
             echo "Every screen fits."
+          elif [ "$code" = 124 ]; then
+            echo "::error::Screen layout check ran out of time (22 minutes) before it finished: not a layout fault."
+            exit 1
           else
             echo "::error::Screen layout check failed. See the log above."
             exit 1

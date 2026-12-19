@@ -5,6 +5,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import com.dominiontrademarketing.kingdomcore.anim.MageEffect;
+import com.dominiontrademarketing.kingdomcore.anim.MageEffect.Kind;
+
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -49,7 +52,7 @@ final class MageSkills {
         Vec3 from = p.getEyePosition().subtract(0, 0.2, 0);
         Vec3 impact = target != null ? target.position().add(0, target.getBbHeight() / 2, 0) : Abilities.lookPoint(p, 24);
         ServerLevel level = p.serverLevel();
-        Abilities.line(level, ParticleTypes.FLAME, from, impact, 0.4);
+        MageEffect.send(level, Kind.FIRE, from, impact);
         for (LivingEntity t : Abilities.enemiesNear(p, impact, 2.5)) {
             Abilities.hit(p, t, ignite(p) ? 9f : 7f);
             burn(p, t, 3);
@@ -67,7 +70,8 @@ final class MageSkills {
             freeze(t, 100);
         }
         ServerLevel level = p.serverLevel();
-        for (double r = 1; r <= 6; r += 1.25) Abilities.ring(level, ParticleTypes.SNOWFLAKE, p.position(), r, (int) (r * 8));
+        MageEffect.send(level, Kind.NOVA, p.position());
+        Abilities.ring(level, ParticleTypes.SNOWFLAKE, p.position(), 6, 36);
         level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1f, 0.6f);
         return true;
     }
@@ -95,6 +99,7 @@ final class MageSkills {
             p.displayClientMessage(net.minecraft.network.chat.Component.literal("No room to blink"), true);
             return false;
         }
+        MageEffect.send(level, Kind.BLINK, p.position(), dest);
         level.sendParticles(ParticleTypes.PORTAL, p.getX(), p.getY() + 1, p.getZ(), 30, 0.3, 0.5, 0.3, 0.5);
         p.teleportTo(dest.x, dest.y, dest.z);
         p.fallDistance = 0;
@@ -126,12 +131,14 @@ final class MageSkills {
             current = next;
         }
         Vec3 from = p.getEyePosition().subtract(0, 0.2, 0);
+        List<Vec3> path = new ArrayList<>();
+        path.add(from);
         for (LivingEntity t : chain) {
             Vec3 to = t.position().add(0, t.getBbHeight() / 2, 0);
-            Abilities.line(level, ParticleTypes.ELECTRIC_SPARK, from, to, 0.3);
+            path.add(to);
             Abilities.hit(p, t, 6f);
-            from = to;
         }
+        MageEffect.send(level, Kind.CHAIN, path.toArray(Vec3[]::new));
         level.playSound(null, first.getX(), first.getY(), first.getZ(), SoundEvents.LIGHTNING_BOLT_IMPACT, SoundSource.PLAYERS, 0.7f, 1.5f);
         return true;
     }
@@ -139,6 +146,7 @@ final class MageSkills {
     private static boolean meteor(ServerPlayer p) {
         Vec3 target = Abilities.groundTarget(p, 32);
         ServerLevel level = p.serverLevel();
+        MageEffect.send(level, Kind.FALL, target);
         // The falling smoke stays under the ceiling indoors.
         double smoke = Math.max(0.5, Abilities.headroom(level, target.add(0, 0.2, 0), 8) - 0.3);
         Abilities.repeat(p.server, 6, 5, () -> {
@@ -152,6 +160,7 @@ final class MageSkills {
                 t.setDeltaMovement(t.getDeltaMovement().add(0, 0.6, 0));
                 t.hurtMarked = true;
             }
+            MageEffect.send(level, Kind.CRATER, target);
             level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, target.x, target.y, target.z, 1, 0, 0, 0, 0);
             level.sendParticles(ParticleTypes.LAVA, target.x, target.y, target.z, 30, 2, 0.5, 2, 0);
             level.sendParticles(ParticleTypes.FLAME, target.x, target.y, target.z, 60, 2, 0.5, 2, 0.05);
@@ -171,6 +180,7 @@ final class MageSkills {
     private static boolean blizzard(ServerPlayer p) {
         Vec3 center = Abilities.groundTarget(p, 24);
         ServerLevel level = p.serverLevel();
+        MageEffect.send(level, Kind.STORM, center);
         // Snow and cloud stay under the ceiling indoors.
         double room = Abilities.headroom(level, center.add(0, 0.2, 0), 5.3);
         double snowAt = Math.min(3, room * 0.6), cloudAt = Math.max(0.5, room - 0.3);
@@ -180,8 +190,8 @@ final class MageSkills {
                 t.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 30, 2), p);
                 freeze(t, 40);
             }
-            level.sendParticles(ParticleTypes.SNOWFLAKE, center.x, center.y + snowAt, center.z, 60, 3, Math.min(1.5, snowAt / 2), 3, 0.05);
-            level.sendParticles(ParticleTypes.CLOUD, center.x, center.y + cloudAt, center.z, 10, 3, 0.3, 3, 0);
+            level.sendParticles(ParticleTypes.SNOWFLAKE, center.x, center.y + snowAt, center.z, 26, 3, Math.min(1.5, snowAt / 2), 3, 0.05);
+            level.sendParticles(ParticleTypes.CLOUD, center.x, center.y + cloudAt, center.z, 5, 3, 0.3, 3, 0);
         });
         level.playSound(null, center.x, center.y, center.z, SoundEvents.POWDER_SNOW_STEP, SoundSource.PLAYERS, 1.5f, 0.5f);
         return true;

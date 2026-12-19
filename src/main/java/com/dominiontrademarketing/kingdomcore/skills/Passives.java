@@ -136,6 +136,10 @@ public final class Passives {
         if (!source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) amount = BastionSkills.shareDamage(victim, amount);
 
         if (victim instanceof ServerPlayer v) {
+            if (SpinOffSkills.untouchable(v) && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+                event.setCanceled(true);
+                return;
+            }
             amount = SpinOffSkills.onHurt(v, attacker, amount);
             if (attacker instanceof LivingEntity && attacker != v && has(v, "assassin", "evasion") && v.getRandom().nextFloat() < 0.15f) {
                 level.sendParticles(ParticleTypes.CLOUD, v.getX(), v.getY(1.0), v.getZ(), 8, 0.3, 0.3, 0.3, 0.02);

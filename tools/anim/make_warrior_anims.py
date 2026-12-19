@@ -444,7 +444,10 @@ def unwrap(values):
 
 def to_json(skill):
     anim = ANIMS[skill]
-    poses = bake(anim)
+    return serialize('warrior_' + skill, anim, bake(anim))
+
+
+def serialize(skill, anim, poses):
     end = len(poses) - 1
     series = {}
     parts = [part for part in rig.PARTS if part in poses[0]]
@@ -462,7 +465,7 @@ def to_json(skill):
             moves.append({"tick": t, "easing": L, "turn": 0,
                           part: {ax: round(series[(part, ax)][t], 4) for ax in rig.AXES}})
     return {
-        "name": "warrior_" + skill,
+        "name": skill,
         "author": "Kingdom Core",
         "description": anim.desc,
         "emote": {

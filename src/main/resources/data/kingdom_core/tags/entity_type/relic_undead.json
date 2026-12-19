@@ -1,0 +1,33 @@
+{
+  "values": [
+    "#minecraft:undead",
+    "kingdom_core:grave_knight",
+    "kingdom_core:bone_caller",
+    "kingdom_core:carrion_ghoul",
+    "kingdom_core:wailing_banshee",
+    "kingdom_core:blizzard_wraith",
+    "kingdom_core:sun_cursed",
+    "kingdom_core:vampire_noble",
+    "kingdom_core:bloodthrall",
+    {
+      "id": "twilightforest:lich",
+      "required": false
+    },
+    {
+      "id": "twilightforest:lich_minion",
+      "required": false
+    },
+    {
+      "id": "twilightforest:wraith",
+      "required": false
+    },
+    {
+      "id": "twilightforest:skeleton_druid",
+      "required": false
+    },
+    {
+      "id": "twilightforest:knight_phantom",
+      "required": false
+    }
+  ]
+}
