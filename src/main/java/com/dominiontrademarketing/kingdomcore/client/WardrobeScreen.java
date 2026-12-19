@@ -35,7 +35,7 @@ import net.minecraft.world.item.ItemStack;
 public class WardrobeScreen extends Screen implements LayoutCheck {
     private static final int HEADER = 24, TABS = 18, ROW_H = 24, PAD = 8, BUTTON_H = 18;
     private static final String[][] FILTERS = {{"all", "All"}, {"mine", "Mine"}, {"coins", "Coins"}, {"bosses", "Bosses"},
-            {"journey", "Journey"}, {"clan", "Clan"}, {"gear", "Gear looks"}};
+            {"journey", "Journey"}, {"clan", "Clan"}, {"gear", "Gear"}};
     private static final String[] SLOT_IDS = {"head", "chest", "legs", "feet"};
     private static final String[] SLOT_NAMES = {"Helmet", "Chest", "Legs", "Boots"};
     /** The row standing for "my own armor" (no costume). */

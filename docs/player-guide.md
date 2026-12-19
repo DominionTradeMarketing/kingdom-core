@@ -104,7 +104,7 @@ Each `## ` heading becomes one page in Xela's notes.
 
 ## Wardrobe: costumes and hiding armor
 - Open it from the ` menu (Character, **Looks**) or type `/kingdom wardrobe`. It stays open while you wear, buy and hide things.
-- Tabs across the top sort the costumes: **All, Mine, Coins, Bosses, Journey, Clan, Gear looks** (keys 1-7). Click a costume (or use the arrow keys) and you see yourself wearing it right away, before you own it. Only you see that preview.
+- Tabs across the top sort the costumes: **All, Mine, Coins, Bosses, Journey, Clan, Gear** (keys 1-7; Gear holds the class armor looks you unlocked). Click a costume (or use the arrow keys) and you see yourself wearing it right away, before you own it. Only you see that preview.
 - A **costume** shows instead of your armor. It only changes how you look: your armor keeps protecting you and your stats stay the same. Everyone else sees it too.
 - Costumes are not items and never fill your bag. A few cost coins (buy them right in the Wardrobe). The rest you earn by playing: every gate boss and rare world boss gives one, and so do levels 20, 40 and 60, titles (bestiary, world events, Daily Chests, wild sites, lore), mining ranks, quests and bounties, companions, mounts, and your clan kingdom and its sieges. A banner tells you the moment you earn one, and it is yours for good.
 - One button under the preview does the rest: **Wear it**, **Buy for N coins**, or **Take it off**. A costume you don't have yet says how to get it and how far along you are.
