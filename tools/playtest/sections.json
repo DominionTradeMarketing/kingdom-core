@@ -135,6 +135,9 @@
       "src/main/resources/assets/kingdom_core/textures/gui/**"
     ],
     "menu": [
+      "src/main/java/com/dominiontrademarketing/kingdomcore/companion/CompanionManager.java",
+      "src/main/resources/assets/kingdom_core/textures/entity/companion/**",
+      "src/main/resources/assets/kingdom_core/textures/entity/companion_*.png",
       "src/main/java/com/dominiontrademarketing/kingdomcore/client/KingdomMenu.java",
       "src/main/java/com/dominiontrademarketing/kingdomcore/client/Panels.java",
       "src/main/java/com/dominiontrademarketing/kingdomcore/client/PouchScreen.java",
@@ -147,6 +150,9 @@
       "src/main/resources/assets/kingdom_core/models/block/forge_titan_trophy.json",
       "src/main/resources/assets/kingdom_core/textures/block/forge_titan_trophy.png",
       "src/main/resources/assets/kingdom_core/blockstates/forge_titan_trophy.json",
+      "src/main/resources/assets/kingdom_core/models/block/rootmother_trophy.json",
+      "src/main/resources/assets/kingdom_core/textures/block/rootmother_trophy.png",
+      "src/main/resources/assets/kingdom_core/blockstates/rootmother_trophy.json",
       "src/main/java/com/dominiontrademarketing/kingdomcore/boss/gate/TrophyBlock.java",
       "tools/enemies/boss_trophy.py"
     ],
@@ -172,6 +178,7 @@
       "src/main/java/com/dominiontrademarketing/kingdomcore/qol/**",
       "src/main/resources/data/kingdom_core/curios/**",
       "src/main/java/com/dominiontrademarketing/kingdomcore/client/LootBeams.java",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/client/OtherModKeys.java",
       "src/main/java/com/dominiontrademarketing/kingdomcore/client/PouchScreen.java",
       "src/main/java/com/dominiontrademarketing/kingdomcore/rules/ContractSettings.java",
       "src/main/java/com/dominiontrademarketing/kingdomcore/rules/SalvageSettings.java",
@@ -191,6 +198,7 @@
       "src/main/java/com/dominiontrademarketing/kingdomcore/gear/**",
       "src/main/java/com/dominiontrademarketing/kingdomcore/look/**",
       "src/main/resources/data/kingdom_core/kingdom_settings/gear_looks.json",
+      "src/main/resources/data/kingdom_core/kingdom_settings/costumes.json",
       "src/main/java/com/dominiontrademarketing/kingdomcore/item/**",
       "src/main/java/com/dominiontrademarketing/kingdomcore/registry/ModItems.java",
       "src/main/resources/data/kingdom_core/kingdom_gear/**",
@@ -288,6 +296,11 @@
       "src/main/java/com/dominiontrademarketing/kingdomcore/wild/**",
       "src/main/java/com/dominiontrademarketing/kingdomcore/rules/WildSettings.java",
       "src/main/resources/data/kingdom_core/kingdom_settings/wild.json",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/relic/**",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/rules/RelicSettings.java",
+      "src/main/resources/data/kingdom_core/kingdom_settings/relics.json",
+      "src/main/resources/assets/kingdom_core/blockstates/relic_pedestal.json",
+      "src/main/resources/assets/kingdom_core/models/block/relic_pedestal.json",
       "src/main/resources/data/kingdom_core/loot_table/wild/**",
       "src/main/resources/data/kingdom_core/worldgen/**",
       "src/main/resources/data/kingdom_core/structure/wild/**"
@@ -335,6 +348,8 @@
       "src/main/java/com/dominiontrademarketing/kingdomcore/client/Brightness.java",
       "src/main/java/com/dominiontrademarketing/kingdomcore/mixin/client/LightTextureMixin.java",
       "tools/clientpack/files/shaderpacks/**",
+      "src/main/resources/assets/kingdom_core/textures/block/*_ore_overlay.png",
+      "tools/mining/make_mining.py",
       "src/main/resources/data/kingdom_core/dimension_type/**"
     ]
   },

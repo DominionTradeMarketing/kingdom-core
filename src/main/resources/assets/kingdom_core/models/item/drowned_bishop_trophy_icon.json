@@ -457,6 +457,15 @@
      ],
      "texture": "#all"
     }
+   },
+   "rotation": {
+    "origin": [
+     8,
+     23.7,
+     8.5
+    ],
+    "axis": "z",
+    "angle": -22.5
    }
   },
   {

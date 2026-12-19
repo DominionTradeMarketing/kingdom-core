@@ -1,0 +1,12 @@
+{
+  "loader": "neoforge:separate_transforms",
+  "gui_light": "front",
+  "base": {
+    "parent": "kingdom_core:block/rootmother_trophy"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "kingdom_core:item/rootmother_trophy_icon"
+    }
+  }
+}

@@ -13,8 +13,14 @@ from PIL import Image
 ASSETS = Path("src/main/resources/assets/kingdom_core")
 SIZE = 64  # trophy texture, square
 
-# boss id -> (bone with the head, y of the neck in the model, z of the head's middle)
-BOSSES = {"drowned_bishop": ("head", 30.0, -3.0), "forge_titan": ("head", 38.0, -4.0)}
+# boss id -> (bone(s) with the head, y of the neck in the model, z of the head's middle)
+BOSSES = {"drowned_bishop": ("head", 30.0, -3.0), "forge_titan": ("head", 38.0, -4.0),
+          "rootmother": (("head", "crown"), 36.0, -3.0)}
+
+
+def snap(angle):
+    """Block models only turn an element by -45, -22.5, 0, 22.5 or 45 degrees: the nearest of those."""
+    return max(-45.0, min(45.0, round(angle / 22.5) * 22.5))
 
 
 def faces(cube):
@@ -29,7 +35,8 @@ def faces(cube):
 
 def build(boss, bone, neck, mid):
     geo = json.loads((ASSETS / f"geo/entity/{boss}.geo.json").read_text())["minecraft:geometry"][0]
-    cubes = next(b for b in geo["bones"] if b["name"] == bone)["cubes"]
+    bones = (bone,) if isinstance(bone, str) else bone
+    cubes = [c for b in geo["bones"] if b["name"] in bones for c in b.get("cubes", [])]
     src = Image.open(ASSETS / f"textures/entity/{boss}.png").convert("RGBA")
     out = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
     x = y = shelf = 0
@@ -43,7 +50,21 @@ def build(boss, bone, neck, mid):
         el = {"from": [round(8 + ox - inf, 3), round(oy - neck + lift - inf, 3), round(8 + oz - mid - inf, 3)],
               "to": [round(8 + ox + w + inf, 3), round(oy - neck + lift + h + inf, 3), round(8 + oz - mid + d + inf + thin, 3)],
               "faces": {}}
+        rot = c.get("rotation", [0, 0, 0])
+        px, py, pz = c.get("pivot", c["origin"])
+        names = {}
+        if abs(rot[1]) == 90 and d == 0:
+            # a flat sheet turned side-on (hair at the sides of the head): bake the turn, it shows on east and west
+            el["from"] = [round(8 + px, 3), el["from"][1], round(8 + pz - w / 2 - mid, 3)]
+            el["to"] = [round(8 + px + 0.02, 3), el["to"][1], round(8 + pz + w / 2 - mid, 3)]
+            names = {"north": "west", "south": "east"}
+        elif rot[2]:
+            # GeckoLib mirrors the model's x, so the model's z turn shows the other way round in a block model
+            a = snap(-rot[2])
+            if a:
+                el["rotation"] = {"origin": [round(8 + px, 3), round(py - neck + lift, 3), round(8 + pz - mid, 3)], "axis": "z", "angle": a}
         for name, (fx, fy, fw, fh) in faces(c).items():
+            name = names.get(name, name)
             if x + fw > SIZE:
                 x, y, shelf = 0, y + shelf, 0
             if y + fh > SIZE:

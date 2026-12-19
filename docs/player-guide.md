@@ -94,12 +94,22 @@ Each `## ` heading becomes one page in Xela's notes.
 - `/hub` takes you to town. `/sethome` and `/home` for your own home point.
 - `/tpa <player>` asks to teleport to a friend, `/tpahere <player>` asks them to come to you.
 - Mounts: buy or earn one at the Stablemaster, then whistle for it with Alt+R. Ctrl+R opens the Mount Journal.
+- Companions: the **Companions** tab (beside Mounts in the ` menu, or `/kingdom companion`) lists your companions. Click one to call it, give it a name of your own (up to 16 letters) or change its look: each companion has 4 looks, all free. G calls or dismisses your companion.
 
 ## Playing with friends
 
 - O opens your party. Party members near a kill share its XP and coins, and kills count for everyone's quests.
 - Clans and clan kingdoms start at the Clan Registrar in town. A clan needs to beat the Naga before it can found a kingdom.
 - I opens the Kingdom Book (blueprints) once your clan has a kingdom.
+
+## Wardrobe: costumes and hiding armor
+- Open it from the ` menu (Character, **Looks**) or type `/kingdom wardrobe`. Your character is shown beside the list.
+- A **costume** shows instead of your armor. It only changes how you look: your armor keeps protecting you and your stats stay the same. Everyone else sees it too.
+- Costumes are not items and never fill your bag. A few cost coins (buy them right in the Wardrobe). The rest you earn by playing: every gate boss and rare world boss gives one, and so do levels 20, 40 and 60, titles (bestiary, world events, Daily Chests, wild sites, lore), mining ranks, quests and bounties, companions, mounts, and your clan kingdom and its sieges. A banner tells you the moment you earn one, and it is yours for good.
+- The Wardrobe lists what is left to get, grouped by where it comes from, with your progress.
+- Click a costume you don't have to **try it on** for 30 seconds before you buy or earn it.
+- Every class's armor look unlocks with its gear tier, so you can keep a look you like over stronger armor.
+- **Armor pieces**: hide or show your helmet, chest, legs and boots one by one, or all four at once. A hidden piece still protects you. Hiding works on costume pieces too.
 
 ## Titles and collections
 
@@ -109,15 +119,26 @@ Each `## ` heading becomes one page in Xela's notes.
 - Titles come from bosses, hunts, the bestiary, world events, Daily Chests and finished collections.
 - Collections count what you gather (bones, ores, logs, crops, monster trophies). Each tier pays coins once.
 
+## Legendary relics
+
+- Seven relics from old myths rest in the world: the Golden Fleece, Excalibur, the Holy Grail, Mjölnir, Pandora's Box, the Philosopher's Stone and Gjallarhorn. **Only one of each exists**, and you can carry **one relic** at a time.
+- Open the Relics page with `/relics`, or from the **Legendary relics** button in your Journal. It shows where each relic is, who holds it and your clues.
+- Each relic opens after a boss: Fleece after the Naga, Excalibur after the Lich (and level 15), Grail after the Minoshroom, Mjölnir after the Hydra, Pandora's Box after the Knight Phantoms, the Stone after the Ur-Ghast, Gjallarhorn after the Alpha Yeti.
+- **Finding one:** Wild Caches sometimes hold a relic clue page. Three pages lead you there: the legend, then how far and which way from town, then the exact X and Z. You are never more than three caches from the next page.
+- **Earning one:** right-click the pedestal at the relic's resting place. Excalibur only asks that you are worthy. The Stone asks for a royal gem. The others have guardians to beat first (bring friends: everyone in the fight may take it, the first to take it holds it). At the Lost Chapel you also choose a cup. Choose humbly.
+- A relic gives one new trick, not bigger numbers. Excalibur and Mjölnir hit like the best weapon tier you have unlocked, whatever your class.
+- A relic **can't be dropped, stored, traded or lost on death**. If it leaves your bag it comes back.
+- To earn a different relic, give yours back first on the Relics page. A relic also goes home by itself if its holder doesn't play for 14 days. Then anyone worthy can earn it.
+
 ## Where to find things (menu)
 
-- Press ` (the key under Esc) for the Kingdom menu. Every screen is a tab there: Profile, Quests, Bosses, Skills, Level, Stronger, Pouch, Bestiary, Town, World map, Travel, Mounts, Party, Kingdom, Journal, Guide.
+- Press ` (the key under Esc) for the Kingdom menu. Every screen is a tab there: Profile, Looks, Quests, Bosses, Skills, Level, Stronger, Pouch, Bestiary, Town, World map, Travel, Mounts, Companions, Party, Kingdom, Journal, Guide.
 - Not sure what to do next? The box on the right of your screen always shows your next step with an arrow. The **Stronger** tab lists every way to grow and who helps. The **Bosses** tab shows the boss path.
 - Most things in town are done by right-clicking the NPC who handles them (see the town NPC list).
 
-## Things that are not in the menu (companions, mining, shops, bank)
+## Things that are not in the menu (mining, shops, bank)
 
-- These things have **no tab** of their own: companions (open the **Party** tab and click Companions, or type `/kingdom companion`; G calls or dismisses your companion), mining rank and perks (type `/kingdom mining`), shops, the Blacksmith and the bank (talk to the NPC in town, or type `/blacksmith`, `/market`, `/bank` to go there).
+- These things have **no tab** of their own: rings, amulet and charm slots (the small button beside your character in the inventory; the G key only calls or dismisses your companion), mining rank and perks (type `/kingdom mining`), shops, the Blacksmith and the bank (talk to the NPC in town, or type `/blacksmith`, `/market`, `/bank` to go there).
 
 ## Sending coins to a friend
 
@@ -152,6 +173,7 @@ Each `## ` heading becomes one page in Xela's notes.
 ## Boss dungeons: how to enter
 
 - Each boss has a gate out in the world. The Dungeon Scout (`/scout`) shows where each one is, and the Bosses tab in the ` menu shows which boss is next.
+- You have to finish a boss's story quests before you can fight it (see "Am I ready for a boss?").
 - Walk up to the gate to enter; you have to be standing at it. Entering opens a lobby for a short time so friends at the gate can join, then the run starts.
 - A run is a few rooms of enemies and then the boss. Each gate inside opens when its room is clear. Clearing a room heals everyone, and if you fall you come back at the room you're on.
 - Once you have found a gate, you can fast travel to it (Alt+M).
@@ -161,9 +183,12 @@ Each `## ` heading becomes one page in Xela's notes.
 - Your mining rank goes up as your **total of ores mined** with a pickaxe grows; it takes many ores to reach each new rank, not one. Ores mined with Silk Touch don't count.
 - Each new rank pays coins once and adds perks (such as Ore Sense and Miner's Frenzy).
 - There is no Mining tab in the menu. Type `/kingdom mining` to see your rank, progress and perks.
+- **Telling ores apart:** every Kingdom Core ore has its own shape as well as its colour. Silver: white slanted streaks. Deepsteel: dark bars with a glowing blue edge. Ruby: one big pink-red stone on its point. Sapphire: tall thin blue crystals. Topaz: orange triangles. Jade: round green beads. Onyx: black stones in a violet frame. Moonstone: pale blue crescent moons.
 
 ## Am I ready for a boss?
 
-- No level is needed to **enter** a boss dungeon. The only lock is the boss order: you must have beaten the boss before it.
+- No level is needed to **enter** a boss dungeon. The lock is the boss's story: finish the story quests that lead up to it (Tavern Keeper, or the Bosses tab) and its gate opens. Each boss's story starts once you beat the boss before it.
+- This goes for joining a friend's fight too: everyone needs that boss's story done. A boss you have already beaten stays open, so you can always go back and help.
+- At a sealed gate the game tells you which story part is next, with a button to start it.
 - The levels in the gear tiers are for **wearing** that gear. Gear named after a boss is unlocked by beating that boss; you never need it to get in.
 - The Bosses tab in the ` menu shows which boss is next for you.

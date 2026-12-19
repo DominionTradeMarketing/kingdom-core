@@ -83,6 +83,7 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.qol.QolItems.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.mining.MiningContent.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.wild.WildBlocks.register(modEventBus);
+        com.dominiontrademarketing.kingdomcore.relic.Relics.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.world.WorldGen.register(modEventBus);
         SkillRegistry.init();
         modEventBus.addListener(KingdomPayloads::register);
@@ -90,6 +91,7 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.look.SheathedWeapons.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.look.GearLooks.register(modEventBus);
         if (FMLEnvironment.dist == Dist.CLIENT) {
+            com.dominiontrademarketing.kingdomcore.anim.MageCastFx.configure(modContainer);
             KingdomClient.init(modEventBus);
         }
 
@@ -151,6 +153,22 @@ public class KingdomCore {
         bus.addListener(com.dominiontrademarketing.kingdomcore.boss.HydraFight::onAttack);
         bus.addListener(com.dominiontrademarketing.kingdomcore.boss.HydraFight::onProjectileImpact);
         bus.addListener(com.dominiontrademarketing.kingdomcore.boss.AlphaYetiRules::onProjectileImpact);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.LichFight::onEntityTick);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.LichFight::onAttack);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.LichFight::onProjectileImpact);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.LichFight::onDeath);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.MinoshroomFight::onEntityTick);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.MinoshroomFight::onIncomingDamage);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.FrostFights::onEntityTick);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.FrostFights::onIncomingDamage);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.KnightPhantomFight::onEntityTick);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.NagaFight::onEntityTick);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.NagaFight::onIncomingDamage);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.UrGhastFight::onEntityTick);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.UrGhastFight::onDeath);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.UrGhastFight::onIncomingDamage);
+        // Before dungeon protection: the trap lever is the fight's own switch.
+        bus.addListener(net.neoforged.bus.api.EventPriority.HIGH, com.dominiontrademarketing.kingdomcore.boss.UrGhastFight::onRightClickBlock);
         bus.addListener(DungeonManager::onEntityJoin);
         // Land protection: town, spawn, boss gates, dungeons and clan kingdoms.
         bus.addListener(Land::onBreak);
@@ -290,6 +308,12 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.travel.FastTravel.reset();
         com.dominiontrademarketing.kingdomcore.boss.HydraFight.reset();
         com.dominiontrademarketing.kingdomcore.boss.AlphaYetiRules.reset();
+        com.dominiontrademarketing.kingdomcore.boss.UrGhastFight.reset();
+        com.dominiontrademarketing.kingdomcore.boss.NagaFight.reset();
+        com.dominiontrademarketing.kingdomcore.boss.KnightPhantomFight.reset();
+        com.dominiontrademarketing.kingdomcore.boss.FrostFights.reset();
+        com.dominiontrademarketing.kingdomcore.boss.MinoshroomFight.reset();
+        com.dominiontrademarketing.kingdomcore.boss.LichFight.reset();
         com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.reset();
         com.dominiontrademarketing.kingdomcore.dungeon.BossGates.reset();
         TownBuilder.reset();

@@ -8,7 +8,7 @@ fought as dungeon raids like the first 8 gates.
 | --- | --- | --- | --- | --- |
 | 9 | Drowned Bishop | Lv 48 | Sunken cathedral, swamps SE, 2750 blocks | built |
 | 10 | Kharzul, the Forge Titan | Lv 50 | Molten foundry, badlands E, 3000 blocks | built |
-| 11 | Vorath, the Rootmother | Lv 52 | Blighted grove, forest | planned |
+| 11 | Vorath, the Rootmother | Lv 52 | Blighted grove, forests SW, 3250 blocks | built |
 | 12 | Sereth, the Storm Wyrm | Lv 54 | Thunder peak, mountains | planned |
 | 13 | The Pale Choir | Lv 56 | Hall of echoes | planned |
 | 14 | Sir Aldric the Oathbreaker | Lv 58 | Black citadel | planned |
@@ -47,10 +47,24 @@ plate only breaks from behind (a hint says so). All three gone = core exposed: f
 1.4 s wind-up (flame ring, 6.5 blocks, 8 when enraged), big hit and throw inside, then a shockwave rolls out to 16
 blocks: jump it. Every 2nd slam the hammer sticks (2.5 s punish window). Molten pour: red lanes toward each fighter
 (three spread lanes vs a solo player) for 1.6 s, then they burn for 4 s (0.3x hit + fire every 0.5 s). Every 2nd
-pour he overheats (4 s punish window). Chain claw: anyone over 9 blocks away is dragged in unless they closed to 6.
+pour he overheats (4 s punish window). Chain claw: every 3.5 s anyone over 9 blocks away gets a 0.9 s warning, then is dragged in unless they
+closed to 6 (no standing at range). Walks 0.29; slams every 6 s, pours every 9 s.
 Enraged below 30%: faster slams, wider blast. The client hides each broken plate (`ForgeTitanRenderer`). Drops
 Emberiron (gear tier 12 part) and the trophy. Hall enemies: goblins, shale slimes, bandits, golems, scorpions,
 burrowers, duskblades, sun-cursed; guardians The Slagheart and Forgemaster Brann.
+
+## Vorath the Rootmother (11)
+
+Root eruption: a purple ring (2.5 blocks) under each fighter for 1.2 s, then roots burst up: 0.9x hit and held in
+place for 1.5 s. Every 3rd eruption tears her roots loose (3.5 s punish window). Thorn lash: 0.9 s wind-up with the
+cone marked (7.5 blocks, 60 degrees each side), then a full hit, a throw and 3 s of poison: get behind her. Vine
+pull: every 3.5 s anyone over 10 blocks away gets a 0.9 s warning, then is dragged in unless they closed to 6.5
+(standing at range and shooting does not work). Blight bloom at 75%, 50% and 25%:
+thornlings (3 + 1 per extra player) sprout 6 blocks around her. She is not warded; each living thornling regrows
+0.25% of her bar a second (sap lines show it), at most 10% per bloom, so it is a race, not a wall. Enraged below
+25%: a second ring lands where each fighter is heading and eruptions come faster. Drops Heartwood (gear tier 13
+part) and the trophy. Hall enemies: thornlings, moss wolves, greenwood archers and wardens, thorn boars, bog slimes,
+crones, wisps, bats; guardians Old Mossjaw and Warden Ysolde the Lost.
 
 ## Still to do
 

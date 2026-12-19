@@ -29,6 +29,10 @@ import com.google.gson.JsonObject;
  * it in menus and the party frame. {@code flies}: it hovers by its owner's shoulder instead of walking;
  * {@code scale}: how big its model is drawn (0.5 = half size).
  *
+ * <p>{@code looks}: other looks the owner can pick on the Companions tab, look id to {@code {"name", "texture"}} (a
+ * 64x64 player skin for a person, the model's texture for an animal). The look from {@code skin} / {@code texture} is
+ * always first, id "classic", named by {@code look_name}. Looks are free and only change how it is drawn.
+ *
  * <p>{@code tuning}: optional balance numbers per companion (see {@link #tune}), like the Cleric's "heal_below".
  *
  * <p>{@code role} and {@code summary} are what the player reads (menu, unlock message, HUD); {@code barks} are short lines
@@ -58,7 +62,42 @@ public record CompanionDefinition(
         String icon,
         boolean flies,
         float scale,
-        Map<String, Double> tuning) {
+        Map<String, Double> tuning,
+        Map<String, Look> looks) {
+
+    /** Longest name a player can give a companion. Fits the name tag, the party frame and a menu row. */
+    public static final int NAME_MAX = 16;
+
+    /**
+     * A typed name made safe to show: letters, digits, spaces, ' and - only (so no colour codes or odd symbols on a
+     * name tag), single spaces, at most {@link #NAME_MAX} long. Empty when nothing usable is left.
+     */
+    public static String cleanName(String typed) {
+        StringBuilder out = new StringBuilder();
+        for (char ch : typed.trim().toCharArray()) {
+            boolean ok = Character.isLetterOrDigit(ch) || ch == '\'' || ch == '-';
+            if (ch == ' ' && out.length() > 0 && out.charAt(out.length() - 1) != ' ') out.append(' ');
+            else if (ok) out.append(ch);
+        }
+        String name = out.toString().trim();
+        if (name.length() > NAME_MAX) name = name.substring(0, NAME_MAX).trim();
+        boolean letter = false;
+        for (char ch : name.toCharArray()) letter |= Character.isLetter(ch);
+        return letter ? name : "";
+    }
+
+    /** One way a companion can look: its id, the name players read, and its texture ("" = the model's own). */
+    public record Look(String id, String name, String texture) {}
+
+    /** The id of the look every companion starts with. */
+    public static final String CLASSIC = "classic";
+
+    /** The look {@code lookId}, or the starting look when it is empty or no longer exists. */
+    public Look look(String lookId) {
+        Look l = lookId == null ? null : looks.get(lookId);
+        return l != null ? l : looks.get(CLASSIC);
+    }
+
 
     public boolean ranged() {
         return "ranged".equals(attack);
@@ -121,7 +160,24 @@ public record CompanionDefinition(
                 QuestDefinition.string(json, "icon", ""),
                 json.has("flies") && json.get("flies").getAsBoolean(),
                 json.has("scale") ? json.get("scale").getAsFloat() : 1f,
-                tuning(json));
+                tuning(json),
+                looks(json));
+    }
+
+    private static Map<String, Look> looks(JsonObject json) {
+        Map<String, Look> out = new LinkedHashMap<>();
+        boolean animal = "animal".equals(QuestDefinition.string(json, "kind", "person"));
+        String first = animal ? QuestDefinition.string(json, "texture", "")
+                : QuestDefinition.string(json, "skin", "minecraft:textures/entity/player/wide/steve.png");
+        out.put(CLASSIC, new Look(CLASSIC, QuestDefinition.string(json, "look_name", "Classic"), first));
+        if (json.has("looks") && json.get("looks").isJsonObject()) {
+            for (var e : json.getAsJsonObject("looks").entrySet()) {
+                if (!e.getValue().isJsonObject() || CLASSIC.equals(e.getKey())) continue;
+                JsonObject o = e.getValue().getAsJsonObject();
+                out.put(e.getKey(), new Look(e.getKey(), QuestDefinition.string(o, "name", e.getKey()), QuestDefinition.string(o, "texture", first)));
+            }
+        }
+        return Collections.unmodifiableMap(out);
     }
 
     private static Map<String, Double> tuning(JsonObject json) {

@@ -278,7 +278,7 @@ public final class PlaytestClient {
         // Six groups on top; a group with several screens shows them on a second row. Every screen is reached by
         // clicking its group, then its tab.
         String[][] menu = {{"Journey", "Bosses"}, {"Journey", "Gear"}, {"Journey", "Level"}, {"Journey", "Guide"},
-                {"Quests", "Quests"}, {"Character", "Skills"}, {"Character", "Pouch"}, {"Character", "Vault"}, {"Character", "Mounts"}, {"Character", "Party"},
+                {"Quests", "Quests"}, {"Character", "Skills"}, {"Character", "Pouch"}, {"Character", "Vault"}, {"Character", "Mounts"}, {"Character", "Companions"}, {"Character", "Party"},
                 {"World", "Town"}, {"World", "Travel"}, {"Journal", "Lore"}, {"Journal", "Bestiary"}, {"Kingdom", "Kingdom"}};
         for (String[] gt : menu) {
             String group = gt[0], tab = gt[1];
@@ -329,6 +329,41 @@ public final class PlaytestClient {
             return t != null && t.group() == KingdomMenu.Group.CHARACTER;
         }, 40);
         close(s);
+        // Companions tab: open a companion's page, call it, give it a look and a name; both show on it in the world.
+        cmd(s, "kingdom admin companion give wolfhound");
+        cmd(s, "kingdom companion");
+        waitFor(s, "the Companions tab", () -> KingdomMenu.tabOf(Minecraft.getInstance().screen) == KingdomMenu.Tab.COMPANIONS, 60);
+        click(s, "the Wolfhound's row", l -> l.startsWith("Wolfhound"));
+        waitFor(s, "the Wolfhound's page", () -> widget(Minecraft.getInstance().screen, l -> l.equals("Give a name")) != null, 60);
+        check(s, () -> KingdomMenu.tabOf(Minecraft.getInstance().screen) == KingdomMenu.Tab.COMPANIONS ? null : "a companion's page lost the menu tabs");
+        // (the look rows can be below the fold on a small window, so this looks at every row, shown or not)
+        check(s, () -> ("| " + widgetsText(Minecraft.getInstance().screen) + " |").contains("| Snow |") ? null
+                : "no Snow look on the Wolfhound's page (buttons: " + widgetsText(Minecraft.getInstance().screen) + ")");
+        layout(s, "companion page");
+        shot(s, "companion-page");
+        // "Give a name" opens the chat with the command typed in, ready for the name
+        click(s, "Give a name", l -> l.equals("Give a name"));
+        waitFor(s, "the chat ready for a name", () -> Minecraft.getInstance().screen instanceof net.minecraft.client.gui.screens.ChatScreen, 40);
+        close(s);
+        cmd(s, "kingdom companion summon wolfhound");
+        waitFor(s, "the Wolfhound beside me", () -> myCompanion() != null, 100);
+        cmd(s, "kingdom companion look wolfhound snow");
+        waitFor(s, "the Snow coat on the Wolfhound", () -> myCompanion() instanceof com.dominiontrademarketing.kingdomcore.companion.AnimalCompanionEntity a
+                && a.texture().endsWith("companion_wolfhound_snow.png"), 60);
+        cmd(s, "kingdom companion name wolfhound Biscuit");
+        waitFor(s, "the name Biscuit on its name tag", () -> myCompanion() != null && myCompanion().getCustomName() != null
+                && myCompanion().getCustomName().getString().startsWith("Biscuit"), 60);
+        waitFor(s, "the page again, with the name", () -> Minecraft.getInstance().screen instanceof DialogScreen
+                && widget(Minecraft.getInstance().screen, l -> l.equals("Change the name")) != null, 60);
+        layout(s, "companion page, named");
+        shot(s, "companion-page-named");
+        close(s);
+        run(s, () -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT));
+        waitTicks(s, 20);
+        shot(s, "companion-renamed-snow");
+        run(s, () -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+        cmd(s, "kingdom admin companion take wolfhound");
+        waitFor(s, "the Wolfhound to go home", () -> myCompanion() == null, 60);
 
         section(s, "Player levels: XP, level up, HUD bar, Level screen");
         cmd(s, "kingdom admin level 1");
@@ -443,6 +478,32 @@ public final class PlaytestClient {
             return px >= Nav.hudScale() ? null : "the hotbar and bars are drawn smaller (" + px + ") than the rest of the HUD";
         });
         shot(s, "hud-after-join");
+        // the health bar itself is on screen, not only its "20 / 20" (person, 2026-12-19: "Healthbar glitched": the
+        // scaled bottom HUD clipped the bar away). Counts red bar pixels in the strip left of the numbers.
+        check(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            double k = mc.getWindow().getGuiScale();
+            float bs = Nav.bottomScale();
+            int w = mc.getWindow().getGuiScaledWidth(), h = mc.getWindow().getGuiScaledHeight();
+            // the bar's GUI box (VitalsHud: left = w/2-91, 10 px above the XP bar), then scaled about the bottom middle
+            // (inside of the red fill only: the bar is BAR_H 17 tall, 18 px above the XP bar's top at h - 31)
+            double bx0 = w / 2.0 - 70, bx1 = w / 2.0 + 20, by0 = h - 31 - 18 + 6, by1 = h - 31 - 18 + 12;
+            int x0 = (int) ((w / 2.0 + (bx0 - w / 2.0) * bs) * k), x1 = (int) ((w / 2.0 + (bx1 - w / 2.0) * bs) * k);
+            int y0 = (int) ((h - (h - by0) * bs) * k), y1 = (int) ((h - (h - by1) * bs) * k);
+            int red = 0, n = 0;
+            try (NativeImage img = Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
+                for (int y = Math.max(0, y0); y < Math.min(img.getHeight(), y1); y += 2) {
+                    for (int x = Math.max(0, x0); x < Math.min(img.getWidth(), x1); x += 2) {
+                        int p = img.getPixelRGBA(x, y);
+                        int r = p & 0xFF, gr = p >> 8 & 0xFF, b = p >> 16 & 0xFF;
+                        n++;
+                        if (r > 120 && r > gr * 2 && r > b * 2) red++;
+                    }
+                }
+            }
+            note("health bar: " + red + " red of " + n + " pixels (bottom scale " + bs + ")");
+            return n > 0 && red * 3 >= n ? null : "the health bar isn't drawn (only " + red + " red of " + n + " pixels where it should be)";
+        });
         run(s, () -> {
             Minecraft mc = Minecraft.getInstance();
             if (!ClientState.hasData()) problem("no Kingdom Core data reached the client");
@@ -791,6 +852,21 @@ public final class PlaytestClient {
         // Stand 3 blocks from the gate stone: inside the enter range (6), clear of the shrine's posts, stumps and frame.
         tp(s, g[0] + 0.5, g[1], g[2] + 3.5, g[0], g[1] + 2, g[2]);
         shot(s, "naga-gate");
+        // The story lock: with the Naga story not done, the gate refuses and says which story part is next.
+        run(s, () -> chatMark = CHAT.size());
+        cmd(s, "kingdom dungeon enter naga private");
+        waitTicks(s, 40);
+        check(s, () -> {
+            boolean inside = Minecraft.getInstance().level.dimension().location().toString().equals("kingdom_core:dungeons");
+            boolean told = CHAT.subList(Math.min(chatMark, CHAT.size()), CHAT.size()).stream()
+                    .anyMatch(l -> l.contains("sealed until you finish its story") && l.contains("Venom Tracks"));
+            if (inside) return "the Naga gate let a player in who hasn't done the Naga story";
+            return told ? null : "the sealed Naga gate didn't say which story part is next (chat: " + chatSince() + ")";
+        });
+        shot(s, "naga-gate-sealed");
+        // every boss, not just the Naga: later steps and sections enter other bosses' gates too (the Hydra raid win)
+        cmd(s, "kingdom admin story unlock @s all");
+        waitTicks(s, 10);
         cmd(s, "kingdom dungeon enter naga private");
         waitFor(s, "the Naga arena", () -> Minecraft.getInstance().level.dimension().location().toString().equals("kingdom_core:dungeons"), 400);
         waitTicks(s, 60);
@@ -1441,7 +1517,108 @@ public final class PlaytestClient {
      */
     private static int lookArmorMark;
 
+    private static int costumeMark, hiddenMark;
+
+    /** The Wardrobe page: opens as a tab of the menu, shows a try-on with its Buy row, and fits at every GUI scale. */
+    private static void wardrobePage(List<Step> s) {
+        cmd(s, "kingdom wardrobe");
+        waitFor(s, "the Wardrobe tab", () -> KingdomMenu.tabOf(Minecraft.getInstance().screen) == KingdomMenu.Tab.WARDROBE, 60);
+        layout(s, "wardrobe");
+        shot(s, "wardrobe");
+        cmd(s, "kingdom wardrobe try crimson_duelist");
+        waitFor(s, "Crimson Duelist tried on", () -> {
+            com.dominiontrademarketing.kingdomcore.look.WardrobeClient.Look look =
+                    com.dominiontrademarketing.kingdomcore.look.WardrobeClient.of(Minecraft.getInstance().player);
+            return look != null && look.costume() != null && look.costume().id().equals("crimson_duelist")
+                    && KingdomMenu.tabOf(Minecraft.getInstance().screen) == KingdomMenu.Tab.WARDROBE;
+        }, 60);
+        waitTicks(s, 10);
+        layout(s, "wardrobe trying on");
+        shot(s, "wardrobe-try-on");
+        cmd(s, "kingdom wardrobe wear none");
+        waitFor(s, "the try-on taken off", () ->
+                com.dominiontrademarketing.kingdomcore.look.WardrobeClient.of(Minecraft.getInstance().player) == null, 60);
+        waitTicks(s, 10);
+        close(s);
+    }
+
+    /**
+     * Every costume from the front (costume-<id>.png), on top of the armor still worn from the gear lookbook; the last
+     * one again with no armor at all (a costume needs none under it); then the armor back on with all four pieces
+     * hidden (armor-hidden.png: bare skin, arms showing).
+     */
+    private static void costumeLookbook(List<Step> s) {
+        run(s, () -> {
+            Minecraft.getInstance().player.getInventory().selected = 0;
+            Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
+        });
+        String last = "";
+        for (com.dominiontrademarketing.kingdomcore.look.Costumes.Costume c : com.dominiontrademarketing.kingdomcore.look.Costumes.named()) {
+            String id = c.id();
+            last = id;
+            run(s, () -> costumeMark = com.dominiontrademarketing.kingdomcore.look.WardrobeClient.costumeDrawn());
+            cmd(s, "kingdom admin wardrobe show @s " + id);
+            waitFor(s, "costume " + id + " drawn on all four pieces", () -> {
+                com.dominiontrademarketing.kingdomcore.look.WardrobeClient.Look look =
+                        com.dominiontrademarketing.kingdomcore.look.WardrobeClient.of(Minecraft.getInstance().player);
+                return look != null && look.costume() != null && look.costume().id().equals(id)
+                        && com.dominiontrademarketing.kingdomcore.look.WardrobeClient.costumeDrawn() >= costumeMark + 16;
+            }, 20 * 8);
+            waitTicks(s, 5);
+            shot(s, "costume-" + id);
+        }
+        String worn = last;
+        cmd(s, "clear @s");
+        waitFor(s, "the armor gone", () -> Minecraft.getInstance().player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).isEmpty(), 20 * 5);
+        run(s, () -> {
+            costumeMark = com.dominiontrademarketing.kingdomcore.look.WardrobeClient.costumeDrawn();
+            lookArmorMark = com.dominiontrademarketing.kingdomcore.look.GearLookClient.armorDrawn();
+        });
+        waitFor(s, "costume " + worn + " drawn with no armor under it", () ->
+                com.dominiontrademarketing.kingdomcore.look.WardrobeClient.costumeDrawn() >= costumeMark + 16, 20 * 5);
+        shot(s, "costume-" + worn + "-no-armor");
+        cmd(s, "kingdom admin wardrobe show @s none");
+        waitFor(s, "the costume off", () ->
+                com.dominiontrademarketing.kingdomcore.look.WardrobeClient.of(Minecraft.getInstance().player) == null, 20 * 5);
+        // armor back on, then hidden: nothing of it may be drawn
+        String set = "";
+        for (com.dominiontrademarketing.kingdomcore.gear.GearDefinition d : com.dominiontrademarketing.kingdomcore.gear.Gear.definitions()) {
+            if (d.classId().equals("warrior") && d.tier() == 1) set = d.id();
+        }
+        cmd(s, "item replace entity @s armor.head with kingdom_core:" + set + "_helmet");
+        cmd(s, "item replace entity @s armor.chest with kingdom_core:" + set + "_chestplate");
+        cmd(s, "item replace entity @s armor.legs with kingdom_core:" + set + "_leggings");
+        cmd(s, "item replace entity @s armor.feet with kingdom_core:" + set + "_boots");
+        waitFor(s, "the armor back on", () -> !Minecraft.getInstance().player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).isEmpty(), 20 * 5);
+        cmd(s, "kingdom wardrobe toggle all");
+        waitFor(s, "all four pieces hidden", () -> {
+            com.dominiontrademarketing.kingdomcore.look.WardrobeClient.Look look =
+                    com.dominiontrademarketing.kingdomcore.look.WardrobeClient.of(Minecraft.getInstance().player);
+            return look != null && look.hidden() == 15 && KingdomMenu.tabOf(Minecraft.getInstance().screen) == KingdomMenu.Tab.WARDROBE;
+        }, 20 * 5);
+        close(s);
+        waitTicks(s, 5);
+        run(s, () -> {
+            hiddenMark = com.dominiontrademarketing.kingdomcore.look.WardrobeClient.hiddenSkipped();
+            lookArmorMark = com.dominiontrademarketing.kingdomcore.look.GearLookClient.armorDrawn();
+        });
+        waitFor(s, "hidden armor pieces skipped", () ->
+                com.dominiontrademarketing.kingdomcore.look.WardrobeClient.hiddenSkipped() >= hiddenMark + 16, 20 * 5);
+        check(s, () -> com.dominiontrademarketing.kingdomcore.look.GearLookClient.armorDrawn() == lookArmorMark ? null
+                : "hidden armor was still drawn (" + (com.dominiontrademarketing.kingdomcore.look.GearLookClient.armorDrawn() - lookArmorMark) + " pieces)");
+        shot(s, "armor-hidden");
+        cmd(s, "kingdom wardrobe toggle none");
+        waitFor(s, "all four pieces showing again", () ->
+                com.dominiontrademarketing.kingdomcore.look.WardrobeClient.of(Minecraft.getInstance().player) == null
+                        && KingdomMenu.tabOf(Minecraft.getInstance().screen) == KingdomMenu.Tab.WARDROBE, 20 * 5);
+        close(s);
+        run(s, () -> lookArmorMark = com.dominiontrademarketing.kingdomcore.look.GearLookClient.armorDrawn());
+        waitFor(s, "the armor drawn again once shown", () ->
+                com.dominiontrademarketing.kingdomcore.look.GearLookClient.armorDrawn() >= lookArmorMark + 16, 20 * 5);
+    }
+
     private static void gearLookbook(List<Step> s) {
+        wardrobePage(s);
         // One tier from each armor look step (look/GearLooks: tiers 2-3, 4-5, 6-7 and 8-9 share a look).
         int[] tiers = {1, 2, 4, 6, 8, 10};
         check(s, () -> com.dominiontrademarketing.kingdomcore.look.GearLookClient.weaponModels() >= 40
@@ -1528,6 +1705,7 @@ public final class PlaytestClient {
                 shot(s, name + "-front");
             }
         }
+        costumeLookbook(s);
         run(s, () -> {
             Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
             Minecraft.getInstance().options.hideGui = false;
@@ -3216,13 +3394,25 @@ public final class PlaytestClient {
             waitFor(x, "the land outside the gate", PlaytestClient::landLoaded, 20 * 60);
             cmd(x, "execute at @s run tp @s ~ ~ ~ facing ~ ~-1 ~" + (dz * 20));
             waitTicks(x, 200);
-            lightShot(x, "wilds-midnight", LIGHT_MIN_NIGHT);
-            cmd(x, "time set noon");
-            // a closed stone room high above the town: no sky light and no lamp, like a cave before you place a torch
+            // only a picture and a number for the report: the spot is random, so a tree or a slope in view moved the
+            // average between 32 and 52 on the same code (it failed an unrelated pull request once, 2026-12-18)
+            lightShot(x, "wilds-midnight", LIGHT_NOT_CHECKED);
             int rx = c[0], ry = Math.min(c[1] + 120, 300), rz = c[2];
-            // go there first, flying: the room can only be built where the world is loaded
+            // go there first, flying: things can only be built where the world is loaded
             cmd(x, "gamemode spectator");
             tp(x, rx + 0.5, ry + 1, rz + 4.5, rx + 0.5, ry + 1.5, rz - 6);
+            // the checked night picture: the same grass field and wall every run, high above the town's lamps, moon only
+            cmd(x, "fill " + (rx - 12) + " " + ry + " " + (rz - 12) + " " + (rx + 12) + " " + ry + " " + (rz + 12) + " minecraft:grass_block");
+            cmd(x, "fill " + (rx - 12) + " " + (ry + 1) + " " + (rz - 10) + " " + (rx + 12) + " " + (ry + 4) + " " + (rz - 10) + " minecraft:cobblestone");
+            cmd(x, "gamemode survival");
+            tp(x, rx + 0.5, ry + 1, rz + 6.5, rx + 0.5, ry + 1.5, rz - 10);
+            waitTicks(x, 100);
+            lightShot(x, "open-ground-midnight", LIGHT_MIN_NIGHT);
+            cmd(x, "time set noon");
+            // a closed stone room in the same place: no sky light and no lamp, like a cave before you place a torch
+            cmd(x, "gamemode spectator");
+            tp(x, rx + 0.5, ry + 1, rz + 4.5, rx + 0.5, ry + 1.5, rz - 6);
+            cmd(x, "fill " + (rx - 12) + " " + ry + " " + (rz - 12) + " " + (rx + 12) + " " + (ry + 4) + " " + (rz + 12) + " minecraft:air");
             cmd(x, "fill " + (rx - 6) + " " + ry + " " + (rz - 6) + " " + (rx + 6) + " " + (ry + 6) + " " + (rz + 6) + " minecraft:stone hollow");
             cmd(x, "fill " + (rx - 5) + " " + ry + " " + (rz - 5) + " " + (rx + 5) + " " + ry + " " + (rz + 5) + " minecraft:stone_bricks");
             cmd(x, "fill " + (rx - 5) + " " + (ry + 1) + " " + (rz - 6) + " " + (rx + 5) + " " + (ry + 5) + " " + (rz - 6) + " minecraft:oak_planks");
@@ -3246,18 +3436,62 @@ public final class PlaytestClient {
             cmd(x, "setblock " + (rx + 4) + " " + (ry + 1) + " " + rz + " minecraft:torch");
             waitTicks(x, 40);
             lightShot(x, "cave-room-one-torch", LIGHT_MIN_CAVE);
+            oreWall(x, rx, ry, rz);
             tp(x, sp[0] + 0.5, sp[1], sp[2] + 0.5, c[0], c[1] + 4, c[2]);
             cmd(x, "fill " + (rx - 6) + " " + ry + " " + (rz - 6) + " " + (rx + 6) + " " + (ry + 6) + " " + (rz + 6) + " minecraft:air");
         });
     }
 
+    /** Our ores, in the order of the picture {@code ore-wall} (left to right). */
+    private static final String[] OUR_ORES = {"silver", "deepsteel", "ruby", "sapphire", "topaz", "jade", "onyx", "moonstone"};
+    private static final String[] VANILLA_ORES = {"coal", "iron", "copper", "gold", "redstone", "lapis", "emerald", "diamond"};
+
+    /**
+     * Every ore a player can meet, side by side on the test room's back wall by torch light (picture {@code ore-wall}):
+     * our ores below (in stone, and in deepslate above it), Minecraft's own above them. For checking by eye that no two
+     * look alike with the server's texture pack; the shapes themselves are checked in OreLooksTest.
+     */
+    private static void oreWall(List<Step> s, int rx, int ry, int rz) {
+        int z = rz - 6;
+        for (int i = 0; i < 8; i++) {
+            int bx = rx - 4 + i;
+            String ours = OUR_ORES[i];
+            String stone = ours.equals("deepsteel") ? "deepsteel_ore" : ours + "_ore";
+            String deep = ours.equals("deepsteel") ? "deepsteel_ore" : "deepslate_" + ours + "_ore";
+            cmd(s, "setblock " + bx + " " + (ry + 1) + " " + z + " kingdom_core:" + stone);
+            cmd(s, "setblock " + bx + " " + (ry + 2) + " " + z + " kingdom_core:" + deep);
+            cmd(s, "setblock " + bx + " " + (ry + 3) + " " + z + " minecraft:" + VANILLA_ORES[i] + "_ore");
+            cmd(s, "setblock " + bx + " " + (ry + 4) + " " + z + " minecraft:deepslate_" + VANILLA_ORES[i] + "_ore");
+        }
+        cmd(s, "fill " + (rx - 5) + " " + (ry + 1) + " " + z + " " + (rx - 5) + " " + (ry + 2) + " " + z + " minecraft:stone");
+        cmd(s, "fill " + (rx + 4) + " " + (ry + 1) + " " + z + " " + (rx + 5) + " " + (ry + 2) + " " + z + " minecraft:stone");
+        cmd(s, "setblock " + (rx - 2) + " " + (ry + 1) + " " + (rz - 3) + " minecraft:torch");
+        cmd(s, "setblock " + (rx + 2) + " " + (ry + 1) + " " + (rz - 3) + " minecraft:torch");
+        tp(s, rx + 0.5, ry + 1, rz + 0.5, rx, ry + 3, z);
+        waitTicks(s, 60);
+        check(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            for (int i = 0; i < 8; i++) {
+                String id = BuiltInRegistries.BLOCK.getKey(mc.level.getBlockState(new net.minecraft.core.BlockPos(rx - 4 + i, ry + 1, z)).getBlock()).getPath();
+                if (!id.contains(OUR_ORES[i])) return "the ore wall has " + id + " where " + OUR_ORES[i] + " ore should be";
+            }
+            return null;
+        });
+        run(s, () -> Minecraft.getInstance().options.hideGui = true);
+        waitTicks(s, 5);
+        shot(s, "ore-wall");
+        run(s, () -> Minecraft.getInstance().options.hideGui = false);
+    }
+
     /**
      * Lowest brightness (0 to 255, average of the ground half of the picture) a place may have: by day, at night, and in a
      * room with no light at all. Under these a player can't tell the floor from a wall or see an enemy coming. With
-     * shaders, without shaders. Measured 2026-12-18 with these settings: day 127 and 88, night 48 to 86 and 50 to 84, unlit
+     * shaders, without shaders. Measured 2026-12-18 with these settings: day 127 and 88, night (the test field) 46 and 33, unlit
      * room 32 with shaders; before them the wilds at night were 21 with shaders and an unlit room 11 without.
      */
-    private static final double[] LIGHT_MIN_DAY = {90, 65}, LIGHT_MIN_NIGHT = {35, 35}, LIGHT_MIN_CAVE = {22, 20};
+    private static final double[] LIGHT_MIN_DAY = {90, 65}, LIGHT_MIN_NIGHT = {32, 24}, LIGHT_MIN_CAVE = {22, 20};
+    /** For a place whose picture changes from run to run: reported, never failed. */
+    private static final double[] LIGHT_NOT_CHECKED = {0, 0};
     /** Brightness measured per place in this run. */
     private static final Map<String, Double> LIGHT_SEEN = new java.util.HashMap<>();
 
@@ -3364,6 +3598,10 @@ public final class PlaytestClient {
                 if (other.getName().compareTo(ours.getName()) < 0) continue; // each pair once
                 clashes.add(ours.getName() + " = " + other.getName() + " (" + ours.getDefaultKey().getDisplayName().getString() + ")");
             }
+        }
+        // another mod's key on one of ours fires with it (Curios' G opened accessories on the companion key)
+        for (net.minecraft.client.KeyMapping other : OtherModKeys.clashing(all)) {
+            clashes.add(other.getName() + " (another mod) is on " + other.getTranslatedKeyMessage().getString());
         }
         return clashes.isEmpty() ? null : "key bindings clash: " + clashes;
     }
@@ -3486,6 +3724,17 @@ public final class PlaytestClient {
             mc.resizeDisplay();
         });
         close(s);
+    }
+
+    /** The companion entity near the player (the bot is alone, so it is the bot's own), or null. */
+    @Nullable
+    private static com.dominiontrademarketing.kingdomcore.companion.CompanionEntity myCompanion() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) return null;
+        for (Entity e : mc.level.entitiesForRendering()) {
+            if (e instanceof com.dominiontrademarketing.kingdomcore.companion.CompanionEntity c && c.isAlive() && c.distanceTo(mc.player) < 24) return c;
+        }
+        return null;
     }
 
     private static void press(List<Step> s, String name) {

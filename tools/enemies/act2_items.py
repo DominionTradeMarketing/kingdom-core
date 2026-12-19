@@ -71,4 +71,25 @@ EMBERIRON = [
 ]
 draw(EMBERIRON, {"o": "121214", "L": "8a8e96", "H": "5c6068", "M": "3e4148", "D": "24262b", "E": "ff7a1e", "Y": "ffd25a"}, "emberiron")
 
+# Heartwood: a chunk of dark blighted wood with a glowing amber heart (Vorath the Rootmother, gear tier 13 part).
+HEARTWOOD = [
+    "................",
+    "................",
+    ".....oooooo.....",
+    "....oLLHHHMo....",
+    "...oLHHMMMMDo...",
+    "..oLHMAAAMMDo...",
+    "..oHMAAYYAMDDo..",
+    "..oHMAYWYAMPDo..",
+    "..oHMAAYYAMDDo..",
+    "..oMPMAAAMDDo...",
+    "...oMMMMMDDDo...",
+    "....oDDPDDDo....",
+    ".....oooooo.....",
+    "................",
+    "................",
+    "................",
+]
+draw(HEARTWOOD, {"o": "140c08", "L": "7a5236", "H": "5e3e28", "M": "44291a", "D": "2c1a10", "P": "6a3a8e",
+                 "A": "c8781a", "Y": "ffc23a", "W": "fff0b0"}, "heartwood")
 print("wrote item icons")
