@@ -147,6 +147,18 @@ Each `## ` heading becomes one page in Xela's notes.
 - Your friend must be **online**. Coins can't be sent to someone who is offline.
 - You choose whether the coins come from your bank or from the coins you carry.
 
+## Spin-off classes (how to get the new classes)
+
+- Every starting class has **two spin-off classes**. They play like the class they come from with a twist, and they are locked until you earn them.
+- The **Class Master** (`/classmaster`) shows every locked class, what it needs and how far you are. When you earn one you get a message, and you pick it at the Class Master.
+- Skills you bought in your class carry over, and switching between a class and its own spin-offs is free.
+- Warrior: **Berserker** (reach level 15 as a Warrior, then finish 30 enemies with Warrior skills). **Werewolf** (carry the werewolf curse and slay the Pale Alpha).
+- Assassin: **Hexblade** (reach level 15 as an Assassin, then finish 30 enemies with Assassin skills). **Vampire** (carry the vampire curse and slay the Crimson Countess).
+- Mage: **Necromancer** (reach level 15 as a Mage, then finish 30 enemies with Mage skills). **Witch** (slay Mother Gloam).
+- Archer: **Beastmaster** (reach level 15 as an Archer, then finish 30 enemies with Archer skills). **Spirit Hunter** (slay the Hollow Stag).
+- Bastion: its spin-off classes are not in the game yet.
+- For the boss ones, helping to slay the rare boss counts. The 30 enemies only count once you are level 15 and playing the starting class.
+
 ## Werewolf and vampire curses
 
 - You catch a curse by being **bitten**: werewolf beasts (and the Pale Alpha) can give you the werewolf curse, vampire nobles the vampire curse. Each bite only has a chance.

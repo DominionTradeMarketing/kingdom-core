@@ -510,7 +510,7 @@ public class SkillScreen extends Screen implements LayoutCheck {
         }
     }
 
-    /** A spin-off with nothing selected: its trait, and while locked, what unlocks it (with progress). */
+    /** A spin-off with nothing selected: its trait, while locked what unlocks it (with progress), then its stats. */
     private void renderClassInfo(GuiGraphics g, JsonObject cls, int x, int y, int w) {
         int ly = y + 2;
         int maxY = top + panelH - 30;
@@ -537,6 +537,7 @@ public class SkillScreen extends Screen implements LayoutCheck {
                     ly += 10;
                 }
             }
+            ClassStatsView.draw(g, font, cls, x, ly + 2, w, top + panelH - 28);
             return;
         }
         if (ly + 9 > maxY) return;
@@ -552,6 +553,7 @@ public class SkillScreen extends Screen implements LayoutCheck {
             g.drawString(font, Panels.fit(font, text, w), x, ly, done ? 0xFF4CC24C : 0xFFE0E0E0, false);
             ly += 10;
         }
+        ClassStatsView.draw(g, font, cls, x, ly + 2, w, top + panelH - 28);
     }
 
     private List<Component> tooltip(JsonObject cls, JsonObject s) {

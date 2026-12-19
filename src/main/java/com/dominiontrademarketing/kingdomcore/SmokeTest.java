@@ -88,7 +88,7 @@ public final class SmokeTest {
         badSpinOffs.addAll(com.dominiontrademarketing.kingdomcore.skills.SpinOffSkills.selfCheckPublic());
         KingdomCore.LOGGER.info("{}spin-off classes: {} bad {}", RESULT_PREFIX,
                 Definitions.classes().values().stream().filter(c -> c.spinOff()).map(c -> c.id()).toList(), badSpinOffs);
-        check(failures, "spin-off classes", badSpinOffs.isEmpty() && Definitions.classes().keySet().containsAll(java.util.List.of("werewolf", "berserker", "vampire", "hexblade")));
+        check(failures, "spin-off classes", badSpinOffs.isEmpty() && Definitions.classes().keySet().containsAll(java.util.List.of("werewolf", "berserker", "vampire", "hexblade", "witch", "necromancer", "beastmaster", "spirit_hunter")));
         // biome names for the world map: enough named areas, and every label points at a real biome
         var regions = com.dominiontrademarketing.kingdomcore.world.BiomeRegions.build(server, 0, 0);
         int regionCount = regions.getAsJsonArray("labels").size();

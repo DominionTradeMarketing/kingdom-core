@@ -139,6 +139,7 @@ public class KingdomCore {
         bus.addListener(com.dominiontrademarketing.kingdomcore.skills.SpinOffs::onLivingDeath);
         bus.addListener(EventPriority.HIGH, com.dominiontrademarketing.kingdomcore.skills.SpinOffSkills::onPlayerDeath);
         bus.addListener(com.dominiontrademarketing.kingdomcore.skills.SpinOffSkills::onKnockBack);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.skills.SpinOffSkills::onEntityJoin);
         // Lowest priority so the inventory is only kept if nothing else cancelled the death (like a totem).
         bus.addListener(EventPriority.LOWEST, DungeonManager::onLivingDeath);
         bus.addListener(DungeonManager::onExperienceDrop);

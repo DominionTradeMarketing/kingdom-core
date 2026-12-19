@@ -124,7 +124,34 @@ public final class SpinOffs {
     public static void tick(MinecraftServer server) {
         if (server.getTickCount() % 100 != 37) return;
         AssassinSpinOffSkills.prune(server.getTickCount());
-        for (ServerPlayer p : server.getPlayerList().getPlayers()) checkUnlocks(p);
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            checkUnlocks(p);
+            hintOnce(p);
+        }
+    }
+
+    static final int HINT_LEVEL = 10;
+
+    /**
+     * One chat line, once per player, at level {@value #HINT_LEVEL}: your class has spin-off classes and the Class Master
+     * shows how to earn them. Everything else (steps, progress) is on the locked class at the Class Master.
+     */
+    static void hintOnce(ServerPlayer p) {
+        PlayerRecord r = record(p);
+        if (r.spinOffHint || r.level < HINT_LEVEL || r.classId == null || r.classId.isEmpty()) return;
+        String family = Definitions.family(r.classId);
+        List<String> names = new ArrayList<>();
+        for (ClassDefinition def : Definitions.classes().values()) {
+            if (def.spinOff() && def.family().equals(family) && !r.classUnlocks.contains(def.id())) names.add(def.name());
+        }
+        r.spinOffHint = true;
+        KingdomData.get(p.server).setDirty();
+        if (names.isEmpty()) return;
+        ClassDefinition base = Definitions.classes().get(family);
+        p.sendSystemMessage(Component.literal("New paths: ").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
+                .append(Component.literal("the " + (base == null ? "class" : base.name()) + " has spin-off classes you can earn: "
+                        + String.join(" and ", names) + ". ").withStyle(ChatFormatting.YELLOW))
+                .append(Component.literal("The Class Master (/classmaster) shows what each one needs.").withStyle(ChatFormatting.GRAY)));
     }
 
     /** A rare world boss died: everyone who helped remembers it (helpers get no kill statistic). */
@@ -146,7 +173,11 @@ public final class SpinOffs {
             KingdomData.get(p.server).setDirty();
             if (have >= u.trialKills()) {
                 checkUnlocks(p);
-            } else if (have % 5 == 0 || have == 1) {
+            } else if (have == 1) {
+                p.sendSystemMessage(Component.literal(def.name() + " trial started: ").withStyle(ChatFormatting.GOLD)
+                        .append(Component.literal((u.trialText().isEmpty() ? "finish the trial" : u.trialText()) + " (1/" + u.trialKills()
+                                + "). The Class Master shows your progress.").withStyle(ChatFormatting.YELLOW)));
+            } else if (have % 5 == 0) {
                 p.displayClientMessage(Component.literal(def.name() + " trial: " + have + "/" + u.trialKills()).withStyle(ChatFormatting.GOLD), true);
             }
         }

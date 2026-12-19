@@ -47,6 +47,26 @@
       "summary": "Curses come quicker, magic slides off. Thin-skinned.",
       "cooldown": 0.10, "magic_resist": 0.10,
       "health": -2, "defense": -0.05, "ranged": -0.15
+    },
+    "witch": {
+      "summary": "Curses come quicker, magic slides off. Frail and slow.",
+      "cooldown": 0.10, "magic_resist": 0.15,
+      "health": -4, "melee": -0.30, "speed": -0.03
+    },
+    "necromancer": {
+      "summary": "Death magic: casts often, heals well. Frail, weak up close.",
+      "cooldown": 0.08, "magic_resist": 0.10, "healing": 0.10,
+      "health": -4, "melee": -0.30
+    },
+    "beastmaster": {
+      "summary": "Tougher than an Archer, pack at its side. Slower on foot.",
+      "health": 2, "dodge": 0.15, "knockback": 0.15,
+      "speed": -0.03, "melee": -0.20
+    },
+    "spirit_hunter": {
+      "summary": "Fastest feet, quickest dodge. Very frail; weak up close.",
+      "speed": 0.10, "dodge": 0.35,
+      "health": -4, "melee": -0.25, "defense": -0.05
     }
   }
 }
