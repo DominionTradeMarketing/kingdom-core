@@ -63,6 +63,33 @@ public final class WallLayout {
     }
 
     /**
+     * Evens out the heights of the ring's pieces: a piece more than {@code step} blocks below one it touches is raised
+     * to within a step of it. Pieces are only ever raised (their foundations reach down), never sunk into a hill.
+     *
+     * @param ground each piece's own ground height
+     * @param spots  each piece's footprint (pieces whose footprints touch are neighbours)
+     */
+    public static int[] level(int[] ground, List<Area> spots, int step) {
+        int n = ground.length;
+        int[] y = ground.clone();
+        boolean[][] touch = new boolean[n][n];
+        for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) touch[i][j] = i != j && spots.get(i).grow(1).intersects(spots.get(j));
+        for (int pass = 0; pass < n; pass++) {
+            boolean changed = false;
+            for (int i = 0; i < n; i++) {
+                for (int j = 0; j < n; j++) {
+                    if (touch[i][j] && y[i] < y[j] - step) {
+                        y[i] = y[j] - step;
+                        changed = true;
+                    }
+                }
+            }
+            if (!changed) break;
+        }
+        return y;
+    }
+
+    /**
      * The plot just inside each gate: buildings can't go there, so the road from the gate always gets in.
      * Order N E S W.
      */

@@ -406,6 +406,15 @@ public final class KingdomCommand {
                                             c.getSource().sendSuccess(() -> msg, true);
                                             return 1;
                                         })))))
+                // Story lock: open a boss fight for a player by skipping its lead-up story parts (console too); "all" = every boss.
+                .then(Commands.literal("story").then(Commands.literal("unlock").then(Commands.argument("player", EntityArgument.player())
+                        .then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)
+                                .executes(c -> {
+                                    var target = EntityArgument.getPlayer(c, "player");
+                                    Component msg = com.dominiontrademarketing.kingdomcore.quest.StoryChains.adminUnlock(target, StringArgumentType.getString(c, "id"));
+                                    c.getSource().sendSuccess(() -> msg, true);
+                                    return 1;
+                                })))))
                 .then(Commands.literal("setgate").then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)
                         .executes(c -> reply(c, p -> DungeonManager.setGate(p, StringArgumentType.getString(c, "id"))))))
                 .then(Commands.literal("removegate").then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)
@@ -424,6 +433,11 @@ public final class KingdomCommand {
                 // Test helpers for play testing the quest without fighting the boss again.
                 .then(Commands.literal("grantclear").then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)
                         .executes(c -> reply(c, p -> editRecord(p, r -> r.bossClears.add(StringArgumentType.getString(c, "id")), "Clear granted.")))))
+                .then(Commands.literal("revokeclear").then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)
+                        .executes(c -> reply(c, p -> editRecord(p, r -> r.bossClears.remove(StringArgumentType.getString(c, "id")), "Clear taken away.")))))
+                // Forget a fast travel point you found ("gate_hydra"), so it can be found again.
+                .then(Commands.literal("forgetspot").then(Commands.argument("id", StringArgumentType.word())
+                        .executes(c -> reply(c, p -> editRecord(p, r -> r.travelSpots.remove(StringArgumentType.getString(c, "id")), "Fast travel point forgotten.")))))
                 .then(Commands.literal("resetplayer").executes(c -> reply(c, p -> editRecord(p, r -> {
                     r.bossClears.clear();
                     r.companions.clear();

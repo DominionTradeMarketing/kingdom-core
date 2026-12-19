@@ -159,7 +159,7 @@ public class DrownedBishop extends GateBoss {
             return;
         }
         if (hookCooldown == 0) {
-            ServerPlayer far = farthest(level);
+            ServerPlayer far = farthestInSight(level, HOOK_FROM);
             if (far != null) {
                 hookTarget = far.getUUID();
                 hookTimer = 0;
@@ -223,20 +223,6 @@ public class DrownedBishop extends GateBoss {
 
     // ------------------------------------------------------------------ anchor hook
 
-    @Nullable
-    private ServerPlayer farthest(ServerLevel level) {
-        ServerPlayer best = null;
-        double bestD = HOOK_FROM * HOOK_FROM;
-        for (ServerPlayer p : fighters(level)) {
-            double d = p.distanceToSqr(this);
-            if (d > bestD && hasLineOfSight(p)) {
-                best = p;
-                bestD = d;
-            }
-        }
-        return best;
-    }
-
     private void hookTick(ServerLevel level) {
         hookTimer++;
         ServerPlayer p = hookTarget == null ? null : level.getServer().getPlayerList().getPlayer(hookTarget);
@@ -257,9 +243,7 @@ public class DrownedBishop extends GateBoss {
             p.displayClientMessage(Component.literal("The anchor misses.").withStyle(ChatFormatting.GRAY), true);
             return;
         }
-        Vec3 pull = position().subtract(p.position()).multiply(1, 0, 1).normalize().scale(Math.min(3.4, d * 0.2));
-        p.setDeltaMovement(pull.x, 0.5, pull.z);
-        p.hurtMarked = true;
+        haulIn(p, 3.4, 0.2); // all the way to its feet: the toll follows
         strike(p, 0.45f);
         p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, HOOK_SLOW_TICKS, 2));
         // Hauled in, then the bell: no walking straight back out.

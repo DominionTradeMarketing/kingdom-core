@@ -81,6 +81,12 @@ public final class ClientSync {
         KingdomPayloads.send(player, new KingdomPayloads.OpenScreen("skills", o.toString()));
     }
 
+    /** Opens a client screen by name with its data (ClientState.create knows the names). */
+    public static void openScreen(ServerPlayer player, String screen, JsonObject data) {
+        sync(player, true);
+        KingdomPayloads.send(player, new KingdomPayloads.OpenScreen(screen, data.toString()));
+    }
+
     public static void openDialog(ServerPlayer player, Dialog dialog) {
         sync(player, true);
         KingdomPayloads.send(player, new KingdomPayloads.OpenScreen("dialog", dialog.json.toString()));
@@ -241,6 +247,12 @@ public final class ClientSync {
             return this;
         }
 
+        /** Shows the player's own character beside the dialog (the Wardrobe), when the window has room. */
+        public Dialog preview() {
+            json.addProperty("preview", true);
+            return this;
+        }
+
         /** Marks the dialog as a tab of the Kingdom menu ("party", "guide", "kingdom"), so it gets the menu's tab bar. */
         public Dialog tab(String tab) {
             json.addProperty("tab", tab);
@@ -325,6 +337,11 @@ public final class ClientSync {
             return this;
         }
 
+        /** The dialog as data ("buttons", "lines", ...), for a screen that lays the same rows out another way. */
+        public JsonObject data() {
+            return json;
+        }
+
         public boolean hasButtons() {
             return !buttons.isEmpty();
         }
@@ -391,6 +408,7 @@ public final class ClientSync {
         for (ClassDefinition def : Definitions.classes().values()) {
             JsonObject c = new JsonObject();
             c.addProperty("id", def.id());
+            c.add("stats", com.dominiontrademarketing.kingdomcore.skills.ClassStatHooks.json(def.id()));
             c.addProperty("name", def.name());
             c.addProperty("role", def.role());
             c.addProperty("icon", def.icon());
@@ -550,6 +568,9 @@ public final class ClientSync {
             o.add("questNext", n);
         }
         o.add("goal", goal(player, r, data));
+        // In a raid the tracker line follows the run: the rooms, the boss by name, the win, a fall.
+        String raidGoal = DungeonManager.goalFor(player.getUUID());
+        if (raidGoal != null && o.get("goal") instanceof JsonObject raidLine) raidLine.addProperty("text", raidGoal);
         // a second, quieter pointer into the wild: the nearest tower to survey or marked site to visit (wild/Watchtowers)
         JsonObject explore = DungeonManager.isInRun(player.getUUID()) ? null
                 : com.dominiontrademarketing.kingdomcore.wild.Watchtowers.explorePointer(player, r);
@@ -582,6 +603,8 @@ public final class ClientSync {
             clanCrests.addProperty(theirs.name, theirs.crest);
         }
         if (clan != null && !clan.crest.isEmpty()) clanCrests.addProperty(clan.name, clan.crest);
+        // what every online player shows instead of their armor (look/WardrobeClient)
+        o.add("looks", com.dominiontrademarketing.kingdomcore.look.Wardrobe.looksJson(player.server));
         o.add("crests", crests);
         o.add("clanCrests", clanCrests);
         return o;
@@ -820,7 +843,11 @@ public final class ClientSync {
                     name, "Head out of town");
         }
         if (info != null && player.level().dimension() == net.minecraft.world.level.Level.OVERWORLD) {
-            int tier = com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns.tierAt(player.server, player.blockPosition());
+            // deep cave enemies live one ring closer (the deep layers are a tier harder): compare the ring alone
+            boolean deepOnly = info.caves() && info.maxY() <= com.dominiontrademarketing.kingdomcore.rules.DepthLayers.Layer.DEEPROCK.top;
+            int need = deepOnly ? Math.max(1, info.tier() - 1) : info.tier();
+            int tier = deepOnly ? com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns.ringTierAt(player.server, player.blockPosition())
+                    : com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns.tierAt(player.server, player.blockPosition());
             // Night creatures by day: nothing to hunt yet, so say so and when (play test 2026-12-18: the Lich story's
             // arrow led to an empty spot at noon). Sleeping skips to night.
             boolean waitForNight = info.night() && player.level().isDay();
@@ -830,11 +857,15 @@ public final class ClientSync {
                 long mins = Math.max(1, (13000L - t + 1199L) / 1200L);
                 nightNote = "Night only: " + mins + " min to dusk";
             }
-            if (tier < info.tier()) {
-                String text = tier == 0 ? "Leave town: " + name + " live past the safe ring" : "Head out: " + name + " live in tier " + info.tier() + " lands";
-                net.minecraft.core.BlockPos out = com.dominiontrademarketing.kingdomcore.quest.QuestHunt.outward(player.serverLevel(), player.blockPosition(), info.tier());
+            if (tier < need) {
+                String text = tier == 0 ? "Leave town: " + name + " live past the safe ring" : "Head out: " + name + " live in tier " + need + " lands"
+                        + (deepOnly ? ", deep underground" : "");
+                net.minecraft.core.BlockPos out = com.dominiontrademarketing.kingdomcore.quest.QuestHunt.outward(player.serverLevel(), player.blockPosition(), need);
                 return guide(goalJson(text, GlobalPos.of(net.minecraft.world.level.Level.OVERWORLD, out), player),
                         name, waitForNight ? nightNote + ". Head out meanwhile" : tier == 0 ? "Head out of town" : "Head farther from town");
+            }
+            if (info.caves() && player.getBlockY() > info.maxY()) {
+                return guide(goalJson("Go deeper: " + name + " live " + info.depthHint(), null, player), name, "Find a cave entrance and go down");
             }
             if (waitForNight) {
                 return guide(goalJson("Wait for nightfall: " + name + " come out at night", null, player), name,

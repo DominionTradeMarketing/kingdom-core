@@ -233,6 +233,7 @@ public class SkillScreen extends Screen implements LayoutCheck {
                 String name = ClientState.str(e.getAsJsonObject(), "name");
                 if (font.width(name) > nameW()) out.add("skill name '" + name + "' is cut off (" + font.width(name) + " > " + nameW() + " px)");
             }
+            out.addAll(ClassStatsView.problems(font, cls, left + panelW - 8 - treeX));
         }
         if (!classTabs.isEmpty()) {
             int[] last = classTabs.get(classTabs.size() - 1);
@@ -361,6 +362,10 @@ public class SkillScreen extends Screen implements LayoutCheck {
         if (tw > 30) g.drawString(font, Panels.fit(font, title, tw), tx, top + 10, 0xFFFFFFFF, false);
         String tooltipSkill = renderTree(g, cls, mouseX, mouseY);
         renderDetail(g, cls);
+        // hovering the class name at the top shows what the class is good and bad at
+        if (tw > 30 && tooltipSkill == null && ClassStatsView.has(cls) && inside(mouseX, mouseY, tx, top + 6, Math.min(tw, font.width(title)), 14)) {
+            g.renderComponentTooltip(font, ClassStatsView.tooltip(cls), mouseX, mouseY);
+        }
         if (tooltipSkill != null) {
             JsonObject s = ClientState.skill(cls, tooltipSkill);
             if (s != null) g.renderComponentTooltip(font, tooltip(cls, s), mouseX, mouseY);
@@ -484,6 +489,7 @@ public class SkillScreen extends Screen implements LayoutCheck {
                 g.drawString(font, line, x, ly, 0xFFB0B0B0, false);
                 ly += 10;
             }
+            ClassStatsView.draw(g, font, cls, x, ly + 2, w, top + panelH - 28);
             return;
         }
         boolean active = ClientState.bool(s, "active");

@@ -8,8 +8,10 @@
   "where": "A dark towerwood shrine in the mountains to the east. The Dungeon Scout can point the way.",
   "description": "The weeping king of the ghasts, floating above the Dark Tower. Its tears are fire.",
   "tips": [
-    "Bring bows and lots of arrows.",
-    "Fire resistance helps against the fireball rain."
+    "Kill 3 ghastlings beside a trap to charge it, then pull its lever to drag the Ur-Ghast down.",
+    "On the floor it takes extra damage for 10 seconds. Three or more players need two charged traps.",
+    "In the air, shoot it while it charges a fireball, or knock its fireballs back at it.",
+    "Step out of red circles and off red lanes."
   ],
   "drops": [
     "Fiery tears",

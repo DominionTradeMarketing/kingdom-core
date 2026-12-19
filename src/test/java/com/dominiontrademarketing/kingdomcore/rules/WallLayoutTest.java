@@ -99,4 +99,23 @@ class WallLayoutTest {
     void kingdomsKeepTheirWallBandsApart() {
         assertTrue(KingdomTiers.KINGDOM_GAP >= 2 * KingdomTiers.WALL_BAND + 16);
     }
+
+    @Test
+    void heightsAreEvenedOutByRaisingOnly() {
+        // four wall pieces in a row along x, on ground that drops 8 blocks in the middle
+        List<Area> spots = List.of(new Area(Area.OVERWORLD, 0, 0, 15, 2), new Area(Area.OVERWORLD, 16, 0, 31, 2),
+                new Area(Area.OVERWORLD, 32, 0, 47, 2), new Area(Area.OVERWORLD, 48, 0, 63, 2));
+        int[] y = WallLayout.level(new int[] {70, 62, 63, 70}, spots, 3);
+        assertEquals(70, y[0]);
+        assertEquals(67, y[1]);
+        assertEquals(67, y[2]);
+        assertEquals(70, y[3]);
+        // gentle ground is left alone
+        int[] same = WallLayout.level(new int[] {70, 68, 66, 64}, spots, 3);
+        assertEquals(68, same[1]);
+        assertEquals(64, same[3]);
+        // pieces that don't touch don't pull each other up
+        List<Area> apart = List.of(new Area(Area.OVERWORLD, 0, 0, 15, 2), new Area(Area.OVERWORLD, 40, 0, 55, 2));
+        assertEquals(60, WallLayout.level(new int[] {80, 60}, apart, 3)[1]);
+    }
 }

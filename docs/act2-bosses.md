@@ -7,7 +7,7 @@ fought as dungeon raids like the first 8 gates.
 | # | Boss | Ready | Gate | Status |
 | --- | --- | --- | --- | --- |
 | 9 | Drowned Bishop | Lv 48 | Sunken cathedral, swamps SE, 2750 blocks | built |
-| 10 | Kharzul, the Forge Titan | Lv 50 | Molten foundry, badlands | planned |
+| 10 | Kharzul, the Forge Titan | Lv 50 | Molten foundry, badlands E, 3000 blocks | built |
 | 11 | Vorath, the Rootmother | Lv 52 | Blighted grove, forest | planned |
 | 12 | Sereth, the Storm Wyrm | Lv 54 | Thunder peak, mountains | planned |
 | 13 | The Pale Choir | Lv 56 | Hall of echoes | planned |
@@ -38,6 +38,19 @@ they closed to 7 blocks. Tide at 66% and 33%: drowned servants (3 + 1 per extra 
 (max 20 s). Enraged below 25%: faster tolls and wave. Drops Tideglass (gear tier 11 part, 3-5) and the trophy.
 Hall enemies: ghouls, mire grabbers, grave knights, bone callers, crones, wisps; guardians The Bellringer and the
 Drowned Templar.
+
+## Kharzul the Forge Titan (10)
+
+Armor plates: two shoulder plates and a back plate. While any stands he takes 40% of each hit and the plate soaks
+the full hit (10% of his health each, grown to match if boss power ever has him take a share of hits). The back
+plate only breaks from behind (a hint says so). All three gone = core exposed: full damage, +20% speed. Hammer slam:
+1.4 s wind-up (flame ring, 6.5 blocks, 8 when enraged), big hit and throw inside, then a shockwave rolls out to 16
+blocks: jump it. Every 2nd slam the hammer sticks (2.5 s punish window). Molten pour: red lanes toward each fighter
+(three spread lanes vs a solo player) for 1.6 s, then they burn for 4 s (0.3x hit + fire every 0.5 s). Every 2nd
+pour he overheats (4 s punish window). Chain claw: anyone over 9 blocks away is dragged in unless they closed to 6.
+Enraged below 30%: faster slams, wider blast. The client hides each broken plate (`ForgeTitanRenderer`). Drops
+Emberiron (gear tier 12 part) and the trophy. Hall enemies: goblins, shale slimes, bandits, golems, scorpions,
+burrowers, duskblades, sun-cursed; guardians The Slagheart and Forgemaster Brann.
 
 ## Still to do
 

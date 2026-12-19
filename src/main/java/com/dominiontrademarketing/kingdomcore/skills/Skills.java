@@ -90,6 +90,17 @@ public final class Skills {
 
     /** Admin and play test: switch class with no Class Master, cost or starter kit. */
     public static Component adminSetClass(ServerPlayer player, String classId) {
+        if ("none".equals(classId)) {
+            // play test helper: back to a player who has not picked a class yet
+            KingdomData data = KingdomData.get(player.server);
+            data.player(player.getUUID()).classId = "";
+            SpinOffSkills.clear(player.getUUID());
+            data.setDirty();
+            COOLDOWNS.remove(player.getUUID());
+            Passives.refresh(player);
+            com.dominiontrademarketing.kingdomcore.network.ClientSync.sync(player, true);
+            return Chat.info("Class cleared.");
+        }
         ClassDefinition def = Definitions.classes().get(classId);
         if (def == null) return Chat.error("No class called " + classId + ".");
         KingdomData data = KingdomData.get(player.server);
@@ -284,7 +295,7 @@ public final class Skills {
         if (!Abilities.asSkill(skill.id(), () -> active.use(player))) return;
         com.dominiontrademarketing.kingdomcore.anim.SkillAnims.play(player, skill.codeClass(def.id()), skill.id());
         double scale = r.has("mage", "mana_flow") ? 0.85 : 1.0;
-        cooldowns.tryUse(skill.id(), now, Math.round(skill.cooldownSeconds() * 20L * scale));
+        cooldowns.tryUse(skill.id(), now, Math.round(skill.cooldownSeconds() * 20L * scale * ClassStatHooks.cooldownScale(player)));
         com.dominiontrademarketing.kingdomcore.accessory.Accessories.afterUse(player, def.id(), skill.id());
         player.displayClientMessage(Component.literal(skill.name() + "!").withStyle(ChatFormatting.GOLD), true);
     }

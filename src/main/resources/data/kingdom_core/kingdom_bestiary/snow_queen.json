@@ -8,8 +8,9 @@
   "where": "A shining aurora shrine beyond the Alpha Yeti's, at the far north. The Dungeon Scout can point the way.",
   "description": "Ruler of the glacier palace, guarded by spinning ice crystals. Beating her is the last step before the final boss.",
   "tips": [
-    "Destroy the ice crystals around her.",
-    "Keep moving: standing still is how you freeze."
+    "Kill her ice knights first.",
+    "When she rises, leave the red ring: a drop that misses cracks her ice and staggers her.",
+    "When she breathes frost, get behind her: hits from behind do 1.5x."
   ],
   "drops": [
     "Triple bow or Seeker bow",

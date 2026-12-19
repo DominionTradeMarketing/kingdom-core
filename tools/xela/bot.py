@@ -2,7 +2,8 @@
 """Xela in Discord: players ask how Kingdom Core works and get a short answer from the game's own data.
 
 Ask with /ask, "!ask <question>", by @mentioning the bot, or by replying to one of Xela's answers (follow-up).
-In a DM with the bot, any message is a question.
+In a DM with the bot, any message is a question. In game, /ask <question> reaches her too: the mod sends the
+question to a small web address on this machine only (127.0.0.1, Settings.game_port) and shows her answer in chat.
 
 Runs on xelabrain as its own service (server/xelabrain/xela-helper.service), so it answers whether the Minecraft
 server is up or not. Uses the same bot token as the mod's Discord link (config/kingdom_core-discord.json).
@@ -25,6 +26,7 @@ from collections import OrderedDict
 from pathlib import Path
 
 import discord
+from aiohttp import web
 from discord import app_commands
 
 HERE = Path(__file__).resolve().parent
@@ -44,6 +46,8 @@ ASK = {"name": "ask", "description": "Ask Xela how something in Kingdom Core wor
 PREFIX = re.compile(r"^\s*!(ask|xela)\b[\s,:]*", re.I)
 COOLDOWN_SECONDS = 8
 MAX_WAITING = 4
+GAME_STATUS = ("This player is asking from inside the game, so the Minecraft server is ONLINE and they are already "
+               "playing. They can ask you again any time with /ask in the game chat.")
 
 log = logging.getLogger("xela")
 
@@ -135,6 +139,46 @@ class XelaBot(discord.Client):
 
     async def setup_hook(self):
         self.loop.create_task(self._watch())
+        await self._listen_for_game()
+
+    async def _listen_for_game(self):
+        """/ask typed in game: the mod posts {"player", "question"} here and shows the answer in chat."""
+        port = int(self.settings.game_port or 0)
+        if port <= 0:
+            log.info("in-game /ask is off (game_port 0)")
+            return
+        app = web.Application(client_max_size=16 * 1024)
+        app.router.add_post("/ask", self._game_ask)
+        runner = web.AppRunner(app, access_log=None)
+        try:
+            await runner.setup()
+            await web.TCPSite(runner, "127.0.0.1", port).start()  # this machine only, never the network
+        except OSError as e:
+            log.warning("in-game /ask is off: can't listen on 127.0.0.1:%d (%s)", port, e)
+            return
+        self.game_runner = runner
+        log.info("in-game /ask listening on 127.0.0.1:%d", port)
+
+    async def _game_ask(self, request: web.Request) -> web.Response:
+        try:
+            body = await request.json()
+            question = re.sub(r"\s+", " ", str(body.get("question") or "")).strip()[:300]
+            who = str(body.get("player") or "a player")[:32]
+        except (ValueError, AttributeError):
+            return web.json_response({"error": "send JSON with a question"}, status=400)
+        if not question:
+            return web.json_response({"error": "no question"}, status=400)
+        text, ans = await self._answer(question, who + " (in game)", status=GAME_STATUS)
+        if ans is None:  # too many questions at once, or something broke: text says which
+            return web.json_response({"text": text, "sources": [], "ok": False})
+        return web.json_response({"text": ans.text, "sources": ans.sources, "ok": ans.ok})
+
+    async def close(self):
+        runner = getattr(self, "game_runner", None)
+        if runner is not None:
+            self.game_runner = None
+            await runner.cleanup()
+        await super().close()
 
     async def on_ready(self):
         log.info("Xela online as %s in %d server(s)", self.user, len(self.guilds))
@@ -208,14 +252,14 @@ class XelaBot(discord.Client):
         self.last_ask[user_id] = now
         return 0
 
-    async def _answer(self, question: str, who: str, history=None) -> tuple[str, Answer | None]:
+    async def _answer(self, question: str, who: str, history=None, status: str | None = None) -> tuple[str, Answer | None]:
         if self.waiting >= MAX_WAITING:
             return "Lots of questions at once! Give me a minute and ask again.", None
         self.waiting += 1
         try:
             async with self.busy:
                 xela = Xela(self.kb.index, self.settings, self.kb.embedder)
-                ans = await asyncio.to_thread(xela.answer, question, server_status(), history)
+                ans = await asyncio.to_thread(xela.answer, question, status or server_status(), history)
         except Exception:
             log.exception("answer failed")
             return "Something went wrong on my side. Try again in a moment.", None
