@@ -2106,7 +2106,16 @@ public final class PlaytestClient {
                 if (line.contains("route=0")) problem("the lantern trail found no way from the entrance into the cave (" + line + ")");
             });
             waitTicks(x, 40);
+            // look down the trail at the nearest lantern we can see (a 2026-12-19 run's cave-lit shot faced a bare wall)
+            faceNearest(x, "a trail lantern", st -> st.is(net.minecraft.world.level.block.Blocks.LANTERN), 20);
+            waitTicks(x, 10);
             shot(x, "cave-lit");
+            // and at a glowing node, if one is in sight: they should read as part of the cave, not as placed blocks
+            faceNearest(x, "a glowing node", st -> st.is(net.minecraft.world.level.block.Blocks.SHROOMLIGHT) || st.is(net.minecraft.world.level.block.Blocks.SEA_LANTERN)
+                    || st.is(net.minecraft.world.level.block.Blocks.PEARLESCENT_FROGLIGHT) || st.is(net.minecraft.world.level.block.Blocks.CRYING_OBSIDIAN)
+                    || st.is(net.minecraft.world.level.block.Blocks.GLOW_LICHEN), 28);
+            waitTicks(x, 10);
+            shot(x, "cave-glow");
             // an underground find (Miner Camp: lanterns, rails, its cache) built in this cave, and a look at it
             cmd(x, "kingdom admin wild place miner_camp");
             waitFor(x, "a Miner Camp in the cave", () -> chatAll().contains("CAVE_FIND ") || chatAll().contains("No flat cave floor"), 100);
@@ -3111,6 +3120,44 @@ public final class PlaytestClient {
 
     private static void insert(List<Step> more) {
         STEPS.addAll(index + 1, more);
+    }
+
+    /**
+     * Turns the camera to the nearest block within {@code r} that matches, preferring one in plain sight (a ray from the
+     * eyes reaches it). Notes what it faced; never a problem (pictures only).
+     */
+    private static void faceNearest(List<Step> s, String what, java.util.function.Predicate<net.minecraft.world.level.block.state.BlockState> match, int r) {
+        run(s, () -> {
+            var mc = Minecraft.getInstance();
+            var p = mc.player;
+            var lv = mc.level;
+            net.minecraft.world.phys.Vec3 eye = p.getEyePosition();
+            net.minecraft.core.BlockPos best = null, bestSeen = null;
+            double bd = Double.MAX_VALUE, bs = Double.MAX_VALUE;
+            for (net.minecraft.core.BlockPos q : net.minecraft.core.BlockPos.betweenClosed(p.blockPosition().offset(-r, -r / 2, -r), p.blockPosition().offset(r, r / 2, r))) {
+                if (!match.test(lv.getBlockState(q))) continue;
+                double d = q.distToCenterSqr(eye);
+                if (d < bd) {
+                    bd = d;
+                    best = q.immutable();
+                }
+                if (d < bs) {
+                    var hit = lv.clip(new net.minecraft.world.level.ClipContext(eye, net.minecraft.world.phys.Vec3.atCenterOf(q),
+                            net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, p));
+                    if (hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS || hit.getBlockPos().equals(q)) {
+                        bs = d;
+                        bestSeen = q.immutable();
+                    }
+                }
+            }
+            net.minecraft.core.BlockPos face = bestSeen != null ? bestSeen : best;
+            if (face == null) {
+                note("no " + what + " within " + r + " blocks to look at");
+                return;
+            }
+            p.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, net.minecraft.world.phys.Vec3.atCenterOf(face));
+            note("facing " + what + " at " + face.toShortString() + (bestSeen != null ? " (in sight)" : " (behind rock)"));
+        });
     }
 
     private static void run(List<Step> s, Runnable r) {
