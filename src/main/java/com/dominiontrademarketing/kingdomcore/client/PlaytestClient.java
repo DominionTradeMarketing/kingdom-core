@@ -2008,6 +2008,7 @@ public final class PlaytestClient {
         check(s, () -> CombatFxClient.heavyShown() > heavyMark ? null : "a sneaking full swing wasn't a heavy attack");
         cmd(s, "kill @e[tag=pt_dummy]");
         rangedFeel(s, home);
+        cameraFeel(s, home);
         cmd(s, "clear @s");
         later(s, x -> cmd(x, String.format(Locale.ROOT, "tp @s %.1f %.1f %.1f", home[0], home[1], home[2])));
         // out of combat again before the next section (boss gates refuse players in combat)
@@ -2146,6 +2147,142 @@ public final class PlaytestClient {
         later(s, x -> {
             if (classBefore[0] != null && !classBefore[0].isEmpty()) cmd(x, "kingdom admin class " + classBefore[0]);
         });
+    }
+
+    /**
+     * Third person you can play in, first person that feels alive (person 2026-12-19). Over-the-shoulder F5 view: the
+     * camera sits behind and to the right, the crosshair is drawn on what the aim ray really hits (a dummy 2.5 blocks
+     * out, inside the 3-block reach), U swaps shoulders, a wall right behind pulls the camera in without showing the inside of a block, and a
+     * hit lands in third person. First person: strafing tilts the view. On the stone pad {@link #combat} built.
+     */
+    private static void cameraFeel(List<Step> s, double[] home) {
+        cmd(s, "clear @s");
+        cmd(s, "give @s kingdom_core:levy_longsword");
+        later(s, x -> {
+            cmd(x, String.format(Locale.ROOT, "tp @s %.1f 181 %.1f 0 0", home[0], home[2]));
+            cmd(x, String.format(Locale.ROOT, "summon minecraft:husk %.1f 181 %.1f {NoAI:1b,NoGravity:1b,PersistenceRequired:1b,Tags:[\"pt_dummy\"],"
+                    + "Health:1000f,attributes:[{id:\"minecraft:generic.max_health\",base:1000}]}", home[0], home[2] + 2.5));
+        });
+        waitTicks(s, 30);
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            mc.player.getInventory().selected = 0;
+            mc.player.setYRot(0);
+            mc.player.setXRot(8);
+            while (ShoulderCam.shoulder() != 1) ShoulderCam.cycle();
+            ShoulderCam.enabled = false;
+            mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+        });
+        waitTicks(s, 20);
+        shot(s, "camera-before-vanilla-f5");
+        run(s, () -> ShoulderCam.enabled = true);
+        waitTicks(s, 30);
+        shot(s, "camera-third-person-shoulder");
+        check(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            Entity d = dummyAt(home[0], home[2] + 2.5);
+            note(String.format(Locale.ROOT, "shoulder cam: %.2f blocks from the eyes, %.2f to the right; crosshair at %.0f,%.0f of %dx%d (%d frames), on enemy %s, aim hits %s",
+                    ShoulderCam.lastDistance, ShoulderCam.lastRight, ShoulderCam.crossX, ShoulderCam.crossY,
+                    mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight(), ShoulderCam.crosshairFrames,
+                    ShoulderCam.crosshairOnEnemy, mc.hitResult == null ? "-" : mc.hitResult.getType()));
+            List<String> bad = new ArrayList<>();
+            if (ShoulderCam.lastDistance < 2.5 || ShoulderCam.lastDistance > 4.5) bad.add("camera isn't 2.5 to 4.5 blocks behind (" + ShoulderCam.lastDistance + ")");
+            if (ShoulderCam.lastRight < 0.4) bad.add("camera isn't over the right shoulder (" + ShoulderCam.lastRight + " to the right)");
+            if (ShoulderCam.crosshairFrames == 0) bad.add("no crosshair drawn in third person");
+            if (d == null) bad.add("no dummy");
+            else {
+                float[] p = WorldToScreen.project(d.getBoundingBox().getCenter(), mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
+                if (p == null) bad.add("dummy not on screen");
+                else {
+                    double off = Math.hypot(p[0] - ShoulderCam.crossX, p[1] - ShoulderCam.crossY);
+                    note(String.format(Locale.ROOT, "dummy center on screen %.0f,%.0f: %.0f GUI px from the crosshair", p[0], p[1], off));
+                    if (!(mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult eh) || eh.getEntity() != d) bad.add("the aim ray doesn't hit the dummy straight ahead");
+                    else if (off > 40) bad.add("third-person crosshair is " + Math.round(off) + " GUI px off the dummy the aim ray hits");
+                    if (!ShoulderCam.crosshairOnEnemy) bad.add("crosshair didn't show it's on an enemy");
+                }
+            }
+            return bad.isEmpty() ? null : String.join("; ", bad);
+        });
+        // a hit lands in third person
+        run(s, () -> heavyMark = CombatFxClient.shown());
+        run(s, PlaytestClient::attackDummy);
+        waitTicks(s, 4);
+        shot(s, "camera-third-person-hit");
+        check(s, () -> CombatFxClient.shown() > heavyMark ? null : "hitting the dummy in third person showed no damage number");
+        // U: left shoulder
+        run(s, () -> {
+            KeyMapping k = key("key.kingdom_core.shoulder");
+            if (k == null) problem("no shoulder key");
+            else KeyMapping.click(k.getKey());
+        });
+        waitTicks(s, 30);
+        shot(s, "camera-left-shoulder");
+        check(s, () -> ShoulderCam.shoulder() == -1 && ShoulderCam.lastRight < -0.4 ? null
+                : "the shoulder key didn't move the camera to the left shoulder (shoulder " + ShoulderCam.shoulder() + ", " + ShoulderCam.lastRight + " to the right)");
+        run(s, () -> {
+            while (ShoulderCam.shoulder() != 1) ShoulderCam.cycle();
+        });
+        // a wall right behind: the camera comes in and never ends up inside the stone
+        later(s, x -> {
+            cmd(x, String.format(Locale.ROOT, "fill %d 181 %d %d 186 %d minecraft:stone", (int) Math.floor(home[0]) - 3, (int) Math.floor(home[2]) - 3,
+                    (int) Math.floor(home[0]) + 3, (int) Math.floor(home[2]) - 3));
+            cmd(x, String.format(Locale.ROOT, "tp @s %.1f 181 %.1f 0 0", home[0], home[2]));
+        });
+        waitTicks(s, 5);
+        run(s, () -> {
+            Minecraft.getInstance().player.setYRot(0);
+            Minecraft.getInstance().player.setXRot(0);
+        });
+        waitTicks(s, 25);
+        shot(s, "camera-wall-behind");
+        check(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            var cam = mc.gameRenderer.getMainCamera().getPosition();
+            var state = mc.level.getBlockState(net.minecraft.core.BlockPos.containing(cam));
+            var eye = mc.player.getEyePosition(1f);
+            var clip = mc.level.clip(new net.minecraft.world.level.ClipContext(eye, cam, net.minecraft.world.level.ClipContext.Block.VISUAL,
+                    net.minecraft.world.level.ClipContext.Fluid.NONE, mc.player));
+            note(String.format(Locale.ROOT, "wall behind: camera %.2f blocks from the eyes (pitch %.1f), in %s, line of sight %s", ShoulderCam.lastDistance,
+                    mc.player.getXRot(), state.getBlock(), clip.getType()));
+            if (state.isSolidRender(mc.level, net.minecraft.core.BlockPos.containing(cam))) return "camera ended up inside the wall";
+            if (clip.getType() != net.minecraft.world.phys.HitResult.Type.MISS) return "camera is behind the wall (a block between it and the player)";
+            return ShoulderCam.lastDistance > 2.95 ? "the wall behind didn't pull the camera in (" + ShoulderCam.lastDistance + " blocks)" : null;
+        });
+        later(s, x -> cmd(x, String.format(Locale.ROOT, "fill %d 181 %d %d 186 %d minecraft:air", (int) Math.floor(home[0]) - 3, (int) Math.floor(home[2]) - 3,
+                (int) Math.floor(home[0]) + 3, (int) Math.floor(home[2]) - 3)));
+        // first person: strafing right tilts the view
+        final float[] most = new float[1];
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+            mc.player.setYRot(90);
+            most[0] = 0;
+            mc.options.keyRight.setDown(true);
+        });
+        final double[] start = new double[2];
+        run(s, () -> {
+            start[0] = Minecraft.getInstance().player.getX();
+            start[1] = Minecraft.getInstance().player.getZ();
+        });
+        waitTicks(s, 4); // the turn to face west settles first, so only the strafe tilts the view
+        run(s, () -> most[0] = 0);
+        s.add((mc, t) -> {
+            mc.options.keyRight.setDown(true);
+            most[0] = Math.max(most[0], Math.abs(CameraFeel.lastRoll));
+            return t >= 14;
+        });
+        shot(s, "camera-first-person-strafe");
+        run(s, () -> Minecraft.getInstance().options.keyRight.setDown(false));
+        check(s, () -> {
+            var pl = Minecraft.getInstance().player;
+            double moved = Math.hypot(pl.getX() - start[0], pl.getZ() - start[1]);
+            note(String.format(Locale.ROOT, "first person strafe tilt: %.2f degrees at most, view bobbing %s, strafed %.2f blocks", most[0],
+                    Minecraft.getInstance().options.bobView().get(), moved));
+            if (moved < 0.5) return "the strafe step didn't move the player (" + moved + " blocks)";
+            if (!Minecraft.getInstance().options.bobView().get()) return null;
+            return most[0] >= 0.8f ? null : "strafing didn't tilt the first-person view (" + most[0] + " degrees)";
+        });
+        cmd(s, "kill @e[tag=pt_dummy]");
     }
 
     /** The husk standing within half a block of x, z (entity tags don't reach the client). */

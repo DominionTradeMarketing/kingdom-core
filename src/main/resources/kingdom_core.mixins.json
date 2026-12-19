@@ -5,9 +5,11 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "client.ArmorLayerWardrobeMixin",
+    "client.CameraShoulderMixin",
     "client.EntityTeamColorMixin",
     "client.GuiGraphicsTextAuditMixin",
     "client.GuiTitleAccessor",
+    "client.HandSwayMixin",
     "client.LightTextureMixin",
     "client.MinecraftGlowMixin",
     "client.PlayerTabOverlayMixin"
