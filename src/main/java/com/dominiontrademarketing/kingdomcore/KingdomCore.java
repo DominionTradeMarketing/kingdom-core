@@ -91,6 +91,7 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.look.SheathedWeapons.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.look.GearLooks.register(modEventBus);
         if (FMLEnvironment.dist == Dist.CLIENT) {
+            com.dominiontrademarketing.kingdomcore.anim.MageCastFx.configure(modContainer);
             KingdomClient.init(modEventBus);
         }
 
