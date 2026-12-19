@@ -419,6 +419,15 @@ public final class MountSelfTest {
         }
         if (!m.flies() || m.maxWingStamina() != Math.round(flyer.flightSeconds() * 20)) bad.add("flyer wings " + m.maxWingStamina());
         if (m.canJump()) bad.add("a flyer still has the charge jump");
+        // riding feel: pace builds up over half a second from a quick start, eases back when forward is let go
+        float pace = MountEntity.START_PACE;
+        if (pace < 0.3f || pace > 0.6f) bad.add("start pace " + pace);
+        for (int i = 0; i < 5; i++) pace = MountEntity.nextPace(pace, true);
+        if (pace <= MountEntity.START_PACE || pace >= 1f) bad.add("pace after 5 ticks " + pace);
+        for (int i = 0; i < 6; i++) pace = MountEntity.nextPace(pace, true);
+        if (pace != 1f) bad.add("pace after 11 ticks " + pace);
+        for (int i = 0; i < 4; i++) pace = MountEntity.nextPace(pace, false);
+        if (Math.abs(pace - MountEntity.START_PACE) > 1e-4f) bad.add("pace after letting go " + pace);
         var climb = MountEntity.climbKey;
         try {
             m.setOnGround(false);

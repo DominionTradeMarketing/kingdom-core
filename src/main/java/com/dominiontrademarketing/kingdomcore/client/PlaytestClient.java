@@ -3567,6 +3567,21 @@ public final class PlaytestClient {
         });
         shot(s, "mount-riding");
         ridingHudCheck(s);
+        // tap jump (no charge meter): one short press jumps at once
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            mountStart = new double[] {mc.player.getY(), mc.player.getY()};
+            mc.options.keyJump.setDown(true);
+        });
+        waitTicks(s, 2);
+        run(s, () -> Minecraft.getInstance().options.keyJump.setDown(false));
+        waitFor(s, "the mount to jump on a tap of jump", () -> {
+            double y = Minecraft.getInstance().player.getY();
+            mountStart[1] = Math.max(mountStart[1], y);
+            return y - mountStart[0] > 1.0;
+        }, 30);
+        waitTicks(s, 25);
+        run(s, () -> note(String.format(Locale.ROOT, "tap jump rose %.1f blocks", mountStart[1] - mountStart[0])));
         run(s, () -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
         // the "stays put" setting keeps each mount standing for the pictures below (default: home 3s after stepping off)
         cmd(s, "kingdom mount stay on");
