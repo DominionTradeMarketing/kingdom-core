@@ -535,8 +535,18 @@ public final class CaveLight {
         for (BlockPos p : BlockPos.betweenClosed(x0 - 37, -21, z0 + 1, x0 + 14, -15, z0 + 14)) if (level.getBlockState(p).is(Blocks.LANTERN)) lanterns++;
         if (posts < 2 || lanterns != posts) bad.add("trail set " + posts + " lanterns, " + lanterns + " found (2+ expected)");
         for (BlockPos p : way) if (!free(level, p) || !free(level, p.above())) bad.add("a trail lantern blocks the way at " + p.toShortString());
+        // and the cave is not empty: standing in the corridor, enemies turn up in the lit room (any light, cave cap)
+        BlockPos mid = new BlockPos(x0 - 14, -20, z0 + 7);
+        int spawned = 0;
+        if (com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns.tierAt(server, mid) >= 1) {
+            RandomSource r = RandomSource.create(42);
+            for (int i = 0; i < 40 && spawned == 0; i++) spawned += com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.trySpawn(level, mid, r);
+            if (spawned == 0) bad.add("no cave enemy spawned near a player standing in a lit cave (40 checks)");
+            for (net.minecraft.world.entity.Mob m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class,
+                    new net.minecraft.world.phys.AABB(mid).inflate(48, 16, 48), e -> e instanceof net.minecraft.world.entity.monster.Enemy)) m.discard();
+        }
         if (!bad.isEmpty()) KingdomCore.LOGGER.warn("Cave light self test: {}", bad);
-        return bad.isEmpty() ? "OK " + got[0] + " nodes + " + got[1] + " lichen patches in a cave room, trail of " + posts + " lanterns along " + way.size() + " blocks"
+        return bad.isEmpty() ? "OK " + got[0] + " nodes + " + got[1] + " lichen patches in a cave room, trail of " + posts + " lanterns along " + way.size() + " blocks, " + spawned + " cave enemies spawned"
                 : "FAIL " + bad;
     }
 }
