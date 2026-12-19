@@ -2646,7 +2646,7 @@ public final class PlaytestClient {
                 if (step > 1) return "the road has a step of " + step + " blocks (chat: " + chatSince() + ")";
                 if (chatSince().contains("NO route")) return "the road is a straight line, no route was found (chat: " + chatSince() + ")";
                 var cut = java.util.regex.Pattern.compile("deepest cut (\\d+)").matcher(chatSince());
-                if (cut.find() && Integer.parseInt(cut.group(1)) > 4) return "the road cuts " + cut.group(1) + " blocks deep into the land: a pit beside it (chat: " + chatSince() + ")";
+                if (cut.find() && Integer.parseInt(cut.group(1)) > 8) return "the road cuts " + cut.group(1) + " blocks deep into the land: a pit beside it (chat: " + chatSince() + ")";
                 // one-wide spikes beside a diagonal road (person 2026-12-19 by the Fallen Keep: "awful generation")
                 var spikes = java.util.regex.Pattern.compile("pillars (\\d+)").matcher(chatSince());
                 if (spikes.find() && Integer.parseInt(spikes.group(1)) > 2) return "the road left " + spikes.group(1) + " one-wide pillars of ground beside it (chat: " + chatSince() + ")";

@@ -67,8 +67,10 @@ public final class WildRoads {
     static final int TOWN_KEEP_OUT = 285;
     /** The deepest a road cuts into the land, and the highest bank it is built up on. */
     static final int CUT_MAX = 4, FILL_MAX = 5;
-    /** How far out from the road's middle the banks are shaped: edge at 2, then CUT_MAX + 1 sloped columns. */
-    static final int BANK = 2 + CUT_MAX + 1;
+    /** Deepest dig or fill allowed only where the capped grading left a step over one block. */
+    static final int CUT_HARD = 8;
+    /** How far out from the road's middle the banks are shaped: edge at 2, then CUT_HARD + 1 sloped columns. */
+    static final int BANK = 2 + CUT_HARD + 1;
     /** The deepest cut of the stretches built since the last reset (for the report). */
     static int lastCut;
     /** One-wide spikes of ground left beside the stretches built since the last reset (for the report; want 0). */
@@ -676,6 +678,16 @@ public final class WildRoads {
                 if (level.getChunkSource().getChunkNow(cp.x, cp.z) != null) have++;
             }
             if (have < need.size()) {
+                // the tickets alone never got far land loaded in the play test (0 of 42 for four minutes): load two a
+                // tick by hand, short enough not to stall the server
+                int loaded = 0;
+                for (long c : need) {
+                    if (loaded >= 2) break;
+                    ChunkPos cp = new ChunkPos(c);
+                    if (level.getChunkSource().getChunkNow(cp.x, cp.z) != null) continue;
+                    level.getChunk(cp.x, cp.z);
+                    loaded++;
+                }
                 if (say) p.sendSystemMessage(Chat.info("Loading the road's far end at " + t.name() + ": " + have + " of " + need.size() + " chunks"));
                 continue;
             }
@@ -887,6 +899,17 @@ public final class WildRoads {
                 if (i == pinA || i == pinB || wet[i]) continue;
                 if (i > 0) h[i] = Math.max(h[i - 1] - 1, Math.min(h[i - 1] + 1, h[i]));
                 h[i] = Math.max(nat[i] - CUT_MAX, Math.min(nat[i] + FILL_MAX, h[i]));
+            }
+        }
+        // a step bigger than a block left (a short steep rise): dig and fill deeper there, up to CUT_HARD, so it is
+        // walkable; the banks slope every cut back to the land one block a block, so even that is a dip, not a pit
+        boolean stepLeft = false;
+        for (int i = 1; i < m; i++) if (!wet[i] && !wet[i - 1] && Math.abs(h[i] - h[i - 1]) > 1) stepLeft = true;
+        if (stepLeft) {
+            for (int pass = 0; pass < 3; pass++) {
+                for (int i = 1; i < m; i++) if (i != pinA && i != pinB && !wet[i]) h[i] = Math.max(h[i - 1] - 1, Math.min(h[i - 1] + 1, h[i]));
+                for (int i = m - 2; i >= 0; i--) if (i != pinA && i != pinB && !wet[i]) h[i] = Math.max(h[i + 1] - 1, Math.min(h[i + 1] + 1, h[i]));
+                for (int i = 0; i < m; i++) if (i != pinA && i != pinB && !wet[i]) h[i] = Math.max(nat[i] - CUT_HARD, Math.min(nat[i] + CUT_HARD, h[i]));
             }
         }
         for (int i = 0; i < m; i++) if (!wet[i]) lastCut = Math.max(lastCut, nat[i] - h[i]);
