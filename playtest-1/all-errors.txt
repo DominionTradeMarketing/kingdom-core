@@ -1,0 +1,16 @@
+client: 48:[19Dec2026 11:59:56.037] [main/ERROR] [net.neoforged.fml.loading.moddiscovery.ModFile/LOADING]: Access transformer file META-INF/accesstransformer.cfg provided by mod pride does not exist!
+client: 110:[19Dec2026 12:00:21.399] [Render thread/ERROR] [com.mojang.text2speech.Narrator/]: Error while loading the narrator
+client: 235:[19Dec2026 12:00:21.717] [Worker-Main-2/ERROR] [GeckoLib/]: Unable to parse animation: toll
+client: 275:[19Dec2026 12:00:28.746] [Render thread/ERROR] [net.minecraft.client.sounds.SoundManager/]: Missing subtitle translation{key='subtitles.block.generic.fall', args=[]} for sound event: regions_unexplored:block.tall_grass.fall
+client: 276:[19Dec2026 12:00:28.751] [Render thread/ERROR] [net.minecraft.client.sounds.SoundManager/]: Missing subtitle translation{key='subtitles.block.generic.fall', args=[]} for sound event: regions_unexplored:block.leaf_litter.fall
+client: 279:[19Dec2026 12:00:28.791] [Render thread/ERROR] [net.minecraft.client.sounds.SoundEngine/SOUNDS]: Error starting SoundSystem. Turning off sounds & music
+client: 347:[19Dec2026 12:00:35.649] [Worker-Main-1/ERROR] [GeckoLib/]: Unable to parse animation: toll
+client: 380:[19Dec2026 12:00:38.227] [Worker-Main-2/ERROR] [net.minecraft.client.resources.model.ModelManager/]: Failed to load model minecraft:models/block/template_sign_rot_3.json
+client: 409:[19Dec2026 12:00:38.556] [Worker-Main-2/ERROR] [net.minecraft.client.resources.model.ModelManager/]: Failed to load model minecraft:models/item/excalibur/carved_pumpkin/chef_hat.json
+client: 437:[19Dec2026 12:00:38.569] [Worker-Main-2/ERROR] [net.minecraft.client.resources.model.ModelManager/]: Failed to load model minecraft:models/item/excalibur/carved_pumpkin/wizard_hat.json
+client: 465:[19Dec2026 12:00:38.573] [Worker-Main-2/ERROR] [net.minecraft.client.resources.model.ModelManager/]: Failed to load model minecraft:models/item/excalibur/carved_pumpkin/wizard_hat_black.json
+client: 493:[19Dec2026 12:00:38.575] [Worker-Main-2/ERROR] [net.minecraft.client.resources.model.ModelManager/]: Failed to load model minecraft:models/item/excalibur/carved_pumpkin/wizard_hat_brown.json
+client: 523:[19Dec2026 12:00:44.777] [Render thread/ERROR] [net.minecraft.client.sounds.SoundManager/]: Missing subtitle translation{key='subtitles.block.generic.fall', args=[]} for sound event: regions_unexplored:block.tall_grass.fall
+client: 524:[19Dec2026 12:00:44.778] [Render thread/ERROR] [net.minecraft.client.sounds.SoundManager/]: Missing subtitle translation{key='subtitles.block.generic.fall', args=[]} for sound event: regions_unexplored:block.leaf_litter.fall
+client: 527:[19Dec2026 12:00:44.780] [Render thread/ERROR] [net.minecraft.client.sounds.SoundEngine/SOUNDS]: Error starting SoundSystem. Turning off sounds & music
+client: 2854:[19Dec2026 12:17:54.949] [Worker-Main-6/ERROR] [GeckoLib/]: Unable to parse animation: toll

@@ -1,0 +1,252 @@
+[19Dec2026 11:57:11.060] [main/INFO] [cpw.mods.modlauncher.Launcher/MODLAUNCHER]: ModLauncher running: args [--launchTarget, forgeserver, --fml.neoForgeVersion, 21.1.268, --fml.fmlVersion, 4.0.45, --fml.mcVersion, 1.21.1, --fml.neoFormVersion, 20240808.144430, nogui]
+[19Dec2026 11:57:11.061] [main/INFO] [cpw.mods.modlauncher.Launcher/MODLAUNCHER]: JVM identified as Eclipse Adoptium OpenJDK 64-Bit Server VM 21.0.13.1+2-LTS
+[19Dec2026 11:57:11.062] [main/INFO] [cpw.mods.modlauncher.Launcher/MODLAUNCHER]: ModLauncher 11.0.5+main.901c6ea8 starting: java version 21.0.13.1 by Eclipse Adoptium; OS Linux arch amd64 version 7.0.0-1024-azure
+[19Dec2026 11:57:11.172] [main/INFO] [net.neoforged.fml.loading.ImmediateWindowHandler/]: ImmediateWindowProvider not loading because launch target is forgeserver
+[19Dec2026 11:57:11.222] [main/INFO] [mixin/]: SpongePowered MIXIN Subsystem Version=0.8.7 Source=union:/home/runner/work/kingdom-core/kingdom-core/run-playtest-server/libraries/net/fabricmc/sponge-mixin/0.16.4+mixin.0.8.7/sponge-mixin-0.16.4+mixin.0.8.7.jar%2373!/ Service=ModLauncher Env=SERVER
+[19Dec2026 11:57:11.474] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "server-1.21.1-20240808.144430-srg.jar" [locator: production server provider +net.neoforged:neoforge:21.1.268:server]
+[19Dec2026 11:57:11.492] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "neoforge-21.1.268-universal.jar" [locator: PathBasedLocator[name=neoforge, paths=[libraries/net/neoforged/neoforge/21.1.268/neoforge-21.1.268-universal.jar]], reader: mod manifest]
+[19Dec2026 11:57:11.500] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "better-combat-VhIOvcXP.jar" [locator: {mods folder locator at /home/runner/work/kingdom-core/kingdom-core/run-playtest-server/mods}, reader: mod manifest]
+[19Dec2026 11:57:11.502] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "cloth-config-hKRoaPL6.jar" [locator: {mods folder locator at /home/runner/work/kingdom-core/kingdom-core/run-playtest-server/mods}, reader: mod manifest]
+[19Dec2026 11:57:11.505] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "curios-8lywiRts.jar" [locator: {mods folder locator at /home/runner/work/kingdom-core/kingdom-core/run-playtest-server/mods}, reader: mod manifest]
+[19Dec2026 11:57:11.509] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "fantasy_armor-zp0jA17O.jar" [locator: {mods folder locator at /home/runner/work/kingdom-core/kingdom-core/run-playtest-server/mods}, reader: mod manifest]
+[19Dec2026 11:57:11.511] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "fantasy_weapons-KTq0GVPl.jar" [locator: {mods folder locator at /home/runner/work/kingdom-core/kingdom-core/run-playtest-server/mods}, reader: mod manifest]
+[19Dec2026 11:57:11.514] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "geckolib-neoforge-1.21.1-4.7.7.jar" [locator: {mods folder locator at /home/runner/work/kingdom-core/kingdom-core/run-playtest-server/mods}, reader: mod manifest]
+[19Dec2026 11:57:11.519] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "kingdom_core-0.1.0.jar" [locator: {mods folder locator at /home/runner/work/kingdom-core/kingdom-core/run-playtest-server/mods}, reader: mod manifest]
+[19Dec2026 11:57:11.521] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "lithostitched-1.8.1-neoforge-21.1.jar" [locator: {mods folder locator at /home/runner/work/kingdom-core/kingdom-core/run-playtest-server/mods}, reader: mod manifest]
+[19Dec2026 11:57:11.523] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "playeranimator-HJZB6bmA.jar" [locator: {mods folder locator at /home/runner/work/kingdom-core/kingdom-core/run-playtest-server/mods}, reader: mod manifest]
+[19Dec2026 11:57:11.528] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "regions-unexplored-0.6-neoforge-21.1.jar" [locator: {mods folder locator at /home/runner/work/kingdom-core/kingdom-core/run-playtest-server/mods}, reader: mod manifest]
+[19Dec2026 11:57:11.530] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "tectonic-bI5cwLwn.jar" [locator: {mods folder locator at /home/runner/work/kingdom-core/kingdom-core/run-playtest-server/mods}, reader: mod manifest]
+[19Dec2026 11:57:11.537] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "twilightforest-4.8.3344-universal.jar" [locator: {mods folder locator at /home/runner/work/kingdom-core/kingdom-core/run-playtest-server/mods}, reader: mod manifest]
+[19Dec2026 11:57:11.653] [main/INFO] [net.neoforged.fml.loading.moddiscovery.locators.JarInJarDependencyLocator/]: Found 6 dependencies adding them to mods collection
+[19Dec2026 11:57:11.654] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found gamelibrary file "mixinextras-neoforge-0.5.5.jar" [parent: neoforge-21.1.268-universal.jar, locator: jarinjar, reader: mod manifest]
+[19Dec2026 11:57:11.654] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "apollib-1.2.0-neoforge-21.1.jar" [parent: lithostitched-1.8.1-neoforge-21.1.jar, locator: jarinjar, reader: mod manifest]
+[19Dec2026 11:57:11.654] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "tiny-config-3.1.0-neoforge.jar" [parent: better-combat-VhIOvcXP.jar, locator: jarinjar, reader: mod manifest]
+[19Dec2026 11:57:11.654] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found library file "s.tf-asm-4.8.3344.jar" [parent: twilightforest-4.8.3344-universal.jar, locator: jarinjar, reader: mod manifest]
+[19Dec2026 11:57:11.654] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found library file "net.neoforged.neoforge-coremods-21.1.268.jar" [parent: neoforge-21.1.268-universal.jar, locator: jarinjar, reader: mod manifest]
+[19Dec2026 11:57:11.654] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found library file "json5-java-3.0.0.jar" [parent: regions-unexplored-0.6-neoforge-21.1.jar, locator: jarinjar]
+[19Dec2026 11:57:11.655] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/]: 
+     Mod List:
+		Name Version (Mod Id)
+
+		Apollib 1.2.0 (apollib)
+		Better Combat 2.4.0+1.21.1 (bettercombat)
+		Cloth Config v15 API 15.0.166 (cloth_config)
+		Curios API 9.6.1+1.21.1 (curios)
+		Fantasy Armor 1.3.1-1.21.1 (fantasy_armor)
+		Fantasy Weapons 1.0-1.21.1 (fantasy_weapons)
+		GeckoLib 4 4.7.7 (geckolib)
+		Kingdom Core 0.1.0 (kingdom_core)
+		Lithostitched 1.8.1 (lithostitched)
+		Minecraft 1.21.1 (minecraft)
+		NeoForge 21.1.268 (neoforge)
+		Player Animator 2.0.4+1.21.1 (playeranimator)
+		Regions Unexplored 0.6 (regions_unexplored)
+		Tectonic 3.0.12 (tectonic)
+		The Twilight Forest 4.8.3344 (twilightforest)
+		Tiny Config 3.1.0 (tiny_config)
+[19Dec2026 11:57:12.202] [main/INFO] [mixin/]: Compatibility level set to JAVA_21
+[19Dec2026 11:57:12.248] [main/INFO] [cpw.mods.modlauncher.LaunchServiceHandler/MODLAUNCHER]: Launching target 'forgeserver' with arguments [nogui]
+[19Dec2026 11:57:12.308] [main/WARN] [mixin/]: Reference map '${mod_id}.refmap.json' for regions_unexplored.mixins.json could not be read. If this is a development environment you can ignore this message
+[19Dec2026 11:57:12.308] [main/WARN] [mixin/]: Reference map '${mod_id}.refmap.json' for regions_unexplored.neoforge.mixins.json could not be read. If this is a development environment you can ignore this message
+[19Dec2026 11:57:12.308] [main/WARN] [mixin/]: Reference map 'geckolib.refmap.json' for geckolib.mixins.json could not be read. If this is a development environment you can ignore this message
+[19Dec2026 11:57:12.322] [main/WARN] [mixin/]: Reference map 'curios.refmap.json' for curios.neoforge.mixins.json could not be read. If this is a development environment you can ignore this message
+[19Dec2026 11:57:12.322] [main/WARN] [mixin/]: Reference map 'curios.refmap.json' for curios.mixins.json could not be read. If this is a development environment you can ignore this message
+[19Dec2026 11:57:12.505] [main/WARN] [mixin/]: Error loading class: net/minecraft/client/gui/screens/CreateBuffetWorldScreen$BiomeList (java.lang.ClassNotFoundException: net.minecraft.client.gui.screens.CreateBuffetWorldScreen$BiomeList)
+[19Dec2026 11:57:12.505] [main/WARN] [mixin/]: @Mixin target net.minecraft.client.gui.screens.CreateBuffetWorldScreen$BiomeList was not found regions_unexplored.mixins.json:removals.BiomeListMixin from mod regions_unexplored
+[19Dec2026 11:57:13.708] [main/INFO] [MixinExtras|Service/]: Initializing MixinExtras via com.llamalad7.mixinextras.service.MixinExtrasServiceImpl(version=0.5.5).
+[19Dec2026 11:57:18.187] [modloading-worker-0/INFO] [twilightforest.beanification.BeanContext/]: Starting Bean Context
+[19Dec2026 11:57:18.194] [modloading-worker-0/INFO] [net.neoforged.neoforge.common.NeoForgeMod/NEOFORGE-MOD]: NeoForge mod loading, version 21.1.268, for MC 1.21.1
+[19Dec2026 11:57:18.493] [modloading-worker-0/INFO] [twilightforest.beanification.BeanContext/]: Bean Context loaded in 306 ms
+[19Dec2026 11:57:18.703] [modloading-worker-0/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Kingdom Core loading
+[19Dec2026 11:57:22.765] [NeoForge Version Check/INFO] [net.neoforged.fml.VersionChecker/]: [twilightforest] Starting version check at https://gh.tamaized.com/TeamTwilight/twilightforest/update.json?m=1.21.1&l=NeoForge&v=21.1.268
+[19Dec2026 11:57:22.952] [main/WARN] [net.minecraft.server.dedicated.DedicatedServerProperties/]: resource-pack-id missing, using default of 7469982a-528f-3982-8ba1-ac8687f91ac0
+[19Dec2026 11:57:22.967] [main/INFO] [com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService/]: Environment: Environment[sessionHost=https://sessionserver.mojang.com, servicesHost=https://api.minecraftservices.com, name=PROD]
+[19Dec2026 11:57:23.086] [main/WARN] [net.minecraft.server.packs.VanillaPackResourcesBuilder/]: Assets URL 'union:/home/runner/work/kingdom-core/kingdom-core/run-playtest-server/libraries/net/minecraft/server/1.21.1-20240808.144430/server-1.21.1-20240808.144430-srg.jar%23129!/assets/.mcassetsroot' uses unexpected schema
+[19Dec2026 11:57:23.086] [main/WARN] [net.minecraft.server.packs.VanillaPackResourcesBuilder/]: Assets URL 'union:/home/runner/work/kingdom-core/kingdom-core/run-playtest-server/libraries/net/minecraft/server/1.21.1-20240808.144430/server-1.21.1-20240808.144430-srg.jar%23129!/data/.mcassetsroot' uses unexpected schema
+[19Dec2026 11:57:23.190] [NeoForge Version Check/INFO] [net.neoforged.fml.VersionChecker/]: [twilightforest] Found status: OUTDATED Current: 4.8.3344 Target: 4.8.3345
+[19Dec2026 11:57:24.768] [main/INFO] [net.minecraft.world.item.crafting.RecipeManager/]: Loaded 2842 recipes
+[19Dec2026 11:57:24.946] [main/INFO] [net.minecraft.advancements.AdvancementTree/]: Loaded 2592 advancements
+[19Dec2026 11:57:24.952] [main/INFO] [Curios API/]: Loaded 10 curio slots
+[19Dec2026 11:57:24.964] [main/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Kingdom Core loaded 50 kingdom_gear: [frostforged_archer, crown_mage, gatekeeper, frostforged_bastion, levy, steel_warrior, ghastglass_archer, ghastglass_mage, silverthorn_bastion, duskwoven, dawnwall, starfall, steel_assassin, lichbound_bastion, gloomspun, silverthorn_archer, greenwood, crown_archer, ghastglass_bastion, steel_archer, crown_warrior, ghastglass_warrior, deepsteel_warrior, emberveil, crown_bastion, lichbound_mage, silverthorn_mage, silverthorn_assassin, lichbound_assassin, ghastglass_assassin, silverthorn_warrior, alley, kingsward, fletcher, steel_bastion, steel_mage, lichbound_warrior, crown_assassin, deepsteel_assassin, deepsteel_bastion, frostforged_warrior, mirefang, deepsteel_mage, frostforged_assassin, hedge, lichbound_archer, trollhewn, frostforged_mage, shaleguard, deepsteel_archer]
+[19Dec2026 11:57:24.968] [main/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Kingdom Core loaded 15 mounts: [trail_horse, swift_courser, war_charger, moss_wolf, thorn_boar, ridge_ram, dune_strider, ghost_stag, pale_dire_wolf, cinder_drake, roost_stone, roost_dread, roost_sylvan, roost_dwarven, roost_arcane]
+[19Dec2026 11:57:24.969] [main/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Kingdom Core loaded 88 kingdom_quests: [alchemist, berserker, bishop_bells_in_the_mist, bishop_the_drowned_flock, bone_collectors, bounty_blood_nobility, bounty_bone_song, bounty_dune_diggers, bounty_frost_giants, bounty_grave_watch, bounty_wailing_night, bounty_white_wraiths, bread_for_the_watch, choir_a_song_in_the_dark, choir_the_lost_knights, cleric, companion_fairy, companion_moonwolf, companion_owl, companion_war_boar, companion_whelp, companion_wolfhound, creeper_control, discover_banker, discover_gear, discover_jeweler, discover_market, discover_skills, discover_stable, forge_coal, ghast_bone_choir, ghast_noble_blood, glowing_shrooms, hydra_stinger_antidote, hydra_sun_scorched, iron_for_the_forge, knives_in_the_dark, lich_restless_dead, lich_veil_of_whispers, mino_eyes_on_the_maze, mino_horns_in_the_hills, night_stalkers, oath_the_black_citadel, oath_the_kings_hounds, phantom_fallen_order, phantom_moonfang_oath, portal_activity, queen_frozen_court, queen_shards_of_winter, rootmother_the_grey_leaves, rootmother_wardens_gone_wrong, slay_the_alpha_yeti, slay_the_drowned_bishop, slay_the_forge_titan, slay_the_hydra, slay_the_knight_phantom, slay_the_lich, slay_the_minoshroom, slay_the_naga, slay_the_oathbreaker, slay_the_pale_choir, slay_the_rootmother, slay_the_snow_queen, slay_the_storm_wyrm, slay_the_ur_ghast, spider_nest, stable_boar_wrangling, stable_desert_run, stable_moss_pup, stable_mountain_ram, stolen_kegs, stormcaller, swamp_scout_recon, swamp_slimes, tanners_request, the_poison_coil, timber_order, titan_smoke_on_the_mesa, titan_the_living_ore, troll_trouble, vanguard, venom_tracks, wolf_at_the_door, wyrm_the_frozen_stair, wyrm_thunder_in_the_north, yeti_troll_coats, yeti_white_silence, zombie_cull]
+[19Dec2026 11:57:24.972] [main/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Kingdom Core loaded 14 kingdom_dungeons: [alpha_yeti, drowned_bishop, forge_titan, hydra, knight_phantom, lich, minoshroom, naga, oathbreaker, pale_choir, rootmother, snow_queen, storm_wyrm, ur_ghast]
+[19Dec2026 11:57:24.973] [main/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Kingdom Core loaded 11 kingdom_companions: [alchemist, berserker, cleric, fairy, moonwolf, owl, stormcaller, vanguard, war_boar, whelp, wolfhound]
+[19Dec2026 11:57:24.975] [main/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Kingdom Core loaded 15 kingdom_classes: [archer, assassin, bastion, beastmaster, berserker, grave_knight, hexblade, mage, necromancer, paladin, spirit_hunter, vampire, warrior, werewolf, witch]
+[19Dec2026 11:57:24.981] [main/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Kingdom Core loaded 19 kingdom_settings: [bank, chatter, clan_npcs, combat, contracts, economy, gear_magic, kingdom, levels, mining, production, raids, salvage, titles, town, travel, weapon_rolls, wild, world_events]
+[19Dec2026 11:57:24.982] [main/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Kingdom Core loaded 5 kingdom_chronicles: [arcane, dread, dwarven, stone, sylvan]
+[19Dec2026 11:57:24.983] [main/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Kingdom Core loaded 5 kingdom_camps: [arcane, dread, dwarven, stone, sylvan]
+[19Dec2026 11:57:24.983] [main/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Kingdom Core loaded 4 kingdom_recipes: [apothecary, forge, runes, workshops]
+[19Dec2026 11:57:25.021] [main/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Kingdom Core loaded 41 kingdom_modules: [apothecary, banner_pole, barracks, beast_roost, bench, bone_crypt, chapel, crystal_cluster, crystal_pylon, enchanters_altar, farm, forge, garden, gatehouse, great_hall, hedge, jousting_lists, keep, lamp_post, library, lumber_yard, market_stall, mine_shaft, moonwell, plaza, portal_gate, road, rune_circle, sky_isle, statue, storehouse, themed_tree, tower, trading_post, training_grounds, treasury, wall, watchtower, waystone, well, wonder]
+[19Dec2026 11:57:25.021] [main/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Kingdom Core loaded 5 kingdom_themes: [arcane, dread, dwarven, stone, sylvan]
+[19Dec2026 11:57:25.022] [main/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Kingdom Core loaded 3 kingdom_shops: [alchemist, blacksmith, market]
+[19Dec2026 11:57:25.023] [main/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Kingdom Core loaded 53 kingdom_bestiary: [alpha_yeti, blizzard_wraith, bloodthrall, bog_crone, bog_slime, bone_caller, carrion_ghoul, cinderwing, cliff_harpy, crimson_countess, crystal_golem, drowned_bishop, dune_burrower, dune_scorpion, duskblade, forge_titan, frost_troll, gloom_slime, grave_knight, greenwood_archer, greenwood_warden, grimtooth, hill_troll, hollow_stag, hydra, ilvrae, knight_phantom, lich, marsh_wisp, minoshroom, mire_grabber, moss_wolf, mossback_troll, mother_gloam, naga, night_bat, oathbreaker, pale_alpha, pale_choir, road_bandit, rootmother, sand_slime, shale_slime, snow_queen, storm_wyrm, sun_cursed, thorn_boar, thornling, tunnel_goblin, ur_ghast, vampire_noble, wailing_banshee, werewolf]
+[19Dec2026 11:57:27.429] [main/INFO] [Curios API/]: Loaded 1 curio entities
+[19Dec2026 11:57:27.465] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer/]: Starting minecraft server version 1.21.1
+[19Dec2026 11:57:27.465] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer/]: Loading properties
+[19Dec2026 11:57:27.465] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer/]: Default game type: SURVIVAL
+[19Dec2026 11:57:27.465] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Generating keypair
+[19Dec2026 11:57:27.551] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer/]: Starting Minecraft server on *:25565
+[19Dec2026 11:57:27.590] [Server thread/INFO] [net.minecraft.server.network.ServerConnectionListener/]: Using epoll channel type
+[19Dec2026 11:57:27.616] [Server thread/WARN] [net.minecraft.server.dedicated.DedicatedServer/]: **** SERVER IS RUNNING IN OFFLINE/INSECURE MODE!
+[19Dec2026 11:57:27.616] [Server thread/WARN] [net.minecraft.server.dedicated.DedicatedServer/]: The server will make no attempt to authenticate usernames. Beware.
+[19Dec2026 11:57:27.616] [Server thread/WARN] [net.minecraft.server.dedicated.DedicatedServer/]: While this makes the game possible to play without internet access, it also opens up the ability for hackers to connect with any username they choose.
+[19Dec2026 11:57:27.616] [Server thread/WARN] [net.minecraft.server.dedicated.DedicatedServer/]: To change this, set "online-mode" to "true" in the server.properties file.
+[19Dec2026 11:57:27.686] [Server thread/WARN] [net.neoforged.neoforge.server.ServerLifecycleHooks/]: Detected minecraft:ocelot that was registered with CREATURE mob category but was added under MONSTER mob category for regions_unexplored:eucalyptus_forest biome! Mobs should be added to biomes under the same mob category that the mob was registered as to prevent mob cap spawning issues.
+[19Dec2026 11:57:27.735] [Server thread/WARN] [net.neoforged.neoforge.server.ServerLifecycleHooks/]: Detected minecraft:ocelot that was registered with CREATURE mob category but was added under MONSTER mob category for regions_unexplored:rainforest biome! Mobs should be added to biomes under the same mob category that the mob was registered as to prevent mob cap spawning issues.
+[19Dec2026 11:57:27.739] [Server thread/WARN] [net.neoforged.neoforge.server.ServerLifecycleHooks/]: Detected minecraft:ocelot that was registered with CREATURE mob category but was added under MONSTER mob category for regions_unexplored:sparse_rainforest biome! Mobs should be added to biomes under the same mob category that the mob was registered as to prevent mob cap spawning issues.
+[19Dec2026 11:57:27.743] [Server thread/WARN] [net.neoforged.neoforge.server.ServerLifecycleHooks/]: Detected minecraft:ocelot that was registered with CREATURE mob category but was added under MONSTER mob category for regions_unexplored:tropics biome! Mobs should be added to biomes under the same mob category that the mob was registered as to prevent mob cap spawning issues.
+[19Dec2026 11:57:27.845] [Server thread/INFO] [net.bettercombat.logic.WeaponRegistry/]: Encoded Weapon Attribute registry size (with package overhead): 7163 bytes (in 1 string chunks with the size of 10000)
+[19Dec2026 11:57:27.848] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer/]: Preparing level "world"
+[19Dec2026 11:57:40.614] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Preparing start region for dimension minecraft:overworld
+[19Dec2026 11:57:40.956] [Worker-Main-3/INFO] [net.minecraft.server.level.progress.LoggerChunkProgressListener/]: Preparing spawn area: 0%
+[19Dec2026 11:57:41.149] [Server thread/INFO] [net.minecraft.server.level.progress.LoggerChunkProgressListener/]: Time elapsed: 534 ms
+[19Dec2026 11:57:41.150] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer/]: Done (13.522s)! For help, type "help"
+[19Dec2026 11:57:41.196] [Server thread/INFO] [net.neoforged.neoforge.server.permission.PermissionAPI/]: Successfully initialized permission handler neoforge:default_handler
+[19Dec2026 11:57:41.200] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Discord link off (no webhookUrl in /home/runner/work/kingdom-core/kingdom-core/run-playtest-server/config/kingdom_core-discord.json).
+[19Dec2026 11:57:41.202] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: saved world: the town is already built
+[19Dec2026 11:57:41.286] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: town built; Every boss already has a gate. Use /kingdom admin gates rebuild <boss> to move one.
+[19Dec2026 11:57:41.646] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: ready: {"ready":true,"allGates":true,"center":[0,64,0],"spawn":[0,64,130],"npcs":{"alchemist":[-98,64,36],"king":[0,80,-121],"dungeon_scout":[-109,64,-105],"gate_guard":[5,64,137],"stablemaster":[22,78,-113],"banker":[-20,64,3],"class_master":[82,64,-100],"clan_registrar":[106,64,-15],"market_trader":[-16,64,3],"blacksmith":[43,64,46],"tavern":[-88,64,76],"jeweler":[-12,64,3],"quest_board":[19,64,37]},"gates":{"oathbreaker":[599,64,3987,"minecraft:overworld"],"storm_wyrm":[-2086,102,-2983,"minecraft:overworld"],"rootmother":[-2298,64,2233,"minecraft:overworld"],"lich":[47,64,-610,"minecraft:overworld"],"hydra":[-493,70,1222,"minecraft:overworld"],"minoshroom":[-985,112,126,"minecraft:overworld"],"alpha_yeti":[2,125,-2455,"minecraft:overworld"],"snow_queen":[242,72,-2462,"minecraft:overworld"],"ur_ghast":[1689,142,-266,"minecraft:overworld"],"drowned_bishop":[1720,65,2107,"minecraft:overworld"],"pale_choir":[2825,71,-2650,"minecraft:overworld"],"forge_titan":[2954,64,473,"minecraft:overworld"],"naga":[-250,69,-296,"minecraft:overworld"],"knight_phantom":[-980,64,-938,"minecraft:overworld"]},"views":{"west-gate":[-137,67,25,-148,66,22],"east-gate":[136,67,21,145,66,18],"north-wall-outside":[-90,75,-147,-58,61,-162],"wall-tower":[-54,75,-147,-73,77,-147],"castle-entrance":[0,78,-94,0,81,-104],"throne-room":[0,78,-106,0,81,-122],"keep-stairs":[-6,78,-107,-11,82,-115],"fountain":[9,64,27,0,65,18],"market-square":[12,64,30,-12,67,6],"market-hall":[-16,64,13,-16,67,2],"bounty-board":[15,64,31,14,66,38],"orchard":[-66,69,-17,-88,65,-23],"herb-garden":[-83,69,57,-64,64,39],"tavern-garden":[-130,67,52,-121,64,66],"training-yard":[82,69,16,98,64,33],"workshop":[65,67,59,62,65,43],"house-yard":[-23,68,124,-19,64,121],"pen":[107,64,87,107,64,77],"well":[71,66,90,65,65,84]},"wild":[900,150,0]}
+[19Dec2026 11:57:47.282] [kingdom_core biome names/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Biome names for the map: 54479 bytes in 6079 ms
+[19Dec2026 11:59:12.464] [Server thread/INFO] [net.minecraft.server.players.PlayerList/]: Dev[/[::1]:33414] logged in with entity id 35 at (-9.5, 64.0, 125.5)
+[19Dec2026 11:59:12.662] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Lv 1 [Wanderer] Dev joined the game
+[19Dec2026 11:59:25.861] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Gamerule doDaylightCycle is now set to: false]
+[19Dec2026 11:59:26.044] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Set the time to 6000]
+[19Dec2026 11:59:26.373] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Gamerule doWeatherCycle is now set to: false]
+[19Dec2026 11:59:26.695] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Set the weather to clear]
+[19Dec2026 11:59:27.255] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Gamerule doMobSpawning is now set to: false]
+[19Dec2026 11:59:28.141] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Applied effect Resistance to Lv 1 [Wanderer] Dev]
+[19Dec2026 11:59:28.345] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Applied effect Saturation to Lv 1 [Wanderer] Dev]
+[19Dec2026 11:59:28.748] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Applied effect Regeneration to Lv 1 [Wanderer] Dev]
+[19Dec2026 11:59:29.843] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Set the time to 6000]
+[19Dec2026 12:00:17.771] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Wild find wayside_shrine: site at chunk [-8, 6] (box BoundingBox{minX=-150, minY=58, minZ=74, maxX=-116, maxY=89, maxZ=108}) has no cache: land loaded, caches of other sites within 48: 0, candidate 34 of 342
+[19Dec2026 12:00:24.722] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Wild site guard kingdom_core:tunnel_goblin died at 444, 71, 48: genericKill
+[19Dec2026 12:00:24.723] [Server thread/INFO] [net.minecraft.world.entity.LivingEntity/]: Named entity TunnelGoblin['Goblin Boss'/740, l='ServerLevel[world]', x=444.49, y=71.00, z=48.61] died: Goblin Boss was killed
+[19Dec2026 12:00:24.724] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Wild site guard kingdom_core:tunnel_goblin died at 451, 71, 41: genericKill
+[19Dec2026 12:00:24.724] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Wild site guard kingdom_core:tunnel_goblin died at 440, 71, 44: genericKill
+[19Dec2026 12:00:24.731] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed 3 entities]
+[19Dec2026 12:00:45.428] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Wild find fallen_keep: site at chunk [-10, -6] (box BoundingBox{minX=-172, minY=59, minZ=-108, maxX=-126, maxY=95, maxZ=-62}) has no cache: land loaded, caches of other sites within 48: 0, candidate 15 of 341
+[19Dec2026 12:01:17.903] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Wild site guard kingdom_core:grave_knight died at -821, 78, -424: genericKill
+[19Dec2026 12:01:17.904] [Server thread/INFO] [net.minecraft.world.entity.LivingEntity/]: Named entity GraveKnight['Fallen Castellan'/949, l='ServerLevel[world]', x=-820.32, y=78.00, z=-423.75] died: Fallen Castellan was killed
+[19Dec2026 12:01:17.913] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Wild site guard kingdom_core:carrion_ghoul died at -823, 78, -424: genericKill
+[19Dec2026 12:01:17.913] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Wild site guard kingdom_core:carrion_ghoul died at -824, 78, -423: genericKill
+[19Dec2026 12:01:17.914] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 2 [Wanderer] Dev: Killed 3 entities]
+[19Dec2026 12:02:08.851] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Wild site guard kingdom_core:road_bandit removed at 339, 68, -248: DISCARDED
+[19Dec2026 12:02:08.851] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Wild site guard kingdom_core:road_bandit removed at 334, 68, -260: DISCARDED
+[19Dec2026 12:02:08.851] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Wild site guard kingdom_core:road_bandit removed at 336, 68, -261: DISCARDED
+[19Dec2026 12:02:13.525] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 2 [Wanderer] Dev: Teleported Lv 2 [Wanderer] Dev to 338.500000, 68.000000, -256.500000]
+[19Dec2026 12:02:18.293] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Wild site guard kingdom_core:road_bandit died at 336, 70, -257: genericKill
+[19Dec2026 12:02:18.294] [Server thread/INFO] [net.minecraft.world.entity.LivingEntity/]: Named entity RoadBandit['Bandit Chief'/1284, l='ServerLevel[world]', x=336.98, y=70.50, z=-256.97] died: Bandit Chief was killed
+[19Dec2026 12:02:18.294] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Wild site guard kingdom_core:road_bandit died at 342, 68, -256: genericKill
+[19Dec2026 12:02:18.294] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Wild site guard kingdom_core:road_bandit died at 335, 68, -258: genericKill
+[19Dec2026 12:02:18.295] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 2 [Wanderer] Dev: Killed 3 entities]
+[19Dec2026 12:02:26.405] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 2 [Wanderer] Dev: Set own game mode to Spectator Mode]
+[19Dec2026 12:02:27.393] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 2 [Wanderer] Dev: Spread 1 player(s) around 420.5, 60.5 with an average distance of 0.00 blocks apart]
+[19Dec2026 12:02:30.225] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 2 [Wanderer] Dev: Set own game mode to Survival Mode]
+[19Dec2026 12:02:31.351] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 2 [Wanderer] Dev: Placed "minecraft:fancy_oak" at 424, 70, 65]
+[19Dec2026 12:02:32.276] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 2 [Wanderer] Dev: Placed "minecraft:fancy_oak" at 415, 70, 64]
+[19Dec2026 12:02:33.003] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 2 [Wanderer] Dev: Placed "minecraft:fancy_oak" at 422, 70, 56]
+[19Dec2026 12:02:33.944] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 2 [Wanderer] Dev: Placed "minecraft:fancy_oak" at 417, 70, 58]
+[19Dec2026 12:02:34.857] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 2 [Wanderer] Dev: Placed "minecraft:fancy_oak" at 427, 70, 61]
+[19Dec2026 12:02:35.176] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 2 [Wanderer] Dev: Changed the block at 413, 69, 68]
+[19Dec2026 12:02:36.173] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 2 [Wanderer] Dev: Set the weather to clear]
+[19Dec2026 12:02:36.624] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 2 [Wanderer] Dev: Set the time to 18000]
+[19Dec2026 12:02:49.889] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 2 [Wanderer] Dev: Set the time to 6000]
+[19Dec2026 12:02:49.891] [Server thread/WARN] [net.minecraft.server.MinecraftServer/]: Can't keep up! Is the server overloaded? Running 2135ms or 42 ticks behind
+[19Dec2026 12:02:59.192] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 2 [Wanderer] Dev: Set the time to 6000]
+[19Dec2026 12:02:59.724] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 2 [Wanderer] Dev: Set the time to 6000]
+[19Dec2026 12:03:00.205] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 2 [Wanderer] Dev: Set the weather to clear]
+[19Dec2026 12:03:13.319] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Watchtower built: Ravenhold Watch at 744 168 -696
+[19Dec2026 12:03:34.015] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 2 [Wanderer] Dev: Set the time to 13000]
+[19Dec2026 12:03:39.003] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 2 [Wanderer] Dev: Set the time to 6000]
+[19Dec2026 12:03:48.717] [Server thread/WARN] [net.minecraft.server.MinecraftServer/]: Can't keep up! Is the server overloaded? Running 2761ms or 55 ticks behind
+[19Dec2026 12:03:51.739] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Set the time to 6000]
+[19Dec2026 12:03:52.286] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Set the weather to clear]
+[19Dec2026 12:04:00.627] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Teleported Lv 3 [Wanderer] Dev to 0.500000, 104.000000, 430.500000]
+[19Dec2026 12:04:00.682] [Server thread/WARN] [net.minecraft.server.network.ServerGamePacketListenerImpl/]: Dev moved too quickly! 0.0,-10.806526110008988,0.0
+[19Dec2026 12:05:00.817] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Wild roads planned: 29 roads, 24636 blocks (from 3 town road ends to 30 towers and gates)
+[19Dec2026 12:05:01.205] [Server thread/WARN] [net.minecraft.server.network.ServerGamePacketListenerImpl/]: Dev moved too quickly! 0.0,21.0,-128.0
+[19Dec2026 12:05:06.978] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Set the time to 13000]
+[19Dec2026 12:05:11.191] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Set the time to 6000]
+[19Dec2026 12:05:11.545] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Set own game mode to Spectator Mode]
+[19Dec2026 12:05:11.966] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Teleported Lv 3 [Wanderer] Dev to 0.090517, 103.381776, 296.769059]
+[19Dec2026 12:05:12.366] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Teleported Lv 3 [Wanderer] Dev to 0.090517, 103.381776, 296.769059]
+[19Dec2026 12:05:17.558] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Teleported Lv 3 [Wanderer] Dev to 0.500000, 91.940000, 302.500000]
+[19Dec2026 12:05:17.902] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Set own game mode to Survival Mode]
+[19Dec2026 12:05:18.324] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Set the time to 6000]
+[19Dec2026 12:05:19.262] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Set own game mode to Spectator Mode]
+[19Dec2026 12:05:24.443] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Set the time to 13000]
+[19Dec2026 12:05:28.611] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Set the time to 6000]
+[19Dec2026 12:05:29.086] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Set own game mode to Survival Mode]
+[19Dec2026 12:05:44.582] [Server thread/WARN] [net.minecraft.server.MinecraftServer/]: Can't keep up! Is the server overloaded? Running 14524ms or 290 ticks behind
+[19Dec2026 12:05:53.725] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Watchtower built: Ashfall Tower at 680 223 904
+[19Dec2026 12:05:53.837] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Set own game mode to Spectator Mode]
+[19Dec2026 12:05:58.978] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Teleported Lv 3 [Wanderer] Dev to 0.500000, 91.940000, 302.500000]
+[19Dec2026 12:05:59.406] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Set own game mode to Survival Mode]
+[19Dec2026 12:06:00.481] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Set the weather to clear]
+[19Dec2026 12:06:00.810] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Set the time to 6000]
+[19Dec2026 12:06:01.238] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Teleported Lv 3 [Wanderer] Dev to 0.500000, 66.000000, 0.500000]
+[19Dec2026 12:06:18.283] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Set the time to 18000]
+[19Dec2026 12:06:25.140] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Spread 1 player(s) around 0.5, 220.5 with an average distance of 0.00 blocks apart]
+[19Dec2026 12:06:30.411] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Teleported Lv 3 [Wanderer] Dev to -0.500000, 105.000000, 220.500000]
+[19Dec2026 12:06:44.353] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Set own game mode to Spectator Mode]
+[19Dec2026 12:06:44.647] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Teleported Lv 3 [Wanderer] Dev to 0.500000, 185.000000, 4.500000]
+[19Dec2026 12:06:48.139] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Successfully filled 625 block(s)]
+[19Dec2026 12:06:48.521] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Successfully filled 100 block(s)]
+[19Dec2026 12:06:48.949] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Set own game mode to Survival Mode]
+[19Dec2026 12:06:49.331] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Teleported Lv 3 [Wanderer] Dev to 0.500000, 185.000000, 6.500000]
+[19Dec2026 12:07:01.301] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Set the time to 6000]
+[19Dec2026 12:07:01.623] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Set own game mode to Spectator Mode]
+[19Dec2026 12:07:02.019] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Teleported Lv 3 [Wanderer] Dev to 0.500000, 185.000000, 4.500000]
+[19Dec2026 12:07:05.533] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Successfully filled 725 block(s)]
+[19Dec2026 12:07:05.934] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Successfully filled 578 block(s)]
+[19Dec2026 12:07:06.331] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Successfully filled 121 block(s)]
+[19Dec2026 12:07:06.720] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Successfully filled 55 block(s)]
+[19Dec2026 12:07:07.106] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Successfully filled 2 block(s)]
+[19Dec2026 12:07:07.548] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Changed the block at 2, 185, -4]
+[19Dec2026 12:07:07.935] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Set own game mode to Survival Mode]
+[19Dec2026 12:07:08.365] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Teleported Lv 3 [Wanderer] Dev to 0.500000, 185.000000, 4.500000]
+[19Dec2026 12:07:20.376] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Replaced a slot on Lv 3 [Wanderer] Dev with [Torch]]
+[19Dec2026 12:07:26.178] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Replaced a slot on Lv 3 [Wanderer] Dev with [Air]]
+[19Dec2026 12:07:26.548] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Changed the block at 4, 185, 0]
+[19Dec2026 12:07:32.453] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Changed the block at -4, 185, -6]
+[19Dec2026 12:07:32.723] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Changed the block at -4, 186, -6]
+[19Dec2026 12:07:33.114] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Changed the block at -4, 187, -6]
+[19Dec2026 12:07:33.529] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Changed the block at -4, 188, -6]
+[19Dec2026 12:07:33.928] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Changed the block at -3, 185, -6]
+[19Dec2026 12:07:34.340] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Changed the block at -3, 186, -6]
+[19Dec2026 12:07:34.726] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Changed the block at -3, 187, -6]
+[19Dec2026 12:07:35.130] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Changed the block at -3, 188, -6]
+[19Dec2026 12:07:35.542] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Changed the block at -2, 185, -6]
+[19Dec2026 12:07:35.920] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Changed the block at -2, 186, -6]
+[19Dec2026 12:07:36.317] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Changed the block at -2, 187, -6]
+[19Dec2026 12:07:36.741] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Changed the block at -2, 188, -6]
+[19Dec2026 12:07:37.143] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Changed the block at -1, 185, -6]
+[19Dec2026 12:07:37.534] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Changed the block at -1, 186, -6]
+[19Dec2026 12:07:37.943] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Changed the block at -1, 187, -6]
+[19Dec2026 12:07:38.340] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Changed the block at -1, 188, -6]
+[19Dec2026 12:07:38.768] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Changed the block at 0, 185, -6]
+[19Dec2026 12:07:39.145] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Changed the block at 0, 186, -6]
+[19Dec2026 12:07:39.515] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Changed the block at 0, 187, -6]
+[19Dec2026 12:07:39.942] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Changed the block at 0, 188, -6]
+[19Dec2026 12:07:40.332] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Changed the block at 1, 185, -6]
+[19Dec2026 12:07:40.729] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Changed the block at 1, 186, -6]
+[19Dec2026 12:07:41.134] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Changed the block at 1, 187, -6]
+[19Dec2026 12:07:41.522] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Changed the block at 1, 188, -6]
+[19Dec2026 12:07:41.918] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Changed the block at 2, 185, -6]
+[19Dec2026 12:07:42.330] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Changed the block at 2, 186, -6]
+[19Dec2026 12:07:42.744] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Changed the block at 2, 187, -6]
+[19Dec2026 12:07:43.141] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Changed the block at 2, 188, -6]
+[19Dec2026 12:07:43.521] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Changed the block at 3, 185, -6]
+[19Dec2026 12:07:43.913] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Changed the block at 3, 186, -6]
+[19Dec2026 12:07:44.317] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Changed the block at 3, 187, -6]
+[19Dec2026 12:07:44.741] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Changed the block at 3, 188, -6]
+[19Dec2026 12:07:45.137] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Successfully filled 2 block(s)]
+[19Dec2026 12:07:45.538] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Successfully filled 4 block(s)]
+[19Dec2026 12:07:45.937] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Changed the block at -2, 185, -3]
+[19Dec2026 12:07:46.328] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Changed the block at 2, 185, -3]
+[19Dec2026 12:07:46.733] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Teleported Lv 3 [Wanderer] Dev to 0.500000, 185.000000, 0.500000]
+[19Dec2026 12:07:54.433] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Teleported Lv 3 [Wanderer] Dev to 0.500000, 64.000000, 130.500000]
+[19Dec2026 12:07:57.968] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 3 [Wanderer] Dev: Successfully filled 581 block(s)]
+[19Dec2026 12:08:01.464] [Server thread/INFO] [net.minecraft.server.network.ServerGamePacketListenerImpl/]: Dev lost connection: Disconnected
+[19Dec2026 12:08:01.465] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Lv 3 [Wanderer] Dev left the game

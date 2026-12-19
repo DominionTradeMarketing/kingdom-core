@@ -1,0 +1,515 @@
+[19Dec2026 11:59:39.927] [main/INFO] [cpw.mods.modlauncher.Launcher/MODLAUNCHER]: ModLauncher running: args [--launchTarget, forgeserver, --fml.neoForgeVersion, 21.1.268, --fml.fmlVersion, 4.0.45, --fml.mcVersion, 1.21.1, --fml.neoFormVersion, 20240808.144430, nogui]
+[19Dec2026 11:59:39.929] [main/INFO] [cpw.mods.modlauncher.Launcher/MODLAUNCHER]: JVM identified as Eclipse Adoptium OpenJDK 64-Bit Server VM 21.0.13.1+2-LTS
+[19Dec2026 11:59:39.931] [main/INFO] [cpw.mods.modlauncher.Launcher/MODLAUNCHER]: ModLauncher 11.0.5+main.901c6ea8 starting: java version 21.0.13.1 by Eclipse Adoptium; OS Linux arch amd64 version 7.0.0-1024-azure
+[19Dec2026 11:59:40.060] [main/INFO] [net.neoforged.fml.loading.ImmediateWindowHandler/]: ImmediateWindowProvider not loading because launch target is forgeserver
+[19Dec2026 11:59:40.114] [main/INFO] [mixin/]: SpongePowered MIXIN Subsystem Version=0.8.7 Source=union:/home/runner/work/kingdom-core/kingdom-core/run-playtest-server/libraries/net/fabricmc/sponge-mixin/0.16.4+mixin.0.8.7/sponge-mixin-0.16.4+mixin.0.8.7.jar%2373!/ Service=ModLauncher Env=SERVER
+[19Dec2026 11:59:40.472] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "server-1.21.1-20240808.144430-srg.jar" [locator: production server provider +net.neoforged:neoforge:21.1.268:server]
+[19Dec2026 11:59:40.496] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "neoforge-21.1.268-universal.jar" [locator: PathBasedLocator[name=neoforge, paths=[libraries/net/neoforged/neoforge/21.1.268/neoforge-21.1.268-universal.jar]], reader: mod manifest]
+[19Dec2026 11:59:40.506] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "better-combat-VhIOvcXP.jar" [locator: {mods folder locator at /home/runner/work/kingdom-core/kingdom-core/run-playtest-server/mods}, reader: mod manifest]
+[19Dec2026 11:59:40.509] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "cloth-config-hKRoaPL6.jar" [locator: {mods folder locator at /home/runner/work/kingdom-core/kingdom-core/run-playtest-server/mods}, reader: mod manifest]
+[19Dec2026 11:59:40.512] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "curios-8lywiRts.jar" [locator: {mods folder locator at /home/runner/work/kingdom-core/kingdom-core/run-playtest-server/mods}, reader: mod manifest]
+[19Dec2026 11:59:40.518] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "fantasy_armor-zp0jA17O.jar" [locator: {mods folder locator at /home/runner/work/kingdom-core/kingdom-core/run-playtest-server/mods}, reader: mod manifest]
+[19Dec2026 11:59:40.521] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "fantasy_weapons-KTq0GVPl.jar" [locator: {mods folder locator at /home/runner/work/kingdom-core/kingdom-core/run-playtest-server/mods}, reader: mod manifest]
+[19Dec2026 11:59:40.524] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "geckolib-neoforge-1.21.1-4.7.7.jar" [locator: {mods folder locator at /home/runner/work/kingdom-core/kingdom-core/run-playtest-server/mods}, reader: mod manifest]
+[19Dec2026 11:59:40.531] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "kingdom_core-0.1.0.jar" [locator: {mods folder locator at /home/runner/work/kingdom-core/kingdom-core/run-playtest-server/mods}, reader: mod manifest]
+[19Dec2026 11:59:40.534] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "lithostitched-1.8.1-neoforge-21.1.jar" [locator: {mods folder locator at /home/runner/work/kingdom-core/kingdom-core/run-playtest-server/mods}, reader: mod manifest]
+[19Dec2026 11:59:40.536] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "playeranimator-HJZB6bmA.jar" [locator: {mods folder locator at /home/runner/work/kingdom-core/kingdom-core/run-playtest-server/mods}, reader: mod manifest]
+[19Dec2026 11:59:40.543] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "regions-unexplored-0.6-neoforge-21.1.jar" [locator: {mods folder locator at /home/runner/work/kingdom-core/kingdom-core/run-playtest-server/mods}, reader: mod manifest]
+[19Dec2026 11:59:40.545] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "tectonic-bI5cwLwn.jar" [locator: {mods folder locator at /home/runner/work/kingdom-core/kingdom-core/run-playtest-server/mods}, reader: mod manifest]
+[19Dec2026 11:59:40.554] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "twilightforest-4.8.3344-universal.jar" [locator: {mods folder locator at /home/runner/work/kingdom-core/kingdom-core/run-playtest-server/mods}, reader: mod manifest]
+[19Dec2026 11:59:40.689] [main/INFO] [net.neoforged.fml.loading.moddiscovery.locators.JarInJarDependencyLocator/]: Found 6 dependencies adding them to mods collection
+[19Dec2026 11:59:40.689] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found gamelibrary file "mixinextras-neoforge-0.5.5.jar" [parent: neoforge-21.1.268-universal.jar, locator: jarinjar, reader: mod manifest]
+[19Dec2026 11:59:40.689] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "apollib-1.2.0-neoforge-21.1.jar" [parent: lithostitched-1.8.1-neoforge-21.1.jar, locator: jarinjar, reader: mod manifest]
+[19Dec2026 11:59:40.690] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found mod file "tiny-config-3.1.0-neoforge.jar" [parent: better-combat-VhIOvcXP.jar, locator: jarinjar, reader: mod manifest]
+[19Dec2026 11:59:40.690] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found library file "s.tf-asm-4.8.3344.jar" [parent: twilightforest-4.8.3344-universal.jar, locator: jarinjar, reader: mod manifest]
+[19Dec2026 11:59:40.690] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found library file "net.neoforged.neoforge-coremods-21.1.268.jar" [parent: neoforge-21.1.268-universal.jar, locator: jarinjar, reader: mod manifest]
+[19Dec2026 11:59:40.690] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/SCAN]: Found library file "json5-java-3.0.0.jar" [parent: regions-unexplored-0.6-neoforge-21.1.jar, locator: jarinjar]
+[19Dec2026 11:59:40.692] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/]: 
+     Mod List:
+		Name Version (Mod Id)
+
+		Apollib 1.2.0 (apollib)
+		Better Combat 2.4.0+1.21.1 (bettercombat)
+		Cloth Config v15 API 15.0.166 (cloth_config)
+		Curios API 9.6.1+1.21.1 (curios)
+		Fantasy Armor 1.3.1-1.21.1 (fantasy_armor)
+		Fantasy Weapons 1.0-1.21.1 (fantasy_weapons)
+		GeckoLib 4 4.7.7 (geckolib)
+		Kingdom Core 0.1.0 (kingdom_core)
+		Lithostitched 1.8.1 (lithostitched)
+		Minecraft 1.21.1 (minecraft)
+		NeoForge 21.1.268 (neoforge)
+		Player Animator 2.0.4+1.21.1 (playeranimator)
+		Regions Unexplored 0.6 (regions_unexplored)
+		Tectonic 3.0.12 (tectonic)
+		The Twilight Forest 4.8.3344 (twilightforest)
+		Tiny Config 3.1.0 (tiny_config)
+[19Dec2026 11:59:41.406] [main/INFO] [mixin/]: Compatibility level set to JAVA_21
+[19Dec2026 11:59:41.487] [main/INFO] [cpw.mods.modlauncher.LaunchServiceHandler/MODLAUNCHER]: Launching target 'forgeserver' with arguments [nogui]
+[19Dec2026 11:59:41.555] [main/WARN] [mixin/]: Reference map '${mod_id}.refmap.json' for regions_unexplored.mixins.json could not be read. If this is a development environment you can ignore this message
+[19Dec2026 11:59:41.558] [main/WARN] [mixin/]: Reference map '${mod_id}.refmap.json' for regions_unexplored.neoforge.mixins.json could not be read. If this is a development environment you can ignore this message
+[19Dec2026 11:59:41.559] [main/WARN] [mixin/]: Reference map 'geckolib.refmap.json' for geckolib.mixins.json could not be read. If this is a development environment you can ignore this message
+[19Dec2026 11:59:41.575] [main/WARN] [mixin/]: Reference map 'curios.refmap.json' for curios.neoforge.mixins.json could not be read. If this is a development environment you can ignore this message
+[19Dec2026 11:59:41.575] [main/WARN] [mixin/]: Reference map 'curios.refmap.json' for curios.mixins.json could not be read. If this is a development environment you can ignore this message
+[19Dec2026 11:59:41.810] [main/WARN] [mixin/]: Error loading class: net/minecraft/client/gui/screens/CreateBuffetWorldScreen$BiomeList (java.lang.ClassNotFoundException: net.minecraft.client.gui.screens.CreateBuffetWorldScreen$BiomeList)
+[19Dec2026 11:59:41.814] [main/WARN] [mixin/]: @Mixin target net.minecraft.client.gui.screens.CreateBuffetWorldScreen$BiomeList was not found regions_unexplored.mixins.json:removals.BiomeListMixin from mod regions_unexplored
+[19Dec2026 11:59:43.347] [main/INFO] [MixinExtras|Service/]: Initializing MixinExtras via com.llamalad7.mixinextras.service.MixinExtrasServiceImpl(version=0.5.5).
+[19Dec2026 11:59:49.663] [modloading-worker-0/INFO] [twilightforest.beanification.BeanContext/]: Starting Bean Context
+[19Dec2026 11:59:49.699] [modloading-worker-0/INFO] [net.neoforged.neoforge.common.NeoForgeMod/NEOFORGE-MOD]: NeoForge mod loading, version 21.1.268, for MC 1.21.1
+[19Dec2026 11:59:50.007] [modloading-worker-0/INFO] [twilightforest.beanification.BeanContext/]: Bean Context loaded in 344 ms
+[19Dec2026 11:59:50.336] [modloading-worker-0/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Kingdom Core loading
+[19Dec2026 11:59:55.916] [NeoForge Version Check/INFO] [net.neoforged.fml.VersionChecker/]: [twilightforest] Starting version check at https://gh.tamaized.com/TeamTwilight/twilightforest/update.json?m=1.21.1&l=NeoForge&v=21.1.268
+[19Dec2026 11:59:56.119] [main/WARN] [net.minecraft.server.dedicated.DedicatedServerProperties/]: resource-pack-id missing, using default of 7469982a-528f-3982-8ba1-ac8687f91ac0
+[19Dec2026 11:59:56.141] [main/INFO] [com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService/]: Environment: Environment[sessionHost=https://sessionserver.mojang.com, servicesHost=https://api.minecraftservices.com, name=PROD]
+[19Dec2026 11:59:56.236] [main/WARN] [net.minecraft.server.packs.VanillaPackResourcesBuilder/]: Assets URL 'union:/home/runner/work/kingdom-core/kingdom-core/run-playtest-server/libraries/net/minecraft/server/1.21.1-20240808.144430/server-1.21.1-20240808.144430-srg.jar%23129!/assets/.mcassetsroot' uses unexpected schema
+[19Dec2026 11:59:56.236] [main/WARN] [net.minecraft.server.packs.VanillaPackResourcesBuilder/]: Assets URL 'union:/home/runner/work/kingdom-core/kingdom-core/run-playtest-server/libraries/net/minecraft/server/1.21.1-20240808.144430/server-1.21.1-20240808.144430-srg.jar%23129!/data/.mcassetsroot' uses unexpected schema
+[19Dec2026 11:59:56.465] [NeoForge Version Check/INFO] [net.neoforged.fml.VersionChecker/]: [twilightforest] Found status: OUTDATED Current: 4.8.3344 Target: 4.8.3345
+[19Dec2026 11:59:58.531] [main/INFO] [net.minecraft.world.item.crafting.RecipeManager/]: Loaded 2842 recipes
+[19Dec2026 11:59:58.751] [main/INFO] [net.minecraft.advancements.AdvancementTree/]: Loaded 2592 advancements
+[19Dec2026 11:59:58.758] [main/INFO] [Curios API/]: Loaded 10 curio slots
+[19Dec2026 11:59:58.772] [main/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Kingdom Core loaded 50 kingdom_gear: [frostforged_archer, crown_mage, gatekeeper, frostforged_bastion, levy, steel_warrior, ghastglass_archer, ghastglass_mage, silverthorn_bastion, duskwoven, dawnwall, starfall, steel_assassin, lichbound_bastion, gloomspun, silverthorn_archer, greenwood, crown_archer, ghastglass_bastion, steel_archer, crown_warrior, ghastglass_warrior, deepsteel_warrior, emberveil, crown_bastion, lichbound_mage, silverthorn_mage, silverthorn_assassin, lichbound_assassin, ghastglass_assassin, silverthorn_warrior, alley, kingsward, fletcher, steel_bastion, steel_mage, lichbound_warrior, crown_assassin, deepsteel_assassin, deepsteel_bastion, frostforged_warrior, mirefang, deepsteel_mage, frostforged_assassin, hedge, lichbound_archer, trollhewn, frostforged_mage, shaleguard, deepsteel_archer]
+[19Dec2026 11:59:58.776] [main/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Kingdom Core loaded 15 mounts: [trail_horse, swift_courser, war_charger, moss_wolf, thorn_boar, ridge_ram, dune_strider, ghost_stag, pale_dire_wolf, cinder_drake, roost_stone, roost_dread, roost_sylvan, roost_dwarven, roost_arcane]
+[19Dec2026 11:59:58.777] [main/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Kingdom Core loaded 88 kingdom_quests: [alchemist, berserker, bishop_bells_in_the_mist, bishop_the_drowned_flock, bone_collectors, bounty_blood_nobility, bounty_bone_song, bounty_dune_diggers, bounty_frost_giants, bounty_grave_watch, bounty_wailing_night, bounty_white_wraiths, bread_for_the_watch, choir_a_song_in_the_dark, choir_the_lost_knights, cleric, companion_fairy, companion_moonwolf, companion_owl, companion_war_boar, companion_whelp, companion_wolfhound, creeper_control, discover_banker, discover_gear, discover_jeweler, discover_market, discover_skills, discover_stable, forge_coal, ghast_bone_choir, ghast_noble_blood, glowing_shrooms, hydra_stinger_antidote, hydra_sun_scorched, iron_for_the_forge, knives_in_the_dark, lich_restless_dead, lich_veil_of_whispers, mino_eyes_on_the_maze, mino_horns_in_the_hills, night_stalkers, oath_the_black_citadel, oath_the_kings_hounds, phantom_fallen_order, phantom_moonfang_oath, portal_activity, queen_frozen_court, queen_shards_of_winter, rootmother_the_grey_leaves, rootmother_wardens_gone_wrong, slay_the_alpha_yeti, slay_the_drowned_bishop, slay_the_forge_titan, slay_the_hydra, slay_the_knight_phantom, slay_the_lich, slay_the_minoshroom, slay_the_naga, slay_the_oathbreaker, slay_the_pale_choir, slay_the_rootmother, slay_the_snow_queen, slay_the_storm_wyrm, slay_the_ur_ghast, spider_nest, stable_boar_wrangling, stable_desert_run, stable_moss_pup, stable_mountain_ram, stolen_kegs, stormcaller, swamp_scout_recon, swamp_slimes, tanners_request, the_poison_coil, timber_order, titan_smoke_on_the_mesa, titan_the_living_ore, troll_trouble, vanguard, venom_tracks, wolf_at_the_door, wyrm_the_frozen_stair, wyrm_thunder_in_the_north, yeti_troll_coats, yeti_white_silence, zombie_cull]
+[19Dec2026 11:59:58.781] [main/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Kingdom Core loaded 14 kingdom_dungeons: [alpha_yeti, drowned_bishop, forge_titan, hydra, knight_phantom, lich, minoshroom, naga, oathbreaker, pale_choir, rootmother, snow_queen, storm_wyrm, ur_ghast]
+[19Dec2026 11:59:58.782] [main/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Kingdom Core loaded 11 kingdom_companions: [alchemist, berserker, cleric, fairy, moonwolf, owl, stormcaller, vanguard, war_boar, whelp, wolfhound]
+[19Dec2026 11:59:58.784] [main/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Kingdom Core loaded 15 kingdom_classes: [archer, assassin, bastion, beastmaster, berserker, grave_knight, hexblade, mage, necromancer, paladin, spirit_hunter, vampire, warrior, werewolf, witch]
+[19Dec2026 11:59:58.826] [main/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Kingdom Core loaded 19 kingdom_settings: [bank, chatter, clan_npcs, combat, contracts, economy, gear_magic, kingdom, levels, mining, production, raids, salvage, titles, town, travel, weapon_rolls, wild, world_events]
+[19Dec2026 11:59:58.827] [main/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Kingdom Core loaded 5 kingdom_chronicles: [arcane, dread, dwarven, stone, sylvan]
+[19Dec2026 11:59:58.828] [main/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Kingdom Core loaded 5 kingdom_camps: [arcane, dread, dwarven, stone, sylvan]
+[19Dec2026 11:59:58.829] [main/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Kingdom Core loaded 4 kingdom_recipes: [apothecary, forge, runes, workshops]
+[19Dec2026 11:59:58.874] [main/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Kingdom Core loaded 41 kingdom_modules: [apothecary, banner_pole, barracks, beast_roost, bench, bone_crypt, chapel, crystal_cluster, crystal_pylon, enchanters_altar, farm, forge, garden, gatehouse, great_hall, hedge, jousting_lists, keep, lamp_post, library, lumber_yard, market_stall, mine_shaft, moonwell, plaza, portal_gate, road, rune_circle, sky_isle, statue, storehouse, themed_tree, tower, trading_post, training_grounds, treasury, wall, watchtower, waystone, well, wonder]
+[19Dec2026 11:59:58.875] [main/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Kingdom Core loaded 5 kingdom_themes: [arcane, dread, dwarven, stone, sylvan]
+[19Dec2026 11:59:58.876] [main/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Kingdom Core loaded 3 kingdom_shops: [alchemist, blacksmith, market]
+[19Dec2026 11:59:58.877] [main/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Kingdom Core loaded 53 kingdom_bestiary: [alpha_yeti, blizzard_wraith, bloodthrall, bog_crone, bog_slime, bone_caller, carrion_ghoul, cinderwing, cliff_harpy, crimson_countess, crystal_golem, drowned_bishop, dune_burrower, dune_scorpion, duskblade, forge_titan, frost_troll, gloom_slime, grave_knight, greenwood_archer, greenwood_warden, grimtooth, hill_troll, hollow_stag, hydra, ilvrae, knight_phantom, lich, marsh_wisp, minoshroom, mire_grabber, moss_wolf, mossback_troll, mother_gloam, naga, night_bat, oathbreaker, pale_alpha, pale_choir, road_bandit, rootmother, sand_slime, shale_slime, snow_queen, storm_wyrm, sun_cursed, thorn_boar, thornling, tunnel_goblin, ur_ghast, vampire_noble, wailing_banshee, werewolf]
+[19Dec2026 12:00:02.101] [main/INFO] [Curios API/]: Loaded 1 curio entities
+[19Dec2026 12:00:02.147] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer/]: Starting minecraft server version 1.21.1
+[19Dec2026 12:00:02.147] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer/]: Loading properties
+[19Dec2026 12:00:02.147] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer/]: Default game type: SURVIVAL
+[19Dec2026 12:00:02.147] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Generating keypair
+[19Dec2026 12:00:02.279] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer/]: Starting Minecraft server on *:25565
+[19Dec2026 12:00:02.324] [Server thread/INFO] [net.minecraft.server.network.ServerConnectionListener/]: Using epoll channel type
+[19Dec2026 12:00:02.355] [Server thread/WARN] [net.minecraft.server.dedicated.DedicatedServer/]: **** SERVER IS RUNNING IN OFFLINE/INSECURE MODE!
+[19Dec2026 12:00:02.355] [Server thread/WARN] [net.minecraft.server.dedicated.DedicatedServer/]: The server will make no attempt to authenticate usernames. Beware.
+[19Dec2026 12:00:02.355] [Server thread/WARN] [net.minecraft.server.dedicated.DedicatedServer/]: While this makes the game possible to play without internet access, it also opens up the ability for hackers to connect with any username they choose.
+[19Dec2026 12:00:02.355] [Server thread/WARN] [net.minecraft.server.dedicated.DedicatedServer/]: To change this, set "online-mode" to "true" in the server.properties file.
+[19Dec2026 12:00:02.444] [Server thread/WARN] [net.neoforged.neoforge.server.ServerLifecycleHooks/]: Detected minecraft:ocelot that was registered with CREATURE mob category but was added under MONSTER mob category for regions_unexplored:eucalyptus_forest biome! Mobs should be added to biomes under the same mob category that the mob was registered as to prevent mob cap spawning issues.
+[19Dec2026 12:00:02.465] [Server thread/WARN] [net.neoforged.neoforge.server.ServerLifecycleHooks/]: Detected minecraft:ocelot that was registered with CREATURE mob category but was added under MONSTER mob category for regions_unexplored:rainforest biome! Mobs should be added to biomes under the same mob category that the mob was registered as to prevent mob cap spawning issues.
+[19Dec2026 12:00:02.470] [Server thread/WARN] [net.neoforged.neoforge.server.ServerLifecycleHooks/]: Detected minecraft:ocelot that was registered with CREATURE mob category but was added under MONSTER mob category for regions_unexplored:sparse_rainforest biome! Mobs should be added to biomes under the same mob category that the mob was registered as to prevent mob cap spawning issues.
+[19Dec2026 12:00:02.473] [Server thread/WARN] [net.neoforged.neoforge.server.ServerLifecycleHooks/]: Detected minecraft:ocelot that was registered with CREATURE mob category but was added under MONSTER mob category for regions_unexplored:tropics biome! Mobs should be added to biomes under the same mob category that the mob was registered as to prevent mob cap spawning issues.
+[19Dec2026 12:00:02.613] [Server thread/INFO] [net.bettercombat.logic.WeaponRegistry/]: Encoded Weapon Attribute registry size (with package overhead): 7163 bytes (in 1 string chunks with the size of 10000)
+[19Dec2026 12:00:02.616] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer/]: Preparing level "world"
+[19Dec2026 12:00:16.225] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Preparing start region for dimension minecraft:overworld
+[19Dec2026 12:00:16.752] [Worker-Main-3/INFO] [net.minecraft.server.level.progress.LoggerChunkProgressListener/]: Preparing spawn area: 0%
+[19Dec2026 12:00:16.752] [Worker-Main-3/INFO] [net.minecraft.server.level.progress.LoggerChunkProgressListener/]: Preparing spawn area: 0%
+[19Dec2026 12:00:17.036] [Server thread/INFO] [net.minecraft.server.level.progress.LoggerChunkProgressListener/]: Time elapsed: 810 ms
+[19Dec2026 12:00:17.037] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer/]: Done (14.669s)! For help, type "help"
+[19Dec2026 12:00:17.091] [Server thread/INFO] [net.neoforged.neoforge.server.permission.PermissionAPI/]: Successfully initialized permission handler neoforge:default_handler
+[19Dec2026 12:00:17.095] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Discord link off (no webhookUrl in /home/runner/work/kingdom-core/kingdom-core/run-playtest-server/config/kingdom_core-discord.json).
+[19Dec2026 12:00:17.098] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: saved world: the town is already built
+[19Dec2026 12:00:17.245] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: town built; Every boss already has a gate. Use /kingdom admin gates rebuild <boss> to move one.
+[19Dec2026 12:00:17.494] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: ready: {"ready":true,"allGates":true,"center":[0,64,0],"spawn":[0,64,130],"npcs":{"alchemist":[-98,64,36],"king":[0,80,-121],"dungeon_scout":[-109,64,-105],"gate_guard":[5,64,137],"stablemaster":[22,78,-113],"banker":[-20,64,3],"class_master":[82,64,-100],"clan_registrar":[106,64,-15],"market_trader":[-16,64,3],"blacksmith":[43,64,46],"tavern":[-88,64,76],"jeweler":[-12,64,3],"quest_board":[19,64,37]},"gates":{"oathbreaker":[599,64,3987,"minecraft:overworld"],"storm_wyrm":[-2086,102,-2983,"minecraft:overworld"],"rootmother":[-2298,64,2233,"minecraft:overworld"],"lich":[47,64,-610,"minecraft:overworld"],"hydra":[-493,70,1222,"minecraft:overworld"],"minoshroom":[-985,112,126,"minecraft:overworld"],"alpha_yeti":[2,125,-2455,"minecraft:overworld"],"snow_queen":[242,72,-2462,"minecraft:overworld"],"ur_ghast":[1689,142,-266,"minecraft:overworld"],"drowned_bishop":[1720,65,2107,"minecraft:overworld"],"pale_choir":[2825,71,-2650,"minecraft:overworld"],"forge_titan":[2954,64,473,"minecraft:overworld"],"naga":[-250,69,-296,"minecraft:overworld"],"knight_phantom":[-980,64,-938,"minecraft:overworld"]},"views":{"west-gate":[-137,67,25,-148,66,22],"east-gate":[136,67,21,145,66,18],"north-wall-outside":[-90,75,-147,-58,61,-162],"wall-tower":[-54,75,-147,-73,77,-147],"castle-entrance":[0,78,-94,0,81,-104],"throne-room":[0,78,-106,0,81,-122],"keep-stairs":[-6,78,-107,-11,82,-115],"fountain":[9,64,27,0,65,18],"market-square":[12,64,30,-12,67,6],"market-hall":[-16,64,13,-16,67,2],"bounty-board":[15,64,31,14,66,38],"orchard":[-66,69,-17,-88,65,-23],"herb-garden":[-83,69,57,-64,64,39],"tavern-garden":[-130,67,52,-121,64,66],"training-yard":[82,69,16,98,64,33],"workshop":[65,67,59,62,65,43],"house-yard":[-23,68,124,-19,64,121],"pen":[107,64,87,107,64,77],"well":[71,66,90,65,65,84]},"wild":[900,150,0]}
+[19Dec2026 12:00:24.126] [kingdom_core biome names/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Biome names for the map: 54479 bytes in 7027 ms
+[19Dec2026 12:02:10.691] [Server thread/INFO] [net.minecraft.server.players.PlayerList/]: Dev[/[::1]:46992] logged in with entity id 35 at (-5.5, 64.0, 130.5)
+[19Dec2026 12:02:10.884] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Lv 1 [Wanderer] Dev joined the game
+[19Dec2026 12:02:27.977] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Gamerule doDaylightCycle is now set to: false]
+[19Dec2026 12:02:28.118] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Set the time to 6000]
+[19Dec2026 12:02:28.486] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Gamerule doWeatherCycle is now set to: false]
+[19Dec2026 12:02:28.847] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Set the weather to clear]
+[19Dec2026 12:02:29.174] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Gamerule doMobSpawning is now set to: false]
+[19Dec2026 12:02:31.324] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Applied effect Resistance to Lv 1 [Wanderer] Dev]
+[19Dec2026 12:02:31.749] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Applied effect Saturation to Lv 1 [Wanderer] Dev]
+[19Dec2026 12:02:32.093] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Applied effect Regeneration to Lv 1 [Wanderer] Dev]
+[19Dec2026 12:02:40.515] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Teleported Lv 1 [Wanderer] Dev to 900.500000, 151.000000, 0.500000]
+[19Dec2026 12:02:40.516] [Server thread/WARN] [net.minecraft.server.MinecraftServer/]: Can't keep up! Is the server overloaded? Running 6812ms or 136 ticks behind
+[19Dec2026 12:02:59.260] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Marked 9 chunks in Overworld from [55, -3] to [57, -1] to be force loaded]
+[19Dec2026 12:02:59.368] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Successfully filled 899 block(s)]
+[19Dec2026 12:02:59.415] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Successfully filled 311 block(s)]
+[19Dec2026 12:03:00.758] [Server thread/WARN] [net.minecraft.server.MinecraftServer/]: Can't keep up! Is the server overloaded? Running 5254ms or 105 ticks behind
+[19Dec2026 12:03:59.974] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Siege Captain]
+[19Dec2026 12:04:01.165] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Raider]
+[19Dec2026 12:04:01.396] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Greenwood Elf Archer]
+[19Dec2026 12:04:01.746] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Greenwood Warden]
+[19Dec2026 12:04:02.151] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Mossback Troll]
+[19Dec2026 12:04:02.462] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Bog Slime]
+[19Dec2026 12:04:02.969] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Gloom Slime]
+[19Dec2026 12:04:03.368] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Shale Slime]
+[19Dec2026 12:04:03.716] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Duskblade]
+[19Dec2026 12:04:04.104] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Vampire Noble]
+[19Dec2026 12:04:04.848] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Bloodthrall]
+[19Dec2026 12:04:04.904] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Werewolf]
+[19Dec2026 12:04:05.348] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Road Bandit]
+[19Dec2026 12:04:05.707] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Tunnel Goblin]
+[19Dec2026 12:04:06.129] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Carrion Ghoul]
+[19Dec2026 12:04:06.527] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Bog Crone]
+[19Dec2026 12:04:06.872] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Grave Knight]
+[19Dec2026 12:04:07.527] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Bone Caller]
+[19Dec2026 12:04:07.942] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Sun-Cursed]
+[19Dec2026 12:04:08.471] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Wailing Banshee]
+[19Dec2026 12:04:08.823] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Blizzard Wraith]
+[19Dec2026 12:04:09.102] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Sand Slime]
+[19Dec2026 12:04:09.414] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Hill Troll]
+[19Dec2026 12:04:09.942] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Frost Troll]
+[19Dec2026 12:04:10.417] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Thornling]
+[19Dec2026 12:04:10.876] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Moss Wolf]
+[19Dec2026 12:04:11.264] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Thorn Boar]
+[19Dec2026 12:04:11.718] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Marsh Wisp]
+[19Dec2026 12:04:11.775] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Mire Grabber]
+[19Dec2026 12:04:12.295] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Cliff Harpy]
+[19Dec2026 12:04:12.716] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Crystal Golem]
+[19Dec2026 12:04:13.166] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Dune Scorpion]
+[19Dec2026 12:04:13.649] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Dune Burrower]
+[19Dec2026 12:04:14.267] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Night Bat]
+[19Dec2026 12:04:14.911] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Spirit Wolf]
+[19Dec2026 12:04:14.973] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Ilvrae, the Dusk Matriarch]
+[19Dec2026 12:04:15.438] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Drowned Bishop]
+[19Dec2026 12:04:15.947] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Kharzul the Forge Titan]
+[19Dec2026 12:04:16.317] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Vorath the Rootmother]
+[19Dec2026 12:04:16.679] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Sereth the Storm Wyrm]
+[19Dec2026 12:04:17.090] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new The Pale Choir]
+[19Dec2026 12:04:17.501] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Sir Aldric the Oathbreaker]
+[19Dec2026 12:04:22.378] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Set the time to 18000]
+[19Dec2026 12:04:27.083] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.raid_captain died: genericKill at 891, 150, -8
+[19Dec2026 12:04:27.086] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.raid_trooper died: genericKill at 894, 150, -8
+[19Dec2026 12:04:27.088] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.greenwood_archer died: genericKill at 897, 150, -8
+[19Dec2026 12:04:27.092] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.greenwood_warden died: genericKill at 900, 150, -8
+[19Dec2026 12:04:27.092] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.mossback_troll died: genericKill at 903, 150, -8
+[19Dec2026 12:04:27.093] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.bog_slime died: genericKill at 906, 150, -8
+[19Dec2026 12:04:27.093] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.gloom_slime died: genericKill at 909, 150, -8
+[19Dec2026 12:04:27.095] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.shale_slime died: genericKill at 891, 150, -13
+[19Dec2026 12:04:27.095] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.duskblade died: genericKill at 894, 150, -13
+[19Dec2026 12:04:27.096] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.vampire_noble died: genericKill at 897, 150, -13
+[19Dec2026 12:04:27.099] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.bloodthrall died: genericKill at 900, 150, -13
+[19Dec2026 12:04:27.099] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.werewolf died: genericKill at 903, 150, -13
+[19Dec2026 12:04:27.102] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.road_bandit died: genericKill at 906, 150, -13
+[19Dec2026 12:04:27.103] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.tunnel_goblin died: genericKill at 909, 150, -13
+[19Dec2026 12:04:27.104] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.carrion_ghoul died: genericKill at 891, 150, -18
+[19Dec2026 12:04:27.104] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.bog_crone died: genericKill at 894, 150, -18
+[19Dec2026 12:04:27.104] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.grave_knight died: genericKill at 897, 150, -18
+[19Dec2026 12:04:27.105] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.bone_caller died: genericKill at 900, 150, -18
+[19Dec2026 12:04:27.105] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.sun_cursed died: genericKill at 903, 150, -18
+[19Dec2026 12:04:27.114] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.wailing_banshee died: genericKill at 906, 150, -18
+[19Dec2026 12:04:27.114] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.blizzard_wraith died: genericKill at 909, 150, -18
+[19Dec2026 12:04:27.115] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.sand_slime died: genericKill at 891, 150, -23
+[19Dec2026 12:04:27.115] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.hill_troll died: genericKill at 894, 150, -23
+[19Dec2026 12:04:27.116] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.frost_troll died: genericKill at 897, 150, -23
+[19Dec2026 12:04:27.116] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.thornling died: genericKill at 900, 150, -23
+[19Dec2026 12:04:27.124] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.moss_wolf died: genericKill at 903, 150, -23
+[19Dec2026 12:04:27.124] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.thorn_boar died: genericKill at 906, 150, -23
+[19Dec2026 12:04:27.125] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.marsh_wisp died: genericKill at 909, 150, -23
+[19Dec2026 12:04:27.125] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.mire_grabber died: genericKill at 891, 150, -28
+[19Dec2026 12:04:27.125] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.cliff_harpy died: genericKill at 894, 150, -28
+[19Dec2026 12:04:27.126] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.crystal_golem died: genericKill at 897, 150, -28
+[19Dec2026 12:04:27.126] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.dune_scorpion died: genericKill at 900, 150, -28
+[19Dec2026 12:04:27.140] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.dune_burrower died: genericKill at 903, 150, -28
+[19Dec2026 12:04:27.140] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.night_bat died: genericKill at 906, 150, -28
+[19Dec2026 12:04:27.141] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.spirit_wolf died: genericKill at 909, 150, -28
+[19Dec2026 12:04:27.141] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.ilvrae_shade left the world (DISCARDED) at 891, 150, -33
+[19Dec2026 12:04:27.141] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.drowned_bishop died: genericKill at 894, 150, -33
+[19Dec2026 12:04:27.142] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.forge_titan died: genericKill at 897, 150, -33
+[19Dec2026 12:04:27.151] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.rootmother died: genericKill at 900, 150, -33
+[19Dec2026 12:04:27.152] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.storm_wyrm died: genericKill at 903, 150, -33
+[19Dec2026 12:04:27.152] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.pale_choir died: genericKill at 899, 150, -12
+[19Dec2026 12:04:27.153] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.oathbreaker died: genericKill at 909, 150, -33
+[19Dec2026 12:04:27.161] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed 42 entities]
+[19Dec2026 12:04:27.586] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed 63 entities]
+[19Dec2026 12:04:28.050] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Set the time to 6000]
+[19Dec2026 12:04:28.062] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.raid_captain left the world (KILLED) at 891, 150, -8
+[19Dec2026 12:04:28.063] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.raid_trooper left the world (KILLED) at 894, 150, -8
+[19Dec2026 12:04:28.063] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.greenwood_archer left the world (KILLED) at 897, 150, -8
+[19Dec2026 12:04:28.063] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.greenwood_warden left the world (KILLED) at 900, 150, -8
+[19Dec2026 12:04:28.063] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.mossback_troll left the world (KILLED) at 903, 150, -8
+[19Dec2026 12:04:28.063] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.bog_slime left the world (KILLED) at 906, 150, -8
+[19Dec2026 12:04:28.063] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.gloom_slime left the world (KILLED) at 909, 150, -8
+[19Dec2026 12:04:28.063] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.shale_slime left the world (KILLED) at 891, 150, -13
+[19Dec2026 12:04:28.064] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.duskblade left the world (KILLED) at 894, 150, -13
+[19Dec2026 12:04:28.064] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.vampire_noble left the world (KILLED) at 897, 150, -13
+[19Dec2026 12:04:28.066] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.bloodthrall left the world (KILLED) at 900, 150, -13
+[19Dec2026 12:04:28.067] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.werewolf left the world (KILLED) at 903, 150, -13
+[19Dec2026 12:04:28.067] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.road_bandit left the world (KILLED) at 906, 150, -13
+[19Dec2026 12:04:28.067] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.tunnel_goblin left the world (KILLED) at 909, 150, -13
+[19Dec2026 12:04:28.067] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.carrion_ghoul left the world (KILLED) at 891, 150, -18
+[19Dec2026 12:04:28.067] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.bog_crone left the world (KILLED) at 894, 150, -18
+[19Dec2026 12:04:28.067] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.grave_knight left the world (KILLED) at 897, 150, -18
+[19Dec2026 12:04:28.068] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.bone_caller left the world (KILLED) at 900, 150, -18
+[19Dec2026 12:04:28.068] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.sun_cursed left the world (KILLED) at 903, 150, -18
+[19Dec2026 12:04:28.068] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.wailing_banshee left the world (KILLED) at 906, 150, -18
+[19Dec2026 12:04:28.068] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.blizzard_wraith left the world (KILLED) at 909, 150, -18
+[19Dec2026 12:04:28.068] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.sand_slime left the world (KILLED) at 891, 150, -23
+[19Dec2026 12:04:28.068] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.hill_troll left the world (KILLED) at 894, 150, -23
+[19Dec2026 12:04:28.068] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.frost_troll left the world (KILLED) at 897, 150, -23
+[19Dec2026 12:04:28.071] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.thornling left the world (KILLED) at 900, 150, -23
+[19Dec2026 12:04:28.071] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.moss_wolf left the world (KILLED) at 903, 150, -23
+[19Dec2026 12:04:28.071] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.thorn_boar left the world (KILLED) at 906, 150, -23
+[19Dec2026 12:04:28.071] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.marsh_wisp left the world (KILLED) at 909, 150, -23
+[19Dec2026 12:04:28.071] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.mire_grabber left the world (KILLED) at 891, 150, -28
+[19Dec2026 12:04:28.071] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.cliff_harpy left the world (KILLED) at 894, 150, -28
+[19Dec2026 12:04:28.072] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.crystal_golem left the world (KILLED) at 897, 150, -28
+[19Dec2026 12:04:28.072] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.dune_scorpion left the world (KILLED) at 900, 150, -28
+[19Dec2026 12:04:28.072] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.dune_burrower left the world (KILLED) at 903, 150, -28
+[19Dec2026 12:04:28.072] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.night_bat left the world (KILLED) at 906, 150, -28
+[19Dec2026 12:04:28.072] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.spirit_wolf left the world (KILLED) at 909, 150, -28
+[19Dec2026 12:04:28.072] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.drowned_bishop left the world (KILLED) at 894, 150, -33
+[19Dec2026 12:04:28.074] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.forge_titan left the world (KILLED) at 897, 150, -33
+[19Dec2026 12:04:28.075] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.rootmother left the world (KILLED) at 900, 150, -33
+[19Dec2026 12:04:28.075] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.storm_wyrm left the world (KILLED) at 903, 150, -33
+[19Dec2026 12:04:28.075] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.pale_choir left the world (KILLED) at 899, 150, -12
+[19Dec2026 12:04:28.075] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: KINGDOM_CORE_PLAYTEST_SERVER: entity.kingdom_core.oathbreaker left the world (KILLED) at 909, 150, -33
+[19Dec2026 12:04:28.423] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Teleported Lv 1 [Wanderer] Dev to 900.500000, 150.000000, -4.000000]
+[19Dec2026 12:04:31.647] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Gamerule sendCommandFeedback is now set to: false]
+[19Dec2026 12:04:32.245] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Siege Captain]
+[19Dec2026 12:04:34.340] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Siege Captain]
+[19Dec2026 12:04:38.080] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Raider]
+[19Dec2026 12:04:40.241] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Raider]
+[19Dec2026 12:04:43.954] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Greenwood Elf Archer]
+[19Dec2026 12:04:46.114] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Greenwood Elf Archer]
+[19Dec2026 12:04:46.539] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed 2 entities]
+[19Dec2026 12:04:49.942] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Greenwood Warden]
+[19Dec2026 12:04:52.192] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Greenwood Warden]
+[19Dec2026 12:04:52.527] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed 2 entities]
+[19Dec2026 12:04:55.850] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Mossback Troll]
+[19Dec2026 12:04:58.030] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Mossback Troll]
+[19Dec2026 12:04:58.390] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Troll Hide]
+[19Dec2026 12:05:01.823] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Bog Slime]
+[19Dec2026 12:05:03.976] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Bog Slime]
+[19Dec2026 12:05:04.437] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed 2 entities]
+[19Dec2026 12:05:06.401] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed 4 entities]
+[19Dec2026 12:05:07.759] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Gloom Slime]
+[19Dec2026 12:05:09.926] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Gloom Slime]
+[19Dec2026 12:05:10.288] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Gloom Gel]
+[19Dec2026 12:05:12.255] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed 2 entities]
+[19Dec2026 12:05:13.733] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Shale Slime]
+[19Dec2026 12:05:15.862] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Shale Slime]
+[19Dec2026 12:05:16.264] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed 2 entities]
+[19Dec2026 12:05:18.239] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed 3 entities]
+[19Dec2026 12:05:19.659] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Duskblade]
+[19Dec2026 12:05:21.836] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Duskblade]
+[19Dec2026 12:05:22.250] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Dusk Silk]
+[19Dec2026 12:05:25.605] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Vampire Noble]
+[19Dec2026 12:05:27.948] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Vampire Noble]
+[19Dec2026 12:05:28.209] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Blood Vial]
+[19Dec2026 12:05:31.578] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Bloodthrall]
+[19Dec2026 12:05:33.868] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Bloodthrall]
+[19Dec2026 12:05:34.128] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Tainted Blood]
+[19Dec2026 12:05:37.493] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Werewolf]
+[19Dec2026 12:05:39.830] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Werewolf]
+[19Dec2026 12:05:40.099] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Wolf Pelt]
+[19Dec2026 12:05:43.511] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Road Bandit]
+[19Dec2026 12:05:45.642] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Road Bandit]
+[19Dec2026 12:05:46.038] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed 2 entities]
+[19Dec2026 12:05:49.423] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Tunnel Goblin]
+[19Dec2026 12:05:51.742] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Tunnel Goblin]
+[19Dec2026 12:05:55.391] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Carrion Ghoul]
+[19Dec2026 12:05:57.544] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Carrion Ghoul]
+[19Dec2026 12:06:01.321] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Bog Crone]
+[19Dec2026 12:06:03.620] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Bog Crone]
+[19Dec2026 12:06:03.910] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Redstone Dust]
+[19Dec2026 12:06:07.261] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Grave Knight]
+[19Dec2026 12:06:09.566] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Grave Knight]
+[19Dec2026 12:06:09.851] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed 2 entities]
+[19Dec2026 12:06:13.250] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Bone Caller]
+[19Dec2026 12:06:15.577] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Bone Caller]
+[19Dec2026 12:06:15.740] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed 2 entities]
+[19Dec2026 12:06:19.209] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Sun-Cursed]
+[19Dec2026 12:06:21.532] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Sun-Cursed]
+[19Dec2026 12:06:21.776] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Blaze Powder]
+[19Dec2026 12:06:25.117] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Wailing Banshee]
+[19Dec2026 12:06:27.260] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Wailing Banshee]
+[19Dec2026 12:06:31.121] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Blizzard Wraith]
+[19Dec2026 12:06:33.262] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Blizzard Wraith]
+[19Dec2026 12:06:33.682] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Frost Shard]
+[19Dec2026 12:06:37.027] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Sand Slime]
+[19Dec2026 12:06:39.217] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Sand Slime]
+[19Dec2026 12:06:41.503] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed 4 entities]
+[19Dec2026 12:06:42.945] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Hill Troll]
+[19Dec2026 12:06:45.100] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Hill Troll]
+[19Dec2026 12:06:45.500] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Troll Hide]
+[19Dec2026 12:06:48.918] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Frost Troll]
+[19Dec2026 12:06:51.245] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Frost Troll]
+[19Dec2026 12:06:51.511] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed 2 entities]
+[19Dec2026 12:06:54.900] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Thornling]
+[19Dec2026 12:06:56.998] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Thornling]
+[19Dec2026 12:07:00.826] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Moss Wolf]
+[19Dec2026 12:07:03.132] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Moss Wolf]
+[19Dec2026 12:07:03.421] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Wolf Pelt]
+[19Dec2026 12:07:06.771] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Thorn Boar]
+[19Dec2026 12:07:08.946] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Thorn Boar]
+[19Dec2026 12:07:09.387] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Raw Porkchop]
+[19Dec2026 12:07:11.460] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Wild roads planned: 29 roads, 24489 blocks (from 3 town road ends to 30 towers and gates)
+[19Dec2026 12:07:12.741] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Marsh Wisp]
+[19Dec2026 12:07:14.943] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Marsh Wisp]
+[19Dec2026 12:07:18.695] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Mire Grabber]
+[19Dec2026 12:07:20.952] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Mire Grabber]
+[19Dec2026 12:07:24.650] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Cliff Harpy]
+[19Dec2026 12:07:26.760] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Cliff Harpy]
+[19Dec2026 12:07:27.164] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Feather]
+[19Dec2026 12:07:30.566] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Crystal Golem]
+[19Dec2026 12:07:32.737] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Crystal Golem]
+[19Dec2026 12:07:33.134] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed 2 entities]
+[19Dec2026 12:07:36.537] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Dune Scorpion]
+[19Dec2026 12:07:38.768] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Dune Scorpion]
+[19Dec2026 12:07:39.037] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed String]
+[19Dec2026 12:07:42.472] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Dune Burrower]
+[19Dec2026 12:07:44.690] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Dune Burrower]
+[19Dec2026 12:07:48.452] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Night Bat]
+[19Dec2026 12:07:50.724] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Night Bat]
+[19Dec2026 12:07:54.337] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Spirit Wolf]
+[19Dec2026 12:07:56.504] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Spirit Wolf]
+[19Dec2026 12:08:00.351] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Ilvrae, the Dusk Matriarch]
+[19Dec2026 12:08:02.600] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Ilvrae, the Dusk Matriarch]
+[19Dec2026 12:08:06.297] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Drowned Bishop]
+[19Dec2026 12:08:08.440] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Drowned Bishop]
+[19Dec2026 12:08:08.857] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed 3 entities]
+[19Dec2026 12:08:12.228] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Kharzul the Forge Titan]
+[19Dec2026 12:08:14.384] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Kharzul the Forge Titan]
+[19Dec2026 12:08:14.783] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed 3 entities]
+[19Dec2026 12:08:18.190] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Vorath the Rootmother]
+[19Dec2026 12:08:20.315] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Vorath the Rootmother]
+[19Dec2026 12:08:20.710] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed 3 entities]
+[19Dec2026 12:08:24.152] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Sereth the Storm Wyrm]
+[19Dec2026 12:08:26.299] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Sereth the Storm Wyrm]
+[19Dec2026 12:08:26.710] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed 3 entities]
+[19Dec2026 12:08:30.043] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new The Pale Choir]
+[19Dec2026 12:08:32.242] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed The Pale Choir]
+[19Dec2026 12:08:32.621] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed 3 entities]
+[19Dec2026 12:08:36.048] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Sir Aldric the Oathbreaker]
+[19Dec2026 12:08:38.195] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Sir Aldric the Oathbreaker]
+[19Dec2026 12:08:38.623] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed 3 entities]
+[19Dec2026 12:08:42.009] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Gamerule sendCommandFeedback is now set to: true]
+[19Dec2026 12:08:42.459] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Gamerule sendCommandFeedback is now set to: false]
+[19Dec2026 12:08:42.874] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Teleported Lv 1 [Wanderer] Dev to 900.500000, 150.000000, -6.900000]
+[19Dec2026 12:08:46.371] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Set the time to 6000]
+[19Dec2026 12:08:46.784] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Grimtooth, the Toll Troll]
+[19Dec2026 12:08:49.539] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Rare boss slot cleared and 1 rare boss sent away; the next one comes in about 3 hours.]
+[19Dec2026 12:08:49.850] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed 2 entities]
+[19Dec2026 12:08:52.708] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Set the time to 18000]
+[19Dec2026 12:08:53.135] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Grimtooth, the Toll Troll]
+[19Dec2026 12:08:55.872] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Rare boss slot cleared and 1 rare boss sent away; the next one comes in about 3 hours.]
+[19Dec2026 12:08:59.078] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Teleported Lv 1 [Wanderer] Dev to 900.500000, 150.000000, -8.300000]
+[19Dec2026 12:09:02.600] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Set the time to 6000]
+[19Dec2026 12:09:02.941] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Mother Gloam]
+[19Dec2026 12:09:05.643] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Rare boss slot cleared and 1 rare boss sent away; the next one comes in about 3 hours.]
+[19Dec2026 12:09:08.949] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Set the time to 18000]
+[19Dec2026 12:09:09.323] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Mother Gloam]
+[19Dec2026 12:09:12.060] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Rare boss slot cleared and 1 rare boss sent away; the next one comes in about 3 hours.]
+[19Dec2026 12:09:15.293] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Teleported Lv 1 [Wanderer] Dev to 900.500000, 150.000000, -8.300000]
+[19Dec2026 12:09:18.767] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Set the time to 6000]
+[19Dec2026 12:09:19.170] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new The Crimson Countess]
+[19Dec2026 12:09:21.832] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Rare boss slot cleared and 1 rare boss sent away; the next one comes in about 3 hours.]
+[19Dec2026 12:09:25.095] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Set the time to 18000]
+[19Dec2026 12:09:25.536] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new The Crimson Countess]
+[19Dec2026 12:09:28.148] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Rare boss slot cleared and 1 rare boss sent away; the next one comes in about 3 hours.]
+[19Dec2026 12:09:31.496] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Teleported Lv 1 [Wanderer] Dev to 900.500000, 150.000000, -6.500000]
+[19Dec2026 12:09:34.941] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Set the time to 6000]
+[19Dec2026 12:09:35.391] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new The Pale Alpha]
+[19Dec2026 12:09:38.028] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Rare boss slot cleared and 1 rare boss sent away; the next one comes in about 3 hours.]
+[19Dec2026 12:09:38.439] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed 2 entities]
+[19Dec2026 12:09:40.375] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Wolf Pelt]
+[19Dec2026 12:09:41.331] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Set the time to 18000]
+[19Dec2026 12:09:41.691] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new The Pale Alpha]
+[19Dec2026 12:09:44.385] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Rare boss slot cleared and 1 rare boss sent away; the next one comes in about 3 hours.]
+[19Dec2026 12:09:44.864] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed 2 entities]
+[19Dec2026 12:09:47.649] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Teleported Lv 1 [Wanderer] Dev to 900.500000, 150.000000, -6.700000]
+[19Dec2026 12:09:51.139] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Set the time to 6000]
+[19Dec2026 12:09:51.594] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new The Hollow Stag]
+[19Dec2026 12:09:54.275] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Rare boss slot cleared and 1 rare boss sent away; the next one comes in about 3 hours.]
+[19Dec2026 12:09:57.493] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Set the time to 18000]
+[19Dec2026 12:09:57.921] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new The Hollow Stag]
+[19Dec2026 12:10:00.584] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Rare boss slot cleared and 1 rare boss sent away; the next one comes in about 3 hours.]
+[19Dec2026 12:10:03.890] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Teleported Lv 1 [Wanderer] Dev to 900.500000, 150.000000, -8.300000]
+[19Dec2026 12:10:07.357] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Set the time to 6000]
+[19Dec2026 12:10:07.745] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Ilvrae, the Dusk Matriarch]
+[19Dec2026 12:10:10.451] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Rare boss slot cleared and 1 rare boss sent away; the next one comes in about 3 hours.]
+[19Dec2026 12:10:13.749] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Set the time to 18000]
+[19Dec2026 12:10:14.111] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Ilvrae, the Dusk Matriarch]
+[19Dec2026 12:10:16.745] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Rare boss slot cleared and 1 rare boss sent away; the next one comes in about 3 hours.]
+[19Dec2026 12:10:20.110] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Teleported Lv 1 [Wanderer] Dev to 900.500000, 150.000000, -8.300000]
+[19Dec2026 12:10:23.574] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Set the time to 6000]
+[19Dec2026 12:10:23.963] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Cinderwing]
+[19Dec2026 12:10:26.611] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Rare boss slot cleared and 1 rare boss sent away; the next one comes in about 3 hours.]
+[19Dec2026 12:10:29.923] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Set the time to 18000]
+[19Dec2026 12:10:30.286] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Cinderwing]
+[19Dec2026 12:10:33.033] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Rare boss slot cleared and 1 rare boss sent away; the next one comes in about 3 hours.]
+[19Dec2026 12:10:36.245] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Set the time to 6000]
+[19Dec2026 12:10:36.689] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Gamerule sendCommandFeedback is now set to: true]
+[19Dec2026 12:10:37.109] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Unmarked 9 chunks in Overworld from [55, -3] to [57, -1] for force loading]
+[19Dec2026 12:10:37.645] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Teleported Lv 1 [Wanderer] Dev to 900.500000, 151.000000, 0.500000]
+[19Dec2026 12:10:44.215] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Rare boss grimtooth appeared at BlockPos{x=900, y=150, z=-8}
+[19Dec2026 12:10:44.216] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Grimtooth, the Toll Troll spawned.]
+[19Dec2026 12:10:46.528] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Rare boss slot cleared and 1 rare boss sent away; the next one comes in about 3 hours.]
+[19Dec2026 12:10:46.844] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Set the time to 6000]
+[19Dec2026 12:10:48.303] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Rare boss mother_gloam appeared at BlockPos{x=900, y=150, z=-8}
+[19Dec2026 12:10:48.304] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Mother Gloam spawned.]
+[19Dec2026 12:10:50.609] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Rare boss slot cleared and 1 rare boss sent away; the next one comes in about 3 hours.]
+[19Dec2026 12:10:50.931] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Set the time to 6000]
+[19Dec2026 12:10:52.367] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Set the time to 18000]
+[19Dec2026 12:10:52.718] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Rare boss crimson_countess appeared at BlockPos{x=899, y=150, z=-6}
+[19Dec2026 12:10:52.718] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: The Crimson Countess spawned.]
+[19Dec2026 12:10:54.903] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Rare boss slot cleared and 1 rare boss sent away; the next one comes in about 3 hours.]
+[19Dec2026 12:10:55.358] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Set the time to 6000]
+[19Dec2026 12:10:56.746] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Set the time to 18000]
+[19Dec2026 12:10:57.183] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Rare boss pale_alpha appeared at BlockPos{x=899, y=150, z=-6}
+[19Dec2026 12:10:57.184] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: The Pale Alpha spawned.]
+[19Dec2026 12:10:59.381] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Rare boss slot cleared and 1 rare boss sent away; the next one comes in about 3 hours.]
+[19Dec2026 12:10:59.744] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Set the time to 6000]
+[19Dec2026 12:11:01.213] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Set the time to 18000]
+[19Dec2026 12:11:01.648] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Rare boss hollow_stag appeared at BlockPos{x=899, y=150, z=-6}
+[19Dec2026 12:11:01.648] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: The Hollow Stag spawned.]
+[19Dec2026 12:11:03.814] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Rare boss slot cleared and 1 rare boss sent away; the next one comes in about 3 hours.]
+[19Dec2026 12:11:04.269] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Set the time to 6000]
+[19Dec2026 12:11:05.663] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Rare boss ilvrae appeared at BlockPos{x=899, y=150, z=-6}
+[19Dec2026 12:11:05.664] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Ilvrae, the Dusk Matriarch spawned.]
+[19Dec2026 12:11:08.001] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Rare boss slot cleared and 1 rare boss sent away; the next one comes in about 3 hours.]
+[19Dec2026 12:11:08.259] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Set the time to 6000]
+[19Dec2026 12:11:09.700] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Rare boss cinderwing appeared at BlockPos{x=900, y=150, z=-5}
+[19Dec2026 12:11:09.700] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Cinderwing spawned.]
+[19Dec2026 12:11:11.894] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Rare boss slot cleared and 1 rare boss sent away; the next one comes in about 3 hours.]
+[19Dec2026 12:11:12.313] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Set the time to 6000]
+[19Dec2026 12:11:13.809] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Applied effect Fire Resistance to Lv 1 [Wanderer] Dev]
+[19Dec2026 12:11:14.208] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Replaced a slot on Lv 1 [Wanderer] Dev with [Diamond Sword]]
+[19Dec2026 12:11:14.585] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Teleported Lv 1 [Wanderer] Dev to 900.500000, 150.000000, 0.500000]
+[19Dec2026 12:11:14.961] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Summoned new Hydra]
+[19Dec2026 12:11:33.225] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Teleported Lv 1 [Wanderer] Dev to 900.500000, 150.100000, -17.200000]
+[19Dec2026 12:11:33.742] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Teleported Lv 1 [Wanderer] Dev to 894.200000, 150.100000, -13.500000]
+[19Dec2026 12:11:34.230] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Teleported Lv 1 [Wanderer] Dev to 897.000000, 150.100000, -3.700000]
+[19Dec2026 12:11:35.017] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Teleported Lv 1 [Wanderer] Dev to 907.300000, 150.100000, -7.700000]
+[19Dec2026 12:11:35.313] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Teleported Lv 1 [Wanderer] Dev to 907.000000, 150.100000, -12.800000]
+[19Dec2026 12:11:35.666] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Teleported Lv 1 [Wanderer] Dev to 901.500000, 150.100000, -17.100000]
+[19Dec2026 12:11:37.105] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Teleported Hydra to 901.500000, -200.000000, -17.100000]
+[19Dec2026 12:11:37.529] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed Hydra]
+[19Dec2026 12:11:37.984] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Replaced a slot on Lv 1 [Wanderer] Dev with [Air]]
+[19Dec2026 12:11:39.831] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Clan Playtesters created by Dev
+[19Dec2026 12:11:40.662] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Teleported Lv 1 [Wanderer] Dev to 900.500000, 150.000000, 0.500000]
+[19Dec2026 12:11:44.160] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Clan Playtesters planted its Heart at BlockPos{x=900, y=150, z=0}
+[19Dec2026 12:11:54.468] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Teleported Lv 1 [Wanderer] Dev to 900.500000, 151.000000, 0.500000]
+[19Dec2026 12:12:02.346] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Clan Playtesters placed keep (stone) at BlockPos{x=896, y=150, z=0}
+[19Dec2026 12:12:05.987] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Clan Playtesters: 1 wall pieces skipped (player blocks or a neighbour in the way)
+[19Dec2026 12:12:05.988] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Clan Playtesters: building the wall ring (23 pieces, level 1, 13998 blocks)
+[19Dec2026 12:12:23.337] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Teleported Lv 1 [Wanderer] Dev to 900.500000, 167.000000, 30.500000]
+[19Dec2026 12:12:27.944] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Teleported Lv 1 [Wanderer] Dev to 900.500000, 152.000000, 11.500000]
+[19Dec2026 12:12:32.268] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Teleported Lv 1 [Wanderer] Dev to 905.500000, 151.000000, 8.500000]
+[19Dec2026 12:12:36.062] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Clan Playtesters: laying roads (531 road blocks, 597 changes)
+[19Dec2026 12:12:36.755] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Clan Playtesters keep: finishing pass, 21 blocks
+[19Dec2026 12:12:41.011] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Clan Playtesters: 2 wall pieces skipped (player blocks or a neighbour in the way)
+[19Dec2026 12:12:41.011] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Clan Playtesters: building the wall ring (38 pieces, level 2, 27973 blocks)
+[19Dec2026 12:12:42.529] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Teleported Lv 1 [Wanderer] Dev to 907.500000, 151.000000, 7.500000]
+[19Dec2026 12:12:56.062] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Clan Playtesters: laying roads (327 road blocks, 598 changes)
+[19Dec2026 12:15:14.608] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Set the time to 6000]
+[19Dec2026 12:15:16.968] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Teleported Lv 1 [Wanderer] Dev to 819.500000, 108.000000, -118.500000]
+[19Dec2026 12:15:21.191] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Teleported Lv 1 [Wanderer] Dev to 829.500000, 102.000000, -118.500000]
+[19Dec2026 12:15:25.389] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Teleported Lv 1 [Wanderer] Dev to 823.500000, 106.000000, -118.500000]
+[19Dec2026 12:15:28.853] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed 8 entities]
+[19Dec2026 12:15:29.328] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Teleported Lv 1 [Wanderer] Dev to 823.500000, 106.000000, -118.500000]
+[19Dec2026 12:15:52.167] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Underground find miner_camp built at 812, 70, -100 (shallows)
+[19Dec2026 12:16:02.369] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Teleported Lv 1 [Wanderer] Dev to 816.500000, 69.000000, -121.500000]
+[19Dec2026 12:16:07.432] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Wild site guard kingdom_core:tunnel_goblin died at 819, 64, -112: genericKill
+[19Dec2026 12:16:07.434] [Server thread/INFO] [net.minecraft.world.entity.LivingEntity/]: Named entity TunnelGoblin['Goblin Foreman'/1663, l='ServerLevel[world]', x=819.70, y=64.33, z=-111.71] died: Goblin Foreman was killed
+[19Dec2026 12:16:07.435] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Wild site guard kingdom_core:gloom_slime died at 814, 68, -107: genericKill
+[19Dec2026 12:16:07.436] [Server thread/INFO] [com.dominiontrademarketing.kingdomcore.KingdomCore/]: Wild site guard kingdom_core:gloom_slime died at 816, 65, -118: genericKill
+[19Dec2026 12:16:07.437] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed 3 entities]
+[19Dec2026 12:16:07.845] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Killed 6 entities]
+[19Dec2026 12:16:08.215] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 1 [Wanderer] Dev: Teleported Lv 1 [Wanderer] Dev to 825.500000, 69.600000, -114.500000]
+[19Dec2026 12:16:36.465] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 2 [Wanderer] Dev: Set own game mode to Spectator Mode]
+[19Dec2026 12:16:36.785] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 2 [Wanderer] Dev: Teleported Lv 2 [Wanderer] Dev to 814.500000, 116.000000, -118.500000]
+[19Dec2026 12:16:45.783] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Lv 2 [Wanderer] Dev: Set own game mode to Survival Mode]
+[19Dec2026 12:16:49.207] [Server thread/INFO] [net.minecraft.server.network.ServerGamePacketListenerImpl/]: Dev lost connection: Disconnected
+[19Dec2026 12:16:49.208] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Lv 2 [Wanderer] Dev left the game
