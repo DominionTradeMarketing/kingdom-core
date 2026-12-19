@@ -64,7 +64,10 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
  * Old land that is checked also gets the marked cave entrances new land gets ({@link CaveEntrances}).
  */
 public final class RavineFill {
-    /** Bump to check every chunk again (for example after changing what counts as a hole). */
+    /**
+     * Bump to check every chunk again (for example after changing what counts as a hole). Chunks marked by
+     * {@link #leaveAlone} are checked again too: a road in a cut is kept by its path blocks, its slopes are not.
+     */
     public static final int VERSION = 1;
     /** Milliseconds of main thread time per tick, at most. */
     private static final long BUDGET_NS = 3_000_000L;
@@ -128,6 +131,7 @@ public final class RavineFill {
 
     private static void onTick(ServerTickEvent.Post event) {
         MinecraftServer server = event.getServer();
+        if (!CaveEntrances.UNSAVED.isEmpty()) EntranceBook.tick(server);
         ServerLevel level = server.overworld();
         long t0 = System.nanoTime();
         Zones zones = null;
@@ -404,25 +408,61 @@ public final class RavineFill {
             }
         }
         CaveEntrances.Entrance e = CaveEntrances.place(level, cp, rnd, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, canTouch);
-        if (e != null) CaveEntrances.PLACED.add(e);
+        if (e != null) {
+            CaveEntrances.PLACED.add(e);
+            CaveEntrances.UNSAVED.add(e);
+        }
         return e;
     }
 
-    private static boolean fillHole(ServerLevel level, LevelChunk chunk, int[][] hole, Zones zones, boolean mineshaft, BlockPos.MutableBlockPos m) {
-        for (int[] c : hole) {
-            if (zones.protectedAt(c[0], c[1])) {
-                SKIPPED_PROTECTED.incrementAndGet();
-                return false;
+    /**
+     * Land a builder of ours has shaped on purpose (a road cut through a hill, the slope around the town, a levelled
+     * yard): its chunks count as checked, so the cut is never taken for a ravine and filled back in. Play test
+     * 2026-12-18: the town's south road ran into a wall of grass where it cut through a rise.
+     */
+    public static void leaveAlone(ServerLevel level, int minX, int minZ, int maxX, int maxZ) {
+        if (!level.dimension().equals(Level.OVERWORLD)) return;
+        for (int cx = minX >> 4; cx <= maxX >> 4; cx++) {
+            for (int cz = minZ >> 4; cz <= maxZ >> 4; cz++) {
+                LevelChunk chunk = level.getChunk(cx, cz);
+                if (chunk.getData(WorldGen.RAVINE_PASS.get()) < VERSION) mark(chunk);
             }
         }
-        // anything a player could have put there (or a dungeon): leave the whole hole alone
+    }
+
+    /**
+     * The columns (x, z, real ground, height it would be filled to) of the holes a check of this chunk would fill
+     * right now, whether or not the chunk was checked before. Changes nothing (boot check: no road is among them).
+     */
+    public static List<int[]> wouldFill(ServerLevel level, LevelChunk chunk) {
+        List<int[]> out = new ArrayList<>();
+        if (builtSite(level, chunk)) return out;
+        Plan p = plan(level, snapshot(chunk));
+        if (p.mismatch()) return out;
+        Zones zones = new Zones(level.getServer());
+        boolean shaft = mineshaft(level, chunk);
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (int[][] hole : p.holes()) if (leftAlone(chunk, hole, zones, shaft, m) == 0) out.addAll(Arrays.asList(hole));
+        return out;
+    }
+
+    /** Why a hole isn't filled: 1 = protected land, 2 = something built in it, 0 = nothing, it is filled. */
+    private static int leftAlone(LevelChunk chunk, int[][] hole, Zones zones, boolean mineshaft, BlockPos.MutableBlockPos m) {
+        for (int[] c : hole) if (zones.protectedAt(c[0], c[1])) return 1;
+        // anything a player could have put there (or a dungeon, or a road of ours): leave the whole hole alone
         for (int[] c : hole) {
             for (int y = c[2] - 1; y <= c[3] + 2; y++) {
-                if (playerMade(chunk.getBlockState(m.set(c[0], y, c[1])), mineshaft)) {
-                    SKIPPED_BUILT.incrementAndGet();
-                    return false;
-                }
+                if (playerMade(chunk.getBlockState(m.set(c[0], y, c[1])), mineshaft)) return 2;
             }
+        }
+        return 0;
+    }
+
+    private static boolean fillHole(ServerLevel level, LevelChunk chunk, int[][] hole, Zones zones, boolean mineshaft, BlockPos.MutableBlockPos m) {
+        int why = leftAlone(chunk, hole, zones, mineshaft, m);
+        if (why != 0) {
+            (why == 1 ? SKIPPED_PROTECTED : SKIPPED_BUILT).incrementAndGet();
+            return false;
         }
         // the ground around the hole: its top block and the soil under it
         Map<BlockState, Integer> tops = new HashMap<>(), subs = new HashMap<>();
@@ -504,7 +544,7 @@ public final class RavineFill {
                 || st.is(BlockTags.SLABS) || st.is(BlockTags.STAIRS) || st.is(BlockTags.WALLS) || st.is(BlockTags.FENCE_GATES)
                 || st.is(BlockTags.BUTTONS) || st.is(BlockTags.PRESSURE_PLATES) || st.is(BlockTags.CANDLES) || st.is(BlockTags.IMPERMEABLE)
                 || st.is(BlockTags.STONE_BRICKS) || st.is(BlockTags.WOOL_CARPETS) || st.is(Blocks.COBBLESTONE) || st.is(Blocks.BRICKS)
-                || st.is(Blocks.SCAFFOLDING) || st.is(Blocks.CRAFTING_TABLE) || st.is(Blocks.HAY_BLOCK) || st.is(Blocks.TORCH)
+                || st.is(Blocks.SCAFFOLDING) || st.is(Blocks.DIRT_PATH) || st.is(Blocks.CRAFTING_TABLE) || st.is(Blocks.HAY_BLOCK) || st.is(Blocks.TORCH)
                 || b instanceof BaseTorchBlock || b instanceof LanternBlock || b instanceof LadderBlock;
     }
 
@@ -517,7 +557,7 @@ public final class RavineFill {
                 + " columns, " + BLOCKS.get() + " blocks), left alone: " + SKIPPED_BUILT.get() + " with player blocks, "
                 + SKIPPED_PROTECTED.get() + " on protected or kingdom land, " + MISMATCH.get() + " chunks where the terrain didn't match. "
                 + ENTRANCES.get() + " cave entrances added to old land; " + CaveEntrances.PLACED.size() + " entrances built since start. "
-                + QUEUE.size() + " chunks waiting. Entrance " + CaveEntrances.failures() + ".");
+                + QUEUE.size() + " chunks waiting. Entrance " + CaveEntrances.failures() + ". " + OldLandOres.status() + " Old-style entrances lined: " + EntranceRestyle.RESTYLED.get() + ".");
     }
 
     /**
@@ -556,7 +596,18 @@ public final class RavineFill {
             }
         }
         if (best == null) return Component.literal("No cave entrance near " + near.getX() + " " + near.getZ() + " (no cave close below).");
-        return Component.literal("CAVE_ENTRANCE " + best);
+        // every entrance built this session whose land is loaded is checked too, so a bad one anywhere shows up in
+        // the play test, not just the nearest (968 179 9 on a snowy peak failed runs depending on which was nearest)
+        StringBuilder broken = new StringBuilder();
+        int checked = 0;
+        for (CaveEntrances.Entrance e : CaveEntrances.placed()) {
+            if (!level.hasChunkAt(e.outside()) || !level.hasChunkAt(e.outside().relative(e.dir(), e.steps() + 4))) continue;
+            if (townBuiltOver(level, e)) continue;
+            checked++;
+            String walk = walkable(level, e);
+            if (walk != null) broken.append(" CAVE_ENTRANCE_BROKEN [").append(e).append("]: ").append(walk).append(';');
+        }
+        return Component.literal("CAVE_ENTRANCE " + best + " / " + checked + " entrances checked" + broken);
     }
 
     /** True on a clan's land or within 16 blocks of its wall band. */
@@ -656,8 +707,27 @@ public final class RavineFill {
         }
         if (built == 0) bad.add("no cave entrance could be built in " + tries + " chunks");
         else {
-            String walk = walkable(level, first);
-            if (walk != null) bad.add("entrance at " + first.outside().toShortString() + ": " + walk);
+            // every entrance built so far whose land is loaded, world generation's too (snowy peaks, slopes)
+            int walked = 0, underTown = 0;
+            for (CaveEntrances.Entrance e : CaveEntrances.placed()) {
+                if (!level.hasChunkAt(e.outside()) || !level.hasChunkAt(e.outside().relative(e.dir(), e.steps() + 4))) continue;
+                if (townBuiltOver(level, e)) {
+                    underTown++;
+                    continue;
+                }
+                walked++;
+                String walk = walkable(level, e);
+                if (walk != null) bad.add("entrance " + e + ": " + walk);
+                // and nothing to sink into where you stand
+                for (int i = -1; i <= 1; i++) {
+                    BlockPos p = e.outside().relative(e.dir(), i);
+                    for (BlockPos q : new BlockPos[] {p.below(), p, p.above()}) {
+                        if (level.getBlockState(q).is(net.minecraft.world.level.block.Blocks.POWDER_SNOW)) bad.add("entrance " + e + ": powder snow at " + q.toShortString());
+                    }
+                }
+            }
+            notes.add(walked + " entrances walked" + (underTown > 0 ? " (" + underTown + " skipped: a town was placed over them later)" : ""));
+            if (walked == 0) bad.add("no built entrance could be walked (all " + underTown + " are where a town was placed)");
         }
         notes.add("entrances built in " + built + " of " + tries + " chunks tried" + (first == null ? "" : ", first " + first.depth() + " deep"
                 + (first.steps2() > 0 ? " (switchback)" : "")) + "; " + CaveEntrances.failures());
@@ -665,12 +735,29 @@ public final class RavineFill {
     }
 
     /** Null when you can walk from outside the entrance down its stairs (and the switchback) into open cave; else what's wrong. */
+    /**
+     * An entrance that a town was placed over after it was built (only the tests do that: they generate land, then put
+     * a town on it, which levels the hills the entrances were in). No entrance is ever built this close to a town.
+     */
+    static boolean townBuiltOver(ServerLevel level, CaveEntrances.Entrance e) {
+        BlockPos p = e.outside();
+        if (new Zones(level.getServer()).protectedAt(p.getX(), p.getZ())) return true;
+        BlockPos test = testTown;
+        if (test != null && Math.hypot(p.getX() - test.getX(), p.getZ() - test.getZ()) < CaveEntrances.TOWN_GAP) return true;
+        BlockPos town = com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns.center(level.getServer());
+        return Math.hypot(p.getX() - town.getX(), p.getZ() - town.getZ()) < CaveEntrances.TOWN_GAP;
+    }
+
+    /** Boot check only: the middle of the town it placed on generated land (it registers no town zone there). */
+    public static volatile BlockPos testTown;
+
     static String walkable(ServerLevel level, CaveEntrances.Entrance e) {
         BlockPos p = e.outside();
         int gy = p.getY() - 1;
         BlockPos start = p.relative(e.dir(), 2).below(); // step 0 on the ground
         List<BlockPos> floors = new ArrayList<>();
-        for (int i = -1; i <= e.steps(); i++) floors.add(start.relative(e.dir(), i).atY(gy - Math.max(i, 0)));
+        // from where you stand outside (two rows before the stairs) on down: the forecourt is level with the path
+        for (int i = -3; i <= e.steps(); i++) floors.add(start.relative(e.dir(), i).atY(gy - Math.max(i, 0)));
         if (e.steps2() > 0) {
             // the landing: half a step under the first flight, level with the second flight's first stair (no jump)
             for (int i = e.steps() + 1; i <= e.steps() + CaveEntrances.LANDING; i++) {
@@ -681,7 +768,11 @@ public final class RavineFill {
             }
         }
         for (BlockPos floor : floors) {
-            if (!level.getBlockState(floor).blocksMotion()) return "no floor at " + floor.toShortString();
+            if (!level.getBlockState(floor).blocksMotion()) {
+                return "no floor at " + floor.toShortString() + " (" + BuiltInRegistries.BLOCK.getKey(level.getBlockState(floor).getBlock()).getPath()
+                        + " over " + BuiltInRegistries.BLOCK.getKey(level.getBlockState(floor.below()).getBlock()).getPath()
+                        + ", under " + BuiltInRegistries.BLOCK.getKey(level.getBlockState(floor.above()).getBlock()).getPath() + ")";
+            }
             for (int h = 1; h <= 3; h++) {
                 if (level.getBlockState(floor.above(h)).blocksMotion()) return "blocked at " + floor.above(h).toShortString();
             }

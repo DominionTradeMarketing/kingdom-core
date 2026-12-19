@@ -120,6 +120,11 @@ public final class QuestWhere {
         if (info == null) return "Grassy lands outside town";
         String note = EnemySpawns.note(type);
         if (note != null) return EnemyRings.start(info.tier()) + "+ blocks from town, " + note;
+        if (info.caves() && info.maxY() <= com.dominiontrademarketing.kingdomcore.rules.DepthLayers.Layer.DEEPROCK.top) {
+            // the deep layers are one tier harder, so deep enemies live one ring closer to town (quest/QuestGuide)
+            return EnemyRings.start(Math.max(1, info.tier() - 1)) + "+ blocks from town, " + info.depthHint();
+        }
+        if (info.caves() && info.maxY() != Integer.MAX_VALUE) return EnemyRings.start(info.tier()) + "+ blocks from town, " + info.depthHint();
         return EnemyRings.start(info.tier()) + "+ blocks from town" + (info.caves() ? ", in caves" : info.night() ? ", at night" : "");
     }
 

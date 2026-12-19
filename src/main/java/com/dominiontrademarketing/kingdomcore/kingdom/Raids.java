@@ -573,6 +573,16 @@ public final class Raids {
         return problem == null ? Chat.info("Siege started on " + clan.name + ".") : Chat.error(problem);
     }
 
+    /** /kingdom admin raidstop: calls off every siege (no win, no loss; raiders, bar and camp go). For tests and stuck sieges. */
+    public static Component adminStop(MinecraftServer server) {
+        int n = 0;
+        for (Raid raid : List.copyOf(ACTIVE.values())) {
+            end(server, raid, null, false);
+            n++;
+        }
+        return Chat.info("SIEGES_STOPPED " + n);
+    }
+
     // ------------------------------------------------------------ self test
 
     @Nullable

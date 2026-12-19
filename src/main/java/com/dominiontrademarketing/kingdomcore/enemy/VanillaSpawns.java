@@ -39,7 +39,10 @@ public final class VanillaSpawns {
 
     /** Whether this spawn is a vanilla hostile the overworld no longer has (also used by the boot check). */
     public static boolean blocks(Level level, Entity e, MobSpawnType type) {
-        if (!level.dimension().equals(Level.OVERWORLD) || !(e instanceof Enemy) || !WILD.contains(type)) return false;
+        if (!level.dimension().equals(Level.OVERWORLD) || !(e instanceof Enemy)) return false;
+        // the Warden one-shots players and skips our progression: ancient cities already built keep their loot, not him
+        if (e.getType() == EntityType.WARDEN && type == MobSpawnType.TRIGGERED) return true;
+        if (!WILD.contains(type)) return false;
         if (ALLOWED.contains(e.getType())) return false;
         return BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getNamespace().equals("minecraft");
     }

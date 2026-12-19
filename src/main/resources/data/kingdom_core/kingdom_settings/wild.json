@@ -271,6 +271,101 @@
         "hunter_journal",
         "werewolf_warning"
       ]
+    },
+    {
+      "id": "delvers_cache",
+      "name": "Delver's Cache",
+      "text": "A lost miner's stash, still under its lantern.",
+      "layers": {
+        "shallows": 3,
+        "hollows": 2,
+        "abyss": 2
+      },
+      "guards": [],
+      "elites": [],
+      "pages": [
+        "delver_note",
+        "lamp_rule"
+      ]
+    },
+    {
+      "id": "miner_camp",
+      "name": "Miner Camp",
+      "text": "An old miners' camp. Something moved in after they left.",
+      "layers": {
+        "shallows": 2,
+        "hollows": 3,
+        "deeprock": 2
+      },
+      "guards": [
+        {
+          "id": "kingdom_core:tunnel_goblin",
+          "min_tier": 1
+        },
+        {
+          "id": "kingdom_core:gloom_slime",
+          "min_tier": 2
+        },
+        {
+          "id": "kingdom_core:duskblade",
+          "min_tier": 4
+        }
+      ],
+      "elites": [
+        {
+          "id": "kingdom_core:tunnel_goblin",
+          "min_tier": 1,
+          "name": "Goblin Foreman"
+        },
+        {
+          "id": "kingdom_core:duskblade",
+          "min_tier": 4,
+          "name": "The Lampsnuffer"
+        }
+      ],
+      "pages": [
+        "miners_log",
+        "deep_warning"
+      ]
+    },
+    {
+      "id": "crystal_grotto",
+      "name": "Crystal Grotto",
+      "text": "Crystal grows thick here, and gems glint in the walls.",
+      "layers": {
+        "deeprock": 3,
+        "abyss": 3
+      },
+      "guards": [
+        {
+          "id": "kingdom_core:gloom_slime",
+          "min_tier": 1
+        },
+        {
+          "id": "kingdom_core:tunnel_goblin",
+          "min_tier": 1
+        },
+        {
+          "id": "kingdom_core:crystal_golem",
+          "min_tier": 4
+        }
+      ],
+      "elites": [
+        {
+          "id": "kingdom_core:gloom_slime",
+          "min_tier": 1,
+          "name": "Glimmering Slime"
+        },
+        {
+          "id": "kingdom_core:crystal_golem",
+          "min_tier": 4,
+          "name": "Grotto Warden"
+        }
+      ],
+      "pages": [
+        "grotto_song",
+        "dusk_matriarch"
+      ]
     }
   ],
   "pages": [
@@ -441,6 +536,43 @@
       "title": "On Bites",
       "text": "If a wolf bites you near the full moon and you run hot all night, go to the Alchemist in town. Do not wait. I waited.",
       "where": "Hunter's Lodges"
+    },
+    {
+      "id": "delver_note",
+      "title": "A Delver's Note",
+      "text": "Left the good stuff here under the lamp. If I don't come back up, it's yours, friend. Mind the slimes below Y 40, and never go past the deepslate without a full belt of torches.",
+      "where": "caves (Delver's Caches)"
+    },
+    {
+      "id": "lamp_rule",
+      "title": "The Lamp Rule",
+      "text": "Old miners' rule: hang a lamp at every turn, and you'll always find your way home. The ones who forgot are still down there.",
+      "where": "caves (Delver's Caches)"
+    },
+    {
+      "id": "miners_log",
+      "title": "Camp Log",
+      "text": "Day 9. Struck silver, then deepsteel past the deepslate line. Day 11. Goblins took the rails. Day 12. We're moving the camp up. Whatever is under the deepslate doesn't like our lamps.",
+      "where": "caves (Miner Camps)"
+    },
+    {
+      "id": "deep_warning",
+      "title": "Scratched on a Beam",
+      "text": "BELOW Y 0 THE DARK FIGHTS BACK. Bring friends. Bring better steel.",
+      "where": "caves (Miner Camps)"
+    },
+    {
+      "id": "grotto_song",
+      "title": "The Grotto Song",
+      "text": "A verse the gem cutters hum: 'Where the crystal sings, the deep stone gives; where the golem walks, the patient lives.' The grottos grow back slowly, they say. The golems never sleep.",
+      "where": "deep caves (Crystal Grottos)"
+    },
+    {
+      "id": "dusk_matriarch",
+      "title": "The Dusk Matriarch",
+      "text": "The deep folk tell of Ilvrae, the Dusk Matriarch, who rules where no lamp reaches. Her shades walk the deepest tunnels. Nobody who went looking for her throne has told us where it is.",
+      "where": "deep caves (Crystal Grottos)"
     }
-  ]
+  ],
+  "_underground": "Underground finds (sites with 'layers'): no structure, built in caves by wild/CaveFinds as players explore (old land too). Each 64x64 square of each depth layer gets at most one (55% do), picked by the layers weights. Not under town (ring 0). Same Wild Cache, guards, shares and pages as the surface sites; deeper = higher tier = more coins and tier bonus rolls."
 }

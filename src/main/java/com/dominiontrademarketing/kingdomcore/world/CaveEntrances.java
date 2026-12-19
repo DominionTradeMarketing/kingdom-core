@@ -71,6 +71,8 @@ public final class CaveEntrances {
 
     /** Entrances built since the server started (world generation threads add, the main thread reads). */
     static final Queue<Entrance> PLACED = new ConcurrentLinkedQueue<>();
+    /** Built but not yet written into the {@link EntranceBook} (that happens on the main thread). */
+    static final Queue<Entrance> UNSAVED = new ConcurrentLinkedQueue<>();
     /** Why tries failed, for /kingdom admin ravines and the self test. */
     static final AtomicLong NO_GROUND = new AtomicLong(), STEEP = new AtomicLong(), NO_CAVE = new AtomicLong();
 
@@ -90,7 +92,10 @@ public final class CaveEntrances {
             // decoration may write one chunk out from the chunk being decorated
             Entrance e = CaveEntrances.place(level, cp, ctx.random(), Heightmap.Types.OCEAN_FLOOR_WG,
                     p -> Math.abs((p.getX() >> 4) - cp.x) <= 1 && Math.abs((p.getZ() >> 4) - cp.z) <= 1);
-            if (e != null) PLACED.add(e);
+            if (e != null) {
+                PLACED.add(e);
+                UNSAVED.add(e);
+            }
             return e != null;
         }
     }
@@ -274,6 +279,115 @@ public final class CaveEntrances {
         return was.is(BlockTags.SAND) ? Blocks.SANDSTONE.defaultBlockState() : Blocks.STONE.defaultBlockState();
     }
 
+    /**
+     * What the tunnel walls are lined with: stone bricks with moss and cracks and a little cobble near the top, the
+     * deepslate kinds down deep (like a real mine entrance build: one stone family, worn, not a mix of everything).
+     */
+    static BlockState lining(RandomSource rnd, int y) {
+        int r = rnd.nextInt(100);
+        if (y < 0) {
+            return (r < 40 ? Blocks.COBBLED_DEEPSLATE : r < 70 ? Blocks.DEEPSLATE_BRICKS : r < 85 ? Blocks.CRACKED_DEEPSLATE_BRICKS : Blocks.DEEPSLATE_TILES)
+                    .defaultBlockState();
+        }
+        return (r < 45 ? Blocks.STONE_BRICKS : r < 65 ? Blocks.MOSSY_STONE_BRICKS : r < 80 ? Blocks.CRACKED_STONE_BRICKS : r < 90 ? Blocks.COBBLESTONE
+                : Blocks.MOSSY_COBBLESTONE).defaultBlockState();
+    }
+
+    /** Natural ground (or a hole) that the lining may replace: not ore, not anything built, no water or lava. */
+    static boolean linable(BlockState st) {
+        if (!st.getFluidState().isEmpty() || RavineFill.playerMade(st, false)) return false;
+        if (st.is(net.neoforged.neoforge.common.Tags.Blocks.ORES) || st.is(BlockTags.LOGS) || st.is(Blocks.BEDROCK)) return false;
+        return st.isAir() || st.is(BlockTags.DIRT) || st.is(BlockTags.BASE_STONE_OVERWORLD) || st.is(BlockTags.SAND) || st.is(Blocks.GRAVEL)
+                || st.is(Blocks.CLAY) || st.is(BlockTags.TERRACOTTA) || st.is(Blocks.DRIPSTONE_BLOCK) || st.is(Blocks.CALCITE)
+                || st.is(Blocks.POINTED_DRIPSTONE) || st.is(Blocks.MOSS_BLOCK) || st.is(Blocks.SNOW_BLOCK) || st.is(Blocks.PACKED_ICE)
+                || st.is(Blocks.SANDSTONE) || st.is(Blocks.RED_SANDSTONE) || st.getBlock() instanceof FallingBlock;
+    }
+
+    /**
+     * Lines the walls and roof of the flights and the landing where they are under the ground (the top block of the
+     * ground is left, so the cut still meets the grass), and the landing's far wall.
+     */
+    private static void lineWalls(WorldGenLevel level, int sx, int gy, int sz, Route r, RandomSource rnd, Heightmap.Types hm, Predicate<BlockPos> canTouch) {
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        Direction d = r.d(), side = r.side();
+        for (Slice s : r.slices(gy)) {
+            if (s.kind() == OUTSIDE) continue;
+            int fy = s.fy();
+            for (int w = s.wFrom() - 1; w <= s.wTo() + 1; w++) {
+                boolean wall = w < s.wFrom() || w > s.wTo();
+                at(m, sx, sz, d, side, s.i(), w, 0);
+                int surf = surface(level, hm, m, canTouch);
+                if (surf == Integer.MIN_VALUE) continue;
+                int from = wall ? fy : fy + 5, to = wall ? fy + 4 : fy + 5;
+                for (int y = from; y <= Math.min(to, surf - 1); y++) {
+                    at(m, sx, sz, d, side, s.i(), w, y);
+                    if (linable(level.getBlockState(m))) set(level, m, lining(rnd, y));
+                }
+            }
+        }
+        if (r.b() > 0) {
+            for (int w = -1; w <= GAP + 1; w++) {
+                at(m, sx, sz, d, side, r.a() + LANDING + 1, w, 0);
+                if (!canTouch.test(m)) continue;
+                for (int y = gy - r.a() - 1; y <= gy - r.a() + 4; y++) {
+                    at(m, sx, sz, d, side, r.a() + LANDING + 1, w, y);
+                    if (linable(level.getBlockState(m))) set(level, m, lining(rnd, y));
+                }
+            }
+        }
+    }
+
+    /**
+     * Gives an entrance built before the lined look its lined walls (nothing else changes: stairs, supports and
+     * lanterns are already there, and anything a player put in it is left alone). Returns false if it isn't one.
+     */
+    public static boolean restyle(WorldGenLevel level, Entrance e) {
+        Direction d = e.dir();
+        int sx = e.outside().getX() + d.getStepX() * 2, sz = e.outside().getZ() + d.getStepZ() * 2, gy = e.outside().getY() - 1;
+        Direction side = e.steps2() > 0 ? e.turn() : d.getClockWise();
+        Route r = new Route(d, side, e.steps(), e.steps2());
+        RandomSource rnd = RandomSource.create(e.outside().asLong());
+        lineWalls(level, sx, gy, sz, r, rnd, Heightmap.Types.OCEAN_FLOOR, p -> true);
+        return true;
+    }
+
+    private static boolean entranceStair(BlockState st) {
+        return st.is(Blocks.STONE_BRICK_STAIRS) || st.is(Blocks.MOSSY_STONE_BRICK_STAIRS);
+    }
+
+    /**
+     * Works out the entrance a lamp post belongs to, from the blocks: {@code lamp} is the lantern on top of the post
+     * (two spruce fences under it). Null if it isn't an entrance's lamp post.
+     */
+    @Nullable
+    public static Entrance infer(net.minecraft.world.level.LevelReader level, BlockPos lamp) {
+        BlockPos base = lamp.below(2);
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            Direction cw = d.getClockWise();
+            for (int sign : new int[] {1, -1}) {
+                // the post stands at step -2, two blocks to one side of the path's middle
+                BlockPos mid = base.relative(cw, -2 * sign);
+                BlockPos step0 = mid.relative(d, 2);
+                for (int dy = -3; dy <= 1; dy++) {
+                    BlockPos s0 = step0.above(dy - 1);
+                    if (!entranceStair(level.getBlockState(s0)) || !entranceStair(level.getBlockState(s0.relative(d).below()))) continue;
+                    int gy = s0.getY();
+                    int a = 0;
+                    while (a < STRAIGHT_MAX + 2 && entranceStair(level.getBlockState(step0.relative(d, a + 1).atY(gy - a - 1)))) a++;
+                    BlockPos outside = new BlockPos(mid.getX(), gy + 1, mid.getZ());
+                    // a switchback: stairs back the other way, GAP to one side, under the landing
+                    for (Direction turn : new Direction[] {cw, cw.getOpposite()}) {
+                        int b = 0;
+                        while (b < SECOND_MAX + 2 && entranceStair(level.getBlockState(step0.relative(d, a - b).relative(turn, GAP).atY(gy - a - b - 1)))) b++;
+                        if (b > 0) return new Entrance(outside, d, a, turn, b);
+                    }
+                    return new Entrance(outside, d, a, cw, 0);
+                }
+            }
+        }
+        return null;
+    }
+
     private static void build(WorldGenLevel level, int sx, int gy, int sz, Route r, RandomSource rnd, Heightmap.Types hm, Predicate<BlockPos> canTouch) {
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         Direction d = r.d(), side = r.side();
@@ -315,9 +429,8 @@ public final class CaveEntrances {
             }
         }
         for (Slice s : slices) {
-            // the three rows in front of the mouth are built too (a level, clear forecourt): left as they were, the spot
-            // you stand on to walk in could be a block below the path with no step up (play tests 2026-12-18 at
-            // 968 179 9: W alone never got past the ledge)
+            // the three rows in front of the mouth are built too (a level, clear forecourt): left as they were, they
+            // could be a ledge, powder snow or a snow bank you can't walk through (play tests 2026-12-18 at 968 179 9)
             int fy = s.fy();
             for (int w = s.wFrom(); w <= s.wTo(); w++) {
                 // floor: a worn path outside, stone brick stairs from ground level down (some mossy), a brick landing
@@ -325,6 +438,7 @@ public final class CaveEntrances {
                 if (s.kind() == OUTSIDE) {
                     BlockState g = level.getBlockState(m);
                     if (g.is(Blocks.GRASS_BLOCK) || g.is(Blocks.DIRT) || g.is(Blocks.COARSE_DIRT) || g.is(Blocks.PODZOL)) set(level, m, Blocks.DIRT_PATH.defaultBlockState());
+                    else if (g.is(Blocks.POWDER_SNOW)) set(level, m, Blocks.SNOW_BLOCK.defaultBlockState());
                     else if (!g.isSolid()) set(level, m, Blocks.COARSE_DIRT.defaultBlockState());
                 } else if (s.kind() == STAIRS) {
                     Block stairs = rnd.nextInt(4) == 0 ? Blocks.MOSSY_STONE_BRICK_STAIRS : Blocks.STONE_BRICK_STAIRS;
@@ -357,6 +471,26 @@ public final class CaveEntrances {
                 }
             }
         }
+        // no powder snow in or around the way in: on snowy peaks the ground in front of the mouth was powder snow, you
+        // sank two blocks into it and froze to half speed (play test 2026-12-18 at 968 179 9: "speed 0.050")
+        for (Slice s : slices) {
+            for (int w = s.wFrom() - 2; w <= s.wTo() + 2; w++) {
+                for (int y = s.fy() - 3; y <= s.fy() + 5; y++) {
+                    at(m, sx, sz, d, side, s.i(), w, y);
+                    if (canTouch.test(m) && level.getBlockState(m).is(Blocks.POWDER_SNOW)) set(level, m, Blocks.SNOW_BLOCK.defaultBlockState());
+                }
+            }
+        }
+        for (int i = -5; i <= -4; i++) {
+            for (int w = -3; w <= 3; w++) {
+                for (int y = gy - 3; y <= gy + 2; y++) {
+                    at(m, sx, sz, d, side, i, w, y);
+                    if (canTouch.test(m) && level.getBlockState(m).is(Blocks.POWDER_SNOW)) set(level, m, Blocks.SNOW_BLOCK.defaultBlockState());
+                }
+            }
+        }
+        // a lined tunnel, not raw dirt (person 2026-12-18 09:47 UTC on a dirt-walled landing: "What the hell is this?")
+        lineWalls(level, sx, gy, sz, r, rnd, hm, canTouch);
         // the far wall of the landing, and a lantern over its middle
         if (r.b() > 0) {
             for (int w = -1; w <= GAP + 1; w++) {
@@ -421,18 +555,21 @@ public final class CaveEntrances {
                 }
             }
         }
-        // walking up to the forecourt: ground just in front of it that is lower gets one earth step, so the path is
-        // never a ledge you have to jump twice to reach
-        for (int w = -1; w <= 1; w++) {
-            at(m, sx, sz, d, side, -4, w, 0);
-            if (!canTouch.test(m)) continue;
-            int surf = surface(level, hm, m, canTouch);
-            int want = gy - 1;
-            if (surf == Integer.MIN_VALUE || surf >= want || surf < want - 4) continue;
-            for (int y = surf + 1; y <= want; y++) {
-                at(m, sx, sz, d, side, -4, w, y);
-                if (!level.getBlockState(m).canBeReplaced() || !level.getFluidState(m).isEmpty()) break;
-                set(level, m, y == want ? Blocks.DIRT_PATH.defaultBlockState() : Blocks.DIRT.defaultBlockState());
+        // walking up to the mouth: ground in front of it that is lower gets an earth forecourt level with the path
+        // (a 2026-12-18 play test stood 2 blocks below the path, at the foot of a ledge, on a slope)
+        for (int i = -2; i >= -4; i--) {
+            // a flat forecourt level with the path (rows -2 and -3, where you stand to walk in), then a step down
+            int want = i >= -3 ? gy : gy - 1;
+            for (int w = -1; w <= 1; w++) {
+                at(m, sx, sz, d, side, i, w, 0);
+                if (!canTouch.test(m)) continue;
+                int surf = surface(level, hm, m, canTouch);
+                if (surf == Integer.MIN_VALUE || surf >= want || surf < want - 4) continue;
+                for (int y = surf + 1; y <= want; y++) {
+                    at(m, sx, sz, d, side, i, w, y);
+                    if (!level.getBlockState(m).canBeReplaced() || !level.getFluidState(m).isEmpty()) break;
+                    set(level, m, y == want ? Blocks.DIRT_PATH.defaultBlockState() : Blocks.DIRT.defaultBlockState());
+                }
             }
         }
         // two lamp posts either side of the way in

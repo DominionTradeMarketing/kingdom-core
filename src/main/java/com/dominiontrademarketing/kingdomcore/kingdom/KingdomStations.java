@@ -261,7 +261,7 @@ public final class KingdomStations {
             ItemStack s = ShopItems.stack(itemId, left, potion);
             if (s.isEmpty()) return;
             left -= s.getCount();
-            if (!player.getInventory().add(s)) player.drop(s, false);
+            com.dominiontrademarketing.kingdomcore.qol.Pouch.give(player, s);
         }
         player.getInventory().setChanged();
     }

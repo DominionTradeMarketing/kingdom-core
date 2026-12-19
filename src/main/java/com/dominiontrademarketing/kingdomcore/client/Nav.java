@@ -107,6 +107,38 @@ public final class Nav {
     }
 
     /**
+     * How much bigger the bottom cluster (hotbar, health, level bar, coins, skill slots) is drawn than the rest of the
+     * HUD: it is what the player reads mid-fight, so it gets one screen pixel per font pixel more (3 at 1080p, 1.5x the
+     * tracker and chat), but never more than the player's own GUI scale. Always a whole number of screen pixels per
+     * font pixel, so nothing smears. Person, 2026-12-18, on the half-size HUD: "This section is too small".
+     */
+    static float bottomScale() {
+        Minecraft mc = Minecraft.getInstance();
+        var win = mc.getWindow();
+        int own = win.calculateScale(mc.options.guiScale().get(), mc.isEnforceUnicode());
+        int want = Math.min(own, hudScale() + 1);
+        return Math.max(1f, want / (float) win.getGuiScale());
+    }
+
+    /** Starts drawing the bottom cluster: scaled by {@link #bottomScale()} around the bottom middle of the screen. */
+    static void pushBottom(net.minecraft.client.gui.GuiGraphics g) {
+        float s = bottomScale();
+        g.pose().pushPose();
+        g.pose().translate(g.guiWidth() / 2f, g.guiHeight(), 0);
+        g.pose().scale(s, s, 1);
+        g.pose().translate(-g.guiWidth() / 2f, -g.guiHeight(), 0);
+    }
+
+    /** The same size-up for what hangs from the top middle of the screen (the Tab player list). */
+    static void pushTop(net.minecraft.client.gui.GuiGraphics g) {
+        float s = bottomScale();
+        g.pose().pushPose();
+        g.pose().translate(g.guiWidth() / 2f, 0, 0);
+        g.pose().scale(s, s, 1);
+        g.pose().translate(-g.guiWidth() / 2f, 0, 0);
+    }
+
+    /**
      * The GUI scale for what is on show. Our screens: the player's scale, but never under 3 (XAG 101 asks 18 px letters at
      * least). Playing (no screen, or chat): the player's scale, but no bigger than {@link #hudScale()}, so the HUD stays a
      * thin frame round the world like other RPGs. Vanilla screens (inventory, options): the player's own scale.

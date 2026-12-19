@@ -27,6 +27,8 @@ TOWN_X=-3960          # town centre, as in "kingdom admin town placeat X Z"
 TOWN_Z=-1688
 PLACE_TOWN=changed    # re-place the town after a deploy: changed (only when town files changed), always, never
 TOWN_PATHS="src/main/resources/data/kingdom_core/structure/town src/main/java/com/dominiontrademarketing/kingdomcore/town"
+UPDATE_NOTES=on       # post what changed to Discord #updates after a deploy: on, off
+UPDATES_CHANNEL_ID="" # empty = #updates (the default in post-update-notes.py)
 [ -f "$SERVER_DIR/autodeploy.conf" ] && . "$SERVER_DIR/autodeploy.conf"
 
 STATE="$SERVER_DIR/autodeploy"
@@ -170,6 +172,13 @@ fi
 if start_and_wait; then
   echo "$WANT" > "$STATE/deployed-commit.txt"
   log "Deployed ${WANT:0:7}; the server is up."
+  # tell Discord #updates what changed (never holds up or fails the deploy)
+  if [ "$UPDATE_NOTES" = on ]; then
+    # shellcheck disable=SC2086
+    SERVER_DIR="$SERVER_DIR" REPO_DIR="$REPO_DIR" UPDATES_CHANNEL_ID="$UPDATES_CHANNEL_ID" \
+      timeout 120 ${NOTES_CMD:-python3 "$REPO_DIR/server/xelabrain/post-update-notes.py"} "$OLD_COMMIT" "$WANT" \
+      >> "$SERVER_DIR/logs/autodeploy.log" 2>&1 9>&- || log "WARNING: couldn't post the update notes to Discord (see above)."
+  fi
   # town fixes only show up once the town is placed again; NPCs that are missing get added back
   # shellcheck disable=SC2086
   if [ "$PLACE_TOWN" = always ] || { [ "$PLACE_TOWN" = changed ] \

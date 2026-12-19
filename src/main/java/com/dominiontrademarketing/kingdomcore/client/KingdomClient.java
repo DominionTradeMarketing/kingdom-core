@@ -91,6 +91,7 @@ public final class KingdomClient {
         PlaytestClient.register();
         NeoForge.EVENT_BUS.addListener(KingdomClient::onClientTick);
         NeoForge.EVENT_BUS.addListener(KingdomClient::onLoggingOut);
+        NeoForge.EVENT_BUS.addListener(DepthHud::onBossBar);
     }
 
     /** The key currently bound to skill slot {@code slot} (0 to 3), like "Z". */
@@ -132,11 +133,13 @@ public final class KingdomClient {
 
     private static void onRegisterGuiLayers(RegisterGuiLayersEvent event) {
         event.registerAboveAll(ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "hud"), HudLayer::render);
+        event.registerAboveAll(ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "depth"), DepthHud::render);
     }
 
     private static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         ClientState.clear();
         KingdomPreview.clear();
+        DepthHud.clear();
     }
 
     private static void onClientTick(ClientTickEvent.Post event) {

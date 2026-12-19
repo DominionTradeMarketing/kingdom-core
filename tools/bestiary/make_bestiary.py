@@ -45,7 +45,7 @@ def enemy(eid, tier, where, desc, tips, icon=None):
 
 enemy('road_bandit',1,'Plains, savannas and hills, by day or night.','A hooded bandit with a short sword. Snatches a few of your coins on a hit and runs for it.',
  ['Kill it before it gets away: you get your coins back, plus its own.','It runs once it has stolen; a bow or a quick sprint catches it.'])
-enemy('tunnel_goblin',1,'Dark caves at any depth.','A small goblin with a miner\'s lamp. Quick, grabs coins and scurries off into the tunnels.',
+enemy('tunnel_goblin',1,'Dark caves, anywhere underground.','A small goblin with a miner\'s lamp. Quick, grabs coins and scurries off into the tunnels.',
  ['Kill it to get your coins back.','Light up the cave: it only comes out in the dark.'])
 enemy('thornling',1,'Forests.','A round thorny bush on twig legs. Comes in little groups.',
  ['Hitting it pricks you back. Wear armour or use a bow.','Weak alone; clear the group one at a time.'])
@@ -97,7 +97,7 @@ enemy('dune_scorpion',3,'Deserts and badlands.','A big sand-coloured scorpion wi
  ['Bring milk or a healing potion for the poison.','Its sting has short reach: strike and step back.'])
 enemy('dune_burrower',3,'Deserts and badlands.','A giant sand worm that waits buried, bursts up when you get close, and burrows away when hurt.',
  ['Watch for shifting sand.','Hit it hard while it\'s up; it digs away when hurt.'])
-enemy('duskblade',4,'Dark caves at any depth.','A grey-skinned dark elf with two poison daggers, trailing shadow. Blinks behind you, and its hits blind and poison. Rival of the Greenwood elves.',
+enemy('duskblade',4,'Deep caves: the Deeprock (y 0) and below, in the dark.','A grey-skinned dark elf with two poison daggers, trailing shadow. Blinks behind you, and its hits blind and poison. Rival of the Greenwood elves.',
  ['When it vanishes, turn around: it\'s behind you.','Bring milk for the poison.','Light the cave so you can see it coming.'])
 enemy('vampire_noble',4,'Anywhere in the open at night.','A pale noble in a crimson coat. Its hits drain your health to heal itself. When low it bursts into a cloud of bats and reappears nearby. Burns in sunlight.',
  ['Its bite can pass on the vampire curse. The Alchemist can lift it for coins.','Kill the Bloodthralls first.','Lure it into the dawn.'])
@@ -105,7 +105,7 @@ enemy('bone_caller',4,'Anywhere in the open at night.','A necromancer who keeps 
  ['Go for the Bone Caller, not the skeletons.','A bow or a charge gets you past its guards.'])
 enemy('frost_troll',4,'Snowy peaks.','A pale blue troll in an ice shell. Its blows freeze you.',
  ['Fire melts it twice as fast.','Don\'t let it pin you in powder snow.'])
-enemy('crystal_golem',4,'Dark caves at any depth.','A slow dark-stone golem grown with crystals. Shrugs off swords.',
+enemy('crystal_golem',4,'The Abyss (y -32 and below), in the dark.','A slow dark-stone golem grown with crystals. Shrugs off swords.',
  ['Swords barely scratch it. Use a pickaxe or a mace.','It\'s slow: hit and step back.'])
 
 B = {
@@ -141,7 +141,10 @@ for i, (eid, e) in enumerate(sorted(E.items(), key=lambda kv: (kv[1]['tier'], kv
     d = {'_comment': 'World enemy page. Text is Draft. Drops follow the loot table.', 'category': 'enemy',
          'name': lang[f'entity.kingdom_core.{eid}'], 'entity': f'kingdom_core:{eid}', 'icon': e['icon'] or old_icon(eid) or first_drop(eid),
          'order': 100 + i, 'tier': e['tier'],
-         'where': e['where'] + f' Tier {e["tier"]}: from about {RINGS[e["tier"]]} blocks out from town.',
+         # Deeprock/Abyss enemies: those layers are a tier harder, so they live one ring closer to town (rules/DepthLayers).
+         'where': e['where'] + (f' From about {RINGS[e["tier"] - 1]} blocks out from town (the deep layers are a tier harder).'
+                                if ('Deeprock' in e['where'] or 'Abyss' in e['where'])
+                                else f' Tier {e["tier"]}: from about {RINGS[e["tier"]]} blocks out from town.'),
          'description': e['desc'], 'tips': e['tips'], 'drops': drops(eid) + kill_coins(eid)}
     json.dump(d, open(f'{out}/{eid}.json', 'w'), indent=2, ensure_ascii=False); n += 1
 for i, (bid, (where, desc, tips)) in enumerate(B.items()):

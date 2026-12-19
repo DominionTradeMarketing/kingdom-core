@@ -243,7 +243,7 @@ public final class QuestHunt {
                 if (!QuestWhere.huntable(type) || underground) continue;
             } else {
                 if (info.tier() > tier) continue;
-                if (info.caves() && !underground) continue;
+                if (info.caves() && (!underground || at.getY() > info.maxY())) continue;
             }
             if (countNear(player, type) >= WANT_NEAR) continue;
             wanted.add(type);
