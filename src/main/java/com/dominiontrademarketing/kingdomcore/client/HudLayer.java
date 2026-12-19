@@ -128,8 +128,9 @@ public final class HudLayer {
             String head = kind.label;
             String rightHead = null;
             if (top.has("path")) {
-                head = ClientState.str(top, "path").toUpperCase(java.util.Locale.ROOT);
-                rightHead = (ClientState.integer(top, "pathStep") + 1) + "/" + Math.max(1, ClientState.integer(top, "pathSteps"));
+                // the step count beside the name, so the right side keeps the distance
+                head = ClientState.str(top, "path").toUpperCase(java.util.Locale.ROOT) + " " + (ClientState.integer(top, "pathStep") + 1)
+                        + "/" + Math.max(1, ClientState.integer(top, "pathSteps"));
             }
             cardHeader(g, font, mc, x, cy, kind, head, rightHead, top, draw);
             if (top.has("path")) {
@@ -157,8 +158,10 @@ public final class HudLayer {
         if (q != null) {
             boolean ready = ClientState.bool(q, "ready");
             Kind kind = q.has("story") ? Kind.STORY : ClientState.bool(q, "repeatable") ? Kind.BOUNTY : Kind.QUEST;
-            String head = q.has("story") ? "STORY · " + ClientState.str(q, "story").toUpperCase(java.util.Locale.ROOT) : kind.label;
-            String part = q.has("story") ? ClientState.integer(q, "part") + "/" + ClientState.integer(q, "parts") : null;
+            // "STORY 1/3 · KNIGHT PHANTOMS": the part first, so a long chain name is what gets cut, never the count
+            String head = q.has("story") ? "STORY " + ClientState.integer(q, "part") + "/" + ClientState.integer(q, "parts") + " · "
+                    + ClientState.str(q, "story").toUpperCase(java.util.Locale.ROOT) : kind.label;
+            String part = null;
             int y0 = cy[0];
             cardHeader(g, font, mc, x, cy, kind, head, part, questStep != null && !ready ? questStep : null, draw);
             String name = HudStyle.fit(font, ClientState.str(q, "name"), TRACKER_WIDTH - 29);
