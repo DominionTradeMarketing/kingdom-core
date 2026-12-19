@@ -2223,11 +2223,17 @@ public final class PlaytestClient {
             Entity h = hydra();
             if (h == null || h.getParts() == null || t > 340) return true;
             Entity near = null;
-            for (Entity part : h.getParts()) {
-                // Heads that haven't grown yet park far away (at the world origin): only parts on the body count.
-                // Not a head: an open mouth is Twilight Forest's own rule; this checks our body hits.
-                if (part.getBbWidth() > 0.1f && part.distanceTo(h) < 12 && !part.getClass().getSimpleName().contains("Head")
-                        && (near == null || part.getBoundingBox().distanceToSqr(mc.player.getEyePosition()) < near.getBoundingBox().distanceToSqr(mc.player.getEyePosition()))) near = part;
+            // The body, legs and tail (HydraSmallPart) first: they sit still on the body. A neck sways, so by the time the
+            // swing reaches the server it can be out of the server's reach and the hit is dropped without a word
+            // (main run 50436893118: two swings at a HydraNeck 1.7 blocks away did nothing).
+            for (int pass = 0; pass < 2 && near == null; pass++) {
+                for (Entity part : h.getParts()) {
+                    String kind = part.getClass().getSimpleName();
+                    // Heads that haven't grown yet park far away (at the world origin): only parts on the body count.
+                    // Not a head: an open mouth is Twilight Forest's own rule; this checks our body hits.
+                    if (part.getBbWidth() > 0.1f && part.distanceTo(h) < 12 && !kind.contains("Head") && (pass == 1 || kind.contains("SmallPart"))
+                            && (near == null || part.getBoundingBox().distanceToSqr(mc.player.getEyePosition()) < near.getBoundingBox().distanceToSqr(mc.player.getEyePosition()))) near = part;
+                }
             }
             if (near == null) return true;
             double reach = Math.sqrt(near.getBoundingBox().distanceToSqr(mc.player.getEyePosition()));
@@ -2238,7 +2244,9 @@ public final class PlaytestClient {
                 else if (health < hydraStartDist) return true; // the first swing landed once the health synced
                 if (hydraSwings >= 2) return true;
                 hydraSwings++;
-                note(String.format(Locale.ROOT, "swing %d at a Hydra %s %.1f blocks away after %d ticks", hydraSwings, near.getClass().getSimpleName(), reach, t));
+                var le = (net.minecraft.world.entity.LivingEntity) h;
+                note(String.format(Locale.ROOT, "swing %d at a Hydra %s (%.1f wide) %.1f blocks away after %d ticks, health %.1f, hurtTime %d, invulnerable %d",
+                        hydraSwings, near.getClass().getSimpleName(), near.getBbWidth(), reach, t, health, le.hurtTime, le.invulnerableTime));
                 mc.gameMode.attack(mc.player, near);
                 mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
                 return false;
