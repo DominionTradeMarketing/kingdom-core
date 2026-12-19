@@ -587,7 +587,189 @@ def make_rootmother(name="rootmother", seed=52):
     return g.img
 
 
-ACT2 = ["drowned_bishop", "forge_titan", "rootmother"]
+# ---- boss 12: Sereth, the Storm Wyrm -----------------------------------------------------------------------------
+SLATE = Ramp("141a26", "1e2838", "2c3a50", "40546e", "5a7090")          # storm-slate scales
+BELLY = Ramp("2a2e3a", "464c5c", "6a7284", "9098a8")                    # pale underplates
+STORM = Ramp("0e3a5a", "1a6a9a", "3aa6e0", "8ad8ff", "e6f8ff")          # lightning glow
+HORN = Ramp("1a1612", "34302a", "585244", "807a68")
+MEMBRANE = Ramp("101828", "1c2a40", "2a3e5c", "3c5678")
+
+
+def _scales(mat, ramp, glow, seed, every=5):
+    """Paint fn: base mat plus staggered scale rows; glow = a lightning seam colour every so often."""
+    def fn(geo, faces):
+        mat(geo, faces)
+        for face, (fx, fy, w, h) in faces.items():
+            if w == 0 or h == 0:
+                continue
+            for y in range(0, h, 2):
+                off = (y // 2) % 2
+                for x in range(off, w, 3):
+                    put(geo, faces, face, x, y, ramp[1])
+            if glow:
+                for x in range((seed % every), w, every):
+                    for y in range(h):
+                        if (x * 7 + y * 3 + seed) % 5 == 0:
+                            put(geo, faces, face, x, y, glow)
+    return fn
+
+
+def make_storm_wyrm(name="storm_wyrm", seed=54):
+    """Sereth, the Storm Wyrm (Act 2 boss 12): a long four-legged storm dragon on a thunder peak. Slate scales with
+    blue lightning seams, a pale ridged belly, a long neck and horned wedge head with a glowing throat, ragged
+    membrane wings it mostly keeps folded, and a long tail ending in a forked lightning blade.
+    Refs: Monster Hunter's Kirin and Rathalos (stance, wing fold), Skyrim dragons (neck and wedge head); kept
+    original."""
+    g = S.Model(name, 256, 256, seed)
+    scale = _scales(Mat(SLATE, seed=seed, scale=2.2, lo=0.3, hi=0.7), SLATE, None, seed)
+    scale_g = _scales(Mat(SLATE, seed=seed + 1, scale=2.2, lo=0.3, hi=0.7), SLATE, STORM[3], seed + 1, every=4)
+    scale_d = _scales(Mat(SLATE, mid=1, seed=seed + 2, scale=2.2, lo=0.3, hi=0.7), SLATE, None, seed + 2)
+    belly = Mat(BELLY, seed=seed + 3, scale=1.4, streak=True, lo=0.3, hi=0.7)
+    horn = Mat(HORN, seed=seed + 4, scale=1.2, streak=True)
+    claw = Mat(HORN, mid=1, seed=seed + 5, scale=1.0)
+    wing = S.ragged_plane(Mat(MEMBRANE, seed=seed + 6, scale=1.6, streak=True, ao=False), var=4, holes=0.05, seed=seed)
+
+    def bolt(geo, f):
+        for face in ("north", "south", "east", "west", "top", "bottom"):
+            x0, y0, fw, fh = f[face]
+            for y in range(fh):
+                for x in range(fw):
+                    put(geo, f, face, x, y, STORM[4] if (x + y) % 3 == 0 else STORM[3])
+
+    def head_paint(geo, f):
+        scale(geo, f)
+        fx, fy, w, h = f["north"]
+        rect(geo, f, "north", 0, 0, w, 1, SLATE[0])
+        for ex in (0, w - 2):                                       # eyes on the sides of the snout front
+            rect(geo, f, "north", ex, 1, 2, 1, STORM[4])
+        rect(geo, f, "north", 1, h - 2, w - 2, 1, STORM[2])         # glowing mouth line
+        for face in ("east", "west"):
+            x0, y0, fw, fh = f[face]
+            if fw > 2:
+                rect(geo, f, face, 1, 1, 2, 1, STORM[4])            # side eye
+                rect(geo, f, face, 0, fh - 2, fw, 1, STORM[2])
+
+    root = g.bone("root", (0, 0, 0))
+    body = g.bone("body", (0, 16, 0), root)
+    g.cube(body, (-7, 12, -12), (14, 11, 24), scale_g)                                     # barrel
+    g.cube(body, (-6, 11, -11), (12, 2, 22), belly)                                        # belly plates
+    for z in range(-10, 12, 4):
+        g.cube(body, (-1, 23, z), (2, 3, 2), horn)                                         # back ridge spikes
+    chest = g.bone("chest", (0, 18, -12), body)
+    g.cube(chest, (-6, 13, -18), (12, 11, 7), scale)
+    neck = g.bone("neck", (0, 21, -17), chest, rotation=(-35, 0, 0))
+    g.cube(neck, (-3.5, 18, -27), (7, 7, 11), scale)
+    g.cube(neck, (-3, 17.5, -27), (6, 1, 11), belly)
+    neck2 = g.bone("neck2", (0, 21, -26), neck, rotation=(20, 0, 0))
+    g.cube(neck2, (-3, 18.5, -34), (6, 6, 9), scale_g)
+    head = g.bone("head", (0, 21, -34), neck2, rotation=(15, 0, 0))
+    g.cube(head, (-4, 18, -41), (8, 7, 8), head_paint)                                     # skull
+    g.cube(head, (-3, 18, -48), (6, 4, 7), head_paint)                                     # snout
+    jaw = g.bone("jaw", (0, 18.5, -41), head)
+    g.cube(jaw, (-2.5, 16, -47.5), (5, 2, 7), belly)
+    for sx in (-1, 1):
+        g.cube(head, (2.5 * sx - 1, 24, -38), (2, 2, 9), horn, rot=(-25, 12 * sx, 0), pivot=(2.5 * sx, 24, -38))   # swept horns
+        g.cube(head, (2.5 * sx - 0.5, 26.5, -29), (1, 1, 5), claw, rot=(-45, 12 * sx, 0), pivot=(2.5 * sx, 24, -38))
+    for side, sx in (("right", -1), ("left", 1)):
+        xo = lambda a, w: (a if sx > 0 else -a - w)  # noqa: E731
+        for part, pz in (("front", -8), ("back", 8)):
+            leg = g.bone(f"{part}_{side}_leg", (6 * sx, 16, pz), body)
+            g.cube(leg, (xo(5, 4), 6, pz - 2.5), (4, 11, 5), scale_d)
+            g.cube(leg, (xo(5.5, 3), 0, pz - 2), (3, 7, 4), scale)
+            g.cube(leg, (xo(5, 4), 0, pz - 4), (4, 1, 2), claw)                              # toe claws
+        w = g.bone(f"{side}_wing", (6 * sx, 23, -6), body, rotation=(-10, -70 * sx, -25 * sx))   # folded back along the flank
+        g.cube(w, (xo(6, 16), 22, -7), (16, 2, 2), scale_d)                                  # wing arm
+        g.cube(w, (xo(21, 2), 20, -7), (2, 2, 2), claw)
+        tip = g.bone(f"{side}_wingtip", (22 * sx, 23, -6), w, rotation=(0, 40 * sx, 0))
+        g.cube(tip, (xo(22, 14), 22.5, -6.5), (14, 1, 1), scale_d)
+        g.plane(w, (xo(6, 16), 8, -6), 16, 14, wing)                                          # membrane under the arm
+        g.plane(tip, (xo(22, 14), 11, -6), 14, 12, wing)
+    tail = g.bone("tail", (0, 18, 12), body)
+    g.cube(tail, (-4.5, 14, 12), (9, 7, 12), scale)
+    tail2 = g.bone("tail2", (0, 17, 24), tail)
+    g.cube(tail2, (-3, 14.5, 24), (6, 5, 12), scale_g)
+    tail3 = g.bone("tail3", (0, 17, 36), tail2)
+    g.cube(tail3, (-2, 15, 36), (4, 3, 10), scale)
+    blade = g.bone("tail_blade", (0, 16.5, 46), tail3)
+    g.cube(blade, (-4, 16, 46), (3, 1, 6), bolt, rot=(0, 25, 0), pivot=(0, 16.5, 46))
+    g.cube(blade, (1, 16, 46), (3, 1, 6), bolt, rot=(0, -25, 0), pivot=(0, 16.5, 46))
+
+    # ---- animations (StormWyrm.java: idle, walk, attack, breath, dive, call, storm, dazed) ----
+    I = 3.0
+    idle = {
+        "body": {"position": osc(I, (0, 0.4, 0))},
+        "neck": {"rotation": osc(I, (3, 4, 0), (0, 0, 0), 0.4)},
+        "head": {"rotation": osc(I, (4, 6, 0), (0, 0, 0), 0.9)},
+        "jaw": {"rotation": osc(I / 2, (4, 0, 0), (4, 0, 0))},
+        "tail": {"rotation": osc(I, (0, 10, 0))}, "tail2": {"rotation": osc(I, (0, 14, 0), (0, 0, 0), 0.6)},
+        "tail3": {"rotation": osc(I, (0, 18, 0), (0, 0, 0), 1.2)},
+        "right_wing": {"rotation": osc(I, (0, 0, 3))}, "left_wing": {"rotation": osc(I, (0, 0, -3))},
+    }
+    W = 1.1
+    walk = {
+        "front_right_leg": {"rotation": osc(W, (30, 0, 0))}, "back_left_leg": {"rotation": osc(W, (30, 0, 0))},
+        "front_left_leg": {"rotation": osc(W, (-30, 0, 0))}, "back_right_leg": {"rotation": osc(W, (-30, 0, 0))},
+        "body": {"position": osc(W, (0, 0.6, 0), (0, 0, 0), 0, 2), "rotation": osc(W, (0, 4, 0))},
+        "neck": {"rotation": osc(W, (4, -6, 0))}, "head": {"rotation": osc(W, (-4, 6, 0))},
+        "tail": {"rotation": osc(W, (0, -12, 0))}, "tail2": {"rotation": osc(W, (0, -16, 0), (0, 0, 0), 0.6)},
+        "tail3": {"rotation": osc(W, (0, -20, 0), (0, 0, 0), 1.2)},
+    }
+    attack = {  # snapping bite
+        "neck": {"rotation": keys((0, [0, 0, 0]), (0.3, [-20, 0, 0]), (0.45, [30, 0, 0]), (0.8, [0, 0, 0]))},
+        "head": {"rotation": keys((0, [0, 0, 0]), (0.3, [-15, 0, 0]), (0.45, [15, 0, 0]), (0.8, [0, 0, 0]))},
+        "jaw": {"rotation": keys((0, [0, 0, 0]), (0.3, [40, 0, 0]), (0.45, [0, 0, 0]), (0.8, [0, 0, 0]))},
+    }
+    breath = {  # rears its head, then sweeps a crackling breath forward (fires at 0.9 s, lasts to 1.6 s)
+        "neck": {"rotation": keys((0, [0, 0, 0]), (0.7, [-30, 0, 0]), (0.9, [20, 0, 0]), (1.6, [20, 0, 0]), (2.0, [0, 0, 0]))},
+        "head": {"rotation": keys((0, [0, 0, 0]), (0.7, [-20, 0, 0]), (0.9, [10, 0, 0]), (1.6, [10, 0, 0]), (2.0, [0, 0, 0]))},
+        "jaw": {"rotation": keys((0, [0, 0, 0]), (0.7, [10, 0, 0]), (0.9, [45, 0, 0]), (1.6, [45, 0, 0]), (2.0, [0, 0, 0]))},
+        "right_wing": {"rotation": keys((0, [0, 0, 0]), (0.7, [0, 0, 25]), (1.6, [0, 0, 25]), (2.0, [0, 0, 0]))},
+        "left_wing": {"rotation": keys((0, [0, 0, 0]), (0.7, [0, 0, -25]), (1.6, [0, 0, -25]), (2.0, [0, 0, 0]))},
+    }
+    dive = {  # crouch low, wings half open, then the lunge (Java moves it)
+        "body": {"position": keys((0, [0, 0, 0]), (0.6, [0, -3, 0]), (0.8, [0, 1, 0]), (1.4, [0, 0, 0]))},
+        "neck": {"rotation": keys((0, [0, 0, 0]), (0.6, [25, 0, 0]), (0.8, [10, 0, 0]), (1.4, [0, 0, 0]))},
+        "right_wing": {"rotation": keys((0, [0, 0, 0]), (0.6, [0, 0, 50]), (1.2, [0, 0, 50]), (1.4, [0, 0, 0]))},
+        "left_wing": {"rotation": keys((0, [0, 0, 0]), (0.6, [0, 0, -50]), (1.2, [0, 0, -50]), (1.4, [0, 0, 0]))},
+        "front_right_leg": {"rotation": keys((0, [0, 0, 0]), (0.6, [30, 0, 0]), (0.8, [-50, 0, 0]), (1.4, [0, 0, 0]))},
+        "front_left_leg": {"rotation": keys((0, [0, 0, 0]), (0.6, [30, 0, 0]), (0.8, [-50, 0, 0]), (1.4, [0, 0, 0]))},
+    }
+    call = {  # head up to the sky, roars the lightning down
+        "neck": {"rotation": keys((0, [0, 0, 0]), (0.5, [-55, 0, 0]), (1.3, [-55, 0, 0]), (1.6, [0, 0, 0]))},
+        "head": {"rotation": keys((0, [0, 0, 0]), (0.5, [-25, 0, 0]), (1.3, [-25, 0, 0]), (1.6, [0, 0, 0]))},
+        "jaw": {"rotation": keys((0, [0, 0, 0]), (0.5, [40, 0, 0]), (1.3, [40, 0, 0]), (1.6, [0, 0, 0]))},
+    }
+    storm = {  # rears up on the back legs, wings spread wide
+        "body": {"rotation": keys((0, [0, 0, 0]), (0.6, [-30, 0, 0]), (1.8, [-30, 0, 0]), (2.2, [0, 0, 0]))},
+        "right_wing": {"rotation": keys((0, [0, 0, 0]), (0.6, [-60, 0, 70]), (1.8, [-60, 0, 70]), (2.2, [0, 0, 0]))},
+        "left_wing": {"rotation": keys((0, [0, 0, 0]), (0.6, [-60, 0, -70]), (1.8, [-60, 0, -70]), (2.2, [0, 0, 0]))},
+        "right_wingtip": {"rotation": keys((0, [0, 0, 0]), (0.6, [0, 0, 30]), (1.8, [0, 0, 30]), (2.2, [0, 0, 0]))},
+        "left_wingtip": {"rotation": keys((0, [0, 0, 0]), (0.6, [0, 0, -30]), (1.8, [0, 0, -30]), (2.2, [0, 0, 0]))},
+        "neck": {"rotation": keys((0, [0, 0, 0]), (0.6, [-20, 0, 0]), (1.8, [-20, 0, 0]), (2.2, [0, 0, 0]))},
+        "jaw": {"rotation": keys((0, [0, 0, 0]), (0.6, [40, 0, 0]), (1.8, [40, 0, 0]), (2.2, [0, 0, 0]))},
+    }
+    D = 1.6
+    dazed = {  # skidded into the ground: belly down, neck slumped, wings sprawled
+        "body": {"position": osc(D, (0, 0.3, 0), (0, -4, 0))},
+        "neck": {"rotation": osc(D, (3, 6, 0), (35, 0, 0))},
+        "head": {"rotation": osc(D, (4, 0, 8), (10, 0, 0), 0.5)},
+        "right_wing": {"rotation": osc(D, (0, 0, 3), (0, 0, 45))}, "left_wing": {"rotation": osc(D, (0, 0, -3), (0, 0, -45))},
+        "front_right_leg": {"rotation": osc(D, (2, 0, 0), (-40, 0, 20))}, "front_left_leg": {"rotation": osc(D, (2, 0, 0), (-40, 0, -20))},
+    }
+    g.write({
+        "idle": {"loop": True, "animation_length": I, "bones": idle},
+        "walk": {"loop": True, "animation_length": W, "bones": walk},
+        "attack": {"loop": False, "animation_length": 0.8, "bones": attack},
+        "breath": {"loop": False, "animation_length": 2.0, "bones": breath},
+        "dive": {"loop": False, "animation_length": 1.4, "bones": dive},
+        "call": {"loop": False, "animation_length": 1.6, "bones": call},
+        "storm": {"loop": False, "animation_length": 2.2, "bones": storm},
+        "dazed": {"loop": True, "animation_length": D, "bones": dazed},
+    }, bounds=(7, 5))
+    return g.img
+
+
+ACT2 = ["drowned_bishop", "forge_titan", "rootmother", "storm_wyrm"]
 
 
 if __name__ == "__main__":

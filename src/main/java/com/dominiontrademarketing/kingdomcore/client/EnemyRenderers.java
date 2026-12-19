@@ -75,6 +75,7 @@ public final class EnemyRenderers {
         event.registerEntityRenderer(com.dominiontrademarketing.kingdomcore.registry.ModGateBosses.DROWNED_BISHOP.get(), c -> scaledGeo(c, "drowned_bishop", 1.0f, 1.4f));
         event.registerEntityRenderer(com.dominiontrademarketing.kingdomcore.registry.ModGateBosses.FORGE_TITAN.get(), ForgeTitanRenderer::new);
         event.registerEntityRenderer(com.dominiontrademarketing.kingdomcore.registry.ModGateBosses.ROOTMOTHER.get(), c -> scaledGeo(c, "rootmother", 1.0f, 1.8f));
+        event.registerEntityRenderer(com.dominiontrademarketing.kingdomcore.registry.ModGateBosses.STORM_WYRM.get(), c -> scaledGeo(c, "storm_wyrm", 1.4f, 2.0f));
     }
 
     static <T extends net.minecraft.world.entity.Entity & software.bernie.geckolib.animatable.GeoAnimatable> ScaledGeoRenderer<T> scaledGeo(

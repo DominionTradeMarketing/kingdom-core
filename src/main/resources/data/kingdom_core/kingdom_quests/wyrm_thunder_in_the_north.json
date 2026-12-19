@@ -1,0 +1,18 @@
+{
+  "name": "Thunder in the North",
+  "giver": "tavern",
+  "requires_quest": "slay_the_rootmother",
+  "description": "The grove is quiet now, but the northwest sky never is. Lightning falls on the same peak night after night, and harpies have flocked down from it to raid the passes. Drive them back.",
+  "objectives": [
+    {
+      "type": "kill",
+      "target": "kingdom_core:cliff_harpy",
+      "text": "Harpies driven off",
+      "hint": "Follow the arrow. They dive: hit them as they land.",
+      "count": 10
+    }
+  ],
+  "rewards": {
+    "coins": 380
+  }
+}

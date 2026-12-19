@@ -1,0 +1,22 @@
+{
+  "_comment": "Bestiary entry. Text is Draft. dungeon links to kingdom_dungeons; king_bounty is the King's one-time reward.",
+  "name": "Storm Wyrm",
+  "entity": "kingdom_core:storm_wyrm",
+  "icon": "kingdom_core:storm_wyrm_trophy",
+  "order": 12,
+  "dungeon": "storm_wyrm",
+  "where": "A thunder peak high in the mountains far to the northwest, past the Rootmother's grove. The Dungeon Scout can point the way.",
+  "description": "A storm dragon that nests where the lightning falls thickest. Its scales carry the storm, and it dives on anyone who keeps their distance.",
+  "tips": [
+    "A blue ring on the ground means lightning is about to strike there. Step out of it.",
+    "When a blue lane points at you, it is about to dive. Sidestep: if it hits nobody it skids and lies dazed.",
+    "A crackling lane in front of it is its breath. Step out of the lane.",
+    "At 66% and 33% health it calls the storm. Get close: the eye of the storm is safe, and it stands still.",
+    "Staying far away never works: it dives on anyone at range."
+  ],
+  "drops": [
+    "Stormscale (gear tier 14 part)",
+    "Storm Wyrm trophy (first clear)"
+  ],
+  "king_bounty": 260
+}

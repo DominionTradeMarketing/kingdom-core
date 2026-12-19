@@ -34,7 +34,8 @@ public final class ModItems {
      * Twilight Forest trophies). Textures: tools/enemies/act2_items.py.
      */
     public static final List<String> GATE_PARTS = List.of("tideglass", "drowned_bishop_trophy", "emberiron", "forge_titan_trophy",
-            "heartwood", "rootmother_trophy");
+            "heartwood", "rootmother_trophy",
+            "stormscale", "storm_wyrm_trophy");
 
     /** Secret items from the rare bosses (not craftable, not in the creative tabs). */
     public static final List<String> SECRETS = List.of("tollbreaker_maul", "gelheart_chestplate", "crimson_kiss", "moonhide_hood",
@@ -94,6 +95,7 @@ public final class ModItems {
         egg("drowned_bishop", ModGateBosses.DROWNED_BISHOP, 0x28444c, 0xd0aa48);
         egg("forge_titan", ModGateBosses.FORGE_TITAN, 0x2a2c30, 0xff7a1e);
         egg("rootmother", ModGateBosses.ROOTMOTHER, 0x3a2a1c, 0x8a4ab0);
+        egg("storm_wyrm", ModGateBosses.STORM_WYRM, 0x1e2838, 0x3aa6e0);
         for (String id : GATE_PARTS) DROP_ITEMS.add(ITEMS.registerSimpleItem(id));
         ITEMS.register("tollbreaker_maul", SecretItems.TollbreakerMaul::new);
         ITEMS.register("crimson_kiss", SecretItems.CrimsonKiss::new);

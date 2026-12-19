@@ -153,4 +153,46 @@ ROOT_TROPHY = [
 ]
 draw(ROOT_TROPHY, {"o": "140c08", "L": "7a5236", "H": "5e3e28", "M": "44291a", "D": "2c1a10", "P": "6a3a8e", "p": "9a62c0",
                    "B": "3a2416", "A": "c8781a", "Y": "ffc23a"}, "rootmother_trophy")
+# Stormscale: a dark slate scale with a bright lightning crack across it (Sereth the Storm Wyrm, gear tier 14 part).
+STORMSCALE = [
+    "................",
+    "................",
+    "......oooo......",
+    ".....oLLHHo.....",
+    "....oLHHHMMo....",
+    "...oLHHHWMMDo...",
+    "...oHHHWBMMDo...",
+    "..oHHMWBMMMDDo..",
+    "..oHMMBWWMMDDo..",
+    "..oMMMMMBWMDDo..",
+    "...oMMMMWBDDo...",
+    "...oDMMMMBDDo...",
+    "....oDDMDDDo....",
+    ".....oDDDDo.....",
+    "......oooo......",
+    "................",
+]
+draw(STORMSCALE, {"o": "0c101a", "L": "5a7090", "H": "40546e", "M": "2c3a50", "D": "1e2838", "B": "3aa6e0", "W": "e6f8ff"}, "stormscale")
+
+# Storm Wyrm trophy: its horned wedge head in profile with a glowing eye and a crackling mouth.
+WYRM_TROPHY = [
+    "................",
+    ".hh.............",
+    "..hh............",
+    "...hhoooo.......",
+    "....oLHHHoo.....",
+    "...oLHWHHHHoo...",
+    "...oHHHHHHHHHo..",
+    "..oHHMMMHHHHHHo.",
+    "..oHMMMMBBBBBBo.",
+    "..oMMMMMbbbbbo..",
+    "..oMMMMMMMMMo...",
+    "...oDDMMDDDo....",
+    "....oDDDDDo.....",
+    ".....ooooo......",
+    "................",
+    "................",
+]
+draw(WYRM_TROPHY, {"o": "0c101a", "L": "5a7090", "H": "40546e", "M": "2c3a50", "D": "1e2838", "B": "8ad8ff", "b": "3aa6e0",
+                   "W": "e6f8ff", "h": "807a68"}, "storm_wyrm_trophy")
 print("wrote item icons")
