@@ -1880,14 +1880,15 @@ public final class PlaytestClient {
         for (RareBosses.Boss boss : RareBosses.BOSSES) {
             if (boss.nightOnly()) cmd(s, "time set midnight");
             cmd(s, "kingdom admin rareboss spawn " + boss.id());
-            waitTicks(s, 80);
-            check(s, () -> {
-                boolean seen = false;
+            // In a targeted run this is the first visit to the wilds: the server is still making the land around
+            // the player, so the boss can take longer than a fixed few seconds to reach the client. Wait for it.
+            waitFor(s, boss.name() + " to appear", () -> {
                 for (Entity e : Minecraft.getInstance().level.entitiesForRendering()) {
-                    if (e.getType() == boss.type().get()) seen = true;
+                    if (e.getType() == boss.type().get()) return true;
                 }
-                return seen ? null : boss.name() + " didn't appear (chat: " + chatSince() + ")";
-            });
+                return false;
+            }, 20 * 30);
+            waitTicks(s, 20);
             shot(s, "rareboss-" + boss.id());
             cmd(s, "kingdom admin rareboss clear");
             cmd(s, "time set noon");
