@@ -405,7 +405,7 @@ public final class KingdomCommand {
                                             c.getSource().sendSuccess(() -> msg, true);
                                             return 1;
                                         })))))
-                // Story lock: open a boss fight for a player by skipping its lead-up story parts (console too).
+                // Story lock: open a boss fight for a player by skipping its lead-up story parts (console too); "all" = every boss.
                 .then(Commands.literal("story").then(Commands.literal("unlock").then(Commands.argument("player", EntityArgument.player())
                         .then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)
                                 .executes(c -> {

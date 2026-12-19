@@ -152,9 +152,16 @@ public final class StoryChains {
 
     /**
      * Admin: hands in the lead-up story parts of a boss for a player without the quests' rewards, so the fight is
-     * open to them (a friend who joined late, or a play test). The fight quest then starts by itself.
+     * open to them (a friend who joined late, or a play test). The fight quest then starts by itself. "all" as the boss
+     * does it for every boss.
      */
     public static Component adminUnlock(ServerPlayer target, String bossId) {
+        if (bossId.equals("all")) {
+            // every boss at once: play tests that enter several dungeons, or an admin's test character
+            for (Chain each : chains()) adminUnlock(target, each.boss());
+            return com.dominiontrademarketing.kingdomcore.util.Chat.info(target.getGameProfile().getName()
+                    + ": every boss story's lead-up is done. They can fight any boss now.");
+        }
         Chain c = chainFor(bossId);
         if (c == null) return com.dominiontrademarketing.kingdomcore.util.Chat.error("No boss story for '" + bossId + "'.");
         KingdomData data = KingdomData.get(target.server);

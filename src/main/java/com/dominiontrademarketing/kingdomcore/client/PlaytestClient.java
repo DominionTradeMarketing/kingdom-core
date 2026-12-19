@@ -730,7 +730,8 @@ public final class PlaytestClient {
             return told ? null : "the sealed Naga gate didn't say which story part is next (chat: " + chatSince() + ")";
         });
         shot(s, "naga-gate-sealed");
-        cmd(s, "kingdom admin story unlock @s naga");
+        // every boss, not just the Naga: later steps and sections enter other bosses' gates too (the Hydra raid win)
+        cmd(s, "kingdom admin story unlock @s all");
         waitTicks(s, 10);
         cmd(s, "kingdom dungeon enter naga private");
         waitFor(s, "the Naga arena", () -> Minecraft.getInstance().level.dimension().location().toString().equals("kingdom_core:dungeons"), 400);
