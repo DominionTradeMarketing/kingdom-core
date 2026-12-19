@@ -1913,21 +1913,31 @@ public final class PlaytestClient {
         });
         // a wall right behind: the camera comes in and never ends up inside the stone
         later(s, x -> {
-            cmd(x, String.format(Locale.ROOT, "fill %d 181 %d %d 184 %d minecraft:stone", (int) Math.floor(home[0]) - 3, (int) Math.floor(home[2]) - 3,
+            cmd(x, String.format(Locale.ROOT, "fill %d 181 %d %d 186 %d minecraft:stone", (int) Math.floor(home[0]) - 3, (int) Math.floor(home[2]) - 3,
                     (int) Math.floor(home[0]) + 3, (int) Math.floor(home[2]) - 3));
             cmd(x, String.format(Locale.ROOT, "tp @s %.1f 181 %.1f 0 0", home[0], home[2]));
         });
-        waitTicks(s, 30);
+        waitTicks(s, 5);
+        run(s, () -> {
+            Minecraft.getInstance().player.setYRot(0);
+            Minecraft.getInstance().player.setXRot(0);
+        });
+        waitTicks(s, 25);
         shot(s, "camera-wall-behind");
         check(s, () -> {
             Minecraft mc = Minecraft.getInstance();
             var cam = mc.gameRenderer.getMainCamera().getPosition();
             var state = mc.level.getBlockState(net.minecraft.core.BlockPos.containing(cam));
-            note(String.format(Locale.ROOT, "wall behind: camera %.2f blocks from the eyes, in %s", ShoulderCam.lastDistance, state.getBlock()));
-            if (ShoulderCam.lastDistance > 2.4) return "camera went through the wall 2 blocks behind (" + ShoulderCam.lastDistance + ")";
-            return state.isSolidRender(mc.level, net.minecraft.core.BlockPos.containing(cam)) ? "camera ended up inside the wall" : null;
+            var eye = mc.player.getEyePosition(1f);
+            var clip = mc.level.clip(new net.minecraft.world.level.ClipContext(eye, cam, net.minecraft.world.level.ClipContext.Block.VISUAL,
+                    net.minecraft.world.level.ClipContext.Fluid.NONE, mc.player));
+            note(String.format(Locale.ROOT, "wall behind: camera %.2f blocks from the eyes (pitch %.1f), in %s, line of sight %s", ShoulderCam.lastDistance,
+                    mc.player.getXRot(), state.getBlock(), clip.getType()));
+            if (state.isSolidRender(mc.level, net.minecraft.core.BlockPos.containing(cam))) return "camera ended up inside the wall";
+            if (clip.getType() != net.minecraft.world.phys.HitResult.Type.MISS) return "camera is behind the wall (a block between it and the player)";
+            return ShoulderCam.lastDistance > 2.4 && Math.abs(mc.player.getXRot()) < 20 ? "camera went through the wall 2 blocks behind (" + ShoulderCam.lastDistance + ")" : null;
         });
-        later(s, x -> cmd(x, String.format(Locale.ROOT, "fill %d 181 %d %d 184 %d minecraft:air", (int) Math.floor(home[0]) - 3, (int) Math.floor(home[2]) - 3,
+        later(s, x -> cmd(x, String.format(Locale.ROOT, "fill %d 181 %d %d 186 %d minecraft:air", (int) Math.floor(home[0]) - 3, (int) Math.floor(home[2]) - 3,
                 (int) Math.floor(home[0]) + 3, (int) Math.floor(home[2]) - 3)));
         // first person: strafing right tilts the view
         final float[] most = new float[1];
