@@ -485,6 +485,37 @@ public final class CaveEntrances {
     }
 
     /**
+     * Works out the entrance a stair block belongs to (for one that lost its lamp posts): climbs the run of entrance
+     * stairs up to the top step, finds the middle of the three-wide flight, then reads it as {@link #infer} does. Null
+     * unless at least {@link #MIN_STEPS} steps go down in a straight run, three wide, with lined or earthen walls (a
+     * village or ruin staircase is left alone).
+     */
+    @Nullable
+    public static Entrance inferFromStair(net.minecraft.world.level.LevelReader level, BlockPos stair) {
+        BlockState st = level.getBlockState(stair);
+        if (!entranceStair(st) || !st.hasProperty(StairBlock.FACING)) return null;
+        Direction d = st.getValue(StairBlock.FACING).getOpposite(); // the way down
+        BlockPos top = stair;
+        for (int i = 0; i < STRAIGHT_MAX + SECOND_MAX + 4 && entranceStair(level.getBlockState(top.relative(d.getOpposite()).above())); i++) {
+            top = top.relative(d.getOpposite()).above();
+        }
+        Direction cw = d.getClockWise();
+        // the middle column has a step on both sides
+        BlockPos mid = null;
+        for (int w = -1; w <= 1 && mid == null; w++) {
+            BlockPos c = top.relative(cw, w);
+            if (entranceStair(level.getBlockState(c)) && entranceStair(level.getBlockState(c.relative(cw))) && entranceStair(level.getBlockState(c.relative(cw, -1)))) mid = c;
+        }
+        if (mid == null) return null;
+        int run = 0;
+        while (run < STRAIGHT_MAX + 2 && entranceStair(level.getBlockState(mid.relative(d, run + 1).below(run + 1)))) run++;
+        if (run + 1 < MIN_STEPS) return null;
+        BlockPos lamp = mid.relative(d, -2).relative(cw, 2).above(3);
+        Entrance e = infer(level, lamp);
+        return e != null && e.dir() == d && e.steps() + 1 >= MIN_STEPS ? e : null;
+    }
+
+    /**
      * Works out the entrance a lamp post belongs to, from the blocks: {@code lamp} is the lantern on top of the post
      * (two spruce fences under it). Null if it isn't an entrance's lamp post.
      */

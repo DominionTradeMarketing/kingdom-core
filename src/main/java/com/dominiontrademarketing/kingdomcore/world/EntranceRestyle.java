@@ -1,10 +1,13 @@
 package com.dominiontrademarketing.kingdomcore.world;
 
 import java.util.Queue;
+
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicLong;
+
+import com.dominiontrademarketing.kingdomcore.KingdomCore;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -29,8 +32,8 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
  * {@link WorldGen#STYLE_PASS}. A couple of milliseconds a tick at most.
  */
 public final class EntranceRestyle {
-    /** 2: also closes up entrances that crowd another (chunks looked at by version 1 get another look). */
-    public static final int VERSION = 2;
+    /** 3: also closes up entrances that crowd another or sit by town (chunks looked at before get another look). */
+    public static final int VERSION = 3;
     private static final long BUDGET_NS = 2_000_000L;
     private static final Queue<Long> QUEUE = new ConcurrentLinkedQueue<>();
     private static final Set<Long> QUEUED = ConcurrentHashMap.newKeySet();
@@ -93,12 +96,48 @@ public final class EntranceRestyle {
         }
     }
 
+    /** Whether an entrance is in the ring round town where none should be (built before that rule, or the town moved). */
+    static boolean nearTown(ServerLevel level, BlockPos outside) {
+        BlockPos town = com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns.center(level.getServer());
+        return Math.hypot(outside.getX() - town.getX(), outside.getZ() - town.getZ()) < CaveEntrances.TOWN_GAP;
+    }
+
+    /** Closes an entrance up if it shouldn't be there: crowding a kept one, on kingdom land, or by town. */
+    private static boolean closeIfUnwanted(ServerLevel level, CaveEntrances.Entrance e) {
+        if (!CaveEntrances.crowded(e.outside().getX(), e.outside().getZ(), e.outside()) && !RavineFill.onKingdomLand(level, e.outside())
+                && !nearTown(level, e.outside())) return false;
+        CaveEntrances.remove(level, e);
+        EntranceBook.forget(level.getServer(), e.outside());
+        REMOVED.incrementAndGet();
+        return true;
+    }
+
     /** Looks for old-style entrances in one chunk and lines them. Returns how many. */
     static int check(ServerLevel level, LevelChunk chunk) {
         mark(chunk);
         int n = 0;
         ChunkPos cp = chunk.getPos();
         LevelChunkSection[] sections = chunk.getSections();
+        // By town an entrance may have lost its lamp posts to the roads and outskirts built there later (person
+        // 2026-12-19 04:36 UTC, screenshot at -4262 70 -1658: a half-buried stairway with a road post in it). There it
+        // is found by its stairs instead: a run of the entrance's stone brick steps going down.
+        if (nearTown(level, cp.getMiddleBlockPosition(64))) {
+            for (int i = 0; i < sections.length; i++) {
+                LevelChunkSection section = sections[i];
+                if (section.hasOnlyAir() || !section.getStates().maybeHas((BlockState st) -> st.is(Blocks.STONE_BRICK_STAIRS))) continue;
+                int baseY = level.getSectionYFromSectionIndex(i) << 4;
+                for (int x = 0; x < 16; x++) {
+                    for (int y = 0; y < 16; y++) {
+                        for (int z = 0; z < 16; z++) {
+                            if (!section.getBlockState(x, y, z).is(Blocks.STONE_BRICK_STAIRS)) continue;
+                            CaveEntrances.Entrance e = CaveEntrances.inferFromStair(level, new BlockPos(cp.getMinBlockX() + x, baseY + y, cp.getMinBlockZ() + z));
+                            if (e == null || !DONE.add(e.outside().asLong())) continue;
+                            if (closeIfUnwanted(level, e)) KingdomCore.LOGGER.info("Closed up a cave entrance by town at {} (found by its stairs)", e.outside().toShortString());
+                        }
+                    }
+                }
+            }
+        }
         for (int i = 0; i < sections.length; i++) {
             LevelChunkSection section = sections[i];
             if (section.hasOnlyAir() || !section.getStates().maybeHas((BlockState st) -> st.is(Blocks.LANTERN))
@@ -114,12 +153,7 @@ public final class EntranceRestyle {
                         if (e == null || !DONE.add(e.outside().asLong())) continue;
                         // too many entrances (person 2026-12-18 20:37 UTC): one that crowds another already kept, or
                         // that a kingdom was built around, is closed up again instead of kept
-                        if (CaveEntrances.crowded(e.outside().getX(), e.outside().getZ(), e.outside()) || RavineFill.onKingdomLand(level, e.outside())) {
-                            CaveEntrances.remove(level, e);
-                            EntranceBook.forget(level.getServer(), e.outside());
-                            REMOVED.incrementAndGet();
-                            continue;
-                        }
+                        if (closeIfUnwanted(level, e)) continue;
                         CaveEntrances.restyle(level, e);
                         EntranceBook.remember(level.getServer(), e.outside());
                         RESTYLED.incrementAndGet();
@@ -201,6 +235,12 @@ public final class EntranceRestyle {
         }
         if (e == null) return bad.isEmpty() ? "OK " + built.size() + " entrances keep their distance; no spot to close one up" : "FAIL " + bad;
         if (!CaveEntrances.crowded(e.outside().getX() + 20, e.outside().getZ(), null)) bad.add("a new entrance is not counted for the gap rule");
+        // one that lost its lamp posts is still found, by any of its steps
+        BlockPos step3 = e.outside().relative(e.dir(), 5).below(4);
+        CaveEntrances.Entrance byStair = CaveEntrances.inferFromStair(level, step3);
+        if (byStair == null || !byStair.outside().equals(e.outside()) || byStair.dir() != e.dir()) {
+            bad.add("entrance " + e + " not found again from its step at " + step3.toShortString() + " (got " + byStair + ")");
+        }
         int changed = CaveEntrances.remove(level, e);
         EntranceBook.forget(level.getServer(), e.outside());
         Direction d = e.dir(), side = e.steps2() > 0 ? e.turn() : d.getClockWise();
