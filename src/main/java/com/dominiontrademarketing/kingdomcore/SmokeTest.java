@@ -192,7 +192,7 @@ public final class SmokeTest {
         check(failures, "progress_naga advancement", server.getAdvancements().get(ResourceLocation.parse("twilightforest:progress_naga")) != null);
 
         // Every boss dungeon: its file, its advancement, its arena (each theme) and its boss spawning with a home point.
-        check(failures, "9 boss dungeons", Definitions.dungeons().size() == 9);
+        check(failures, "10 boss dungeons", Definitions.dungeons().size() == 10);
         List<String> arenas = new ArrayList<>();
         int slot = 0;
         for (var def : Definitions.dungeons().values()) {
