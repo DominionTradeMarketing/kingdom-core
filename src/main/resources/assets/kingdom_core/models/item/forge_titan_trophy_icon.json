@@ -1,0 +1,278 @@
+{
+ "_comment": "Made by tools/enemies/boss_trophy.py: the slot icon (head in front of a gold ring).",
+ "parent": "minecraft:block/block",
+ "render_type": "minecraft:cutout",
+ "gui_light": "front",
+ "textures": {
+  "all": "kingdom_core:block/forge_titan_trophy",
+  "particle": "kingdom_core:block/forge_titan_trophy",
+  "ring": "kingdom_core:item/trophy_ring"
+ },
+ "elements": [
+  {
+   "from": [
+    1.54,
+    -0.96,
+    17
+   ],
+   "to": [
+    14.46,
+    11.96,
+    17.02
+   ],
+   "shade": false,
+   "rotation": {
+    "origin": [
+     8,
+     8,
+     8
+    ],
+    "axis": "y",
+    "angle": -45
+   },
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#ring"
+    },
+    "south": {
+     "uv": [
+      16,
+      0,
+      0,
+      16
+     ],
+     "texture": "#ring"
+    }
+   }
+  },
+  {
+   "from": [
+    4,
+    0.0,
+    4.0
+   ],
+   "to": [
+    12,
+    7.0,
+    12.0
+   ],
+   "faces": {
+    "up": {
+     "uv": [
+      0.0,
+      0.0,
+      2.0,
+      2.0
+     ],
+     "texture": "#all"
+    },
+    "down": {
+     "uv": [
+      2.0,
+      0.0,
+      4.0,
+      2.0
+     ],
+     "texture": "#all"
+    },
+    "east": {
+     "uv": [
+      4.0,
+      0.0,
+      6.0,
+      1.75
+     ],
+     "texture": "#all"
+    },
+    "north": {
+     "uv": [
+      6.0,
+      0.0,
+      8.0,
+      1.75
+     ],
+     "texture": "#all"
+    },
+    "west": {
+     "uv": [
+      8.0,
+      0.0,
+      10.0,
+      1.75
+     ],
+     "texture": "#all"
+    },
+    "south": {
+     "uv": [
+      10.0,
+      0.0,
+      12.0,
+      1.75
+     ],
+     "texture": "#all"
+    }
+   }
+  },
+  {
+   "from": [
+    3,
+    6.0,
+    3.5
+   ],
+   "to": [
+    13,
+    8.0,
+    12.5
+   ],
+   "faces": {
+    "up": {
+     "uv": [
+      12.0,
+      0.0,
+      14.5,
+      2.25
+     ],
+     "texture": "#all"
+    },
+    "down": {
+     "uv": [
+      0.0,
+      2.25,
+      2.5,
+      4.5
+     ],
+     "texture": "#all"
+    },
+    "east": {
+     "uv": [
+      2.5,
+      2.25,
+      4.75,
+      2.75
+     ],
+     "texture": "#all"
+    },
+    "north": {
+     "uv": [
+      4.75,
+      2.25,
+      7.25,
+      2.75
+     ],
+     "texture": "#all"
+    },
+    "west": {
+     "uv": [
+      7.25,
+      2.25,
+      9.5,
+      2.75
+     ],
+     "texture": "#all"
+    },
+    "south": {
+     "uv": [
+      9.5,
+      2.25,
+      12.0,
+      2.75
+     ],
+     "texture": "#all"
+    }
+   }
+  },
+  {
+   "from": [
+    7,
+    8.0,
+    4.0
+   ],
+   "to": [
+    9,
+    11.0,
+    12.0
+   ],
+   "faces": {
+    "up": {
+     "uv": [
+      12.0,
+      2.25,
+      12.5,
+      4.25
+     ],
+     "texture": "#all"
+    },
+    "down": {
+     "uv": [
+      12.5,
+      2.25,
+      13.0,
+      4.25
+     ],
+     "texture": "#all"
+    },
+    "east": {
+     "uv": [
+      13.0,
+      2.25,
+      15.0,
+      3.0
+     ],
+     "texture": "#all"
+    },
+    "north": {
+     "uv": [
+      15.0,
+      2.25,
+      15.5,
+      3.0
+     ],
+     "texture": "#all"
+    },
+    "west": {
+     "uv": [
+      0.0,
+      4.5,
+      2.0,
+      5.25
+     ],
+     "texture": "#all"
+    },
+    "south": {
+     "uv": [
+      2.0,
+      4.5,
+      2.5,
+      5.25
+     ],
+     "texture": "#all"
+    }
+   }
+  }
+ ],
+ "display": {
+  "gui": {
+   "rotation": [
+    0,
+    225,
+    0
+   ],
+   "translation": [
+    0,
+    3.0,
+    0
+   ],
+   "scale": [
+    1.2,
+    1.2,
+    1.2
+   ]
+  }
+ }
+}

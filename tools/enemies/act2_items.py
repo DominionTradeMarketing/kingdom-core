@@ -48,5 +48,27 @@ TIDEGLASS = [
 draw(TIDEGLASS, {"o": "0c2a2c", "W": "f2fffa", "L": "a8ffe6", "H": "5ee8c4", "M": "2eb09a", "D": "1a6e66"}, "tideglass")
 
 
-# the Drowned Bishop trophy is a block made from his model: tools/enemies/boss_trophy.py
+# boss trophies are blocks made from each boss model: tools/enemies/boss_trophy.py
+
+# Emberiron: a dark iron ingot with glowing orange seams (Kharzul the Forge Titan, gear tier 12 part).
+EMBERIRON = [
+    "................",
+    "................",
+    "................",
+    "................",
+    "......oooooooo..",
+    ".....oLLHHHHMo..",
+    "....oLHHEHHMDo..",
+    "...oLHHEYEMMDo..",
+    "..oLHHHHEMMDDo..",
+    "..oHMMEMMMDDo...",
+    "..oMMEYEMDDo....",
+    "..oDDDEDDDo.....",
+    "..ooooooooo.....",
+    "................",
+    "................",
+    "................",
+]
+draw(EMBERIRON, {"o": "121214", "L": "8a8e96", "H": "5c6068", "M": "3e4148", "D": "24262b", "E": "ff7a1e", "Y": "ffd25a"}, "emberiron")
+
 print("wrote item icons")

@@ -28,7 +28,9 @@ import net.neoforged.neoforge.common.NeoForge;
 public final class VitalsHud {
     private static final Set<ResourceLocation> REPLACED = Set.of(
             VanillaGuiLayers.PLAYER_HEALTH, VanillaGuiLayers.FOOD_LEVEL, VanillaGuiLayers.ARMOR_LEVEL,
-            VanillaGuiLayers.AIR_LEVEL, VanillaGuiLayers.EXPERIENCE_BAR, VanillaGuiLayers.EXPERIENCE_LEVEL);
+            VanillaGuiLayers.AIR_LEVEL, VanillaGuiLayers.EXPERIENCE_BAR, VanillaGuiLayers.EXPERIENCE_LEVEL,
+            // riding: the mount's health, jump charge and wings are one row of ours above the chips (mountRow)
+            VanillaGuiLayers.VEHICLE_HEALTH, VanillaGuiLayers.JUMP_METER);
 
     /** Bar size on screen; the art is 192x36 (health) and 256x32 (XP). The health bar spans the hotbar. */
     private static final int BAR_W = 182;
@@ -49,6 +51,8 @@ public final class VitalsHud {
     public static void init(IEventBus modBus) {
         modBus.addListener(VitalsHud::onRegisterGuiLayers);
         NeoForge.EVENT_BUS.addListener(VitalsHud::onRenderLayer);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, false, RenderGuiLayerEvent.Pre.class, VitalsHud::onHotbarPre);
+        NeoForge.EVENT_BUS.addListener(RenderGuiLayerEvent.Post.class, VitalsHud::onHotbarPost);
         NeoForge.EVENT_BUS.addListener(VitalsHud::onTooltip);
         NeoForge.EVENT_BUS.addListener(VitalsHud::onChat);
     }
@@ -65,7 +69,7 @@ public final class VitalsHud {
         Minecraft mc = Minecraft.getInstance();
         if (!active(mc)) return;
         int h = event.getGuiGraphics().guiHeight();
-        int hudLeft = event.getGuiGraphics().guiWidth() / 2 - 91;
+        int hudLeft = event.getGuiGraphics().guiWidth() / 2 - (int) Math.ceil(91 * Nav.bottomScale());
         var chat = mc.gui.getChat();
         int chatRight = event.getPosX() + (int) Math.ceil(chat.getWidth() * chat.getScale()) + 12;
         if (chatRight > hudLeft) event.setPosY(Math.min(event.getPosY(), chatY(h)));
@@ -73,7 +77,9 @@ public final class VitalsHud {
 
     /** Where the bottom of the chat goes when it has to clear the bars. */
     static int chatY(int guiHeight) {
-        return guiHeight - HUD_TOP_FROM_BOTTOM;
+        var p = Minecraft.getInstance().player;
+        int top = HUD_TOP_FROM_BOTTOM + 12 + (p != null && p.getVehicle() instanceof LivingEntity ? MOUNT_ROW_H + 1 : 0);
+        return guiHeight - (int) Math.ceil(top * Nav.bottomScale());
     }
 
     /** Food tooltips say how much they heal, since food heals instead of filling hunger. */
@@ -93,14 +99,48 @@ public final class VitalsHud {
         if (REPLACED.contains(event.getName()) && active(Minecraft.getInstance())) event.setCanceled(true);
     }
 
-    /** Only in survival or adventure, like vanilla's bars, and not while riding something with its own bars. */
+    /** Vanilla's hotbar, held item name and Tab player list grow with our bars (Nav.bottomScale). */
+    private static final Set<ResourceLocation> WITH_BARS = Set.of(VanillaGuiLayers.HOTBAR, VanillaGuiLayers.SELECTED_ITEM_NAME,
+            VanillaGuiLayers.TAB_LIST);
+    private static boolean pushed;
+
+    private static void onHotbarPre(RenderGuiLayerEvent.Pre event) {
+        if (event.isCanceled() || pushed || !WITH_BARS.contains(event.getName())) return;
+        // the Tab player list hangs from the top; the person found its rows too small as well
+        if (event.getName().equals(VanillaGuiLayers.TAB_LIST)) Nav.pushTop(event.getGuiGraphics());
+        else Nav.pushBottom(event.getGuiGraphics());
+        // vanilla puts the held item's name where our counter and coin chips are: lift it clear above them
+        // (person, 2026-12-18: "Hungry Tollbreaker Maul" ran across the coin box)
+        if (event.getName().equals(VanillaGuiLayers.SELECTED_ITEM_NAME) && active(Minecraft.getInstance())) {
+            var p = Minecraft.getInstance().player;
+            int lift = HUD_TOP_FROM_BOTTOM + 3 - 59 + (p != null && p.getVehicle() instanceof LivingEntity ? MOUNT_ROW_H + 1 : 0);
+            event.getGuiGraphics().pose().translate(0, -lift, 0);
+        }
+        pushed = true;
+    }
+
+    private static void onHotbarPost(RenderGuiLayerEvent.Post event) {
+        if (!pushed || !WITH_BARS.contains(event.getName())) return;
+        event.getGuiGraphics().pose().popPose();
+        pushed = false;
+    }
+
+    /**
+     * Only in survival or adventure, like vanilla's bars. Also while riding: vanilla's hearts, armor and mount icon rows
+     * used to come back then and sit under the Wings bar (person, 2026-12-18: "UI bug").
+     */
     private static boolean active(Minecraft mc) {
         LocalPlayer p = mc.player;
-        return p != null && mc.gameMode != null && mc.gameMode.canHurtPlayer() && !mc.options.hideGui
-                && !(p.getVehicle() instanceof LivingEntity);
+        return p != null && mc.gameMode != null && mc.gameMode.canHurtPlayer() && !mc.options.hideGui;
     }
 
     private static void render(GuiGraphics g, DeltaTracker delta) {
+        Nav.pushBottom(g);
+        draw(g);
+        g.pose().popPose();
+    }
+
+    private static void draw(GuiGraphics g) {
         Minecraft mc = Minecraft.getInstance();
         if (!active(mc)) {
             shownHealth = -1;
@@ -178,6 +218,38 @@ public final class VitalsHud {
             HudArt.icon(g, "air", chipX + 1, chipY + 1, 8);
         }
         coins(g, font, left + BAR_W, chipY);
+        if (p.getVehicle() instanceof LivingEntity mount) mountRow(g, font, p, mount, left, chipY - MOUNT_ROW_H - 1);
+    }
+
+    private static final int MOUNT_ROW_H = 9;
+
+    /**
+     * While riding: one row above the chips with the mount's health on the left and, on the right, its wings (flying
+     * mounts) or the jump charge (the others). Replaces vanilla's mount hearts and jump meter and the old free-floating
+     * Wings bar, which overlapped each other.
+     */
+    private static void mountRow(GuiGraphics g, Font font, LocalPlayer p, LivingEntity mount, int left, int y) {
+        int half = (BAR_W - 6) / 2;
+        float health = mount.getHealth() / Math.max(1f, mount.getMaxHealth());
+        meter(g, font, "Mount", left, y, half, health, health <= 0.25f ? 0xFFFF6050 : 0xFFE05048);
+        int rx = left + BAR_W - half;
+        if (mount instanceof com.dominiontrademarketing.kingdomcore.mount.MountEntity m && m.flies()) {
+            int max = Math.max(1, m.maxWingStamina());
+            float wings = (m.wingStamina < 0 ? max : m.wingStamina) / max;
+            meter(g, font, wings <= 0 ? "Gliding" : "Wings", rx, y, half, wings, wings <= 0.2f ? 0xFFFF6050 : 0xFFF0A030);
+        } else if (p.jumpableVehicle() != null) {
+            meter(g, font, "Jump", rx, y, half, p.getJumpRidingScale(), 0xFF8CC8FF);
+        }
+    }
+
+    /** A labelled thin bar: the label at 1x, then the bar filling the rest of {@code w}. */
+    private static void meter(GuiGraphics g, Font font, String label, int x, int y, int w, float fill, int color) {
+        outlined(g, font, label, x, y, 0xFFF0ECE4);
+        int bx = x + font.width(label) + 4;
+        int bw = x + w - bx;
+        g.fill(bx - 1, y + 1, bx + bw + 1, y + 8, TRIM);
+        g.fill(bx, y + 2, bx + bw, y + 7, 0xFF1A1512);
+        g.fill(bx, y + 2, bx + Math.round(bw * Mth.clamp(fill, 0, 1)), y + 7, color);
     }
 
     /** Coins the HUD last saw, and a "+N" that floats up from the purse for a moment after earning. */

@@ -267,8 +267,7 @@ public final class RareBosses {
             ServerPlayer p = server.getPlayerList().getPlayer(u);
             if (p == null) continue;
             names.add(p.getGameProfile().getName());
-            ItemStack stack = new ItemStack(item);
-            if (!p.getInventory().add(stack)) p.drop(stack, false);
+            com.dominiontrademarketing.kingdomcore.qol.Pouch.give(p, new ItemStack(item));
             Coins.give(p, REWARD_COINS, "defeated " + b.name());
             com.dominiontrademarketing.kingdomcore.level.Levels.onRareBoss(p, b.name());
             com.dominiontrademarketing.kingdomcore.mount.Mounts.onRareBossKilled(p, b.id());

@@ -85,6 +85,8 @@ final class DungeonHalls {
     /** Most rooms any run can have (see DungeonDefinition). */
     private static final int MAX_ROOMS = 6;
     private static final ResourceLocation GUARDIAN_HEALTH = ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "hall_guardian");
+    /** The level this room's enemies fight at (BossPower: the strongest fighter, never below the dungeon's ready level). */
+    private int power = 1;
     private static final ResourceLocation ELITE_HEALTH = ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "hall_elite");
     /** Enemies left in the last wave when they start to glow, so nobody hunts for the last one. */
     private static final int GLOW_AT = 3;
@@ -708,6 +710,7 @@ final class DungeonHalls {
     void startRoom(ServerLevel level, Collection<ServerPlayer> fighters, Collection<ServerPlayer> watchers) {
         HallRoom room = room(current);
         partySize = Math.max(1, fighters.size());
+        power = com.dominiontrademarketing.kingdomcore.rules.BossPower.powerLevel(def.tier(), PowerScaling.strongestOf(fighters));
         mobs.clear();
         active = true;
         wave = -1;
@@ -888,6 +891,7 @@ final class DungeonHalls {
         mob.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, random.nextFloat() * 360f, 0f);
         EventHooks.finalizeMobSpawn(mob, level, level.getCurrentDifficultyAt(at), MobSpawnType.EVENT, null);
         mob.setPersistenceRequired();
+        PowerScaling.hall(mob, power);
         mob.addTag(DungeonManager.RUN_TAG);
         mob.addTag(DungeonManager.TOKEN_PREFIX + token);
         mob.restrictTo(new BlockPos(c.getX() + r.cx(), FLOOR, c.getZ() + r.cz()), Math.max(r.x1() - r.x0(), r.z1() - r.z0()) / 2 + 4);
@@ -946,7 +950,8 @@ final class DungeonHalls {
             p.removeEffect(MobEffects.POISON);
             p.removeEffect(MobEffects.WITHER);
             if (room.coinReward() > 0) Coins.give(p, room.coinReward(), room.name() + " cleared");
-            if (room.supplies()) p.sendSystemMessage(Chat.info("Supplies from " + room.name() + " are in your bag: a healing potion, food and arrows."));
+            if (room.supplies()) p.sendSystemMessage(Chat.info("Supplies from " + room.name() + " are in your bag: a healing potion and food"
+                    + (com.dominiontrademarketing.kingdomcore.skills.ArcherAmmo.isArcher(p) ? "." : ", and arrows.")));
         }
         current++;
         bar.removeAllPlayers();
@@ -962,10 +967,13 @@ final class DungeonHalls {
     private void supplies(Collection<ServerPlayer> fighters) {
         supplied[current] = true;
         for (ServerPlayer p : fighters) {
-            com.dominiontrademarketing.kingdomcore.qol.SharedLoot.give(p, List.of(
+            // Archers shoot free arrows (skills/ArcherAmmo), so they get none to carry around.
+            boolean archer = com.dominiontrademarketing.kingdomcore.skills.ArcherAmmo.isArcher(p);
+            List<ItemStack> kit = new java.util.ArrayList<>(List.of(
                     PotionContents.createItemStack(Items.SPLASH_POTION, Potions.HEALING),
-                    new ItemStack(Items.COOKED_BEEF, 4),
-                    new ItemStack(Items.ARROW, 16)));
+                    new ItemStack(Items.COOKED_BEEF, 4)));
+            if (!archer) kit.add(new ItemStack(Items.ARROW, 16));
+            com.dominiontrademarketing.kingdomcore.qol.SharedLoot.give(p, kit);
         }
     }
 

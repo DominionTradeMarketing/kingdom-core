@@ -14,7 +14,7 @@ ASSETS = Path("src/main/resources/assets/kingdom_core")
 SIZE = 64  # trophy texture, square
 
 # boss id -> (bone with the head, y of the neck in the model, z of the head's middle)
-BOSSES = {"drowned_bishop": ("head", 30.0, -3.0)}
+BOSSES = {"drowned_bishop": ("head", 30.0, -3.0), "forge_titan": ("head", 38.0, -4.0)}
 
 
 def faces(cube):
@@ -71,7 +71,9 @@ def build(boss, bone, neck, mid):
 
     # The icon in a slot, like the Twilight Forest trophies: the head turned 45 degrees in front of a gold ring.
     # The ring is a sheet behind the head, turned to face the screen (the slot view turns the model by 225 degrees).
-    s = round(17 / top, 3)  # the hat pokes a little past the ring, as the Twilight Forest heads do
+    # the hat may poke a little past the ring, as the Twilight Forest heads do; a wide, flat head is sized by its width
+    wide = max(e["to"][0] for e in elements) - min(e["from"][0] for e in elements)
+    s = round(min(17 / top, 12 / wide), 3)
     r = round(7.75 / s, 2)
     mid_y = round(top / 2, 2)
     ring = {"from": [8 - r, mid_y - r, 17], "to": [8 + r, mid_y + r, 17.02], "shade": False,

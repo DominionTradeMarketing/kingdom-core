@@ -93,6 +93,25 @@ public final class KingdomRoads {
                     return true;
                 }
             }
+            // the ground at each gate of the wall ring, once the ring stands
+            for (Clan.PlacedModule m : clan.walls) {
+                if (m.blended || m.blueprint == 0) continue;
+                ModuleDefinition def = Definitions.modules().get(m.module);
+                if (def == null || !m.module.equals("gatehouse")) {
+                    m.blended = true;
+                    continue;
+                }
+                Area f = Planner.footprint(m, def, clan.heartDim).grow(BLEND);
+                if (!level.hasChunksAt(f.minX(), f.minZ(), f.maxX(), f.maxZ())) continue;
+                m.blended = true;
+                data.setDirty();
+                List<ModuleBuilder.Op> ops = blendGateOps(level, clan, m, def);
+                DIRTY.add(clan.id);
+                if (!ops.isEmpty()) {
+                    ModuleBuilder.queue(level, ops, null);
+                    return true;
+                }
+            }
             if (!DIRTY.contains(clan.id)) continue;
             Area area = clan.territory().grow(REACH);
             if (!level.hasChunksAt(area.minX(), area.minZ(), area.maxX(), area.maxZ())) continue;
@@ -514,12 +533,27 @@ public final class KingdomRoads {
      * instead of standing on a ledge or in a pit. Natural ground only, never another plot, the walls or a road.
      */
     static List<ModuleBuilder.Op> blendOps(ServerLevel level, Clan clan, Clan.PlacedModule m, ModuleDefinition def) {
+        return blendOps(level, clan, m, def, clan.territory().grow(2));
+    }
+
+    /**
+     * The same for a gatehouse of the wall ring, inside and outside the gate: the way through isn't left in a pit or
+     * on a step where the ground beside the wall is higher or lower (play test 2026-12-18: "a dirt pit beside the wall").
+     */
+    static List<ModuleBuilder.Op> blendGateOps(ServerLevel level, Clan clan, Clan.PlacedModule gate, ModuleDefinition def) {
+        return blendOps(level, clan, gate, def, clan.walledLand().grow(BLEND + 2));
+    }
+
+    private static List<ModuleBuilder.Op> blendOps(ServerLevel level, Clan clan, Clan.PlacedModule m, ModuleDefinition def, Area land) {
         Area f = Planner.footprint(m, def, clan.heartDim);
-        Area land = clan.territory().grow(2);
         List<Area> taken = new ArrayList<>();
         for (Clan.PlacedModule o : clan.modules) {
             ModuleDefinition od = Definitions.modules().get(o.module);
             if (o != m && od != null && od.snap() != ModuleDefinition.Snap.FREE) taken.add(Planner.footprint(o, od, clan.heartDim));
+        }
+        for (Clan.PlacedModule o : clan.walls) {
+            ModuleDefinition od = Definitions.modules().get(o.module);
+            if (o != m && od != null) taken.add(Planner.footprint(o, od, clan.heartDim));
         }
         int y0 = m.origin.getY();
         List<ModuleBuilder.Op> cut = new ArrayList<>();

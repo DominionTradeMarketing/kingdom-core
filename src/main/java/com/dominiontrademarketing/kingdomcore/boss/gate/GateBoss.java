@@ -199,6 +199,29 @@ public abstract class GateBoss extends Monster implements GeoEntity {
         return who.hurt(damageSources().mobAttack(this), (float) getAttributeValue(Attributes.ATTACK_DAMAGE) * scale);
     }
 
+    /** The farthest fighter in sight beyond this distance (who a pull move goes for), or null. */
+    @Nullable
+    protected ServerPlayer farthestInSight(ServerLevel level, double beyond) {
+        ServerPlayer best = null;
+        double bestD = beyond * beyond;
+        for (ServerPlayer p : fighters(level)) {
+            double d = p.distanceToSqr(this);
+            if (d > bestD && hasLineOfSight(p)) {
+                best = p;
+                bestD = d;
+            }
+        }
+        return best;
+    }
+
+    /** Hauls someone in toward this boss (a pull move landing): flies them most of the way back. */
+    protected void haulIn(LivingEntity who) {
+        double d = who.distanceTo(this);
+        Vec3 pull = position().subtract(who.position()).multiply(1, 0, 1).normalize().scale(Math.min(2.4, d * 0.12));
+        who.setDeltaMovement(pull.x, 0.5, pull.z);
+        who.hurtMarked = true;
+    }
+
     /** Throws someone away from a point (and a little up). */
     protected static void throwFrom(LivingEntity who, Vec3 from, double strength) {
         Vec3 d = new Vec3(who.getX() - from.x, 0, who.getZ() - from.z);

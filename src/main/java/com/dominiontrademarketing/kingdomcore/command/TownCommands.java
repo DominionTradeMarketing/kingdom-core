@@ -99,6 +99,20 @@ public final class TownCommands {
                         .then(Commands.literal("curecurse").executes(c -> reply(c, TownNpcs::cureCurse)))
                         .then(Commands.literal("silver").executes(c -> reply(c, com.dominiontrademarketing.kingdomcore.enemy.SilverBane::info))
                                 .then(Commands.literal("buy").executes(c -> reply(c, com.dominiontrademarketing.kingdomcore.enemy.SilverBane::buy))))
+                        .then(Commands.literal("reforge").executes(c -> reply(c, com.dominiontrademarketing.kingdomcore.npc.Reforge::open))
+                                .then(Commands.argument("slot", IntegerArgumentType.integer(0, 40))
+                                        .then(Commands.argument("check", IntegerArgumentType.integer(0))
+                                                .executes(c -> reply(c, p -> com.dominiontrademarketing.kingdomcore.npc.Reforge.page(p, IntegerArgumentType.getInteger(c, "slot"),
+                                                        IntegerArgumentType.getInteger(c, "check"))))
+                                                .then(Commands.literal("roll").executes(c -> reply(c, p -> com.dominiontrademarketing.kingdomcore.npc.Reforge.roll(p, IntegerArgumentType.getInteger(c, "slot"),
+                                                                IntegerArgumentType.getInteger(c, "check")))))
+                                                .then(Commands.literal("keep").executes(c -> reply(c, p -> com.dominiontrademarketing.kingdomcore.npc.Reforge.keep(p, IntegerArgumentType.getInteger(c, "slot"),
+                                                                IntegerArgumentType.getInteger(c, "check")))))
+                                                .then(Commands.literal("raise").executes(c -> reply(c, p -> com.dominiontrademarketing.kingdomcore.npc.Reforge.raise(p, IntegerArgumentType.getInteger(c, "slot"),
+                                                                IntegerArgumentType.getInteger(c, "check")))))
+                                                .then(Commands.literal("take").then(Commands.argument("offer", IntegerArgumentType.integer(0, 3))
+                                                        .executes(c -> reply(c, p -> com.dominiontrademarketing.kingdomcore.npc.Reforge.take(p, IntegerArgumentType.getInteger(c, "slot"),
+                                                                IntegerArgumentType.getInteger(c, "check"), IntegerArgumentType.getInteger(c, "offer")))))))))
                         .then(Commands.literal("salvage").executes(c -> reply(c, com.dominiontrademarketing.kingdomcore.qol.Salvage::open))
                                 .then(Commands.literal("all").executes(c -> reply(c, com.dominiontrademarketing.kingdomcore.qol.Salvage::salvageAll)))
                                 .then(Commands.literal("armor")

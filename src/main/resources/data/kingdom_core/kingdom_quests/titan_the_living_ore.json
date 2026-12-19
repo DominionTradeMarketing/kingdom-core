@@ -1,0 +1,18 @@
+{
+  "name": "The Living Ore",
+  "giver": "tavern",
+  "requires_quest": "titan_smoke_on_the_mesa",
+  "description": "The forge feeds on crystal golems, smelted whole. Every golem you break is one less plate on the thing they're building in there.",
+  "objectives": [
+    {
+      "type": "kill",
+      "target": "kingdom_core:crystal_golem",
+      "text": "Crystal golems broken",
+      "hint": "Follow the arrow. Slow but tough: dodge the big swings.",
+      "count": 5
+    }
+  ],
+  "rewards": {
+    "coins": 320
+  }
+}

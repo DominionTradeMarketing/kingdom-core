@@ -32,7 +32,10 @@ Each `## ` heading becomes one page in Xela's notes.
 ## Asking Xela
 
 - Xela is the server's helper. Ask her about the game in Discord with `/ask`, `!ask your question`, or by mentioning the bot.
-- Reply to her answer to ask a follow-up.
+- In game, type `/ask your question` in chat, like `/ask how do I get a mount?`. Her answer shows up in your chat about 15 seconds later; keep playing while she thinks. Only you see your question and her answer.
+- Commands in her in-game answer are clickable: click one and it lands in your chat box.
+- One question at a time, with a few seconds between questions.
+- In Discord, reply to her answer to ask a follow-up.
 - She only knows what's in the game's data and this guide. If she isn't sure, check the ` menu or the guide (H) in game.
 
 ## Your first hour
@@ -52,7 +55,9 @@ Each `## ` heading becomes one page in Xela's notes.
 
 ## Storing your things
 
-- **Pouch** (menu > Pouch): loot and materials go in by themselves when you pick them up. No size limit.
+- **Pouch** (menu > Pouch): loot and materials go in by themselves, whether you pick them up or the game hands them to you (party loot, boss loot, raid rewards, chests that open into your bag, things you make at a kingdom station). No size limit. The **Stash** button under your inventory sends any loot still in your bag there in one click.
+- **Potions stack** to 16 of the same kind in one slot. The empty bottle goes to your pouch.
+- **Archers** shoot free arrows, so arrows they get go to the pouch instead of the bag, and raid supplies skip them.
 - **Vault** (menu > Character > Vault, Alt+V, the Vault button under your inventory, or /vault): your own storage for gear and anything else, anywhere out of combat. Search, filter (weapons, armor, tools) and sort by tier, rarity or name. Hover or click an item to compare it with what you wear: green numbers are better, red worse. Right-click puts it on, Shift-click takes it out. "Store gear" moves the spare gear in your bag (not your hotbar) in one go. It starts with 45 slots; buy 45 more at a time with coins, up to 180. Nothing in it is lost when you die.
 - **Clan storage** (Vault > Clan storage, or the Kingdom Book): your clan's shared materials, from anywhere, no chests. Click items in your inventory or pouch to put them in; "Deposit materials" puts in every kingdom material you carry. Any clan member can take things out, and the log shows who put in or took what. The Storehouse sets how much of each item it holds; upgrade it for more space.
 
@@ -61,13 +66,27 @@ Each `## ` heading becomes one page in Xela's notes.
 - There is no hunger. Food heals you instead; you can't eat at full health.
 - Out of combat (about 10 seconds without being hit) your health refills by itself, except while poisoned, withering or burning, and not inside dungeon runs.
 - When you die you can lose some of the coins you carry. Low-level players are safe. Banked coins are never lost.
+- Dying never takes your gear: weapons, armor, your offhand and your jewelry (rings, amulet, charm) stay on you. Everything else waits in a grave where you fell.
 
 ## Getting stronger
 
 - You gain XP and levels from kills, bosses, quests, bounties, events and finding new places. Levels raise your damage, speed and hearts on their own; there are no points to spend.
 - New skills are bought at the Class Master (K opens your skills). Abilities go on Z, X, C and V.
+- Every class has its own stats, always on, with strengths and a weakness. The Class Master screen shows them under the skill tree (or hover the class name at the top):
+  - **Warrior**: +2 hearts, +10% melee damage, shrugs off 25% of knockback. Bow damage -25%, fire and magic hurt 10% more.
+  - **Assassin**: +10% attack speed, +6% movement speed. -1 heart, bow damage -15%.
+  - **Archer**: +8% movement speed, dodge cooldown 25% shorter. -1 heart, melee damage -25%.
+  - **Mage**: skill cooldowns 10% shorter, fire and magic hurt 20% less. -2 hearts, melee damage -30%.
+  - **Bastion**: +3 hearts, enemy hits hurt 8% less, shrugs off 40% of knockback, +15% healing received. -5% movement speed, melee damage -10%, dodge cooldown 20% longer.
 - Better gear comes from the Blacksmith and from bosses. Beating bosses in order opens the next tier.
+- Every weapon has its own rarity and perks. The Blacksmith can **reforge** one for coins: he makes 2 new versions at the same rarity and you take one or keep yours, so a weapon never gets worse by accident. He can also **raise its rarity** for coins once you have the level (Rare at 10, Epic at 20, Legendary at 30); that keeps everything and adds more. A clan's own Blacksmith does your first reforge each day for free.
 - Boss dungeons go in this order: Naga, Lich, Minoshroom, Hydra, Knight Phantoms, Ur-Ghast, Alpha Yeti, Snow Queen. The Dungeon Scout points the way, and each gate unlocks fast travel once you find it.
+
+## Gear tiers and boss alloys
+
+- Gear has 10 tiers. Tier 1 is bought from the Blacksmith. Every later piece is forged by the Blacksmith from your piece of the tier below, plus that tier's part (iron, then a boss alloy such as Naga Steel or Lichbound Silver, or a mined ingot) and one monster material for your class. The Gear tab (` menu, under Journey) lists your next piece and what you still need.
+- Boss alloys (Naga Steel, Lichbound Silver, Hydrafire Bronze and so on) are made by the Blacksmith for a fee, or free at a clan's Forge, from what that boss drops. You don't find them lying around.
+- Not sure where something comes from? Ask about it by name: every item has its own page in Xela's notes (where it drops, who sells or makes it, what it's for).
 
 ## Getting around
 

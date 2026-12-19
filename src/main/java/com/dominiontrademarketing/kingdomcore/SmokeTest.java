@@ -68,6 +68,7 @@ public final class SmokeTest {
         // Xela (tools/xela) reads the player command list; it must hold player commands and no op-only ones.
         List<String> playerCommands = com.dominiontrademarketing.kingdomcore.discord.PlayerCommandList.list(server);
         check(failures, "player command list for Xela", playerCommands.contains("/hub") && playerCommands.stream().anyMatch(c -> c.startsWith("/tpa "))
+                && playerCommands.contains("/ask <question>")
                 && playerCommands.stream().noneMatch(c -> c.startsWith("/kingdom admin") || c.startsWith("/op ")));
         check(failures, "5 base classes", Definitions.classes().values().stream().filter(c -> !c.spinOff()).count() == 5);
         // spin-off classes: every one has a base class, a trait, a way to unlock it and a hint saying how
@@ -104,6 +105,10 @@ public final class SmokeTest {
         }
         KingdomCore.LOGGER.info("{}skills without code: {}", RESULT_PREFIX, missing);
         check(failures, "every skill has code", missing.isEmpty());
+        // class stats: no class without a strength and a weakness (kingdom_settings/class_stats.json)
+        List<String> noStats = com.dominiontrademarketing.kingdomcore.skills.ClassStatHooks.stats().problems(Definitions.classes().keySet());
+        KingdomCore.LOGGER.info("{}class stats problems: {}", RESULT_PREFIX, noStats);
+        check(failures, "every class has stats with a strength and a weakness", noStats.isEmpty());
         // Shops, bestiary and town NPC spots: every item, potion and icon must exist.
         check(failures, "market, alchemist and blacksmith shops", Definitions.shops().containsKey("market") && Definitions.shops().containsKey("alchemist") && Definitions.shops().containsKey("blacksmith"));
         List<String> badShop = new ArrayList<>();
@@ -188,7 +193,7 @@ public final class SmokeTest {
         check(failures, "progress_naga advancement", server.getAdvancements().get(ResourceLocation.parse("twilightforest:progress_naga")) != null);
 
         // Every boss dungeon: its file, its advancement, its arena (each theme) and its boss spawning with a home point.
-        check(failures, "9 boss dungeons", Definitions.dungeons().size() == 9);
+        check(failures, "10 boss dungeons", Definitions.dungeons().size() == 10);
         List<String> arenas = new ArrayList<>();
         int slot = 0;
         for (var def : Definitions.dungeons().values()) {
@@ -398,6 +403,8 @@ public final class SmokeTest {
             int dropped = com.dominiontrademarketing.kingdomcore.town.TownBuilder.buildNow(lvl, m, o.above(2));
             dropped += com.dominiontrademarketing.kingdomcore.town.TownBuilder.buildNow(lvl, m, o);
             ctx.getRootLogger().removeAppender(catcher);
+            // cave entrances generated here were just levelled with the hills: the entrance walk leaves them out
+            com.dominiontrademarketing.kingdomcore.world.RavineFill.testTown = new net.minecraft.core.BlockPos(cx, 0, cz);
             clearHostiles(server);
             String placed = com.dominiontrademarketing.kingdomcore.town.TownCheck.check(server, o, false);
             String edges = com.dominiontrademarketing.kingdomcore.town.TownCheck.edges(lvl, m, o);
