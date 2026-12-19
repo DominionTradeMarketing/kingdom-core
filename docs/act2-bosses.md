@@ -47,7 +47,8 @@ plate only breaks from behind (a hint says so). All three gone = core exposed: f
 1.4 s wind-up (flame ring, 6.5 blocks, 8 when enraged), big hit and throw inside, then a shockwave rolls out to 16
 blocks: jump it. Every 2nd slam the hammer sticks (2.5 s punish window). Molten pour: red lanes toward each fighter
 (three spread lanes vs a solo player) for 1.6 s, then they burn for 4 s (0.3x hit + fire every 0.5 s). Every 2nd
-pour he overheats (4 s punish window). Chain claw: anyone over 9 blocks away is dragged in unless they closed to 6.
+pour he overheats (4 s punish window). Chain claw: every 3.5 s anyone over 9 blocks away gets a 0.9 s warning, then is dragged in unless they
+closed to 6 (no standing at range). Walks 0.29; slams every 6 s, pours every 9 s.
 Enraged below 30%: faster slams, wider blast. The client hides each broken plate (`ForgeTitanRenderer`). Drops
 Emberiron (gear tier 12 part) and the trophy. Hall enemies: goblins, shale slimes, bandits, golems, scorpions,
 burrowers, duskblades, sun-cursed; guardians The Slagheart and Forgemaster Brann.
