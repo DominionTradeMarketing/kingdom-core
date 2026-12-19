@@ -170,8 +170,8 @@ public final class WildRoads {
                 Saved s = Saved.get(server);
                 s.roads.clear();
                 for (Road r : done) {
-                    Watchtowers.Tower tw = r.toKind().equals("tower") ? towerNamed(server, r.to()) : null;
-                    Road nr = tw == null ? null : leadIn(server, r, tw);
+                    Watchtowers.Tower leadTower = r.toKind().equals("tower") ? towerNamed(server, r.to()) : null;
+                    Road nr = leadTower == null ? null : leadIn(server, r, leadTower);
                     s.roads.add(nr == null ? r : nr);
                 }
                 // nothing in reach (the town was just moved, no tower built yet): look again later instead of settling on no roads
