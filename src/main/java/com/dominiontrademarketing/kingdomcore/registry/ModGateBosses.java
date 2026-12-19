@@ -7,6 +7,7 @@ import com.dominiontrademarketing.kingdomcore.KingdomCore;
 import com.dominiontrademarketing.kingdomcore.boss.gate.DrownedBishop;
 import com.dominiontrademarketing.kingdomcore.boss.gate.ForgeTitan;
 import com.dominiontrademarketing.kingdomcore.boss.gate.Rootmother;
+import com.dominiontrademarketing.kingdomcore.boss.gate.StormWyrm;
 
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.EntityType;
@@ -30,10 +31,13 @@ public final class ModGateBosses {
     public static final DeferredHolder<EntityType<?>, EntityType<Rootmother>> ROOTMOTHER =
             TYPES.register("rootmother", () -> EntityType.Builder.of(Rootmother::new, MobCategory.MONSTER)
                     .sized(2.4f, 3.8f).eyeHeight(3.0f).clientTrackingRange(10).build("rootmother"));
+    public static final DeferredHolder<EntityType<?>, EntityType<StormWyrm>> STORM_WYRM =
+            TYPES.register("storm_wyrm", () -> EntityType.Builder.of(StormWyrm::new, MobCategory.MONSTER)
+                    .sized(2.6f, 2.8f).eyeHeight(2.4f).clientTrackingRange(10).build("storm_wyrm"));
 
     /** Every gate boss, for spawn eggs and the boot check. */
     public static List<Supplier<? extends EntityType<? extends Mob>>> all() {
-        return List.of(DROWNED_BISHOP, FORGE_TITAN, ROOTMOTHER);
+        return List.of(DROWNED_BISHOP, FORGE_TITAN, ROOTMOTHER, STORM_WYRM);
     }
 
     private ModGateBosses() {}
@@ -47,5 +51,6 @@ public final class ModGateBosses {
         event.put(DROWNED_BISHOP.get(), DrownedBishop.createAttributes().build());
         event.put(FORGE_TITAN.get(), ForgeTitan.createAttributes().build());
         event.put(ROOTMOTHER.get(), Rootmother.createAttributes().build());
+        event.put(STORM_WYRM.get(), StormWyrm.createAttributes().build());
     }
 }

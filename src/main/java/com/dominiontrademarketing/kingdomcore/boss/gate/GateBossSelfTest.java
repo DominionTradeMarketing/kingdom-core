@@ -64,7 +64,8 @@ public final class GateBossSelfTest {
         }
         String titan = forgeTitan(level, at, bad);
         String roots = rootmother(level, at, bad);
-        return bad.isEmpty() ? "OK drowned bishop: stun x2, ward x0.3, wave front, tide servants + ward; " + titan + "; " + roots : "FAIL " + String.join("; ", bad);
+        String wyrm = stormWyrm(level, at, bad);
+        return bad.isEmpty() ? "OK drowned bishop: stun x2, ward x0.3, wave front, tide servants + ward; " + titan + "; " + roots + "; " + wyrm : "FAIL " + String.join("; ", bad);
     }
 
     /** Kharzul the Forge Titan: plates soak hits, the back plate only from behind, broken plates expose the core. */
@@ -165,6 +166,38 @@ public final class GateBossSelfTest {
                 mother.killThornlings(level);
                 mother.discard();
             }
+            for (int x = -12; x <= 12; x++) for (int z = -12; z <= 12; z++) level.setBlock(at.offset(x, -1, z), Blocks.AIR.defaultBlockState(), 2);
+        }
+    }
+
+    /** Sereth the Storm Wyrm: storm thresholds, the eye, dives run past the target and a missed dive dazes it. */
+    private static String stormWyrm(ServerLevel level, BlockPos at, List<String> bad) {
+        if (StormWyrm.stormAt(0) <= StormWyrm.stormAt(1) || StormWyrm.stormAt(2) != 0f) bad.add("storm thresholds");
+        if (!StormWyrm.inEye(StormWyrm.EYE_RADIUS - 1) || StormWyrm.inEye(StormWyrm.EYE_RADIUS + 1)) bad.add("eye of the storm");
+        Vec3 end = StormWyrm.diveEnd(Vec3.ZERO, new Vec3(10, 0, 0));
+        if (end.x < 10 + StormWyrm.DIVE_OVERSHOOT - 0.01 || Math.abs(end.z) > 0.01) bad.add("dive end " + end);
+        for (int x = -12; x <= 12; x++) for (int z = -12; z <= 12; z++) level.setBlock(at.offset(x, -1, z), Blocks.STONE.defaultBlockState(), 2);
+        StormWyrm wyrm = ModGateBosses.STORM_WYRM.get().create(level);
+        try {
+            if (wyrm == null) {
+                bad.add("storm wyrm didn't create");
+                return "";
+            }
+            wyrm.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+            level.addFreshEntity(wyrm);
+            float plain = hit(level, wyrm);
+            if (plain <= 0 || plain > 10f * wyrm.hitShare() + 0.01f) bad.add("storm wyrm plain hit " + plain);
+            if (!wyrm.testDiveMiss(wyrm.position().add(8, 0, 0))) bad.add("a missed dive didn't daze it");
+            float dazed = hit(level, wyrm);
+            if (dazed < plain * 1.8f) bad.add("dazed wyrm hit " + dazed + " vs plain " + plain);
+            for (int i = 0; i < StormWyrm.SKID_TICKS + 5; i++) wyrm.tick();
+            if (wyrm.isStunned()) bad.add("wyrm daze didn't end");
+            int ran = wyrm.testStorm();
+            if (ran < StormWyrm.STORM_WINDUP + StormWyrm.STORM_TICKS || wyrm.storming()) bad.add("storm ran " + ran + " ticks");
+            if (wyrm.isDeadOrDying()) bad.add("its own storm hurt it");
+            return "storm wyrm missed dive dazes, storm 66/33 with a safe eye";
+        } finally {
+            if (wyrm != null) wyrm.discard();
             for (int x = -12; x <= 12; x++) for (int z = -12; z <= 12; z++) level.setBlock(at.offset(x, -1, z), Blocks.AIR.defaultBlockState(), 2);
         }
     }
