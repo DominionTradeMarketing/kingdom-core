@@ -36,7 +36,8 @@ public final class ModItems {
     public static final List<String> GATE_PARTS = List.of("tideglass", "drowned_bishop_trophy", "emberiron", "forge_titan_trophy",
             "heartwood", "rootmother_trophy",
             "stormscale", "storm_wyrm_trophy",
-            "echo_silver", "pale_choir_trophy");
+            "echo_silver", "pale_choir_trophy",
+            "oathsteel", "oathbreaker_trophy");
 
     /** Secret items from the rare bosses (not craftable, not in the creative tabs). */
     public static final List<String> SECRETS = List.of("tollbreaker_maul", "gelheart_chestplate", "crimson_kiss", "moonhide_hood",
@@ -98,6 +99,7 @@ public final class ModItems {
         egg("rootmother", ModGateBosses.ROOTMOTHER, 0x3a2a1c, 0x8a4ab0);
         egg("storm_wyrm", ModGateBosses.STORM_WYRM, 0x1e2838, 0x3aa6e0);
         egg("pale_choir", ModGateBosses.PALE_CHOIR, 0x2e2c3e, 0xc8cad6);
+        egg("oathbreaker", ModGateBosses.OATHBREAKER, 0x1a1a1e, 0x9a1e1e);
         for (String id : GATE_PARTS) DROP_ITEMS.add(ITEMS.registerSimpleItem(id));
         ITEMS.register("tollbreaker_maul", SecretItems.TollbreakerMaul::new);
         ITEMS.register("crimson_kiss", SecretItems.CrimsonKiss::new);

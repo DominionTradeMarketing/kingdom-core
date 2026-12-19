@@ -236,4 +236,46 @@ CHOIR_TROPHY = [
     "................",
 ]
 draw(CHOIR_TROPHY, {"o": "2e2c3e", "P": "e8eaf2", "d": "c8cad6", "k": "1c1a26", "g": "8ad0e0"}, "pale_choir_trophy")
+# Oathsteel: a dark steel ingot with a red-gold oath rune (Sir Aldric the Oathbreaker, gear tier 16 part).
+OATHSTEEL = [
+    "................",
+    "................",
+    "................",
+    "................",
+    ".....oooooooo...",
+    "....oLHHHHHHMo..",
+    "...oLHHHrHHHMo..",
+    "..oLHHHrgrHHMDo.",
+    "..oHHHHHrHHHMDo.",
+    "..oMMMMMMMMMMDo.",
+    "..oDDDDDDDDDDDo.",
+    "...ooooooooooo..",
+    "................",
+    "................",
+    "................",
+    "................",
+]
+draw(OATHSTEEL, {"o": "0c0c10", "L": "6a6a78", "H": "42424e", "M": "2c2c36", "D": "1c1c24", "r": "b03634", "g": "d0aa48"}, "oathsteel")
+
+# Oathbreaker trophy: Sir Aldric's great helm with the burning visor slit and the snapped gold circlet.
+OATH_TROPHY = [
+    "................",
+    "...g..g...g.....",
+    "...ggggggggg....",
+    "...oHHHHHHHo....",
+    "...oHHHHHHHo....",
+    "...oHHHHHHHo....",
+    "...orrRrRrro....",
+    "...okkkkkkko....",
+    "...oHHHLHHHo....",
+    "...oHkHLHkHo....",
+    "...oHHHLHHHo....",
+    "...oHkHLHkHo....",
+    "...oMMMMMMMo....",
+    "....ooooooo.....",
+    "................",
+    "................",
+]
+draw(OATH_TROPHY, {"o": "0c0c10", "H": "383842", "L": "50505c", "M": "26262e", "k": "0c0c10", "r": "ff4a1e", "R": "ffa070",
+                   "g": "d0aa48"}, "oathbreaker_trophy")
 print("wrote item icons")
