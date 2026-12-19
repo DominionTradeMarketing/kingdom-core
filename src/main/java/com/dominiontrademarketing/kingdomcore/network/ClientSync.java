@@ -81,6 +81,12 @@ public final class ClientSync {
         KingdomPayloads.send(player, new KingdomPayloads.OpenScreen("skills", o.toString()));
     }
 
+    /** Opens a client screen by name with its data (ClientState.create knows the names). */
+    public static void openScreen(ServerPlayer player, String screen, JsonObject data) {
+        sync(player, true);
+        KingdomPayloads.send(player, new KingdomPayloads.OpenScreen(screen, data.toString()));
+    }
+
     public static void openDialog(ServerPlayer player, Dialog dialog) {
         sync(player, true);
         KingdomPayloads.send(player, new KingdomPayloads.OpenScreen("dialog", dialog.json.toString()));
@@ -323,6 +329,11 @@ public final class ClientSync {
             b.addProperty("section", text);
             buttons.add(b);
             return this;
+        }
+
+        /** The dialog as data ("buttons", "lines", ...), for a screen that lays the same rows out another way. */
+        public JsonObject data() {
+            return json;
         }
 
         public boolean hasButtons() {

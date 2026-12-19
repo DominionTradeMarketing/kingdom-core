@@ -188,6 +188,11 @@ public final class TownNpcs {
         d.subtitle("Stronger gear for your class");
         d.greet(greeting(NpcManager.Role.BLACKSMITH, player));
         var cls = com.dominiontrademarketing.kingdomcore.skills.Skills.classOf(player);
+        if (cls != null) {
+            // with a class the Blacksmith is a tabbed screen: upgrades first, every other job one tab away
+            BlacksmithMenu.open(player, cls);
+            return;
+        }
         if (cls == null) {
             d.chip("No class yet", "warn");
             d.action("minecraft:iron_sword", "Pick a class first", "The Class Master is next door. Then I'll show you your gear", "kingdom town track npc class_master");
@@ -255,7 +260,7 @@ public final class TownNpcs {
      * Alloys the next pieces still need, as rows: the Blacksmith smelts them from the same parts as a clan Forge, for
      * a fee, so players without a kingdom (or without a Forge yet) are never stuck on the gear ladder.
      */
-    private static void alloyRows(ServerPlayer player, List<GearPath.Step> next, ClientSync.Dialog d) {
+    static void alloyRows(ServerPlayer player, List<GearPath.Step> next, ClientSync.Dialog d) {
         java.util.Set<net.minecraft.world.item.Item> shown = new java.util.HashSet<>();
         for (GearPath.Step s : next) {
             if (s.lock() != null) continue;

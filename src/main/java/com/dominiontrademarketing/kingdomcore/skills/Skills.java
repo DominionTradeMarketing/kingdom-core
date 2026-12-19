@@ -90,6 +90,17 @@ public final class Skills {
 
     /** Admin and play test: switch class with no Class Master, cost or starter kit. */
     public static Component adminSetClass(ServerPlayer player, String classId) {
+        if ("none".equals(classId)) {
+            // play test helper: back to a player who has not picked a class yet
+            KingdomData data = KingdomData.get(player.server);
+            data.player(player.getUUID()).classId = "";
+            SpinOffSkills.clear(player.getUUID());
+            data.setDirty();
+            COOLDOWNS.remove(player.getUUID());
+            Passives.refresh(player);
+            com.dominiontrademarketing.kingdomcore.network.ClientSync.sync(player, true);
+            return Chat.info("Class cleared.");
+        }
         ClassDefinition def = Definitions.classes().get(classId);
         if (def == null) return Chat.error("No class called " + classId + ".");
         KingdomData data = KingdomData.get(player.server);
