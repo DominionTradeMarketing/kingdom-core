@@ -240,7 +240,7 @@ public class HollowStag extends Creatures.GeoMonster {
                 if (moveTicks <= 0) {
                     chargeHit.clear();
                     setMove(Move.CHARGE, CHARGE_TICKS);
-                    level.playSound(null, getX(), getY(), getZ(), SoundEvents.SKELETON_HORSE_GALLOP, SoundSource.HOSTILE, 3f, 0.6f);
+                    level.playSound(null, getX(), getY(), getZ(), SoundEvents.HORSE_GALLOP, SoundSource.HOSTILE, 3f, 0.6f);
                 }
             }
             case CHARGE -> tickCharge(level);
