@@ -39,6 +39,7 @@
     "server/xelabrain/backup.sh",
     "server/xelabrain/start.sh",
     "server/xelabrain/post-modpack.sh",
+    "server/xelabrain/post-update-notes.py",
     "server/xelabrain/autodeploy-paused",
     "src/main/java/com/dominiontrademarketing/kingdomcore/SmokeTest.java",
     "src/main/java/com/dominiontrademarketing/kingdomcore/GameplaySelfTest.java",
@@ -160,6 +161,7 @@
     ],
     "qol": [
       "src/main/java/com/dominiontrademarketing/kingdomcore/qol/**",
+      "src/main/resources/data/kingdom_core/curios/**",
       "src/main/java/com/dominiontrademarketing/kingdomcore/client/LootBeams.java",
       "src/main/java/com/dominiontrademarketing/kingdomcore/client/PouchScreen.java",
       "src/main/java/com/dominiontrademarketing/kingdomcore/rules/ContractSettings.java",
@@ -300,7 +302,11 @@
       "src/main/resources/data/kingdom_core/worldgen/configured_feature/cave_entrance.json",
       "src/main/resources/data/kingdom_core/worldgen/placed_feature/cave_entrance.json",
       "src/main/resources/data/kingdom_core/neoforge/biome_modifier/cave_entrances.json",
-      "src/main/resources/data/minecraft/worldgen/configured_carver/**"
+      "src/main/resources/data/minecraft/worldgen/configured_carver/**",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/world/Depths.java",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/rules/DepthLayers.java",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/client/DepthHud.java",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/wild/CaveFinds.java"
     ],
     "ambience": [
       "src/main/java/com/dominiontrademarketing/kingdomcore/client/Ambience.java",
@@ -310,6 +316,16 @@
     ],
     "towers": [
       "src/main/java/com/dominiontrademarketing/kingdomcore/wild/Watchtowers.java"
+    ],
+    "roads": [
+      "src/main/java/com/dominiontrademarketing/kingdomcore/wild/WildRoads.java",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/town/RoadKit.java"
+    ],
+    "lighting": [
+      "src/main/java/com/dominiontrademarketing/kingdomcore/client/Brightness.java",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/mixin/client/LightTextureMixin.java",
+      "tools/clientpack/files/shaderpacks/**",
+      "src/main/resources/data/kingdom_core/dimension_type/**"
     ]
   },
   "section_names": {
@@ -334,9 +350,11 @@
     "Wild sites: natural ruins and camps, guards, your own share, the journal": "wild",
     "Caves: marked cave entrances you can walk down": "caves",
     "World ambience: fireflies, falling leaves, pollen, birds": "ambience",
-    "Watchtowers: a tower on a hilltop, the view from the top, ringing the bell": "towers"
+    "Watchtowers: a tower on a hilltop, the view from the top, ringing the bell": "towers",
+    "Wild roads: the road on from a town road's end": "roads",
+    "Lighting: how bright the town, the night, the wilds and an unlit cave room look": "lighting"
   },
-  "_shards": "Full runs (main, batches, nightly, PRs that need every section) split the play test into these groups, run side by side. Each group is an unbroken run of sections in the full play test's order, so every section but a group's first starts from the same state as in one long run (a section can count on what the one before it left: class picked, place, level). Keep groups about the same length (at most about 10 minutes of sections, plus 6 of starting the server and joining): the longest group decides how long a full run takes. A section missing here goes to the last group.",
+  "_shards": "Full runs (main, batches, nightly, PRs that need every section) split the play test into these groups, run side by side. Each group is an unbroken run of sections in the full play test's order, so every section but a group's first starts from the same state as in one long run (a section can count on what the one before it left: class picked, place, level). Keep groups about the same length (at most about 10 minutes of sections, plus 6 of starting the server and joining): the longest group decides how long a full run takes. A section missing here goes to the last group. Caves stays right behind clan: it walks into the entrance nearest to where the clan section ends (as a first section it starts in town, goes to the hills by 968 9 and both batches on 2026-12-18 stopped on the top step of the entrance at 968 179 9; that entrance is being looked at with a caves-only run).",
   "shards": [
     [
       "town",
@@ -360,13 +378,15 @@
     [
       "enemies",
       "bosses",
-      "clan"
+      "clan",
+      "caves"
     ],
     [
-      "caves",
       "wild",
       "ambience",
-      "towers"
+      "towers",
+      "roads",
+      "lighting"
     ]
   ]
 }

@@ -28,6 +28,7 @@ import com.google.gson.JsonParser;
 
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.events.GuiEventListener;
@@ -111,6 +112,8 @@ public final class PlaytestClient {
         SECTION_KEYS.put("Caves: marked cave entrances you can walk down", "caves");
         SECTION_KEYS.put("World ambience: fireflies, falling leaves, pollen, birds", "ambience");
         SECTION_KEYS.put("Watchtowers: a tower on a hilltop, the view from the top, ringing the bell", "towers");
+        SECTION_KEYS.put("Wild roads: the road on from a town road's end", "roads");
+        SECTION_KEYS.put("Lighting: how bright the town, the night, the wilds and an unlit cave room look", "lighting");
     }
     /** Sections that need another one first in a targeted run (fast travel needs the Naga gate visited). */
     private static final Map<String, List<String>> SECTION_NEEDS = Map.of("travel", List.of("naga"));
@@ -374,6 +377,12 @@ public final class PlaytestClient {
         section(s, "Watchtowers: a tower on a hilltop, the view from the top, ringing the bell");
         later(s, PlaytestClient::towers);
 
+        section(s, "Wild roads: the road on from a town road's end");
+        later(s, PlaytestClient::roads);
+
+        section(s, "Lighting: how bright the town, the night, the wilds and an unlit cave room look");
+        later(s, PlaytestClient::lighting);
+
         section(s, "Finish");
         waitTicks(s, 60);
         s.add((mc, t) -> {
@@ -406,6 +415,12 @@ public final class PlaytestClient {
         check(s, () -> {
             double gs = Minecraft.getInstance().getWindow().getGuiScale();
             return gs <= Nav.hudScale() ? null : "the HUD is drawn at GUI scale " + gs + " (should be at most " + Nav.hudScale() + ")";
+        });
+        // the bottom cluster (hotbar, health, level, coins, skills) and the Tab list are one step bigger than the rest
+        check(s, () -> {
+            double px = Nav.bottomScale() * Minecraft.getInstance().getWindow().getGuiScale();
+            if (Math.abs(px - Math.round(px)) > 0.001) return "the hotbar and bars are drawn at " + px + " screen px per font px (would smear)";
+            return px >= Nav.hudScale() ? null : "the hotbar and bars are drawn smaller (" + px + ") than the rest of the HUD";
         });
         shot(s, "hud-after-join");
         run(s, () -> {
@@ -750,6 +765,79 @@ public final class PlaytestClient {
         shot(s, "naga-arena-fight");
         fallEndsSoloRun(s);
         waitTicks(s, 40);
+        raidWin(s, gates, g);
+        waitTicks(s, 40);
+    }
+
+    private static int hydras() {
+        int n = 0;
+        for (Entity e : Minecraft.getInstance().level.entitiesForRendering()) {
+            if (BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString().equals("twilightforest:hydra")) n++;
+        }
+        return n;
+    }
+
+    private static String goalText() {
+        JsonObject goal = ClientState.goal();
+        return goal == null ? "" : ClientState.str(goal, "text");
+    }
+
+    /**
+     * Winning a raid (person's play test 2026-12-18, the Hydra): the tracker follows the run (rooms, boss, won), the
+     * dead boss's empty bar is gone while it is still dying, and the dungeon lets go of you: /hub works in the loot
+     * window and nothing of the run follows you out. The clear is taken away again so later sections start clean.
+     */
+    private static void raidWin(List<Step> s, JsonObject gates, int[] nagaGate) {
+        if (!gates.has("hydra")) {
+            problem("the Hydra gate wasn't built");
+            return;
+        }
+        int[] g = arr(gates.getAsJsonArray("hydra"));
+        waitTicks(s, (int) com.dominiontrademarketing.kingdomcore.rules.CombatTimer.COMBAT_TICKS + 30);
+        // the gate point is the block players stand in, on the gate stone
+        tp(s, g[0] + 0.5, g[1], g[2] + 0.5, g[0], g[1] + 2, g[2] - 3);
+        waitTicks(s, 20);
+        cmd(s, "kingdom dungeon enter hydra private");
+        waitFor(s, "the Hydra raid", () -> Minecraft.getInstance().level.dimension().location().toString().equals("kingdom_core:dungeons"), 400);
+        waitFor(s, "the tracker to show the rooms", () -> goalText().equals("Clear the rooms to reach the Hydra"), 100);
+        cmd(s, "kingdom admin dungeon skip all");
+        waitFor(s, "the Hydra waking", () -> hydras() > 0, 300);
+        waitFor(s, "the tracker to show the boss", () -> goalText().equals("Defeat the Hydra!"), 100);
+        waitTicks(s, 40);
+        boolean[] barUp = {false};
+        run(s, () -> {
+            barUp[0] = RewardToasts.bossBarShowing();
+            note("Hydra boss bar up during the fight: " + barUp[0]);
+        });
+        shot(s, "hydra-arena-fight");
+        cmd(s, "kill @e[type=twilightforest:hydra]");
+        waitFor(s, "the win", () -> CHAT.subList(Math.min(chatMark, CHAT.size()), CHAT.size()).stream().anyMatch(l -> l.contains("has been defeated")), 100);
+        waitFor(s, "the tracker to show the win", () -> goalText().equals("Hydra defeated! Heading back soon"), 100);
+        // two seconds into the Hydra's ten second death: it is still there, its empty bar must not be
+        waitTicks(s, 40);
+        check(s, () -> {
+            note("Hydra still dying: " + (hydras() > 0) + ", boss bar up: " + RewardToasts.bossBarShowing());
+            if (!barUp[0]) return null; // no bar was drawn during the fight either, so this run can't tell
+            return RewardToasts.bossBarShowing() ? "the dead Hydra's empty boss bar is still on screen" : null;
+        });
+        shot(s, "hydra-win-loot-window");
+        // the fight is won: going to town mid loot window must just work
+        cmd(s, "hub");
+        waitFor(s, "town after /hub in the loot window", () -> {
+            var mc = Minecraft.getInstance();
+            return mc.player != null && !mc.player.isSpectator() && mc.level.dimension().location().toString().equals("minecraft:overworld");
+        }, 200);
+        check(s, () -> CHAT.subList(Math.min(chatMark, CHAT.size()), CHAT.size()).stream().anyMatch(l -> l.contains("Win or fall"))
+                ? "/hub was refused after the win (chat: " + chatSince() + ")" : null);
+        // the server can take a few seconds to load the town before its next HUD update goes out
+        waitFor(s, "the tracker to drop the raid after leaving", () -> !goalText().contains("Hydra") && !goalText().contains("Defeat the"), 300);
+        waitFor(s, "the HUD to stop counting us as in a dungeon", () -> !ClientState.bool(ClientState.get(), "inDungeon"), 100);
+        close(s);
+        cmd(s, "kingdom admin revokeclear hydra");
+        // standing on the Hydra's gate stone found its fast travel point: later sections expect only the Naga's
+        cmd(s, "kingdom admin forgetspot gate_hydra");
+        // end where the Naga part used to: at the Naga gate
+        tp(s, nagaGate[0] + 0.5, nagaGate[1], nagaGate[2] + 3.5, nagaGate[0], nagaGate[1] + 2, nagaGate[2]);
     }
 
     private static int nagas() {
@@ -911,6 +999,11 @@ public final class PlaytestClient {
         // dying in town: the grave
         cmd(s, "give @s minecraft:torch 20");
         cmd(s, "give @s minecraft:oak_log 16");
+        // jewelry is worn gear: it stays on through a death (it used to fall on the ground as loose items)
+        cmd(s, "curios replace ring 0 @s with kingdom_core:ruby_ring 1");
+        cmd(s, "curios replace necklace 0 @s with kingdom_core:valor_amulet 1");
+        cmd(s, "curios replace charm 0 @s with kingdom_core:misers_charm 1");
+        waitFor(s, "the ring, amulet and charm on", () -> wornAccessories().size() == 3, 100);
         cmd(s, "kill @s");
         waitFor(s, "the death screen", () -> Minecraft.getInstance().screen instanceof net.minecraft.client.gui.screens.DeathScreen, 100);
         run(s, () -> {
@@ -931,6 +1024,16 @@ public final class PlaytestClient {
             return g != null && ClientState.str(g, "text").contains("grave") && g.has("x") ? null : "the HUD doesn't point at the grave (" + g + ")";
         });
         shot(s, "grave-compass-hud");
+        check(s, () -> {
+            List<String> worn = wornAccessories();
+            return worn.size() == 3 ? null : "after dying only these accessories are still worn: " + worn + " (want ring, amulet, charm)";
+        });
+        check(s, () -> {
+            for (ItemStack st : Minecraft.getInstance().player.getInventory().items)
+                if (PLAYTEST_JEWELRY.contains(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).getPath())) return "an accessory came back in the bag, not worn: " + st;
+            return null;
+        });
+        cmd(s, "curios clear @s");
         later(s, x -> {
             JsonObject g = ClientState.goal();
             if (g == null || !g.has("x")) return;
@@ -1535,10 +1638,20 @@ public final class PlaytestClient {
             Minecraft.getInstance().player.setXRot(3);
             Minecraft.getInstance().options.keyUse.setDown(true);
         });
-        waitTicks(s, 16);
+        final int[] autoBefore = new int[1];
+        run(s, () -> autoBefore[0] = RangedFeelClient.autoShots);
+        waitTicks(s, 8);
+        shot(s, "combat-archer-fast-draw");
+        // hold to fire: 45 ticks of holding is 4 shots at 11 ticks each; one arrow alone shows the aim help
+        waitTicks(s, 37);
         run(s, () -> Minecraft.getInstance().options.keyUse.setDown(false));
         waitTicks(s, 25);
         shot(s, "combat-archer-aim-help");
+        check(s, () -> {
+            int fired = RangedFeelClient.autoShots - autoBefore[0];
+            note("archer shots from holding the button 45 ticks: " + fired);
+            return fired >= 3 ? null : "holding the bow button only fired " + fired + " shots in 45 ticks";
+        });
         check(s, () -> {
             Entity d = dummyAt(home[0], home[2] + 12);
             if (d == null) return "no dummy for the aim-help shot";
@@ -1896,14 +2009,15 @@ public final class PlaytestClient {
         for (RareBosses.Boss boss : RareBosses.BOSSES) {
             if (boss.nightOnly()) cmd(s, "time set midnight");
             cmd(s, "kingdom admin rareboss spawn " + boss.id());
-            waitTicks(s, 80);
-            check(s, () -> {
-                boolean seen = false;
+            // In a targeted run this is the first visit to the wilds: the server is still making the land around
+            // the player, so the boss can take longer than a fixed few seconds to reach the client. Wait for it.
+            waitFor(s, boss.name() + " to appear", () -> {
                 for (Entity e : Minecraft.getInstance().level.entitiesForRendering()) {
-                    if (e.getType() == boss.type().get()) seen = true;
+                    if (e.getType() == boss.type().get()) return true;
                 }
-                return seen ? null : boss.name() + " didn't appear (chat: " + chatSince() + ")";
-            });
+                return false;
+            }, 20 * 30);
+            waitTicks(s, 20);
             shot(s, "rareboss-" + boss.id());
             cmd(s, "kingdom admin rareboss clear");
             cmd(s, "time set noon");
@@ -1947,7 +2061,11 @@ public final class PlaytestClient {
         cmd(s, "time set noon");
         // the clan section's raid can still be on, and the nearest entrance may be on the clan's land: raiders
         // following us down the stairs pushed us off the steps
+        // (the kill alone wasn't enough: the siege went on and its next wave stood in the cave mouth and pushed us off
+        // the path, runs 2026-12-18 at 807 111 -23: "0 blocks down", "spot at 111.43")
+        cmd(s, "kingdom admin raidstop");
         cmd(s, "kill @e[tag=kingdom_core_raider]");
+        waitTicks(s, 10);
         cmd(s, "kingdom admin caves find");
         waitFor(s, "a cave entrance", () -> chatAll().contains("CAVE_ENTRANCE ") || chatAll().contains("No cave entrance"), 20 * 120);
         // run on its own this section starts at the town gate, and no entrance is ever built within 320 blocks of
@@ -1970,29 +2088,47 @@ public final class PlaytestClient {
                 problem("no cave entrance found or built (chat: " + chatAll() + ")");
                 return;
             }
+            int brokenAt = chatAll().indexOf("CAVE_ENTRANCE_BROKEN");
+            if (brokenAt >= 0) problem("a built cave entrance can't be walked: " + chatAll().substring(brokenAt, Math.min(chatAll().length(), brokenAt + 300)));
             int depth = e[5] + e[8];
             note("entrance at " + e[0] + " " + e[1] + " " + e[2] + ", " + depth + " blocks down" + (e[8] > 0 ? " (switchback)" : ""));
             double ox = e[0] + 0.5, oz = e[2] + 0.5;
             // a few steps back and a bit up: how it looks walking up to it
             tp(x, ox - e[3] * 4, e[1] + 2, oz - e[4] * 4, ox + e[3] * 5, e[1] - 2, oz + e[4] * 5);
             shot(x, "cave-entrance");
+            // on the fourth stair, looking down the flight: the lined walls, supports and lanterns
+            tp(x, ox + e[3] * 6, e[1] - 4, oz + e[4] * 6, ox + e[3] * 14, e[1] - 11, oz + e[4] * 14);
+            shot(x, "cave-tunnel");
             tp(x, ox, e[1], oz, ox + e[3] * 10, e[1] - 3, oz + e[4] * 10);
-            // the spot in front of the mouth is level with the path (2026-12-18, entrance 968 179 9: it was a block
-            // lower, and W alone can't climb a full block)
             waitFor(x, "the land around the entrance to load", PlaytestClient::landLoaded, 20 * 60);
-            run(x, () -> {
-                // a worn path block is a little lower than a full block
-                double at = Minecraft.getInstance().player.getY();
-                if (at < e[1] - 0.2 || at > e[1] + 0.2) {
-                    problem("the spot in front of the cave mouth is at " + String.format(Locale.ROOT, "%.2f", at) + ", the path is at " + e[1] + " (not a level way in)");
-                }
-            });
             // nothing to push us off the steps: a 2026-12-18 run drifted sideways onto the ground beside the cut with
             // 8 creatures (clan helpers, animals) around
             cmd(x, "kill @e[type=!minecraft:player,type=!minecraft:item_frame,distance=..32]");
-            // back on the middle of the path: siege raiders around us had pushed us two blocks sideways before they
-            // were killed, and W then walked along the ground beside the cut (batch 2026-12-18 at 807 111 -23)
+            // and back onto the middle of the path: in the seconds before the kill they can already have pushed us two
+            // blocks aside, and the walk then went along the ground beside the cut (batch 2026-12-18 16:41 UTC at
+            // 807 111 -23, 11 creatures: "walk 0 -1 ended at 805, 111, -34", 0 blocks down)
             tp(x, ox, e[1], oz, ox + e[3] * 10, e[1] - 3, oz + e[4] * 10);
+            // the server has caught up with us before the walk: it answers commands in order, so an answer to this one
+            // means the kill and the move above are done. (Batch 2026-12-18 21:28 UTC, caves first in its group, on
+            // land made seconds before: 7 seconds of W from this spot ended on the top step, 968 179 9.)
+            cmd(x, "kingdom admin caves find");
+            waitFor(x, "the server to answer before the walk in", () -> chatAll().contains("CAVE_ENTRANCE ") || chatAll().contains("No cave entrance"), 20 * 90);
+            // the spot in front of the mouth is level with the path (2026-12-18, entrance 968 179 9: it was a block
+            // lower, and W alone can't climb a full block). Checked here, after the mobs are gone and we are back on
+            // the spot: before that, siege raiders shoved us off it and down the slope (807 111 -23: "at 109.50")
+            waitTicks(x, 10);
+            run(x, () -> {
+                var p = Minecraft.getInstance().player;
+                boolean onSpot = Math.abs(p.getX() - ox) < 0.7 && Math.abs(p.getZ() - oz) < 0.7;
+                // a worn path block is a little lower than a full block
+                double at = p.getY();
+                // within the 0.6 a player steps up without a jump is a level way in (a few snow layers read 0.4 high)
+                if (onSpot && (at < e[1] - 0.6 || at > e[1] + 0.6)) {
+                    problem("the spot in front of the cave mouth is at " + String.format(Locale.ROOT, "%.2f", at) + " (" + p.blockPosition().toShortString()
+                            + "), the path is at " + e[1] + " (not a level way in)");
+                }
+                if (!onSpot) note("pushed off the spot in front of the mouth to " + p.blockPosition().toShortString() + " before the walk");
+            });
             // in: down the first flight, along the landing, down the second flight
             walk(x, e[3], e[4], (e[5] + 6) * 5 + 20);
             if (e[8] > 0) {
@@ -2003,10 +2139,45 @@ public final class PlaytestClient {
                 var p = Minecraft.getInstance().player;
                 int down = e[1] - p.getBlockY();
                 note("walked in " + down + " blocks down, now at " + p.blockPosition().toShortString());
-                if (down < depth - 2) problem("walking in only got " + down + " blocks down of " + depth + " (stuck at " + p.blockPosition().toShortString() + ")");
+                if (down < depth - 2) problem("walking in only got " + down + " blocks down of " + depth + " (stuck at " + p.blockPosition().toShortString()
+                        + String.format(Locale.ROOT, ", exactly %.2f %.2f %.2f", p.getX(), p.getY(), p.getZ()) + ";" + blocksAround(p.blockPosition()) + ")");
                 if (Minecraft.getInstance().level.canSeeSky(p.blockPosition().above())) problem("still under the open sky after walking in");
             });
+            // the underground chip: layer name and the way out along our own trail
+            waitFor(x, "the underground chip (layer and way out)", () -> !DepthHud.layer().isEmpty() && !DepthHud.lastLine.isEmpty(), 200);
+            run(x, () -> {
+                note("underground chip: " + DepthHud.layer() + " / " + DepthHud.lastLine);
+                if (!DepthHud.lastLine.startsWith("Way out") && !DepthHud.lastLine.startsWith("The way out")) {
+                    problem("walked in from the surface but the chip has no way out: " + DepthHud.lastLine);
+                }
+            });
             shot(x, "cave-inside");
+            // an underground find (Miner Camp: lanterns, rails, its cache) built in this cave, and a look at it
+            cmd(x, "kingdom admin wild place miner_camp");
+            waitFor(x, "a Miner Camp in the cave", () -> chatAll().contains("CAVE_FIND ") || chatAll().contains("No flat cave floor"), 100);
+            run(x, () -> {
+                String chat = chatAll();
+                int at = chat.indexOf("CAVE_FIND ");
+                if (at < 0) {
+                    note("no flat floor for a Miner Camp near the bottom of this entrance (chat: " + chat + ")");
+                    return;
+                }
+                String[] w = chat.substring(at).split("[ :]+");
+                try {
+                    double fx = Integer.parseInt(w[2]) + 0.5, fy = Integer.parseInt(w[3]), fz = Integer.parseInt(w[4]) + 0.5;
+                    note("Miner Camp built at " + w[2] + " " + w[3] + " " + w[4]);
+                    var p = Minecraft.getInstance().player;
+                    double dx = p.getX() - fx, dz = p.getZ() - fz, len = Math.max(1, Math.sqrt(dx * dx + dz * dz));
+                    // stand on the camp's own clear floor, at its edge on our side, and look at it
+                    p.connection.sendCommand(String.format(Locale.ROOT, "tp @s %.1f %.1f %.1f facing %.1f %.1f %.1f",
+                            fx + dx / len * 2.5, fy, fz + dz / len * 2.5, fx, fy + 0.5, fz));
+                } catch (RuntimeException ex) {
+                    problem("couldn't read the Miner Camp reply: " + chat.substring(at, Math.min(chat.length(), at + 80)));
+                }
+            });
+            waitTicks(x, 30);
+            shot(x, "cave-find");
+            cmd(x, "kill @e[tag=kingdom_wild_guard]");
             // nothing in the way of the walk back: no screen left open, no mob on the steps (a run on 2026-12-18 got
             // stuck at the bottom step), and stand in the middle of the bottom step facing up
             run(x, () -> Minecraft.getInstance().setScreen(null));
@@ -2045,6 +2216,7 @@ public final class PlaytestClient {
                 }
             });
             shot(x, "cave-back-out");
+            waitFor(x, "the underground chip to go away back outside", () -> DepthHud.layer().isEmpty(), 200);
         });
     }
 
@@ -2084,6 +2256,20 @@ public final class PlaytestClient {
         int cx = mc.player.getBlockX() >> 4, cz = mc.player.getBlockZ() >> 4;
         for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) if (!mc.level.hasChunk(cx + dx, cz + dz)) return false;
         return true;
+    }
+
+    /** " feet=block north=low/high ..." around a spot: says what is in the way when a walk stops. */
+    private static String blocksAround(net.minecraft.core.BlockPos at) {
+        var lv = Minecraft.getInstance().level;
+        StringBuilder out = new StringBuilder(" feet=")
+                .append(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(lv.getBlockState(at.below()).getBlock()).getPath());
+        for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            net.minecraft.core.BlockPos f = at.relative(d);
+            out.append(' ').append(d.getName()).append('=')
+                    .append(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(lv.getBlockState(f).getBlock()).getPath()).append('/')
+                    .append(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(lv.getBlockState(f.above()).getBlock()).getPath());
+        }
+        return out.toString();
     }
 
     /** "CAVE_ENTRANCE x y z dx dz steps tx tz steps2" from the find command's reply, or null. */
@@ -2190,6 +2376,62 @@ public final class PlaytestClient {
             shot(x, "tower-survey-done");
             check(x, () -> chatAll().contains("Fast travel here is unlocked") ? null : "ringing the bell didn't finish a survey (chat: " + chatSince() + ")");
             run(x, () -> note("watchtower: " + name + " at " + bell.toShortString()));
+        });
+    }
+
+    /** Builds the start of the wild road nearest the town's south gate, stands on it and walks along it. */
+    private static void roads(List<Step> s) {
+        cmd(s, "time set noon");
+        cmd(s, "weather clear");
+        cmd(s, "gamemode survival");
+        later(s, x -> {
+            int[] c = pos("spawn");
+            // the town's south road ends about 320 blocks south of the main gate
+            tp(x, c[0] + 0.5, c[1] + 40, c[2] + 300.5, c[0], c[1], c[2] + 400);
+            run(x, () -> chatMark = CHAT.size());
+            cmd(x, "kingdom admin wild roads build");
+            waitFor(x, "a wild road", () -> chatSince().contains("ROAD ") || chatSince().contains("No wild roads") || chatSince().contains("No town roads"), 20 * 240);
+            check(x, () -> chatSince().contains("ROAD ") ? null : "no wild road was built (chat: " + chatSince() + ")");
+            // the road must really be there: most cells of the first stretches paved, no step over one block
+            check(x, () -> {
+                var m = java.util.regex.Pattern.compile("paved (\\d+) of (\\d+) cells, blocked \\d+.*?, biggest step ([0-9.]+), jumps (\\d+)").matcher(chatSince());
+                if (!m.find()) return chatSince().contains("ROAD ") ? "the road report has no paved count (chat: " + chatSince() + ")" : null;
+                int paved = Integer.parseInt(m.group(1)), cells = Integer.parseInt(m.group(2)), jumps = Integer.parseInt(m.group(4));
+                double step = Double.parseDouble(m.group(3));
+                if (paved * 10 < cells * 7) return "only " + paved + " of " + cells + " road cells are paved (chat: " + chatSince() + ")";
+                if (step > 1) return "the road has a step of " + step + " blocks (chat: " + chatSince() + ")";
+                if (chatSince().contains("NO route")) return "the road is a straight line, no route was found (chat: " + chatSince() + ")";
+                // a full-block step every other cell is a staircase to jump up, not a road
+                return jumps * 4 > paved ? "the road is a staircase: " + jumps + " jumps in " + paved + " paved cells (chat: " + chatSince() + ")" : null;
+            });
+            waitTicks(x, 100);
+            shot(x, "road-start");
+            double[] at = new double[3];
+            run(x, () -> {
+                var pl = Minecraft.getInstance().player;
+                var p = pl.blockPosition();
+                at[0] = pl.getX();
+                at[1] = pl.getY();
+                at[2] = pl.getZ();
+                var under = Minecraft.getInstance().level.getBlockState(p.below());
+                var feet = Minecraft.getInstance().level.getBlockState(p);
+                note("standing on " + under.getBlock().getName().getString() + " / " + feet.getBlock().getName().getString() + " at " + p.toShortString());
+            });
+            cmd(x, "time set 13000");
+            waitTicks(x, 60);
+            shot(x, "road-dusk-lanterns");
+            cmd(x, "time set noon");
+            // from above and behind, along the road
+            cmd(x, "gamemode spectator");
+            cmd(x, "tp @s ^ ^10 ^-8");
+            cmd(x, "tp @s ~ ~ ~ ~ 30");
+            waitTicks(x, 80);
+            shot(x, "road-overview");
+            later(x, y -> {
+                cmd(y, String.format(java.util.Locale.ROOT, "tp @s %.2f %.2f %.2f", at[0], at[1], at[2]));
+                cmd(y, "gamemode survival");
+            });
+            cmd(x, "time set noon");
         });
     }
 
@@ -2796,6 +3038,141 @@ public final class PlaytestClient {
 
     private static double[] glideEnd = {0, 0, 0};
 
+    /**
+     * How much a player can see ("the lighting can be a little off, its hard to actually see things", 2026-12-18). Looks at
+     * the town at noon and midnight, the wilds at midnight and a cave room without and with a torch, and measures how bright
+     * the ground half of each picture is. Each place is measured at Minecraft's 50% brightness too (what the game had
+     * before {@link Brightness}), so the report shows the difference. Runs with the pack's shaders when the play test
+     * has them (Build, "playtest_shaders").
+     */
+    private static void lighting(List<Step> s) {
+        later(s, x -> {
+            int[] sp = pos("spawn");
+            int[] c = pos("center");
+            Minecraft mc0 = Minecraft.getInstance();
+            check(x, () -> mc0.options.gamma().get() >= Brightness.BRIGHT ? null
+                    : "the game didn't start on Bright (brightness " + mc0.options.gamma().get() + ")");
+            run(x, () -> note("shaders: " + (shadersOn() ? "on (the pack's Complementary settings)" : "off (plain Minecraft light)")));
+            cmd(x, "ride @s dismount");
+            cmd(x, "weather clear");
+            cmd(x, "time set noon");
+            tp(x, c[0] + 0.5, c[1] + 2, c[2] + 0.5, c[0], c[1] + 2, c[2] - 20);
+            waitTicks(x, 200); // the town has to be drawn first: a picture taken at once showed only sky
+            lightShot(x, "town-noon", LIGHT_MIN_DAY);
+            cmd(x, "time set midnight");
+            waitTicks(x, 60);
+            lightShot(x, "town-midnight", LIGHT_MIN_NIGHT);
+            // outside the main gate, looking away from town: no lamps, only the moon
+            int dz = Integer.signum(sp[2] - c[2]) == 0 ? 1 : Integer.signum(sp[2] - c[2]);
+            cmd(x, "spreadplayers " + sp[0] + " " + (sp[2] + dz * 90) + " 0 4 false @s");
+            waitTicks(x, 100);
+            waitFor(x, "the land outside the gate", PlaytestClient::landLoaded, 20 * 60);
+            cmd(x, "execute at @s run tp @s ~ ~ ~ facing ~ ~-1 ~" + (dz * 20));
+            waitTicks(x, 200);
+            lightShot(x, "wilds-midnight", LIGHT_MIN_NIGHT);
+            cmd(x, "time set noon");
+            // a closed stone room high above the town: no sky light and no lamp, like a cave before you place a torch
+            int rx = c[0], ry = Math.min(c[1] + 120, 300), rz = c[2];
+            // go there first, flying: the room can only be built where the world is loaded
+            cmd(x, "gamemode spectator");
+            tp(x, rx + 0.5, ry + 1, rz + 4.5, rx + 0.5, ry + 1.5, rz - 6);
+            cmd(x, "fill " + (rx - 6) + " " + ry + " " + (rz - 6) + " " + (rx + 6) + " " + (ry + 6) + " " + (rz + 6) + " minecraft:stone hollow");
+            cmd(x, "fill " + (rx - 5) + " " + ry + " " + (rz - 5) + " " + (rx + 5) + " " + ry + " " + (rz + 5) + " minecraft:stone_bricks");
+            cmd(x, "fill " + (rx - 5) + " " + (ry + 1) + " " + (rz - 6) + " " + (rx + 5) + " " + (ry + 5) + " " + (rz - 6) + " minecraft:oak_planks");
+            cmd(x, "fill " + (rx - 2) + " " + (ry + 1) + " " + (rz - 4) + " " + (rx - 2) + " " + (ry + 2) + " " + (rz - 4) + " minecraft:mossy_cobblestone");
+            cmd(x, "setblock " + (rx + 2) + " " + (ry + 1) + " " + (rz - 4) + " minecraft:chest");
+            cmd(x, "gamemode survival");
+            tp(x, rx + 0.5, ry + 1, rz + 4.5, rx + 0.5, ry + 1.5, rz - 6);
+            check(x, () -> Minecraft.getInstance().level.getBrightness(net.minecraft.world.level.LightLayer.SKY, Minecraft.getInstance().player.blockPosition()) == 0
+                    && Minecraft.getInstance().level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, Minecraft.getInstance().player.blockPosition()) == 0
+                    ? null : "the test room isn't dark (the room wasn't built or we aren't in it)");
+            waitTicks(x, 100);
+            lightShot(x, "cave-room-unlit", LIGHT_MIN_CAVE);
+            // a torch in the hand must light the room too (LambDynamicLights without shaders, the shader's own held light with)
+            cmd(x, "item replace entity @s weapon.offhand with minecraft:torch");
+            waitTicks(x, 40);
+            lightShot(x, "cave-room-held-torch", LIGHT_MIN_CAVE);
+            check(x, () -> LIGHT_SEEN.getOrDefault("cave-room-held-torch", 0.0) >= LIGHT_SEEN.getOrDefault("cave-room-unlit", 0.0) + 5 ? null
+                    : "a held torch doesn't light the room (brightness " + LIGHT_SEEN.get("cave-room-held-torch") + " with it, "
+                            + LIGHT_SEEN.get("cave-room-unlit") + " without)");
+            cmd(x, "item replace entity @s weapon.offhand with minecraft:air");
+            cmd(x, "setblock " + (rx + 4) + " " + (ry + 1) + " " + rz + " minecraft:torch");
+            waitTicks(x, 40);
+            lightShot(x, "cave-room-one-torch", LIGHT_MIN_CAVE);
+            tp(x, sp[0] + 0.5, sp[1], sp[2] + 0.5, c[0], c[1] + 4, c[2]);
+            cmd(x, "fill " + (rx - 6) + " " + ry + " " + (rz - 6) + " " + (rx + 6) + " " + (ry + 6) + " " + (rz + 6) + " minecraft:air");
+        });
+    }
+
+    /**
+     * Lowest brightness (0 to 255, average of the ground half of the picture) a place may have: by day, at night, and in a
+     * room with no light at all. Under these a player can't tell the floor from a wall or see an enemy coming. With
+     * shaders, without shaders. Measured 2026-12-18 with these settings: day 127 and 88, night 48 to 86 and 50 to 84, unlit
+     * room 32 with shaders; before them the wilds at night were 21 with shaders and an unlit room 11 without.
+     */
+    private static final double[] LIGHT_MIN_DAY = {90, 65}, LIGHT_MIN_NIGHT = {35, 35}, LIGHT_MIN_CAVE = {22, 20};
+    /** Brightness measured per place in this run. */
+    private static final Map<String, Double> LIGHT_SEEN = new java.util.HashMap<>();
+
+    /** True when Iris is drawing the world with a shader pack. */
+    private static boolean shadersOn() {
+        try {
+            Object api = Class.forName("net.irisshaders.iris.api.v0.IrisApi").getMethod("getInstance").invoke(null);
+            return (Boolean) api.getClass().getMethod("isShaderPackInUse").invoke(api);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return false;
+        }
+    }
+
+    /**
+     * Takes the picture {@code light-<name>} without the HUD and hand, at 50% brightness ({@code -at-50}) and at the
+     * brightness the game ships with, and checks the second against {@code min} (shaders, no shaders).
+     */
+    private static void lightShot(List<Step> s, String name, double[] min) {
+        run(s, () -> Minecraft.getInstance().options.hideGui = true);
+        double[] old = new double[1];
+        run(s, () -> Minecraft.getInstance().options.gamma().set(0.5));
+        waitTicks(s, 30);
+        run(s, () -> old[0] = measureLight("light-" + name + "-at-50")[0]);
+        run(s, () -> Minecraft.getInstance().options.gamma().set(Brightness.BRIGHT));
+        waitTicks(s, 30);
+        run(s, () -> {
+            double[] now = measureLight("light-" + name);
+            double floor = min[shadersOn() ? 0 : 1];
+            LIGHT_SEEN.put(name, now[0]);
+            note(String.format(Locale.ROOT, "%s: brightness %.0f of 255, %.0f%% of the ground nearly black (at Minecraft's 50%% brightness: %.0f)",
+                    name, now[0], now[1] * 100, old[0]));
+            if (now[0] < floor) problem(String.format(Locale.ROOT, "%s is too dark to see: brightness %.0f, at least %.0f needed", name, now[0], floor));
+            Minecraft.getInstance().options.hideGui = false;
+        });
+    }
+
+    /** Saves the picture and returns {average brightness 0..255, share of nearly black pixels} of its lower half. */
+    private static double[] measureLight(String name) {
+        Minecraft mc = Minecraft.getInstance();
+        String file = String.format(Locale.ROOT, "%02d-%s.png", ++shotCount, name);
+        double sum = 0;
+        int n = 0, black = 0;
+        try (NativeImage img = Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
+            for (int y = img.getHeight() / 2; y < img.getHeight(); y += 4) {
+                for (int x = 0; x < img.getWidth(); x += 4) {
+                    int p = img.getPixelRGBA(x, y);
+                    double l = 0.2126 * (p & 0xFF) + 0.7152 * (p >> 8 & 0xFF) + 0.0722 * (p >> 16 & 0xFF);
+                    sum += l;
+                    n++;
+                    if (l < 16) black++;
+                }
+            }
+            Path dir = mc.gameDirectory.toPath().resolve("screenshots");
+            Files.createDirectories(dir);
+            img.writeToFile(dir.resolve(file));
+            SHOTS.add(section + "|" + file);
+        } catch (java.io.IOException e) {
+            problem("couldn't save " + file + ": " + e);
+        }
+        return new double[] {n == 0 ? 0 : sum / n, n == 0 ? 0 : (double) black / n};
+    }
+
     private static void section(List<Step> s, String name) {
         if (s == STEPS && index == 0 && !finished) SECTION_STARTS.add(Map.entry(name, s.size()));
         s.add((mc, t) -> {
@@ -2864,6 +3241,19 @@ public final class PlaytestClient {
             }
             return false;
         });
+    }
+
+    private static final java.util.Set<String> PLAYTEST_JEWELRY = java.util.Set.of("ruby_ring", "valor_amulet", "misers_charm");
+
+    /** The play test's ring, amulet and charm in the player's Curios slots, as the client sees them. */
+    private static List<String> wornAccessories() {
+        List<String> out = new java.util.ArrayList<>();
+        var p = Minecraft.getInstance().player;
+        if (p == null) return out;
+        top.theillusivec4.curios.api.CuriosApi.getCuriosInventory(p).ifPresent(h -> h
+                .findCurios(st -> PLAYTEST_JEWELRY.contains(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).getPath()))
+                .forEach(r -> out.add(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(r.stack().getItem()).getPath())));
+        return out;
     }
 
     private static void cmd(List<Step> s, String command) {

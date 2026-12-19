@@ -106,6 +106,21 @@ public final class KingdomPayloads {
         }
     }
 
+    /**
+     * The underground HUD line (world/Depths): {"layer","name","tier","lv","deep","next":[x,y,z],"rest","exitY"},
+     * or {} on the surface. Sent when it changes.
+     */
+    public record Depth(String json) implements CustomPacketPayload {
+        public static final Type<Depth> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "depth"));
+        public static final StreamCodec<ByteBuf, Depth> STREAM_CODEC =
+                ByteBufCodecs.stringUtf8(4096).map(Depth::new, Depth::json);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     /** Records what fake players are sent (the CI boot check saves the screens for the client layout check). */
     @javax.annotation.Nullable
     public static java.util.function.Consumer<CustomPacketPayload> recorder;
@@ -135,6 +150,9 @@ public final class KingdomPayloads {
         }));
         registrar.playToClient(OreSense.TYPE, OreSense.STREAM_CODEC, (payload, context) -> context.enqueueWork(() -> {
             if (FMLEnvironment.dist.isClient()) com.dominiontrademarketing.kingdomcore.client.OreSenseClient.receive(payload.json());
+        }));
+        registrar.playToClient(Depth.TYPE, Depth.STREAM_CODEC, (payload, context) -> context.enqueueWork(() -> {
+            if (FMLEnvironment.dist.isClient()) com.dominiontrademarketing.kingdomcore.client.DepthHud.receive(payload.json());
         }));
         registrar.playToClient(OpenScreen.TYPE, OpenScreen.STREAM_CODEC, (payload, context) -> context.enqueueWork(() -> {
             if (FMLEnvironment.dist.isClient()) com.dominiontrademarketing.kingdomcore.client.ClientState.open(payload.screen(), payload.json());

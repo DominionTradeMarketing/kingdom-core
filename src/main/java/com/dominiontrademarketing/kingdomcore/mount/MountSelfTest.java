@@ -65,6 +65,17 @@ public final class MountSelfTest {
             for (MountDefinition def : Mounts.all().values()) if (def.model().equals(model) && def.flies() && !need.contains("fly")) need.add("fly");
             for (String n : need) if (!anims.contains("\"" + n + "\"")) bad.add(a + " has no " + n + " animation");
         }
+        // gaits: a mount moving right at the walk/run line keeps its gait instead of flipping every tick
+        int g = 0;
+        int flips = 0;
+        for (int i = 0; i < 40; i++) {
+            int n = GeoMountEntity.nextGait(g, i % 2 == 0 ? 0.21 : 0.23);
+            if (i > 0 && n != g) flips++;
+            g = n;
+        }
+        if (flips > 0) bad.add("the gait flips " + flips + " times at a steady pace near the run line");
+        if (GeoMountEntity.nextGait(1, 0.5) != 2 || GeoMountEntity.nextGait(2, 0.1) != 1 || GeoMountEntity.nextGait(2, 0.0) != 0
+                || GeoMountEntity.nextGait(0, 0.1) != 1) bad.add("gaits don't follow the speed (idle, walk, run)");
         for (MountDefinition def : Mounts.all().values()) {
             for (MountDefinition.Coat coat : def.coats().values()) {
                 net.minecraft.resources.ResourceLocation tex = net.minecraft.resources.ResourceLocation.tryParse(coat.texture());
