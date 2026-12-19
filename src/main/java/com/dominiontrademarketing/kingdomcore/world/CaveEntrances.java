@@ -2,6 +2,8 @@ package com.dominiontrademarketing.kingdomcore.world;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.Set;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicLong;
@@ -9,6 +11,7 @@ import java.util.function.Predicate;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
@@ -51,6 +54,25 @@ public final class CaveEntrances {
     static final int LANDING = 3, GAP = 4, SECOND_MAX = 32;
     /** No entrance this close to the town centre: the outskirts ring belongs to the town (same gap as the wild sites). */
     static final int TOWN_GAP = 320;
+    /**
+     * No entrance within this many blocks of another (person 2026-12-18 20:37 UTC: "Way too many of these cave
+     * entrances"): a marked entrance is a landmark you look for, about one per 200 blocks, not one on every hill.
+     * Old land's extra ones are closed up again ({@link #remove}).
+     */
+    public static final int GAP_BETWEEN = 192;
+    /** Every entrance known (the {@link EntranceBook}'s and those just built), for the gap rule on any thread. */
+    static final Set<Long> KNOWN = ConcurrentHashMap.newKeySet();
+
+    /** Whether another known entrance lies within {@link #GAP_BETWEEN} of {@code x z} (one at {@code self} doesn't count). */
+    public static boolean crowded(int x, int z, @Nullable BlockPos self) {
+        long own = self == null ? Long.MIN_VALUE : self.asLong();
+        for (long l : KNOWN) {
+            if (l == own) continue;
+            int dx = BlockPos.getX(l) - x, dz = BlockPos.getZ(l) - z;
+            if (Math.abs(dx) < GAP_BETWEEN && Math.abs(dz) < GAP_BETWEEN && dx * dx + dz * dz < GAP_BETWEEN * GAP_BETWEEN) return true;
+        }
+        return false;
+    }
 
     /**
      * Where a player stands outside the entrance, facing in ({@code dir}), and the first flight's steps. For a
@@ -74,7 +96,7 @@ public final class CaveEntrances {
     /** Built but not yet written into the {@link EntranceBook} (that happens on the main thread). */
     static final Queue<Entrance> UNSAVED = new ConcurrentLinkedQueue<>();
     /** Why tries failed, for /kingdom admin ravines and the self test. */
-    static final AtomicLong NO_GROUND = new AtomicLong(), STEEP = new AtomicLong(), NO_CAVE = new AtomicLong();
+    static final AtomicLong NO_GROUND = new AtomicLong(), STEEP = new AtomicLong(), NO_CAVE = new AtomicLong(), NEAR_SITE = new AtomicLong();
 
     private CaveEntrances() {}
 
@@ -106,7 +128,7 @@ public final class CaveEntrances {
     }
 
     public static String failures() {
-        return "tries that failed: " + NO_GROUND.get() + " water/no ground, " + STEEP.get() + " too steep, " + NO_CAVE.get() + " no cave in reach";
+        return "tries that failed: " + NO_GROUND.get() + " water/no ground, " + STEEP.get() + " too steep, " + NO_CAVE.get() + " no cave in reach, " + NEAR_SITE.get() + " by a site";
     }
 
     // ------------------------------------------------------------------ the shape
@@ -147,12 +169,25 @@ public final class CaveEntrances {
      */
     @Nullable
     public static Entrance place(WorldGenLevel level, ChunkPos cp, RandomSource rnd, Heightmap.Types hm, Predicate<BlockPos> canTouch) {
+        return place(level, cp, rnd, hm, canTouch, false);
+    }
+
+    /** {@code anyDistance}: build even within {@link #GAP_BETWEEN} of another (the admin command, which asks for one here). */
+    @Nullable
+    public static Entrance place(WorldGenLevel level, ChunkPos cp, RandomSource rnd, Heightmap.Types hm, Predicate<BlockPos> canTouch, boolean anyDistance) {
         int sx = cp.getMinBlockX() + 6 + rnd.nextInt(4), sz = cp.getMinBlockZ() + 6 + rnd.nextInt(4);
         BlockPos start = new BlockPos(sx, 0, sz);
         if (!canTouch.test(start)) return null;
         if (level.getServer() != null) {
             BlockPos town = com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns.center(level.getServer());
             if (Math.hypot(sx - town.getX(), sz - town.getZ()) < TOWN_GAP) return null;
+        }
+        if (!anyDistance && crowded(sx, sz, null)) return null;
+        // never beside a wild site, a village or any other surface structure (person 2026-12-19 05:46 UTC: one dug into
+        // the slope under the Fallen Keep, -3727 256 -3342)
+        if (nearStructure(level, start, 1)) {
+            NEAR_SITE.incrementAndGet();
+            return null;
         }
         int gy = level.getHeight(hm, sx, sz) - 1;
         BlockPos ground = new BlockPos(sx, gy, sz);
@@ -194,8 +229,59 @@ public final class CaveEntrances {
             NO_CAVE.incrementAndGet();
             return null;
         }
+        Entrance made = new Entrance(new BlockPos(sx, gy + 1, sz).relative(best.d(), -2), best.d(), best.a(), best.side(), best.b());
+        // claimed before building: two chunks generating at once must not both get one
+        if ((!anyDistance && crowded(sx, sz, null)) || !KNOWN.add(made.outside().asLong())) return null;
         build(level, sx, gy, sz, best, rnd, hm, canTouch);
-        return new Entrance(new BlockPos(sx, gy + 1, sz).relative(best.d(), -2), best.d(), best.a(), best.side(), best.b());
+        return made;
+    }
+
+    /**
+     * A built entrance whose stairway walls stand out of the land: the ground just outside the lining is lower than the
+     * step's roof (or the mouth) beside at least three steps of the first flight. Those were built on slopes before the
+     * check in {@link #clear} and get closed up. Returns where, or null when it sits in the ground.
+     */
+    @Nullable
+    public static String exposed(net.minecraft.world.level.LevelReader level, Entrance e) {
+        Direction d = e.dir(), side = e.steps2() > 0 ? e.turn() : d.getClockWise();
+        int sx = e.outside().getX() + d.getStepX() * 2, sz = e.outside().getZ() + d.getStepZ() * 2, gy = e.outside().getY() - 1;
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        int bare = 0;
+        BlockPos first = null;
+        for (Slice s : new Route(d, side, e.steps(), e.steps2()).slices(gy)) {
+            if (s.kind() != STAIRS || s.walk() != d) continue;
+            for (int w : new int[] {s.wFrom() - 2, s.wTo() + 2}) {
+                at(m, sx, sz, d, side, s.i(), w, 0);
+                if (!level.hasChunkAt(m)) return null;
+                int surf = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, m.getX(), m.getZ()) - 1;
+                if (surf < Math.min(gy, s.fy() + 4) - 2) {
+                    bare++;
+                    if (first == null) first = m.atY(surf).immutable();
+                }
+            }
+        }
+        return bare >= 3 ? bare + " columns beside the stairs lower than the stairway, first at " + first.toShortString() : null;
+    }
+
+    /**
+     * A surface structure (wild site, village, ruin) reaches into the chunk holding {@code p} or one within
+     * {@code chunks} of it. Reads the chunks' structure references, so it works in world generation (where only loaded
+     * neighbours are read) and on the main thread alike.
+     */
+    public static boolean nearStructure(net.minecraft.world.level.LevelReader level, BlockPos p, int chunks) {
+        int cx = p.getX() >> 4, cz = p.getZ() >> 4;
+        for (int dx = -chunks; dx <= chunks; dx++) {
+            for (int dz = -chunks; dz <= chunks; dz++) {
+                net.minecraft.world.level.chunk.ChunkAccess c = level.getChunk(cx + dx, cz + dz,
+                        net.minecraft.world.level.chunk.status.ChunkStatus.STRUCTURE_REFERENCES, false);
+                if (c == null) continue;
+                for (var e : c.getAllReferences().entrySet()) {
+                    if (!e.getValue().isEmpty()
+                            && e.getKey().step() == net.minecraft.world.level.levelgen.GenerationStep.Decoration.SURFACE_STRUCTURES) return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** Block at step {@code i} along {@code d}, {@code w} toward {@code side}, at height {@code y}. */
@@ -207,9 +293,24 @@ public final class CaveEntrances {
         return canTouch.test(p) ? level.getHeight(hm, p.getX(), p.getZ()) - 1 : Integer.MIN_VALUE;
     }
 
-    /** The slice and its walls can be dug: in reach, no water or lava, nothing anyone built, no tree trunk above ground. */
-    private static boolean clear(WorldGenLevel level, int sx, int sz, Direction d, Direction side, Slice s, int gy, Predicate<BlockPos> canTouch) {
+    /**
+     * The slice and its walls can be dug: in reach, no water or lava, nothing anyone built, no tree trunk above ground,
+     * and the ground beside each step stands at least as high as the step's roof (or the mouth): on a slope falling
+     * away beside or along the stairs, the walls stood up out of the hillside (person 2026-12-19 05:17 UTC, screenshot
+     * at -3859 143 -2406).
+     */
+    private static boolean clear(WorldGenLevel level, int sx, int sz, Direction d, Direction side, Slice s, int gy, Heightmap.Types hm, Predicate<BlockPos> canTouch) {
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        if (s.kind() == STAIRS) {
+            for (int w : new int[] {s.wFrom() - 1, s.wTo() + 1}) {
+                int surf = surface(level, hm, at(m, sx, sz, d, side, s.i(), w, 0), canTouch);
+                if (surf == Integer.MIN_VALUE) return false;
+                if (surf < Math.min(gy, s.fy() + 4) - 1) {
+                    STEEP.incrementAndGet();
+                    return false;
+                }
+            }
+        }
         for (int w = s.wFrom() - 1; w <= s.wTo() + 1; w++) {
             for (int y = s.fy() - 1; y <= s.fy() + 5; y++) {
                 at(m, sx, sz, d, side, s.i(), w, y);
@@ -227,7 +328,7 @@ public final class CaveEntrances {
     private static Route straight(WorldGenLevel level, int sx, int gy, int sz, Direction d, Heightmap.Types hm, Predicate<BlockPos> canTouch) {
         Direction side = d.getClockWise();
         for (Slice s : new Route(d, side, STRAIGHT_MAX, 0).slices(gy)) {
-            if (!clear(level, sx, sz, d, side, s, gy, canTouch)) return null;
+            if (!clear(level, sx, sz, d, side, s, gy, hm, canTouch)) return null;
             if (s.kind() == STAIRS && s.i() >= MIN_STEPS && caveAhead(level, sx, sz, d, side, s, d, hm, canTouch)) return new Route(d, side, s.i(), 0);
         }
         return null;
@@ -238,7 +339,7 @@ public final class CaveEntrances {
         List<Slice> all = new Route(d, side, a, SECOND_MAX).slices(gy);
         int k = 0;
         for (Slice s : all) {
-            if (!clear(level, sx, sz, d, side, s, gy, canTouch)) return null;
+            if (!clear(level, sx, sz, d, side, s, gy, hm, canTouch)) return null;
             boolean second = s.kind() == STAIRS && s.walk() != d;
             if (second) {
                 k++;
@@ -318,10 +419,15 @@ public final class CaveEntrances {
                 at(m, sx, sz, d, side, s.i(), w, 0);
                 int surf = surface(level, hm, m, canTouch);
                 if (surf == Integer.MIN_VALUE) continue;
-                int from = wall ? fy : fy + 5, to = wall ? fy + 4 : fy + 5;
+                // walls up to the grass and the face over the tunnel mouth too: where the cut is deeper than the
+                // tunnel is high, bare dirt showed above the lining (person 2026-12-19, -4332 69 -1623). Above the
+                // tunnel's own height only ground is replaced, never air (a cave above stays a cave).
+                int from = wall ? fy : fy + 5, to = fy + 10;
                 for (int y = from; y <= Math.min(to, surf - 1); y++) {
                     at(m, sx, sz, d, side, s.i(), w, y);
-                    if (linable(level.getBlockState(m))) set(level, m, lining(rnd, y));
+                    BlockState was = level.getBlockState(m);
+                    if (y > (wall ? fy + 4 : fy + 5) && was.isAir()) continue;
+                    if (linable(was)) set(level, m, lining(rnd, y));
                 }
             }
         }
@@ -351,8 +457,211 @@ public final class CaveEntrances {
         return true;
     }
 
+    /** A block the entrance builder itself sets (so closing one up never takes anything else). */
+    private static boolean ours(BlockState st) {
+        return entranceStair(st) || st.is(Blocks.STONE_BRICKS) || st.is(Blocks.MOSSY_STONE_BRICKS) || st.is(Blocks.CRACKED_STONE_BRICKS)
+                || st.is(Blocks.COBBLESTONE) || st.is(Blocks.MOSSY_COBBLESTONE) || st.is(Blocks.COBBLED_DEEPSLATE) || st.is(Blocks.DEEPSLATE_BRICKS)
+                || st.is(Blocks.CRACKED_DEEPSLATE_BRICKS) || st.is(Blocks.DEEPSLATE_TILES) || st.is(Blocks.STRIPPED_SPRUCE_LOG)
+                || st.is(Blocks.SPRUCE_LOG) || st.is(Blocks.SPRUCE_FENCE) || st.is(Blocks.LANTERN) || st.is(Blocks.DIRT_PATH);
+    }
+
+    /**
+     * Closes an entrance up again: the stairway is filled back in (stone below, earth and the ground's own top block
+     * where it was an open cut), the path in front goes back to grass, and the lamp posts, fences and timber go. Only
+     * air, plants and the entrance's own blocks are replaced, in loaded land. The cave it led to is untouched.
+     * Returns the blocks changed.
+     */
+    public static int remove(ServerLevel level, Entrance e) {
+        Direction d = e.dir();
+        int sx = e.outside().getX() + d.getStepX() * 2, sz = e.outside().getZ() + d.getStepZ() * 2, gy = e.outside().getY() - 1;
+        Direction side = e.steps2() > 0 ? e.turn() : d.getClockWise();
+        Route r = new Route(d, side, e.steps(), e.steps2());
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        BlockState air = Blocks.AIR.defaultBlockState();
+        int changed = 0;
+        for (Slice s : r.slices(gy)) {
+            int fy = s.fy();
+            boolean first = s.walk() == d && s.kind() != OUTSIDE;
+            // the ground beside the cut: what the filled cut is made level with, and topped like
+            int ref = fy + 5;
+            BlockState topLike = Blocks.GRASS_BLOCK.defaultBlockState();
+            if (first) {
+                ref = Integer.MAX_VALUE;
+                for (int w : new int[] {s.wFrom() - 3, s.wTo() + 3}) {
+                    at(m, sx, sz, d, side, s.i(), w, 0);
+                    if (!level.hasChunk(m.getX() >> 4, m.getZ() >> 4)) continue;
+                    int h = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, m.getX(), m.getZ()) - 1;
+                    if (h < ref) {
+                        ref = h;
+                        BlockState top = level.getBlockState(m.setY(h));
+                        if (top.isSolid() && !ours(top) && !RavineFill.playerMade(top, false) && !top.is(BlockTags.LOGS)) topLike = top;
+                    }
+                }
+                // deeper than that it is a tunnel, not a cut: stone, like the flights below
+                if (ref > fy + 8) first = false;
+                ref = first ? Math.max(fy, Math.min(ref, gy + 3)) : fy + 5;
+            }
+            for (int w = s.wFrom() - 2; w <= s.wTo() + 2; w++) {
+                at(m, sx, sz, d, side, s.i(), w, 0);
+                if (!level.hasChunk(m.getX() >> 4, m.getZ() >> 4)) continue;
+                boolean edge = w < s.wFrom() - 1 || w > s.wTo() + 1;
+                if (s.kind() == OUTSIDE || edge) {
+                    // the worn path, the lamp posts and the fences along the cut
+                    for (int y = Math.min(fy, gy - 2); y <= gy + 4; y++) {
+                        at(m, sx, sz, d, side, s.i(), w, y);
+                        BlockState st = level.getBlockState(m);
+                        if (st.is(Blocks.DIRT_PATH)) {
+                            level.setBlock(m, Blocks.GRASS_BLOCK.defaultBlockState(), Block.UPDATE_CLIENTS);
+                            changed++;
+                        } else if (st.is(Blocks.SPRUCE_FENCE) || (st.is(Blocks.LANTERN) && level.getBlockState(m.below()).is(Blocks.SPRUCE_FENCE))) {
+                            // top down would leave a lantern in the air: take the lantern above a fence with it
+                            if (level.getBlockState(m.above()).is(Blocks.LANTERN)) level.setBlock(m.above(), air, Block.UPDATE_CLIENTS);
+                            level.setBlock(m, air, Block.UPDATE_CLIENTS);
+                            changed++;
+                        }
+                    }
+                    continue;
+                }
+                for (int y = fy; y <= ref; y++) {
+                    at(m, sx, sz, d, side, s.i(), w, y);
+                    BlockState st = level.getBlockState(m);
+                    if (!st.getFluidState().isEmpty() || !(st.isAir() || ours(st) || st.canBeReplaced())) continue;
+                    BlockState fill;
+                    if (first && y == ref && level.canSeeSky(m.above())) fill = topLike;
+                    else if (first && y > ref - 3) fill = topLike.is(BlockTags.SAND) || topLike.is(BlockTags.BASE_STONE_OVERWORLD) ? topLike : Blocks.DIRT.defaultBlockState();
+                    else fill = (y < 0 ? Blocks.DEEPSLATE : Blocks.STONE).defaultBlockState();
+                    level.setBlock(m, fill, Block.UPDATE_CLIENTS);
+                    changed++;
+                }
+                // timber and lanterns of the portal that stand above the ground beside the cut
+                for (int y = ref + 1; y <= fy + 5; y++) {
+                    at(m, sx, sz, d, side, s.i(), w, y);
+                    if (ours(level.getBlockState(m))) {
+                        level.setBlock(m, air, Block.UPDATE_CLIENTS);
+                        changed++;
+                    }
+                }
+            }
+        }
+        changed += tidy(level, sx, sz, d, side, e.steps());
+        forget(e.outside());
+        return changed;
+    }
+
+    /**
+     * Last pass of {@link #remove}: no trace of the entrance left in sight. Over the mouth, the forecourt and the cut,
+     * any of the entrance's blocks (lining bricks, path, the forecourt's coarse dirt) in the top few blocks of the
+     * ground, or open to the air at a side, becomes the land's own: its top block on top, dirt below. A 2026-12-19 play
+     * test picture of a closed entrance still showed the forecourt's coarse dirt and a brick of the face over the mouth.
+     */
+    private static int tidy(ServerLevel level, int sx, int sz, Direction d, Direction side, int steps) {
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(), n = new BlockPos.MutableBlockPos();
+        int changed = 0;
+        // first the timber, fences and lanterns standing on the ground (lamp posts, portal), so the ground's top is
+        // read below them; their footings are dealt with next
+        int gy = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, sx - d.getStepX() * 2, sz - d.getStepZ() * 2) - 1;
+        for (int i = -4; i <= steps + 1; i++) {
+            for (int w = -4; w <= 4; w++) {
+                at(m, sx, sz, d, side, i, w, 0);
+                if (!level.hasChunk(m.getX() >> 4, m.getZ() >> 4)) continue;
+                for (int y = gy - 6; y <= gy + 8; y++) {
+                    m.setY(y);
+                    BlockState st = level.getBlockState(m);
+                    if (st.is(Blocks.STRIPPED_SPRUCE_LOG) || st.is(Blocks.SPRUCE_FENCE) || st.is(Blocks.LANTERN)
+                            || (st.is(Blocks.SPRUCE_LOG) && Math.abs(w) <= 2)) {
+                        if (level.canSeeSky(m) || !level.getBlockState(m.above()).isSolid()) {
+                            level.setBlock(m, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                            changed++;
+                        }
+                    }
+                }
+            }
+        }
+        for (int i = -4; i <= steps + 1; i++) {
+            for (int w = -4; w <= 4; w++) {
+                at(m, sx, sz, d, side, i, w, 0);
+                if (!level.hasChunk(m.getX() >> 4, m.getZ() >> 4)) continue;
+                int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, m.getX(), m.getZ()) - 1;
+                BlockState topLike = landTop(level, m.getX(), m.getZ());
+                for (int y = top; y >= top - 4; y--) {
+                    m.setY(y);
+                    BlockState st = level.getBlockState(m);
+                    // bricks and cobble only over the cut itself (a mossy boulder beside it stays)
+                    boolean trace = (Math.abs(w) <= 2 && ours(st)) || st.is(Blocks.COARSE_DIRT) || st.is(Blocks.DIRT_PATH)
+                            // bare earth on top where a lamp post stood or the cut was filled (the 2026-12-19 picture's dirt squares)
+                            || (y == top && (st.is(Blocks.DIRT) || st.is(Blocks.ROOTED_DIRT) || st.is(Blocks.PODZOL) || st.is(Blocks.MUD)) && !topLike.is(st.getBlock()));
+                    if (!trace) continue;
+                    boolean open = y == top;
+                    for (Direction h : Direction.Plane.HORIZONTAL) {
+                        if (!level.getBlockState(n.setWithOffset(m, h)).isSolid()) open = true;
+                    }
+                    if (!open && y < top - 2) continue;
+                    BlockState fill = y == top ? topLike : topLike.is(BlockTags.SAND) || topLike.is(BlockTags.BASE_STONE_OVERWORLD) ? topLike : Blocks.DIRT.defaultBlockState();
+                    if (st.is(Blocks.LANTERN) || st.is(Blocks.SPRUCE_FENCE)) fill = Blocks.AIR.defaultBlockState();
+                    level.setBlock(m, fill, Block.UPDATE_CLIENTS);
+                    changed++;
+                }
+            }
+        }
+        return changed;
+    }
+
+    /** The land's own top block near a column (grass, snow, sand...), looked up a few blocks around it. */
+    private static BlockState landTop(ServerLevel level, int x, int z) {
+        BlockPos.MutableBlockPos q = new BlockPos.MutableBlockPos();
+        for (int r = 5; r <= 9; r += 2) {
+            for (int[] o : new int[][] {{r, 0}, {-r, 0}, {0, r}, {0, -r}}) {
+                q.set(x + o[0], 0, z + o[1]);
+                if (!level.hasChunk(q.getX() >> 4, q.getZ() >> 4)) continue;
+                q.setY(level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, q.getX(), q.getZ()) - 1);
+                BlockState t = level.getBlockState(q);
+                if (t.isSolid() && !ours(t) && !t.is(Blocks.COARSE_DIRT) && !t.is(Blocks.DIRT_PATH) && !t.is(Blocks.DIRT) && !RavineFill.playerMade(t, false)
+                        && !t.is(BlockTags.LOGS) && !t.is(BlockTags.LEAVES)) return t;
+            }
+        }
+        return Blocks.GRASS_BLOCK.defaultBlockState();
+    }
+
+    /** Takes a closed-up entrance off the lists (the book forgets it on the main thread: {@link EntranceBook#forget}). */
+    static void forget(BlockPos outside) {
+        KNOWN.remove(outside.asLong());
+        PLACED.removeIf(p -> p.outside().equals(outside));
+        UNSAVED.removeIf(p -> p.outside().equals(outside));
+    }
+
     private static boolean entranceStair(BlockState st) {
         return st.is(Blocks.STONE_BRICK_STAIRS) || st.is(Blocks.MOSSY_STONE_BRICK_STAIRS);
+    }
+
+    /**
+     * Works out the entrance a stair block belongs to (for one that lost its lamp posts): climbs the run of entrance
+     * stairs up to the top step, finds the middle of the three-wide flight, then reads it as {@link #infer} does. Null
+     * unless at least {@link #MIN_STEPS} steps go down in a straight run, three wide, with lined or earthen walls (a
+     * village or ruin staircase is left alone).
+     */
+    @Nullable
+    public static Entrance inferFromStair(net.minecraft.world.level.LevelReader level, BlockPos stair) {
+        BlockState st = level.getBlockState(stair);
+        if (!entranceStair(st) || !st.hasProperty(StairBlock.FACING)) return null;
+        Direction d = st.getValue(StairBlock.FACING).getOpposite(); // the way down
+        BlockPos top = stair;
+        for (int i = 0; i < STRAIGHT_MAX + SECOND_MAX + 4 && entranceStair(level.getBlockState(top.relative(d.getOpposite()).above())); i++) {
+            top = top.relative(d.getOpposite()).above();
+        }
+        Direction cw = d.getClockWise();
+        // the middle column has a step on both sides
+        BlockPos mid = null;
+        for (int w = -1; w <= 1 && mid == null; w++) {
+            BlockPos c = top.relative(cw, w);
+            if (entranceStair(level.getBlockState(c)) && entranceStair(level.getBlockState(c.relative(cw))) && entranceStair(level.getBlockState(c.relative(cw, -1)))) mid = c;
+        }
+        if (mid == null) return null;
+        int run = 0;
+        while (run < STRAIGHT_MAX + 2 && entranceStair(level.getBlockState(mid.relative(d, run + 1).below(run + 1)))) run++;
+        if (run + 1 < MIN_STEPS) return null;
+        BlockPos lamp = mid.relative(d, -2).relative(cw, 2).above(3);
+        Entrance e = infer(level, lamp);
+        return e != null && e.dir() == d && e.steps() + 1 >= MIN_STEPS ? e : null;
     }
 
     /**

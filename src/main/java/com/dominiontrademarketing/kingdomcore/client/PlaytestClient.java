@@ -2892,6 +2892,27 @@ public final class PlaytestClient {
                 }
             });
             shot(x, "cave-inside");
+            // light in the cave: glow spots around us and the lantern trail on from the foot of the stairs
+            cmd(x, "kingdom admin caves light " + e[0] + " " + e[1] + " " + e[2]);
+            waitFor(x, "the cave light report", () -> chatAll().contains("CAVE_LIGHT "), 200);
+            run(x, () -> {
+                String chat = chatAll();
+                int at = chat.indexOf("CAVE_LIGHT ");
+                String line = at < 0 ? "" : chat.substring(at, Math.min(chat.length(), at + 70)).split("\n")[0];
+                note("cave light: " + line);
+                if (line.contains("route=0")) problem("the lantern trail found no way from the entrance into the cave (" + line + ")");
+            });
+            waitTicks(x, 40);
+            // look down the trail at the nearest lantern we can see (a 2026-12-19 run's cave-lit shot faced a bare wall)
+            faceNearest(x, "a trail lantern", st -> st.is(net.minecraft.world.level.block.Blocks.LANTERN), 20);
+            waitTicks(x, 10);
+            shot(x, "cave-lit");
+            // and at a glowing node, if one is in sight: they should read as part of the cave, not as placed blocks
+            faceNearest(x, "a glowing node", st -> st.is(net.minecraft.world.level.block.Blocks.SHROOMLIGHT) || st.is(net.minecraft.world.level.block.Blocks.SEA_LANTERN)
+                    || st.is(net.minecraft.world.level.block.Blocks.PEARLESCENT_FROGLIGHT) || st.is(net.minecraft.world.level.block.Blocks.CRYING_OBSIDIAN)
+                    || st.is(net.minecraft.world.level.block.Blocks.GLOW_LICHEN), 28);
+            waitTicks(x, 30);
+            shot(x, "cave-glow");
             // an underground find (Miner Camp: lanterns, rails, its cache) built in this cave, and a look at it
             cmd(x, "kingdom admin wild place miner_camp");
             waitFor(x, "a Miner Camp in the cave", () -> chatAll().contains("CAVE_FIND ") || chatAll().contains("No flat cave floor"), 100);
@@ -2957,6 +2978,27 @@ public final class PlaytestClient {
             });
             shot(x, "cave-back-out");
             waitFor(x, "the underground chip to go away back outside", () -> DepthHud.layer().isEmpty(), 200);
+            // what an unwanted old entrance looks like once it is closed up: the same view before and after
+            // hung in the air behind and above the mouth, looking down the stairway (a run that stood on the ground
+            // there faced a grass bank on 2026-12-19)
+            double vx = e[0] + 0.5 - e[3] * 9, vz = e[2] + 0.5 - e[4] * 9;
+            double mx = e[0] + 0.5 + e[3] * 5, mz = e[2] + 0.5 + e[4] * 5;
+            cmd(x, "gamemode spectator");
+            tp(x, vx, e[1] + 10, vz, mx, e[1] - 3, mz);
+            waitTicks(x, 30);
+            shot(x, "cave-open");
+            cmd(x, "kingdom admin caves close " + e[0] + " " + e[1] + " " + e[2]);
+            waitFor(x, "the entrance to be closed up", () -> chatAll().contains("CAVE_CLOSED "), 100);
+            run(x, () -> {
+                String chat = chatAll();
+                int at = chat.indexOf("CAVE_CLOSED ");
+                String line = chat.substring(at, Math.min(chat.length(), at + 60)).split("\n")[0];
+                note("closed up: " + line);
+                if (line.contains("none")) problem("couldn't close up the entrance it walked (" + line + ")");
+            });
+            waitTicks(x, 40);
+            shot(x, "cave-closed");
+            cmd(x, "gamemode survival");
         });
     }
 
@@ -4001,6 +4043,61 @@ public final class PlaytestClient {
 
     private static void insert(List<Step> more) {
         STEPS.addAll(index + 1, more);
+    }
+
+    /**
+     * Turns the camera to the nearest block within {@code r} that matches, preferring one in plain sight (a ray from the
+     * eyes reaches it). Notes what it faced; never a problem (pictures only).
+     */
+    private static void faceNearest(List<Step> s, String what, java.util.function.Predicate<net.minecraft.world.level.block.state.BlockState> match, int r) {
+        run(s, () -> {
+            var mc = Minecraft.getInstance();
+            var p = mc.player;
+            var lv = mc.level;
+            net.minecraft.world.phys.Vec3 eye = p.getEyePosition();
+            net.minecraft.core.BlockPos best = null, bestSeen = null;
+            double bd = Double.MAX_VALUE, bs = Double.MAX_VALUE;
+            for (net.minecraft.core.BlockPos q : net.minecraft.core.BlockPos.betweenClosed(p.blockPosition().offset(-r, -r / 2, -r), p.blockPosition().offset(r, r / 2, r))) {
+                if (!match.test(lv.getBlockState(q))) continue;
+                double d = q.distToCenterSqr(eye);
+                if (d < bd) {
+                    bd = d;
+                    best = q.immutable();
+                }
+                if (d < bs) {
+                    var hit = lv.clip(new net.minecraft.world.level.ClipContext(eye, net.minecraft.world.phys.Vec3.atCenterOf(q),
+                            net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, p));
+                    if (hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS || hit.getBlockPos().equals(q)) {
+                        bs = d;
+                        bestSeen = q.immutable();
+                    }
+                }
+            }
+            net.minecraft.core.BlockPos face = bestSeen != null ? bestSeen : best;
+            if (face == null) {
+                note("no " + what + " within " + r + " blocks to look at");
+                return;
+            }
+            if (bestSeen == null) {
+                // behind rock: stand in the open air a few blocks from it, where it is in sight (a 2026-12-19 cave-glow
+                // shot faced a wall)
+                net.minecraft.world.phys.Vec3 c = net.minecraft.world.phys.Vec3.atCenterOf(face);
+                for (net.minecraft.core.BlockPos q : net.minecraft.core.BlockPos.betweenClosed(face.offset(-5, -3, -5), face.offset(5, 3, 5))) {
+                    double dist = q.distToCenterSqr(c);
+                    if (dist < 9 || !lv.getBlockState(q).isAir() || !lv.getBlockState(q.above()).isAir() || !lv.getBlockState(q.below()).isSolid()) continue;
+                    net.minecraft.world.phys.Vec3 from = new net.minecraft.world.phys.Vec3(q.getX() + 0.5, q.getY() + 1.6, q.getZ() + 0.5);
+                    var hit = lv.clip(new net.minecraft.world.level.ClipContext(from, c, net.minecraft.world.level.ClipContext.Block.OUTLINE,
+                            net.minecraft.world.level.ClipContext.Fluid.NONE, p));
+                    if (hit.getType() != net.minecraft.world.phys.HitResult.Type.MISS && !hit.getBlockPos().equals(face)) continue;
+                    p.connection.sendCommand(String.format(Locale.ROOT, "tp @s %.1f %d %.1f facing %.1f %.1f %.1f",
+                            q.getX() + 0.5, q.getY(), q.getZ() + 0.5, c.x, c.y, c.z));
+                    note("facing " + what + " at " + face.toShortString() + " from " + q.toShortString());
+                    return;
+                }
+            }
+            p.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, net.minecraft.world.phys.Vec3.atCenterOf(face));
+            note("facing " + what + " at " + face.toShortString() + (bestSeen != null ? " (in sight)" : " (behind rock)"));
+        });
     }
 
     private static void run(List<Step> s, Runnable r) {

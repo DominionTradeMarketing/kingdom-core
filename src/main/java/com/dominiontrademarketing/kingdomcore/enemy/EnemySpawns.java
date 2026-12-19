@@ -116,10 +116,12 @@ public final class EnemySpawns {
     }
 
     public static void onRegisterPlacements(RegisterSpawnPlacementsEvent event) {
+        // cave enemies spawn in any light: they are underground only anyway, and caves have glow spots and lantern
+        // trails now (world/CaveLight), which the pitch-dark rule would turn into enemy-free zones
         monster(event, ModEnemies.GREENWOOD_ARCHER.get(), 2, ANYWHERE, false);
         monster(event, ModEnemies.GREENWOOD_WARDEN.get(), 3, ANYWHERE, false);
         monster(event, ModEnemies.MOSSBACK_TROLL.get(), 2, SURFACE, false);
-        monster(event, ModEnemies.DUSKBLADE.get(), 4, DEEPROCK_DOWN, true);
+        monster(event, ModEnemies.DUSKBLADE.get(), 4, DEEPROCK_DOWN, false);
         monster(event, ModEnemies.VAMPIRE_NOBLE.get(), 4, SURFACE, true);
         monster(event, ModEnemies.BLOODTHRALL.get(), 2, SURFACE, true);
         monster(event, ModEnemies.WEREWOLF.get(), 3, SURFACE, true);
@@ -128,7 +130,7 @@ public final class EnemySpawns {
         slime(event, ModEnemies.GLOOM_SLIME.get(), 2, GLOOM, false);
         NOTES.put(ModEnemies.GLOOM_SLIME.get(), "in any cave, or anywhere at night");
         monster(event, ModEnemies.ROAD_BANDIT.get(), 1, SURFACE, false);
-        monster(event, ModEnemies.TUNNEL_GOBLIN.get(), 1, UNDERGROUND, true);
+        monster(event, ModEnemies.TUNNEL_GOBLIN.get(), 1, UNDERGROUND, false);
         monster(event, ModEnemies.CARRION_GHOUL.get(), 2, SURFACE, true);
         monster(event, ModEnemies.BOG_CRONE.get(), 2, SURFACE, false);
         monster(event, ModEnemies.SUN_CURSED.get(), 2, SURFACE, false);
@@ -145,7 +147,7 @@ public final class EnemySpawns {
         monster(event, ModEnemies.MARSH_WISP.get(), 1, SURFACE, true);
         monster(event, ModEnemies.MIRE_GRABBER.get(), 2, ANYWHERE, false);
         monster(event, ModEnemies.CLIFF_HARPY.get(), 2, SURFACE, false);
-        monster(event, ModEnemies.CRYSTAL_GOLEM.get(), 4, ABYSS, true);
+        monster(event, ModEnemies.CRYSTAL_GOLEM.get(), 4, ABYSS, false);
         monster(event, ModEnemies.DUNE_SCORPION.get(), 3, SURFACE, false);
         monster(event, ModEnemies.DUNE_BURROWER.get(), 3, SURFACE, false);
         monster(event, ModEnemies.NIGHT_BAT.get(), 1, ANYWHERE, true);

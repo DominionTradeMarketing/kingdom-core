@@ -398,7 +398,24 @@ public final class KingdomCommand {
                 .then(Commands.literal("ravines").executes(c -> server(c, s -> com.dominiontrademarketing.kingdomcore.world.RavineFill.status())))
                 // Marked cave entrances: the nearest one ("CAVE_ENTRANCE x y z dx dz steps"), built near you if there is none.
                 .then(Commands.literal("caves").then(Commands.literal("find").executes(c -> server(c, s -> com.dominiontrademarketing.kingdomcore.world.RavineFill.findEntrance(
-                        c.getSource().getLevel(), net.minecraft.core.BlockPos.containing(c.getSource().getPosition()))))))
+                        c.getSource().getLevel(), net.minecraft.core.BlockPos.containing(c.getSource().getPosition())))))
+                        // Lights the caves around you now and lays the nearest entrance's lantern trail ("CAVE_LIGHT ...").
+                        .then(Commands.literal("light").executes(c -> server(c, s -> net.minecraft.network.chat.Component.literal(
+                                com.dominiontrademarketing.kingdomcore.world.CaveLight.lightNear(c.getSource().getLevel(),
+                                        net.minecraft.core.BlockPos.containing(c.getSource().getPosition())))))
+                                // ... and lay the trail of the entrance whose outside spot is x y z
+                                .then(Commands.argument("x", IntegerArgumentType.integer()).then(Commands.argument("y", IntegerArgumentType.integer())
+                                        .then(Commands.argument("z", IntegerArgumentType.integer()).executes(c -> server(c, s -> net.minecraft.network.chat.Component.literal(
+                                                com.dominiontrademarketing.kingdomcore.world.CaveLight.lightNow(c.getSource().getLevel(),
+                                                        net.minecraft.core.BlockPos.containing(c.getSource().getPosition()),
+                                                        new net.minecraft.core.BlockPos(IntegerArgumentType.getInteger(c, "x"), IntegerArgumentType.getInteger(c, "y"),
+                                                                IntegerArgumentType.getInteger(c, "z"))))))))))
+                        // Closes up the entrance whose outside spot is x y z, as an unwanted old one is ("CAVE_CLOSED ...").
+                        .then(Commands.literal("close").then(Commands.argument("x", IntegerArgumentType.integer()).then(Commands.argument("y", IntegerArgumentType.integer())
+                                .then(Commands.argument("z", IntegerArgumentType.integer()).executes(c -> server(c, s -> net.minecraft.network.chat.Component.literal(
+                                        com.dominiontrademarketing.kingdomcore.world.EntranceRestyle.closeAt(c.getSource().getLevel(),
+                                                new net.minecraft.core.BlockPos(IntegerArgumentType.getInteger(c, "x"), IntegerArgumentType.getInteger(c, "y"),
+                                                        IntegerArgumentType.getInteger(c, "z")))))))))))
                 // Boss gate sites: build all missing ones (works from the console), move one, or build one where you stand.
                 .then(Commands.literal("gates")
                         .executes(c -> server(c, BossGates::list))
