@@ -54,6 +54,8 @@ public abstract class GateBoss extends Monster implements GeoEntity {
     public static final float STUN_DAMAGE = 2.0f, WARD_DAMAGE = 0.3f;
     /** How far from its home it may chase (arenas are 36 to 50 blocks across). */
     public static final int LEASH = 34;
+    /** Past this many blocks from its target a gate boss runs (Speed II) instead of walking. */
+    public static final double PURSUE_FROM = 7;
     /**
      * Max health on the attribute. Minecraft caps max health at 1024, and party scaling multiplies it by up to 4x for
      * six players, so a gate boss keeps a small bar health and takes only {@link #hitShare} of every hit; its
@@ -129,6 +131,10 @@ public abstract class GateBoss extends Monster implements GeoEntity {
             target = null;
         }
         if (target == null && tickCount % 20 == 0) target = nearestPlayer(level);
+        // No boss is out-walked: with its target past PURSUE_FROM blocks it breaks into a run.
+        if (target != null && tickCount % 10 == 0 && distanceToSqr(target) > PURSUE_FROM * PURSUE_FROM) {
+            addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED, 30, 1, false, false));
+        }
         fightTick(level, target);
     }
 
