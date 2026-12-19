@@ -298,6 +298,17 @@ public final class PlaytestClient {
             shot(s, "menu-" + tab.toLowerCase(Locale.ROOT));
         }
         close(s);
+        run(s, () -> Minecraft.getInstance().setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(Minecraft.getInstance().player)));
+        waitTicks(s, 5);
+        check(s, () -> widget(Minecraft.getInstance().screen, l -> l.equals("Quests")) != null ? null
+                : "no Kingdom menu buttons beside the inventory (buttons: " + widgetsText(Minecraft.getInstance().screen) + ")");
+        shot(s, "inventory-menu-buttons");
+        click(s, "inventory Character button", l -> l.equals("Character"));
+        waitFor(s, "a Character screen from the inventory button", () -> {
+            KingdomMenu.Tab t = KingdomMenu.tabOf(Minecraft.getInstance().screen);
+            return t != null && t.group() == KingdomMenu.Group.CHARACTER;
+        }, 40);
+        close(s);
         // Companions tab: open a companion's page, call it, give it a look and a name; both show on it in the world.
         cmd(s, "kingdom admin companion give wolfhound");
         cmd(s, "kingdom companion");
@@ -333,17 +344,6 @@ public final class PlaytestClient {
         run(s, () -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
         cmd(s, "kingdom admin companion take wolfhound");
         waitFor(s, "the Wolfhound to go home", () -> myCompanion() == null, 60);
-        run(s, () -> Minecraft.getInstance().setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(Minecraft.getInstance().player)));
-        waitTicks(s, 5);
-        check(s, () -> widget(Minecraft.getInstance().screen, l -> l.equals("Quests")) != null ? null
-                : "no Kingdom menu buttons beside the inventory (buttons: " + widgetsText(Minecraft.getInstance().screen) + ")");
-        shot(s, "inventory-menu-buttons");
-        click(s, "inventory Character button", l -> l.equals("Character"));
-        waitFor(s, "a Character screen from the inventory button", () -> {
-            KingdomMenu.Tab t = KingdomMenu.tabOf(Minecraft.getInstance().screen);
-            return t != null && t.group() == KingdomMenu.Group.CHARACTER;
-        }, 40);
-        close(s);
 
         section(s, "Player levels: XP, level up, HUD bar, Level screen");
         cmd(s, "kingdom admin level 1");
