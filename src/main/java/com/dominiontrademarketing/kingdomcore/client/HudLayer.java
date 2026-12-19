@@ -35,7 +35,9 @@ public final class HudLayer {
     public static void render(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.options.hideGui || mc.getDebugOverlay().showDebugScreen() || !ClientState.hasData()) return;
+        Nav.pushBottom(g);
         renderSkillBar(g, mc);
+        g.pose().popPose();
         renderTracker(g, mc);
         RaidBanner.render(g, delta.getGameTimeDeltaPartialTick(false));
         RewardToasts.render(g, delta.getGameTimeDeltaPartialTick(false));

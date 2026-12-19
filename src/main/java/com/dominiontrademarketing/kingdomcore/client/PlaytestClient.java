@@ -412,6 +412,12 @@ public final class PlaytestClient {
             double gs = Minecraft.getInstance().getWindow().getGuiScale();
             return gs <= Nav.hudScale() ? null : "the HUD is drawn at GUI scale " + gs + " (should be at most " + Nav.hudScale() + ")";
         });
+        // the bottom cluster (hotbar, health, level, coins, skills) and the Tab list are one step bigger than the rest
+        check(s, () -> {
+            double px = Nav.bottomScale() * Minecraft.getInstance().getWindow().getGuiScale();
+            if (Math.abs(px - Math.round(px)) > 0.001) return "the hotbar and bars are drawn at " + px + " screen px per font px (would smear)";
+            return px >= Nav.hudScale() ? null : "the hotbar and bars are drawn smaller (" + px + ") than the rest of the HUD";
+        });
         shot(s, "hud-after-join");
         run(s, () -> {
             Minecraft mc = Minecraft.getInstance();
