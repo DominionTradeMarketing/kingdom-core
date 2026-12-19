@@ -81,10 +81,33 @@ public final class WildsSpawner {
         if (level.getDifficulty() == Difficulty.PEACEFUL || !level.getGameRules().getBoolean(GameRules.RULE_DOMOBSPAWNING)) return;
         for (ServerPlayer player : level.players()) {
             if (player.isSpectator() || player.isCreative() || !player.isAlive()) continue;
-            if (level.getRandom().nextDouble() < CHANCE) trySpawn(level, player.blockPosition(), level.getRandom(),
+            // caves are where you go to fight: checked twice as often down there
+            if (level.getRandom().nextDouble() < (underground(level, player.blockPosition()) ? CAVE_CHANCE : CHANCE)) trySpawn(level, player.blockPosition(), level.getRandom(),
                     com.dominiontrademarketing.kingdomcore.quest.QuestHunt.targets(player));
             if (level.getRandom().nextDouble() < ANIMAL_CHANCE) tryWildlife(level, player.blockPosition(), level.getRandom());
         }
+    }
+
+    /**
+     * Caves had no enemies in play (2026-12-19: a friend "hasn't found one"). Three causes, all fixed here and in
+     * EnemySpawns: cave enemies only spawned under Y 40 (the caves people walk into are in the hills, Y 100+); the
+     * enemies on the surface above counted against the cap for the cave below; and a random spot 20 to 40 blocks away
+     * at the player's height is rock nearly every time. Underground, the cap counts only what is down there, the
+     * spots are nearer and tried more often, and cave enemies no longer need pitch dark (caves have lights now).
+     */
+    public static final double CAVE_CHANCE = 0.6;
+    private static final int CAVE_MIN_DIST = 12, CAVE_MAX_DIST = 30, CAVE_TRIES = 64;
+
+    /** Whether a spot is down in a cave: no sky, well under the ground top. */
+    public static boolean underground(ServerLevel level, BlockPos p) {
+        return !level.canSeeSky(p.above()) && p.getY() < level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ()) - 8;
+    }
+
+    /** Our enemies near a spot that are underground too and within 20 blocks of its height (the cap for a cave). */
+    public static int nearbyUnderground(ServerLevel level, BlockPos at) {
+        return level.getEntitiesOfClass(Mob.class, new net.minecraft.world.phys.AABB(at).inflate(CAP_RADIUS, 20, CAP_RADIUS),
+                m -> m instanceof Enemy && (ours(m.getType()) || m.getType() == EntityType.SPIDER || m.getType() == EntityType.CAVE_SPIDER)
+                        && !level.canSeeSky(m.blockPosition().above())).size();
     }
 
     /** Our enemies near a spot (any tier). */
@@ -228,19 +251,21 @@ public final class WildsSpawner {
         if (level.dimension() != Level.OVERWORLD) return 0;
         int tier = EnemySpawns.tierAt(level.getServer(), center);
         if (tier < 1) return 0;
-        int room = capAt(tier) - nearby(level, center);
+        boolean underground = underground(level, center);
+        int room = capAt(tier) - (underground ? nearbyUnderground(level, center) : nearby(level, center));
         if (room <= 0) return 0;
-        boolean underground = !level.canSeeSky(center.above()) && center.getY() < level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, center.getX(), center.getZ()) - 8;
-        for (int i = 0; i < TRIES; i++) {
+        int tries = underground ? CAVE_TRIES : TRIES, minDist = underground ? CAVE_MIN_DIST : MIN_DIST, maxDist = underground ? CAVE_MAX_DIST : MAX_DIST;
+        for (int i = 0; i < tries; i++) {
             double a = random.nextDouble() * Math.PI * 2;
-            int dist = MIN_DIST + random.nextInt(MAX_DIST - MIN_DIST + 1);
+            int dist = minDist + random.nextInt(maxDist - minDist + 1);
             int x = center.getX() + (int) Math.round(Math.cos(a) * dist);
             int z = center.getZ() + (int) Math.round(Math.sin(a) * dist);
             if (!level.hasChunk(x >> 4, z >> 4)) continue;
             BlockPos spot = underground ? caveSpot(level, x, center.getY(), z) : surfaceSpot(level, x, z);
             if (spot == null) continue;
             if (Land.ownerAt(level.getServer(), level.dimension(), spot) != null) continue;
-            if (level.getNearestPlayer(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 16, false) != null) continue;
+            if (level.getNearestPlayer(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, underground ? 10 : 16, false) != null) continue;
+            if (underground && level.canSeeSky(spot)) continue;
             List<MobSpawnSettings.SpawnerData> list = eligible(level, spot, random);
             if (list.isEmpty()) continue;
             MobSpawnSettings.SpawnerData pick = null;
