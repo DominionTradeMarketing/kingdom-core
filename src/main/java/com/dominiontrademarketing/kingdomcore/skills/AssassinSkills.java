@@ -65,7 +65,7 @@ final class AssassinSkills {
     }
 
     static boolean shadowStep(ServerPlayer p) {
-        LivingEntity t = Abilities.lookTarget(p, 16);
+        LivingEntity t = Abilities.assistTarget(p, 16);
         if (t == null) return Skills.noTarget(p);
         ServerLevel level = p.serverLevel();
         Vec3 dest = stepSpot(p, level, t);
@@ -155,7 +155,7 @@ final class AssassinSkills {
     }
 
     private static boolean deathMark(ServerPlayer p) {
-        LivingEntity t = Abilities.lookTarget(p, 16);
+        LivingEntity t = Abilities.assistTarget(p, 16);
         if (t == null) return Skills.noTarget(p);
         MARKED_BY.put(t.getUUID(), p.getUUID());
         Abilities.Timers.set("death_mark", t.getUUID(), p.server.getTickCount() + 160);

@@ -88,7 +88,7 @@ public final class SpinOffSkills {
 
     /** Pounce on the looked-at enemy (12 blocks): 6 + weapon damage, and it bleeds. */
     private static boolean feralLeap(ServerPlayer p) {
-        LivingEntity target = Abilities.lookTarget(p, 12);
+        LivingEntity target = Abilities.assistTarget(p, 12);
         if (target == null) return Skills.noTarget(p);
         Vec3 to = target.position().subtract(p.position());
         double dist = Math.max(1.0, to.horizontalDistance());

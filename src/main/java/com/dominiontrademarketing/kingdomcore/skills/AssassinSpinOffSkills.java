@@ -187,7 +187,7 @@ final class AssassinSpinOffSkills {
 
     /** 4 damage at range 16, the Hex (as any skill hit) and Weakness 6s. */
     private static boolean curseBrand(ServerPlayer p) {
-        LivingEntity t = Abilities.lookTarget(p, 16);
+        LivingEntity t = Abilities.assistTarget(p, 16);
         if (t == null) return Skills.noTarget(p);
         ServerLevel level = p.serverLevel();
         Abilities.line(level, ParticleTypes.WITCH, p.getEyePosition().subtract(0, 0.3, 0), t.position().add(0, t.getBbHeight() * 0.6, 0), 0.5);
