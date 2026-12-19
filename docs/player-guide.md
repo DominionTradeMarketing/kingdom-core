@@ -117,7 +117,7 @@ Each `## ` heading becomes one page in Xela's notes.
 
 ## Things that are not in the menu (companions, mining, shops, bank)
 
-- These things have **no tab** of their own: companions (open the **Party** tab and click Companions, or type `/kingdom companion`; G calls or dismisses your companion), mining rank and perks (type `/kingdom mining`), shops, the Blacksmith and the bank (talk to the NPC in town, or type `/blacksmith`, `/market`, `/bank` to go there).
+- These things have **no tab** of their own: companions (open the **Party** tab and click Companions, or type `/kingdom companion`; G calls or dismisses your companion, and only that: rings, amulet and charm slots open from the small button beside your character in the inventory), mining rank and perks (type `/kingdom mining`), shops, the Blacksmith and the bank (talk to the NPC in town, or type `/blacksmith`, `/market`, `/bank` to go there).
 
 ## Sending coins to a friend
 
