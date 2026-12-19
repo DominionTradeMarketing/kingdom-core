@@ -9,7 +9,8 @@
   "description": "The vampire queen. Makes three mirror copies of herself around you and swaps places with one. Her rapier heals her on every hit.",
   "tips": [
     "Weak to silver: +25% damage with a Silver Edge (Blacksmith) or a Lichbound/Silverthorn weapon.",
-    "Only the real Countess casts a shadow.",
+    "Red lane = blood lance: step out of it. If it hits nobody she's staggered.",
+    "After the mirror dance, hit the one with a shadow quickly: the mirrors shatter and she's staggered.",
     "Her bite can pass on the vampire curse.",
     "Hold out until dawn if it goes badly: she leaves."
   ],

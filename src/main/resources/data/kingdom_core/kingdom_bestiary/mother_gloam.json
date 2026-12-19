@@ -8,6 +8,8 @@
   "where": "Swamps, by day. Comes about every 3 hours; a server message hints at the direction.",
   "description": "A towering see-through swamp slime. Sheds Bog Slimes as she loses health and swallows the nearest player for a few seconds.",
   "tips": [
+    "Red ring around her = she's opening wide to swallow: get out. If nobody is inside, she gulps air and is staggered.",
+    "Red ring on you = she's about to hop onto you: move.",
     "If she swallows you, keep hitting: it only lasts a few seconds.",
     "Clear the Bog Slimes she sheds before they pile up."
   ],

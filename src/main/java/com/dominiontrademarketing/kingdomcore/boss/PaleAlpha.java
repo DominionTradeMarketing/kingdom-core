@@ -23,7 +23,6 @@ import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
-import net.minecraft.world.entity.ai.goal.LeapAtTargetGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
@@ -57,6 +56,13 @@ public class PaleAlpha extends Monster implements GeoEntity {
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
     private final RareBossCore core = new RareBossCore(this, "pale_alpha", BossEvent.BossBarColor.WHITE);
     private int howlCooldown = 200;
+    // Pounce (replaces vanilla's instant LeapAtTargetGoal; play test 2026-12-19: rare boss attacks "didn't make
+    // sense"): crouches POUNCE_WINDUP ticks with a red lane to you, then lunges down it. A pounce that hits nobody
+    // lands it sprawling: staggered for SPRAWL_TICKS.
+    static final int POUNCE_WINDUP = 14, POUNCE_EVERY = 110, SPRAWL_TICKS = 45;
+    private int pounceCooldown = 60, pounceWindup = -1, pounceFlight = -1;
+    private boolean pounceHit;
+    @Nullable private net.minecraft.world.phys.Vec3 pounceDir;
 
     public PaleAlpha(EntityType<? extends Monster> type, Level level) {
         super(type, level);
@@ -77,7 +83,6 @@ public class PaleAlpha extends Monster implements GeoEntity {
     @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
-        this.goalSelector.addGoal(2, new LeapAtTargetGoal(this, 0.5f));
         this.goalSelector.addGoal(3, new MeleeAttackGoal(this, 1.2, true));
         this.goalSelector.addGoal(5, new WaterAvoidingRandomStrollGoal(this, 0.8));
         this.goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 16.0f));
@@ -99,6 +104,56 @@ public class PaleAlpha extends Monster implements GeoEntity {
         if (howlCooldown == 0 && getTarget() != null) {
             howlCooldown = HOWL_COOLDOWN;
             howl(level);
+        }
+        pounce(level);
+    }
+
+    private void pounce(ServerLevel level) {
+        LivingEntity target = getTarget();
+        if (pounceFlight >= 0) {
+            pounceFlight++;
+            for (Player p : level.getEntitiesOfClass(Player.class, getBoundingBox().inflate(0.5), Player::isAlive)) {
+                if (pounceHit || p.isCreative() || p.isSpectator()) continue;
+                pounceHit = true;
+                doHurtTarget(p);
+            }
+            if (pounceFlight > 4 && onGround()) {
+                pounceFlight = -1;
+                if (!pounceHit) {
+                    com.dominiontrademarketing.kingdomcore.combat.Stagger.stagger(this, SPRAWL_TICKS);
+                    Telegraphs.tell(level, this, net.minecraft.network.chat.Component.literal("The Pale Alpha lands sprawling! Strike now!")
+                            .withStyle(net.minecraft.ChatFormatting.GOLD, net.minecraft.ChatFormatting.BOLD));
+                }
+            }
+            return;
+        }
+        if (target == null || !target.isAlive() || hasEffect(ModEffects.STAGGERED)) {
+            pounceWindup = -1;
+            return;
+        }
+        if (pounceWindup >= 0) {
+            getNavigation().stop();
+            lookAt(target, 30, 30);
+            if (pounceWindup % 2 == 0 && pounceDir != null) Telegraphs.lane(level, position(), pounceDir, 9);
+            if (--pounceWindup < 0 && pounceDir != null && onGround()) {
+                setDeltaMovement(pounceDir.x * 1.3, 0.45, pounceDir.z * 1.3);
+                hasImpulse = true;
+                pounceFlight = 0;
+                pounceHit = false;
+                playSound(SoundEvents.WOLF_GROWL, 2.5f, 0.6f);
+            }
+            return;
+        }
+        if (pounceCooldown > 0) pounceCooldown--;
+        double d = distanceTo(target);
+        if (pounceCooldown == 0 && d > 3.5 && d < 9 && onGround() && hasLineOfSight(target)) {
+            pounceCooldown = POUNCE_EVERY;
+            pounceWindup = POUNCE_WINDUP;
+            var flat = new net.minecraft.world.phys.Vec3(target.getX() - getX(), 0, target.getZ() - getZ());
+            pounceDir = flat.lengthSqr() < 1.0E-4 ? null : flat.normalize();
+            playSound(SoundEvents.WOLF_GROWL, 3.0f, 0.4f);
+            Telegraphs.tell(level, this, net.minecraft.network.chat.Component.literal("⚠ The Pale Alpha crouches to pounce: get out of the red lane!")
+                    .withStyle(net.minecraft.ChatFormatting.RED));
         }
     }
 

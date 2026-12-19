@@ -87,6 +87,11 @@ public class Grimtooth extends Monster implements GeoEntity {
     private int rockCooldown = 40;
     private int leapCooldown = 100;
     private int airborne = -1;
+    // Warnings before each move (play test 2026-12-19: rare boss attacks "didn't make sense"): -1 = not winding up.
+    static final int SLAM_WINDUP = 16, ROCK_WINDUP = 12, LEAP_WINDUP = 14, WINDED_TICKS = 50;
+    static final double SLAM_RADIUS = 5;
+    private int slamWindup = -1, rockWindup = -1, leapWindup = -1;
+    @Nullable private Vec3 landAt;
     @Nullable private Vec3 stuckCheckPos;
     private int stuckChecks;
 
@@ -136,15 +141,18 @@ public class Grimtooth extends Monster implements GeoEntity {
         if (tickCount % 20 == 0) askToll();
         if (slamCooldown > 0) slamCooldown--;
         LivingEntity target = getTarget();
-        if (slamCooldown == 0 && target != null && target.isAlive() && distanceTo(target) < 5 && onGround()) {
-            slamCooldown = SLAM_COOLDOWN;
-            slam();
-        }
+        ServerLevel level = (ServerLevel) level();
         if (rockCooldown > 0) rockCooldown--;
         if (leapCooldown > 0) leapCooldown--;
-        if (airborne >= 0 && ++airborne > 4 && onGround()) { // a leap lands in a slam
-            airborne = -1;
-            slam();
+        if (airborne >= 0) {
+            if (landAt != null && airborne % 2 == 0) Telegraphs.ring(level, landAt, SLAM_RADIUS, Telegraphs.RED);
+            if (++airborne > 4 && onGround()) { // a leap lands in a slam, and the landing winds him
+                airborne = -1;
+                landAt = null;
+                slam();
+                com.dominiontrademarketing.kingdomcore.combat.Stagger.stagger(this, WINDED_TICKS);
+                Telegraphs.tell(level, this, Component.literal("Grimtooth lands hard and staggers! Strike now!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+            }
         }
         if (hasRestriction()) { // a longer leash while fighting, back to the bridge after
             int want = target != null && target.isAlive() ? FIGHT_LEASH : HOME_LEASH;
@@ -152,17 +160,58 @@ public class Grimtooth extends Monster implements GeoEntity {
         }
         if (target == null || !target.isAlive()) {
             stuckCheckPos = null;
+            slamWindup = rockWindup = leapWindup = -1;
+            return;
+        }
+        if (hasEffect(com.dominiontrademarketing.kingdomcore.registry.ModEffects.STAGGERED)) {
+            slamWindup = rockWindup = leapWindup = -1;
+            return;
+        }
+        // Slam: fists up and a red ring for SLAM_WINDUP ticks, then the slam. Step out of the ring.
+        if (slamWindup >= 0) {
+            getNavigation().stop();
+            if (slamWindup % 2 == 0) Telegraphs.ring(level, position(), SLAM_RADIUS, Telegraphs.RED);
+            if (--slamWindup < 0) slam();
+            return;
+        }
+        // Leap: crouches with a red ring where he'll land (on you), then jumps. Move off the ring.
+        if (leapWindup >= 0) {
+            getNavigation().stop();
+            lookAt(target, 30, 30);
+            landAt = target.position();
+            if (leapWindup % 2 == 0) Telegraphs.ring(level, landAt, SLAM_RADIUS, Telegraphs.RED);
+            if (--leapWindup < 0 && com.dominiontrademarketing.kingdomcore.enemy.AntiKite.leapAt(this, target, 1.6)) {
+                airborne = 0;
+                playSound(SoundEvents.RAVAGER_ROAR, 2.0f, 0.6f);
+            }
+            return;
+        }
+        // Rock: hefts it for ROCK_WINDUP ticks (dust and a grunt), then throws.
+        if (rockWindup >= 0) {
+            lookAt(target, 30, 30);
+            if (rockWindup % 3 == 0) level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.STONE.defaultBlockState()),
+                    getX(), getY() + 3.2, getZ(), 6, 0.4, 0.2, 0.4, 0.05);
+            if (--rockWindup < 0 && com.dominiontrademarketing.kingdomcore.enemy.AntiKite.throwRock(this, target, 24)) triggerAnim("main", "attack");
             return;
         }
         double dist = distanceTo(target);
+        if (slamCooldown == 0 && dist < 5 && onGround()) {
+            slamCooldown = SLAM_COOLDOWN;
+            slamWindup = SLAM_WINDUP;
+            playSound(SoundEvents.RAVAGER_ROAR, 1.5f, 0.8f);
+            Telegraphs.tell(level, this, Component.literal("⚠ Grimtooth raises his fists: get out of the red ring!").withStyle(ChatFormatting.RED));
+            return;
+        }
         if (tickCount % 20 == 0 && dist > 4) unstuck(target);
-        if (leapCooldown == 0 && dist > 8 && dist < 20 && com.dominiontrademarketing.kingdomcore.enemy.AntiKite.leapAt(this, target, 1.6)) {
+        if (leapCooldown == 0 && dist > 8 && dist < 20 && onGround()) {
             leapCooldown = 160;
-            airborne = 0;
-            playSound(SoundEvents.RAVAGER_ROAR, 2.0f, 0.6f);
-        } else if (rockCooldown == 0 && com.dominiontrademarketing.kingdomcore.enemy.AntiKite.throwRock(this, target, 24)) {
+            leapWindup = LEAP_WINDUP;
+            playSound(SoundEvents.RAVAGER_ROAR, 2.0f, 0.5f);
+            Telegraphs.tell(level, this, Component.literal("⚠ Grimtooth crouches to leap at you: move off the red ring!").withStyle(ChatFormatting.RED));
+        } else if (rockCooldown == 0 && dist >= 6 && dist <= 24 && hasLineOfSight(target)) {
             rockCooldown = 60;
-            triggerAnim("main", "attack");
+            rockWindup = ROCK_WINDUP;
+            playSound(SoundEvents.RAVAGER_STEP, 1.5f, 0.6f);
         }
     }
 

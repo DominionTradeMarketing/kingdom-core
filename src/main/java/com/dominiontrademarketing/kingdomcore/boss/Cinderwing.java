@@ -1,9 +1,12 @@
 package com.dominiontrademarketing.kingdomcore.boss;
 
+import com.dominiontrademarketing.kingdomcore.combat.Stagger;
 import com.dominiontrademarketing.kingdomcore.enemy.Creatures;
 
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -16,6 +19,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.SmallFireball;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
@@ -75,33 +79,74 @@ public class Cinderwing extends Creatures.Flier {
         if (breathCooldown > 0) breathCooldown--;
         if (groundTicks > 0 && --groundTicks == 0) playSound(SoundEvents.ENDER_DRAGON_FLAP, 3.0f, 0.8f); // takes off
         LivingEntity target = getTarget();
-        if (target == null || !target.isAlive()) return;
-        if (strafing() && volleyLeft == 0 && volleysThisFlight >= VOLLEYS_PER_FLIGHT) {
+        if (target == null || !target.isAlive()) {
+            breathWindup = -1;
+            return;
+        }
+        if (strafing() && volleyLeft == 0 && breathWindup < 0 && volleysThisFlight >= VOLLEYS_PER_FLIGHT) {
             volleysThisFlight = 0;
             groundTicks = GROUND_TICKS;
+            swooping = true;
             playSound(SoundEvents.ENDER_DRAGON_GROWL, 2.5f, 1.0f); // swoops down
+            Telegraphs.tell(level, this, Component.literal("Cinderwing swoops down!").withStyle(ChatFormatting.GOLD));
         }
-        if (strafing() && breathCooldown == 0 && distanceTo(target) > 4 && distanceTo(target) < 28 && hasLineOfSight(target)) {
+        // Comes in low and hard: it crashes and is staggered once on the way down (the melee window opens with a bang).
+        if (swooping && !strafing() && getY() - target.getY() < 2.5 && distanceTo(target) < 5) {
+            swooping = false;
+            Stagger.stagger(this, CRASH_TICKS);
+            playSound(SoundEvents.GENERIC_BIG_FALL, 2.5f, 0.6f);
+            Telegraphs.tell(level, this, Component.literal("Cinderwing crashes down! Strike now!")
+                    .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+        }
+        if (groundTicks <= 0) swooping = false;
+        if (breathWindup >= 0 && breathAt != null) {
+            if (breathWindup % 2 == 0) {
+                Telegraphs.ring(level, breathAt, BREATH_RADIUS, Telegraphs.RED);
+                level.sendParticles(ParticleTypes.FLAME, breathAt.x, breathAt.y + 0.2, breathAt.z, 3, BREATH_RADIUS * 0.4, 0, BREATH_RADIUS * 0.4, 0.01);
+            }
+            if (--breathWindup < 0) volleyLeft = 3;
+        } else if (strafing() && breathCooldown == 0 && distanceTo(target) > 4 && distanceTo(target) < 28 && hasLineOfSight(target)) {
+            // Fire rain (play test 2026-12-19: rare boss attacks "didn't make sense"): it marks where you stand with a
+            // red ring for BREATH_WINDUP ticks, then three bolts burst there. Step out of the ring.
             breathCooldown = BREATH_COOLDOWN;
-            volleyLeft = 3;
+            breathAt = target.position();
+            breathWindup = BREATH_WINDUP;
             volleysThisFlight++;
             playSound(SoundEvents.ENDER_DRAGON_GROWL, 2.0f, 1.6f);
+            Telegraphs.tell(level, this, Component.literal("⚠ Cinderwing marks you for fire: get out of the red ring!")
+                    .withStyle(ChatFormatting.RED));
         }
-        if (volleyLeft > 0 && tickCount % 6 == 0) {
+        if (volleyLeft > 0 && tickCount % 6 == 0 && breathAt != null) {
             volleyLeft--;
-            breathe(level, target);
+            breathe(level, breathAt);
         }
     }
 
-    /** One fire bolt at the target. Hits players like a blaze bolt; never lights or breaks blocks. */
-    private void breathe(ServerLevel level, LivingEntity target) {
+    static final int BREATH_WINDUP = 22, CRASH_TICKS = 50;
+    static final double BREATH_RADIUS = 2.5;
+    private int breathWindup = -1;
+    private boolean swooping;
+    @javax.annotation.Nullable private Vec3 breathAt;
+
+    /** One fire bolt at the marked spot. It bursts on the ground and burns anyone in the ring; never lights or breaks blocks. */
+    private void breathe(ServerLevel level, Vec3 spot) {
         Vec3 mouth = position().add(getLookAngle().scale(1.6)).add(0, 1.0, 0);
-        Vec3 dir = new Vec3(target.getX() - mouth.x, target.getY(0.5) - mouth.y, target.getZ() - mouth.z);
-        dir = dir.normalize().add(random.triangle(0, 0.06), random.triangle(0, 0.04), random.triangle(0, 0.06));
-        SmallFireball bolt = new SmallFireball(level, this, dir.normalize()) {
+        Vec3 aim = spot.add(random.triangle(0, 0.8), 0.1, random.triangle(0, 0.8));
+        Vec3 dir = aim.subtract(mouth).normalize();
+        Cinderwing self = this;
+        SmallFireball bolt = new SmallFireball(level, this, dir) {
             @Override
             protected void onHitBlock(BlockHitResult hit) {
-                if (!level().isClientSide) discard();
+                if (level() instanceof ServerLevel l) {
+                    Vec3 at = hit.getLocation();
+                    l.sendParticles(ParticleTypes.FLAME, at.x, at.y + 0.2, at.z, 14, 0.8, 0.2, 0.8, 0.03);
+                    l.sendParticles(ParticleTypes.LAVA, at.x, at.y + 0.2, at.z, 3, 0.5, 0.1, 0.5, 0);
+                    for (Player p : l.getEntitiesOfClass(Player.class, new net.minecraft.world.phys.AABB(at, at).inflate(BREATH_RADIUS, 2, BREATH_RADIUS), Player::isAlive)) {
+                        if (p.isCreative() || p.isSpectator() || p.position().distanceTo(spot) > BREATH_RADIUS + 0.5) continue;
+                        if (p.hurt(damageSources().fireball(this, self), 5.0f)) p.igniteForSeconds(3);
+                    }
+                    discard();
+                }
             }
         };
         bolt.setPos(mouth.x, mouth.y, mouth.z);
