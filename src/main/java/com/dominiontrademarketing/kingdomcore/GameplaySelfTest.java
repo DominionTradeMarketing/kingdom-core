@@ -113,6 +113,7 @@ public final class GameplaySelfTest {
         out.add(part("death keeps weapons and equipment only", () -> com.dominiontrademarketing.kingdomcore.rules.KeepGear.selfTest(friend)));
         out.add(part("death grave: items and XP kept safe, compass, only the owner opens it", () -> com.dominiontrademarketing.kingdomcore.qol.Graves.selfTest(friend, hero)));
         out.add(part("loot pouch: pick-up, put in, take out, quests count it", () -> com.dominiontrademarketing.kingdomcore.qol.Pouch.selfTest(hero)));
+        out.add(part("potions stack, empty bottles go to the pouch", () -> com.dominiontrademarketing.kingdomcore.qol.PotionStacks.selfTest(hero)));
         out.add(part("personal Vault: put in, stack, store gear, take out, equip, full, expand, mid-fight lock, save", () -> com.dominiontrademarketing.kingdomcore.storage.Vault.selfTest(hero)));
         out.add(part("clan storage: put in from inventory and pouch, Storehouse cap, take out, log, deposit materials", () -> com.dominiontrademarketing.kingdomcore.storage.ClanStorage.selfTest(hero, friend)));
         out.add(part("no hunger: food heals, no eating at full health, out-of-combat regen", () -> com.dominiontrademarketing.kingdomcore.qol.NoHunger.selfTest(hero)));
@@ -1247,6 +1248,8 @@ public final class GameplaySelfTest {
                 if (again != 0) bad.add("party mate rolled the same kill twice");
                 if (a.getInventory().countItem(net.minecraft.world.item.Items.BEEF) > 0) bad.add("killer got a shared roll on top of the drops");
                 b.getInventory().clearOrCountMatchingItems(st -> st.is(net.minecraft.world.item.Items.BEEF), -1, b.inventoryMenu.getCraftSlots());
+                // the leather of that roll went to the mate's pouch (qol/Pouch.give); leave it as it was
+                com.dominiontrademarketing.kingdomcore.qol.Pouch.take(b, "minecraft:leather", Long.MAX_VALUE);
             }
         }
 
