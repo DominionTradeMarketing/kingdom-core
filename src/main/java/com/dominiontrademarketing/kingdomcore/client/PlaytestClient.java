@@ -2182,9 +2182,12 @@ public final class PlaytestClient {
             shot(x, "cave-back-out");
             waitFor(x, "the underground chip to go away back outside", () -> DepthHud.layer().isEmpty(), 200);
             // what an unwanted old entrance looks like once it is closed up: the same view before and after
-            double vx = e[0] + 0.5 - e[3] * 7, vz = e[2] + 0.5 - e[4] * 7;
-            double mx = e[0] + 0.5 + e[3] * 4, mz = e[2] + 0.5 + e[4] * 4;
-            tp(x, vx, e[1] + 6, vz, mx, e[1] - 2, mz);
+            // hung in the air behind and above the mouth, looking down the stairway (a run that stood on the ground
+            // there faced a grass bank on 2026-12-19)
+            double vx = e[0] + 0.5 - e[3] * 9, vz = e[2] + 0.5 - e[4] * 9;
+            double mx = e[0] + 0.5 + e[3] * 5, mz = e[2] + 0.5 + e[4] * 5;
+            cmd(x, "gamemode spectator");
+            tp(x, vx, e[1] + 10, vz, mx, e[1] - 3, mz);
             waitTicks(x, 30);
             shot(x, "cave-open");
             cmd(x, "kingdom admin caves close " + e[0] + " " + e[1] + " " + e[2]);
@@ -2198,6 +2201,7 @@ public final class PlaytestClient {
             });
             waitTicks(x, 40);
             shot(x, "cave-closed");
+            cmd(x, "gamemode survival");
         });
     }
 
