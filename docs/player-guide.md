@@ -104,13 +104,13 @@ Each `## ` heading becomes one page in Xela's notes.
 - I opens the Kingdom Book (blueprints) once your clan has a kingdom.
 
 ## Wardrobe: costumes and hiding armor
-- Open it from the ` menu (Character, **Looks**) or type `/kingdom wardrobe`. Your character is shown beside the list.
+- Open it from the ` menu (Character, **Looks**) or type `/kingdom wardrobe`. It stays open while you wear, buy and hide things.
+- Tabs across the top sort the costumes: **All, Mine, Coins, Bosses, Journey, Clan, Gear** (keys 1-7; Gear holds the class armor looks you unlocked). Click a costume (or use the arrow keys) and you see yourself wearing it right away, before you own it. Only you see that preview.
 - A **costume** shows instead of your armor. It only changes how you look: your armor keeps protecting you and your stats stay the same. Everyone else sees it too.
 - Costumes are not items and never fill your bag. A few cost coins (buy them right in the Wardrobe). The rest you earn by playing: every gate boss and rare world boss gives one, and so do levels 20, 40 and 60, titles (bestiary, world events, Daily Chests, wild sites, lore), mining ranks, quests and bounties, companions, mounts, and your clan kingdom and its sieges. A banner tells you the moment you earn one, and it is yours for good.
-- The Wardrobe lists what is left to get, grouped by where it comes from, with your progress.
-- Click a costume you don't have to **try it on** for 30 seconds before you buy or earn it.
+- One button under the preview does the rest: **Wear it**, **Buy for N coins**, or **Take it off**. A costume you don't have yet says how to get it and how far along you are.
 - Every class's armor look unlocks with its gear tier, so you can keep a look you like over stronger armor.
-- **Armor pieces**: hide or show your helmet, chest, legs and boots one by one, or all four at once. A hidden piece still protects you. Hiding works on costume pieces too.
+- **Armor pieces**: the Helmet, Chest, Legs and Boots switches under the preview hide or show each piece (gold means shown). `/kingdom wardrobe toggle all` or `none` does all four at once. A hidden piece still protects you. Hiding works on costume pieces too.
 
 ## Titles and collections
 

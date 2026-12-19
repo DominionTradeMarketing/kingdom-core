@@ -33,7 +33,7 @@ public final class Notice {
     private static void onChat(ClientChatReceivedEvent event) {
         if (!event.isSystem() || System.currentTimeMillis() - actedAt > LISTEN_MS) return;
         Screen s = Minecraft.getInstance().screen;
-        if (!(s instanceof DialogScreen) && !(s instanceof WorkbenchScreen)) return;
+        if (!(s instanceof DialogScreen) && !(s instanceof WorkbenchScreen) && !(s instanceof WardrobeScreen)) return;
         String t = event.getMessage().getString().strip();
         if (t.isEmpty()) return;
         text = t;
