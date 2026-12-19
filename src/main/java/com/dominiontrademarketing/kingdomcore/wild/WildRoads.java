@@ -809,7 +809,14 @@ public final class WildRoads {
         }
         for (int cx = (minX - 8) >> 4; cx <= (maxX + 8) >> 4; cx++) {
             for (int cz = (minZ - 8) >> 4; cz <= (maxZ + 8) >> 4; cz++) {
-                if (level.getChunkSource().getChunkNow(cx, cz) == null) return Result.WAIT;
+                if (level.getChunkSource().getChunkNow(cx, cz) != null) continue;
+                // an admin build or reach check loads what it needs (getChunkNow stayed null for land the reach check
+                // had just loaded by hand, and the stretch was left unbuilt)
+                if (!test) {
+                    lastSkip = "land not loaded";
+                    return Result.WAIT;
+                }
+                level.getChunk(cx, cz);
             }
         }
         if (!test) {

@@ -258,7 +258,9 @@ public final class RoadKit {
     /** Spruce stairs from the bank up to a bridge's deck, one block a cell, filled underneath. */
     private static void ramp(ServerLevel level, List<int[]> cells, int end, int step, int deck, int half, BiPredicate<Integer, Integer> ok) {
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
-        for (int t = 1; t <= 4; t++) {
+        // on down until the stairs meet the road (four were too few where the deck rose to a high bank: the last stair
+        // stood two blocks over the road, play test 2026-12-19)
+        for (int t = 1; t <= 12; t++) {
             int i = end + step * t;
             if (i < 0 || i >= cells.size()) return;
             int[] c = cells.get(i), toward = cells.get(i - step);
