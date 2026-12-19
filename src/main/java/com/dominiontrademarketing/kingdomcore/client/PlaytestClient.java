@@ -2033,8 +2033,10 @@ public final class PlaytestClient {
         });
         // dodge: a short tap of the dodge key throws the player backwards across the pad
         final double[] fastest = new double[1];
+        final net.minecraft.world.phys.Vec3[] dodgeFrom = new net.minecraft.world.phys.Vec3[1];
         run(s, () -> {
             fastest[0] = 0;
+            dodgeFrom[0] = Minecraft.getInstance().player.position();
             KeyMapping k = key("key.kingdom_core.dodge");
             if (k == null) problem("no dodge key");
             else k.setDown(true);
@@ -2057,6 +2059,18 @@ public final class PlaytestClient {
                     + (KingdomClient.dodgesSent - sentBefore[0]) + ", on ground " + Minecraft.getInstance().player.onGround()
                     + ", riding " + Minecraft.getInstance().player.isPassenger());
             return fastest[0] >= 0.4 ? null : "tapping the dodge key didn't throw the player (top speed " + fastest[0] + ")";
+        });
+        // smooth glide: the player's own game runs the dash, easing out tick by tick, and it covers a real distance
+        check(s, () -> {
+            var p = Minecraft.getInstance().player;
+            double moved = Math.hypot(p.getX() - dodgeFrom[0].x, p.getZ() - dodgeFrom[0].z);
+            var sp = DashClient.speeds;
+            note("dodge glide: " + String.format(Locale.ROOT, "%.2f", moved) + " blocks, speeds " + sp.stream()
+                    .map(v -> String.format(Locale.ROOT, "%.2f", v)).toList());
+            if (sp.size() < com.dominiontrademarketing.kingdomcore.combat.Dodge.TICKS) return "the dodge glide ran " + sp.size() + " ticks, not "
+                    + com.dominiontrademarketing.kingdomcore.combat.Dodge.TICKS;
+            for (int i = 1; i < sp.size(); i++) if (sp.get(i) > sp.get(i - 1) + 1.0E-6) return "the dodge glide sped up again at tick " + i + " " + sp;
+            return moved >= 3 && moved <= 7 ? null : "the dodge moved " + moved + " blocks (want 3 to 7)";
         });
         // hits on a practice dummy: damage numbers, then a sneaking heavy swing
         cmd(s, "summon minecraft:husk ^ ^ ^2 {NoAI:1b,PersistenceRequired:1b,Tags:[\"pt_dummy\"],Health:1000f,attributes:[{id:\"minecraft:generic.max_health\",base:1000}]}");
