@@ -6,6 +6,7 @@ import com.dominiontrademarketing.kingdomcore.land.Land;
 import com.dominiontrademarketing.kingdomcore.town.RoadKit;
 import com.dominiontrademarketing.kingdomcore.travel.FastTravel;
 import com.dominiontrademarketing.kingdomcore.util.Chat;
+import com.dominiontrademarketing.kingdomcore.world.EntranceBook;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
@@ -64,6 +65,13 @@ public final class WildRoads {
     static final int LAMP_EVERY = 40;
     /** No routing closer than this to the town's middle: that land and its roads belong to the town. */
     static final int TOWN_KEEP_OUT = 285;
+    /**
+     * Roads stay this far from a marked cave entrance's outside spot: its stairway runs up to 40 blocks on from there,
+     * plus 6 blocks clear around it (a road once filled an old stairwell with dirt and put a post in it).
+     */
+    static final int CAVE_KEEP_OUT = 46;
+    /** Outside spots of the marked cave entrances, read on the main thread before each plan. */
+    private static volatile List<BlockPos> caveSpots = List.of();
     static final int PLAYER_GAP = 40;
     /**
      * Routes are searched on a coarse grid with a greedy lean: every generator height costs milliseconds, and the
@@ -129,6 +137,7 @@ public final class WildRoads {
         ServerLevel level = server.overworld();
         List<Node> nodes = nodes(server);
         BlockPos town = RoadKit.townMiddle(server);
+        caveSpots = EntranceBook.all(server);
         Thread t = new Thread(() -> {
             List<Road> plan;
             try {
@@ -269,6 +278,9 @@ public final class WildRoads {
                     int wx = nx * ROUTE + ROUTE / 2, wz = nz * ROUTE + ROUTE / 2;
                     long nk = BlockPos.asLong(nx, 0, nz);
                     if (town != null && nk != goal && Math.hypot(wx - town.getX(), wz - town.getZ()) < TOWN_KEEP_OUT) continue;
+                    // around marked cave entrances, except right by the road's own two ends (which must get out somehow)
+                    if (nk != goal && nearCave(wx, wz, CAVE_KEEP_OUT) && Math.hypot(wx - ax, wz - az) > CAVE_KEEP_OUT
+                            && Math.hypot(wx - bx, wz - bz) > CAVE_KEEP_OUT) continue;
                     double len = ROUTE * (dx != 0 && dz != 0 ? 1.414 : 1.0);
                     // a road climbs one block in GRADE: gentle land is free, steeper costs fast, and land steeper than
                     // the road can climb is only crossed when there is no way around
@@ -527,9 +539,40 @@ public final class WildRoads {
         return Result.BUILT;
     }
 
-    /** Not claimed by a clan, the town or a protected zone, and not inside a piece of a generated structure (a village house, a wild site). */
+    static boolean nearCave(int x, int z, int r) {
+        for (BlockPos c : caveSpots) {
+            if (Math.abs(c.getX() - x) <= r && Math.abs(c.getZ() - z) <= r && Math.hypot(c.getX() - x, c.getZ() - z) <= r) return true;
+        }
+        return false;
+    }
+
+    /** A cave entrance's own stonework (its stairway, walls and steps): never filled, paved over or built on. */
+    private static boolean caveWork(BlockState s) {
+        return s.is(Blocks.STONE_BRICK_STAIRS) || s.is(Blocks.MOSSY_STONE_BRICK_STAIRS) || s.is(Blocks.STONE_BRICKS)
+                || s.is(Blocks.MOSSY_STONE_BRICKS) || s.is(Blocks.CRACKED_STONE_BRICKS) || s.is(Blocks.DEEPSLATE_BRICKS)
+                || s.is(Blocks.DEEPSLATE_TILES) || s.is(Blocks.CRACKED_DEEPSLATE_BRICKS);
+    }
+
+    /** Cave stonework in the column at x z from 6 below y to 2 above it, or one block to any side of it. */
+    private static boolean nearCaveWork(ServerLevel level, BlockPos pos) {
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                for (int dy = -6; dy <= 2; dy++) {
+                    if (caveWork(level.getBlockState(m.set(pos.getX() + dx, pos.getY() + dy, pos.getZ() + dz)))) return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Not claimed by a clan, the town or a protected zone, not inside a piece of a generated structure (a village
+     * house, a wild site), and not on or beside a cave entrance's stairway.
+     */
     private static boolean free(ServerLevel level, MinecraftServer server, BlockPos pos) {
         if (Land.ownerAt(server, level.dimension(), pos) != null) return false;
+        if (nearCaveWork(level, pos)) return false;
         // inside a piece of a structure, not merely in a chunk some structure touches: hasAnyStructureAt is true for
         // every chunk over a mineshaft, which left 56 cells of the first test road unbuilt
         var sm = level.structureManager();
