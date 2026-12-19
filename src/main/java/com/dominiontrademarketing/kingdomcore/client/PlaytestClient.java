@@ -465,9 +465,19 @@ public final class PlaytestClient {
                 // closes everytime you do an action"): deposit a little, then take it all back, without leaving
                 for (String[] step : new String[][] {{"Deposit ", "Withdraw"}, {"Withdraw everything", "Deposit"}}) {
                     s.add((mc, t) -> {
-                        AbstractWidget b = widget(mc.screen, l -> l.startsWith(step[0]) && !l.contains("everything") || l.equals(step[0]) || l.startsWith(step[0] + " ("));
+                        Predicate<String> want = l -> l.startsWith(step[0]) && !l.contains("everything") || l.equals(step[0]) || l.startsWith(step[0] + " (");
+                        AbstractWidget b = widgetAny(mc.screen, want);
                         if (b == null && t < 40) return false;
-                        if (b == null) problem("Banker: no '" + step[0] + "' button (buttons: " + widgetsText(mc.screen) + ")");
+                        if (b == null) {
+                            problem("Banker: no '" + step[0] + "' button (buttons: " + widgetsText(mc.screen) + ")");
+                            return true;
+                        }
+                        // a long list scrolls: scroll down to the button the way a player does, then press it
+                        if (!b.visible && t < 60) {
+                            mc.screen.mouseScrolled(mc.screen.width / 2.0, mc.screen.height / 2.0, 0, -1);
+                            return false;
+                        }
+                        if (!b.visible) problem("Banker: '" + step[0] + "' stays scrolled out of view");
                         else clickWidget(b);
                         return true;
                     });
@@ -477,7 +487,7 @@ public final class PlaytestClient {
                         if (!(sc instanceof DialogScreen) || !sc.getTitle().getString().equals(role.title())) {
                             return "Banker: the menu closed after '" + step[0] + "' (screen " + screenName() + ")";
                         }
-                        return widget(sc, l -> l.startsWith(step[1])) != null ? null
+                        return widgetAny(sc, l -> l.startsWith(step[1])) != null ? null
                                 : "Banker: after '" + step[0] + "' the menu didn't show the new state (no '" + step[1] + "' button)";
                     });
                 }
@@ -3694,6 +3704,15 @@ public final class PlaytestClient {
         if (screen == null) return null;
         for (GuiEventListener c : screen.children()) {
             if (c instanceof AbstractWidget w && w.visible && w.active && label.test(w.getMessage().getString())) return w;
+        }
+        return null;
+    }
+
+    /** A usable button with this label, also one scrolled out of view in a long list. */
+    private static AbstractWidget widgetAny(@Nullable Screen screen, Predicate<String> label) {
+        if (screen == null) return null;
+        for (GuiEventListener c : screen.children()) {
+            if (c instanceof AbstractWidget w && w.active && label.test(w.getMessage().getString())) return w;
         }
         return null;
     }
