@@ -40,7 +40,7 @@ INTERNAL = re.compile(
     re.I,
 )
 # The subject before the colon is a test ("Caves play test: ..."), or the title is about these notes.
-INTERNAL_ANY = re.compile(r"^[^:]*\b(play ?tests?|batch tests?|boot check)\b[^:]*:|discord #updates", re.I)
+INTERNAL_ANY = re.compile(r"^[^:]*\b(play ?tests?|batch tests?|boot check|layout check|readability check)\b[^:]*:|discord #updates", re.I)
 # ", lighting play test" at the end of a player-facing title.
 INTERNAL_TAIL = re.compile(r",(?:\s+and)?\s+[\w -]*\b(play ?tests?|boot check)\s*$", re.I)
 # "(fixes the caves play test at 968 9)": true, but noise for players.
