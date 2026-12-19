@@ -749,7 +749,7 @@ public final class WildRoads {
         Direction face = Watchtowers.facing(server, t);
         List<int[]> walk = new ArrayList<>();
         for (int i = Math.max(0, cells.size() - 60); i < cells.size(); i++) walk.add(new int[] {cells.get(i)[0], cells.get(i)[1]});
-        for (int r = Watchtowers.ROAD_END - 1; r >= 3; r--) walk.add(new int[] {t.x() + face.getStepX() * r, t.z() + face.getStepZ() * r});
+        for (int r = Watchtowers.ROAD_END; r >= 3; r--) walk.add(new int[] {t.x() + face.getStepX() * r, t.z() + face.getStepZ() * r});
         int prev = Integer.MIN_VALUE, step = 0;
         String bad = null;
         for (int[] c : walk) {
