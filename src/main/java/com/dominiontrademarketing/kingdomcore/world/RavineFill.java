@@ -397,6 +397,12 @@ public final class RavineFill {
     /** Builds a cave entrance in a loaded chunk of finished land, only touching loaded, unprotected chunks. */
     @Nullable
     static CaveEntrances.Entrance placeEntrance(ServerLevel level, ChunkPos cp, RandomSource rnd, Zones zones) {
+        return placeEntrance(level, cp, rnd, zones, false);
+    }
+
+    /** {@code anyDistance}: even close to another entrance (the admin command). */
+    @Nullable
+    static CaveEntrances.Entrance placeEntrance(ServerLevel level, ChunkPos cp, RandomSource rnd, Zones zones, boolean anyDistance) {
         Predicate<BlockPos> canTouch = p -> {
             int cx = p.getX() >> 4, cz = p.getZ() >> 4;
             return Math.abs(cx - cp.x) <= 1 && Math.abs(cz - cp.z) <= 1 && level.getChunkSource().getChunkNow(cx, cz) != null
@@ -408,7 +414,7 @@ public final class RavineFill {
                 if (c == null || builtSite(level, c)) return null;
             }
         }
-        CaveEntrances.Entrance e = CaveEntrances.place(level, cp, rnd, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, canTouch);
+        CaveEntrances.Entrance e = CaveEntrances.place(level, cp, rnd, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, canTouch, anyDistance);
         if (e != null) {
             CaveEntrances.PLACED.add(e);
             CaveEntrances.UNSAVED.add(e);
@@ -558,7 +564,7 @@ public final class RavineFill {
                 + " columns, " + BLOCKS.get() + " blocks), left alone: " + SKIPPED_BUILT.get() + " with player blocks, "
                 + SKIPPED_PROTECTED.get() + " on protected or kingdom land, " + MISMATCH.get() + " chunks where the terrain didn't match. "
                 + ENTRANCES.get() + " cave entrances added to old land; " + CaveEntrances.PLACED.size() + " entrances built since start. "
-                + QUEUE.size() + " chunks waiting. Entrance " + CaveEntrances.failures() + ". " + OldLandOres.status() + " Old-style entrances lined: " + EntranceRestyle.RESTYLED.get() + ".");
+                + QUEUE.size() + " chunks waiting. Entrance " + CaveEntrances.failures() + ". " + OldLandOres.status() + " Old-style entrances lined: " + EntranceRestyle.RESTYLED.get() + ", closed up (too close to another or on kingdom land): " + EntranceRestyle.REMOVED.get() + "." + " " + CaveLight.status());
     }
 
     /**
@@ -590,7 +596,7 @@ public final class RavineFill {
                         if (onKingdomLand(level, cp.getMiddleBlockPosition(64))) continue;
                         // finished land: load the chunks around it first
                         for (int ax = -1; ax <= 1; ax++) for (int az = -1; az <= 1; az++) level.getChunk(cp.x + ax, cp.z + az);
-                        best = placeEntrance(level, cp, RandomSource.create(cp.toLong()), zones);
+                        best = placeEntrance(level, cp, RandomSource.create(cp.toLong()), zones, true);
                         if (best != null) break outer;
                     }
                 }
@@ -612,7 +618,7 @@ public final class RavineFill {
     }
 
     /** True on a clan's land or within 16 blocks of its wall band. */
-    private static boolean onKingdomLand(ServerLevel level, BlockPos p) {
+    static boolean onKingdomLand(ServerLevel level, BlockPos p) {
         String dim = level.dimension().location().toString();
         for (com.dominiontrademarketing.kingdomcore.data.Clan clan : com.dominiontrademarketing.kingdomcore.data.KingdomData.get(level.getServer()).clans().values()) {
             com.dominiontrademarketing.kingdomcore.rules.Area land = clan.walledLand();
@@ -697,7 +703,8 @@ public final class RavineFill {
         int tries = 0, built = 0;
         CaveEntrances.Entrance first = null;
         for (int t = 0; t < 24 && built < 3; t++) {
-            ChunkPos cp = new ChunkPos((center.getX() >> 4) - 30 + (t % 6) * 3, (center.getZ() >> 4) + 25 + (t / 6) * 3);
+            // spread out: no entrance is built within CaveEntrances.GAP_BETWEEN blocks of another
+            ChunkPos cp = new ChunkPos((center.getX() >> 4) - 30 + (t % 6) * 8, (center.getZ() >> 4) + 25 + (t / 6) * 8);
             for (int ax = -1; ax <= 1; ax++) for (int az = -1; az <= 1; az++) level.getChunk(cp.x + ax, cp.z + az);
             tries++;
             var e = placeEntrance(level, cp, RandomSource.create(cp.toLong()), zones);
@@ -719,6 +726,9 @@ public final class RavineFill {
                 walked++;
                 String walk = walkable(level, e);
                 if (walk != null) bad.add("entrance " + e + ": " + walk);
+                // and sitting in the land, not standing out of a hillside
+                String bare = CaveEntrances.exposed(level, e);
+                if (bare != null) bad.add("entrance " + e + " stands out of the land: " + bare);
                 // and nothing to sink into where you stand
                 for (int i = -1; i <= 1; i++) {
                     BlockPos p = e.outside().relative(e.dir(), i);
@@ -774,8 +784,15 @@ public final class RavineFill {
                         + " over " + BuiltInRegistries.BLOCK.getKey(level.getBlockState(floor.below()).getBlock()).getPath()
                         + ", under " + BuiltInRegistries.BLOCK.getKey(level.getBlockState(floor.above()).getBlock()).getPath() + ")";
             }
+            // anything you can't walk through counts, not only full blocks: a fence, a wall, deep snow, a cobweb or powder
+            // snow in the way stopped the play test at 968 179 9 (2026-12-18 21:16-22:40 UTC) while this check passed
             for (int h = 1; h <= 3; h++) {
-                if (level.getBlockState(floor.above(h)).blocksMotion()) return "blocked at " + floor.above(h).toShortString();
+                BlockPos q = floor.above(h);
+                BlockState st = level.getBlockState(q);
+                if (st.blocksMotion() || !st.getCollisionShape(level, q).isEmpty() || st.is(net.minecraft.world.level.block.Blocks.COBWEB)
+                        || st.is(net.minecraft.world.level.block.Blocks.POWDER_SNOW) || !st.getFluidState().isEmpty()) {
+                    return "blocked at " + q.toShortString() + " by " + BuiltInRegistries.BLOCK.getKey(st.getBlock()).getPath();
+                }
             }
         }
         return null;

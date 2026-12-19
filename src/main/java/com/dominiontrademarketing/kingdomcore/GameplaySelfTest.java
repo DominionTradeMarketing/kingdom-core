@@ -137,6 +137,8 @@ public final class GameplaySelfTest {
         out.add(part("old land ores: gems, silver and Deepsteel added to land explored before mining (not town, not twice)", () -> com.dominiontrademarketing.kingdomcore.world.OldLandOres.selfTest(level, center)));
         out.add(part("old land: ravines filled back to the ground (not with player blocks in them), marked cave entrances you can walk down", () -> com.dominiontrademarketing.kingdomcore.world.RavineFill.selfTest(level, center)));
         out.add(part("cave entrances: lined walls (no dirt pit), old ones found again from their lamp posts", () -> com.dominiontrademarketing.kingdomcore.world.EntranceRestyle.selfTest(level)));
+        out.add(part("cave entrances: far fewer (a gap between them), extra ones closed up without a trace", () -> com.dominiontrademarketing.kingdomcore.world.EntranceRestyle.thinSelfTest(level, center)));
+        out.add(part("cave light: glow spots on cave rock (not in the air, not under town), lantern trail from an entrance", () -> com.dominiontrademarketing.kingdomcore.world.CaveLight.selfTest(level, center)));
         out.add(part("wild sites: all 10 generate, guards lock the cache, own share each, journal pages", () -> com.dominiontrademarketing.kingdomcore.wild.WildSelfTest.run(level, hero, friend, center)));
         out.add(part("legendary relics: seven sites build, trials, one holder each, one relic per player, the item stays with its holder, going home, clues, powers",
                 () -> com.dominiontrademarketing.kingdomcore.relic.RelicSelfTest.run(level, hero, friend, center)));

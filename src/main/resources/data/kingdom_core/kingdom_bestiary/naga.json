@@ -8,10 +8,10 @@
   "where": "A mossy nagastone shrine in the woods west of town. The Dungeon Scout can point the way.",
   "description": "A huge serpent coiled in the courtyard of the Twilight hedges. The first test of anyone who wants to be called a hero.",
   "tips": [
-    "When it rattles, a red lane shows its charge. Step or dodge out of it and the Naga crashes, dazed.",
+    "When it rattles, a red lane shows its charge. Let it come close, then step or dodge out of it and the Naga crashes, dazed. A charge that never gets near you doesn't daze it.",
     "Dazed, it takes extra damage for a few seconds. A shield block dazes it too.",
     "A red-eyed charge can't be stopped: just get out of the way.",
-    "Below two thirds health it spits venom: leave the green rings."
+    "It spits venom at anyone more than 10 blocks away, and below two thirds health at everyone: leave the green rings."
   ],
   "drops": [
     "Naga scales (for Naga armor)",

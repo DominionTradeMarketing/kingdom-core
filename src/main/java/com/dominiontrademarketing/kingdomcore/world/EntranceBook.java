@@ -36,14 +36,28 @@ public final class EntranceBook extends SavedData {
         EntranceBook book = null;
         while ((e = CaveEntrances.UNSAVED.poll()) != null) {
             if (book == null) book = get(server);
-            if (book.spots.add(e.outside().asLong())) book.setDirty();
+            if (book.spots.add(e.outside().asLong())) {
+                book.setDirty();
+                CaveLight.entranceFound(server, e.outside());
+            }
         }
+    }
+
+    /** A closed-up entrance is no longer one. */
+    static void forget(MinecraftServer server, BlockPos outside) {
+        EntranceBook book = get(server);
+        if (book.spots.remove(outside.asLong())) book.setDirty();
+        CaveEntrances.forget(outside);
     }
 
     /** Writes down an entrance found in the world (one built before the book existed). */
     static void remember(MinecraftServer server, BlockPos outside) {
         EntranceBook book = get(server);
-        if (book.spots.add(outside.asLong())) book.setDirty();
+        CaveEntrances.KNOWN.add(outside.asLong());
+        if (book.spots.add(outside.asLong())) {
+            book.setDirty();
+            CaveLight.entranceFound(server, outside);
+        }
     }
 
     /** The nearest entrance to {@code pos} (where to stand outside it), or null if none is known. */
@@ -81,7 +95,10 @@ public final class EntranceBook extends SavedData {
 
     private static EntranceBook load(CompoundTag tag, HolderLookup.Provider registries) {
         EntranceBook b = new EntranceBook();
-        for (long l : tag.getLongArray("spots")) b.spots.add(l);
+        for (long l : tag.getLongArray("spots")) {
+            b.spots.add(l);
+            CaveEntrances.KNOWN.add(l);
+        }
         return b;
     }
 }

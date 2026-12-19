@@ -34,6 +34,10 @@ public final class WorldGen {
     public static final Supplier<AttachmentType<Integer>> STYLE_PASS = ATTACHMENTS.register("entrance_style_pass",
             () -> AttachmentType.builder(() -> 0).serialize(Codec.INT).build());
 
+    /** Saved on each overworld chunk: how far {@link CaveLight} got with it (glow spots, then the entrance trail). */
+    public static final Supplier<AttachmentType<Integer>> LIGHT_PASS = ATTACHMENTS.register("cave_light_pass",
+            () -> AttachmentType.builder(() -> 0).serialize(Codec.INT).build());
+
     private WorldGen() {}
 
     public static void register(IEventBus modBus) {
