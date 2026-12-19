@@ -377,6 +377,7 @@ public final class PlaytestClient {
 
         section(s, "Held weapons");
         heldWeapons(s);
+        gearTooltips(s);
         gearLookbook(s);
 
         section(s, "Combat: Better Combat swings, dodge, damage numbers, heavy attack");
@@ -1594,6 +1595,105 @@ public final class PlaytestClient {
             }
         }
         cmd(s, "clear @s");
+    }
+
+    /**
+     * Gear tooltips show real numbers and a better/worse verdict (person 2026-12-19: the Hollow Stag's bow showed no
+     * stats). As an Archer holding a Fletcher Shortbow: the Hollowhorn and a Greenwood Longbow each get "Damage per
+     * second", "Arrow damage" and a verdict against the shortbow; a melee weapon and an armor piece get theirs too;
+     * vanilla's "When in Main Hand" lines are gone. Each tooltip is shot on its own (gear-tooltip-*.png).
+     */
+    private static void gearTooltips(List<Step> s) {
+        String[] classBefore = {null};
+        run(s, () -> classBefore[0] = ClientState.classId());
+        cmd(s, "kingdom admin class archer");
+        waitFor(s, "the Archer class", () -> ClientState.family().equals("archer"), 100);
+        cmd(s, "clear @s");
+        cmd(s, "give @s kingdom_core:fletcher_shortbow");
+        cmd(s, "give @s kingdom_core:levy_longsword");
+        cmd(s, "give @s kingdom_core:hollowhorn");
+        cmd(s, "give @s kingdom_core:greenwood_longbow");
+        cmd(s, "give @s kingdom_core:trollhewn_cleaver");
+        cmd(s, "give @s kingdom_core:levy_helmet");
+        cmd(s, "item replace entity @s armor.head with kingdom_core:gatekeeper_helmet");
+        run(s, () -> Minecraft.getInstance().player.getInventory().selected = 0);
+        waitTicks(s, 40); // weapons roll when carried
+        String[][] shots = {{"hollowhorn", "fletcher"}, {"greenwood_longbow", "fletcher"}, {"fletcher_shortbow", ""},
+                {"trollhewn_cleaver", "levy"}, {"levy_helmet", "gatekeeper"}};
+        for (String[] shot : shots) {
+            String id = shot[0];
+            run(s, () -> Minecraft.getInstance().setScreen(new TooltipShot(find("kingdom_core:" + id))));
+            waitTicks(s, 5);
+            check(s, () -> {
+                List<String> tip = TooltipShot.lines(find("kingdom_core:" + id));
+                String all = String.join(" | ", tip);
+                if (all.contains("When in Main Hand") || all.contains("When on Head")) return id + ": vanilla attribute lines still show: " + all;
+                if (id.equals("levy_helmet")) {
+                    if (!all.contains("Defense rating") || !all.contains("Armor:")) return id + ": no armor stats: " + all;
+                } else if (!all.contains("Damage per second")) return id + ": no damage per second: " + all;
+                if (id.contains("bow") || id.equals("hollowhorn")) {
+                    if (!all.contains("Arrow damage") || !all.contains("Full draw")) return id + ": no arrow stats: " + all;
+                }
+                if (id.equals("hollowhorn") && !all.contains("Homing ghost arrows")) return "hollowhorn: ghost arrows not listed: " + all;
+                if (!shot[1].isEmpty() && !(all.contains("Upgrade:") || all.contains("Weaker:") || all.contains("About the same"))) {
+                    return id + ": no better/worse verdict against the " + shot[1] + " item: " + all;
+                }
+                if (!shot[1].isEmpty() && !all.contains("\u25B2") && !all.contains("\u25BC")) return id + ": no green/red arrows: " + all;
+                if (id.equals("fletcher_shortbow") && !all.contains("Your current bow")) return "the held bow doesn't say it's the current one: " + all;
+                if (id.equals("fletcher_shortbow") && (all.contains("\u25B2") || all.contains("\u25BC"))) return "the held bow is compared with itself: " + all;
+                note("tooltip " + id + ": " + all);
+                return null;
+            });
+            shot(s, "gear-tooltip-" + id.replace('_', '-'));
+        }
+        close(s);
+        cmd(s, "clear @s");
+        later(s, x -> {
+            String back = classBefore[0] == null || classBefore[0].isEmpty() ? "none" : classBefore[0];
+            cmd(x, "kingdom admin class " + back);
+            waitFor(x, "the class to be put back", () -> ClientState.classId().equals("none".equals(back) ? "" : back), 100);
+        });
+    }
+
+    /** The first stack of an item in the player's inventory or armor, or EMPTY. */
+    private static ItemStack find(String itemId) {
+        var p = Minecraft.getInstance().player;
+        for (ItemStack st : p.getInventory().items) {
+            if (net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).toString().equals(itemId)) return st;
+        }
+        for (ItemStack st : p.getInventory().armor) {
+            if (net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).toString().equals(itemId)) return st;
+        }
+        return ItemStack.EMPTY;
+    }
+
+    /** A bare screen showing one item's tooltip, built the same way as hovering it in the inventory. */
+    static final class TooltipShot extends net.minecraft.client.gui.screens.Screen {
+        private final ItemStack stack;
+
+        TooltipShot(ItemStack stack) {
+            super(net.minecraft.network.chat.Component.literal("Tooltip"));
+            this.stack = stack;
+        }
+
+        static List<String> lines(ItemStack stack) {
+            List<String> out = new ArrayList<>();
+            for (net.minecraft.network.chat.Component c : getTooltipFromItem(Minecraft.getInstance(), stack)) out.add(c.getString());
+            return out;
+        }
+
+        @Override
+        public void render(net.minecraft.client.gui.GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+            super.render(g, mouseX, mouseY, partialTick);
+            if (stack.isEmpty()) return;
+            g.renderItem(stack, 8, 8);
+            g.renderTooltip(font, getTooltipFromItem(Minecraft.getInstance(), stack), stack.getTooltipImage(), 18, 30);
+        }
+
+        @Override
+        public boolean isPauseScreen() {
+            return false;
+        }
     }
 
     /**

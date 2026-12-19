@@ -373,6 +373,74 @@ public class VaultScreen extends Screen implements LayoutCheck {
         HudStyle.keyHints(g, font, left + 8, fy, left + panelW - 8, hints.toArray(new String[0]));
     }
 
+    /** Tools and other items: attribute lines against what you hold. Returns the next y, or -1 when out of room. */
+    private int drawAttributeCompare(GuiGraphics g, Font font, ItemStack s, int x, int y, int w, int bottom) {
+        ItemStack worn = StorageUi.equippedFor(s);
+        boolean same = worn == s;
+        List<StorageUi.Stat> stats = StorageUi.compare(s, same ? ItemStack.EMPTY : worn);
+        if (!stats.isEmpty() && y + 9 <= bottom) {
+            String vs = same ? "You're using this" : worn.isEmpty() ? "Nothing worn there" : "vs " + worn.getHoverName().getString();
+            g.drawString(font, HudStyle.fit(font, vs, w), x, y, HudStyle.MUTED, false);
+            y += LINE;
+        }
+        for (StorageUi.Stat st : stats) {
+            if (y + 9 > bottom) return -1;
+            String d = StorageUi.delta(st.change(), st.percent());
+            String v = StorageUi.num(st.value(), st.percent());
+            int dw = d.isEmpty() ? 0 : font.width(d) + 4;
+            int vw = font.width(v);
+            g.drawString(font, HudStyle.fit(font, st.name(), w - vw - dw - 6), x, y, HudStyle.MUTED, false);
+            g.drawString(font, v, x + w - dw - vw, y, HudStyle.TEXT, false);
+            if (!d.isEmpty()) g.drawString(font, d, x + w - dw + 4, y, StorageUi.deltaColor(st.change()), false);
+            y += LINE;
+        }
+        return y;
+    }
+
+    /** A weapon or armor piece: its verdict, then every stat with its green or red change. -1 when out of room. */
+    private int drawStats(GuiGraphics g, Font font, ItemStack s, int x, int y, int w, int bottom) {
+        var v = StorageUi.viewer();
+        var player = net.minecraft.client.Minecraft.getInstance().player;
+        var mine = com.dominiontrademarketing.kingdomcore.gear.ItemStats.stats(s, v);
+        ItemStack rival = com.dominiontrademarketing.kingdomcore.gear.ItemStats.inUse(s, player) ? ItemStack.EMPTY
+                : com.dominiontrademarketing.kingdomcore.gear.ItemStats.rival(s, player, v);
+        var r = com.dominiontrademarketing.kingdomcore.rules.StatCompare.compare(mine,
+                rival.isEmpty() ? null : com.dominiontrademarketing.kingdomcore.gear.ItemStats.stats(rival, v));
+        String head;
+        int color;
+        if (com.dominiontrademarketing.kingdomcore.gear.ItemStats.inUse(s, player)) {
+            head = "You're using this";
+            color = HudStyle.MUTED;
+        } else if (r.verdict() == com.dominiontrademarketing.kingdomcore.rules.StatCompare.Verdict.NOTHING_TO_COMPARE) {
+            head = "No " + com.dominiontrademarketing.kingdomcore.gear.ItemStats.kindName(s) + " of yours to compare";
+            color = HudStyle.MUTED;
+        } else {
+            head = com.dominiontrademarketing.kingdomcore.rules.StatCompare.verdictText(r, rival.getHoverName().getString());
+            color = switch (r.verdict()) {
+                case UPGRADE -> HudStyle.GOOD;
+                case DOWNGRADE -> HudStyle.BAD;
+                default -> HudStyle.GOLD;
+            };
+        }
+        for (var line : font.getSplitter().splitLines(head, w, net.minecraft.network.chat.Style.EMPTY)) {
+            if (y + 9 > bottom) return -1;
+            g.drawString(font, line.getString(), x, y, color, false);
+            y += LINE;
+        }
+        for (var l : r.lines()) {
+            if (y + 9 > bottom) return -1;
+            String d = com.dominiontrademarketing.kingdomcore.rules.StatCompare.arrow(l);
+            String val = l.stat().shown();
+            int dw = d.isEmpty() ? 0 : font.width(d) + 4;
+            int vw = font.width(val);
+            g.drawString(font, HudStyle.fit(font, l.stat().label(), w - vw - dw - 6), x, y, HudStyle.MUTED, false);
+            g.drawString(font, val, x + w - dw - vw, y, l.stat().main() ? HudStyle.GOLD : HudStyle.TEXT, false);
+            if (!d.isEmpty()) g.drawString(font, d, x + w - dw + 4, y, l.better() ? HudStyle.GOOD : HudStyle.BAD, false);
+            y += LINE;
+        }
+        return y;
+    }
+
     private void drawPane(GuiGraphics g, Font font, ItemStack s, JsonObject info, int bottom) {
         int x = paneX;
         int y = paneTop + 1;
@@ -399,28 +467,19 @@ public class VaultScreen extends Screen implements LayoutCheck {
             g.drawString(font, HudStyle.fit(font, ClientState.str(info, "lock"), w), x, y, HudStyle.BAD, false);
             y += LINE;
         }
-        // against what you wear
-        ItemStack worn = StorageUi.equippedFor(s);
-        boolean same = worn == s;
-        List<StorageUi.Stat> stats = StorageUi.compare(s, same ? ItemStack.EMPTY : worn);
-        if (!stats.isEmpty() && y + 9 <= bottom) {
-            String vs = same ? "You're using this" : worn.isEmpty() ? "Nothing worn there" : "vs " + worn.getHoverName().getString();
-            g.drawString(font, HudStyle.fit(font, vs, w), x, y, HudStyle.MUTED, false);
-            y += LINE;
-        }
-        for (StorageUi.Stat st : stats) {
-            if (y + 9 > bottom) return;
-            String d = StorageUi.delta(st.change(), st.percent());
-            String v = StorageUi.num(st.value(), st.percent());
-            int dw = d.isEmpty() ? 0 : font.width(d) + 4;
-            int vw = font.width(v);
-            g.drawString(font, HudStyle.fit(font, st.name(), w - vw - dw - 6), x, y, HudStyle.MUTED, false);
-            g.drawString(font, v, x + w - dw - vw, y, HudStyle.TEXT, false);
-            if (!d.isEmpty()) g.drawString(font, d, x + w - dw + 4, y, StorageUi.deltaColor(st.change()), false);
-            y += LINE;
+        // weapons and armor: the same numbers and verdict as their tooltip
+        if (com.dominiontrademarketing.kingdomcore.gear.ItemStats.kind(s) != com.dominiontrademarketing.kingdomcore.gear.ItemStats.Kind.NONE) {
+            y = drawStats(g, font, s, x, y, w, bottom);
+            if (y < 0) return;
+        } else {
+            y = drawAttributeCompare(g, font, s, x, y, w, bottom);
+            if (y < 0) return;
         }
         // the roll's perks and element
-        List<Component> lore = StorageUi.lore(s);
+        List<Component> lore = new ArrayList<>(StorageUi.lore(s));
+        if (com.dominiontrademarketing.kingdomcore.gear.ItemStats.kind(s) != com.dominiontrademarketing.kingdomcore.gear.ItemStats.Kind.NONE) {
+            lore.removeIf(c -> com.dominiontrademarketing.kingdomcore.gear.WeaponRolls.isNumberLore(c.getString()));
+        }
         if (!lore.isEmpty()) y += 3;
         for (Component c : lore) {
             int color = StorageUi.colorOf(c, HudStyle.MUTED);
