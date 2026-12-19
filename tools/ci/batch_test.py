@@ -74,12 +74,16 @@ def job_log(job_id):
     """A finished job's whole log. Right after a run ends the log can be missing or cut short (it then has no
     "FAIL in" lines yet, which made the blame step treat a whole group as failed), so ask until its last lines
     are there."""
-    text = ""
+    text, err = "", ""
     for _ in range(18):
-        text = gh(f"repos/{REPO}/actions/jobs/{job_id}/logs", parse=False, check=False) or ""
+        out = subprocess.run(["gh", "api", f"repos/{REPO}/actions/jobs/{job_id}/logs"], capture_output=True, text=True,
+                             errors="replace")
+        text, err = (out.stdout or ""), (out.stderr or "").strip()
         if "Cleaning up orphan processes" in text or "Post job cleanup" in text:
             return text
         time.sleep(10)
+    # say why, so a blame of a whole group can be traced (2026-12-19: every log came back without its FAIL lines)
+    print(f"Log of job {job_id} not readable in full: {len(text)} characters, exit message: {err[:300] or '-'}")
     return text
 
 
@@ -89,10 +93,11 @@ def group_of(name):
     return m.group(1).split(",") if m else []
 
 
-def sections_failed_in(job, names):
-    """Keys of the sections a play test job failed in. An unreadable log blames the job's whole group."""
+def sections_failed_in(job, names, whole_group=True):
+    """Keys of the sections a play test job failed in. An unreadable log blames the job's whole group, unless
+    whole_group is False (the main check: a section is only called red on main when its FAIL line is seen)."""
     keys = {names[n] for n in FAIL_IN.findall(job_log(job["id"])) if n in names}
-    return keys or set(group_of(job["name"]))
+    return keys or (set(group_of(job["name"])) if whole_group else set())
 
 
 def failures(job_list, names):
@@ -152,7 +157,7 @@ def main_check_failed(groups, since, names, minutes=35):
                 if j["name"].startswith(PLAY) and g in left and j["status"] == "completed":
                     left.discard(g)
                     if j["conclusion"] != "success":
-                        got = sections_failed_in(j, names)
+                        got = sections_failed_in(j, names, whole_group=False)
                         print(f"Main check [{g}] failed without the batch: {sorted(got)} ({run_url(r['id'])})")
                         failed |= got
                     else:
