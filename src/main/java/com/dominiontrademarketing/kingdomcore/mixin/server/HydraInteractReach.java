@@ -19,12 +19,14 @@ import net.minecraft.world.phys.Vec3;
  * (0.0 blocks), but the server put that part 5 blocks from the player's eyes and threw the hit away as out of reach,
  * before any attack event. The Hydra's parts are placed from its body turn, which the client and the server work out
  * on their own (HydraFight now keeps both on the same turn). As a safety net, a hit aimed at one of the Hydra's parts
- * that misses vanilla's reach by no more than {@link #SLACK} blocks still lands, the same way vanilla lands it.
+ * that misses vanilla's reach by no more than {@link #SLACK} blocks (more while it moves) still lands, the same way vanilla lands it.
  */
 @Mixin(ServerGamePacketListenerImpl.class)
 public abstract class HydraInteractReach {
     /** How far past vanilla's reach a hit on a Hydra part may land (its body part is 6 blocks wide). */
     private static final double SLACK = 4.0;
+    /** Extra slack while it moves: how many ticks behind the client may show it, and the most that may add. */
+    private static final double LAG_TICKS = 8, LAG_CAP = 8;
 
     @Shadow
     public ServerPlayer player;
@@ -59,7 +61,10 @@ public abstract class HydraInteractReach {
                     owner instanceof net.minecraft.world.entity.LivingEntity l ? l.yBodyRot : 0f, owner.getYRot())));
         }
         if (!attack[0] || inReach || player.isSpectator() || target == player) return;
-        if (gap > player.entityInteractionRange() + 1.0 + SLACK) return;
+        // The client shows a moving Hydra a few ticks late (play test on 2bc9a53: charging at 1 block a tick, the
+        // client's body part was 11 blocks from the server's), so the slack grows with its speed.
+        double lag = Math.min(LAG_CAP, owner.getDeltaMovement().horizontalDistance() * LAG_TICKS);
+        if (gap > player.entityInteractionRange() + 1.0 + SLACK + lag) return;
         if (!player.serverLevel().getWorldBorder().isWithinBounds(target.blockPosition())) return;
         ci.cancel();
         player.resetLastActionTime();
