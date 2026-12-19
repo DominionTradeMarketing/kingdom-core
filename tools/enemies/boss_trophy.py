@@ -84,7 +84,8 @@ def build(boss, bone, neck, mid):
         "elements": [ring] + elements,
         "display": {"gui": {"rotation": [0, 225, 0], "translation": [0, round(-(mid_y - 8) * s, 2), 0], "scale": [s, s, s]}}}
     (ASSETS / f"models/item/{boss}_trophy_icon.json").write_text(json.dumps(icon, indent=1) + "\n")
-    item = {"loader": "neoforge:separate_transforms",
+    # gui_light is read from this top model: "front" lights the ring and head fully, like a flat item icon
+    item = {"loader": "neoforge:separate_transforms", "gui_light": "front",
             "base": {"parent": f"kingdom_core:block/{boss}_trophy"},
             "perspectives": {"gui": {"parent": f"kingdom_core:item/{boss}_trophy_icon"}}}
     (ASSETS / f"models/item/{boss}_trophy.json").write_text(json.dumps(item, indent=2) + "\n")
@@ -98,7 +99,7 @@ def build(boss, bone, neck, mid):
 def ring():
     """The gold ring behind every trophy icon (textures/item/trophy_ring.png), in the crest art's golds."""
     im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
-    # drawn brighter than the crest golds: the slot view lights this sheet from the side, which dims it
+    # bright golds, close to the Twilight Forest trophy rings it sits beside
     edge, gold, light, dark = (120, 80, 10, 255), (255, 216, 48, 255), (255, 244, 150, 255), (236, 170, 24, 255)
     for y in range(16):
         for x in range(16):
