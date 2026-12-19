@@ -176,7 +176,6 @@ public final class Abilities {
                 best = e;
             }
         }
-        if (best instanceof PartEntity<?> part && part.getParent() instanceof LivingEntity parent) return parent;
         return best;
     }
 
