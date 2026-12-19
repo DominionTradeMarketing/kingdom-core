@@ -70,7 +70,7 @@ public final class WallLayout {
      * @param spots  each piece's footprint (pieces whose footprints touch are neighbours)
      */
     public static int[] level(int[] ground, List<Area> spots, int step) {
-        return level(ground, spots, step, Integer.MAX_VALUE);
+        return level(ground, spots, step, 10_000); // no limit (MAX_VALUE would overflow ground + maxRaise)
     }
 
     /** The same, but no piece is raised more than {@code maxRaise} above its own ground (no wall on stilts). */
