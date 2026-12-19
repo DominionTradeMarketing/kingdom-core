@@ -1090,7 +1090,7 @@ class LegRig:
         self.lift, self.thick, self.key = lift, thick, key
         self.lower = key in LOWER
         self.k = {}          # leg bone -> stretch factor (shared down the leg)
-        self.legs, self.body = {}, {}   # per model: leg cubes to rebuild, torso cubes (for the belly)
+        self.legs, self.body, self.planes = {}, {}, {}   # per model: leg cubes to rebuild, torso cubes (for the belly)
 
     def __enter__(self):
         rig = self
@@ -1129,16 +1129,23 @@ class LegRig:
                     pivot = (origin[0] + size[0] / 2, origin[1] + rig.lift, origin[2] + size[2] / 2)
             rec = dict(bone=bone_, o=(ox, oy, oz), s=(w, h, d), paint=paint, inflate=inflate, rot=rot, pivot=pivot,
                        mirror=mirror)
-            if k and rig.lower and w > 0 and h > 0 and d > 0:
-                rig.legs.setdefault(id(geo), []).append(rec)          # rebuilt cleanly in build_lower()
-                return None
+            if k and rig.lower:
+                (rig.legs if w > 0 and h > 0 and d > 0 else rig.planes).setdefault(id(geo), []).append(rec)
+                return None                                           # rebuilt in build_lower()
             if bone_ == "body" and w > 0 and h > 0 and d > 0:
                 rig.body.setdefault(id(geo), []).append(rec)
             return rig.cube0(geo, bone_, (ox, oy, oz), (w, h, d), paint, inflate=inflate, rot=rot, pivot=pivot, mirror=mirror)
 
         def write(geo, anims, bounds=(4, 4)):
-            if rig.lower:
-                build_lower(geo, rig, rig.legs.pop(id(geo), []), rig.body.pop(id(geo), []))
+            if rig.lower:                       # the new legs carry their own bend: drop the old built-in knee bend
+                for anim in anims.values():
+                    for bname, chans in anim.get("bones", {}).items():
+                        rk = chans.get("rotation")
+                        if bname.endswith("_low") and isinstance(rk, dict) and len(rk) > 1:
+                            vals = list(rk.values())[:-1]
+                            m = [sum(v[i] for v in vals) / len(vals) for i in range(3)]
+                            chans["rotation"] = {t: [round(v[i] - m[i], 2) for i in range(3)] for t, v in rk.items()}
+                build_lower(geo, rig, rig.legs.pop(id(geo), []), rig.body.pop(id(geo), []), rig.planes.pop(id(geo), []))
             return rig.write0(geo, anims, bounds)
 
         def alloc(geo, w, h, d):                    # the cleaner legs use more cubes: grow the sheet instead of failing
@@ -1166,13 +1173,30 @@ class LegRig:
 # and claws, scaled toes with claws), calm shading that is lighter at the top and darker toward the ground, and a
 # rounded, darker belly. Each leg cube a maker draws is taken over here and rebuilt that way, at the same place, in
 # the same bone and with the same tilt, so the animations and the saddle height don't change.
-# LOWER[mount] = (front foot, back foot, belly): hoof | paw | talon (keeps the maker's toes, adds claws and scales).
-LOWER = {"trail_horse": ("hoof", "hoof", True), "swift_courser": ("hoof", "hoof", True), "war_charger": ("hoof", "hoof", True),
-         "moss_wolf": ("paw", "paw", True), "pale_dire_wolf": ("paw", "paw", True),
-         "thorn_boar": ("hoof", "hoof", True), "ridge_ram": ("hoof", "hoof", True), "ghost_stag": ("hoof", "hoof", False),
-         "dune_strider": ("talon", "talon", False),
-         "roost_stone": ("talon", "paw", True), "roost_sylvan": ("talon", "paw", True), "roost_dwarven": ("talon", "paw", True),
-         "cinder_drake": ("talon", "talon", False), "roost_dread": ("talon", "talon", False), "roost_arcane": ("talon", "talon", False)}
+# Leg profiles, after the Dragon Mounts Remastered dragons, Mythic Mounts / Fresh Animations horses and Alex's Mobs /
+# Naturalist animals: a leg is a zig-zag of angled segments, never a straight pillar. (angle, share of the height) per
+# segment from the hip down; angle in degrees from straight down, + = the lower end swings forward. Then the foot.
+PROFILES = {
+    "hoof_front": ([(0, .50), (-2, .38), (22, .12)], "hoof"),                  # forearm, cannon, pastern
+    "hoof_back": ([(-16, .46), (4, .44), (22, .10)], "hoof"),                  # gaskin (hock juts back), cannon, pastern
+    "paw_front": ([(-6, .52), (6, .38), (28, .10)], "paw"),
+    "paw_back": ([(-26, .50), (12, .50)], "paw"),                              # dog leg: long hock angled back
+    "bird_front": ([(16, .45), (-12, .55)], "toes"),                          # feathered thigh, scaled tarsus, toes
+    "raptor": ([(24, .38), (-30, .36), (16, .26)], "toes"),
+    "dragon_front": ([(-20, .52), (16, .48)], "claw"),                        # elbow back, forearm forward, long clawed foot
+    "dragon_back": ([(26, .40), (-34, .36), (20, .24)], "claw"),
+}
+# LOWER[mount] = (front legs, back legs, rounded belly)
+LOWER = {"trail_horse": ("hoof_front", "hoof_back", True), "swift_courser": ("hoof_front", "hoof_back", True),
+         "war_charger": ("hoof_front", "hoof_back", True),
+         "moss_wolf": ("paw_front", "paw_back", True), "pale_dire_wolf": ("paw_front", "paw_back", True),
+         "thorn_boar": ("hoof_front", "hoof_back", True), "ridge_ram": ("hoof_front", "hoof_back", True),
+         "ghost_stag": ("hoof_front", "hoof_back", False),
+         "dune_strider": ("raptor", "raptor", False),
+         "roost_stone": ("bird_front", "paw_back", True), "roost_sylvan": ("bird_front", "paw_back", True),
+         "roost_dwarven": ("bird_front", "paw_back", True),
+         "cinder_drake": ("dragon_front", "dragon_back", False), "roost_dread": ("dragon_front", "dragon_back", False),
+         "roost_arcane": ("dragon_front", "dragon_back", False)}
 CLAW = "d6ccb2"
 
 
@@ -1285,8 +1309,13 @@ def _contains(a, b, tol=0.01):
         and ay - tol <= by and by + bh <= ay + ah + tol
 
 
-def build_lower(geo, rig, recs, body):
-    """Rebuilds every leg chain of geo from the cubes its maker drew (recs) and rounds the belly."""
+ROT_SIGN = -1    # cube x rotation that swings a hanging cube's lower end forward (-z)
+
+
+def build_lower(geo, rig, recs, body, planes=()):
+    """Rebuilds every leg chain of geo as angled segments (PROFILES) from the hip pivot the maker gave, in the maker's
+    colours, with a proper foot, and rounds the belly. Bones keep their names, so the animations still drive them:
+    the top bone swings at the hip, its first child bends at the first joint."""
     front, back, belly = LOWER[rig.key]
     seed = sum(map(ord, geo.name))
     bones = {b["name"]: b for b in geo.bones}
@@ -1296,85 +1325,103 @@ def build_lower(geo, rig, recs, body):
             name = bones[name]["parent"]
         return name
 
-    def add(bone_, o, s, paint, r):
-        rig.cube0(geo, bone_, o, s, paint, inflate=r.get("inflate", 0), rot=r["rot"], pivot=r["pivot"])
+    def seg(bone_, cx, jy, jz, w, length, d, ang, paint, ov=0.5):
+        """A box hanging from joint (jy, jz), turned by ang about that joint."""
+        rig.cube0(geo, bone_, (cx - w / 2, jy - length - ov, jz - d / 2), (w, length + ov + 0.5, d), paint,
+                  rot=(ROT_SIGN * ang, 0, 0) if ang else None, pivot=(cx, jy, jz))
 
     chains = {}
     for r in recs:
         chains.setdefault(top_of(r["bone"]), []).append(r)
-    for top, rs in chains.items():
-        style = front if top.startswith(("front", "right_arm", "left_arm")) else back
+    fringe = [p for p in planes if p["s"][1] >= 2]
+    for top in [b["name"] for b in geo.bones if b["name"] in chains]:
+        rs = chains[top]
+        is_front = top.startswith(("front", "right_arm", "left_arm"))
+        segs, foot = PROFILES[front if is_front else back]
+        kids = [b["name"] for b in geo.bones if b.get("parent") == top]
+        low = kids[0] if kids else top
+        hx, hy, hz = bones[top]["pivot"]
+        cx = hx
         ground = min(r["o"][1] for r in rs)
-        inner = [r for r in rs if any(_contains(o, r) for o in rs)]
-        feet = [r for r in rs if r not in inner and r["o"][1] <= ground + 0.6 and r["s"][1] <= 2.6]
-        limbs = sorted((r for r in rs if r not in inner and r not in feet and r["s"][1] >= 3),
-                       key=lambda r: -(r["o"][1] + r["s"][1]))
-        extras = [r for r in rs if r not in inner and r not in feet and r not in limbs]
-        if not limbs:                                           # nothing to rebuild: keep the maker's cubes
-            for r in rs:
-                add(r["bone"], r["o"], r["s"], r["paint"], r)
-            continue
-        ramp, mid, alpha = _ramp_of(limbs[0]["paint"])
-        bands = style == "talon" and rig.key in ("roost_stone", "roost_sylvan", "roost_dwarven", "dune_strider")
-        fur = style == "paw"
-        for r in inner:
-            add(r["bone"], r["o"], r["s"], r["paint"], r)
-        for r in extras:
-            rr, rm, ra = _ramp_of(r["paint"])
-            add(r["bone"], r["o"], r["s"], _limb_paint(rr, rm, ra, seed + 3, bands=bands, shade_top=False), r)
-
-        foot_top = ground
-        shin = limbs[-1]
-        slim = 1 if style == "hoof" and len(limbs) > 1 and shin["s"][0] >= 3 else 0      # hooved animals: slim cannon bone
-        sw, sd = shin["s"][0] - slim, shin["s"][2] - slim
-        if style in ("hoof", "paw") and feet:
-            f = max(feet, key=lambda r: r["s"][0] * r["s"][2])
-            fx, fz = f["o"][0] + f["s"][0] / 2, f["o"][2] + f["s"][2] / 2
-            fh = f["s"][1]
-            fr, fm, fa = _ramp_of(f["paint"])
-            if style == "hoof":
-                hw, hd = sw + 1, sd + 1.5
-                add(f["bone"], (fx - hw / 2, ground, fz - hd / 2 - 0.5), (hw, fh, hd), _hoof_paint(fr, ramp, alpha), f)
-                ew, ed = sw + 0.5, sd + 0.5                                                       # fetlock
-                add(f["bone"], (fx - ew / 2, ground + fh - 0.5, fz - ed / 2), (ew, 2, ed),
-                    _limb_paint(ramp, mid - 2, alpha, seed + 5, shade_top=False), f)
-                foot_top = ground + fh + 1
+        feet = [r for r in rs if r["o"][1] <= ground + 0.6 and r["s"][1] <= 2.6]
+        legs = [r for r in rs if r not in feet]
+        main = max(legs or rs, key=lambda r: r["s"][0] * r["s"][1] * r["s"][2])
+        upper = max((r for r in legs if r["bone"] == top), key=lambda r: r["s"][0] * r["s"][2], default=main)
+        lower = min(legs or rs, key=lambda r: r["o"][1])
+        ramp, mid, alpha = _ramp_of(upper["paint"])
+        lr, lm, la = _ramp_of(lower["paint"])
+        fr, fm, fa = _ramp_of(feet[0]["paint"]) if feet else (lr, lm, la)
+        fur = foot == "paw"
+        scaly = foot in ("toes", "claw")
+        own = None if isinstance(upper["paint"], Mat) or rig.key not in HORSES else upper["paint"]   # dapple coats
+        wl, dl = max(1.5, lower["s"][0]), max(1.5, lower["s"][2])
+        wt = min(upper["s"][0], wl + 1.5)                     # upper legs a little thicker than the lower, never a slab
+        dt = min(upper["s"][2], wt + 0.5)
+        dl = min(dl, wl + 0.5)
+        hw0, hd0 = upper["s"][0], upper["s"][2]
+        if foot == "hoof" and len(segs) > 2:
+            wl, dl = max(2, wl - 0.5), max(2, dl - 0.5)
+        foot_h = {"hoof": 2.0, "paw": 1.0, "toes": 0.5, "claw": 1.0}[foot]
+        drop = hy - ground - foot_h
+        unit = drop / sum(f * math.cos(math.radians(a)) for a, f in segs)
+        jy, jz = hy, hz
+        n = len(segs)
+        for i, (a, f) in enumerate(segs):
+            length = unit * f
+            t = i / max(1, n - 1)
+            w = round((wt + (wl - wt) * t) * 2) / 2
+            d = round((dt + (dl - dt) * t) * 2) / 2
+            if foot == "hoof" and i == n - 1:
+                w, d = max(1.5, wl - 0.5), max(1.5, dl - 0.5)
+            bone_ = top if i == 0 else low
+            if i == 1 and low != top:
+                bones[low]["pivot"] = [cx, round(jy, 3), round(jz, 3)]
+            if i == 0:
+                paint = own or _limb_paint(ramp, mid, alpha, seed + i, fur=fur)
             else:
-                pw, pd = max(f["s"][0], sw + 1), f["s"][2] + 1
-                pr = ramp if mid >= 2 else fr
-                add(f["bone"], (fx - pw / 2, ground, fz - pd / 2 - 0.5), (pw, max(1.5, fh), pd), _paw_paint(pr, alpha), f)
-                foot_top = ground + max(1.5, fh) - 0.5
-        else:
-            for f in feet:
-                fr, fm, fa = _ramp_of(f["paint"])
-                small = f["s"][0] <= 1.5 or f["s"][2] <= 1.5
-                add(f["bone"], f["o"], f["s"], _toe_paint(fr, fa) if small else _limb_paint(fr, fm, fa, seed + 7, bands=True), f)
-
-        for i, r in enumerate(limbs):
-            (ox, oy, oz), (w, h, d) = r["o"], r["s"]
-            cx, cz = ox + w / 2, oz + d / 2
-            lr, lm, la = _ramp_of(r["paint"])
-            own = None if isinstance(r["paint"], Mat) else r["paint"]      # a patterned paint (sash, dapples) stays
-            y0, y1 = oy, oy + h
-            if r is shin and style in ("hoof", "paw") and feet and r["bone"] != top:
-                y0 = min(y0, foot_top)
-            if i == 0 and r["bone"] == top:                                   # upper leg: grows out of the body, tapers
-                y1 += 2.5
-                split = y0 + (y1 - y0) * 0.45
-                add(r["bone"], (cx - w / 2, split, cz - d / 2), (w, y1 - split, d),
-                    own or _limb_paint(lr, lm, la, seed + i, bands=bands, fur=fur), r)
-                tw_, td_ = max(1.5, w - 1), max(1.5, d - 1)
-                add(r["bone"], (cx - tw_ / 2, y0 - 0.5, cz - td_ / 2), (tw_, split - y0 + 0.5, td_),
-                    own or _limb_paint(lr, lm, la, seed + 10 + i, bands=bands, shade_top=False, fur=fur), r)
-            else:                                                             # lower leg with a small joint at the top
-                lw, ld = (sw, sd) if r is shin else (w, d)
-                point = 1 if style == "hoof" and r is shin and lm >= 2 else 0       # darker lower legs, like a horse's points
-                add(r["bone"], (cx - lw / 2, y0, cz - ld / 2), (lw, y1 - y0, ld),
-                    own or _limb_paint(lr, lm - point, la, seed + 20 + i, bands=bands, shade_top=False, fur=fur), r)
-                if style in ("hoof", "paw") and h >= 4:
-                    jw, jd = lw + 0.5, ld + 0.5
-                    add(r["bone"], (cx - jw / 2, y1 - 1.5, cz - jd / 2), (jw, 2, jd),
-                        _limb_paint(lr, lm, la, seed + 30 + i, shade_top=False), r)
+                k = mid - (1 if foot == "hoof" and i >= n - 2 and mid >= 2 else 0)
+                paint = _limb_paint(lr if i == n - 1 else ramp, lm if i == n - 1 else k, alpha, seed + i,
+                                    bands=scaly and i > 0, shade_top=False, fur=fur)
+            seg(bone_, cx, jy, jz, w, length, d, a, paint)
+            if i > 0:                                                         # joint: a slightly wider knuckle
+                jw, jd = w + 0.5, d + 0.5
+                rig.cube0(geo, bone_, (cx - jw / 2, jy - 1, jz - jd / 2), (jw, 2, jd),
+                          _limb_paint(ramp, mid - 1 if i >= 2 else mid, alpha, seed + 30 + i, shade_top=False, fur=fur))
+            jy -= length * math.cos(math.radians(a))
+            jz -= length * math.sin(math.radians(a))
+        endb = low
+        # haunch / shoulder: the upper leg's muscle grows out of the body
+        hw, hd = max(wt, hw0) + (0.5 if not is_front else 0), min(hd0, dt + 3) + (0.5 if not is_front else 0)
+        rig.cube0(geo, top, (cx - hw / 2, hy - 2.5, hz - hd / 2), (hw, 6, hd),
+                  own or _limb_paint(ramp, mid, alpha, seed + 50, fur=fur))
+        if foot == "hoof":
+            fw, fd = wl + 1, dl + 1.5
+            rig.cube0(geo, endb, (cx - fw / 2, ground, jz - fd / 2 - 0.5), (fw, foot_h + 0.5, fd), _hoof_paint(fr, ramp, alpha))
+            for p in fringe:                                                   # feathered fetlocks (War Charger)
+                for sx in (-1, 1):
+                    rig.cube0(geo, endb, (cx + sx * (fw / 2 + 0.1), ground + 0.5, jz - fd / 2 - 0.5), (0, 4, fd + 0.5), p["paint"])
+                break
+        elif foot == "paw":
+            pr = ramp if mid >= 2 else fr
+            pw, pd = wl + 1, dl + 3
+            rig.cube0(geo, endb, (cx - pw / 2, ground, jz - pd + 1.5), (pw, 1.5, pd), _paw_paint(pr, alpha))
+        elif foot == "claw":
+            pw, pd = wl + 1, dl + 3.5
+            rig.cube0(geo, endb, (cx - pw / 2, ground, jz - pd + 1.5), (pw, 1.5, pd),
+                      _limb_paint(lr, lm, alpha, seed + 60, shade_top=False))
+            toes = 3 if pw >= 4 else 2
+            for t in range(toes):
+                tx = cx - pw / 2 + (t + 0.5) * pw / toes - 0.5
+                rig.cube0(geo, endb, (tx, ground, jz - pd + 0.5 - 1.5), (1, 1, 2), _toe_paint(fr, fa))
+        else:                                                                   # bird / raptor toes
+            for ang, ln in ((-22, 3.5), (0, 4), (22, 3.5)):
+                rig.cube0(geo, endb, (cx - 0.5, ground, jz - ln), (1, 1, ln), _toe_paint(fr, fa),
+                          rot=(0, ang, 0) if ang else None, pivot=(cx, ground, jz))
+            rig.cube0(geo, endb, (cx - 0.5, ground, jz), (1, 1, 2), _toe_paint(fr, fa))      # hind toe
+            rig.cube0(geo, endb, (cx - 1, ground, jz - 1), (2, 1.5, 2), _limb_paint(fr, fm, fa, seed + 70, shade_top=False))
+        for kid in kids[1:] + [b["name"] for b in geo.bones if b.get("parent") == low]:   # extra joints (strider feet)
+            bones[kid]["pivot"] = [cx, round(jy, 3), round(jz, 3)]
+            bones[kid].pop("rotation", None)
 
     if belly and body:                                                # rounded, darker belly under the torso
         t = max((r for r in body if not r["rot"]), key=lambda r: r["s"][0] * r["s"][1] * r["s"][2], default=None)
@@ -1383,7 +1430,8 @@ def build_lower(geo, rig, recs, body):
             br, bm, ba = _ramp_of(t["paint"])
             bw, bd = max(2, w - 2), max(2, round(d * 0.7))
             rig.cube0(geo, "body", (ox + (w - bw) / 2, oy - 1, oz + (d - bd) / 2), (bw, 1.5, bd),
-                     _limb_paint(br, bm - 1, ba, seed + 40, shade_top=False))
+                      _limb_paint(br, bm - 1, ba, seed + 40, shade_top=False))
+
 
 def fit_loops(name):
     """Every looping channel must end where it starts, at the animation's own length. A channel sampled over a longer
