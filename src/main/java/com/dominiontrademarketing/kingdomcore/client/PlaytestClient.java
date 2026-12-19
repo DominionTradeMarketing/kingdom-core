@@ -1602,10 +1602,20 @@ public final class PlaytestClient {
             Minecraft.getInstance().player.setXRot(3);
             Minecraft.getInstance().options.keyUse.setDown(true);
         });
-        waitTicks(s, 16);
+        final int[] autoBefore = new int[1];
+        run(s, () -> autoBefore[0] = RangedFeelClient.autoShots);
+        waitTicks(s, 8);
+        shot(s, "combat-archer-fast-draw");
+        // hold to fire: 45 ticks of holding is 4 shots at 11 ticks each; one arrow alone shows the aim help
+        waitTicks(s, 37);
         run(s, () -> Minecraft.getInstance().options.keyUse.setDown(false));
         waitTicks(s, 25);
         shot(s, "combat-archer-aim-help");
+        check(s, () -> {
+            int fired = RangedFeelClient.autoShots - autoBefore[0];
+            note("archer shots from holding the button 45 ticks: " + fired);
+            return fired >= 3 ? null : "holding the bow button only fired " + fired + " shots in 45 ticks";
+        });
         check(s, () -> {
             Entity d = dummyAt(home[0], home[2] + 12);
             if (d == null) return "no dummy for the aim-help shot";
