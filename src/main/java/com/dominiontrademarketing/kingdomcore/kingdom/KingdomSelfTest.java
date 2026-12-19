@@ -562,6 +562,20 @@ public final class KingdomSelfTest {
             }
             if (gates != 4 || towers != 4 || walls != 16) bad.add("walls: " + gates + " gates, " + towers + " towers, " + walls + " walls (want 4, 4, 16)");
             if (KingdomWalls.wanted(clan)) bad.add("walls: still wanted after building");
+            // building the ring again over the standing one puts every piece back at the same height (live
+            // 2026-12-19: a rebuild stood the new ring on top of the old one, then left it hanging in the air)
+            Map<String, Integer> heightWas = new java.util.HashMap<>();
+            for (Clan.PlacedModule m : clan.walls) heightWas.put(m.module + m.origin.getX() + "," + m.origin.getZ(), m.origin.getY());
+            clan.wallBuild = 0;
+            if (!KingdomWalls.build(level, clan)) bad.add("walls: rebuild not started");
+            ModuleBuilder.finishAll();
+            for (Clan.PlacedModule m : clan.walls) {
+                Integer was = heightWas.get(m.module + m.origin.getX() + "," + m.origin.getZ());
+                if (was == null) bad.add("walls: rebuild moved " + m.module + " to " + m.origin);
+                else if (was != m.origin.getY()) bad.add("walls: rebuild put " + m.module + " at y " + m.origin.getY() + " (was " + was + ")");
+                BlockPos under = m.origin.below();
+                if (level.getBlockState(under).isAir()) bad.add("walls: " + m.module + " at " + m.origin + " hangs over air after a rebuild");
+            }
             Area land = clan.territory();
             for (Clan.PlacedModule m : clan.walls) {
                 Area f = KingdomWalls.footprint(m);
