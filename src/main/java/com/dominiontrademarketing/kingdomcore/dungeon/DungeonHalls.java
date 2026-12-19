@@ -16,6 +16,7 @@ import com.dominiontrademarketing.kingdomcore.rules.DungeonDefinition;
 import com.dominiontrademarketing.kingdomcore.rules.HallLayout;
 import com.dominiontrademarketing.kingdomcore.rules.HallLayout.Kind;
 import com.dominiontrademarketing.kingdomcore.rules.HallLayout.Rect;
+import com.dominiontrademarketing.kingdomcore.rules.HallDecor;
 import com.dominiontrademarketing.kingdomcore.rules.HallRoom;
 import com.dominiontrademarketing.kingdomcore.util.Chat;
 
@@ -532,23 +533,26 @@ final class DungeonHalls {
             pillarRows(room, room.x0() + 3, room.x1() - 3, 6);
         }
 
-        /** Fallen stone near the walls. */
+        /**
+         * A little fallen stone tucked against the side walls, never out on the fighting floor (person 2026-12-18:
+         * too much random stuff on dungeon floors).
+         */
         void rubble(Rect room) {
             for (int dz = room.z0(); dz <= room.z1(); dz++) {
                 for (int dx = room.x0(); dx <= room.x1(); dx++) {
-                    boolean nearWall = dx - room.x0() < 2 || room.x1() - dx < 2;
-                    if (!nearWall || random.nextInt(100) >= 5) continue;
+                    if (!HallDecor.againstWall(dx, room.x0(), room.x1()) || random.nextInt(100) >= HallDecor.RUBBLE_PERCENT) continue;
                     if (!get(dx, FLOOR, dz).isAir() || get(dx, FLOOR - 1, dz).isAir() || !get(dx, FLOOR - 1, dz).getFluidState().isEmpty()) continue;
                     set(dx, FLOOR, dz, random.nextInt(3) == 0 ? t.pillarBroken : pick(t.pillarSlabs));
                 }
             }
         }
 
+        /** A few plants along the side walls only, so the floor you fight on stays clear. */
         void plants(Rect room) {
             if (t.plants.length == 0) return;
             for (int dz = room.z0(); dz <= room.z1(); dz++) {
                 for (int dx = room.x0(); dx <= room.x1(); dx++) {
-                    if (Math.abs(dx - room.cx()) <= 1 || random.nextInt(100) >= 7) continue;
+                    if (!HallDecor.nearWall(dx, room.x0(), room.x1()) || random.nextInt(100) >= HallDecor.PLANT_PERCENT) continue;
                     if (!get(dx, FLOOR, dz).isAir()) continue;
                     BlockState plant = pick(t.plants);
                     if (plant.is(Blocks.COBWEB)) continue; // webs in a fight are no fun

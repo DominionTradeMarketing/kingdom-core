@@ -175,7 +175,7 @@ public final class Levels {
     public static long killXp(LivingEntity dead) {
         if (!(dead instanceof Enemy) || Coins.fromSpawner(dead)) return 0;
         LevelSettings s = settings();
-        double base = Math.max(s.xp("kill_min", 2), Math.min(s.xp("kill_max", 60), dead.getMaxHealth() * s.xp("kill_per_health", 0.5)));
+        double base = Math.max(s.xp("kill_min", 2), Math.min(s.xp("kill_max", 60), com.dominiontrademarketing.kingdomcore.enemy.ai.EnemyBrain.xpHealth(dead) * s.xp("kill_per_health", 0.5)));
         int tier = dead.level().dimension() == Level.OVERWORLD && dead.level().getServer() != null
                 ? EnemySpawns.tierAt(dead.level().getServer(), dead.blockPosition()) : 2;
         return Math.round(base * (1 + s.xp("kill_ring_bonus", 0.25) * tier));

@@ -8,8 +8,9 @@
   "where": "Deep underground, holding court in a cave. Comes about every 3 hours; a server message hints at the direction.",
   "description": "The dark elf queen. Blinks behind whoever she fights, calls two shadow copies of herself that really hit, and her blade brings the Darkness.",
   "tips": [
-    "Her shadow copies break fast: clear them, then focus on her.",
-    "Turn around when she vanishes.",
+    "When she melts into smoke, she's about to appear behind you: turn around and step out of the red ring.",
+    "A strike that hits nobody leaves her staggered.",
+    "Her shadow copies break in one blow: break both and she reels.",
     "Light the cave before the fight."
   ],
   "drops": [

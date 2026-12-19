@@ -76,6 +76,18 @@ jobs:
           fi
           for N in $CANDIDATES; do
             HEAD=$(gh api "repos/$REPO/pulls/$N" -q .head.sha)
+            # The merge step merges into the pull request's own base. A pull request based on another branch would
+            # be tested on main but merged into that branch, so it would never ship (PR 144, 2026-12-18).
+            BASE=$(gh api "repos/$REPO/pulls/$N" -q .base.ref)
+            if [ "$BASE" != main ]; then
+              echo "#$N is based on '$BASE', not main: left out."
+              gh api "repos/$REPO/issues/$N/labels" -f 'labels[]=batch-failed' >/dev/null
+              gh api "repos/$REPO/issues/$N/comments" -f body="This pull request is based on \`$BASE\`, not \`main\`, so the batch merge left it out: merging it would put it into that branch, and it would never reach the server. Change its base to \`main\` (Edit, next to the title), then remove the \`batch-failed\` label.
+
+          ---
+          _Batch merge run: $GITHUB_SERVER_URL/$REPO/actions/runs/${GITHUB_RUN_ID}_" >/dev/null
+              continue
+            fi
             FILES=$(gh api "repos/$REPO/pulls/$N/files?per_page=100" -q '.[].filename')
             if grep -q '^\.github/workflows/' <<< "$FILES"; then
               echo "#$N changes workflow files: can't be batched, merge it by hand."; continue

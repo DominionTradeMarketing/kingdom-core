@@ -8,8 +8,9 @@
   "where": "Badlands, by day. Comes about every 3 hours; a server message hints at the direction.",
   "description": "A young ember dragon. Strafes high above its target with volleys of fire bolts, then swoops down to fight up close.",
   "tips": [
+    "Red ring on you = fire is about to rain there: move out of it.",
+    "When it swoops down it crashes and is staggered: hit hard then. Bows work while it circles.",
     "Fire resistance potions make the fire bolts harmless.",
-    "Hit hard when it lands; bows work while it circles.",
     "Its fire burns players, never the land."
   ],
   "drops": [

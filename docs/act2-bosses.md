@@ -33,7 +33,7 @@ fought as dungeon raids like the first 8 gates.
 ## Drowned Bishop (9)
 
 Bell toll: 1.5 s wind-up (bubble ring), then a wave rolls out to 18 blocks: jump it. Every 3rd toll he reels for
-3.5 s (double damage). Anchor hook: anyone over 10 blocks away gets a chain line for 1.2 s, then is hauled in unless
+3.5 s (double damage). Anchor hook: anyone over 10 blocks away gets a chain line for 0.9 s (every 3.5 s), then is hauled to his feet, slowed for 3 s and met by a bell toll, unless
 they closed to 7 blocks. Tide at 66% and 33%: drowned servants (3 + 1 per extra player) and a ward until they fall
 (max 20 s). Enraged below 25%: faster tolls and wave. Drops Tideglass (gear tier 11 part, 3-5) and the trophy.
 Hall enemies: ghouls, mire grabbers, grave knights, bone callers, crones, wisps; guardians The Bellringer and the

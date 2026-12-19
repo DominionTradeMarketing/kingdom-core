@@ -6,11 +6,15 @@ import java.util.List;
 import javax.annotation.Nullable;
 
 import com.dominiontrademarketing.kingdomcore.KingdomCore;
+import com.dominiontrademarketing.kingdomcore.combat.Stagger;
 import com.dominiontrademarketing.kingdomcore.enemy.HumanoidEnemy;
 import com.dominiontrademarketing.kingdomcore.registry.ModBosses;
+import com.dominiontrademarketing.kingdomcore.registry.ModEffects;
 
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -108,11 +112,38 @@ public class Ilvrae extends HumanoidEnemy {
         shades.removeIf(s -> !s.isAlive());
         if (blinkCooldown > 0) blinkCooldown--;
         if (shadeCooldown > 0) shadeCooldown--;
+        if (strikeWindup >= 0) {
+            // Behind you: a short wind-up you can turn and dodge.
+            getNavigation().stop();
+            if (strikeWindup % 2 == 0) Telegraphs.ring(level, position(), STRIKE_RANGE, Telegraphs.RED);
+            if (--strikeWindup < 0) shadowStrike(level);
+            return;
+        }
         LivingEntity target = getTarget();
-        if (target == null || !target.isAlive()) return;
+        if (target == null || !target.isAlive() || hasEffect(ModEffects.STAGGERED)) {
+            blinkWindup = -1;
+            return;
+        }
+        if (blinkWindup >= 0) {
+            getNavigation().stop();
+            level.sendParticles(ParticleTypes.PORTAL, getX(), getY() + 1, getZ(), 8, 0.3, 0.6, 0.3, 0.3);
+            level.sendParticles(ParticleTypes.LARGE_SMOKE, getX(), getY() + 0.2, getZ(), 2, 0.4, 0.1, 0.4, 0.01);
+            if (--blinkWindup < 0) {
+                if (blinkBehind(level, target)) {
+                    strikeWindup = STRIKE_WINDUP;
+                    playSound(SoundEvents.EVOKER_PREPARE_ATTACK, 2.0f, 1.2f);
+                    Telegraphs.tell(level, this, Component.literal("⚠ Ilvrae is behind you: get out of the red ring!")
+                            .withStyle(ChatFormatting.RED));
+                }
+            }
+            return;
+        }
         if (blinkCooldown == 0 && distanceTo(target) > 3 && distanceTo(target) < 24) {
             blinkCooldown = BLINK_COOLDOWN;
-            blinkBehind(level, target);
+            blinkWindup = BLINK_WINDUP;
+            playSound(SoundEvents.ILLUSIONER_PREPARE_MIRROR, 2.0f, 0.7f);
+            Telegraphs.tell(level, this, Component.literal("⚠ Ilvrae melts into the shadows: watch your back!")
+                    .withStyle(ChatFormatting.RED));
         }
         if (shadeCooldown == 0 && distanceTo(target) < 16) {
             shadeCooldown = SHADE_COOLDOWN;
@@ -120,8 +151,44 @@ public class Ilvrae extends HumanoidEnemy {
         }
     }
 
+    // Shadow step (play test 2026-12-19: rare boss attacks "didn't make sense"): she melts into smoke for
+    // BLINK_WINDUP ticks, appears behind you and winds up STRIKE_WINDUP ticks with a red ring. A strike that hits
+    // nobody leaves her open: staggered OPEN_TICKS. Breaking both shades before they fade also staggers her.
+    static final int BLINK_WINDUP = 16, STRIKE_WINDUP = 12, OPEN_TICKS = 45, SHADES_BROKEN_TICKS = 50;
+    static final double STRIKE_RANGE = 3.0;
+    private int blinkWindup = -1, strikeWindup = -1, shadesBroken;
+
+    /** The strike after the shadow step: everyone in the ring is hit and darkened. */
+    private void shadowStrike(ServerLevel level) {
+        swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+        playSound(SoundEvents.PLAYER_ATTACK_SWEEP, 2.0f, 0.6f);
+        boolean hit = false;
+        for (Player p : level.getEntitiesOfClass(Player.class, getBoundingBox().inflate(STRIKE_RANGE), Player::isAlive)) {
+            if (p.isCreative() || p.isSpectator() || distanceTo(p) > STRIKE_RANGE + 0.5) continue;
+            if (p.hurt(damageSources().mobAttack(this), 10.0f)) {
+                p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 100, 0), this);
+                hit = true;
+            }
+        }
+        if (!hit) {
+            Stagger.stagger(this, OPEN_TICKS);
+            Telegraphs.tell(level, this, Component.literal("Ilvrae's strike cuts only shadow! Strike now!")
+                    .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+        }
+    }
+
+    /** A shade of hers was broken by a blow (not faded). Both broken = she reels. */
+    void shadeBroken() {
+        if (++shadesBroken >= 2 && level() instanceof ServerLevel level) {
+            shadesBroken = 0;
+            Stagger.stagger(this, SHADES_BROKEN_TICKS);
+            Telegraphs.tell(level, this, Component.literal("Her shades shatter and Ilvrae reels! Strike now!")
+                    .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+        }
+    }
+
     /** Steps through the shadows to just behind the target. */
-    private void blinkBehind(ServerLevel level, LivingEntity target) {
+    private boolean blinkBehind(ServerLevel level, LivingEntity target) {
         Vec3 look = target.getLookAngle().multiply(1, 0, 1);
         if (look.lengthSqr() < 1.0E-4) look = new Vec3(1, 0, 0);
         look = look.normalize();
@@ -131,13 +198,18 @@ public class Ilvrae extends HumanoidEnemy {
             level.sendParticles(ParticleTypes.PORTAL, getX(), getY() + 1, getZ(), 30, 0.3, 0.6, 0.3, 0.2);
             playSound(SoundEvents.ENDERMAN_TELEPORT, 1.0f, 0.6f);
             lookAt(target, 360, 360);
+            return true;
         }
+        return false;
     }
 
     /** Two shadow copies at her sides; they hit, but one blow breaks them and they fade after 15 seconds. */
     private void callShades(ServerLevel level, LivingEntity target) {
         shades.forEach(Entity::discard);
         shades.clear();
+        shadesBroken = 0;
+        Telegraphs.tell(level, this, Component.literal("Ilvrae calls her shades: one blow breaks each, break both!")
+                .withStyle(ChatFormatting.LIGHT_PURPLE));
         playSound(SoundEvents.ILLUSIONER_PREPARE_MIRROR, 2.0f, 0.7f);
         for (int i = 0; i < 2; i++) {
             Shade s = ModBosses.ILVRAE_SHADE.get().create(level);
@@ -147,6 +219,7 @@ public class Ilvrae extends HumanoidEnemy {
             s.setItemSlot(EquipmentSlot.MAINHAND, getMainHandItem().copy());
             s.setTarget(target);
             s.timed = true;
+            s.owner = this;
             level.addFreshEntity(s);
             shades.add(s);
             level.sendParticles(ParticleTypes.LARGE_SMOKE, s.getX(), s.getY() + 1, s.getZ(), 20, 0.3, 0.6, 0.3, 0.01);
@@ -227,6 +300,7 @@ public class Ilvrae extends HumanoidEnemy {
         private static final int LIFETIME = 300;
         /** Only shades Ilvrae calls fade after LIFETIME; one from a spawn egg or /summon stays (it isn't saved anyway). */
         public boolean timed;
+        @Nullable Ilvrae owner;
 
         public Shade(EntityType<? extends Monster> type, Level level) {
             super(type, level);
@@ -265,6 +339,8 @@ public class Ilvrae extends HumanoidEnemy {
         @Override
         public boolean hurt(DamageSource source, float amount) {
             if (level().isClientSide || isInvulnerableTo(source)) return false;
+            if (owner != null && owner.isAlive() && source.getEntity() instanceof Player) owner.shadeBroken();
+            owner = null;
             fade();
             return true;
         }

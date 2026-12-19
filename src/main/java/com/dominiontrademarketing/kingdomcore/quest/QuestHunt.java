@@ -110,6 +110,16 @@ public final class QuestHunt {
         return out;
     }
 
+    /**
+     * Everything the spawner and the hunt helper favour for this player: quest prey, plus the enemies that drop a
+     * part their next gear pieces still need (npc/GearPath.prey). The HUD arrow and markers stay quest-only.
+     */
+    public static Set<EntityType<?>> prey(ServerPlayer player) {
+        Set<EntityType<?>> out = targets(player);
+        out.addAll(com.dominiontrademarketing.kingdomcore.npc.GearPath.prey(player));
+        return out;
+    }
+
     /** The nearest living {@code type} within {@code range} blocks of the player, or null. */
     @Nullable
     public static LivingEntity nearest(ServerPlayer player, EntityType<?> type, double range) {
@@ -225,7 +235,8 @@ public final class QuestHunt {
         boolean underground = !level.canSeeSky(at.above())
                 && at.getY() < level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at.getX(), at.getZ()) - 8;
         List<EntityType<?>> wanted = new ArrayList<>();
-        for (EntityType<?> type : targets(player)) {
+        Set<EntityType<?>> quest = targets(player);
+        for (EntityType<?> type : prey(player)) {
             EnemySpawns.SpawnInfo info = EnemySpawns.info(type);
             if (info == null) {
                 // Plain animals (cows for leather): any wild land, on the surface (quest/QuestWhere.huntable).
@@ -239,9 +250,8 @@ public final class QuestHunt {
         }
         if (wanted.isEmpty()) return;
         RandomSource random = level.getRandom();
-        EntityType<?> type = wanted.get(random.nextInt(wanted.size()));
-        EnemySpawns.SpawnInfo info = EnemySpawns.info(type);
-        int size = info != null && info.tier() >= 3 ? 1 + random.nextInt(2) : 2 + random.nextInt(2);
+        // Random order; a kind that can't live at a spot (a Gloom Slime on open ground by day) gives way to the next.
+        java.util.Collections.shuffle(wanted, new java.util.Random(random.nextLong()));
         for (int i = 0; i < TRIES; i++) {
             double a = random.nextDouble() * Math.PI * 2;
             int dist = MIN_DIST + random.nextInt(MAX_DIST - MIN_DIST + 1);
@@ -252,13 +262,20 @@ public final class QuestHunt {
             if (spot == null) continue;
             if (Land.ownerAt(player.server, level.dimension(), spot) != null) continue;
             if (level.getNearestPlayer(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 16, false) != null) continue;
-            List<Mob> placed = WildsSpawner.spawnFor(level, type, spot, size, random);
-            if (placed.isEmpty()) continue;
-            LAST_HELP.put(player.getUUID(), now);
-            String name = type.getDescription().getString();
-            player.displayClientMessage(Component.literal((placed.size() > 1 ? "Prey spotted: " + placed.size() + " " : "Prey spotted: ")
-                    + name + " nearby. Follow the arrow!").withStyle(ChatFormatting.GOLD), true);
-            return;
+            for (EntityType<?> type : wanted) {
+                EnemySpawns.SpawnInfo info = EnemySpawns.info(type);
+                int size = info != null && info.tier() >= 3 ? 1 + random.nextInt(2) : 2 + random.nextInt(2);
+                List<Mob> placed = WildsSpawner.spawnFor(level, type, spot, size, random);
+                if (placed.isEmpty()) continue;
+                LAST_HELP.put(player.getUUID(), now);
+                String name = type.getDescription().getString();
+                String count = placed.size() > 1 ? placed.size() + " " : "";
+                // Gear prey has no quest arrow: say why it matters instead.
+                player.displayClientMessage(Component.literal(quest.contains(type)
+                        ? "Prey spotted: " + count + name + " nearby. Follow the arrow!"
+                        : count + name + " nearby: it drops a part for your next gear.").withStyle(ChatFormatting.GOLD), true);
+                return;
+            }
         }
     }
 

@@ -41,6 +41,8 @@ import net.neoforged.neoforge.event.tick.EntityTickEvent;
  * <li><b>Charge</b>: a red lane runs from it to its target while it charges. If the charge hits nobody, it
  *     overruns and is winded for {@link #windedTicks} ticks (staggered: it stops and takes more).</li>
  * <li><b>Ground smash</b>: a red ring shows the reach while it raises the axe.</li>
+ * <li><b>No kiting</b>: with its target more than {@link #PURSUE_FROM} blocks away it runs, and leaps the gap every
+ *     {@link #LEAP_EVERY} ticks.</li>
  * <li><b>Below 50%</b>: glowing mushroom patches sprout around the arena. Stand on one to stomp it out; each
  *     patch left for {@link #PATCH_TICKS} ticks heals it {@link #PATCH_HEAL} of its health. More patches for a
  *     bigger party, so somebody has to leave the boss to deal with them.</li>
@@ -57,6 +59,8 @@ public final class MinoshroomFight {
     static final double PATCH_RADIUS = 1.6;
     static final float PATCH_HEAL = 0.04f;
     static final double ARENA = 40;
+    static final double PURSUE_FROM = 8;
+    static final int LEAP_EVERY = 80;
 
     private static final DustParticleOptions RED = new DustParticleOptions(new Vector3f(0.9f, 0.1f, 0.05f), 2.0f);
     private static final DustParticleOptions SPORE = new DustParticleOptions(new Vector3f(0.75f, 0.2f, 0.85f), 1.8f);
@@ -68,6 +72,7 @@ public final class MinoshroomFight {
         int charging;
         boolean chargeHit;
         int patchIn = 100;
+        int leapIn = 40;
         boolean briefed;
         boolean patchTold;
         long lastSeen;
@@ -138,6 +143,20 @@ public final class MinoshroomFight {
             s.charging = 0;
             if (missed) overrun(level, boss, players);
         }
+        // Nobody out-walks it (person 2026-12-19: bosses beaten by standing at range and shooting): with its target
+        // past PURSUE_FROM blocks it runs, and every LEAP_EVERY ticks it leaps the gap.
+        net.minecraft.world.entity.LivingEntity target = boss.getTarget();
+        if (target != null && !boss.hasEffect(com.dominiontrademarketing.kingdomcore.registry.ModEffects.STAGGERED)
+                && boss.distanceToSqr(target) > PURSUE_FROM * PURSUE_FROM) {
+            if (now % 10 == 0) boss.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED, 30, 1, false, false));
+            if (--s.leapIn <= 0 && boss.onGround() && s.charging == 0) {
+                s.leapIn = LEAP_EVERY;
+                Vec3 leap = leap(boss.position(), target.position());
+                boss.setDeltaMovement(leap);
+                boss.hurtMarked = true;
+                level.playSound(null, boss.getX(), boss.getY(), boss.getZ(), SoundEvents.RAVAGER_ROAR, SoundSource.HOSTILE, 2f, 1.2f);
+            }
+        }
         // Ground smash: the reach, while the axe is up.
         if (flag(boss, "isGroundAttackCharge") && now % 4 == 0) ring(level, boss.position(), SMASH_RADIUS, RED);
 
@@ -185,6 +204,14 @@ public final class MinoshroomFight {
         boss.setDeltaMovement(Vec3.ZERO);
         level.playSound(null, boss.getX(), boss.getY(), boss.getZ(), SoundEvents.RAVAGER_STUNNED, SoundSource.HOSTILE, 2f, 0.8f);
         tell(players, Component.literal("The Minoshroom overruns, winded! Strike now!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+    }
+
+    /** The jump that carries it most of the way to a far target: flat speed by distance, capped. */
+    static Vec3 leap(Vec3 from, Vec3 to) {
+        Vec3 flat = new Vec3(to.x - from.x, 0, to.z - from.z);
+        double d = flat.length();
+        if (d < 0.1) return Vec3.ZERO;
+        return flat.scale(Math.min(1.6, d * 0.11) / d).add(0, 0.45, 0);
     }
 
     static boolean onPatch(Vec3 patch, Vec3 p) {
@@ -272,6 +299,8 @@ public final class MinoshroomFight {
         overrun(level, boss, List.of());
         if (!boss.hasEffect(com.dominiontrademarketing.kingdomcore.registry.ModEffects.STAGGERED)) bad.add("a missed charge didn't stagger it");
         boss.removeEffect(com.dominiontrademarketing.kingdomcore.registry.ModEffects.STAGGERED);
+        Vec3 jump = leap(boss.position(), boss.position().add(14, 0, 0));
+        if (jump.x < 1.2 || jump.y <= 0 || leap(boss.position(), boss.position().add(40, 0, 0)).x > 1.61) bad.add("leap " + jump);
         Vec3 at = boss.position();
         if (!onPatch(at, at.add(PATCH_RADIUS - 0.3, 0, 0)) || onPatch(at, at.add(PATCH_RADIUS + 0.3, 0, 0))) bad.add("patch size");
         STATES.remove(boss.getUUID());

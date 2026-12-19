@@ -121,6 +121,8 @@ public final class GameplaySelfTest {
         out.add(part("no hunger: food heals, no eating at full health, out-of-combat regen", () -> com.dominiontrademarketing.kingdomcore.qol.NoHunger.selfTest(hero)));
         out.add(part("lean loot: no vanilla XP orbs, no chicken eggs, no cut item in any enemy/cache/chest loot",
                 () -> com.dominiontrademarketing.kingdomcore.qol.LeanLoot.selfTest(level, hero)));
+        out.add(part("findable: every enemy can be met and says where it lives, every enemy drop a recipe needs drops on every kill",
+                () -> com.dominiontrademarketing.kingdomcore.qol.Findable.selfTest(level, hero)));
         out.add(part("loot notes: one chat line for gear, gems and rare drops, junk stays quiet",
                 () -> com.dominiontrademarketing.kingdomcore.qol.LootNotes.selfTest(hero)));
         out.add(part("item magnet pulls nearby loot", () -> com.dominiontrademarketing.kingdomcore.qol.Magnet.selfTest(hero)));
@@ -155,6 +157,8 @@ public final class GameplaySelfTest {
         out.add(part("mounts: whistle, Stablemaster, buy, coats, knock out", () -> com.dominiontrademarketing.kingdomcore.mount.MountSelfTest.run(level, hero, center)));
         out.add(part("bestiary", () -> bestiary(hero)));
         out.add(part("no kiting: shot melee enemies leap and rush, trolls throw rocks", () -> antiKite(level, hero, center)));
+        out.add(part("enemy AI: power scaling, attack turns + wind-ups, pack alert, ledge leap, casters keep distance",
+                () -> com.dominiontrademarketing.kingdomcore.enemy.ai.EnemyAiSelfTest.run(level, hero, center)));
         out.add(part("screens and HUD data", () -> screens(level, hero, center)));
         out.add(part("discord bridge off without a config", GameplaySelfTest::discord));
         out.add(part("/ask in game: question reaches Xela's helper, answer becomes chat with clickable commands, helper off is friendly",
@@ -2314,6 +2318,15 @@ public final class GameplaySelfTest {
                     if (!rung.boss().isEmpty()) r.bossClears.add(rung.boss());
                     steps = com.dominiontrademarketing.kingdomcore.npc.GearPath.next(hero, cls);
                     if (steps.get(0).lock() != null) bad.add(cls.id() + ": tier " + tier + " still locked: " + steps.get(0).lock());
+                    // The mage's tier 3 part (Gloom Gel): the Need line says where Gloom Slimes live, and the hunt
+                    // helper treats them as prey while a piece still needs gel (a mage looked for an hour, 2026-12-18).
+                    if (tier == 3 && cls.id().equals("mage")) {
+                        var gloom = com.dominiontrademarketing.kingdomcore.registry.ModEnemies.GLOOM_SLIME.get();
+                        if (!com.dominiontrademarketing.kingdomcore.npc.GearPath.prey(hero).contains(gloom)) bad.add("mage: Gloom Slimes aren't hunt prey while tier 3 needs Gloom Gel");
+                        if (!com.dominiontrademarketing.kingdomcore.quest.QuestHunt.prey(hero).contains(gloom)) bad.add("mage: the spawner doesn't favour Gloom Slimes for tier 3");
+                        String need = com.dominiontrademarketing.kingdomcore.npc.GearPath.strip(com.dominiontrademarketing.kingdomcore.npc.GearPath.needText(steps.get(0).needs()));
+                        if (!need.contains("Gloom Slime: 600+ blocks from town, in any cave, or anywhere at night")) bad.add("mage: tier 3 doesn't say where Gloom Slimes live: " + need);
+                    }
                     for (var s : steps) {
                         if (s.bought() || s.needs().isEmpty()) { bad.add(cls.id() + ": " + s.name() + " has no recipe"); continue; }
                         if (s.ready()) bad.add(cls.id() + ": " + s.name() + " ready before having the parts");
