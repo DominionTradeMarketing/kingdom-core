@@ -206,7 +206,7 @@ public final class ItemStats {
         if (leech > 0) out.add(new Stat("leech", "Life steal", leech, Unit.PERCENT));
         if (!r.element().isEmpty()) {
             String e = r.element().substring(0, 1).toUpperCase(java.util.Locale.ROOT) + r.element().substring(1);
-            out.add(new Stat("element", e + " chance", r.elementChance(), Unit.PERCENT));
+            out.add(new Stat("element_" + r.element(), e + " chance", r.elementChance(), Unit.PERCENT)); // fire vs shock: not the same stat
         }
     }
 
