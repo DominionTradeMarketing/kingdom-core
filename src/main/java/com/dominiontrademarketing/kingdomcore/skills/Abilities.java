@@ -150,6 +150,36 @@ public final class Abilities {
         return e instanceof LivingEntity living ? living : null;
     }
 
+    /** Aim help for spells and bolts: how far off the crosshair (degrees) an enemy may be and still be picked. Draft. */
+    public static final double ASSIST_DEGREES = 10;
+
+    /**
+     * The enemy the player is looking at, or else the one nearest the crosshair within {@link #ASSIST_DEGREES}, in
+     * range and in sight (aim help, person 2026-12-19: "make the aiming easier").
+     */
+    @Nullable
+    public static LivingEntity assistTarget(ServerPlayer player, double range) {
+        LivingEntity direct = lookTarget(player, range);
+        if (direct != null) return direct;
+        Vec3 eye = player.getEyePosition();
+        Vec3 dir = player.getViewVector(1f);
+        double bestCos = Math.cos(Math.toRadians(ASSIST_DEGREES));
+        LivingEntity best = null;
+        for (LivingEntity e : player.level().getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(range),
+                e -> e.isAlive() && isEnemy(e, player))) {
+            Vec3 to = e.getBoundingBox().getCenter().subtract(eye);
+            double dist = to.length();
+            if (dist < 0.5 || dist > range) continue;
+            double cos = to.scale(1 / dist).dot(dir);
+            if (cos > bestCos && player.hasLineOfSight(e)) {
+                bestCos = cos;
+                best = e;
+            }
+        }
+        if (best instanceof PartEntity<?> part && part.getParent() instanceof LivingEntity parent) return parent;
+        return best;
+    }
+
     /** The point the player is looking at: the first block hit, or the end of the range. */
     public static Vec3 lookPoint(ServerPlayer player, double range) {
         Vec3 eye = player.getEyePosition();

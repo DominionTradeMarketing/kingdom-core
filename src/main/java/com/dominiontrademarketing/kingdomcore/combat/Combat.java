@@ -168,6 +168,7 @@ public final class Combat {
             if (label == null) label = "HEADSHOT!";
             if (fx == CombatFx.NORMAL) fx = CombatFx.CRIT;
             RangedFeel.headshotFx(p);
+            arrow.addTag(RangedFeel.HEADSHOT_TAG);
         }
         event.setAmount((float) (event.getAmount() * (1 + bonus)));
         PENDING.put(victim.getUUID(), new HitInfo(p.getUUID(), kind, heavy, crit, label, fx));
