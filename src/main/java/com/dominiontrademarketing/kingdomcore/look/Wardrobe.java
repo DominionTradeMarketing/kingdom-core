@@ -23,6 +23,7 @@ import com.dominiontrademarketing.kingdomcore.network.Toasts;
 import com.dominiontrademarketing.kingdomcore.rules.DungeonDefinition;
 import com.dominiontrademarketing.kingdomcore.rules.KingdomTiers;
 import com.dominiontrademarketing.kingdomcore.util.Chat;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
@@ -159,13 +160,6 @@ public final class Wardrobe {
             case SIEGES -> "Win " + c.level() + " sieges with your clan";
             case GEAR -> "Comes with gear tier " + c.level();
         };
-    }
-
-    /** {@link #how} with the count so far for the counted ones: "Own 3 mounts (1 / 3)". */
-    private static String howFar(ServerPlayer p, Costume c) {
-        long[] pr = progress(p, c);
-        return pr[1] > 1 && c.source() != Costumes.Source.SHOP && c.source() != Costumes.Source.CLAN
-                ? how(c) + " (" + Math.min(pr[0], pr[1]) + " / " + pr[1] + ")" : how(c);
     }
 
     /** The costume being tried on right now, or null. */
@@ -317,12 +311,14 @@ public final class Wardrobe {
 
     // ------------------------------------------------------------ the Wardrobe page
 
-    private static int group(Costume c) {
+    /** Filter tab of a costume on the Wardrobe screen: coins, bosses, journey, clan or gear. */
+    private static String group(Costume c) {
         return switch (c.source()) {
-            case SHOP -> 0;
-            case BOSS, KILL -> 1;
-            case CLAN, SIEGES -> 3;
-            default -> 2;
+            case SHOP -> "coins";
+            case BOSS, KILL -> "bosses";
+            case CLAN, SIEGES -> "clan";
+            case GEAR -> "gear";
+            default -> "journey";
         };
     }
 
@@ -330,76 +326,51 @@ public final class Wardrobe {
         return GearLooks.ARMOR_MOD + ":" + c.sets()[1] + "_chestplate";
     }
 
+    /**
+     * Opens the Wardrobe screen (client/WardrobeScreen), or refreshes it in place when it is already open, so wearing,
+     * buying or hiding never closes it (person 2026-12-19: "make it easier to navigate them though. I hate how a menu
+     * closes everytime you do an action"). The client previews any costume by itself; the server only hears about a
+     * choice when the player wears, buys or hides something.
+     */
     public static Component open(ServerPlayer p) {
         check(p);
         PlayerRecord r = record(p);
         Costume worn = Costumes.get(r.costume);
         if (worn != null && !owns(p, worn)) worn = null;
         Costume tried = trying(p);
-        int hidden = hidden(p);
+        JsonObject o = new JsonObject();
+        o.addProperty("title", "Wardrobe");
+        o.addProperty("subtitle", "Looks only: your stats never change");
+        o.addProperty("icon", "minecraft:leather_chestplate");
+        o.addProperty("coins", r.coins);
+        o.addProperty("worn", worn == null ? "" : worn.id());
+        o.addProperty("trying", tried == null ? "" : tried.id());
+        o.addProperty("hidden", hidden(p));
+        JsonArray list = new JsonArray();
         int have = 0;
-        for (Costume c : Costumes.named()) if (owns(p, c)) have++;
-
-        ClientSync.Dialog d = new ClientSync.Dialog("Wardrobe", "minecraft:leather_chestplate");
-        d.tab("wardrobe");
-        d.preview();
-        d.subtitle("Looks only: your stats never change");
-        d.chip("Wearing: " + (worn == null ? "my armor" : worn.name()), worn == null ? "info" : "good");
-        d.chip("Costumes: " + have + " / " + Costumes.named().size(), have == 0 ? "info" : "good");
-
-        if (tried != null) {
-            d.section("Trying on");
-            if (tried.source() == Costumes.Source.SHOP) {
-                if (r.coins >= tried.coins()) d.action(icon(tried), "Buy " + tried.name(), tried.coins() + " coins · yours for good", "kingdom wardrobe buy " + tried.id());
-                else d.locked(icon(tried), "Buy " + tried.name(), tried.coins() + " coins · you have " + r.coins);
-            } else {
-                d.info(icon(tried), tried.name(), howFar(p, tried) + " to keep it");
-            }
-            d.action("minecraft:barrier", "Take it off", "Back to " + (worn == null ? "my armor" : worn.name()), "kingdom wardrobe wear " + (worn == null ? "none" : worn.id()));
+        List<Costume> all = new ArrayList<>(Costumes.named());
+        all.addAll(Costumes.looks());
+        for (Costume c : all) {
+            boolean owned = owns(p, c);
+            if (owned && c.source() != Costumes.Source.GEAR) have++;
+            if (c.source() == Costumes.Source.GEAR && !owned) continue; // gear looks only show once unlocked
+            long[] pr = progress(p, c);
+            JsonObject e = new JsonObject();
+            e.addProperty("id", c.id());
+            e.addProperty("name", c.name());
+            e.addProperty("icon", icon(c));
+            e.addProperty("group", group(c));
+            e.addProperty("owned", owned);
+            e.addProperty("how", how(c));
+            e.addProperty("earned", earnedLine(c));
+            if (c.source() == Costumes.Source.SHOP) e.addProperty("price", c.coins());
+            else if (!owned && pr[1] > 1 && c.source() != Costumes.Source.CLAN) e.addProperty("progress", Math.min(pr[0], pr[1]) + " / " + pr[1]);
+            list.add(e);
         }
-
-        d.section("Armor pieces");
-        for (int i = 0; i < SLOT_IDS.length; i++) {
-            boolean off = (hidden & (1 << i)) != 0;
-            d.action(off ? "minecraft:glass" : "minecraft:armor_stand", SLOT_NAMES[i] + ": " + (off ? "hidden" : "showing"),
-                    off ? "Click to show it" : "Click to hide it · it still protects you", "kingdom wardrobe toggle " + SLOT_IDS[i]);
-        }
-        if (hidden != ALL_HIDDEN) d.action("minecraft:glass", "Hide all four", "Hides every piece, armor or costume, and shows your skin", "kingdom wardrobe toggle all");
-        if (hidden != 0) d.action("minecraft:armor_stand", "Show all four", "", "kingdom wardrobe toggle none");
-
-        d.section("My costumes");
-        if (worn != null) d.action("minecraft:barrier", "Wear my own armor", "Take " + worn.name() + " off", "kingdom wardrobe wear none");
-        boolean any = false;
-        for (Costume c : Costumes.named()) {
-            if (!owns(p, c)) continue;
-            any = true;
-            row(d, c, worn);
-        }
-        if (!any) d.info("minecraft:paper", "No costumes yet", "Try one on under More costumes: looking is free");
-
-        d.section("Armor looks I unlocked");
-        for (Costume c : Costumes.looks()) if (owns(p, c)) row(d, c, worn);
-        d.info("minecraft:paper", "More with every gear tier", "Each class's armor look unlocks with its tier, to wear over any armor");
-
-        // what is still to get, grouped by the part of the game that gives it
-        String[] groups = {"For coins", "From bosses", "From your journey", "From your clan kingdom"};
-        boolean more = false;
-        for (int g = 0; g < groups.length; g++) {
-            boolean head = false;
-            for (Costume c : Costumes.named()) {
-                if (group(c) != g || owns(p, c)) continue;
-                if (!head) d.section(groups[g]);
-                head = true;
-                more = true;
-                d.action(icon(c), c.name(), howFar(p, c) + " · click to try it on", "kingdom wardrobe try " + c.id());
-            }
-        }
-        if (!more) {
-            d.section("More costumes");
-            d.info("minecraft:paper", "You have every costume", "");
-        }
-        d.close("Done");
-        ClientSync.openDialog(p, d);
+        o.add("costumes", list);
+        o.addProperty("have", have);
+        o.addProperty("total", Costumes.named().size());
+        ClientSync.openScreen(p, "wardrobe", o);
         return Component.empty();
     }
 
@@ -422,12 +393,6 @@ public final class Wardrobe {
             case SIEGES -> "For " + c.level() + " sieges won";
             case GEAR -> cap(c.target()) + " armor, tier " + c.level();
         };
-    }
-
-    private static void row(ClientSync.Dialog d, Costume c, @Nullable Costume worn) {
-        String what = earnedLine(c);
-        if (worn != null && worn.id().equals(c.id())) d.info(icon(c), c.name(), what).tag("Wearing");
-        else d.action(icon(c), c.name(), what + " · click to wear", "kingdom wardrobe wear " + c.id());
     }
 
     private static String cap(String s) {
@@ -502,11 +467,18 @@ public final class Wardrobe {
         return 1;
     }
 
-    /** A Wardrobe button: do it, say what happened, and open the page again so the next change is one click away. */
+    /**
+     * A Wardrobe button: do it and refresh the open screen in place. The screen shows what changed, so only a refusal
+     * ("costs 300 coins, you have 120") goes to chat.
+     */
     private static int act(CommandContext<CommandSourceStack> c, Function<ServerPlayer, Component> action) throws CommandSyntaxException {
-        int out = reply(c, action);
-        open(c.getSource().getPlayerOrException());
-        return out;
+        ServerPlayer player = c.getSource().getPlayerOrException();
+        Component msg = action.apply(player);
+        if (msg != null && msg.getStyle().getColor() != null && msg.getStyle().getColor().equals(net.minecraft.network.chat.TextColor.fromLegacyFormat(ChatFormatting.RED))) {
+            c.getSource().sendFailure(msg);
+        }
+        open(player);
+        return 1;
     }
 
     // ------------------------------------------------------------ self test

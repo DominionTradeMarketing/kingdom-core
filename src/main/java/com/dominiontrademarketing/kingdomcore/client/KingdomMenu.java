@@ -155,6 +155,7 @@ public final class KingdomMenu {
         if (screen instanceof SkillScreen) return Tab.SKILLS;
         if (screen instanceof PouchScreen) return Tab.POUCH;
         if (screen instanceof VaultScreen) return Tab.VAULT;
+        if (screen instanceof WardrobeScreen) return Tab.WARDROBE;
         if (screen instanceof ClanStorageScreen) return Tab.KINGDOM;
         if (screen instanceof BestiaryScreen) return Tab.BESTIARY;
         if (screen instanceof TownMapScreen) return Tab.TOWN;

@@ -1438,26 +1438,53 @@ public final class PlaytestClient {
 
     private static int costumeMark, hiddenMark;
 
-    /** The Wardrobe page: opens as a tab of the menu, shows a try-on with its Buy row, and fits at every GUI scale. */
+    private static WardrobeScreen wardrobeOpen;
+
+    private static com.dominiontrademarketing.kingdomcore.look.WardrobeClient.Look myLook() {
+        return com.dominiontrademarketing.kingdomcore.look.WardrobeClient.of(Minecraft.getInstance().player);
+    }
+
+    /** True while the very same Wardrobe screen is still open (an action refreshed it instead of closing it). */
+    private static boolean sameWardrobe() {
+        return wardrobeOpen != null && Minecraft.getInstance().screen == wardrobeOpen;
+    }
+
+    /**
+     * The Wardrobe screen: opens as a tab of the menu and fits at every GUI scale; picking a costume previews it on you
+     * without putting it on; hiding a piece, wearing and taking off all leave the same screen open (person 2026-12-19:
+     * "I hate how a menu closes everytime you do an action").
+     */
     private static void wardrobePage(List<Step> s) {
+        cmd(s, "kingdom admin wardrobe give @s crimson_duelist");
         cmd(s, "kingdom wardrobe");
-        waitFor(s, "the Wardrobe tab", () -> KingdomMenu.tabOf(Minecraft.getInstance().screen) == KingdomMenu.Tab.WARDROBE, 60);
+        waitFor(s, "the Wardrobe tab", () -> Minecraft.getInstance().screen instanceof WardrobeScreen
+                && KingdomMenu.tabOf(Minecraft.getInstance().screen) == KingdomMenu.Tab.WARDROBE, 60);
+        run(s, () -> wardrobeOpen = (WardrobeScreen) Minecraft.getInstance().screen);
         layout(s, "wardrobe");
         shot(s, "wardrobe");
-        cmd(s, "kingdom wardrobe try crimson_duelist");
-        waitFor(s, "Crimson Duelist tried on", () -> {
-            com.dominiontrademarketing.kingdomcore.look.WardrobeClient.Look look =
-                    com.dominiontrademarketing.kingdomcore.look.WardrobeClient.of(Minecraft.getInstance().player);
-            return look != null && look.costume() != null && look.costume().id().equals("crimson_duelist")
-                    && KingdomMenu.tabOf(Minecraft.getInstance().screen) == KingdomMenu.Tab.WARDROBE;
-        }, 60);
+        run(s, () -> wardrobeOpen.pick("horned_reaper"));
         waitTicks(s, 10);
-        layout(s, "wardrobe trying on");
-        shot(s, "wardrobe-try-on");
-        cmd(s, "kingdom wardrobe wear none");
-        waitFor(s, "the try-on taken off", () ->
-                com.dominiontrademarketing.kingdomcore.look.WardrobeClient.of(Minecraft.getInstance().player) == null, 60);
+        check(s, () -> "horned_reaper".equals(wardrobeOpen.picked()) ? null : "picking Horned Reaper picked " + wardrobeOpen.picked());
+        check(s, () -> myLook() == null ? null : "a preview was put on in the world");
+        layout(s, "wardrobe preview");
+        shot(s, "wardrobe-preview");
+        // hide the helmet: the screen stays, and shows it
+        run(s, () -> wardrobeOpen.toggle("head"));
+        waitFor(s, "the helmet hidden with the Wardrobe still open", () -> myLook() != null && myLook().hidden() == 1 && sameWardrobe(), 60);
+        run(s, () -> wardrobeOpen.toggle("head"));
+        waitFor(s, "the helmet shown again with the Wardrobe still open", () -> myLook() == null && sameWardrobe(), 60);
+        // wear an owned costume with its button, then take it off: still the same screen
+        run(s, () -> wardrobeOpen.pick("crimson_duelist"));
+        waitTicks(s, 5);
+        run(s, () -> wardrobeOpen.pressPrimary());
+        waitFor(s, "Crimson Duelist worn with the Wardrobe still open", () -> myLook() != null && myLook().costume() != null
+                && myLook().costume().id().equals("crimson_duelist") && sameWardrobe(), 60);
         waitTicks(s, 10);
+        layout(s, "wardrobe wearing");
+        shot(s, "wardrobe-wearing");
+        run(s, () -> wardrobeOpen.pressPrimary());
+        waitFor(s, "the costume taken off with the Wardrobe still open", () -> myLook() == null && sameWardrobe(), 60);
+        waitTicks(s, 5);
         close(s);
     }
 

@@ -43,7 +43,24 @@ public final class WardrobeClient {
     private static int costumeDrawn = 0;
     private static int hiddenSkipped = 0;
 
+    /** While the Wardrobe screen draws its "this is you" pane: the look to show on the local player instead. */
+    @Nullable
+    private static Look preview;
+
     private WardrobeClient() {}
+
+    /**
+     * Draws the local player as they would look with this costume (null = their armor) and these pieces hidden, for the
+     * Wardrobe screen's preview: picking a costume shows it at once, with no trip to the server.
+     */
+    public static void drawPreview(@Nullable Costume costume, int hidden, Runnable draw) {
+        preview = new Look(costume, hidden);
+        try {
+            draw.run();
+        } finally {
+            preview = null;
+        }
+    }
 
     public static int costumeDrawn() {
         return costumeDrawn;
@@ -56,7 +73,9 @@ public final class WardrobeClient {
     /** What this entity shows, or null if it is not a player or shows its plain armor. */
     @Nullable
     public static Look of(LivingEntity entity) {
-        if (!(entity instanceof Player player) || !ClientState.hasData()) return null;
+        if (!(entity instanceof Player player)) return null;
+        if (preview != null && player == net.minecraft.client.Minecraft.getInstance().player) return preview;
+        if (!ClientState.hasData()) return null;
         JsonObject state = ClientState.get();
         if (!state.has("looks")) return null;
         JsonObject looks = state.getAsJsonObject("looks");

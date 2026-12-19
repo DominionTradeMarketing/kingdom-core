@@ -72,6 +72,10 @@ public final class ClientState {
             open.update(o);
             return;
         }
+        if (screen.equals("wardrobe") && Minecraft.getInstance().screen instanceof WardrobeScreen open) {
+            open.update(o);
+            return;
+        }
         if (screen.equals("vault") && Minecraft.getInstance().screen instanceof VaultScreen open) {
             open.update(o);
             return;
@@ -92,6 +96,7 @@ public final class ClientState {
             case "skills" -> new SkillScreen(bool(o, "master"));
             case "dialog" -> new DialogScreen(o);
             case "workbench" -> new WorkbenchScreen(o);
+            case "wardrobe" -> new WardrobeScreen(o);
             case "board" -> new BountyBoardScreen(o);
             case "shop" -> new ShopScreen(o);
             case "bestiary" -> new BestiaryScreen(o);
