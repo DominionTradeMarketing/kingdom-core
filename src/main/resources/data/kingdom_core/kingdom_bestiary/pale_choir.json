@@ -1,0 +1,22 @@
+{
+  "_comment": "Bestiary entry. Text is Draft. dungeon links to kingdom_dungeons; king_bounty is the King's one-time reward.",
+  "name": "Pale Choir",
+  "entity": "kingdom_core:pale_choir",
+  "icon": "kingdom_core:pale_choir_trophy",
+  "order": 13,
+  "dungeon": "pale_choir",
+  "where": "A ruined hall of echoes far to the northeast, past the Storm Wyrm's peak. The Dungeon Scout can point the way.",
+  "description": "The old kings' choir sang one song too many. Now its masks circle a hooded choirmaster that floats through the ruins, and its song still kills.",
+  "tips": [
+    "When rings of light circle it, two turn purple and one stays pale. Stand in the pale ring.",
+    "A ghost ring under your feet means the song will repeat there. Keep moving.",
+    "If you stay far away it blinks next to you and shrieks in front of itself. Step out of the cone.",
+    "At 66% and 33% health it sings and takes little damage. Stand in each of the three voice circles to silence them, then hit it hard.",
+    "Split up during the song: each player can silence a different voice."
+  ],
+  "drops": [
+    "Echo Silver (gear tier 15 part)",
+    "Pale Choir trophy (first clear)"
+  ],
+  "king_bounty": 280
+}

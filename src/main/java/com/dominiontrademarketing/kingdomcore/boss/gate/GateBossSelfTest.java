@@ -65,7 +65,8 @@ public final class GateBossSelfTest {
         String titan = forgeTitan(level, at, bad);
         String roots = rootmother(level, at, bad);
         String wyrm = stormWyrm(level, at, bad);
-        return bad.isEmpty() ? "OK drowned bishop: stun x2, ward x0.3, wave front, tide servants + ward; " + titan + "; " + roots + "; " + wyrm : "FAIL " + String.join("; ", bad);
+        String choir = paleChoir(level, at, bad);
+        return bad.isEmpty() ? "OK drowned bishop: stun x2, ward x0.3, wave front, tide servants + ward; " + titan + "; " + roots + "; " + wyrm + "; " + choir : "FAIL " + String.join("; ", bad);
     }
 
     /** Kharzul the Forge Titan: plates soak hits, the back plate only from behind, broken plates expose the core. */
@@ -198,6 +199,41 @@ public final class GateBossSelfTest {
             return "storm wyrm missed dive dazes, storm 66/33 with a safe eye";
         } finally {
             if (wyrm != null) wyrm.discard();
+            for (int x = -12; x <= 12; x++) for (int z = -12; z <= 12; z++) level.setBlock(at.offset(x, -1, z), Blocks.AIR.defaultBlockState(), 2);
+        }
+    }
+
+    /** The Pale Choir: chord rings (the safe one never hits), crescendo wards it until all three voices are silenced. */
+    private static String paleChoir(ServerLevel level, BlockPos at, List<String> bad) {
+        if (PaleChoir.band(1) != 0 || PaleChoir.band(5) != 1 || PaleChoir.band(9) != 2 || PaleChoir.band(13) != -1) bad.add("chord rings");
+        for (int safe = 0; safe < PaleChoir.BANDS; safe++) {
+            double inSafe = PaleChoir.BAND_WIDTH * safe + 1;
+            if (PaleChoir.chordHits(inSafe, safe) || !PaleChoir.chordHits(PaleChoir.BAND_WIDTH * ((safe + 1) % PaleChoir.BANDS) + 1, safe)) bad.add("chord safe ring " + safe);
+        }
+        if (PaleChoir.chordHits(20, 0)) bad.add("chord hits far outside its rings");
+        if (PaleChoir.crescendoAt(0) <= PaleChoir.crescendoAt(1) || PaleChoir.crescendoAt(2) != 0f) bad.add("crescendo thresholds");
+        for (int x = -12; x <= 12; x++) for (int z = -12; z <= 12; z++) level.setBlock(at.offset(x, -1, z), Blocks.STONE.defaultBlockState(), 2);
+        PaleChoir choir = ModGateBosses.PALE_CHOIR.get().create(level);
+        try {
+            if (choir == null) {
+                bad.add("pale choir didn't create");
+                return "";
+            }
+            choir.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+            level.addFreshEntity(choir);
+            float plain = hit(level, choir);
+            if (plain <= 0 || plain > 10f * choir.hitShare() + 0.01f) bad.add("pale choir plain hit " + plain);
+            choir.testCrescendo();
+            if (choir.voiceCount() != 3) bad.add("crescendo lit " + choir.voiceCount() + " voices");
+            if (!choir.warded()) bad.add("crescendo didn't ward it");
+            float warded = hit(level, choir);
+            if (warded > plain * 0.5f) bad.add("singing choir hit " + warded + " vs plain " + plain);
+            choir.testSilenceAll();
+            if (choir.warded()) bad.add("ward stayed after all voices fell silent");
+            if (!choir.isStunned()) bad.add("silenced choir not dazed");
+            return "pale choir chord safe ring, crescendo ward until 3 voices silenced";
+        } finally {
+            if (choir != null) choir.discard();
             for (int x = -12; x <= 12; x++) for (int z = -12; z <= 12; z++) level.setBlock(at.offset(x, -1, z), Blocks.AIR.defaultBlockState(), 2);
         }
     }
