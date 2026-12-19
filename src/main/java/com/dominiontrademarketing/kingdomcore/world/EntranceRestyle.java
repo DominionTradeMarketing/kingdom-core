@@ -1,0 +1,171 @@
+package com.dominiontrademarketing.kingdomcore.world;
+
+import java.util.Queue;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicLong;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.event.level.ChunkEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+
+/**
+ * Cave entrances built before they got lined walls (2026-12-18 morning) get the lined look when their chunk next
+ * loads: each old chunk is searched once for an entrance's lamp post (a lantern on two spruce fences beside stone
+ * brick stairs), the entrance is worked out from its stairs ({@link CaveEntrances#infer}) and its walls are lined
+ * ({@link CaveEntrances#restyle}). Found entrances also go into the {@link EntranceBook}. Saved per chunk as
+ * {@link WorldGen#STYLE_PASS}. A couple of milliseconds a tick at most.
+ */
+public final class EntranceRestyle {
+    public static final int VERSION = 1;
+    private static final long BUDGET_NS = 2_000_000L;
+    private static final Queue<Long> QUEUE = new ConcurrentLinkedQueue<>();
+    private static final Set<Long> QUEUED = ConcurrentHashMap.newKeySet();
+    private static final Set<Long> DONE = ConcurrentHashMap.newKeySet();
+    static final AtomicLong RESTYLED = new AtomicLong();
+
+    private EntranceRestyle() {}
+
+    public static void register(IEventBus bus) {
+        bus.addListener(EntranceRestyle::onLoad);
+        bus.addListener(EntranceRestyle::onTick);
+        bus.addListener((ServerStoppingEvent e) -> {
+            QUEUE.clear();
+            QUEUED.clear();
+            DONE.clear();
+        });
+    }
+
+    private static void onLoad(ChunkEvent.Load event) {
+        if (!(event.getLevel() instanceof ServerLevel level) || !level.dimension().equals(Level.OVERWORLD)) return;
+        if (!(event.getChunk() instanceof LevelChunk chunk)) return;
+        if (chunk.getData(WorldGen.STYLE_PASS.get()) >= VERSION) return;
+        if (event.isNewChunk()) {
+            mark(chunk); // its entrances (if any) are built lined
+            return;
+        }
+        long key = chunk.getPos().toLong();
+        if (QUEUED.add(key)) QUEUE.add(key);
+    }
+
+    private static void mark(LevelChunk chunk) {
+        chunk.setData(WorldGen.STYLE_PASS.get(), VERSION);
+        chunk.setUnsaved(true);
+    }
+
+    private static void onTick(ServerTickEvent.Post event) {
+        if (QUEUE.isEmpty()) return;
+        MinecraftServer server = event.getServer();
+        ServerLevel level = server.overworld();
+        long t0 = System.nanoTime();
+        int tries = QUEUE.size();
+        Long key;
+        while (tries-- > 0 && System.nanoTime() - t0 < BUDGET_NS && (key = QUEUE.poll()) != null) {
+            ChunkPos cp = new ChunkPos(key);
+            LevelChunk chunk = level.getChunkSource().getChunkNow(cp.x, cp.z);
+            if (chunk == null || chunk.getData(WorldGen.STYLE_PASS.get()) >= VERSION) {
+                QUEUED.remove(key);
+                continue;
+            }
+            boolean ready = true;
+            for (int dx = -2; dx <= 2 && ready; dx++) {
+                for (int dz = -2; dz <= 2 && ready; dz++) if (level.getChunkSource().getChunkNow(cp.x + dx, cp.z + dz) == null) ready = false;
+            }
+            if (!ready) {
+                QUEUE.add(key);
+                continue;
+            }
+            QUEUED.remove(key);
+            check(level, chunk);
+        }
+    }
+
+    /** Looks for old-style entrances in one chunk and lines them. Returns how many. */
+    static int check(ServerLevel level, LevelChunk chunk) {
+        mark(chunk);
+        int n = 0;
+        ChunkPos cp = chunk.getPos();
+        LevelChunkSection[] sections = chunk.getSections();
+        for (int i = 0; i < sections.length; i++) {
+            LevelChunkSection section = sections[i];
+            if (section.hasOnlyAir() || !section.getStates().maybeHas((BlockState st) -> st.is(Blocks.LANTERN))
+                    || !section.getStates().maybeHas((BlockState st) -> st.is(Blocks.SPRUCE_FENCE))) continue;
+            int baseY = level.getSectionYFromSectionIndex(i) << 4;
+            for (int x = 0; x < 16; x++) {
+                for (int y = 0; y < 16; y++) {
+                    for (int z = 0; z < 16; z++) {
+                        if (!section.getBlockState(x, y, z).is(Blocks.LANTERN)) continue;
+                        BlockPos lamp = new BlockPos(cp.getMinBlockX() + x, baseY + y, cp.getMinBlockZ() + z);
+                        if (!level.getBlockState(lamp.below()).is(Blocks.SPRUCE_FENCE) || !level.getBlockState(lamp.below(2)).is(Blocks.SPRUCE_FENCE)) continue;
+                        CaveEntrances.Entrance e = CaveEntrances.infer(level, lamp);
+                        if (e == null || !DONE.add(e.outside().asLong())) continue;
+                        CaveEntrances.restyle(level, e);
+                        EntranceBook.remember(level.getServer(), e.outside());
+                        RESTYLED.incrementAndGet();
+                        n++;
+                    }
+                }
+            }
+        }
+        return n;
+    }
+
+    /**
+     * Boot self test on an entrance built this run: its lamp post leads back to the same entrance (so old ones can be
+     * found), and its walls under the ground are lined (no dirt). "OK ..." or "FAIL [...]"; "OK no entrance" if none.
+     */
+    public static String selfTest(ServerLevel level) {
+        var built = CaveEntrances.placed();
+        if (built.isEmpty()) return "OK no entrance built yet";
+        java.util.List<String> bad = new java.util.ArrayList<>();
+        int checked = 0;
+        for (CaveEntrances.Entrance e : built) {
+            if (checked >= 3) break;
+            if (!level.hasChunkAt(e.outside())) continue;
+            BlockPos lamp = null;
+            for (BlockPos p : BlockPos.betweenClosed(e.outside().offset(-3, -2, -3), e.outside().offset(3, 4, 3))) {
+                if (level.getBlockState(p).is(Blocks.LANTERN) && level.getBlockState(p.below()).is(Blocks.SPRUCE_FENCE)
+                        && level.getBlockState(p.below(2)).is(Blocks.SPRUCE_FENCE)) {
+                    lamp = p.immutable();
+                    break;
+                }
+            }
+            if (lamp == null) continue; // both posts can be left off on uneven ground
+            checked++;
+            CaveEntrances.Entrance found = CaveEntrances.infer(level, lamp);
+            if (found == null) bad.add("lamp post at " + lamp.toShortString() + " leads to no entrance (built " + e + ")");
+            else if (!found.outside().equals(e.outside()) || found.dir() != e.dir() || found.steps() != e.steps() || found.steps2() != e.steps2()
+                    || (e.steps2() > 0 && found.turn() != e.turn())) bad.add("lamp post leads to " + found + ", built " + e);
+            // the first flight's walls, under the ground: no dirt or bare stone left
+            Direction d = e.dir(), cw = e.steps2() > 0 ? e.turn() : d.getClockWise();
+            BlockPos step0 = e.outside().relative(d, 2).below();
+            int raw = 0, all = 0;
+            for (int i = 4; i <= e.steps(); i++) {
+                for (int w : new int[] {-2, 2}) {
+                    BlockPos col = step0.relative(d, i).relative(cw, w);
+                    int surf = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR, col.getX(), col.getZ()) - 1;
+                    for (int y = step0.getY() - i; y <= Math.min(step0.getY() - i + 4, surf - 2); y++) {
+                        BlockState st = level.getBlockState(col.atY(y));
+                        all++;
+                        if (st.is(net.minecraft.tags.BlockTags.DIRT) || st.is(Blocks.STONE) || st.is(Blocks.GRAVEL)) raw++;
+                    }
+                }
+            }
+            // a few blocks may differ (ground that changed after it was built, the edge of what could be touched)
+            if (raw * 10 > all) bad.add(raw + " of " + all + " wall blocks are raw dirt/stone in " + e);
+        }
+        return bad.isEmpty() ? "OK " + checked + " entrances found from their lamp posts, walls lined" : "FAIL " + bad;
+    }
+}

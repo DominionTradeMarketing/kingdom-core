@@ -1,0 +1,952 @@
+package com.dominiontrademarketing.kingdomcore.wild;
+
+import com.dominiontrademarketing.kingdomcore.KingdomCore;
+import com.dominiontrademarketing.kingdomcore.kingdom.Kingdoms;
+import com.dominiontrademarketing.kingdomcore.land.Land;
+import com.dominiontrademarketing.kingdomcore.town.RoadKit;
+import com.dominiontrademarketing.kingdomcore.travel.FastTravel;
+import com.dominiontrademarketing.kingdomcore.util.Chat;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.tags.BiomeTags;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.PriorityQueue;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Roads through the wild (person 2026-12-18: the world "does not encourage exploration at all", "I feel directionless").
+ * The town's own roads stop about 300 blocks out (town/OutskirtsBuilder); from those ends a road network carries on to
+ * every watchtower and boss gate in reach, the way Skyrim's and Elden Ring's roads lead you from one landmark to the
+ * next: follow any road and you arrive somewhere. (RoadWeaver was dropped: it clashes with Tectonic and can't put
+ * roads into explored land.)
+ * <ul>
+ * <li>Plan: the road ends, towers and gates are joined into one tree (each place to the nearest one already on the
+ * network, at most {@link #MAX_EDGE} blocks). Each link is routed over the generator's heights to stay off steep slopes
+ * and keep water crossings short. Planned once, off the main thread, and saved.</li>
+ * <li>Build: in stretches of {@link #SEG} blocks as the land loads, away from players. The same look as the town's
+ * roads (3-wide dirt path, edging in the land's look), lantern posts, plank bridges with rails and piers over water
+ * (asked by the water thread), a gravel ford where the water is one deep, and a signpost at each end naming where the
+ * road goes and how far. Claimed land, structures and player builds are left alone.</li>
+ * </ul>
+ */
+public final class WildRoads {
+    /** Routing grid, in blocks. */
+    static final int STEP = 8;
+    /** Longest single link of the network, as the crow flies. */
+    static final int MAX_EDGE = 1500;
+    /** Road cells built in one go. */
+    static final int SEG = 48;
+    static final int LAMP_EVERY = 40;
+    /** No routing closer than this to the town's middle: that land and its roads belong to the town. */
+    static final int TOWN_KEEP_OUT = 285;
+    static final int PLAYER_GAP = 40;
+    /**
+     * Routes are searched on a coarse grid with a greedy lean: every generator height costs milliseconds, and the
+     * first version (8-block grid, 20000 steps a road) was still planning after 20 minutes on the test server.
+     */
+    static final int ROUTE = 16;
+    static final double HEURISTIC = 2.0;
+    static final int MAX_EXPANSIONS = 12000;
+    /** The steepest a road climbs: one block up in this many along. Steeper land is gone around, or cut and filled. */
+    static final int GRADE = 3;
+    /** For the admin build's progress line. */
+    private static volatile String planProgress = "";
+    /** What became of each stretch since the server started ("road:stretch" -> result), for the admin build's report. */
+    private static final Map<String, String> RESULTS = new HashMap<>();
+    private static String lastSkip = "";
+    /** How each road's route was found (road id -> words), for the admin build's report. Planning thread writes it. */
+    private static final Map<Integer, String> ROUTES = new java.util.concurrent.ConcurrentHashMap<>();
+    private static volatile String lastRoute = "";
+    static final long BUDGET_NANOS = 4_000_000L;
+
+    /** A place the network joins. kind: "end" (a town road's end), "tower", "gate". */
+    public record Node(String name, String kind, int x, int z) {}
+
+    /** One road: from a place already on the network to a new one, as a line of points about STEP apart. */
+    public record Road(int id, String from, String to, String toKind, int[] xs, int[] zs) {
+        int length() {
+            double len = 0;
+            for (int i = 0; i + 1 < xs.length; i++) len += Math.hypot(xs[i + 1] - xs[i], zs[i + 1] - zs[i]);
+            return (int) Math.round(len);
+        }
+    }
+
+    enum Result { BUILT, WAIT, SKIPPED }
+
+    private static final Map<Integer, List<int[]>> CELLS = new HashMap<>();
+    private static volatile boolean planning;
+    private static int tick;
+    private static int retryAt;
+    /** What the last built stretch laid, for the boot check: path, bridge, ford cells and lamps. */
+    static int lastPath, lastBridge, lastFord, lastLamps, lastSigns;
+
+    private WildRoads() {}
+
+    // ------------------------------------------------------------ plan
+
+    public static List<Road> roads(MinecraftServer server) {
+        return Saved.get(server).roads;
+    }
+
+    /** The places to join, on the main thread: the town roads' ends, the planned towers, the built gates. */
+    static List<Node> nodes(MinecraftServer server) {
+        List<Node> out = new ArrayList<>();
+        for (RoadKit.End e : RoadKit.roadEnds(server)) out.add(new Node("Town", "end", e.x(), e.z()));
+        for (Watchtowers.Tower t : Watchtowers.towers(server)) out.add(new Node(t.name(), "tower", t.x(), t.z()));
+        for (Map.Entry<String, GlobalPos> g : FastTravel.orderedGates(server).entrySet()) {
+            out.add(new Node(Kingdoms.bossName(g.getKey()) + " Gate", "gate", g.getValue().pos().getX(), g.getValue().pos().getZ()));
+        }
+        return out;
+    }
+
+    private static void startPlan(MinecraftServer server) {
+        planning = true;
+        ServerLevel level = server.overworld();
+        List<Node> nodes = nodes(server);
+        BlockPos town = RoadKit.townMiddle(server);
+        Thread t = new Thread(() -> {
+            List<Road> plan;
+            try {
+                plan = plan(level, nodes, town);
+            } catch (RuntimeException e) {
+                KingdomCore.LOGGER.error("Wild roads: planning failed", e);
+                plan = List.of();
+            }
+            List<Road> done = plan;
+            server.execute(() -> {
+                Saved s = Saved.get(server);
+                s.roads.clear();
+                s.roads.addAll(done);
+                // nothing in reach (the town was just moved, no tower built yet): look again later instead of settling on no roads
+                s.planned = !done.isEmpty();
+                if (done.isEmpty()) retryAt = tick + 20 * 60 * 10;
+                s.setDirty();
+                CELLS.clear();
+                planning = false;
+                int total = 0;
+                for (Road r : done) total += r.length();
+                long ends = nodes.stream().filter(n -> n.kind().equals("end")).count();
+                KingdomCore.LOGGER.info("Wild roads planned: {} roads, {} blocks (from {} town road ends to {} towers and gates)",
+                        done.size(), total, ends, nodes.size() - ends);
+            });
+        }, "kingdom-core-wild-roads");
+        t.setDaemon(true);
+        t.setPriority(Thread.MIN_PRIORITY);
+        t.start();
+    }
+
+    /**
+     * Joins the nodes into one tree, starting from the town roads' ends: again and again the nearest place not yet on
+     * the network gets a road from the place it is nearest to. Places further than MAX_EDGE from everything stay off.
+     */
+    static List<Road> plan(ServerLevel level, List<Node> nodes, @Nullable BlockPos town) {
+        List<Road> out = new ArrayList<>();
+        List<Node> on = new ArrayList<>(), off = new ArrayList<>();
+        for (Node n : nodes) (n.kind().equals("end") ? on : off).add(n);
+        if (on.isEmpty()) return out;
+        Heights heights = new Heights(level);
+        while (!off.isEmpty()) {
+            Node bestA = null, bestB = null;
+            double bd = MAX_EDGE;
+            for (Node b : off) {
+                for (Node a : on) {
+                    double d = Math.hypot(a.x() - b.x(), a.z() - b.z());
+                    if (d < bd) {
+                        bd = d;
+                        bestA = a;
+                        bestB = b;
+                    }
+                }
+            }
+            if (bestB == null) break;
+            off.remove(bestB);
+            on.add(bestB);
+            if (bd < 40) continue; // already there (a tower beside a gate)
+            planProgress = out.size() + " roads so far, " + off.size() + " places to go, " + heights.cache.size() + " heights read";
+            List<int[]> line = route(heights, bestA.x(), bestA.z(), bestB.x(), bestB.z(), town);
+            // stop short of the place itself: a tower's walls, a gate's arena
+            int keep = bestB.kind().equals("gate") ? 19 : 9;
+            while (line.size() > 2 && Math.hypot(line.get(line.size() - 1)[0] - bestB.x(), line.get(line.size() - 1)[1] - bestB.z()) < keep) {
+                line.remove(line.size() - 1);
+            }
+            int startKeep = bestA.kind().equals("end") ? 0 : bestA.kind().equals("gate") ? 19 : 9;
+            while (line.size() > 2 && Math.hypot(line.get(0)[0] - bestA.x(), line.get(0)[1] - bestA.z()) < startKeep) line.remove(0);
+            int[] xs = new int[line.size()], zs = new int[line.size()];
+            for (int i = 0; i < xs.length; i++) {
+                xs[i] = line.get(i)[0];
+                zs[i] = line.get(i)[1];
+            }
+            ROUTES.put(out.size(), lastRoute);
+            out.add(new Road(out.size(), bestA.name(), bestB.name(), bestB.kind(), xs, zs));
+        }
+        return out;
+    }
+
+    /** Generator heights on the routing grid: the land's top (first free block) and whether it is under water. */
+    static final class Heights {
+        final ServerLevel level;
+        final int sea;
+        final Map<Long, Integer> cache = new HashMap<>();
+
+        Heights(ServerLevel level) {
+            this.level = level;
+            this.sea = level.getChunkSource().getGenerator().getSeaLevel();
+        }
+
+        int floor(int x, int z) {
+            return cache.computeIfAbsent(BlockPos.asLong(x, 0, z), k -> level.getChunkSource().getGenerator()
+                    .getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, level, level.getChunkSource().randomState()));
+        }
+
+        boolean wet(int x, int z) {
+            return floor(x, z) < sea;
+        }
+
+        int walk(int x, int z) {
+            return Math.max(floor(x, z), sea);
+        }
+    }
+
+    /**
+     * A* over the ROUTE grid from a to b: flat land is cheap, slopes cost more the steeper they are, water costs a lot
+     * (so crossings are short and at the narrow spot), the town's own land is closed. A straight line if no way is
+     * found within the search limit. Corners are rounded once.
+     */
+    static List<int[]> route(Heights h, int ax, int az, int bx, int bz, @Nullable BlockPos town) {
+        int gx0 = Math.floorDiv(ax, ROUTE), gz0 = Math.floorDiv(az, ROUTE), gx1 = Math.floorDiv(bx, ROUTE), gz1 = Math.floorDiv(bz, ROUTE);
+        int margin = 240 / ROUTE;
+        int minX = Math.min(gx0, gx1) - margin, maxX = Math.max(gx0, gx1) + margin, minZ = Math.min(gz0, gz1) - margin, maxZ = Math.max(gz0, gz1) + margin;
+        record Open(int x, int z, double f) {}
+        PriorityQueue<Open> open = new PriorityQueue<>((p, q) -> Double.compare(p.f(), q.f()));
+        Map<Long, Double> g = new HashMap<>();
+        Map<Long, Long> from = new HashMap<>();
+        long start = BlockPos.asLong(gx0, 0, gz0), goal = BlockPos.asLong(gx1, 0, gz1);
+        g.put(start, 0.0);
+        open.add(new Open(gx0, gz0, 0));
+        int expanded = 0;
+        boolean found = false;
+        while (!open.isEmpty() && expanded < MAX_EXPANSIONS) {
+            Open c = open.poll();
+            long ck = BlockPos.asLong(c.x(), 0, c.z());
+            if (ck == goal) {
+                found = true;
+                break;
+            }
+            double cg = g.get(ck);
+            if (c.f() > cg + Math.hypot(gx1 - c.x(), gz1 - c.z()) * ROUTE * HEURISTIC + 1e-6) continue; // an older, worse entry
+            expanded++;
+            int cy = h.walk(c.x() * ROUTE + ROUTE / 2, c.z() * ROUTE + ROUTE / 2);
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    if (dx == 0 && dz == 0) continue;
+                    int nx = c.x() + dx, nz = c.z() + dz;
+                    if (nx < minX || nx > maxX || nz < minZ || nz > maxZ) continue;
+                    int wx = nx * ROUTE + ROUTE / 2, wz = nz * ROUTE + ROUTE / 2;
+                    long nk = BlockPos.asLong(nx, 0, nz);
+                    if (town != null && nk != goal && Math.hypot(wx - town.getX(), wz - town.getZ()) < TOWN_KEEP_OUT) continue;
+                    double len = ROUTE * (dx != 0 && dz != 0 ? 1.414 : 1.0);
+                    // a road climbs one block in GRADE: gentle land is free, steeper costs fast, and land steeper than
+                    // the road can climb is only crossed when there is no way around
+                    double slope = Math.abs(h.walk(wx, wz) - cy) / len;
+                    // (a 300 penalty here made the search flood its whole box and give up: straight roads up cliffs)
+                    double cost = len * (1 + 8 * Math.max(0, slope - 0.15)) + (slope > 1.0 / GRADE ? 60 : 0);
+                    if (h.wet(wx, wz)) cost += len * 2.5;
+                    double ng = cg + cost;
+                    Double old = g.get(nk);
+                    if (old != null && old <= ng) continue;
+                    g.put(nk, ng);
+                    from.put(nk, ck);
+                    open.add(new Open(nx, nz, ng + Math.hypot(gx1 - nx, gz1 - nz) * ROUTE * HEURISTIC));
+                }
+            }
+        }
+        lastRoute = found ? "route found in " + expanded + " steps" : "NO route in " + expanded + " steps: straight line";
+        List<int[]> pts = new ArrayList<>();
+        if (found) {
+            long k = goal;
+            while (true) {
+                BlockPos p = BlockPos.of(k);
+                pts.add(0, new int[] {p.getX() * ROUTE + ROUTE / 2, p.getZ() * ROUTE + ROUTE / 2});
+                if (k == start) break;
+                k = from.get(k);
+            }
+        } else {
+            double len = Math.hypot(bx - ax, bz - az);
+            int n = Math.max(2, (int) (len / ROUTE));
+            for (int i = 0; i <= n; i++) pts.add(new int[] {ax + (bx - ax) * i / n, az + (bz - az) * i / n});
+        }
+        pts.set(0, new int[] {ax, az});
+        pts.set(pts.size() - 1, new int[] {bx, bz});
+        // round the coarse grid's corners, then put a point every STEP blocks and round once more
+        List<int[]> coarse = rounded(pts, 2);
+        List<int[]> fine = new ArrayList<>();
+        for (int i = 0; i + 1 < coarse.size(); i++) {
+            int[] p = coarse.get(i), q = coarse.get(i + 1);
+            int n = Math.max(1, (int) Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / STEP));
+            for (int j = 0; j < n; j++) fine.add(new int[] {p[0] + (q[0] - p[0]) * j / n, p[1] + (q[1] - p[1]) * j / n});
+        }
+        fine.add(coarse.get(coarse.size() - 1));
+        return rounded(fine, 2);
+    }
+
+    /** Each inner point moves to the middle of its neighbours and itself, {@code passes} times. */
+    private static List<int[]> rounded(List<int[]> pts, int passes) {
+        List<int[]> smooth = new ArrayList<>(pts);
+        for (int pass = 0; pass < passes; pass++) {
+            List<int[]> next = new ArrayList<>(smooth);
+            for (int i = 1; i + 1 < smooth.size(); i++) {
+                next.set(i, new int[] {(smooth.get(i - 1)[0] + 2 * smooth.get(i)[0] + smooth.get(i + 1)[0]) / 4,
+                        (smooth.get(i - 1)[1] + 2 * smooth.get(i)[1] + smooth.get(i + 1)[1]) / 4});
+            }
+            smooth = next;
+        }
+        return smooth;
+    }
+
+    /** A road's cells, one per block along it: x, z, heading x*10, heading z*10. */
+    static List<int[]> cells(Road r) {
+        return CELLS.computeIfAbsent(r.id(), k -> {
+            List<int[]> cells = new ArrayList<>();
+            for (int i = 0; i + 1 < r.xs().length; i++) {
+                double ax = r.xs()[i], az = r.zs()[i], bx = r.xs()[i + 1], bz = r.zs()[i + 1];
+                double len = Math.max(1, Math.hypot(bx - ax, bz - az));
+                for (double t = 0; t < len; t += 0.5) {
+                    int x = (int) Math.floor(ax + (bx - ax) * t / len), z = (int) Math.floor(az + (bz - az) * t / len);
+                    if (!cells.isEmpty() && cells.get(cells.size() - 1)[0] == x && cells.get(cells.size() - 1)[1] == z) continue;
+                    cells.add(new int[] {x, z, (int) Math.round((bx - ax) / len * 10), (int) Math.round((bz - az) / len * 10)});
+                }
+            }
+            return cells;
+        });
+    }
+
+    // ------------------------------------------------------------ build
+
+    static void onTick(ServerTickEvent.Post event) {
+        if (++tick % 20 != 0) return;
+        MinecraftServer server = event.getServer();
+        tickAdminBuilds(server);
+        Saved s = Saved.get(server);
+        if (!s.planned) {
+            // after the town is placed and the towers are planned
+            if (!planning && tick >= retryAt && Watchtowers.planned(server) && !RoadKit.roadEnds(server).isEmpty()) startPlan(server);
+            return;
+        }
+        ServerLevel level = server.overworld();
+        long end = System.nanoTime() + BUDGET_NANOS;
+        for (ServerPlayer p : level.players()) {
+            for (Road r : s.roads) {
+                List<int[]> cells = cells(r);
+                for (int seg = 0; seg * SEG < cells.size(); seg++) {
+                    String key = r.id() + ":" + seg;
+                    if (s.done.contains(key)) continue;
+                    int[] mid = cells.get(Math.min(cells.size() - 1, seg * SEG + SEG / 2));
+                    if (Math.hypot(mid[0] - p.getX(), mid[1] - p.getZ()) > 200) continue;
+                    Result res = buildSegment(level, s, r, seg, false);
+                    if (res == Result.WAIT) continue;
+                    RESULTS.put(key, res == Result.BUILT ? "built (" + (lastPath + lastBridge + lastFord) + " blocks)" : "skipped: " + lastSkip);
+                    s.done.add(key);
+                    s.setDirty();
+                    if (System.nanoTime() > end) return;
+                }
+            }
+        }
+    }
+
+    /** Builds one stretch of a road if its land is loaded and no player stands close. {@code test} skips the player check. */
+    static Result buildSegment(ServerLevel level, Saved saved, Road r, int seg, boolean test) {
+        List<int[]> cells = cells(r);
+        int n = cells.size();
+        int from = seg * SEG, to = Math.min(n, from + SEG);
+        if (from >= n) {
+            lastSkip = "past the road's end";
+            return Result.SKIPPED;
+        }
+        // a few cells of the neighbours on both sides, so the height runs on smoothly
+        int c0 = Math.max(0, from - 8), c1 = Math.min(n, to + 8);
+        int minX = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
+        for (int i = c0; i < c1; i++) {
+            minX = Math.min(minX, cells.get(i)[0]);
+            maxX = Math.max(maxX, cells.get(i)[0]);
+            minZ = Math.min(minZ, cells.get(i)[1]);
+            maxZ = Math.max(maxZ, cells.get(i)[1]);
+        }
+        for (int cx = (minX - 8) >> 4; cx <= (maxX + 8) >> 4; cx++) {
+            for (int cz = (minZ - 8) >> 4; cz <= (maxZ + 8) >> 4; cz++) {
+                if (level.getChunkSource().getChunkNow(cx, cz) == null) return Result.WAIT;
+            }
+        }
+        if (!test) {
+            for (ServerPlayer p : level.players()) {
+                if (p.getX() > minX - PLAYER_GAP && p.getX() < maxX + PLAYER_GAP && p.getZ() > minZ - PLAYER_GAP && p.getZ() < maxZ + PLAYER_GAP) {
+                    return Result.WAIT;
+                }
+            }
+        }
+        int m = c1 - c0;
+        int[] nat = new int[m];
+        boolean[] wet = new boolean[m];
+        int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
+        for (int i = 0; i < m; i++) {
+            int[] c = cells.get(c0 + i);
+            nat[i] = RoadKit.naturalTop(level, c[0], c[1]);
+            wet[i] = !level.getFluidState(new BlockPos(c[0], nat[i], c[1])).isEmpty();
+            lo = Math.min(lo, nat[i]);
+            hi = Math.max(hi, nat[i]);
+        }
+        // someone's camp or build in the way: leave this stretch out. Not within 32 blocks of a town road's end, where
+        // the town's own signpost and lantern posts stand (boot check 2026-12-18: the first stretch was skipped for them).
+        // looked at close to the road only (4 blocks either side): a box around the whole stretch took in every
+        // village, camp and outskirts place a diagonal road merely passes
+        boolean fromTown = r.from().equals("Town");
+        for (int i = from; i < to; i += 3) {
+            int[] c = cells.get(i);
+            if (fromTown && Math.hypot(c[0] - r.xs()[0], c[1] - r.zs()[0]) < 32) continue;
+            int y = nat[i - c0];
+            if (OldLandSites.playerMade(level, new BoundingBox(c[0] - 4, y, c[1] - 4, c[0] + 4, y, c[1] + 4), y, y)) {
+                lastSkip = "someone's build beside the road at " + c[0] + " " + y + " " + c[1];
+                return Result.SKIPPED;
+            }
+        }
+        // the height along the road follows the land like a village path: lightly smoothed, never more than two
+        // blocks off the ground, one block at most from cell to cell. A gentle grade forced onto a steep hill dug a
+        // trench ten blocks deep, and a step every block is a staircase (play test pictures 2026-12-18): steep land
+        // is the route's job to avoid, and single steps get a stone slab so nobody has to jump.
+        int[] h = new int[m];
+        for (int i = 0; i < m; i++) {
+            int sum = 0, cnt = 0;
+            for (int k = Math.max(0, i - 2); k <= Math.min(m - 1, i + 2); k++) {
+                sum += nat[k];
+                cnt++;
+            }
+            int smooth = Math.max(nat[i] - 2, Math.min(nat[i] + 2, Math.round(sum / (float) cnt)));
+            h[i] = wet[i] ? nat[i] : Math.max(smooth, level.getSeaLevel() - 1);
+        }
+        // meet the stretches already built before and after at the height they ended on
+        Integer before = saved.heights.get(r.id() + ":" + (from - 1)), after = saved.heights.get(r.id() + ":" + to);
+        if (before != null && from - 1 >= c0) h[from - 1 - c0] = before;
+        if (after != null && to < c1) h[to - c0] = after;
+        int pinA = before != null ? from - 1 - c0 : -1, pinB = after != null ? to - c0 : -1;
+        for (int pass = 0; pass < 2; pass++) {
+            for (int i = 1; i < m; i++) if (i != pinA && i != pinB) h[i] = Math.max(h[i - 1] - 1, Math.min(h[i - 1] + 1, h[i]));
+            for (int i = m - 2; i >= 0; i--) if (i != pinA && i != pinB) h[i] = Math.max(h[i + 1] - 1, Math.min(h[i + 1] + 1, h[i]));
+        }
+        // a half step: the cell below a one-block step gets a slab when the cell before it is level with it
+        boolean[] half = new boolean[m];
+        for (int i = 0; i < m; i++) {
+            if (wet[i]) continue;
+            boolean upNext = i + 1 < m && h[i + 1] == h[i] + 1 && !wet[i + 1], upPrev = i > 0 && h[i - 1] == h[i] + 1 && !wet[i - 1];
+            boolean flatPrev = i == 0 || h[i - 1] == h[i], flatNext = i + 1 >= m || h[i + 1] == h[i];
+            half[i] = (upNext && flatPrev && i > 0) || (upPrev && flatNext && i + 1 < m);
+        }
+        // steeper than that (a step every cell): the upper cell of each step is a stone stair facing up the slope
+        Direction[] stair = new Direction[m];
+        for (int i = 0; i + 1 < m; i++) {
+            if (Math.abs(h[i + 1] - h[i]) != 1 || wet[i] || wet[i + 1]) continue;
+            int low = h[i] < h[i + 1] ? i : i + 1, high = low == i ? i + 1 : i;
+            if (half[low]) continue;
+            int dx = cells.get(c0 + high)[0] - cells.get(c0 + low)[0], dz = cells.get(c0 + high)[1] - cells.get(c0 + low)[1];
+            if (dx != 0 && dz != 0) {
+                // a diagonal step: face the way the road as a whole is heading
+                int[] dir = cells.get(c0 + high);
+                int sx = high > low ? dir[2] : -dir[2], sz = high > low ? dir[3] : -dir[3];
+                if (Math.abs(sx) >= Math.abs(sz)) dz = 0;
+                else dx = 0;
+            }
+            stair[high] = dx > 0 ? Direction.EAST : dx < 0 ? Direction.WEST : dz > 0 ? Direction.SOUTH : Direction.NORTH;
+        }
+        saved.heights.put(r.id() + ":" + from, h[from - c0]);
+        saved.heights.put(r.id() + ":" + (to - 1), h[to - 1 - c0]);
+
+        MinecraftServer server = level.getServer();
+        Set<Long> core = new HashSet<>();
+        for (int i = from; i < to; i++) {
+            int[] c = cells.get(i);
+            int px = -Integer.signum(c[3]), pz = Integer.signum(c[2]);
+            if (px == 0 && pz == 0) px = 1;
+            for (int k = -1; k <= 1; k++) core.add(BlockPos.asLong(c[0] + px * k, 0, c[1] + pz * k));
+        }
+        lastPath = lastBridge = lastFord = lastLamps = lastSigns = 0;
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (int i = from; i < to; i++) {
+            int[] c = cells.get(i);
+            int y = h[i - c0];
+            boolean water = wet[i - c0];
+            int px = -Integer.signum(c[3]), pz = Integer.signum(c[2]);
+            if (px == 0 && pz == 0) px = 1;
+            boolean ford = water && level.getFluidState(p.set(c[0], y - 1, c[1])).isEmpty();
+            for (int k = -5; k <= 5; k++) {
+                int x = c[0] + px * k, z = c[1] + pz * k;
+                int a = Math.abs(k);
+                if (a >= 2 && core.contains(BlockPos.asLong(x, 0, z))) continue;
+                if (!free(level, server, p.set(x, y, z))) continue;
+                if (a <= 1) lay(level, x, z, y, water, ford, half[i - c0], stair[i - c0]);
+                else if (a == 2) edge(level, x, z, y, water && !ford);
+                else if (!water) shoulder(level, x, z, y, a - 2);
+            }
+            // a pier under every sixth bridge cell, down to the bed
+            if (water && !ford && i % 6 == 0 && free(level, server, p.set(c[0], y, c[1]))) {
+                for (int yy = y - 1; yy > y - 14 && !level.getFluidState(p.set(c[0], yy, c[1])).isEmpty(); yy--) {
+                    RoadKit.set(level, p, Blocks.SPRUCE_LOG.defaultBlockState());
+                }
+            }
+            if (i > 0 && i % LAMP_EVERY == 0 && !water) {
+                int side = (i / LAMP_EVERY) % 2 == 0 ? 1 : -1;
+                lamp(level, server, c[0] + px * side * 3, c[1] + pz * side * 3);
+            }
+        }
+        // a signpost near each end of the road: where it goes and how far
+        int len = r.length();
+        if (from <= 6 && 6 < to && n > 40) signpost(level, server, cells.get(6), true, r.to(), len);
+        if (from <= n - 7 && n - 7 < to && n > 40) signpost(level, server, cells.get(n - 7), false, r.from(), len);
+        return Result.BUILT;
+    }
+
+    /** Not claimed by a clan, the town or a protected zone, and not inside a piece of a generated structure (a village house, a wild site). */
+    private static boolean free(ServerLevel level, MinecraftServer server, BlockPos pos) {
+        if (Land.ownerAt(server, level.dimension(), pos) != null) return false;
+        // inside a piece of a structure, not merely in a chunk some structure touches: hasAnyStructureAt is true for
+        // every chunk over a mineshaft, which left 56 cells of the first test road unbuilt
+        var sm = level.structureManager();
+        for (var s : sm.getAllStructuresAt(pos).keySet()) {
+            if (sm.getStructureWithPieceAt(pos, s).isValid()) return false;
+        }
+        return true;
+    }
+
+    /** One road column at height y: the land cut or filled to it and paved; planks over water, gravel in a ford. */
+    private static void lay(ServerLevel level, int x, int z, int y, boolean bridge, boolean ford, boolean half, @Nullable Direction stair) {
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(x, y, z);
+        int nat = RoadKit.naturalTop(level, x, z);
+        boolean water = !level.getFluidState(m.setY(nat)).isEmpty();
+        if (bridge || water) {
+            int top = Math.max(y, nat);
+            boolean shallow = ford || (water && level.getFluidState(m.setY(nat - 1)).isEmpty());
+            RoadKit.set(level, m.setY(top), shallow ? Blocks.GRAVEL.defaultBlockState() : Blocks.SPRUCE_PLANKS.defaultBlockState());
+            RoadKit.clearAbove(level, x, top, z, 4);
+            if (shallow) lastFord++;
+            else lastBridge++;
+            return;
+        }
+        for (int yy = nat + 1; yy < y; yy++) RoadKit.set(level, m.setY(yy), Blocks.DIRT.defaultBlockState());
+        if (nat < y) RoadKit.set(level, m.setY(y - 1), Blocks.DIRT.defaultBlockState());
+        if (stair != null) {
+            RoadKit.set(level, m.setY(y), ((hash(x, z) & 3) == 0 ? Blocks.MOSSY_COBBLESTONE_STAIRS : Blocks.COBBLESTONE_STAIRS).defaultBlockState()
+                    .setValue(BlockStateProperties.HORIZONTAL_FACING, stair));
+            RoadKit.clearAbove(level, x, y, z, Math.max(4, nat - y + 4));
+            lastPath++;
+            return;
+        }
+        if (half) {
+            // a worn stone half step up to the next cell (a path block under a slab would turn to dirt anyway)
+            RoadKit.set(level, m.setY(y), Blocks.COARSE_DIRT.defaultBlockState());
+            RoadKit.clearAbove(level, x, y, z, Math.max(4, nat - y + 4));
+            RoadKit.set(level, m.setY(y + 1), ((hash(x, z) & 3) == 0 ? Blocks.MOSSY_COBBLESTONE_SLAB : Blocks.COBBLESTONE_SLAB).defaultBlockState());
+            lastPath++;
+            return;
+        }
+        RoadKit.set(level, m.setY(y), Blocks.DIRT_PATH.defaultBlockState());
+        RoadKit.clearAbove(level, x, y, z, Math.max(4, nat - y + 4));
+        lastPath++;
+    }
+
+    /** The road's ragged edge in the land's own look (half the columns), or a bridge's rail. */
+    private static void edge(ServerLevel level, int x, int z, int y, boolean rail) {
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(x, y, z);
+        int nat = RoadKit.naturalTop(level, x, z);
+        boolean water = !level.getFluidState(m.setY(nat)).isEmpty();
+        if (rail || water) {
+            if (!rail) return;
+            int top = Math.max(y, nat);
+            RoadKit.set(level, m.setY(top), Blocks.SPRUCE_PLANKS.defaultBlockState());
+            RoadKit.set(level, m.setY(top + 1), Blocks.SPRUCE_FENCE.defaultBlockState());
+            return;
+        }
+        int hash = hash(x, z);
+        if ((hash & 1) == 0) {
+            shoulder(level, x, z, y, 0);
+            return;
+        }
+        for (int yy = nat + 1; yy < y; yy++) RoadKit.set(level, m.setY(yy), Blocks.DIRT.defaultBlockState());
+        int r = (hash >>> 1) % 4;
+        BlockState s;
+        if (level.getBiome(m.setY(y)).is(BiomeTags.IS_FOREST)) {
+            s = (r < 2 ? Blocks.COBBLESTONE : r == 2 ? Blocks.MOSSY_COBBLESTONE : Blocks.COARSE_DIRT).defaultBlockState();
+        } else {
+            s = (r < 2 ? Blocks.COARSE_DIRT : r == 2 ? Blocks.GRAVEL : Blocks.PACKED_MUD).defaultBlockState();
+        }
+        RoadKit.set(level, m.setY(y), s);
+        RoadKit.clearAbove(level, x, y, z, Math.max(4, nat - y + 4));
+    }
+
+    /** A column d blocks out from the road's edge: cut down to at most y + d or filled to at least y - d, grass on top. */
+    private static void shoulder(ServerLevel level, int x, int z, int y, int d) {
+        int nat = RoadKit.naturalTop(level, x, z);
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(x, nat, z);
+        if (!level.getFluidState(m).isEmpty()) return;
+        int target = nat > y + d ? y + d : nat < y - d ? y - d : nat;
+        if (target == nat) return;
+        for (int yy = nat; yy < target; yy++) RoadKit.set(level, m.setY(yy), Blocks.DIRT.defaultBlockState());
+        RoadKit.set(level, m.setY(target), Blocks.GRASS_BLOCK.defaultBlockState());
+        RoadKit.clearAbove(level, x, target, z, Math.max(nat - target, 0) + 8);
+    }
+
+    /** A lantern on a dark oak post beside the road. */
+    private static void lamp(ServerLevel level, MinecraftServer server, int x, int z) {
+        int y = RoadKit.naturalTop(level, x, z);
+        BlockPos base = new BlockPos(x, y, z);
+        if (!level.getFluidState(base).isEmpty() || !free(level, server, base)) return;
+        RoadKit.clearAbove(level, x, y, z, 5);
+        for (int i = 1; i <= 3; i++) RoadKit.set(level, base.above(i), Blocks.DARK_OAK_FENCE.defaultBlockState());
+        RoadKit.set(level, base.above(4), Blocks.LANTERN.defaultBlockState().setValue(BlockStateProperties.HANGING, false));
+        lastLamps++;
+    }
+
+    /**
+     * A signpost beside the road: a log post with a lantern and one sign, read by someone walking the road toward
+     * {@code name} ({@code forward}: along the road's heading, else against it).
+     */
+    private static void signpost(ServerLevel level, MinecraftServer server, int[] cell, boolean forward, String name, int blocks) {
+        int px = -Integer.signum(cell[3]), pz = Integer.signum(cell[2]);
+        if (px == 0 && pz == 0) px = 1;
+        int x = cell[0] + px * 3, z = cell[1] + pz * 3;
+        int y = RoadKit.naturalTop(level, x, z);
+        BlockPos base = new BlockPos(x, y, z);
+        if (!level.getFluidState(base).isEmpty() || !free(level, server, base)) return;
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) RoadKit.clearAbove(level, x + dx, y, z + dz, 5);
+        for (int i = 1; i <= 3; i++) RoadKit.set(level, base.above(i), Blocks.STRIPPED_SPRUCE_LOG.defaultBlockState());
+        RoadKit.set(level, base.above(4), Blocks.LANTERN.defaultBlockState());
+        // the walker heads along (or against) the road: the sign hangs on the side of the post that faces them
+        int hx = forward ? cell[2] : -cell[2], hz = forward ? cell[3] : -cell[3];
+        Direction heading = Math.abs(hx) >= Math.abs(hz) ? (hx >= 0 ? Direction.EAST : Direction.WEST) : (hz >= 0 ? Direction.SOUTH : Direction.NORTH);
+        Direction face = heading.getOpposite();
+        String shortName = name.length() > 15 ? name.substring(0, 15) : name;
+        RoadKit.sign(level, base.above(2).relative(face), face, List.of("This road leads to", shortName, blocks + " blocks", ""));
+        lastSigns++;
+    }
+
+    private static int hash(int x, int z) {
+        int h = x * 73428767 ^ z * 912931;
+        h ^= h >>> 13;
+        h *= 0x5bd1e995;
+        return (h ^ (h >>> 15)) & 0x7fffffff;
+    }
+
+    // ------------------------------------------------------------ admin, boot check
+
+    public static Component adminInfo(ServerPlayer p) {
+        Saved s = Saved.get(p.server);
+        if (!s.planned) return Chat.info("Wild roads: not planned yet (needs the town placed and the watchtowers planned).");
+        int total = 0;
+        for (Road r : s.roads) total += r.length();
+        return Chat.info("Wild roads: " + s.roads.size() + " roads, " + total + " blocks, " + s.done.size() + " stretches built or skipped.");
+    }
+
+    /** Plans if needed, builds the start of the road nearest the operator and puts them on it. Prints "ROAD ...". */
+    public static Component adminBuild(ServerPlayer p) {
+        // the plan and the land are made in the background and the road built when both are there: doing it inside
+        // the command can freeze the server long enough to time the player out (as the tower build did)
+        MinecraftServer server = p.server;
+        if (!Saved.get(server).planned && RoadKit.roadEnds(server).isEmpty()) return Chat.error("No town roads to start from: place the town first.");
+        ADMIN_BUILDS.put(p.getUUID(), new int[] {0});
+        return Chat.info("Planning the roads and loading the land...");
+    }
+
+    /** Operators waiting for /kingdom admin wild roads build: player -> {1 once this request started a plan}. */
+    private static final Map<UUID, int[]> ADMIN_BUILDS = new HashMap<>();
+
+    private static void tickAdminBuilds(MinecraftServer server) {
+        if (ADMIN_BUILDS.isEmpty()) return;
+        ServerLevel level = server.overworld();
+        Saved s = Saved.get(server);
+        boolean say = tick % 100 == 0;
+        for (var it = ADMIN_BUILDS.entrySet().iterator(); it.hasNext();) {
+            var e = it.next();
+            ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
+            if (p == null) {
+                it.remove();
+                continue;
+            }
+            if (!s.planned) {
+                if (planning) {
+                    if (say) p.sendSystemMessage(Chat.info("Still planning the roads (" + planProgress + ")..."));
+                } else if (!Watchtowers.planned(server)) {
+                    Watchtowers.towers(server);
+                    if (say) p.sendSystemMessage(Chat.info("Waiting for the watchtower plan (roads lead to the towers)..."));
+                } else if (e.getValue()[0] == 0) {
+                    e.getValue()[0] = 1;
+                    startPlan(server);
+                } else {
+                    it.remove();
+                    p.sendSystemMessage(Chat.error("No wild roads were planned (no tower or gate within " + MAX_EDGE + " blocks of a town road)."));
+                }
+                continue;
+            }
+            Road best = null;
+            double bd = Double.MAX_VALUE;
+            for (Road r : s.roads) {
+                double d = Math.hypot(r.xs()[0] - p.getX(), r.zs()[0] - p.getZ());
+                if (d < bd) {
+                    bd = d;
+                    best = r;
+                }
+            }
+            if (best == null) {
+                it.remove();
+                p.sendSystemMessage(Chat.error("No wild roads were planned (no tower or gate within " + MAX_EDGE + " blocks of a town road)."));
+                continue;
+            }
+            List<int[]> cells = cells(best);
+            int segs = Math.min(3, (cells.size() + SEG - 1) / SEG);
+            Set<Long> need = new HashSet<>();
+            for (int i = 0; i < Math.min(cells.size(), segs * SEG + 8); i++) {
+                for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) need.add(ChunkPos.asLong((cells.get(i)[0] >> 4) + dx, (cells.get(i)[1] >> 4) + dz));
+            }
+            int have = 0;
+            for (long c : need) {
+                ChunkPos cp = new ChunkPos(c);
+                level.getChunkSource().addRegionTicket(TicketType.POST_TELEPORT, cp, 1, p.getId());
+                if (level.getChunkSource().getChunkNow(cp.x, cp.z) != null) have++;
+            }
+            if (have < need.size()) {
+                if (say) p.sendSystemMessage(Chat.info("Loading the land along the road to " + best.to() + ": " + have + " of " + need.size() + " chunks"));
+                continue;
+            }
+            it.remove();
+            p.sendSystemMessage(finishAdminBuild(p, level, s, best, cells, segs));
+        }
+    }
+
+    private static Component finishAdminBuild(ServerPlayer p, ServerLevel level, Saved s, Road best, List<int[]> cells, int segs) {
+        StringBuilder what = new StringBuilder();
+        for (int seg = 0; seg < segs; seg++) {
+            String key = best.id() + ":" + seg;
+            if (!s.done.contains(key)) {
+                Result res = buildSegment(level, s, best, seg, true);
+                RESULTS.put(key, res == Result.BUILT ? "built (" + (lastPath + lastBridge + lastFord) + " blocks)" : "skipped: " + lastSkip);
+                s.done.add(key);
+            }
+            what.append(seg == 0 ? "" : "; ").append("stretch ").append(seg + 1).append(' ').append(RESULTS.getOrDefault(key, "done before this start"));
+        }
+        s.setDirty();
+        // what is really there: the paved cells of these stretches and the biggest step between two of them
+        // heights are counted in half blocks (a slab is a half step)
+        int n = Math.min(cells.size(), segs * SEG), paved = 0, step = 0, jumps = 0, halves = 0, prev = Integer.MIN_VALUE, first = -1;
+        int[] ys = new int[n];
+        int blocked = 0;
+        String blocker = "";
+        for (int i = 0; i < n; i++) {
+            ys[i] = pavedTop(level, cells.get(i)[0], cells.get(i)[1]);
+            if (ys[i] == Integer.MIN_VALUE) {
+                prev = Integer.MIN_VALUE;
+                // land the road may not touch: someone's, the town's, or a generated structure
+                BlockPos at0 = new BlockPos(cells.get(i)[0], RoadKit.naturalTop(level, cells.get(i)[0], cells.get(i)[1]), cells.get(i)[1]);
+                if (!free(level, p.server, at0)) {
+                    blocked++;
+                    if (blocker.isEmpty()) {
+                        Land.Owner o = Land.ownerAt(p.server, level.dimension(), at0);
+                        blocker = (o != null ? o.label() : "a generated structure") + " at " + at0.getX() + " " + at0.getZ();
+                    }
+                }
+                continue;
+            }
+            paved++;
+            if (first < 0 && i >= 2 && ys[i] % 2 == 0) first = i;
+            if (prev != Integer.MIN_VALUE) {
+                int d = Math.abs(ys[i] - prev);
+                step = Math.max(step, d);
+                // a stair block as the upper cell is a ramp, not a jump
+                int[] up = cells.get(ys[i] > prev ? i : i - 1);
+                BlockState top = level.getBlockState(new BlockPos(up[0], Math.max(ys[i], prev) / 2 - 1, up[1]));
+                boolean ramp = top.is(Blocks.COBBLESTONE_STAIRS) || top.is(Blocks.MOSSY_COBBLESTONE_STAIRS);
+                if (d >= 2 && !ramp) jumps++;
+                else if (d >= 1) halves++;
+            }
+            prev = ys[i];
+        }
+        int at = first < 0 ? Math.min(n - 1, 2) : first;
+        int[] c = cells.get(at), ahead = cells.get(Math.min(cells.size() - 1, at + 28));
+        int y = first < 0 ? RoadKit.naturalTop(level, c[0], c[1]) + 1 : ys[at] / 2;
+        float yaw = (float) Math.toDegrees(Math.atan2(-(ahead[0] - c[0]), ahead[1] - c[1]));
+        p.teleportTo(level, c[0] + 0.5, y, c[1] + 0.5, yaw, 12f);
+        return Chat.info("ROAD " + best.from() + " to " + best.to() + ", " + best.length() + " blocks, start " + c[0] + " " + y + " " + c[1]
+                + ", paved " + paved + " of " + (n - blocked) + " cells, blocked " + blocked + (blocked > 0 ? " by " + blocker : "") + ", biggest step " + (step / 2.0) + ", jumps " + jumps + ", half steps and stairs " + halves
+                + " (" + ROUTES.getOrDefault(best.id(), "route planned before this start") + "; " + what + ")");
+    }
+
+    /**
+     * Twice the height of the top of the road surface in this column (path, bridge planks, ford gravel, or a slab half
+     * step), or Integer.MIN_VALUE where there is no road.
+     */
+    private static int pavedTop(ServerLevel level, int x, int z) {
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        int top = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
+        for (int y = top; y > top - 24; y--) {
+            BlockState b = level.getBlockState(m.set(x, y, z));
+            if (b.is(Blocks.COBBLESTONE_SLAB) || b.is(Blocks.MOSSY_COBBLESTONE_SLAB)) return 2 * y + 1;
+            if (b.is(Blocks.DIRT_PATH) || b.is(Blocks.SPRUCE_PLANKS) || b.is(Blocks.GRAVEL) || b.is(Blocks.COBBLESTONE_STAIRS)
+                    || b.is(Blocks.MOSSY_COBBLESTONE_STAIRS)) return 2 * y + 2;
+        }
+        return Integer.MIN_VALUE;
+    }
+
+    /**
+     * Boot check: from the town's road ends a network is planned (every road's points close together, none through the
+     * town); the first road's first stretch builds as a path you can walk: one block up or down at most from cell to
+     * cell, a signpost at its start. Null when fine (also when the town has no roads to start from).
+     */
+    @Nullable
+    static String selfTest(ServerLevel level, List<Watchtowers.Tower> towers) {
+        MinecraftServer server = level.getServer();
+        List<Node> nodes = new ArrayList<>();
+        for (RoadKit.End e : RoadKit.roadEnds(server)) nodes.add(new Node("Town", "end", e.x(), e.z()));
+        if (nodes.isEmpty()) {
+            KingdomCore.LOGGER.info("Wild roads check skipped: no town roads in this world");
+            return null;
+        }
+        for (Watchtowers.Tower t : towers) nodes.add(new Node(t.name(), "tower", t.x(), t.z()));
+        BlockPos town = RoadKit.townMiddle(server);
+        List<Road> plan = plan(level, nodes, town);
+        if (plan.isEmpty()) return "no road planned from " + (nodes.size() - towers.size()) + " town road ends to " + towers.size() + " towers";
+        for (Road r : plan) {
+            if (r.xs().length < 2) return "road to " + r.to() + " has no length";
+            for (int i = 0; i + 1 < r.xs().length; i++) {
+                double d = Math.hypot(r.xs()[i + 1] - r.xs()[i], r.zs()[i + 1] - r.zs()[i]);
+                if (d > STEP * 3) return "road to " + r.to() + " jumps " + (int) d + " blocks between two points";
+                if (town != null && i > 1 && Math.hypot(r.xs()[i] - town.getX(), r.zs()[i] - town.getZ()) < TOWN_KEEP_OUT - STEP * 2) {
+                    return "road to " + r.to() + " runs through the town's land at " + r.xs()[i] + " " + r.zs()[i];
+                }
+            }
+        }
+        Saved s = Saved.get(server);
+        List<Road> savedRoads = new ArrayList<>(s.roads);
+        boolean savedPlanned = s.planned;
+        Set<String> savedDone = new HashSet<>(s.done);
+        Map<String, Integer> savedHeights = new HashMap<>(s.heights);
+        try {
+            s.roads.clear();
+            s.roads.addAll(plan);
+            CELLS.clear();
+            Road r = plan.get(0);
+            List<int[]> cells = cells(r);
+            int to = Math.min(cells.size(), SEG);
+            for (int i = 0; i < Math.min(cells.size(), to + 8); i++) {
+                for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) level.getChunk((cells.get(i)[0] >> 4) + dx, (cells.get(i)[1] >> 4) + dz);
+            }
+            Result res = buildSegment(level, s, r, 0, true);
+            if (res != Result.BUILT) return "the first stretch of the road to " + r.to() + " didn't build (" + res + ")";
+            int laid = lastPath + lastBridge + lastFord;
+            if (laid < to * 2) return "the first stretch laid only " + laid + " road blocks for " + to + " cells";
+            if (cells.size() > 40 && lastSigns < 1) return "no signpost at the start of the road to " + r.to();
+            int prev = Integer.MIN_VALUE, walked = 0;
+            for (int i = 0; i < to; i++) {
+                int[] c = cells.get(i);
+                int y = RoadKit.naturalTop(level, c[0], c[1]);
+                if (!free(level, server, new BlockPos(c[0], y, c[1]))) {
+                    prev = Integer.MIN_VALUE;
+                    continue;
+                }
+                BlockState top = level.getBlockState(new BlockPos(c[0], y, c[1]));
+                if (!(top.is(Blocks.DIRT_PATH) || top.is(Blocks.SPRUCE_PLANKS) || top.is(Blocks.GRAVEL))) {
+                    return "road cell " + i + " at " + c[0] + " " + y + " " + c[1] + " is " + top.getBlock().getName().getString() + ", not road";
+                }
+                if (prev != Integer.MIN_VALUE && Math.abs(y - prev) > 1) return "the road steps " + Math.abs(y - prev) + " blocks at " + c[0] + " " + y + " " + c[1];
+                prev = y;
+                walked++;
+            }
+            KingdomCore.LOGGER.info("Wild roads check: {} roads planned, first stretch {} cells walked ({} path, {} bridge, {} ford, {} lamps)",
+                    plan.size(), walked, lastPath, lastBridge, lastFord, lastLamps);
+        } finally {
+            s.roads.clear();
+            s.roads.addAll(savedRoads);
+            s.planned = savedPlanned;
+            s.done.clear();
+            s.done.addAll(savedDone);
+            s.heights.clear();
+            s.heights.putAll(savedHeights);
+            CELLS.clear();
+        }
+        return null;
+    }
+
+    // ------------------------------------------------------------ saved
+
+    static final class Saved extends SavedData {
+        static final String FILE = "kingdom_core_wild_roads";
+        final List<Road> roads = new ArrayList<>();
+        /** Stretches built or skipped: "roadId:stretch". */
+        final Set<String> done = new HashSet<>();
+        /** The road height at the first and last cell of each built stretch: "roadId:cell". */
+        final Map<String, Integer> heights = new HashMap<>();
+        boolean planned;
+
+        static Saved get(MinecraftServer server) {
+            return server.overworld().getDataStorage().computeIfAbsent(new SavedData.Factory<>(Saved::new, Saved::load, null), FILE);
+        }
+
+        static Saved load(CompoundTag tag, HolderLookup.Provider lookup) {
+            Saved s = new Saved();
+            s.planned = tag.getBoolean("planned");
+            ListTag roads = tag.getList("roads", Tag.TAG_COMPOUND);
+            for (int i = 0; i < roads.size(); i++) {
+                CompoundTag r = roads.getCompound(i);
+                s.roads.add(new Road(r.getInt("id"), r.getString("from"), r.getString("to"), r.getString("toKind"),
+                        r.getIntArray("xs"), r.getIntArray("zs")));
+            }
+            ListTag done = tag.getList("done", Tag.TAG_STRING);
+            for (int i = 0; i < done.size(); i++) s.done.add(done.getString(i));
+            CompoundTag heights = tag.getCompound("heights");
+            for (String k : heights.getAllKeys()) s.heights.put(k, heights.getInt(k));
+            return s;
+        }
+
+        @Override
+        public CompoundTag save(CompoundTag tag, HolderLookup.Provider lookup) {
+            tag.putBoolean("planned", planned);
+            ListTag list = new ListTag();
+            for (Road r : roads) {
+                CompoundTag t = new CompoundTag();
+                t.putInt("id", r.id());
+                t.putString("from", r.from());
+                t.putString("to", r.to());
+                t.putString("toKind", r.toKind());
+                t.putIntArray("xs", r.xs());
+                t.putIntArray("zs", r.zs());
+                list.add(t);
+            }
+            tag.put("roads", list);
+            ListTag d = new ListTag();
+            for (String k : done) d.add(net.minecraft.nbt.StringTag.valueOf(k));
+            tag.put("done", d);
+            CompoundTag h = new CompoundTag();
+            for (Map.Entry<String, Integer> e : heights.entrySet()) h.putInt(e.getKey(), e.getValue());
+            tag.put("heights", h);
+            return tag;
+        }
+    }
+}

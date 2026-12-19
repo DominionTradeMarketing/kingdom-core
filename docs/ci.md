@@ -64,6 +64,9 @@ Merge by hand only if the pull request changes `.github/workflows/` (those can't
   tested (same git tree); otherwise it runs everything.
 - A green main Build publishes the client pack (its `deploy` job starts `publish-pack.yml`); xelabrain's `autodeploy.sh`
   puts it on the server within 2 minutes (see `server/xelabrain/SETUP.md`).
+- After each deploy the server posts the merged pull request titles to Discord `#updates` as patch notes
+  (`server/xelabrain/post-update-notes.py`). Titles starting with CI, play test, boot check, docs or build are left out.
+  Write every other title for players: what changed for them, in plain words.
 - Nightly at 2 AM Eastern: a full Build of main, every section.
 - **Play test with shaders** (how most players see the game): run Build by hand with `playtest_shaders` ticked. It adds
   Iris, Complementary and the pack's shader settings to the play test client and publishes to `playtest-results-shaders`
