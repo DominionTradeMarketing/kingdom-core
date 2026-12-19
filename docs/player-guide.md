@@ -69,6 +69,12 @@ Each `## ` heading becomes one page in Xela's notes.
 
 - You gain XP and levels from kills, bosses, quests, bounties, events and finding new places. Levels raise your damage, speed and hearts on their own; there are no points to spend.
 - New skills are bought at the Class Master (K opens your skills). Abilities go on Z, X, C and V.
+- Every class has its own stats, always on, with strengths and a weakness. The Class Master screen shows them under the skill tree (or hover the class name at the top):
+  - **Warrior**: +2 hearts, +10% melee damage, shrugs off 25% of knockback. Bow damage -25%, fire and magic hurt 10% more.
+  - **Assassin**: +10% attack speed, +6% movement speed. -1 heart, bow damage -15%.
+  - **Archer**: +8% movement speed, dodge cooldown 25% shorter. -1 heart, melee damage -25%.
+  - **Mage**: skill cooldowns 10% shorter, fire and magic hurt 20% less. -2 hearts, melee damage -30%.
+  - **Bastion**: +3 hearts, enemy hits hurt 8% less, shrugs off 40% of knockback, +15% healing received. -5% movement speed, melee damage -10%, dodge cooldown 20% longer.
 - Better gear comes from the Blacksmith and from bosses. Beating bosses in order opens the next tier.
 - Every weapon has its own rarity and perks. The Blacksmith can **reforge** one for coins: he makes 2 new versions at the same rarity and you take one or keep yours, so a weapon never gets worse by accident. He can also **raise its rarity** for coins once you have the level (Rare at 10, Epic at 20, Legendary at 30); that keeps everything and adds more. A clan's own Blacksmith does your first reforge each day for free.
 - Boss dungeons go in this order: Naga, Lich, Minoshroom, Hydra, Knight Phantoms, Ur-Ghast, Alpha Yeti, Snow Queen. The Dungeon Scout points the way, and each gate unlocks fast travel once you find it.

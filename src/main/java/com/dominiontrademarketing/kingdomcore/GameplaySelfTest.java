@@ -134,6 +134,7 @@ public final class GameplaySelfTest {
         out.add(part("wild sites: all 10 generate, guards lock the cache, own share each, journal pages", () -> com.dominiontrademarketing.kingdomcore.wild.WildSelfTest.run(level, hero, friend, center)));
         out.add(part("underground finds: Delver's Caches, Miner Camps, Crystal Grottos built in caves (one per square per layer, never under town)", () -> com.dominiontrademarketing.kingdomcore.wild.CaveFinds.worldTest(level, center)));
         out.add(part("player levels: XP, level ups, rewards, stats, powers, name badge, Level screen", () -> com.dominiontrademarketing.kingdomcore.level.LevelSelfTest.run(level, hero)));
+        out.add(part("class stats: every class has strengths and a weakness, and each one changes the player", () -> com.dominiontrademarketing.kingdomcore.skills.ClassStatHooks.selfTest(level, hero)));
         out.add(part("companions", () -> companions(level, hero, center)));
         out.add(part("companions fight: each one attacks in real AI ticks; Cleric heals and blesses, Vanguard taunts, Alchemist weakens; peaceful mobs left alone",
                 () -> companionsFight(level, hero, center)));

@@ -104,6 +104,10 @@ public final class SmokeTest {
         }
         KingdomCore.LOGGER.info("{}skills without code: {}", RESULT_PREFIX, missing);
         check(failures, "every skill has code", missing.isEmpty());
+        // class stats: no class without a strength and a weakness (kingdom_settings/class_stats.json)
+        List<String> noStats = com.dominiontrademarketing.kingdomcore.skills.ClassStatHooks.stats().problems(Definitions.classes().keySet());
+        KingdomCore.LOGGER.info("{}class stats problems: {}", RESULT_PREFIX, noStats);
+        check(failures, "every class has stats with a strength and a weakness", noStats.isEmpty());
         // Shops, bestiary and town NPC spots: every item, potion and icon must exist.
         check(failures, "market, alchemist and blacksmith shops", Definitions.shops().containsKey("market") && Definitions.shops().containsKey("alchemist") && Definitions.shops().containsKey("blacksmith"));
         List<String> badShop = new ArrayList<>();
