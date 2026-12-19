@@ -96,7 +96,7 @@ public final class CaveEntrances {
     /** Built but not yet written into the {@link EntranceBook} (that happens on the main thread). */
     static final Queue<Entrance> UNSAVED = new ConcurrentLinkedQueue<>();
     /** Why tries failed, for /kingdom admin ravines and the self test. */
-    static final AtomicLong NO_GROUND = new AtomicLong(), STEEP = new AtomicLong(), NO_CAVE = new AtomicLong();
+    static final AtomicLong NO_GROUND = new AtomicLong(), STEEP = new AtomicLong(), NO_CAVE = new AtomicLong(), NEAR_SITE = new AtomicLong();
 
     private CaveEntrances() {}
 
@@ -128,7 +128,7 @@ public final class CaveEntrances {
     }
 
     public static String failures() {
-        return "tries that failed: " + NO_GROUND.get() + " water/no ground, " + STEEP.get() + " too steep, " + NO_CAVE.get() + " no cave in reach";
+        return "tries that failed: " + NO_GROUND.get() + " water/no ground, " + STEEP.get() + " too steep, " + NO_CAVE.get() + " no cave in reach, " + NEAR_SITE.get() + " by a site";
     }
 
     // ------------------------------------------------------------------ the shape
@@ -183,6 +183,12 @@ public final class CaveEntrances {
             if (Math.hypot(sx - town.getX(), sz - town.getZ()) < TOWN_GAP) return null;
         }
         if (!anyDistance && crowded(sx, sz, null)) return null;
+        // never beside a wild site, a village or any other surface structure (person 2026-12-19 05:46 UTC: one dug into
+        // the slope under the Fallen Keep, -3727 256 -3342)
+        if (nearStructure(level, start, 1)) {
+            NEAR_SITE.incrementAndGet();
+            return null;
+        }
         int gy = level.getHeight(hm, sx, sz) - 1;
         BlockPos ground = new BlockPos(sx, gy, sz);
         BlockState top = level.getBlockState(ground);
@@ -255,6 +261,27 @@ public final class CaveEntrances {
             }
         }
         return bare >= 3 ? bare + " columns beside the stairs lower than the stairway, first at " + first.toShortString() : null;
+    }
+
+    /**
+     * A surface structure (wild site, village, ruin) reaches into the chunk holding {@code p} or one within
+     * {@code chunks} of it. Reads the chunks' structure references, so it works in world generation (where only loaded
+     * neighbours are read) and on the main thread alike.
+     */
+    public static boolean nearStructure(net.minecraft.world.level.LevelReader level, BlockPos p, int chunks) {
+        int cx = p.getX() >> 4, cz = p.getZ() >> 4;
+        for (int dx = -chunks; dx <= chunks; dx++) {
+            for (int dz = -chunks; dz <= chunks; dz++) {
+                net.minecraft.world.level.chunk.ChunkAccess c = level.getChunk(cx + dx, cz + dz,
+                        net.minecraft.world.level.chunk.status.ChunkStatus.STRUCTURE_REFERENCES, false);
+                if (c == null) continue;
+                for (var e : c.getAllReferences().entrySet()) {
+                    if (!e.getValue().isEmpty()
+                            && e.getKey().step() == net.minecraft.world.level.levelgen.GenerationStep.Decoration.SURFACE_STRUCTURES) return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** Block at step {@code i} along {@code d}, {@code w} toward {@code side}, at height {@code y}. */

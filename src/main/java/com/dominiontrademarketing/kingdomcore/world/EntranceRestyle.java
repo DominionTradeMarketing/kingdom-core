@@ -118,10 +118,10 @@ public final class EntranceRestyle {
         return Math.hypot(outside.getX() - town.getX(), outside.getZ() - town.getZ()) < CaveEntrances.TOWN_GAP;
     }
 
-    /** Closes an entrance up if it shouldn't be there: crowding a kept one, on kingdom land, or by town. */
+    /** Closes an entrance up if it shouldn't be there: crowding a kept one, on kingdom land, by town, broken, or by a site. */
     private static boolean closeIfUnwanted(ServerLevel level, CaveEntrances.Entrance e) {
         if (!CaveEntrances.crowded(e.outside().getX(), e.outside().getZ(), e.outside()) && !RavineFill.onKingdomLand(level, e.outside())
-                && !nearTown(level, e.outside()) && !broken(level, e)) return false;
+                && !nearTown(level, e.outside()) && !broken(level, e) && !CaveEntrances.nearStructure(level, e.outside(), 1)) return false;
         CaveEntrances.remove(level, e);
         EntranceBook.forget(level.getServer(), e.outside());
         REMOVED.incrementAndGet();
