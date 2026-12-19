@@ -72,6 +72,8 @@ public final class DiscordBridge {
         String serverName = "Kingdom Core";
         String serverAddress = "cried-welch.tun.ply.gg";
         boolean slashCommands = true;
+        /** Where /ask in game reaches Xela's helper (tools/xela/bot.py, this machine only). Empty: /ask is off in game. */
+        String xelaAskUrl = XelaAsk.DEFAULT_URL;
     }
 
     /** Things the bridge remembers between restarts. */
@@ -110,6 +112,12 @@ public final class DiscordBridge {
 
     public static boolean isEnabled() {
         return enabled;
+    }
+
+    /** The address of Xela's helper for /ask in game; empty when the owner turned it off. */
+    static String xelaAskUrl() {
+        String url = config.xelaAskUrl;
+        return url == null ? XelaAsk.DEFAULT_URL : url.trim();
     }
 
     // ---------------------------------------------------------------- setup

@@ -68,6 +68,7 @@ public final class SmokeTest {
         // Xela (tools/xela) reads the player command list; it must hold player commands and no op-only ones.
         List<String> playerCommands = com.dominiontrademarketing.kingdomcore.discord.PlayerCommandList.list(server);
         check(failures, "player command list for Xela", playerCommands.contains("/hub") && playerCommands.stream().anyMatch(c -> c.startsWith("/tpa "))
+                && playerCommands.contains("/ask <question>")
                 && playerCommands.stream().noneMatch(c -> c.startsWith("/kingdom admin") || c.startsWith("/op ")));
         check(failures, "5 base classes", Definitions.classes().values().stream().filter(c -> !c.spinOff()).count() == 5);
         // spin-off classes: every one has a base class, a trait, a way to unlock it and a hint saying how

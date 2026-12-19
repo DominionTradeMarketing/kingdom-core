@@ -32,7 +32,10 @@ Each `## ` heading becomes one page in Xela's notes.
 ## Asking Xela
 
 - Xela is the server's helper. Ask her about the game in Discord with `/ask`, `!ask your question`, or by mentioning the bot.
-- Reply to her answer to ask a follow-up.
+- In game, type `/ask your question` in chat, like `/ask how do I get a mount?`. Her answer shows up in your chat about 15 seconds later; keep playing while she thinks. Only you see your question and her answer.
+- Commands in her in-game answer are clickable: click one and it lands in your chat box.
+- One question at a time, with a few seconds between questions.
+- In Discord, reply to her answer to ask a follow-up.
 - She only knows what's in the game's data and this guide. If she isn't sure, check the ` menu or the guide (H) in game.
 
 ## Your first hour
@@ -78,6 +81,12 @@ Each `## ` heading becomes one page in Xela's notes.
 - Better gear comes from the Blacksmith and from bosses. Beating bosses in order opens the next tier.
 - Every weapon has its own rarity and perks. The Blacksmith can **reforge** one for coins: he makes 2 new versions at the same rarity and you take one or keep yours, so a weapon never gets worse by accident. He can also **raise its rarity** for coins once you have the level (Rare at 10, Epic at 20, Legendary at 30); that keeps everything and adds more. A clan's own Blacksmith does your first reforge each day for free.
 - Boss dungeons go in this order: Naga, Lich, Minoshroom, Hydra, Knight Phantoms, Ur-Ghast, Alpha Yeti, Snow Queen. The Dungeon Scout points the way, and each gate unlocks fast travel once you find it.
+
+## Gear tiers and boss alloys
+
+- Gear has 10 tiers. Tier 1 is bought from the Blacksmith. Every later piece is forged by the Blacksmith from your piece of the tier below, plus that tier's part (iron, then a boss alloy such as Naga Steel or Lichbound Silver, or a mined ingot) and one monster material for your class. The Gear tab (` menu, under Journey) lists your next piece and what you still need.
+- Boss alloys (Naga Steel, Lichbound Silver, Hydrafire Bronze and so on) are made by the Blacksmith for a fee, or free at a clan's Forge, from what that boss drops. You don't find them lying around.
+- Not sure where something comes from? Ask about it by name: every item has its own page in Xela's notes (where it drops, who sells or makes it, what it's for).
 
 ## Getting around
 
