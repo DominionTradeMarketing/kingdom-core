@@ -17,7 +17,9 @@ git -C "$T/repo" config user.email ci@example.com; git -C "$T/repo" config user.
 git -C "$T/repo" checkout -q -B main
 C1=$(git -C "$T/repo" rev-parse HEAD)
 echo x >> "$T/repo/README.md"; git -C "$T/repo" commit -qam "Merge pull request #5 (batch)" -m "Shiny new mounts (fixes the mounts play test)"
-echo y >> "$T/repo/README.md"; git -C "$T/repo" commit -qam "Merge pull request #6 (batch)" -m "CI: faster boot check"; C2=$(git -C "$T/repo" rev-parse HEAD)
+echo y >> "$T/repo/README.md"; git -C "$T/repo" commit -qam "Merge pull request #6 (batch)" -m "CI: faster boot check"
+echo z >> "$T/repo/README.md"; git -C "$T/repo" commit -qam "Merge pull request #7 (batch)" -m "Caves play test: wait for the mobs"
+echo w >> "$T/repo/README.md"; git -C "$T/repo" commit -qam "Merge pull request #8 (batch)" -m "Brighter nights, held torch light, lighting play test"; C2=$(git -C "$T/repo" rev-parse HEAD)
 mkdir -p "$T/repo/src/main/resources/data/kingdom_core/structure/town"
 echo x >> "$T/repo/src/main/resources/data/kingdom_core/structure/town/ci-marker"
 git -C "$T/repo" add -A; git -C "$T/repo" commit -qm "town change"; C3=$(git -C "$T/repo" rev-parse HEAD)
@@ -69,7 +71,7 @@ check "repo moved to the new commit" '[ "$(git -C "$T/repo" rev-parse HEAD)" = "
 check "no town change: town not re-placed, NPCs checked" '! logs | grep -q placeat && logs | grep -q "town npcs"'
 
 check "update notes: player-facing titles only, test asides dropped" \
-  'grep -qx -- "- Shiny new mounts" "$T/notes.txt" && ! grep -qi "boot check\|play test" "$T/notes.txt" && grep -q "desktop shortcut" "$T/notes.txt"'
+  'grep -qx -- "- Shiny new mounts" "$T/notes.txt" && grep -qx -- "- Brighter nights, held torch light" "$T/notes.txt" && ! grep -q "Caves" "$T/notes.txt" && ! grep -qi "boot check\|play test" "$T/notes.txt" && grep -q "desktop shortcut" "$T/notes.txt"'
 rm -f "$T/notes.txt"
 
 rm -f "$S/online"; N=$(wc -l < "$S/starts.txt"); bash "$AD"
