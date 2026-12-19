@@ -230,6 +230,33 @@ public final class CaveEntrances {
         return made;
     }
 
+    /**
+     * A built entrance whose stairway walls stand out of the land: the ground just outside the lining is lower than the
+     * step's roof (or the mouth) beside at least three steps of the first flight. Those were built on slopes before the
+     * check in {@link #clear} and get closed up. Returns where, or null when it sits in the ground.
+     */
+    @Nullable
+    public static String exposed(net.minecraft.world.level.LevelReader level, Entrance e) {
+        Direction d = e.dir(), side = e.steps2() > 0 ? e.turn() : d.getClockWise();
+        int sx = e.outside().getX() + d.getStepX() * 2, sz = e.outside().getZ() + d.getStepZ() * 2, gy = e.outside().getY() - 1;
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        int bare = 0;
+        BlockPos first = null;
+        for (Slice s : new Route(d, side, e.steps(), e.steps2()).slices(gy)) {
+            if (s.kind() != STAIRS || s.walk() != d) continue;
+            for (int w : new int[] {s.wFrom() - 2, s.wTo() + 2}) {
+                at(m, sx, sz, d, side, s.i(), w, 0);
+                if (!level.hasChunkAt(m)) return null;
+                int surf = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, m.getX(), m.getZ()) - 1;
+                if (surf < Math.min(gy, s.fy() + 4) - 2) {
+                    bare++;
+                    if (first == null) first = m.atY(surf).immutable();
+                }
+            }
+        }
+        return bare >= 3 ? bare + " columns beside the stairs lower than the stairway, first at " + first.toShortString() : null;
+    }
+
     /** Block at step {@code i} along {@code d}, {@code w} toward {@code side}, at height {@code y}. */
     private static BlockPos.MutableBlockPos at(BlockPos.MutableBlockPos m, int sx, int sz, Direction d, Direction side, int i, int w, int y) {
         return m.set(sx + d.getStepX() * i + side.getStepX() * w, y, sz + d.getStepZ() * i + side.getStepZ() * w);
@@ -239,9 +266,24 @@ public final class CaveEntrances {
         return canTouch.test(p) ? level.getHeight(hm, p.getX(), p.getZ()) - 1 : Integer.MIN_VALUE;
     }
 
-    /** The slice and its walls can be dug: in reach, no water or lava, nothing anyone built, no tree trunk above ground. */
-    private static boolean clear(WorldGenLevel level, int sx, int sz, Direction d, Direction side, Slice s, int gy, Predicate<BlockPos> canTouch) {
+    /**
+     * The slice and its walls can be dug: in reach, no water or lava, nothing anyone built, no tree trunk above ground,
+     * and the ground beside each step stands at least as high as the step's roof (or the mouth): on a slope falling
+     * away beside or along the stairs, the walls stood up out of the hillside (person 2026-12-19 05:17 UTC, screenshot
+     * at -3859 143 -2406).
+     */
+    private static boolean clear(WorldGenLevel level, int sx, int sz, Direction d, Direction side, Slice s, int gy, Heightmap.Types hm, Predicate<BlockPos> canTouch) {
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        if (s.kind() == STAIRS) {
+            for (int w : new int[] {s.wFrom() - 1, s.wTo() + 1}) {
+                int surf = surface(level, hm, at(m, sx, sz, d, side, s.i(), w, 0), canTouch);
+                if (surf == Integer.MIN_VALUE) return false;
+                if (surf < Math.min(gy, s.fy() + 4) - 1) {
+                    STEEP.incrementAndGet();
+                    return false;
+                }
+            }
+        }
         for (int w = s.wFrom() - 1; w <= s.wTo() + 1; w++) {
             for (int y = s.fy() - 1; y <= s.fy() + 5; y++) {
                 at(m, sx, sz, d, side, s.i(), w, y);
@@ -259,7 +301,7 @@ public final class CaveEntrances {
     private static Route straight(WorldGenLevel level, int sx, int gy, int sz, Direction d, Heightmap.Types hm, Predicate<BlockPos> canTouch) {
         Direction side = d.getClockWise();
         for (Slice s : new Route(d, side, STRAIGHT_MAX, 0).slices(gy)) {
-            if (!clear(level, sx, sz, d, side, s, gy, canTouch)) return null;
+            if (!clear(level, sx, sz, d, side, s, gy, hm, canTouch)) return null;
             if (s.kind() == STAIRS && s.i() >= MIN_STEPS && caveAhead(level, sx, sz, d, side, s, d, hm, canTouch)) return new Route(d, side, s.i(), 0);
         }
         return null;
@@ -270,7 +312,7 @@ public final class CaveEntrances {
         List<Slice> all = new Route(d, side, a, SECOND_MAX).slices(gy);
         int k = 0;
         for (Slice s : all) {
-            if (!clear(level, sx, sz, d, side, s, gy, canTouch)) return null;
+            if (!clear(level, sx, sz, d, side, s, gy, hm, canTouch)) return null;
             boolean second = s.kind() == STAIRS && s.walk() != d;
             if (second) {
                 k++;

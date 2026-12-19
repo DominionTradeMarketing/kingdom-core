@@ -33,7 +33,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
  */
 public final class EntranceRestyle {
     /** 4: also closes up entrances that crowd another, sit by town or were cut by a road; lines up to the grass. */
-    public static final int VERSION = 4;
+    public static final int VERSION = 5;
     private static final long BUDGET_NS = 2_000_000L;
     private static final Queue<Long> QUEUE = new ConcurrentLinkedQueue<>();
     private static final Set<Long> QUEUED = ConcurrentHashMap.newKeySet();
@@ -136,7 +136,8 @@ public final class EntranceRestyle {
         BlockPos far = e.outside().relative(e.dir(), e.steps() + CaveEntrances.LANDING + 4);
         BlockPos side = far.relative(e.turn(), CaveEntrances.GAP + 2);
         if (!level.hasChunkAt(e.outside()) || !level.hasChunkAt(far) || !level.hasChunkAt(side)) return false;
-        return RavineFill.walkable(level, e) != null;
+        // walls standing out of a hillside (built on a slope before the slope check): closed up too
+        return RavineFill.walkable(level, e) != null || CaveEntrances.exposed(level, e) != null;
     }
 
     /** Looks for old-style entrances in one chunk and lines them. Returns how many. */
@@ -269,6 +270,9 @@ public final class EntranceRestyle {
         if (byStair == null || !byStair.outside().equals(e.outside()) || byStair.dir() != e.dir()) {
             bad.add("entrance " + e + " not found again from its step at " + step3.toShortString() + " (got " + byStair + ")");
         }
+        // a freshly built one sits in the ground: not taken for one whose walls stand out of a hillside
+        String bare = CaveEntrances.exposed(level, e);
+        if (bare != null) bad.add("new entrance " + e + " counted as standing out of the land: " + bare);
         int changed = CaveEntrances.remove(level, e);
         EntranceBook.forget(level.getServer(), e.outside());
         Direction d = e.dir(), side = e.steps2() > 0 ? e.turn() : d.getClockWise();

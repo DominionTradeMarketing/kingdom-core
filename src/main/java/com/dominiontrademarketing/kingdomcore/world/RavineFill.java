@@ -689,6 +689,9 @@ public final class RavineFill {
                 walked++;
                 String walk = walkable(level, e);
                 if (walk != null) bad.add("entrance " + e + ": " + walk);
+                // and sitting in the land, not standing out of a hillside
+                String bare = CaveEntrances.exposed(level, e);
+                if (bare != null) bad.add("entrance " + e + " stands out of the land: " + bare);
                 // and nothing to sink into where you stand
                 for (int i = -1; i <= 1; i++) {
                     BlockPos p = e.outside().relative(e.dir(), i);
