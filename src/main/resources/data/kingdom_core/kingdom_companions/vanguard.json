@@ -2,6 +2,12 @@
   "_comment": "Tank. Every interval pulls monsters near off you onto itself (taunt); only when it pulls some, everyone near gets Resistance (amount = level) for buff_seconds. Rebalanced 2026-12-18: Resistance was on all the time. Draft numbers.",
   "name": "Vanguard",
   "role": "Tank",
+  "look_name": "Traveler",
+  "looks": {
+    "steel_guard": { "name": "Steel Guard", "texture": "kingdom_core:textures/entity/companion/vanguard_steel_guard.png" },
+    "crimson_knight": { "name": "Crimson Knight", "texture": "kingdom_core:textures/entity/companion/vanguard_crimson_knight.png" },
+    "black_bulwark": { "name": "Black Bulwark", "texture": "kingdom_core:textures/entity/companion/vanguard_black_bulwark.png" }
+  },
   "summary": "Pulls monsters off you and your party onto itself, and raises a shield wall when it does (a few seconds of Resistance for everyone near). Takes the beating so you don't.",
   "ability": "taunt",
   "amount": 1,

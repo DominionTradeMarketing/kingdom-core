@@ -83,6 +83,7 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.qol.QolItems.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.mining.MiningContent.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.wild.WildBlocks.register(modEventBus);
+        com.dominiontrademarketing.kingdomcore.relic.Relics.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.world.WorldGen.register(modEventBus);
         SkillRegistry.init();
         modEventBus.addListener(KingdomPayloads::register);
@@ -90,6 +91,7 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.look.SheathedWeapons.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.look.GearLooks.register(modEventBus);
         if (FMLEnvironment.dist == Dist.CLIENT) {
+            com.dominiontrademarketing.kingdomcore.anim.MageCastFx.configure(modContainer);
             KingdomClient.init(modEventBus);
         }
 

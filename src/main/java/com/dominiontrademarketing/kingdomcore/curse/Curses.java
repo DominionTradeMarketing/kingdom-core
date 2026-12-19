@@ -51,6 +51,8 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
  * <li>Vampire: melee hits heal you, night vision at night, and at night the curse key (Y) is a bat dash. Sunlight
  * burns you unless you wear a helmet; food heals half as much (see qol.NoHunger); blood vials heal you.</li>
  * <li>Cure: the town Alchemist lifts a curse for coins.</li>
+ * <li>The Werewolf and Vampire spin-off classes master their curse: its gifts without its chains, cursed or not
+ * (see {@link #masters} and {@link #mastersBlood}).</li>
  * </ul>
  */
 public final class Curses {
@@ -90,6 +92,29 @@ public final class Curses {
      */
     public static boolean masters(ServerPlayer player) {
         return WOLF_CLASS.equals(record(player).classId);
+    }
+
+    /** The Vampire spin-off class (kingdom_classes/vampire.json): it masters the blood, curse or not. */
+    public static final String BLOOD_CLASS = "vampire";
+
+    /**
+     * Vampire class (trait Nightblood): life steal, blood vials and the bat dash by day or night, and none of the
+     * curse's downsides (the sun doesn't burn, food heals in full). Works even after the curse is lifted.
+     */
+    public static boolean mastersBlood(ServerPlayer player) {
+        return BLOOD_CLASS.equals(record(player).classId);
+    }
+
+    /** True for anyone with a vampire's gifts: the curse, or the Vampire class. */
+    public static boolean isVampire(ServerPlayer player) {
+        PlayerRecord r = record(player);
+        return VAMPIRE.equals(r.curse) || BLOOD_CLASS.equals(r.classId);
+    }
+
+    /** Food heals a cursed vampire half as much; a Vampire by class has mastered that too. */
+    public static boolean foodHalved(ServerPlayer player) {
+        PlayerRecord r = record(player);
+        return VAMPIRE.equals(r.curse) && !BLOOD_CLASS.equals(r.classId);
     }
 
     /** After a class change: someone who is a wolf only through the Werewolf class turns back right away. */
@@ -183,12 +208,13 @@ public final class Curses {
             return;
         }
         String curse = record(player).curse;
-        if (curse.isEmpty()) {
+        boolean blood = mastersBlood(player);
+        if (curse.isEmpty() && !blood) {
             player.displayClientMessage(Component.literal("You carry no curse.").withStyle(ChatFormatting.GRAY), true);
             return;
         }
         boolean night = isNight(player.level());
-        if (curse.equals(WEREWOLF)) {
+        if (curse.equals(WEREWOLF) && !blood) {
             if (inWolfForm(player)) {
                 if (fullMoon(player.level()) && night) {
                     player.displayClientMessage(Component.literal("The full moon won't let you go.").withStyle(ChatFormatting.RED), true);
@@ -202,7 +228,7 @@ public final class Curses {
             }
             return;
         }
-        if (!night) {
+        if (!night && !blood) {
             player.displayClientMessage(Component.literal("Bat form only works at night.").withStyle(ChatFormatting.GRAY), true);
             return;
         }
@@ -259,7 +285,8 @@ public final class Curses {
         } else if (!curse.equals(WEREWOLF) && inWolfForm(player)) {
             turnBack(player, false); // cured, or left the Werewolf class while a wolf
         }
-        if (curse.isEmpty()) return;
+        boolean blood = mastersBlood(player);
+        if (curse.isEmpty() && !blood) return;
         boolean night = isNight(player.level());
         if (curse.equals(WEREWOLF) && !masters(player)) {
             if (!night && inWolfForm(player)) {
@@ -269,9 +296,11 @@ public final class Curses {
                 turn(player);
             }
             if (inWolfForm(player)) wolfEffects(player);
-        } else if (curse.equals(VAMPIRE)) {
+        }
+        if (curse.equals(VAMPIRE) || blood) {
             if (night) player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 300, 0, true, false, true));
-            if (inSunlight(player) && player.getItemBySlot(EquipmentSlot.HEAD).isEmpty()
+            // Nightblood: the sun has no hold on a Vampire by class
+            if (!blood && inSunlight(player) && player.getItemBySlot(EquipmentSlot.HEAD).isEmpty()
                     && !player.hasEffect(MobEffects.FIRE_RESISTANCE) && !player.isCreative() && !player.isSpectator()) {
                 player.igniteForSeconds(3);
             }
@@ -300,8 +329,8 @@ public final class Curses {
     /** Vampires heal a fifth of the melee damage they deal. */
     public static void onDamageDealt(LivingDamageEvent.Post event) {
         if (!(event.getSource().getDirectEntity() instanceof ServerPlayer attacker) || event.getNewDamage() <= 0) return;
-        if (!VAMPIRE.equals(record(attacker).curse) || event.getEntity() == attacker) return;
-        attacker.heal(event.getNewDamage() * 0.2f);
+        if (!isVampire(attacker) || event.getEntity() == attacker) return;
+        attacker.heal(event.getNewDamage() * 0.2f * com.dominiontrademarketing.kingdomcore.skills.SpinOffSkills.lifeStealBoost(attacker));
         attacker.serverLevel().sendParticles(VampireNoble.BLOOD, event.getEntity().getX(), event.getEntity().getY() + 1,
                 event.getEntity().getZ(), 6, 0.3, 0.4, 0.3, 0);
     }
@@ -312,7 +341,7 @@ public final class Curses {
     public static void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         ItemStack stack = event.getItemStack();
-        if (stack.getItem() != ModItems.drop("blood_vial") || !VAMPIRE.equals(record(player).curse)) return;
+        if (stack.getItem() != ModItems.drop("blood_vial") || !isVampire(player)) return;
         stack.consume(1, player);
         player.heal(6.0f);
         player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.GENERIC_DRINK, SoundSource.PLAYERS, 1.0f, 0.8f);
@@ -337,6 +366,10 @@ public final class Curses {
         String curse = record(player).curse;
         if (masters(player)) {
             return Component.literal("Moonblood: you master the wolf" + (inWolfForm(player) ? " (wolf form)" : "") + ". Press Y any time to turn or turn back."
+                    + (curse.isEmpty() ? "" : " Curse: " + title(curse) + ".")).withStyle(ChatFormatting.DARK_RED);
+        }
+        if (mastersBlood(player)) {
+            return Component.literal("Nightblood: you master the blood. Your hits heal you, the sun can't burn you, and Y is a bat dash any time."
                     + (curse.isEmpty() ? "" : " Curse: " + title(curse) + ".")).withStyle(ChatFormatting.DARK_RED);
         }
         if (curse.isEmpty()) return Chat.info("You carry no curse.");

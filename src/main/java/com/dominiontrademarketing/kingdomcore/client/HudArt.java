@@ -42,13 +42,26 @@ public final class HudArt {
         int left = Math.round(capL * (float) h / texH);
         int right = Math.round(capR * (float) h / texH);
         int mid = Math.max(1, w - left - right);
-        g.enableScissor(x, y, x + sw, y + h);
+        scissor(g, x, y, x + sw, y + h);
         RenderSystem.enableBlend();
         g.blit(tex(name), x, y, left, h, 0f, 0f, capL, texH, texW, texH);
         g.blit(tex(name), x + left, y, mid, h, (float) capL, 0f, texW - capL - capR, texH, texW, texH);
         g.blit(tex(name), x + left + mid, y, right, h, (float) (texW - capR), 0f, capR, texH, texW, texH);
         RenderSystem.disableBlend();
         g.disableScissor();
+    }
+
+    /**
+     * enableScissor takes screen-space GUI coordinates and ignores the pose, but the bottom HUD is drawn scaled
+     * (Nav.pushBottom), so the box is moved through the pose first. Without this the clip sat where the unscaled bar
+     * would be and cut the whole health bar away (person, 2026-12-19: "Healthbar glitched").
+     */
+    static void scissor(GuiGraphics g, int x0, int y0, int x1, int y1) {
+        org.joml.Matrix4f m = g.pose().last().pose();
+        org.joml.Vector4f a = m.transform(new org.joml.Vector4f(x0, y0, 0, 1));
+        org.joml.Vector4f b = m.transform(new org.joml.Vector4f(x1, y1, 0, 1));
+        g.enableScissor((int) Math.floor(Math.min(a.x, b.x)), (int) Math.floor(Math.min(a.y, b.y)),
+                (int) Math.ceil(Math.max(a.x, b.x)), (int) Math.ceil(Math.max(a.y, b.y)));
     }
 
     /** A 32x32 icon drawn at {@code size x size}. */

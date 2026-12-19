@@ -2,6 +2,12 @@
   "_comment": "Support. Every interval gives everyone near Strength (amount = level) for buff_seconds; flasks weaken monsters. Rebalanced 2026-12-18: Strength was on all the time. Draft numbers.",
   "name": "Alchemist",
   "role": "Support",
+  "look_name": "Traveler",
+  "looks": {
+    "field_brewer": { "name": "Field Brewer", "texture": "kingdom_core:textures/entity/companion/alchemist_field_brewer.png" },
+    "royal_brewer": { "name": "Royal Brewer", "texture": "kingdom_core:textures/entity/companion/alchemist_royal_brewer.png" },
+    "bog_witch": { "name": "Bog Witch", "texture": "kingdom_core:textures/entity/companion/alchemist_bog_witch.png" }
+  },
   "summary": "Throws a war tonic every few seconds (Strength for you and your party for a short while) and flasks that weaken monsters so they hit softer.",
   "ability": "strength",
   "amount": 1,

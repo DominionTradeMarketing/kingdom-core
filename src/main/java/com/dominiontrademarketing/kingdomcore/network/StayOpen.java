@@ -39,6 +39,10 @@ public final class StayOpen {
     /** Screens sent to each player, so "the command opened something else" can be told. */
     private static final Map<UUID, Integer> SCREENS = new HashMap<>();
     private static final Set<UUID> IN_STAY = new HashSet<>();
+    /** The button command running inside {@code ui stay} right now. */
+    private static final Map<UUID, String> ACTION = new HashMap<>();
+    /** Commands that only show something (safe to run again to refresh what they opened). */
+    private static final java.util.regex.Pattern NAVIGATION = java.util.regex.Pattern.compile("\\b(page|open|show|view|list|info)\\b");
 
     private StayOpen() {}
 
@@ -83,7 +87,14 @@ public final class StayOpen {
         UUID id = player.getUUID();
         String title = json.has("title") ? json.get("title").getAsString() : "";
         String refresh;
-        if (IN_STAY.contains(id)) refresh = title.equals(TITLE.get(id)) ? REFRESH.get(id) : null;
+        if (IN_STAY.contains(id)) {
+            // the same dialog keeps its opener; a page that a button opened ("kingdom companion page wolfhound")
+            // refreshes by opening that page again, so its own buttons stay open too. Other actions that opened
+            // a different dialog may not be safe to run twice: those dialogs close after an action, as before.
+            String action = ACTION.get(id);
+            refresh = title.equals(TITLE.get(id)) ? REFRESH.get(id)
+                    : action != null && NAVIGATION.matcher(action).find() ? action : null;
+        }
         else refresh = Integer.valueOf(player.server.getTickCount()).equals(OPENER_TICK.get(id)) ? OPENER.get(id) : null;
         if (refresh == null) REFRESH.remove(id);
         else REFRESH.put(id, refresh);
@@ -108,10 +119,12 @@ public final class StayOpen {
         int before = SCREENS.getOrDefault(id, 0);
         AbstractContainerMenu menu = player.containerMenu;
         IN_STAY.add(id);
+        ACTION.put(id, command);
         try {
-            player.server.getCommands().performPrefixedCommand(player.createCommandSourceStack(), command);
+            run(player, command);
         } finally {
             IN_STAY.remove(id);
+            ACTION.remove(id);
         }
         if (SCREENS.getOrDefault(id, 0) != before || player.containerMenu != menu) return;
         if (refresh != null) reopen(player, refresh);
@@ -128,7 +141,22 @@ public final class StayOpen {
             }
             return;
         }
-        player.server.getCommands().performPrefixedCommand(player.createCommandSourceStack(), refresh);
+        run(player, refresh);
+    }
+
+    /**
+     * Runs a command right now. Not performPrefixedCommand: run from inside a command (this one runs inside
+     * /kingdom ui stay), that only queues it until this command is done, so "did it open a screen?" would always be
+     * no, and the refresh would land after the action's own screen (play test: a companion's page came up and the
+     * Companions list straight back over it).
+     */
+    private static void run(ServerPlayer player, String command) {
+        try {
+            player.server.getCommands().getDispatcher().execute(command, player.createCommandSourceStack());
+        } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
+            player.sendSystemMessage(net.minecraft.network.chat.Component.literal(e.getMessage())
+                    .withStyle(net.minecraft.ChatFormatting.RED));
+        }
     }
 
     @Nullable

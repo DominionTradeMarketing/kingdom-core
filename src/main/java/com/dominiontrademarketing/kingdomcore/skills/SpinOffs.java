@@ -123,6 +123,7 @@ public final class SpinOffs {
     /** Every 5 seconds: unlock checks (level, curse and kill statistics change in many places). */
     public static void tick(MinecraftServer server) {
         if (server.getTickCount() % 100 != 37) return;
+        AssassinSpinOffSkills.prune(server.getTickCount());
         for (ServerPlayer p : server.getPlayerList().getPlayers()) checkUnlocks(p);
     }
 

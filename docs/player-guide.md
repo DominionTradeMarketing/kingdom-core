@@ -94,6 +94,7 @@ Each `## ` heading becomes one page in Xela's notes.
 - `/hub` takes you to town. `/sethome` and `/home` for your own home point.
 - `/tpa <player>` asks to teleport to a friend, `/tpahere <player>` asks them to come to you.
 - Mounts: buy or earn one at the Stablemaster, then whistle for it with Alt+R. Ctrl+R opens the Mount Journal.
+- Companions: the **Companions** tab (beside Mounts in the ` menu, or `/kingdom companion`) lists your companions. Click one to call it, give it a name of your own (up to 16 letters) or change its look: each companion has 4 looks, all free. G calls or dismisses your companion.
 
 ## Playing with friends
 
@@ -118,15 +119,26 @@ Each `## ` heading becomes one page in Xela's notes.
 - Titles come from bosses, hunts, the bestiary, world events, Daily Chests and finished collections.
 - Collections count what you gather (bones, ores, logs, crops, monster trophies). Each tier pays coins once.
 
+## Legendary relics
+
+- Seven relics from old myths rest in the world: the Golden Fleece, Excalibur, the Holy Grail, Mjölnir, Pandora's Box, the Philosopher's Stone and Gjallarhorn. **Only one of each exists**, and you can carry **one relic** at a time.
+- Open the Relics page with `/relics`, or from the **Legendary relics** button in your Journal. It shows where each relic is, who holds it and your clues.
+- Each relic opens after a boss: Fleece after the Naga, Excalibur after the Lich (and level 15), Grail after the Minoshroom, Mjölnir after the Hydra, Pandora's Box after the Knight Phantoms, the Stone after the Ur-Ghast, Gjallarhorn after the Alpha Yeti.
+- **Finding one:** Wild Caches sometimes hold a relic clue page. Three pages lead you there: the legend, then how far and which way from town, then the exact X and Z. You are never more than three caches from the next page.
+- **Earning one:** right-click the pedestal at the relic's resting place. Excalibur only asks that you are worthy. The Stone asks for a royal gem. The others have guardians to beat first (bring friends: everyone in the fight may take it, the first to take it holds it). At the Lost Chapel you also choose a cup. Choose humbly.
+- A relic gives one new trick, not bigger numbers. Excalibur and Mjölnir hit like the best weapon tier you have unlocked, whatever your class.
+- A relic **can't be dropped, stored, traded or lost on death**. If it leaves your bag it comes back.
+- To earn a different relic, give yours back first on the Relics page. A relic also goes home by itself if its holder doesn't play for 14 days. Then anyone worthy can earn it.
+
 ## Where to find things (menu)
 
-- Press ` (the key under Esc) for the Kingdom menu. Every screen is a tab there: Profile, Looks, Quests, Bosses, Skills, Level, Stronger, Pouch, Bestiary, Town, World map, Travel, Mounts, Party, Kingdom, Journal, Guide.
+- Press ` (the key under Esc) for the Kingdom menu. Every screen is a tab there: Profile, Looks, Quests, Bosses, Skills, Level, Stronger, Pouch, Bestiary, Town, World map, Travel, Mounts, Companions, Party, Kingdom, Journal, Guide.
 - Not sure what to do next? The box on the right of your screen always shows your next step with an arrow. The **Stronger** tab lists every way to grow and who helps. The **Bosses** tab shows the boss path.
 - Most things in town are done by right-clicking the NPC who handles them (see the town NPC list).
 
-## Things that are not in the menu (companions, mining, shops, bank)
+## Things that are not in the menu (mining, shops, bank)
 
-- These things have **no tab** of their own: companions (open the **Party** tab and click Companions, or type `/kingdom companion`; G calls or dismisses your companion, and only that: rings, amulet and charm slots open from the small button beside your character in the inventory), mining rank and perks (type `/kingdom mining`), shops, the Blacksmith and the bank (talk to the NPC in town, or type `/blacksmith`, `/market`, `/bank` to go there).
+- These things have **no tab** of their own: rings, amulet and charm slots (the small button beside your character in the inventory; the G key only calls or dismisses your companion), mining rank and perks (type `/kingdom mining`), shops, the Blacksmith and the bank (talk to the NPC in town, or type `/blacksmith`, `/market`, `/bank` to go there).
 
 ## Sending coins to a friend
 

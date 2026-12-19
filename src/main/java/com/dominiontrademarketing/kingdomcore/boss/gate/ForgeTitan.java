@@ -67,11 +67,11 @@ public class ForgeTitan extends GateBoss {
     public static final int PLATE_RIGHT = 0, PLATE_LEFT = 1, PLATE_BACK = 2, PLATES = 3;
     public static final List<String> PLATE_BONES = List.of("plate_right_arm", "plate_left_arm", "plate_back");
 
-    public static final int SLAM_WINDUP = 28, SLAM_EVERY = 150, SLAM_EVERY_ENRAGED = 100, STUCK_TICKS = 50;
+    public static final int SLAM_WINDUP = 28, SLAM_EVERY = 120, SLAM_EVERY_ENRAGED = 85, STUCK_TICKS = 50;
     public static final double SLAM_RADIUS = 6.5, SLAM_RADIUS_ENRAGED = 8.0, SHOCK_MAX = 16, SHOCK_SPEED = 0.6;
-    public static final int POUR_WINDUP = 32, POUR_BURN = 80, POUR_EVERY = 220, OVERHEAT_TICKS = 80;
+    public static final int POUR_WINDUP = 32, POUR_BURN = 80, POUR_EVERY = 180, OVERHEAT_TICKS = 80;
     public static final double LANE_LENGTH = 16, LANE_HALF_WIDTH = 1.1;
-    public static final int CLAW_WINDUP = 22, CLAW_EVERY = 150;
+    public static final int CLAW_WINDUP = 18, CLAW_EVERY = 70;
     public static final double CLAW_FROM = 9, CLAW_SAFE = 6;
 
     private static final EntityDataAccessor<Byte> BROKEN = SynchedEntityData.defineId(ForgeTitan.class, EntityDataSerializers.BYTE);
@@ -93,7 +93,7 @@ public class ForgeTitan extends GateBoss {
     private int pours;
     private final List<Vec3[]> lanes = new ArrayList<>();
     private final Map<UUID, Long> burnHit = new HashMap<>();
-    private int clawCooldown = 70;
+    private int clawCooldown = 50;
     private int clawTimer = -1;
     @Nullable private UUID clawTarget;
     private long backHintTick;
@@ -103,7 +103,7 @@ public class ForgeTitan extends GateBoss {
     }
 
     public static AttributeSupplier.Builder createAttributes() {
-        return gateAttributes(14, 0.22);
+        return gateAttributes(14, 0.29);
     }
 
     @Override
