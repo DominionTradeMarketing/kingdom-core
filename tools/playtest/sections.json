@@ -224,6 +224,7 @@
     ],
     "bosses": [
       "src/main/java/com/dominiontrademarketing/kingdomcore/boss/**",
+      "src/main/resources/data/kingdom_core/damage_type/**",
       "src/main/java/com/dominiontrademarketing/kingdomcore/curse/**",
       "src/main/java/com/dominiontrademarketing/kingdomcore/registry/ModBosses.java",
       "src/main/java/com/dominiontrademarketing/kingdomcore/registry/ModEffects.java",

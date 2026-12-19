@@ -146,6 +146,11 @@ public class KingdomCore {
         bus.addListener(com.dominiontrademarketing.kingdomcore.dungeon.PowerScaling::onIncomingDamage);
         bus.addListener(DungeonManager::onLogin);
         bus.addListener(DungeonManager::onIncomingDamage);
+        // Gate boss fight rules on top of Twilight Forest: the Hydra moves, telegraphs and opens up; archers can provoke the Alpha Yeti.
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.HydraFight::onEntityTick);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.HydraFight::onAttack);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.HydraFight::onProjectileImpact);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.AlphaYetiRules::onProjectileImpact);
         bus.addListener(DungeonManager::onEntityJoin);
         // Land protection: town, spawn, boss gates, dungeons and clan kingdoms.
         bus.addListener(Land::onBreak);
@@ -280,6 +285,8 @@ public class KingdomCore {
     private static void onServerStopped(ServerStoppedEvent event) {
         DungeonManager.reset();
         com.dominiontrademarketing.kingdomcore.travel.FastTravel.reset();
+        com.dominiontrademarketing.kingdomcore.boss.HydraFight.reset();
+        com.dominiontrademarketing.kingdomcore.boss.AlphaYetiRules.reset();
         com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.reset();
         com.dominiontrademarketing.kingdomcore.dungeon.BossGates.reset();
         TownBuilder.reset();

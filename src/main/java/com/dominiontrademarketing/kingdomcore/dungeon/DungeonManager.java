@@ -1184,7 +1184,8 @@ public final class DungeonManager {
                 parts++;
                 var hit = new net.neoforged.neoforge.event.entity.player.AttackEntityEvent(tester, part);
                 net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(hit);
-                if (hit.isCanceled()) blocked.add("part " + EntityType.getKey(part.getType()));
+                // The Hydra's own handler takes every swing on its parts and deals the damage itself (BossSoloSelfTest checks it lands).
+                if (hit.isCanceled() && !com.dominiontrademarketing.kingdomcore.boss.BossParts.isHydra(boss)) blocked.add("part " + EntityType.getKey(part.getType()));
                 break;
             }
         }
@@ -1195,8 +1196,12 @@ public final class DungeonManager {
             }
             if (levers < 4) blocked.add("only " + levers + " ghast trap levers");
         }
+        // Every class can hurt it: sword, arrow, skill or staff bolt (the Hydra's parts, the Lich unshielded, the Alpha
+        // Yeti provoked by arrows).
+        String solo = com.dominiontrademarketing.kingdomcore.boss.BossSoloSelfTest.run(level, bosses, center);
+        if (!solo.startsWith("ok")) blocked.add("class damage " + solo);
         String result = "boss=" + EntityType.getKey(bosses.get(0).getType()) + " x" + bosses.size() + " homePos=" + allHome + " scaled=" + scaled
-                + " mechanics=" + (blocked.isEmpty() ? "ok(parts " + parts + ")" : "blocked" + blocked)
+                + " mechanics=" + (blocked.isEmpty() ? "ok(parts " + parts + ")" : "blocked" + blocked) + " classes=" + solo
                 + " loot=" + loot[0] + "+" + loot[1]
                 + " floor=" + floor.getBlock() + " barrier=" + barrier.getBlock();
         bosses.forEach(Entity::discard);
