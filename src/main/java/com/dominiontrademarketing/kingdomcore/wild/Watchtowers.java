@@ -112,6 +112,14 @@ public final class Watchtowers {
     // ------------------------------------------------------------ plan
 
     /** The planned towers, or empty while planning (first start of a world: a few seconds, off the main thread). */
+    /** True once the towers' spots are worked out (the wild roads wait for it). */
+    public static boolean planned(MinecraftServer server) {
+        return Saved.get(server).planned;
+    }
+
+    /** The plan the boot check made, for the checks that build on it (wild roads). */
+    static List<Tower> lastTestPlan = List.of();
+
     public static List<Tower> towers(MinecraftServer server) {
         Saved s = Saved.get(server);
         if (!s.planned && !planning) startPlan(server);
@@ -305,7 +313,7 @@ public final class Watchtowers {
                 double d = Math.hypot(x - me.getX(), z - me.getZ());
                 if (d > POINTER_SITE || d >= best) continue;
                 best = d;
-                text = "Explore: " + WildSites.siteName(f[0]) + " (marked from a tower)";
+                text = "Explore: " + WildSites.siteName(f[0]);
                 bx = x; by = y; bz = z;
             } catch (NumberFormatException ignored) {
                 // a bad entry: skip it
@@ -319,7 +327,7 @@ public final class Watchtowers {
             if (d > POINTER_TOWER || d >= best) continue;
             best = d;
             BlockPos door = saved.built.get(t.id());
-            text = "Explore: climb " + t.name() + " and ring its bell";
+            text = "Explore: " + t.name() + ", ring its bell";
             bx = t.x(); by = door != null ? door.getY() : me.getY(); bz = t.z();
         }
         if (text == null) return null;
@@ -348,6 +356,16 @@ public final class Watchtowers {
     }
 
     /** Builds a tower if its land is loaded and free. {@code test} skips the player checks (boot check). */
+    /** True if a spot or anything within about {@code r} blocks of it belongs to a kingdom, the town or a protected zone. */
+    static boolean nearClaim(MinecraftServer server, ServerLevel level, int x, int z, int r) {
+        for (int dx = -r; dx <= r; dx += r / 2) {
+            for (int dz = -r; dz <= r; dz += r / 2) {
+                if (Land.ownerAt(server, level.dimension(), new BlockPos(x + dx, 64, z + dz)) != null) return true;
+            }
+        }
+        return false;
+    }
+
     static Result tryBuild(ServerLevel level, Tower t, boolean test) {
         ChunkPos c = new ChunkPos(new BlockPos(t.x(), 0, t.z()));
         for (int dx = -1; dx <= 1; dx++) {
@@ -357,7 +375,9 @@ public final class Watchtowers {
         }
         MinecraftServer server = level.getServer();
         BlockPos mid = new BlockPos(t.x(), 64, t.z());
-        if (Land.ownerAt(server, level.dimension(), mid) != null) return Result.SKIPPED;
+        // not on or within 32 blocks of a kingdom, the town or a protected place (person 2026-12-18: a wild structure
+        // stood inside their kingdom)
+        if (nearClaim(server, level, t.x(), t.z(), 32)) return Result.SKIPPED;
         if (!test) {
             for (ServerPlayer p : level.players()) {
                 if (Math.hypot(p.getX() - t.x(), p.getZ() - t.z()) < PLAYER_GAP) return Result.WAIT;
@@ -775,6 +795,7 @@ public final class Watchtowers {
     static String selfTest(ServerLevel level, BlockPos center, ServerPlayer hero) {
         List<Tower> plan = plan(level, center.getX(), center.getZ(), 2000, gates(level.getServer()));
         if (plan.size() < 2) return "only " + plan.size() + " hilltops found within 2000 blocks";
+        lastTestPlan = plan;
         for (Tower a : plan) {
             if (Math.hypot(a.x() - center.getX(), a.z() - center.getZ()) < TOWN_GAP) return a.name() + " is too close to town";
             for (Tower b : plan) {

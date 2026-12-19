@@ -62,6 +62,16 @@ def servers_dat(name, ip):
     return b"\x0a" + nbt_str("") + servers + b"\x00"
 
 
+def check_shader_settings(files_dir, shader):
+    """The pack's shader settings (files/shaderpacks/<shader pack>.txt, docs/lighting.md) are read by Iris only when
+    the file is named after the shader pack in pack.json: a shader update must rename the file too."""
+    folder = os.path.join(files_dir, "shaderpacks")
+    have = sorted(os.listdir(folder)) if os.path.isdir(folder) else []
+    want = [shader + ".txt"] if shader else []
+    if have != want:
+        sys.exit(f"tools/clientpack/files/shaderpacks has {have}, but the pack's shader needs exactly {want}")
+
+
 def main():
     if len(sys.argv) != 3:
         sys.exit(__doc__)
@@ -110,6 +120,7 @@ def main():
         overrides["config/iris.properties"] = (
             "enableShaders=true\nshaderPack=" + shader + "\n").encode()
     files_dir = os.path.join(HERE, "files")
+    check_shader_settings(files_dir, shader)
     for root, _, names in os.walk(files_dir):
         for name in names:
             full = os.path.join(root, name)

@@ -32,28 +32,10 @@ public final class MountClient {
         modBus.addListener(MountClient::onRegisterKeys);
         modBus.addListener(MountClient::onRegisterRenderers);
         NeoForge.EVENT_BUS.addListener(MountClient::onClientTick);
-        NeoForge.EVENT_BUS.addListener(MountClient::onRenderGui);
         com.dominiontrademarketing.kingdomcore.mount.MountEntity.climbKey = () -> {
             Minecraft mc = Minecraft.getInstance();
             return mc.screen == null && mc.options.keyJump.isDown();
         };
-    }
-
-    /** Wing stamina for flying mounts: a small bar above the hotbar while it isn't full (or while airborne). */
-    private static void onRenderGui(net.neoforged.neoforge.client.event.RenderGuiEvent.Post event) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.options.hideGui) return;
-        if (!(mc.player.getVehicle() instanceof com.dominiontrademarketing.kingdomcore.mount.MountEntity m) || !m.flies()) return;
-        int max = m.maxWingStamina();
-        float left = m.wingStamina < 0 ? max : m.wingStamina;
-        if (left >= max && m.onGround()) return;
-        var g = event.getGuiGraphics();
-        int w = 90, x = (g.guiWidth() - w) / 2, y = g.guiHeight() - 52;
-        int fill = Math.round(w * Math.max(0, left) / Math.max(1f, max));
-        g.fill(x - 1, y - 1, x + w + 1, y + 4, 0xAA000000);
-        g.fill(x, y, x + fill, y + 3, left <= max * 0.2f ? 0xFFE04030 : 0xFFF0A030);
-        String label = left <= 0 ? "Wings tired: gliding" : "Wings";
-        g.drawString(mc.font, label, (g.guiWidth() - mc.font.width(label)) / 2, y - 10, 0xFFF0E0C0, true);
     }
 
     private static void onRegisterKeys(RegisterKeyMappingsEvent event) {

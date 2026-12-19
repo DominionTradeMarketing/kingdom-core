@@ -226,7 +226,10 @@ def make_dragon(key):
                 g.cube(body, (x - 1, 17, z - 1), (2, h, 2), Mat(cr, mid=3, seed=30 + i, scale=1.0), rot=(rx, 0, rz), pivot=(x, 17, z))
         fold = {"right_wing": {"rotation": {"0.0": [0, 90, 70]}, "scale": {"0.0": [0.9, 1, 0.5]}},
                 "left_wing": {"rotation": {"0.0": [0, -90, -70]}, "scale": {"0.0": [0.9, 1, 0.5]}},
-                "right_wingtip": {"rotation": {"0.0": [0, -165, 0]}}, "left_wingtip": {"rotation": {"0.0": [0, 165, 0]}}}
+                # (the folded hand is lifted 1 px off the arm: folded flat, the two membranes lay in the very same plane
+                # and flickered through each other)
+                "right_wingtip": {"rotation": {"0.0": [0, -165, 0]}, "position": {"0.0": [0, 1, 0]}},
+                "left_wingtip": {"rotation": {"0.0": [0, 165, 0]}, "position": {"0.0": [0, 1, 0]}}}
 
         def ground(length, amp, bob):
             b = dict(fold)
@@ -1059,6 +1062,43 @@ MAKERS = {"dune_strider": make_dune_strider, "cinder_drake": make_cinder_drake,
           "roost_dread": lambda: make_dragon("roost_dread"), "roost_arcane": lambda: make_dragon("roost_arcane"),
           "trail_horse": lambda: make_horses("trail_horse"), "swift_courser": lambda: make_horses("swift_courser"),
           "war_charger": lambda: make_horses("war_charger")}
+
+
+def fit_loops(name):
+    """Every looping channel must end where it starts, at the animation's own length. A channel sampled over a longer
+    period (Cinderwing's tail sways over two wing beats) snapped back each time the loop restarted, so it is squeezed
+    into one loop here (it just sways a little faster)."""
+    import json, os
+    p = os.path.join(os.path.dirname(__file__), "..", "..", "src", "main", "resources", "assets", "kingdom_core",
+                     "animations", "entity", name + ".animation.json")
+    d = json.load(open(p))
+    changed = 0
+    for anim in d["animations"].values():
+        if not anim.get("loop"):
+            continue
+        length = anim["animation_length"]
+        for chans in anim.get("bones", {}).values():
+            for c, k in list(chans.items()):
+                if not isinstance(k, dict) or len(k) < 2:
+                    continue
+                last = max(float(t) for t in k)
+                if last > length + 0.02:
+                    chans[c] = {f"{float(t) * length / last:.4f}": v for t, v in sorted(k.items(), key=lambda e: float(e[0]))}
+                    changed += 1
+    if changed:
+        json.dump(d, open(p, "w"), indent=1)
+    return changed
+
+
+def _fitted(key, make):
+    def run():
+        out = make()
+        fit_loops("mount_" + key)
+        return out
+    return run
+
+
+MAKERS = {k: _fitted(k, m) for k, m in MAKERS.items()}
 
 if __name__ == "__main__":
     for n in sys.argv[1:] or MAKERS:

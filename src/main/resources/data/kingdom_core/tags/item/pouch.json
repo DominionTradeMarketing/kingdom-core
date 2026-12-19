@@ -63,6 +63,7 @@
     "minecraft:gold_ingot",
     "minecraft:copper_ingot",
     "minecraft:netherite_scrap",
+    "minecraft:glass_bottle",
     {
       "id": "twilightforest:naga_scale",
       "required": false

@@ -288,6 +288,13 @@ public final class AccessoryShop {
     /** Boot check: settings and items line up, stats only count when worn, charms and the class ring hook work, prices. */
     public static List<String> selfTest(ServerPlayer hero) {
         List<String> bad = new ArrayList<>(s().problems());
+        // accessories are kept on death like the rest of your gear (Ash lost his to a boss, 2026-12-19)
+        for (String slot : List.of("ring", "necklace", "charm")) {
+            var type = top.theillusivec4.curios.api.CuriosApi.getSlot(slot, hero.level()).orElse(null);
+            if (type == null) bad.add("no Curios slot " + slot);
+            else if (type.getDropRule() != top.theillusivec4.curios.api.type.capability.ICurio.DropRule.ALWAYS_KEEP)
+                bad.add("the " + slot + " slot drops its accessory on death (" + type.getDropRule() + ")");
+        }
         for (var r : s().classRings().values()) {
             if (Accessories.item(r.item()) == null) bad.add("class ring item missing: " + r.item());
             var cd = com.dominiontrademarketing.kingdomcore.data.Definitions.classes().get(r.classId());

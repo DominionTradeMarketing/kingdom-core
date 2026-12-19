@@ -88,6 +88,16 @@ rebuilt; until then their problems are reported as notes.
   still open at scale 3 or more; vanilla screens use the player's scale. Code: `Nav.wantedScale`.
 - **Titles** ("Hall cleared", "Wave 2", "Raid!") are a small banner near the top (2x text, subtitle 1x, thin strip),
   gone within about two seconds, never giant letters across the middle of a fight. Code: `TitleBanner`.
+- **The bottom cluster and the Tab player list are one step bigger** than the rest of the HUD: 3 screen pixels per font
+  pixel at 1080p (1.5x). That covers the hotbar, health and level bars, coin and counter chips, skill slots, held item
+  name, mount bars and the player list rows. They are what a player reads mid-fight, and at 2 px they were too small
+  (person, 2026-12-18). Always a whole number of screen pixels, never more than the player's own GUI scale. Code:
+  `Nav.bottomScale`, `Nav.pushBottom`, `Nav.pushTop`.
+- **The held item's name sits above the chips**, not across them (vanilla's spot is where the counter and coin chips
+  are). Chat lifts above that line too.
+- **Riding keeps our HUD.** Health, level bar, chips and skill slots stay; vanilla's hearts, armor, mount icons and jump
+  meter never come back. The mount gets one row above the chips: "Mount" health on the left and "Wings" (flying
+  mounts) or "Jump" charge (the others) on the right. Code: `VitalsHud.mountRow`.
 
 ## Clan crests (added 2026-12-18)
 

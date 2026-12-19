@@ -196,6 +196,11 @@ dependencies {
     // Player Animator: our class skill animations (anim/) call its API; client code checks it is loaded first.
     compileOnly "maven.modrinth:playeranimator:${playeranimator_version}"
 
+    // Fantasy Armor + Fantasy Weapons: the looks our class gear wears (look/GearLooks finds their items by id, so we
+    // don't compile against them). Present in dev runs, so the boot check and the play test lookbook run with them.
+    localRuntime "maven.modrinth:fantasy_armor:${fantasy_armor_version}"
+    localRuntime "maven.modrinth:fantasy_weapons:${fantasy_weapons_version}"
+
     // Curios: the ring slot for class rings (mining/Rings calls its API), so it is a real dependency on server and client.
     implementation "maven.modrinth:curios:${curios_version}"
 

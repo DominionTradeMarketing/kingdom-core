@@ -52,8 +52,10 @@ Each `## ` heading becomes one page in Xela's notes.
 
 ## Storing your things
 
-- **Pouch** (menu > Pouch): loot and materials go in by themselves when you pick them up. No size limit.
-- **Vault** (Alt+V, the Vault button under your inventory, or /vault): your own storage for gear and anything else, anywhere out of combat. Search, filter (weapons, armor, tools) and sort by tier, rarity or name. Hover or click an item to compare it with what you wear: green numbers are better, red worse. Right-click puts it on, Shift-click takes it out. "Store gear" moves the spare gear in your bag (not your hotbar) in one go. It starts with 45 slots; buy 45 more at a time with coins, up to 180. Nothing in it is lost when you die.
+- **Pouch** (menu > Pouch): loot and materials go in by themselves, whether you pick them up or the game hands them to you (party loot, boss loot, raid rewards, chests that open into your bag, things you make at a kingdom station). No size limit. The **Stash** button under your inventory sends any loot still in your bag there in one click.
+- **Potions stack** to 16 of the same kind in one slot. The empty bottle goes to your pouch.
+- **Archers** shoot free arrows, so arrows they get go to the pouch instead of the bag, and raid supplies skip them.
+- **Vault** (menu > Character > Vault, Alt+V, the Vault button under your inventory, or /vault): your own storage for gear and anything else, anywhere out of combat. Search, filter (weapons, armor, tools) and sort by tier, rarity or name. Hover or click an item to compare it with what you wear: green numbers are better, red worse. Right-click puts it on, Shift-click takes it out. "Store gear" moves the spare gear in your bag (not your hotbar) in one go. It starts with 45 slots; buy 45 more at a time with coins, up to 180. Nothing in it is lost when you die.
 - **Clan storage** (Vault > Clan storage, or the Kingdom Book): your clan's shared materials, from anywhere, no chests. Click items in your inventory or pouch to put them in; "Deposit materials" puts in every kingdom material you carry. Any clan member can take things out, and the log shows who put in or took what. The Storehouse sets how much of each item it holds; upgrade it for more space.
 
 ## Health, food and dying
@@ -61,6 +63,7 @@ Each `## ` heading becomes one page in Xela's notes.
 - There is no hunger. Food heals you instead; you can't eat at full health.
 - Out of combat (about 10 seconds without being hit) your health refills by itself, except while poisoned, withering or burning, and not inside dungeon runs.
 - When you die you can lose some of the coins you carry. Low-level players are safe. Banked coins are never lost.
+- Dying never takes your gear: weapons, armor, your offhand and your jewelry (rings, amulet, charm) stay on you. Everything else waits in a grave where you fell.
 
 ## Getting stronger
 

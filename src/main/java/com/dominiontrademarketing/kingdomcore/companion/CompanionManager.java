@@ -207,7 +207,7 @@ public final class CompanionManager {
         m.addProperty("name", def.name());
         m.addProperty("companion", true);
         m.addProperty("icon", def.iconItem());
-        m.addProperty("hp", Math.round(c.getHealth() * 2) / 2.0);
+        m.addProperty("hp", Math.min(c.getMaxHealth(), Math.round(c.getHealth() * 2) / 2.0));
         m.addProperty("max", c.getMaxHealth());
         m.addProperty("status", c.status());
         return m;

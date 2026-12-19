@@ -313,6 +313,12 @@ public final class SmokeTest {
         String skillAnims = com.dominiontrademarketing.kingdomcore.anim.SkillAnims.selfTest();
         KingdomCore.LOGGER.info("{}skill animations: {}", RESULT_PREFIX, skillAnims);
         check(failures, "every animated class's active skills have a readable animation", skillAnims.startsWith("OK"));
+        String sheathed = com.dominiontrademarketing.kingdomcore.look.SheathedWeapons.selfTest(server);
+        KingdomCore.LOGGER.info("{}put-away weapons: {}", RESULT_PREFIX, sheathed);
+        check(failures, "put-away weapons show on the back (never the held one, never a twin)", sheathed.startsWith("OK"));
+        String looks = com.dominiontrademarketing.kingdomcore.look.GearLooks.selfTest();
+        KingdomCore.LOGGER.info("{}gear looks: {}", RESULT_PREFIX, looks);
+        check(failures, "every class gear set wears a Fantasy Armor look and a Fantasy Weapons model that exist", looks.startsWith("OK"));
 
         // Play the main loops with fake players, then let the server tick so delayed skill effects run.
         for (GameplaySelfTest.Result r : GameplaySelfTest.run(server)) {
@@ -392,6 +398,8 @@ public final class SmokeTest {
             int dropped = com.dominiontrademarketing.kingdomcore.town.TownBuilder.buildNow(lvl, m, o.above(2));
             dropped += com.dominiontrademarketing.kingdomcore.town.TownBuilder.buildNow(lvl, m, o);
             ctx.getRootLogger().removeAppender(catcher);
+            // cave entrances generated here were just levelled with the hills: the entrance walk leaves them out
+            com.dominiontrademarketing.kingdomcore.world.RavineFill.testTown = new net.minecraft.core.BlockPos(cx, 0, cz);
             clearHostiles(server);
             String placed = com.dominiontrademarketing.kingdomcore.town.TownCheck.check(server, o, false);
             String edges = com.dominiontrademarketing.kingdomcore.town.TownCheck.edges(lvl, m, o);
