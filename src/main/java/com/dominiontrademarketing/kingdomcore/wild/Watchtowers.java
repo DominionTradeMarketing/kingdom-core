@@ -395,7 +395,9 @@ public final class Watchtowers {
         ChunkPos c = new ChunkPos(new BlockPos(t.x(), 0, t.z()));
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
-                if (level.getChunkSource().getChunkNow(c.x + dx, c.z + dz) == null) return Result.WAIT;
+                if (level.getChunkSource().getChunkNow(c.x + dx, c.z + dz) != null) continue;
+                if (!test) return Result.WAIT;
+                level.getChunk(c.x + dx, c.z + dz);   // an admin build or reach check loads its own land
             }
         }
         MinecraftServer server = level.getServer();
@@ -453,6 +455,7 @@ public final class Watchtowers {
         Saved s = Saved.get(level.getServer());
         if (s.built.containsKey(t.id())) return s.built.get(t.id());
         Result r = tryBuild(level, t, true);
+        if (r == Result.WAIT) return null;   // not yet: don't mark it as never
         s.built.put(t.id(), r == Result.BUILT ? s.lastDoor : null);
         if (r == Result.BUILT) s.approached.add(t.id());
         s.setDirty();

@@ -156,9 +156,20 @@ public final class RoadKit {
         deck = Math.max(deck, Math.min(Math.min(bankA, bankB), w + 6));
         boolean big = len >= 3;
         // the old causeway out first, a little wider than the bridge
+        // (never the road's own dry paving beside the crossing: on a bend or a diagonal those columns are within reach,
+        // and a fresh path laid one over the shore's water was taken up again, a 2-block step, play test 2026-12-19)
+        Set<Long> dryRoad = new HashSet<>();
+        for (int i = Math.max(0, a - 12); i < Math.min(cells.size(), b + 13); i++) {
+            if (i >= a && i <= b) continue;
+            int[] c = cells.get(i);
+            for (int k = -half; k <= half; k++) dryRoad.add(BlockPos.asLong(c[0] + c[2] * k, 0, c[1] + c[3] * k));
+        }
         for (int i = a; i <= b; i++) {
             int[] c = cells.get(i);
-            for (int k = -half - 4; k <= half + 4; k++) restoreWater(level, c[0] + c[2] * k, c[1] + c[3] * k, w);
+            for (int k = -half - 4; k <= half + 4; k++) {
+                int x = c[0] + c[2] * k, z = c[1] + c[3] * k;
+                if (!dryRoad.contains(BlockPos.asLong(x, 0, z))) restoreWater(level, x, z, w);
+            }
         }
         Set<Long> deckCols = new HashSet<>();
         for (int i = a; i <= b; i++) {
