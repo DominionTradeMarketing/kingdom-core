@@ -2245,8 +2245,8 @@ public final class PlaytestClient {
                 if (hydraSwings >= 2) return true;
                 hydraSwings++;
                 var le = (net.minecraft.world.entity.LivingEntity) h;
-                note(String.format(Locale.ROOT, "swing %d at a Hydra %s (%.1f wide) %.1f blocks away after %d ticks, health %.1f, hurtTime %d, invulnerable %d",
-                        hydraSwings, near.getClass().getSimpleName(), near.getBbWidth(), reach, t, health, le.hurtTime, le.invulnerableTime));
+                note(String.format(Locale.ROOT, "swing %d at a Hydra %s id %d (Hydra id %d, %.1f wide) %.1f blocks away after %d ticks, health %.1f, hurtTime %d, invulnerable %d",
+                        hydraSwings, near.getClass().getSimpleName(), near.getId(), h.getId(), near.getBbWidth(), reach, t, health, le.hurtTime, le.invulnerableTime));
                 mc.gameMode.attack(mc.player, near);
                 mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
                 return false;
