@@ -285,7 +285,8 @@ public class WardrobeScreen extends Screen implements LayoutCheck {
             color = HudStyle.MUTED;
         }
         out.add(new Line(Component.literal(status).getVisualOrderText(), color, 2));
-        String about = owned ? ClientState.str(row, "earned") : ClientState.str(row, "how");
+        // a coin costume's price is already the status line above, so it doesn't say it twice
+        String about = owned ? ClientState.str(row, "earned") : row.has("price") ? "Buy it any time; it's yours for good" : ClientState.str(row, "how");
         boolean first = true;
         for (FormattedCharSequence l : font.split(Component.literal(about), infoW)) {
             out.add(new Line(l, owned ? HudStyle.MUTED : HudStyle.WHERE, first ? 4 : 0));
@@ -456,7 +457,7 @@ public class WardrobeScreen extends Screen implements LayoutCheck {
             if (!tag.isEmpty()) HudStyle.tag(g, font, tag, getX() + getWidth() - 3 - tagW, getY() + 5, tagColor);
             int tx = getX() + 24;
             int room = getWidth() - 24 - 4 - (tagW == 0 ? 0 : tagW + 4);
-            String sub = owned ? ClientState.str(row, "earned") : ClientState.str(row, "how");
+            String sub = owned ? ClientState.str(row, "earned") : row.has("price") ? "Buy in the Wardrobe" : ClientState.str(row, "how");
             g.drawString(font, HudStyle.fit(font, getMessage().getString(), room), tx, getY() + 2, chosen ? HudStyle.GOLD : owned ? HudStyle.TEXT : HudStyle.MUTED, false);
             g.drawString(font, HudStyle.fit(font, sub, room), tx, getY() + 12, HudStyle.MUTED, false);
         }
