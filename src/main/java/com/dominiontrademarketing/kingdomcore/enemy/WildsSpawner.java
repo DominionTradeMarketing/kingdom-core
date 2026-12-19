@@ -82,7 +82,7 @@ public final class WildsSpawner {
         for (ServerPlayer player : level.players()) {
             if (player.isSpectator() || player.isCreative() || !player.isAlive()) continue;
             if (level.getRandom().nextDouble() < CHANCE) trySpawn(level, player.blockPosition(), level.getRandom(),
-                    com.dominiontrademarketing.kingdomcore.quest.QuestHunt.targets(player));
+                    com.dominiontrademarketing.kingdomcore.quest.QuestHunt.prey(player));
             if (level.getRandom().nextDouble() < ANIMAL_CHANCE) tryWildlife(level, player.blockPosition(), level.getRandom());
         }
     }

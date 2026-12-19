@@ -12,6 +12,9 @@ import com.dominiontrademarketing.kingdomcore.data.Definitions;
 import com.dominiontrademarketing.kingdomcore.data.KingdomData;
 import com.dominiontrademarketing.kingdomcore.data.PlayerRecord;
 import com.dominiontrademarketing.kingdomcore.economy.Coins;
+import com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns;
+import com.dominiontrademarketing.kingdomcore.quest.QuestHunt;
+import com.dominiontrademarketing.kingdomcore.quest.QuestWhere;
 import com.dominiontrademarketing.kingdomcore.gear.Gear;
 import com.dominiontrademarketing.kingdomcore.gear.GearDefinition;
 import com.dominiontrademarketing.kingdomcore.gear.GearTiers;
@@ -30,6 +33,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -212,10 +216,51 @@ public final class GearPath {
         all.addAll(Definitions.bestiary().values());
         for (BestiaryEntry e : all) {
             for (String drop : e.drops()) {
-                if (drop.startsWith(name)) return e.name().replaceFirst("^The ", "").replaceFirst(",.*$", "");
+                if (!drop.startsWith(name)) continue;
+                String who = e.name().replaceFirst("^The ", "").replaceFirst(",.*$", "");
+                // World enemies: say where they live too ("Gloom Slime: 600+ blocks from town, in any cave, or
+                // anywhere at night"). A mage spent an hour looking with only the name to go on (2026-12-18).
+                EntityType<?> type = BestiaryEntry.ENEMY.equals(e.category()) ? QuestHunt.type(e.entity()) : null;
+                return type != null && EnemySpawns.info(type) != null ? who + ": " + QuestWhere.creatureWhere(type) : who;
             }
         }
         return "";
+    }
+
+    /**
+     * The world enemies that drop a part the player's next gear pieces still need (and may use: not level or boss
+     * locked). The hunt helper brings these near like quest prey, so nobody wanders for an hour for a gear part.
+     */
+    public static java.util.Set<EntityType<?>> prey(ServerPlayer player) {
+        java.util.Set<EntityType<?>> out = new java.util.LinkedHashSet<>();
+        PlayerRecord record = KingdomData.get(player.server).player(player.getUUID());
+        ClassDefinition cls = record.classId == null ? null : Definitions.classes().get(record.classId);
+        if (cls == null) return out;
+        for (Step s : next(player, cls)) {
+            if (s.lock() != null) continue;
+            for (Need n : s.needs()) {
+                if (n.met()) continue;
+                EntityType<?> type = dropper(n.item());
+                if (type != null) out.add(type);
+            }
+        }
+        return out;
+    }
+
+    /** The common world enemy that drops {@code item} (by the bestiary's drop lines), or null. */
+    @Nullable
+    public static EntityType<?> dropper(Item item) {
+        if (!BuiltInRegistries.ITEM.getKey(item).getNamespace().equals("kingdom_core")) return null;
+        String name = name(item);
+        for (BestiaryEntry e : Definitions.creatures().values()) {
+            if (!BestiaryEntry.ENEMY.equals(e.category())) continue;
+            for (String drop : e.drops()) {
+                if (!drop.startsWith(name)) continue;
+                EntityType<?> type = QuestHunt.type(e.entity());
+                if (type != null && EnemySpawns.info(type) != null) return type;
+            }
+        }
+        return null;
     }
 
     /** "Naga Steel 0/1 (clan Forge) · Troll Hide 2/2 ✔ · Iron Ingot 1/4". */
