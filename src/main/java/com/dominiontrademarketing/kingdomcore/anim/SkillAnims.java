@@ -34,11 +34,13 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
  */
 public final class SkillAnims {
     /** Classes whose active skills all have animations. The boot check holds every one of them to that. */
-    public static final Set<String> ANIMATED_CLASSES = Set.of("warrior");
+    public static final Set<String> ANIMATED_CLASSES = Set.of("warrior", "archer");
 
     private SkillAnims() {}
 
     public static void register(IEventBus modBus) {
+        ArcherSync.register();
+        ArcherSignal.register(modBus);
         modBus.addListener(SkillAnims::registerPayload);
         if (FMLEnvironment.dist.isClient()) SkillAnimClient.init(modBus);
     }
@@ -60,7 +62,7 @@ public final class SkillAnims {
         send(player, "");
     }
 
-    private static void send(ServerPlayer player, String animation) {
+    static void send(ServerPlayer player, String animation) {
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new Payload(player.getId(), animation));
     }
 

@@ -39,6 +39,8 @@ public final class SkillAnimClient {
     }
 
     static void init(IEventBus modBus) {
+        ArcherFx.register();
+        modBus.addListener(ArcherPose::register);
         modBus.addListener((FMLClientSetupEvent event) -> {
             if (available()) event.enqueueWork(Layer::register);
             else KingdomCore.LOGGER.warn("Player Animator is not loaded: class skill animations are off");
@@ -49,6 +51,8 @@ public final class SkillAnimClient {
         Minecraft mc = Minecraft.getInstance();
         if (!available() || mc.level == null) return;
         if (mc.level.getEntity(entityId) instanceof AbstractClientPlayer player) {
+            if (ArcherPose.receive(player, animation)) return;
+            if (animation.equals("archer_roll")) ArcherFx.roll(player);
             if (animation.isEmpty()) Layer.stop(player);
             else if (Layer.play(player, animation)) played++;
         }
@@ -61,6 +65,7 @@ public final class SkillAnimClient {
     /** Everything that names a Player Animator class. */
     private static final class Layer {
         static void register() {
+            ArcherMotion.register();
             PlayerAnimationFactory.ANIMATION_DATA_FACTORY.registerFactory(LAYER_ID, PRIORITY, player -> new ModifierLayer<>());
         }
 
@@ -77,7 +82,12 @@ public final class SkillAnimClient {
                 if (WARNED.add(animation)) KingdomCore.LOGGER.warn("Skill animation {} can't play (layer {}, animation {})", animation, layer != null, playable != null);
                 return false;
             }
-            layer.replaceAnimationWithFade(AbstractFadeModifier.standardFadeIn(2, Ease.OUTSINE), playable.playAnimation());
+            if (animation.startsWith("archer_")) {
+                var motion = new ArcherMotion(player, animation, playable.playAnimation());
+                layer.replaceAnimationWithFade(AbstractFadeModifier.standardFadeIn(layer.isActive() ? 2 : 1, Ease.OUTSINE), motion);
+            } else {
+                layer.replaceAnimationWithFade(AbstractFadeModifier.standardFadeIn(2, Ease.OUTSINE), playable.playAnimation());
+            }
             return true;
         }
 
