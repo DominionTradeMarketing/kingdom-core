@@ -1,0 +1,17 @@
+{
+  "name": "Slay the Pale Choir",
+  "giver": "tavern",
+  "requires_quest": "choir_the_lost_knights",
+  "description": "You're ready. Follow the arrow to the hall of echoes. Stand in the pale ring when it sings a chord, keep moving from the echoes, and when it rises, silence all three voices. Bring friends.",
+  "objectives": [
+    {
+      "type": "boss",
+      "target": "pale_choir",
+      "text": "Defeat the Pale Choir",
+      "hint": "Follow the arrow to its gate. Bring friends."
+    }
+  ],
+  "rewards": {
+    "coins": 800
+  }
+}

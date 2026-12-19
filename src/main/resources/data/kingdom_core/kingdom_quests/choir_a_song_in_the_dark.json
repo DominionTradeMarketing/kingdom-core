@@ -1,0 +1,18 @@
+{
+  "name": "A Song in the Dark",
+  "giver": "tavern",
+  "requires_quest": "slay_the_storm_wyrm",
+  "description": "The storm is gone, and now travellers in the northeast hear singing at night. The ones who follow it don't come back. Banshees haunt the roads there: silence them.",
+  "objectives": [
+    {
+      "type": "kill",
+      "target": "kingdom_core:wailing_banshee",
+      "text": "Banshees silenced",
+      "hint": "Follow the arrow. Cover your ears: their wail slows you.",
+      "count": 8
+    }
+  ],
+  "rewards": {
+    "coins": 420
+  }
+}

@@ -769,7 +769,151 @@ def make_storm_wyrm(name="storm_wyrm", seed=54):
     return g.img
 
 
-ACT2 = ["drowned_bishop", "forge_titan", "rootmother", "storm_wyrm"]
+# ---- boss 13: The Pale Choir -------------------------------------------------------------------------------------
+SHROUD = Ramp("1c1a26", "2e2c3e", "4a4860", "6e6c88", "9896b0")         # grey-violet funeral shroud
+PALE = Ramp("6a6c78", "9a9caa", "c8cad6", "e8eaf2")                    # pale porcelain masks
+SILVER = Ramp("3a3c46", "62666e", "8e939c", "bcc2ca", "e6ecf2")         # echo silver trim
+GHOST = Ramp("2a4a5a", "4a8aa0", "8ad0e0", "d0f6ff")                    # the song glow
+
+
+def make_pale_choir(name="pale_choir", seed=56):
+    """The Pale Choir (Act 2 boss 13): a towering hooded choirmaster that floats over the floor of a ruined hall of
+    echoes, its shroud trailing into ghostly tails instead of legs. Inside the hood is one porcelain mask with an open
+    singing mouth, and three smaller masks of the lost choir circle its head. Long sleeves with thin silver hands
+    conduct the song; a silver chain of office hangs on its chest.
+    Refs: Bloodborne's Choir (hooded, singing), Hollow Knight's choir ghosts, Dark Souls' Pontiff (masks); kept
+    original."""
+    g = S.Model(name, 256, 256, seed)
+    shroud = Mat(SHROUD, seed=seed, scale=2.4, streak=True, lo=0.3, hi=0.7)
+    shroud_d = Mat(SHROUD, mid=1, seed=seed + 1, scale=2.4, streak=True, lo=0.3, hi=0.7)
+    silver = Mat(SILVER, seed=seed + 2, scale=1.2)
+    hand = Mat(PALE, mid=1, seed=seed + 3, scale=1.0)
+    tails = S.ragged_plane(Mat(SHROUD, mid=1, seed=seed + 4, scale=1.6, streak=True, ao=False), var=6, holes=0.1, seed=seed)
+    tails_s = S.ragged_plane(Mat(SHROUD, seed=seed + 5, scale=1.6, streak=True, ao=False), var=4, holes=0.06, seed=seed + 1)
+
+    def mask_paint(open_mouth):
+        def fn(geo, f):
+            for face in ("north", "south", "east", "west", "top", "bottom"):
+                x0, y0, fw, fh = f[face]
+                for y in range(fh):
+                    for x in range(fw):
+                        put(geo, f, face, x, y, PALE[2] if (x * 3 + y) % 7 else PALE[1])
+            fx, fy, w, h = f["north"]
+            for ex in ((1, w - 3) if w >= 8 else (0, w - 2)):          # hollow eyes with a ghost light
+                rect(geo, f, "north", ex, 2, 2, 2, SHROUD[0])
+                put(geo, f, "north", ex + (1 if ex < w // 2 else 0), 3, GHOST[2])
+            if open_mouth:
+                rect(geo, f, "north", w // 2 - 1, h - 4, 2, 3, SHROUD[0])     # singing O
+                put(geo, f, "north", w // 2 - 1, h - 3, GHOST[1])
+                put(geo, f, "north", w // 2, h - 2, GHOST[0])
+            else:
+                rect(geo, f, "north", w // 2 - 1, h - 2, 2, 1, SHROUD[1])
+            put(geo, f, "north", 0, h - 1, PALE[0]); put(geo, f, "north", w - 1, h - 1, PALE[0])
+        return fn
+
+    def hood_paint(geo, f):
+        shroud_d(geo, f)
+        fx, fy, w, h = f["north"]
+        rect(geo, f, "north", 1, 1, w - 2, h - 1, SHROUD[0])          # dark hood opening
+
+    root = g.bone("root", (0, 0, 0))
+    body = g.bone("body", (0, 14, 0), root)
+    g.cube(body, (-7, 10, -5), (14, 16, 10), shroud)                                       # robe
+    g.cube(body, (-8, 24, -5.5), (16, 4, 11), shroud_d)                                    # shoulders
+    g.cube(body, (-6, 4, -4), (12, 6, 8), shroud_d)                                        # robe narrowing below
+    for x, z, w2, rot in ((-6, -4.2, 12, None), (-6, 4.2, 12, None)):
+        g.plane(body, (x, -6, z), w2, 12, tails)                                           # ghost tails front and back
+    g.plane(body, (-5, -6, 0), 10, 12, tails_s, rot=(0, 90, 0), pivot=(-4.2, -6, 0))
+    g.plane(body, (-5, -6, 0), 10, 12, tails_s, rot=(0, 90, 0), pivot=(4.2, -6, 0))
+    chain = g.bone("chain", (0, 24, -5.5), body)
+    g.cube(chain, (-5, 18, -5.8), (10, 1, 1), silver, rot=(0, 0, 0))
+    g.cube(chain, (-1.5, 14, -6), (3, 4, 1), silver)                                      # pendant
+    head = g.bone("head", (0, 28, 0), body)
+    g.cube(head, (-5, 28, -5), (10, 12, 10), hood_paint)                                   # tall hood
+    g.cube(head, (-2, 40, -2), (4, 3, 4), shroud_d)                                        # hood point
+    face = g.bone("face", (0, 33, -4), head)
+    g.cube(face, (-4, 29, -5.4), (8, 10, 1), mask_paint(True))                            # the choirmaster's mask
+    for i in range(3):
+        m = g.bone(f"mask_{i + 1}", (0, 34, 0), head)
+        ang = 60 + i * 120
+        import math as _m
+        mx, mz = 9 * _m.sin(_m.radians(ang)), -9 * _m.cos(_m.radians(ang))
+        g.cube(m, (mx - 3, 32, mz - 0.5), (6, 7, 1), mask_paint(i != 1), rot=(0, -ang, 0), pivot=(mx, 35, mz))
+    for side, sx in (("right", -1), ("left", 1)):
+        xo = lambda a, w: (a if sx > 0 else -a - w)  # noqa: E731
+        arm = g.bone(f"{side}_arm", (8 * sx, 26, 0), body, rotation=(0, 0, 8 * sx))
+        g.cube(arm, (xo(7.5, 5), 13, -2.5), (5, 14, 5), shroud)                             # long sleeve
+        g.plane(arm, (xo(7.5, 5), 7, -2.6), 5, 6, tails_s)                                  # sleeve hangs open
+        hb = g.bone(f"{side}_hand", (10 * sx, 13, 0), arm)
+        g.cube(hb, (xo(9, 2), 6, -1), (2, 7, 2), hand)                                      # thin pale fingers
+        g.cube(hb, (xo(8.5, 1), 5, 0.5), (1, 6, 1), hand)
+
+    # ---- animations (PaleChoir.java: idle, walk, attack, chord, echo, blink, crescendo, dazed) ----
+    I = 4.0
+    float_ = {"position": osc(I, (0, 1.2, 0), (0, 2, 0))}
+    idle = {
+        "root": float_,
+        "body": {"rotation": osc(I, (2, 0, 2))},
+        "head": {"rotation": osc(I, (4, 10, 0), (0, 0, 0), 0.8)},
+        "mask_1": {"rotation": osc(I, (0, 0, 0), (0, 0, 0))},
+        "right_arm": {"rotation": osc(I, (8, 0, 4), (-10, 0, 0), 0.3)}, "left_arm": {"rotation": osc(I, (8, 0, -4), (-10, 0, 0), 1.3)},
+    }
+    spin = {f"mask_{i + 1}": {"rotation": keys((0, [0, 0, 0]), (I, [0, 360, 0]))} for i in range(3)}
+    idle.update(spin)
+    W = 2.4
+    walk = {  # glides: leans forward, sleeves trail
+        "root": {"position": osc(W, (0, 0.8, 0), (0, 2, 0))},
+        "body": {"rotation": osc(W, (2, 0, 0), (14, 0, 0))},
+        "right_arm": {"rotation": osc(W, (6, 0, 0), (25, 0, 0))}, "left_arm": {"rotation": osc(W, (6, 0, 0), (25, 0, 0), 0.5)},
+    }
+    walk.update({f"mask_{i + 1}": {"rotation": keys((0, [0, 0, 0]), (W, [0, 360, 0]))} for i in range(3)})
+    attack = {  # a raking backhand with the right sleeve
+        "body": {"rotation": keys((0, [0, 0, 0]), (0.3, [0, 30, 0]), (0.5, [0, -30, 0]), (0.9, [0, 0, 0]))},
+        "right_arm": {"rotation": keys((0, [0, 0, 0]), (0.3, [-60, 0, -50]), (0.5, [-70, 0, 40]), (0.9, [0, 0, 0]))},
+    }
+    chord = {  # both hands raised, then brought down as the chord lands (1.3 s)
+        "right_arm": {"rotation": keys((0, [0, 0, 0]), (0.8, [-160, 0, 20]), (1.2, [-160, 0, 20]), (1.35, [-40, 0, 0]), (1.8, [0, 0, 0]))},
+        "left_arm": {"rotation": keys((0, [0, 0, 0]), (0.8, [-160, 0, -20]), (1.2, [-160, 0, -20]), (1.35, [-40, 0, 0]), (1.8, [0, 0, 0]))},
+        "head": {"rotation": keys((0, [0, 0, 0]), (0.8, [-20, 0, 0]), (1.35, [10, 0, 0]), (1.8, [0, 0, 0]))},
+        "root": {"position": keys((0, [0, 2, 0]), (0.8, [0, 5, 0]), (1.35, [0, 1, 0]), (1.8, [0, 2, 0]))},
+    }
+    echo = {  # one hand sweeps across: the song repeats where you stood
+        "left_arm": {"rotation": keys((0, [0, 0, 0]), (0.4, [-90, 0, -60]), (0.9, [-90, 0, 50]), (1.2, [0, 0, 0]))},
+        "head": {"rotation": keys((0, [0, 0, 0]), (0.4, [0, -25, 0]), (0.9, [0, 25, 0]), (1.2, [0, 0, 0]))},
+    }
+    blink = {  # folds in on itself, vanishes, unfolds (Java moves it at 0.9 s)
+        "body": {"scale": keys((0, [1, 1, 1]), (0.8, [0.3, 1.2, 0.3]), (0.95, [0.3, 1.2, 0.3]), (1.3, [1, 1, 1]))},
+        "head": {"rotation": keys((0, [0, 0, 0]), (0.8, [0, 180, 0]), (1.3, [0, 360, 0]))},
+    }
+    crescendo = {  # arms spread wide, hovering high, singing
+        "root": {"position": keys((0, [0, 2, 0]), (0.6, [0, 7, 0]), (1.8, [0, 7, 0]), (2.4, [0, 2, 0]))},
+        "right_arm": {"rotation": keys((0, [0, 0, 0]), (0.6, [-90, 0, 70]), (1.8, [-90, 0, 70]), (2.4, [0, 0, 0]))},
+        "left_arm": {"rotation": keys((0, [0, 0, 0]), (0.6, [-90, 0, -70]), (1.8, [-90, 0, -70]), (2.4, [0, 0, 0]))},
+        "head": {"rotation": keys((0, [0, 0, 0]), (0.6, [-30, 0, 0]), (1.8, [-30, 0, 0]), (2.4, [0, 0, 0]))},
+        "face": {"scale": keys((0, [1, 1, 1]), (0.6, [1.3, 1.3, 1.3]), (1.8, [1.3, 1.3, 1.3]), (2.4, [1, 1, 1]))},
+    }
+    D = 1.8
+    dazed = {  # sunk to the floor, hood bowed, the masks drop and drift slowly
+        "root": {"position": osc(D, (0, 0.4, 0), (0, -2, 0))},
+        "body": {"rotation": osc(D, (2, 0, 3), (18, 0, 0))},
+        "head": {"rotation": osc(D, (3, 0, 6), (30, 0, 0), 0.5)},
+        "right_arm": {"rotation": osc(D, (3, 0, 0), (10, 0, 10))}, "left_arm": {"rotation": osc(D, (3, 0, 0), (10, 0, -10), 0.6)},
+    }
+    dazed.update({f"mask_{i + 1}": {"position": osc(D, (0, 1, 0), (0, -6, 0), i)} for i in range(3)})
+    g.write({
+        "idle": {"loop": True, "animation_length": I, "bones": idle},
+        "walk": {"loop": True, "animation_length": W, "bones": walk},
+        "attack": {"loop": False, "animation_length": 0.9, "bones": attack},
+        "chord": {"loop": False, "animation_length": 1.8, "bones": chord},
+        "echo": {"loop": False, "animation_length": 1.2, "bones": echo},
+        "blink": {"loop": False, "animation_length": 1.3, "bones": blink},
+        "crescendo": {"loop": False, "animation_length": 2.4, "bones": crescendo},
+        "dazed": {"loop": True, "animation_length": D, "bones": dazed},
+    }, bounds=(5, 5))
+    return g.img
+
+
+ACT2 = ["drowned_bishop", "forge_titan", "rootmother", "storm_wyrm", "pale_choir"]
 
 
 if __name__ == "__main__":
