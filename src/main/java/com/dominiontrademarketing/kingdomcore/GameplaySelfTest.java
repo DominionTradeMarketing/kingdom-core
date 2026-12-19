@@ -648,7 +648,7 @@ public final class GameplaySelfTest {
                 var pack = level.getEntitiesOfClass(net.minecraft.world.entity.animal.Wolf.class, hero.getBoundingBox().inflate(6),
                         w -> w.getTags().contains("kingdom_core_summoned"));
                 if (pack.size() != 3) bad.add("Grave Hounds: " + pack.size() + " hounds for a soul (want 3)");
-                if (pack.stream().anyMatch(w -> !w.isOwnedBy(hero))) bad.add("a Grave Hound isn't the caster's");
+                if (pack.stream().anyMatch(w -> !hero.getUUID().equals(w.getOwnerUUID()))) bad.add("a Grave Hound isn't the caster's");
                 Skills.choose(hero, "mage");
                 if (pack.stream().anyMatch(w -> !w.isRemoved())) bad.add("Grave Hounds stayed after leaving the Necromancer class");
                 if (com.dominiontrademarketing.kingdomcore.skills.SpinOffSkills.souls(hero) != 0) bad.add("souls stayed after leaving the Necromancer class");
@@ -705,7 +705,7 @@ public final class GameplaySelfTest {
                 var wolves = level.getEntitiesOfClass(net.minecraft.world.entity.animal.Wolf.class, hero.getBoundingBox().inflate(6),
                         w -> w.getTags().contains("kingdom_core_summoned"));
                 if (wolves.size() != 2) bad.add("Wolf Pack: " + wolves.size() + " wolves (want 2)");
-                if (wolves.stream().anyMatch(w -> !w.isOwnedBy(hero))) bad.add("a Pack Wolf isn't the caster's");
+                if (wolves.stream().anyMatch(w -> !hero.getUUID().equals(w.getOwnerUUID()))) bad.add("a Pack Wolf isn't the caster's");
                 dummy.setHealth(1000);
                 dummy.invulnerableTime = 0;
                 com.dominiontrademarketing.kingdomcore.skills.Abilities.hit(hero, dummy, 1f);
