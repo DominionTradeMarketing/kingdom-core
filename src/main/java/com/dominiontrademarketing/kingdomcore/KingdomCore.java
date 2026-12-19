@@ -159,6 +159,7 @@ public class KingdomCore {
         // Gate boss fight rules on top of Twilight Forest: the Hydra moves, telegraphs and opens up; archers can provoke the Alpha Yeti.
         bus.addListener(com.dominiontrademarketing.kingdomcore.boss.HydraFight::onEntityTick);
         bus.addListener(com.dominiontrademarketing.kingdomcore.boss.HydraFight::onAttack);
+        bus.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, true, com.dominiontrademarketing.kingdomcore.boss.HydraFight::onAttackSeen);
         bus.addListener(com.dominiontrademarketing.kingdomcore.boss.HydraFight::onProjectileImpact);
         bus.addListener(com.dominiontrademarketing.kingdomcore.boss.AlphaYetiRules::onProjectileImpact);
         bus.addListener(com.dominiontrademarketing.kingdomcore.boss.LichFight::onEntityTick);
