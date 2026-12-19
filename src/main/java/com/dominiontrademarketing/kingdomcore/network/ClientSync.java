@@ -89,6 +89,7 @@ public final class ClientSync {
 
     public static void openDialog(ServerPlayer player, Dialog dialog) {
         sync(player, true);
+        StayOpen.dialog(player, dialog.json);
         KingdomPayloads.send(player, new KingdomPayloads.OpenScreen("dialog", dialog.json.toString()));
     }
 
