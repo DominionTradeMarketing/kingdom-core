@@ -278,8 +278,8 @@ public final class RelicSelfTest {
                 } else {
                     // read the guardian's own bonus: enemy scaling (ring tier, player level) changes health on top of it
                     var health = named.getAttribute(Attributes.MAX_HEALTH);
-                    var mod = health == null ? null : health.getModifier(RelicSites.GUARD_HEALTH);
-                    if (mod == null || Math.abs(mod.amount() - 2.0) > 0.001) bad.add("the Sleepless Warden's health bonus is " + (mod == null ? "missing" : mod.amount()) + ", expected x3");
+                    var guardBonus = health == null ? null : health.getModifier(RelicSites.GUARD_HEALTH);
+                    if (guardBonus == null || Math.abs(guardBonus.amount() - 2.0) > 0.001) bad.add("the Sleepless Warden's health bonus is " + (guardBonus == null ? "missing" : guardBonus.amount()) + ", expected x3");
                     if (named.getHealth() < named.getMaxHealth()) bad.add("the Sleepless Warden came out hurt");
                 }
                 RelicSites.click(hero, fp);
