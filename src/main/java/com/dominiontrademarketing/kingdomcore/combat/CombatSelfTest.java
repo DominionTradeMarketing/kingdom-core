@@ -342,11 +342,17 @@ public final class CombatSelfTest {
         hero.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, c);
         var arrowsBox = hero.getBoundingBox().inflate(3);
         level.getEntitiesOfClass(net.minecraft.world.entity.projectile.Arrow.class, arrowsBox).forEach(net.minecraft.world.entity.Entity::discard);
+        var focus = RangedFeel.focusTarget(hero);
+        if (focus != mark) bad.add("Triple Shot focus is " + (focus == null ? "nobody" : focus == side ? "the side enemy" : focus.getName().getString())
+                + " (hero eye " + hero.getEyePosition() + " view " + hero.getViewVector(1f) + ", mark " + c + " alive " + mark.isAlive()
+                + " sight " + hero.hasLineOfSight(mark) + " look " + Abilities.lookTarget(hero, 48) + ")");
         com.dominiontrademarketing.kingdomcore.skills.ArcherSkills.tripleShot(hero);
         var fan = level.getEntitiesOfClass(net.minecraft.world.entity.projectile.Arrow.class, arrowsBox, a -> a.getTags().contains(Abilities.SKILL_PROJECTILE));
         if (fan.size() != 3) bad.add("Triple Shot made " + fan.size() + " arrows");
         for (var a : fan) {
-            if (RangedFeel.aimTargetId(a) != mark.getId()) bad.add("a Triple Shot arrow aims at " + (RangedFeel.aimTargetId(a) == side.getId() ? "the side enemy" : "nothing"));
+            int id = RangedFeel.aimTargetId(a);
+            if (id != mark.getId()) bad.add("a Triple Shot arrow aims at " + (id == side.getId() ? "the side enemy" : id < 0 ? "nothing" : "entity " + id)
+                    + " (tags " + a.getTags() + ", speed " + a.getDeltaMovement().length() + ")");
             a.discard();
         }
         side.discard();
