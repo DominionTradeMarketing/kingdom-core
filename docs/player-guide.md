@@ -118,6 +118,17 @@ Each `## ` heading becomes one page in Xela's notes.
 - Titles come from bosses, hunts, the bestiary, world events, Daily Chests and finished collections.
 - Collections count what you gather (bones, ores, logs, crops, monster trophies). Each tier pays coins once.
 
+## Legendary relics
+
+- Seven relics from old myths rest in the world: the Golden Fleece, Excalibur, the Holy Grail, Mjölnir, Pandora's Box, the Philosopher's Stone and Gjallarhorn. **Only one of each exists**, and you can carry **one relic** at a time.
+- Open the Relics page with `/relics`, or from the **Legendary relics** button in your Journal. It shows where each relic is, who holds it and your clues.
+- Each relic opens after a boss: Fleece after the Naga, Excalibur after the Lich (and level 15), Grail after the Minoshroom, Mjölnir after the Hydra, Pandora's Box after the Knight Phantoms, the Stone after the Ur-Ghast, Gjallarhorn after the Alpha Yeti.
+- **Finding one:** Wild Caches sometimes hold a relic clue page. Three pages lead you there: the legend, then how far and which way from town, then the exact X and Z. You are never more than three caches from the next page.
+- **Earning one:** right-click the pedestal at the relic's resting place. Excalibur only asks that you are worthy. The Stone asks for a royal gem. The others have guardians to beat first (bring friends: everyone in the fight may take it, the first to take it holds it). At the Lost Chapel you also choose a cup. Choose humbly.
+- A relic gives one new trick, not bigger numbers. Excalibur and Mjölnir hit like the best weapon tier you have unlocked, whatever your class.
+- A relic **can't be dropped, stored, traded or lost on death**. If it leaves your bag it comes back.
+- To earn a different relic, give yours back first on the Relics page. A relic also goes home by itself if its holder doesn't play for 14 days. Then anyone worthy can earn it.
+
 ## Where to find things (menu)
 
 - Press ` (the key under Esc) for the Kingdom menu. Every screen is a tab there: Profile, Looks, Quests, Bosses, Skills, Level, Stronger, Pouch, Bestiary, Town, World map, Travel, Mounts, Party, Kingdom, Journal, Guide.
