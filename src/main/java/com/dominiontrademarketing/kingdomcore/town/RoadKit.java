@@ -166,6 +166,7 @@ public final class RoadKit {
             for (int k = -half; k <= half; k++) deckCols.add(BlockPos.asLong(c[0] + c[2] * k, 0, c[1] + c[3] * k));
         }
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        Set<Long> rails = new HashSet<>();
         for (int i = a; i <= b; i++) {
             int[] c = cells.get(i);
             // along the road: the sideways step turned a quarter
@@ -188,6 +189,7 @@ public final class RoadKit {
                 clearAbove(level, x, deck, z, 4);
                 set(level, m.set(x, deck, z), log(Blocks.SPRUCE_LOG, along));
                 set(level, m.set(x, deck + 1, z), Blocks.SPRUCE_FENCE.defaultBlockState());
+                rails.add(BlockPos.asLong(x, deck + 1, z));
                 boolean lamp = (i - a) % 6 == 3 && ((i - a) / 6 % 2 == 0 ? side == 1 : side == -1);
                 if (lamp) set(level, m.set(x, deck + 2, z), Blocks.LANTERN.defaultBlockState());
                 if (support) {
@@ -200,6 +202,15 @@ public final class RoadKit {
                     }
                 }
             }
+        }
+        // quiet placing leaves every fence a lone post: join the rail along its length
+        for (long r : rails) {
+            BlockPos p = BlockPos.of(r);
+            set(level, p, Blocks.SPRUCE_FENCE.defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.FenceBlock.NORTH, rails.contains(p.north().asLong()))
+                    .setValue(net.minecraft.world.level.block.FenceBlock.SOUTH, rails.contains(p.south().asLong()))
+                    .setValue(net.minecraft.world.level.block.FenceBlock.EAST, rails.contains(p.east().asLong()))
+                    .setValue(net.minecraft.world.level.block.FenceBlock.WEST, rails.contains(p.west().asLong())));
         }
         ramp(level, cells, a, -1, deck, half, ok);
         ramp(level, cells, b, 1, deck, half, ok);
