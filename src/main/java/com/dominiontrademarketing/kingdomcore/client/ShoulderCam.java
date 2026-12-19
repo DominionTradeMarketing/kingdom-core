@@ -10,7 +10,6 @@ import org.joml.Vector3f;
 import org.lwjgl.glfw.GLFW;
 
 import com.dominiontrademarketing.kingdomcore.KingdomCore;
-import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.systems.RenderSystem;
 
@@ -66,15 +65,14 @@ public final class ShoulderCam {
     /** Draft: blocks behind the eyes (vanilla F5 is 4). */
     static final double DISTANCE = 3.2;
     /** Draft: blocks to the side of the eyes, toward the chosen shoulder. */
-    static final double SIDE = 0.75;
+    static final double SIDE = 0.85;
     /** Draft: blocks above the eyes. */
-    static final double UP = 0.2;
+    static final double UP = 0.3;
     /** Draft: extra blocks back while sprinting, and on a mount. */
     static final double SPRINT_EXTRA = 0.5, MOUNT_EXTRA = 1.8;
     /** Closer than this to the eyes, your own body is hidden (it would fill the screen). */
     static final double HIDE_BODY_UNDER = 0.9;
 
-    private static final ResourceLocation CROSSHAIR = ResourceLocation.withDefaultNamespace("hud/crosshair");
     private static final ResourceLocation ATTACK_BG = ResourceLocation.withDefaultNamespace("hud/crosshair_attack_indicator_background");
     private static final ResourceLocation ATTACK_FG = ResourceLocation.withDefaultNamespace("hud/crosshair_attack_indicator_progress");
     private static final ResourceLocation ATTACK_FULL = ResourceLocation.withDefaultNamespace("hud/crosshair_attack_indicator_full");
@@ -236,17 +234,23 @@ public final class ShoulderCam {
         boolean enemy = hit instanceof EntityHitResult eh && eh.getEntity() instanceof Enemy && eh.getEntity().isAlive();
         crosshairOnEnemy = enemy;
         RenderSystem.enableBlend();
+        // our own cross, not vanilla's inverted one: that one vanishes on sand, snow and stone (play test 2026-12-19).
+        // A white cross with a dark rim reads on any ground; red with corner ticks on an enemy.
+        int core = enemy ? 0xFFFF5050 : 0xF0FFFFFF, rim = 0xA0000000;
+        g.fill(x - 6, y - 1, x + 7, y + 2, rim);
+        g.fill(x - 1, y - 6, x + 2, y + 7, rim);
+        g.fill(x - 5, y, x + 6, y + 1, core);
+        g.fill(x, y - 5, x + 1, y + 6, core);
         if (enemy) {
-            // red ring of four ticks around the cross: you're on a target
             int c = 0xE0FF4040;
-            g.fill(x - 7, y - 1, x - 5, y + 1, c);
-            g.fill(x + 5, y - 1, x + 7, y + 1, c);
-            g.fill(x - 1, y - 7, x + 1, y - 5, c);
-            g.fill(x - 1, y + 5, x + 1, y + 7, c);
+            for (int sx = -1; sx <= 1; sx += 2) {
+                for (int sy = -1; sy <= 1; sy += 2) {
+                    int cx = x + sx * 8, cy = y + sy * 8;
+                    g.fill(Math.min(cx, cx - sx * 3), cy, Math.max(cx, cx - sx * 3) + 1, cy + 1, c);
+                    g.fill(cx, Math.min(cy, cy - sy * 3), cx + 1, Math.max(cy, cy - sy * 3) + 1, c);
+                }
+            }
         }
-        RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.ONE_MINUS_DST_COLOR, GlStateManager.DestFactor.ONE_MINUS_SRC_COLOR,
-                GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
-        g.blitSprite(CROSSHAIR, x - 7, y - 7, 15, 15);
         if (mc.options.attackIndicator().get() == AttackIndicatorStatus.CROSSHAIR) {
             float f = mc.player.getAttackStrengthScale(0f);
             int ix = x - 8, iy = y - 7 + 16;
@@ -260,7 +264,6 @@ public final class ShoulderCam {
                 g.blitSprite(ATTACK_FG, 16, 4, 0, 0, ix, iy, l, 4);
             }
         }
-        RenderSystem.defaultBlendFunc();
         RenderSystem.disableBlend();
     }
 

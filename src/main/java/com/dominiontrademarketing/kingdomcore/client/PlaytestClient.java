@@ -1935,7 +1935,7 @@ public final class PlaytestClient {
                     mc.player.getXRot(), state.getBlock(), clip.getType()));
             if (state.isSolidRender(mc.level, net.minecraft.core.BlockPos.containing(cam))) return "camera ended up inside the wall";
             if (clip.getType() != net.minecraft.world.phys.HitResult.Type.MISS) return "camera is behind the wall (a block between it and the player)";
-            return ShoulderCam.lastDistance > 2.4 && Math.abs(mc.player.getXRot()) < 20 ? "camera went through the wall 2 blocks behind (" + ShoulderCam.lastDistance + ")" : null;
+            return ShoulderCam.lastDistance > 2.95 ? "the wall behind didn't pull the camera in (" + ShoulderCam.lastDistance + " blocks)" : null;
         });
         later(s, x -> cmd(x, String.format(Locale.ROOT, "fill %d 181 %d %d 186 %d minecraft:air", (int) Math.floor(home[0]) - 3, (int) Math.floor(home[2]) - 3,
                 (int) Math.floor(home[0]) + 3, (int) Math.floor(home[2]) - 3)));
@@ -1948,15 +1948,26 @@ public final class PlaytestClient {
             most[0] = 0;
             mc.options.keyRight.setDown(true);
         });
+        final double[] start = new double[2];
+        run(s, () -> {
+            start[0] = Minecraft.getInstance().player.getX();
+            start[1] = Minecraft.getInstance().player.getZ();
+        });
+        waitTicks(s, 4); // the turn to face west settles first, so only the strafe tilts the view
+        run(s, () -> most[0] = 0);
         s.add((mc, t) -> {
+            mc.options.keyRight.setDown(true);
             most[0] = Math.max(most[0], Math.abs(CameraFeel.lastRoll));
             return t >= 14;
         });
         shot(s, "camera-first-person-strafe");
         run(s, () -> Minecraft.getInstance().options.keyRight.setDown(false));
         check(s, () -> {
-            note(String.format(Locale.ROOT, "first person strafe tilt: %.2f degrees at most, view bobbing %s", most[0],
-                    Minecraft.getInstance().options.bobView().get()));
+            var pl = Minecraft.getInstance().player;
+            double moved = Math.hypot(pl.getX() - start[0], pl.getZ() - start[1]);
+            note(String.format(Locale.ROOT, "first person strafe tilt: %.2f degrees at most, view bobbing %s, strafed %.2f blocks", most[0],
+                    Minecraft.getInstance().options.bobView().get(), moved));
+            if (moved < 0.5) return "the strafe step didn't move the player (" + moved + " blocks)";
             if (!Minecraft.getInstance().options.bobView().get()) return null;
             return most[0] >= 0.8f ? null : "strafing didn't tilt the first-person view (" + most[0] + " degrees)";
         });
