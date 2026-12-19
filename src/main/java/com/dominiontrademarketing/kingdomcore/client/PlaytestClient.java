@@ -298,6 +298,26 @@ public final class PlaytestClient {
             shot(s, "menu-" + tab.toLowerCase(Locale.ROOT));
         }
         close(s);
+        // our own bosses have a trophy like the Twilight Forest ones (person: "make it match, i want a trophy here
+        // too"): the Bosses path icon is the placeable head, and it stands as a block (picture of one at eye height)
+        for (String id : com.dominiontrademarketing.kingdomcore.registry.ModItems.TROPHIES) {
+            check(s, () -> ClientState.icon("kingdom_core:" + id).getItem() instanceof net.minecraft.world.item.BlockItem ? null
+                    : id + " is not a block you can place");
+            cmd(s, "execute at @s run setblock ~ ~1 ~2 kingdom_core:" + id + "[facing=north]");
+            run(s, () -> {
+                Minecraft.getInstance().player.setYRot(0);
+                Minecraft.getInstance().player.setXRot(0);
+            });
+            waitTicks(s, 10);
+            check(s, () -> {
+                Minecraft mc = Minecraft.getInstance();
+                var at = mc.player.blockPosition().offset(0, 1, 2);
+                return mc.level.getBlockState(at).getBlock() instanceof com.dominiontrademarketing.kingdomcore.boss.gate.TrophyBlock ? null
+                        : id + " didn't stand as a block at " + at.toShortString() + " (chat: " + chatSince() + ")";
+            });
+            shot(s, "trophy-" + id.replace('_', '-'));
+            cmd(s, "execute at @s run setblock ~ ~1 ~2 minecraft:air");
+        }
         run(s, () -> Minecraft.getInstance().setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(Minecraft.getInstance().player)));
         waitTicks(s, 5);
         check(s, () -> widget(Minecraft.getInstance().screen, l -> l.equals("Quests")) != null ? null
