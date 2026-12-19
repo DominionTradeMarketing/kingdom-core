@@ -152,8 +152,10 @@ public final class RoadKit {
         int bankA = a > 0 ? naturalTop(level, cells.get(a - 1)[0], cells.get(a - 1)[1]) : w;
         int bankB = b + 1 < cells.size() ? naturalTop(level, cells.get(b + 1)[0], cells.get(b + 1)[1]) : w;
         int deck = len <= 2 ? w + 1 : w + 2;
-        // steep banks: the deck spans between them at the lower bank's height (never more than six over the water)
-        deck = Math.max(deck, Math.min(Math.min(bankA, bankB), w + 6));
+        // steep banks: the deck spans between them at the higher bank's height (never more than ten over the water),
+        // and the lower bank's ramp climbs to it. At the lower bank's height the road came down onto the deck in a
+        // single 2-block drop where the far bank was higher (play test 2026-12-19, step at 15 76 350).
+        deck = Math.max(deck, Math.min(Math.max(bankA, bankB), w + 10));
         boolean big = len >= 3;
         // the old causeway out first, a little wider than the bridge
         // (never the road's own dry paving beside the crossing: on a bend or a diagonal those columns are within reach,

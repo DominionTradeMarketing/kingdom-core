@@ -989,7 +989,7 @@ public final class WildRoads {
                 }
                 if (a >= 2 && core.contains(BlockPos.asLong(x, 0, z))) continue;
                 if (!free(level, server, p.set(x, y, z))) continue;
-                if (towerEnd && towerStone(level, x, z)) continue;   // the tower's own steps stay
+                if (towerStone(level, x, z)) continue;   // a tower's own steps stay (the stretch before the last reaches them too)
                 if (a <= 1) lay(level, x, z, y, false, false, half[i - c0], stair[i - c0]);
                 else edge(level, x, z, y, false);
             }
@@ -1004,7 +1004,7 @@ public final class WildRoads {
             int x = BlockPos.getX(key), z = BlockPos.getZ(key), y = e.getValue()[0], d = e.getValue()[1];
             if (core.contains(BlockPos.asLong(x, 0, z))) continue;
             if (!free(level, server, p.set(x, y, z))) continue;
-            if (towerEnd && towerStone(level, x, z)) continue;
+            if (towerStone(level, x, z)) continue;
             shoulder(level, x, z, y, d);
         }
         // what is left: a column 3+ above three of its four neighbours is a spike the road's work made or missed
