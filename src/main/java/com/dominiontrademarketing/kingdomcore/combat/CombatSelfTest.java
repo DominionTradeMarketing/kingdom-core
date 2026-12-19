@@ -262,6 +262,9 @@ public final class CombatSelfTest {
         // Faster draw: 15 ticks is a full-power shot for an Archer.
         if (net.minecraft.world.item.BowItem.getPowerForTime(RangedFeel.drawCharge(RangedFeel.FULL_DRAW_TICKS)) < 1f) bad.add("a full draw isn't full power");
         if (RangedFeel.FULL_DRAW_TICKS > 10) bad.add("full draw takes " + RangedFeel.FULL_DRAW_TICKS + " ticks");
+        // Quick shot: a tap rests the bow for the rest of a full draw; a full draw has no rest.
+        if (RangedFeel.quickShotRest(2) != RangedFeel.FULL_DRAW_TICKS - 2) bad.add("tap rest is " + RangedFeel.quickShotRest(2));
+        if (RangedFeel.quickShotRest(RangedFeel.FULL_DRAW_TICKS) != 0) bad.add("a full draw still rests the bow");
 
         // Aim help: an arrow shot just past an enemy curves onto it; one shot far off doesn't.
         Monster mark = spawn(level, center.offset(10, 0, 0), mobs);

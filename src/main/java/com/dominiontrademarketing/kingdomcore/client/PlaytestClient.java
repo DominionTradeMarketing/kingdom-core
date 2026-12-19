@@ -1931,6 +1931,23 @@ public final class PlaytestClient {
             note("aim-help dummy health " + hp);
             return hp < 1000f ? null : "an arrow 4 degrees off didn't curve onto the dummy";
         });
+        // quick shot: a 2-tick tap looses a full arrow at once, and it lands
+        final float[] tapBefore = new float[1];
+        waitTicks(s, 15);
+        run(s, () -> {
+            Entity d = dummyAt(home[0], home[2] + 12);
+            tapBefore[0] = d == null ? 0 : ((net.minecraft.world.entity.LivingEntity) d).getHealth();
+            Minecraft.getInstance().options.keyUse.setDown(true);
+        });
+        waitTicks(s, 2);
+        run(s, () -> Minecraft.getInstance().options.keyUse.setDown(false));
+        waitTicks(s, 20);
+        check(s, () -> {
+            Entity d = dummyAt(home[0], home[2] + 12);
+            float hp = d == null ? tapBefore[0] : ((net.minecraft.world.entity.LivingEntity) d).getHealth();
+            note("quick-shot tap: dummy " + tapBefore[0] + " -> " + hp);
+            return hp < tapBefore[0] ? null : "a quick tap of the bow button didn't shoot an arrow that hit";
+        });
         cmd(s, "kill @e[tag=pt_dummy]");
         cmd(s, "kill @e[type=minecraft:arrow]");
         // Mage: four bolts at one dummy; the 4th bursts onto a second dummy beside it
@@ -1947,7 +1964,8 @@ public final class PlaytestClient {
         waitTicks(s, 30);
         run(s, () -> {
             Minecraft.getInstance().player.getInventory().selected = 0;
-            Minecraft.getInstance().player.setYRot(0);
+            // 5 degrees to the side: the bolt's aim help still finds the dummy
+            Minecraft.getInstance().player.setYRot(5);
             Minecraft.getInstance().player.setXRot(6);
         });
         for (int i = 0; i < 4; i++) {
@@ -1960,7 +1978,7 @@ public final class PlaytestClient {
             if (main == null || side == null) return "mage dummies missing";
             float hm = ((net.minecraft.world.entity.LivingEntity) main).getHealth(), hs = ((net.minecraft.world.entity.LivingEntity) side).getHealth();
             note("mage bolts: target " + hm + ", beside it " + hs);
-            if (hm >= 1000f) return "staff bolts didn't hit the dummy";
+            if (hm >= 1000f) return "staff bolts aimed 5 degrees off didn't hit the dummy (aim help)";
             return hs < 1000f ? null : "the 4th bolt didn't burst onto the dummy beside the target";
         });
         cmd(s, "kill @e[tag=pt_dummy]");

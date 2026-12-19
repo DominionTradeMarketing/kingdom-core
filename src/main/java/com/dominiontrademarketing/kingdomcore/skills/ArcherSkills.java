@@ -163,9 +163,11 @@ final class ArcherSkills {
 
     static boolean piercingShot(ServerPlayer p) {
         Vec3 eye = p.getEyePosition();
+        // Aim help like the bow: the line snaps onto the enemy nearest the crosshair (person 2026-12-19).
+        LivingEntity aimed = Abilities.assistTarget(p, 30);
+        Vec3 dir = aimed != null ? aimed.getBoundingBox().getCenter().subtract(eye).normalize() : p.getViewVector(1f).normalize();
         // Stops at the first wall: it goes through enemies, not through stone.
-        double reach = Abilities.sightReach(p, 30);
-        Vec3 dir = p.getViewVector(1f).normalize();
+        double reach = Abilities.sightReach(p, dir, 30);
         Vec3 end = eye.add(dir.scale(reach));
         ServerLevel level = p.serverLevel();
         for (LivingEntity t : Abilities.enemiesNear(p, eye.add(dir.scale(15)), 16)) {
