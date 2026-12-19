@@ -1768,6 +1768,7 @@ public final class PlaytestClient {
 
     private static double hydraStartDist;
     private static double hydraFastest;
+    private static int hydraSwings;
     private static net.minecraft.world.phys.Vec3 hydraLast;
 
     @Nullable
@@ -1816,10 +1817,12 @@ public final class PlaytestClient {
         });
         shot(s, "hydra-after-charge");
         // A real swing on the part nearest to us (a neck or the body), from 3 blocks out, outside its body. It keeps
-        // moving, so step next to it again until a part is in reach, then swing.
+        // moving, so step next to it again until a part is in reach, then swing. A second full swing a second later
+        // if the first didn't show (it can land on the Hydra's hurt flash: batch run 50422872467 read 0.0).
+        run(s, () -> hydraSwings = 0);
         s.add((mc, t) -> {
             Entity h = hydra();
-            if (h == null || h.getParts() == null || t > 300) return true;
+            if (h == null || h.getParts() == null || t > 340) return true;
             Entity near = null;
             for (Entity part : h.getParts()) {
                 // Heads that haven't grown yet park far away (at the world origin): only parts on the body count.
@@ -1829,12 +1832,17 @@ public final class PlaytestClient {
             }
             if (near == null) return true;
             double reach = Math.sqrt(near.getBoundingBox().distanceToSqr(mc.player.getEyePosition()));
-            if (t >= 30 && reach < 2.8) {
-                hydraStartDist = ((net.minecraft.world.entity.LivingEntity) h).getHealth();
-                note(String.format(Locale.ROOT, "swinging at a Hydra %s %.1f blocks away after %d ticks", near.getClass().getSimpleName(), reach, t));
+            // A fully charged swing, like a player's (a half-charged one chips almost nothing).
+            if (t >= 30 && reach < 2.8 && mc.player.getAttackStrengthScale(0f) >= 1f) {
+                float health = ((net.minecraft.world.entity.LivingEntity) h).getHealth();
+                if (hydraSwings == 0) hydraStartDist = health;
+                else if (health < hydraStartDist) return true; // the first swing landed once the health synced
+                if (hydraSwings >= 2) return true;
+                hydraSwings++;
+                note(String.format(Locale.ROOT, "swing %d at a Hydra %s %.1f blocks away after %d ticks", hydraSwings, near.getClass().getSimpleName(), reach, t));
                 mc.gameMode.attack(mc.player, near);
                 mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
-                return true;
+                return false;
             }
             if (t % 10 == 0) {
                 net.minecraft.world.phys.Vec3 c = near.getBoundingBox().getCenter();
@@ -1851,7 +1859,7 @@ public final class PlaytestClient {
             Entity h = hydra();
             if (!(h instanceof net.minecraft.world.entity.LivingEntity le)) return "the Hydra vanished before the swing";
             float lost = (float) hydraStartDist - le.getHealth();
-            note("Hydra lost " + lost + " health to one sword swing on its body");
+            note("Hydra lost " + lost + " health to " + hydraSwings + " sword swing(s) on its body");
             return lost > 0 ? null : "a sword swing on the Hydra's body did nothing (chat: " + chatSince() + ")";
         });
         shot(s, "hydra-swing");
