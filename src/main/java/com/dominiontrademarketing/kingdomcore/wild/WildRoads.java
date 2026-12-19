@@ -789,8 +789,9 @@ public final class WildRoads {
         for (int y = fromY; y > fromY - 48; y--) {
             BlockState b = level.getBlockState(m.set(x, y, z));
             if (b.getCollisionShape(level, m).isEmpty()) continue;
+            // no room over it (a doorway's lintel above the hint): keep looking lower
             if (!level.getBlockState(m.set(x, y + 1, z)).getCollisionShape(level, m).isEmpty()
-                    || !level.getBlockState(m.set(x, y + 2, z)).getCollisionShape(level, m).isEmpty()) return Integer.MIN_VALUE;
+                    || !level.getBlockState(m.set(x, y + 2, z)).getCollisionShape(level, m).isEmpty()) continue;
             boolean half = b.getBlock() instanceof net.minecraft.world.level.block.SlabBlock
                     && b.getValue(BlockStateProperties.SLAB_TYPE) == net.minecraft.world.level.block.state.properties.SlabType.BOTTOM;
             return 2 * y + (half ? 1 : 2);
