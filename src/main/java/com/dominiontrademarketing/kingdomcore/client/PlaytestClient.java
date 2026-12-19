@@ -3627,7 +3627,9 @@ public final class PlaytestClient {
     private static void bookTab(List<Step> s, String tab, String shotName, int[] scales) {
         close(s);
         cmd(s, "kingdom clan book " + tab);
-        waitFor(s, "the Kingdom Book (" + tab + ")", () -> screenName().equals("KingdomScreen"), 60);
+        // 10 s: right after the Heart goes down the server is busy loading and building around it, and a clan run
+        // that starts on cold chunks (targeted [clan] runs) took more than 3 s to answer the first open
+        waitFor(s, "the Kingdom Book (" + tab + ")", () -> screenName().equals("KingdomScreen"), 200);
         layout(s, "Kingdom Book " + tab);
         for (int scale : scales) {
             run(s, () -> {
