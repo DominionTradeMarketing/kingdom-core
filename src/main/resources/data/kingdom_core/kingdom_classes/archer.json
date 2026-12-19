@@ -11,7 +11,7 @@
       "tier": 1,
       "type": "active",
       "cooldown": 5,
-      "description": "Fire 3 arrows in a spread. No arrows needed.",
+      "description": "Fire 3 arrows in a spread that curve onto enemies near your crosshair. No arrows needed.",
       "icon": "minecraft:arrow"
     },
     {
@@ -29,7 +29,7 @@
       "tier": 2,
       "type": "active",
       "cooldown": 12,
-      "description": "Arrow that roots the target for 3s.",
+      "description": "Arrow that roots the target for 3s. Curves onto enemies near your crosshair.",
       "icon": "minecraft:cobweb"
     },
     {
@@ -38,7 +38,7 @@
       "tier": 2,
       "type": "active",
       "cooldown": 14,
-      "description": "Arrow that bursts on impact for area damage. No block damage.",
+      "description": "Arrow that bursts on impact for area damage. Curves onto enemies near your crosshair. No block damage.",
       "icon": "minecraft:tnt"
     },
     {
@@ -55,7 +55,7 @@
       "tier": 3,
       "type": "active",
       "cooldown": 30,
-      "description": "Rain arrows on the enemy or spot you look at for 3s. Arrows seek enemies in the circle. Works under roofs.",
+      "description": "Rain arrows on the enemy near your crosshair (or the spot you look at) for 3s. Arrows seek enemies in the circle. Works under roofs.",
       "icon": "minecraft:spectral_arrow"
     },
     {
@@ -64,7 +64,7 @@
       "tier": 3,
       "type": "active",
       "cooldown": 15,
-      "description": "A shot that passes through every enemy in a 30 block line. Walls stop it.",
+      "description": "A shot that passes through every enemy in a 30 block line, snapping onto the enemy near your crosshair. Walls stop it.",
       "icon": "minecraft:crossbow"
     },
     {
@@ -81,7 +81,7 @@
       "tier": 4,
       "type": "active",
       "cooldown": 35,
-      "description": "Fire 10 arrows rapidly.",
+      "description": "Fire 10 arrows rapidly. They curve onto enemies near your crosshair.",
       "icon": "minecraft:bow"
     },
     {

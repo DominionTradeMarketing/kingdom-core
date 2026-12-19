@@ -188,12 +188,13 @@ public final class Abilities {
     }
 
     /**
-     * Where a ground-aimed skill (Arrow Rain, Meteor, Blizzard) lands. The enemy being looked at wins, so aiming at
-     * a mob never sends the skill to the hill behind it. Otherwise it is the looked-at spot moved off the wall or
+     * Where a ground-aimed skill (Arrow Rain, Meteor, Blizzard) lands. The enemy being looked at, or else the one
+     * nearest the crosshair (aim help, {@link #assistTarget}), wins, so aiming near a mob never sends the skill to
+     * the hill behind it. Otherwise it is the looked-at spot moved off the wall or
      * ceiling that was hit and dropped onto the floor below, so the skill always lands where enemies can stand.
      */
     public static Vec3 groundTarget(ServerPlayer player, double range) {
-        LivingEntity enemy = lookTarget(player, range);
+        LivingEntity enemy = assistTarget(player, range);
         if (enemy != null) return enemy.position();
         Vec3 eye = player.getEyePosition();
         Vec3 end = eye.add(player.getViewVector(1f).scale(range));
@@ -224,8 +225,13 @@ public final class Abilities {
 
     /** How far the player's line of sight runs before a block stops it, up to {@code range}. */
     public static double sightReach(ServerPlayer player, double range) {
+        return sightReach(player, player.getViewVector(1f), range);
+    }
+
+    /** How far a line from the player's eye along {@code dir} runs before a block stops it, up to {@code range}. */
+    public static double sightReach(ServerPlayer player, Vec3 dir, double range) {
         Vec3 eye = player.getEyePosition();
-        Vec3 end = eye.add(player.getViewVector(1f).scale(range));
+        Vec3 end = eye.add(dir.normalize().scale(range));
         BlockHitResult block = player.level().clip(new ClipContext(eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
         return block.getType() != HitResult.Type.MISS ? block.getLocation().distanceTo(eye) : range;
     }
