@@ -1,0 +1,90 @@
+{
+  "_comment": "Spin-off of the Bastion (person 2026-12-17/18). Skills with \"from\" are the Bastion's own (same code, and what a player bought as a Bastion carries over). Numbers are Draft. The trial is 15, not 30: the Bastion has only one skill that deals damage.",
+  "name": "Paladin",
+  "role": "Holy protector",
+  "icon": "minecraft:golden_sword",
+  "order": 19,
+  "parent": "bastion",
+  "trait": {
+    "name": "Oath of Light",
+    "description": "Your hits heal you, and the most hurt ally within 8 blocks, for 15% of the damage. The undead take 20% more damage from you."
+  },
+  "unlock": {
+    "level": 15,
+    "trial": {
+      "kills": 15,
+      "text": "Finish 15 enemies with Bastion skills"
+    },
+    "hint": "Reach level 15 as a Bastion, then finish 15 enemies with Bastion skills (Shield Bash is the one that hits). The Class Master counts them."
+  },
+  "skills": [
+    {
+      "id": "taunt",
+      "from": "bastion"
+    },
+    {
+      "id": "shield_wall",
+      "from": "bastion"
+    },
+    {
+      "id": "smite",
+      "name": "Smite",
+      "tier": 1,
+      "type": "active",
+      "cooldown": 6,
+      "description": "Holy light strikes the enemy you're looking at, up to 16 blocks away: 7 damage, and the undead also burn for 3s.",
+      "icon": "minecraft:glowstone_dust"
+    },
+    {
+      "id": "shield_bash",
+      "from": "bastion"
+    },
+    {
+      "id": "lay_on_hands",
+      "name": "Lay on Hands",
+      "tier": 2,
+      "type": "active",
+      "cooldown": 40,
+      "description": "Heal the most hurt ally within 12 blocks (or yourself) for 10 and take away their bad effects.",
+      "icon": "minecraft:golden_apple"
+    },
+    {
+      "id": "holy_ground",
+      "from": "bastion"
+    },
+    {
+      "id": "aura_of_devotion",
+      "name": "Aura of Devotion",
+      "tier": 3,
+      "type": "passive",
+      "description": "You and other players within 8 blocks of you take 10% less damage.",
+      "icon": "minecraft:beacon"
+    },
+    {
+      "id": "hammer_of_justice",
+      "name": "Hammer of Justice",
+      "tier": 3,
+      "type": "active",
+      "cooldown": 20,
+      "description": "Throw a hammer of light at the enemy you're looking at, up to 16 blocks away: 6 damage, and it is stunned for 2s (bosses and big brutes are slowed).",
+      "icon": "minecraft:mace"
+    },
+    {
+      "id": "divine_shield",
+      "from": "bastion"
+    },
+    {
+      "id": "second_wind",
+      "from": "bastion"
+    },
+    {
+      "id": "avenging_wrath",
+      "name": "Avenging Wrath",
+      "tier": 4,
+      "type": "active",
+      "cooldown": 90,
+      "description": "For 12s your hits deal 25% more damage and Oath of Light heals twice as much.",
+      "icon": "minecraft:blaze_powder"
+    }
+  ]
+}

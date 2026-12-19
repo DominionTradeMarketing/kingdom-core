@@ -57,6 +57,7 @@ public final class SpinOffSkills {
         AssassinSpinOffSkills.register();
         MageSpinOffSkills.register();
         ArcherSpinOffSkills.register();
+        BastionSpinOffSkills.register();
     }
 
     /** Passives this file runs (the boot check compares Passives.KNOWN with the class files). */
@@ -67,6 +68,7 @@ public final class SpinOffSkills {
         all.addAll(AssassinSpinOffSkills.PASSIVES);
         all.addAll(MageSpinOffSkills.PASSIVES);
         all.addAll(ArcherSpinOffSkills.PASSIVES);
+        all.addAll(BastionSpinOffSkills.PASSIVES);
         return Set.copyOf(all);
     }
 
@@ -240,6 +242,7 @@ public final class SpinOffSkills {
         Summons.onOwnerHit(p, victim);
         amount = AssassinSpinOffSkills.onAttack(p, victim, amount, Abilities.isSkillHit());
         amount = MageSpinOffSkills.onAttack(p, victim, amount, Abilities.isSkillHit());
+        amount = BastionSpinOffSkills.onAttack(p, victim, amount);
         if (SpinOffs.is(p, BERSERKER)) amount *= frenzy(p.getHealth(), p.getMaxHealth());
         if (Abilities.hasPassive(p, WEREWOLF, "pack_hunter") && bleeding(victim)) amount *= 1.2f;
         long now = now(p);
@@ -258,6 +261,7 @@ public final class SpinOffSkills {
         amount = AssassinSpinOffSkills.onHurt(v, attacker, amount);
         amount = MageSpinOffSkills.onHurt(v, amount);
         amount = ArcherSpinOffSkills.onHurt(v, amount);
+        amount = BastionSpinOffSkills.onHurt(v, attacker, amount);
         return amount;
     }
 
@@ -303,6 +307,7 @@ public final class SpinOffSkills {
         AssassinSpinOffSkills.clear(player);
         MageSpinOffSkills.clear(player, net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer());
         ArcherSpinOffSkills.clear(player, net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer());
+        BastionSpinOffSkills.clear(player);
     }
 
     /** A summoned beast left behind by a crash (nobody summoned it this session) is removed as it loads. */
@@ -323,6 +328,11 @@ public final class SpinOffSkills {
     /** The Archer family's Roll was used (Spirit Hunter: Spirit Step). */
     static void onRoll(ServerPlayer p) {
         ArcherSpinOffSkills.onRoll(p);
+    }
+
+    /** Soul Armor stacks a Grave Knight has right now (0 to 5). */
+    public static int soulArmor(ServerPlayer p) {
+        return BastionSpinOffSkills.soulArmor(p);
     }
 
     /** Souls a Necromancer holds right now (0 to 5). */

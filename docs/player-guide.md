@@ -156,7 +156,7 @@ Each `## ` heading becomes one page in Xela's notes.
 - Assassin: **Hexblade** (reach level 15 as an Assassin, then finish 30 enemies with Assassin skills). **Vampire** (carry the vampire curse and slay the Crimson Countess).
 - Mage: **Necromancer** (reach level 15 as a Mage, then finish 30 enemies with Mage skills). **Witch** (slay Mother Gloam).
 - Archer: **Beastmaster** (reach level 15 as an Archer, then finish 30 enemies with Archer skills). **Spirit Hunter** (slay the Hollow Stag).
-- Bastion: its spin-off classes are not in the game yet.
+- Bastion: **Paladin** (reach level 15 as a Bastion, then finish 15 enemies with Bastion skills, like Shield Bash). **Grave Knight** (slay Ilvrae, the Dusk Matriarch).
 - For the boss ones, helping to slay the rare boss counts. The 30 enemies only count once you are level 15 and playing the starting class.
 
 ## Werewolf and vampire curses

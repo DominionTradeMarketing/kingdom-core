@@ -93,7 +93,7 @@ public final class GameplaySelfTest {
         com.dominiontrademarketing.kingdomcore.level.Levels.holdForTest = true;
         com.dominiontrademarketing.kingdomcore.network.KingdomPayloads.recorder = GameplaySelfTest::record;
         out.add(part("classes and skills", () -> classesAndSkills(level, hero, center)));
-        out.add(part("spin-off classes: locked until earned, trial, free family switch, shared skills, Blood Frenzy, Moonblood, Hex, Nightblood, Affliction, Soul Harvest, Spirit Step, Wild Bond",
+        out.add(part("spin-off classes: locked until earned, trial, free family switch, shared skills, Blood Frenzy, Moonblood, Hex, Nightblood, Affliction, Soul Harvest, Spirit Step, Wild Bond, Oath of Light, Soul Armor",
                 () -> spinOffs(level, hero, center)));
         out.add(part("skills indoors and on rough ground: Arrow Rain under ceilings, aim at walls, Piercing Shot, Shadow Step, Earthshatter, Taunt",
                 () -> com.dominiontrademarketing.kingdomcore.skills.SkillTerrainSelfTest.run(level, hero, center)));
@@ -716,6 +716,51 @@ public final class GameplaySelfTest {
                 if (wolves.stream().anyMatch(w -> w.getTarget() != dummy)) bad.add("Wild Bond: the pack didn't go for the enemy its master hit");
                 Skills.choose(hero, "archer");
                 if (wolves.stream().anyMatch(w -> !w.isRemoved())) bad.add("the Wolf Pack stayed after leaving the Beastmaster class");
+            }
+
+            // ---- the Bastion's pair
+            ClassDefinition paladin = Definitions.classes().get("paladin");
+            ClassDefinition graveKnight = Definitions.classes().get("grave_knight");
+            if (paladin == null || graveKnight == null) {
+                bad.add("paladin or grave_knight class missing");
+            } else {
+                Skills.choose(hero, "bastion");
+                if (!"bastion".equals(r.classId)) bad.add("couldn't pick Bastion");
+                if (com.dominiontrademarketing.kingdomcore.skills.SpinOffs.requirements(hero, graveKnight).size() != 1) bad.add("Grave Knight should need Ilvrae only");
+                if (com.dominiontrademarketing.kingdomcore.skills.SpinOffs.requirements(hero, paladin).size() != 2) bad.add("Paladin should need a level and a trial");
+                Skills.choose(hero, "paladin");
+                if ("paladin".equals(r.classId)) bad.add("picked the Paladin while locked");
+
+                // Paladin: the trial unlocks it, and Oath of Light heals on a hit
+                r.trialKills.put("paladin", paladin.unlock().trialKills());
+                com.dominiontrademarketing.kingdomcore.skills.SpinOffs.checkUnlocks(hero);
+                if (!r.classUnlocks.contains("paladin")) bad.add("Paladin didn't unlock after the trial");
+                long bastionCoins = r.coins;
+                Skills.choose(hero, "paladin");
+                if (!"paladin".equals(r.classId)) bad.add("couldn't pick the unlocked Paladin");
+                if (r.coins != bastionCoins) bad.add("Bastion to Paladin cost " + (bastionCoins - r.coins));
+                hero.setHealth(hero.getMaxHealth() * 0.5f);
+                float healthBefore = hero.getHealth();
+                dummy.removeAllEffects();
+                dummy.setHealth(1000);
+                dummy.invulnerableTime = 0;
+                com.dominiontrademarketing.kingdomcore.skills.Abilities.hit(hero, dummy, 10f);
+                if (!(hero.getHealth() > healthBefore)) bad.add("Oath of Light: a Paladin's hit didn't heal (" + healthBefore + " -> " + hero.getHealth() + ")");
+                hero.setHealth(hero.getMaxHealth());
+
+                // Grave Knight: Ilvrae unlocks it; hits build Soul Armor, which leaves with the class
+                com.dominiontrademarketing.kingdomcore.skills.SpinOffs.onRareBossKilled(hero, "kingdom_core:ilvrae");
+                if (!r.classUnlocks.contains("grave_knight")) bad.add("Grave Knight didn't unlock with Ilvrae slain");
+                Skills.choose(hero, "grave_knight");
+                if (!"grave_knight".equals(r.classId)) bad.add("couldn't pick the unlocked Grave Knight");
+                for (int i = 0; i < 3; i++) {
+                    dummy.invulnerableTime = 0;
+                    com.dominiontrademarketing.kingdomcore.skills.Abilities.hit(hero, dummy, 1f);
+                }
+                int armor = com.dominiontrademarketing.kingdomcore.skills.SpinOffSkills.soulArmor(hero);
+                if (armor != 3) bad.add("Soul Armor: 3 hits gave " + armor + " stacks");
+                Skills.choose(hero, "bastion");
+                if (com.dominiontrademarketing.kingdomcore.skills.SpinOffSkills.soulArmor(hero) != 0) bad.add("Soul Armor stayed after leaving the Grave Knight class");
             }
         } finally {
             com.dominiontrademarketing.kingdomcore.skills.SpinOffSkills.clear(hero.getUUID());

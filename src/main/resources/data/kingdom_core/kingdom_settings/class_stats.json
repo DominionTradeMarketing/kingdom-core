@@ -67,6 +67,16 @@
       "summary": "Fastest feet, quickest dodge. Very frail; weak up close.",
       "speed": 0.10, "dodge": 0.35,
       "health": -4, "melee": -0.25, "defense": -0.05
+    },
+    "paladin": {
+      "summary": "Tough healer, magic slides off. Slow, and hits softer.",
+      "health": 4, "healing": 0.20, "magic_resist": 0.10,
+      "speed": -0.05, "melee": -0.10, "dodge": -0.20
+    },
+    "grave_knight": {
+      "summary": "Hardest to kill. Slow, heals poorly, weak with a bow.",
+      "health": 6, "defense": 0.10, "knockback": 0.40,
+      "speed": -0.06, "healing": -0.20, "ranged": -0.25
     }
   }
 }
