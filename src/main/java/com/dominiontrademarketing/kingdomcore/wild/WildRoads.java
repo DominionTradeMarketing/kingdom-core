@@ -622,6 +622,8 @@ public final class WildRoads {
 
     /** Operators waiting for /kingdom admin wild roads reach. */
     private static final Set<UUID> ADMIN_REACH = new HashSet<>();
+    /** How many of the far end's chunks each waiting operator's reach check has loaded so far. */
+    private static final Map<UUID, Integer> REACH_LOADED = new HashMap<>();
 
     /**
      * /kingdom admin wild roads reach: builds the far end of the road to the watchtower nearest the player's road
@@ -631,6 +633,7 @@ public final class WildRoads {
     public static Component adminReach(ServerPlayer p) {
         if (!Saved.get(p.server).planned) return Chat.error("No wild roads planned yet: run /kingdom admin wild roads build first.");
         ADMIN_REACH.add(p.getUUID());
+        REACH_LOADED.remove(p.getUUID());
         return Chat.info("Loading the far end of the road and its tower...");
     }
 
@@ -677,20 +680,21 @@ public final class WildRoads {
                 level.getChunkSource().addRegionTicket(TicketType.POST_TELEPORT, cp, 1, p.getId());
                 if (level.getChunkSource().getChunkNow(cp.x, cp.z) != null) have++;
             }
-            if (have < need.size()) {
-                // the tickets alone never got far land loaded in the play test (0 of 42 for four minutes): load two a
-                // tick by hand, short enough not to stall the server
-                int loaded = 0;
-                for (long c : need) {
-                    if (loaded >= 2) break;
-                    ChunkPos cp = new ChunkPos(c);
-                    if (level.getChunkSource().getChunkNow(cp.x, cp.z) != null) continue;
-                    level.getChunk(cp.x, cp.z);
-                    loaded++;
-                }
-                if (say) p.sendSystemMessage(Chat.info("Loading the road's far end at " + t.name() + ": " + have + " of " + need.size() + " chunks"));
+            // the tickets alone never got this far land loaded in the play test (0 of 42 for four minutes, even with
+            // chunks loaded by hand counted by getChunkNow): load them by hand, three a tick, and count them ourselves
+            List<Long> order = new ArrayList<>(need);
+            order.sort(null);
+            int done = REACH_LOADED.getOrDefault(p.getUUID(), 0);
+            for (int k = 0; k < 3 && done < order.size(); k++, done++) {
+                ChunkPos cp = new ChunkPos(order.get(done));
+                level.getChunk(cp.x, cp.z);
+            }
+            REACH_LOADED.put(p.getUUID(), done);
+            if (done < order.size()) {
+                if (say) p.sendSystemMessage(Chat.info("Loading the road's far end at " + t.name() + ": " + done + " of " + order.size() + " chunks (" + have + " ready)"));
                 continue;
             }
+            REACH_LOADED.remove(p.getUUID());
             it.remove();
             BlockPos door = Watchtowers.buildNow(level, t);
             if (door == null) {
@@ -1326,7 +1330,7 @@ public final class WildRoads {
         int n = Math.min(cells.size(), segs * SEG), paved = 0, step = 0, jumps = 0, halves = 0, prev = Integer.MIN_VALUE, first = -1;
         int[] ys = new int[n];
         int blocked = 0;
-        String blocker = "";
+        String blocker = "", stepAt = "";
         for (int i = 0; i < n; i++) {
             ys[i] = pavedTop(level, cells.get(i)[0], cells.get(i)[1]);
             if (ys[i] == Integer.MIN_VALUE) {
@@ -1346,6 +1350,7 @@ public final class WildRoads {
             if (first < 0 && i >= 2 && ys[i] % 2 == 0) first = i;
             if (prev != Integer.MIN_VALUE) {
                 int d = Math.abs(ys[i] - prev);
+                if (d > step) stepAt = cells.get(i)[0] + " " + ys[i] / 2 + " " + cells.get(i)[1] + " (cell " + i + ")";
                 step = Math.max(step, d);
                 // a stair block as the upper cell is a ramp, not a jump
                 int[] up = cells.get(ys[i] > prev ? i : i - 1);
@@ -1362,7 +1367,7 @@ public final class WildRoads {
         float yaw = (float) Math.toDegrees(Math.atan2(-(ahead[0] - c[0]), ahead[1] - c[1]));
         p.teleportTo(level, c[0] + 0.5, y, c[1] + 0.5, yaw, 12f);
         return Chat.info("ROAD " + best.from() + " to " + best.to() + ", " + best.length() + " blocks, start " + c[0] + " " + y + " " + c[1]
-                + ", paved " + paved + " of " + (n - blocked) + " cells, blocked " + blocked + (blocked > 0 ? " by " + blocker : "") + ", biggest step " + (step / 2.0) + ", jumps " + jumps + ", half steps and stairs " + halves
+                + ", paved " + paved + " of " + (n - blocked) + " cells, blocked " + blocked + (blocked > 0 ? " by " + blocker : "")  + ", biggest step " + (step / 2.0) + (step > 2 ? " at " + stepAt : "") + ", jumps " + jumps + ", half steps and stairs " + halves
                 + ", deepest cut " + lastCut + ", pillars " + lastPillars + " (" + ROUTES.getOrDefault(best.id(), "route planned before this start") + "; " + what + ")");
     }
 
