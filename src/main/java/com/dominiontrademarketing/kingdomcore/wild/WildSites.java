@@ -660,8 +660,14 @@ public final class WildSites {
         var holder = structure(level, siteId);
         if (holder == null) return null;
         var gen = level.getChunkSource().getGenerator();
-        var start = holder.value().generate(level.registryAccess(), gen, gen.getBiomeSource(), level.getChunkSource().randomState(),
-                level.getStructureManager(), level.getSeed(), new ChunkPos(pos), 0, level, b -> true);
+        net.minecraft.world.level.levelgen.structure.StructureStart start;
+        LevelJigsaw.ANYWHERE.set(true);   // placed on purpose: the level ground check is for world generation
+        try {
+            start = holder.value().generate(level.registryAccess(), gen, gen.getBiomeSource(), level.getChunkSource().randomState(),
+                    level.getStructureManager(), level.getSeed(), new ChunkPos(pos), 0, level, b -> true);
+        } finally {
+            LevelJigsaw.ANYWHERE.set(false);
+        }
         if (!start.isValid()) return null;
         var bb = start.getBoundingBox();
         ChunkPos min = new ChunkPos(bb.minX() >> 4, bb.minZ() >> 4), max = new ChunkPos(bb.maxX() >> 4, bb.maxZ() >> 4);

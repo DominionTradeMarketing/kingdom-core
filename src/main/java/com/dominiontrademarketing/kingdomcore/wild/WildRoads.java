@@ -67,8 +67,12 @@ public final class WildRoads {
     static final int TOWN_KEEP_OUT = 285;
     /** The deepest a road cuts into the land, and the highest bank it is built up on. */
     static final int CUT_MAX = 4, FILL_MAX = 5;
+    /** How far out from the road's middle the banks are shaped: edge at 2, then CUT_MAX + 1 sloped columns. */
+    static final int BANK = 2 + CUT_MAX + 1;
     /** The deepest cut of the stretches built since the last reset (for the report). */
     static int lastCut;
+    /** One-wide spikes of ground left beside the stretches built since the last reset (for the report; want 0). */
+    static int lastPillars;
     /**
      * Roads stay this far from a marked cave entrance's outside spot: its stairway runs up to 40 blocks on from there,
      * plus 6 blocks clear around it (a road once filled an old stairwell with dirt and put a post in it).
@@ -923,6 +927,10 @@ public final class WildRoads {
         }
         lastPath = lastBridge = lastFord = lastLamps = lastSigns = 0;
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        // the banks beside the road, gathered first: column -> {road height, blocks out}. A diagonal road's sideways
+        // steps skip every other column, which left one-wide pillars standing between the cut ones (person
+        // 2026-12-19 by the Fallen Keep: "awful generation"), so the columns between two steps count too.
+        Map<Long, int[]> banks = new HashMap<>();
         for (int i = from; i < to; i++) {
             int[] c = cells.get(i);
             int y = h[i - c0];
@@ -930,20 +938,48 @@ public final class WildRoads {
             int px = -Integer.signum(c[3]), pz = Integer.signum(c[2]);
             if (px == 0 && pz == 0) px = 1;
             if (water) continue;   // the bridges go up after the dry road, below
-            for (int k = -5; k <= 5; k++) {
+            for (int k = -BANK; k <= BANK; k++) {
                 int x = c[0] + px * k, z = c[1] + pz * k;
                 int a = Math.abs(k);
+                if (a >= 3) {
+                    bank(banks, x, z, y, a - 2);
+                    if (px != 0 && pz != 0) {
+                        int back = k > 0 ? 1 : -1;
+                        bank(banks, x - px * back, z, y, a - 2);
+                        bank(banks, x, z - pz * back, y, a - 2);
+                    }
+                    continue;
+                }
                 if (a >= 2 && core.contains(BlockPos.asLong(x, 0, z))) continue;
                 if (!free(level, server, p.set(x, y, z))) continue;
                 if (towerEnd && towerStone(level, x, z)) continue;   // the tower's own steps stay
                 if (a <= 1) lay(level, x, z, y, false, false, half[i - c0], stair[i - c0]);
-                else if (a == 2) edge(level, x, z, y, false);
-                else shoulder(level, x, z, y, a - 2);
+                else edge(level, x, z, y, false);
             }
             if (i > 0 && i % LAMP_EVERY == 0 && !water) {
                 int side = (i / LAMP_EVERY) % 2 == 0 ? 1 : -1;
                 lamp(level, server, c[0] + px * side * 3, c[1] + pz * side * 3);
             }
+        }
+        // the banks: sloped one block per block out (BANK reaches past CUT_MAX, so no cut leaves a wall)
+        for (Map.Entry<Long, int[]> e : banks.entrySet()) {
+            long key = e.getKey();
+            int x = BlockPos.getX(key), z = BlockPos.getZ(key), y = e.getValue()[0], d = e.getValue()[1];
+            if (core.contains(BlockPos.asLong(x, 0, z))) continue;
+            if (!free(level, server, p.set(x, y, z))) continue;
+            if (towerEnd && towerStone(level, x, z)) continue;
+            shoulder(level, x, z, y, d);
+        }
+        // what is left: a column 3+ above three of its four neighbours is a spike the road's work made or missed
+        for (long key : banks.keySet()) {
+            int x = BlockPos.getX(key), z = BlockPos.getZ(key);
+            if (core.contains(BlockPos.asLong(x, 0, z))) continue;
+            int top = RoadKit.naturalTop(level, x, z), lower = 0;
+            if (top - RoadKit.naturalTop(level, x + 1, z) >= 3) lower++;
+            if (top - RoadKit.naturalTop(level, x - 1, z) >= 3) lower++;
+            if (top - RoadKit.naturalTop(level, x, z + 1) >= 3) lower++;
+            if (top - RoadKit.naturalTop(level, x, z - 1) >= 3) lower++;
+            if (lower >= 3) lastPillars++;
         }
         // timber bridges over the water crossings, with stair ramps up from the banks (RoadKit.bridge)
         List<int[]> side = sideways(cells);
@@ -1103,6 +1139,13 @@ public final class WildRoads {
         RoadKit.clearAbove(level, x, y, z, Math.max(4, nat - y + 4));
     }
 
+    /** Notes a bank column, keeping the one nearest the road when several cells reach it. */
+    private static void bank(Map<Long, int[]> banks, int x, int z, int y, int d) {
+        long key = BlockPos.asLong(x, 0, z);
+        int[] was = banks.get(key);
+        if (was == null || d < was[1]) banks.put(key, new int[] {y, d});
+    }
+
     /** A column d blocks out from the road's edge: cut down to at most y + d or filled to at least y - d, grass on top. */
     private static void shoulder(ServerLevel level, int x, int z, int y, int d) {
         int nat = RoadKit.naturalTop(level, x, z);
@@ -1244,7 +1287,7 @@ public final class WildRoads {
 
     private static Component finishAdminBuild(ServerPlayer p, ServerLevel level, Saved s, Road best, List<int[]> cells, int segs) {
         StringBuilder what = new StringBuilder();
-        lastCut = 0;
+        lastCut = lastPillars = 0;
         for (int seg = 0; seg < segs; seg++) {
             String key = best.id() + ":" + seg;
             if (!s.done.contains(key)) {
@@ -1297,7 +1340,7 @@ public final class WildRoads {
         p.teleportTo(level, c[0] + 0.5, y, c[1] + 0.5, yaw, 12f);
         return Chat.info("ROAD " + best.from() + " to " + best.to() + ", " + best.length() + " blocks, start " + c[0] + " " + y + " " + c[1]
                 + ", paved " + paved + " of " + (n - blocked) + " cells, blocked " + blocked + (blocked > 0 ? " by " + blocker : "") + ", biggest step " + (step / 2.0) + ", jumps " + jumps + ", half steps and stairs " + halves
-                + ", deepest cut " + lastCut + " (" + ROUTES.getOrDefault(best.id(), "route planned before this start") + "; " + what + ")");
+                + ", deepest cut " + lastCut + ", pillars " + lastPillars + " (" + ROUTES.getOrDefault(best.id(), "route planned before this start") + "; " + what + ")");
     }
 
     /**
