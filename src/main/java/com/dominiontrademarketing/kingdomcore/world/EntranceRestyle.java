@@ -32,8 +32,8 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
  * {@link WorldGen#STYLE_PASS}. A couple of milliseconds a tick at most.
  */
 public final class EntranceRestyle {
-    /** 3: also closes up entrances that crowd another or sit by town (chunks looked at before get another look). */
-    public static final int VERSION = 3;
+    /** 4: also closes up entrances that crowd another, sit by town or were cut by a road; lines up to the grass. */
+    public static final int VERSION = 4;
     private static final long BUDGET_NS = 2_000_000L;
     private static final Queue<Long> QUEUE = new ConcurrentLinkedQueue<>();
     private static final Set<Long> QUEUED = ConcurrentHashMap.newKeySet();
@@ -105,11 +105,22 @@ public final class EntranceRestyle {
     /** Closes an entrance up if it shouldn't be there: crowding a kept one, on kingdom land, or by town. */
     private static boolean closeIfUnwanted(ServerLevel level, CaveEntrances.Entrance e) {
         if (!CaveEntrances.crowded(e.outside().getX(), e.outside().getZ(), e.outside()) && !RavineFill.onKingdomLand(level, e.outside())
-                && !nearTown(level, e.outside())) return false;
+                && !nearTown(level, e.outside()) && !broken(level, e)) return false;
         CaveEntrances.remove(level, e);
         EntranceBook.forget(level.getServer(), e.outside());
         REMOVED.incrementAndGet();
         return true;
+    }
+
+    /**
+     * Whether a road, a building or anything else has cut the way down since it was built (person 2026-12-19,
+     * -4353 72 -1677: a road ran over the stairs). Only judged when the whole stairway's land is loaded.
+     */
+    static boolean broken(ServerLevel level, CaveEntrances.Entrance e) {
+        BlockPos far = e.outside().relative(e.dir(), e.steps() + CaveEntrances.LANDING + 4);
+        BlockPos side = far.relative(e.turn(), CaveEntrances.GAP + 2);
+        if (!level.hasChunkAt(e.outside()) || !level.hasChunkAt(far) || !level.hasChunkAt(side)) return false;
+        return RavineFill.walkable(level, e) != null;
     }
 
     /** Looks for old-style entrances in one chunk and lines them. Returns how many. */
@@ -118,10 +129,11 @@ public final class EntranceRestyle {
         int n = 0;
         ChunkPos cp = chunk.getPos();
         LevelChunkSection[] sections = chunk.getSections();
-        // By town an entrance may have lost its lamp posts to the roads and outskirts built there later (person
-        // 2026-12-19 04:36 UTC, screenshot at -4262 70 -1658: a half-buried stairway with a road post in it). There it
-        // is found by its stairs instead: a run of the entrance's stone brick steps going down.
-        if (nearTown(level, cp.getMiddleBlockPosition(64))) {
+        // An entrance may have lost its lamp posts to the roads and outskirts built later (person 2026-12-19 04:36
+        // UTC, screenshots at -4262 70 -1658 and -4353 72 -1677: half-buried stairways with a road over them). It is
+        // found by its stairs instead (a three-wide run of the entrance's stone brick steps going down), and closed
+        // up if it is broken, crowded, by town or on kingdom land; one that is fine is left as it is.
+        {
             for (int i = 0; i < sections.length; i++) {
                 LevelChunkSection section = sections[i];
                 if (section.hasOnlyAir() || !section.getStates().maybeHas((BlockState st) -> st.is(Blocks.STONE_BRICK_STAIRS))) continue;
@@ -132,7 +144,7 @@ public final class EntranceRestyle {
                             if (!section.getBlockState(x, y, z).is(Blocks.STONE_BRICK_STAIRS)) continue;
                             CaveEntrances.Entrance e = CaveEntrances.inferFromStair(level, new BlockPos(cp.getMinBlockX() + x, baseY + y, cp.getMinBlockZ() + z));
                             if (e == null || !DONE.add(e.outside().asLong())) continue;
-                            if (closeIfUnwanted(level, e)) KingdomCore.LOGGER.info("Closed up a cave entrance by town at {} (found by its stairs)", e.outside().toShortString());
+                            if (closeIfUnwanted(level, e)) KingdomCore.LOGGER.info("Closed up a cave entrance at {} (found by its stairs)", e.outside().toShortString());
                         }
                     }
                 }

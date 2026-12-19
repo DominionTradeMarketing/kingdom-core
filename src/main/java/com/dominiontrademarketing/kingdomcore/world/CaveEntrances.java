@@ -350,10 +350,15 @@ public final class CaveEntrances {
                 at(m, sx, sz, d, side, s.i(), w, 0);
                 int surf = surface(level, hm, m, canTouch);
                 if (surf == Integer.MIN_VALUE) continue;
-                int from = wall ? fy : fy + 5, to = wall ? fy + 4 : fy + 5;
+                // walls up to the grass and the face over the tunnel mouth too: where the cut is deeper than the
+                // tunnel is high, bare dirt showed above the lining (person 2026-12-19, -4332 69 -1623). Above the
+                // tunnel's own height only ground is replaced, never air (a cave above stays a cave).
+                int from = wall ? fy : fy + 5, to = fy + 10;
                 for (int y = from; y <= Math.min(to, surf - 1); y++) {
                     at(m, sx, sz, d, side, s.i(), w, y);
-                    if (linable(level.getBlockState(m))) set(level, m, lining(rnd, y));
+                    BlockState was = level.getBlockState(m);
+                    if (y > (wall ? fy + 4 : fy + 5) && was.isAir()) continue;
+                    if (linable(was)) set(level, m, lining(rnd, y));
                 }
             }
         }
