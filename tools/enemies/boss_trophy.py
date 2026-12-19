@@ -75,7 +75,21 @@ def build(boss, bone, neck, mid):
             x, shelf = x + fw, max(shelf, fh)
         elements.append(el)
     out.save(ASSETS / f"textures/block/{boss}_trophy.png")
+    # block model elements must stay within -16..32: shrink a tall head (the Rootmother's thorn crown) to fit
     top = max(e["to"][1] for e in elements)
+    if top > 31:
+        k = 31 / top
+        for e in elements:
+            for key in ("from", "to"):
+                e[key] = [round(8 + (e[key][0] - 8) * k, 3), round(e[key][1] * k, 3), round(8 + (e[key][2] - 8) * k, 3)]
+            if "rotation" in e:
+                o = e["rotation"]["origin"]
+                e["rotation"]["origin"] = [round(8 + (o[0] - 8) * k, 3), round(o[1] * k, 3), round(8 + (o[2] - 8) * k, 3)]
+        top = max(e["to"][1] for e in elements)
+    for e in elements:
+        for key in ("from", "to"):
+            if not all(-16 <= v <= 32 for v in e[key]):
+                raise SystemExit(f"{boss}: element {e[key]} is outside -16..32")
     hand = {
         "ground": {"rotation": [0, 0, 0], "translation": [0, 3, 0], "scale": [0.3, 0.3, 0.3]},
         "fixed": {"rotation": [0, 180, 0], "translation": [0, round(-(top / 2 - 8) * 0.5, 2), 0], "scale": [0.5, 0.5, 0.5]},
