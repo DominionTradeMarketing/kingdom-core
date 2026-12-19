@@ -64,7 +64,10 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
  * Old land that is checked also gets the marked cave entrances new land gets ({@link CaveEntrances}).
  */
 public final class RavineFill {
-    /** Bump to check every chunk again (for example after changing what counts as a hole). */
+    /**
+     * Bump to check every chunk again (for example after changing what counts as a hole). Chunks marked by
+     * {@link #leaveAlone} are checked again too: a road in a cut is kept by its path blocks, its slopes are not.
+     */
     public static final int VERSION = 1;
     /** Milliseconds of main thread time per tick, at most. */
     private static final long BUDGET_NS = 3_000_000L;
@@ -412,21 +415,54 @@ public final class RavineFill {
         return e;
     }
 
-    private static boolean fillHole(ServerLevel level, LevelChunk chunk, int[][] hole, Zones zones, boolean mineshaft, BlockPos.MutableBlockPos m) {
-        for (int[] c : hole) {
-            if (zones.protectedAt(c[0], c[1])) {
-                SKIPPED_PROTECTED.incrementAndGet();
-                return false;
+    /**
+     * Land a builder of ours has shaped on purpose (a road cut through a hill, the slope around the town, a levelled
+     * yard): its chunks count as checked, so the cut is never taken for a ravine and filled back in. Play test
+     * 2026-12-18: the town's south road ran into a wall of grass where it cut through a rise.
+     */
+    public static void leaveAlone(ServerLevel level, int minX, int minZ, int maxX, int maxZ) {
+        if (!level.dimension().equals(Level.OVERWORLD)) return;
+        for (int cx = minX >> 4; cx <= maxX >> 4; cx++) {
+            for (int cz = minZ >> 4; cz <= maxZ >> 4; cz++) {
+                LevelChunk chunk = level.getChunk(cx, cz);
+                if (chunk.getData(WorldGen.RAVINE_PASS.get()) < VERSION) mark(chunk);
             }
         }
-        // anything a player could have put there (or a dungeon): leave the whole hole alone
+    }
+
+    /**
+     * The columns (x, z, real ground, height it would be filled to) of the holes a check of this chunk would fill
+     * right now, whether or not the chunk was checked before. Changes nothing (boot check: no road is among them).
+     */
+    public static List<int[]> wouldFill(ServerLevel level, LevelChunk chunk) {
+        List<int[]> out = new ArrayList<>();
+        if (builtSite(level, chunk)) return out;
+        Plan p = plan(level, snapshot(chunk));
+        if (p.mismatch()) return out;
+        Zones zones = new Zones(level.getServer());
+        boolean shaft = mineshaft(level, chunk);
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (int[][] hole : p.holes()) if (leftAlone(chunk, hole, zones, shaft, m) == 0) out.addAll(Arrays.asList(hole));
+        return out;
+    }
+
+    /** Why a hole isn't filled: 1 = protected land, 2 = something built in it, 0 = nothing, it is filled. */
+    private static int leftAlone(LevelChunk chunk, int[][] hole, Zones zones, boolean mineshaft, BlockPos.MutableBlockPos m) {
+        for (int[] c : hole) if (zones.protectedAt(c[0], c[1])) return 1;
+        // anything a player could have put there (or a dungeon, or a road of ours): leave the whole hole alone
         for (int[] c : hole) {
             for (int y = c[2] - 1; y <= c[3] + 2; y++) {
-                if (playerMade(chunk.getBlockState(m.set(c[0], y, c[1])), mineshaft)) {
-                    SKIPPED_BUILT.incrementAndGet();
-                    return false;
-                }
+                if (playerMade(chunk.getBlockState(m.set(c[0], y, c[1])), mineshaft)) return 2;
             }
+        }
+        return 0;
+    }
+
+    private static boolean fillHole(ServerLevel level, LevelChunk chunk, int[][] hole, Zones zones, boolean mineshaft, BlockPos.MutableBlockPos m) {
+        int why = leftAlone(chunk, hole, zones, mineshaft, m);
+        if (why != 0) {
+            (why == 1 ? SKIPPED_PROTECTED : SKIPPED_BUILT).incrementAndGet();
+            return false;
         }
         // the ground around the hole: its top block and the soil under it
         Map<BlockState, Integer> tops = new HashMap<>(), subs = new HashMap<>();
@@ -508,7 +544,7 @@ public final class RavineFill {
                 || st.is(BlockTags.SLABS) || st.is(BlockTags.STAIRS) || st.is(BlockTags.WALLS) || st.is(BlockTags.FENCE_GATES)
                 || st.is(BlockTags.BUTTONS) || st.is(BlockTags.PRESSURE_PLATES) || st.is(BlockTags.CANDLES) || st.is(BlockTags.IMPERMEABLE)
                 || st.is(BlockTags.STONE_BRICKS) || st.is(BlockTags.WOOL_CARPETS) || st.is(Blocks.COBBLESTONE) || st.is(Blocks.BRICKS)
-                || st.is(Blocks.SCAFFOLDING) || st.is(Blocks.CRAFTING_TABLE) || st.is(Blocks.HAY_BLOCK) || st.is(Blocks.TORCH)
+                || st.is(Blocks.SCAFFOLDING) || st.is(Blocks.DIRT_PATH) || st.is(Blocks.CRAFTING_TABLE) || st.is(Blocks.HAY_BLOCK) || st.is(Blocks.TORCH)
                 || b instanceof BaseTorchBlock || b instanceof LanternBlock || b instanceof LadderBlock;
     }
 
