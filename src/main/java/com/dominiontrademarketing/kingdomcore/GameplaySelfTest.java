@@ -155,6 +155,8 @@ public final class GameplaySelfTest {
         out.add(part("mounts: whistle, Stablemaster, buy, coats, knock out", () -> com.dominiontrademarketing.kingdomcore.mount.MountSelfTest.run(level, hero, center)));
         out.add(part("bestiary", () -> bestiary(hero)));
         out.add(part("no kiting: shot melee enemies leap and rush, trolls throw rocks", () -> antiKite(level, hero, center)));
+        out.add(part("enemy AI: power scaling, attack turns + wind-ups, pack alert, ledge leap, casters keep distance",
+                () -> com.dominiontrademarketing.kingdomcore.enemy.ai.EnemyAiSelfTest.run(level, hero, center)));
         out.add(part("screens and HUD data", () -> screens(level, hero, center)));
         out.add(part("discord bridge off without a config", GameplaySelfTest::discord));
         out.add(part("/ask in game: question reaches Xela's helper, answer becomes chat with clickable commands, helper off is friendly",

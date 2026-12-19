@@ -650,6 +650,41 @@ public final class SmokeTest {
         if (!testMobs.get(1).isAlive()) problems.add("named monster at the wall removed");
         if (!testMobs.get(2).isAlive()) problems.add("monster far out removed");
         for (var t : testMobs) t.discard();
+        // inside the walls nothing hostile stays, even named and persistent (event waves, raiders, quest mobs)
+        int midZ = (zone.minZ() + zone.maxZ()) / 2;
+        var named = net.minecraft.world.entity.EntityType.ZOMBIE.create(lvl);
+        named.moveTo(cx + 0.5, wallY + 40, midZ + 0.5, 0, 0);
+        named.setNoGravity(true);
+        named.setPersistenceRequired();
+        named.setCustomName(net.minecraft.network.chat.Component.literal("Raider"));
+        named.addTag("kingdom_core_world_event");
+        var allowed = net.minecraft.world.entity.EntityType.ZOMBIE.create(lvl);
+        allowed.moveTo(cx + 3.5, wallY + 40, midZ + 0.5, 0, 0);
+        allowed.setNoGravity(true);
+        allowed.addTag(com.dominiontrademarketing.kingdomcore.town.TownMobs.ALLOWED_TAG);
+        var boss = net.minecraft.world.entity.EntityType.ZOMBIE.create(lvl);
+        boss.moveTo(cx + 6.5, wallY + 40, midZ + 0.5, 0, 0);
+        boss.setNoGravity(true);
+        boss.setPersistenceRequired();
+        boss.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(300);
+        var golem = net.minecraft.world.entity.EntityType.IRON_GOLEM.create(lvl);
+        golem.moveTo(cx + 9.5, wallY + 40, midZ + 0.5, 0, 0);
+        golem.setNoGravity(true);
+        for (var t : java.util.List.of(named, allowed, boss, golem)) lvl.addFreshEntity(t);
+        int inside = com.dominiontrademarketing.kingdomcore.town.TownMobs.clearInside(lvl);
+        if (named.isAlive()) problems.add("named, persistent hostile inside town not removed");
+        if (!allowed.isAlive()) problems.add("hostile an admin allowed in town was removed");
+        if (!golem.isAlive()) problems.add("an iron golem inside town was removed");
+        if (boss.isAlive() && zone.contains(com.dominiontrademarketing.kingdomcore.rules.Area.OVERWORLD, boss.getBlockX(), boss.getBlockZ())) {
+            problems.add("boss still inside town at " + boss.blockPosition().toShortString());
+        }
+        for (var e : lvl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class,
+                new net.minecraft.world.phys.AABB(zone.minX(), lvl.getMinBuildHeight(), zone.minZ(), zone.maxX() + 1, lvl.getMaxBuildHeight(), zone.maxZ() + 1),
+                com.dominiontrademarketing.kingdomcore.town.TownMobs::hostileInTown)) {
+            if (e != allowed) problems.add("hostile left inside town: " + e.getType().getDescriptionId() + " at " + e.blockPosition().toShortString());
+        }
+        for (var t : java.util.List.of(named, allowed, boss, golem)) t.discard();
+        if (inside < 2) problems.add("only " + inside + " hostiles handled inside town");
         if (oldZone == null) data.zones().remove("town");
         else data.zones().put("town", oldZone);
         return (problems.isEmpty() ? "OK" : "FAIL " + problems) + " penAnimals=" + penned + " wallCleared=" + cleared;

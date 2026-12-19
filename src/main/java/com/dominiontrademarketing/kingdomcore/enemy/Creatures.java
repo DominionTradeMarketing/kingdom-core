@@ -75,7 +75,7 @@ public final class Creatures {
         public boolean doHurtTarget(Entity target) {
             boolean hit = super.doHurtTarget(target);
             if (hit) {
-                triggerAnim("main", "attack");
+                if (!com.dominiontrademarketing.kingdomcore.enemy.ai.EnemyBrain.windUpAnimated(this)) triggerAnim("main", "attack");
                 onHit(target);
             }
             return hit;

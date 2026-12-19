@@ -1,5 +1,7 @@
 package com.dominiontrademarketing.kingdomcore.enemy;
 
+import com.dominiontrademarketing.kingdomcore.enemy.ai.SmartMeleeGoal;
+import com.dominiontrademarketing.kingdomcore.enemy.ai.SmartRangedGoal;
 import java.util.function.Predicate;
 
 import javax.annotation.Nullable;
@@ -36,9 +38,7 @@ import net.minecraft.world.entity.ai.goal.AvoidEntityGoal;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.LeapAtTargetGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
-import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
-import net.minecraft.world.entity.ai.goal.RangedAttackGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
@@ -67,7 +67,7 @@ public final class Wilds {
     /** The usual melee set: swim, chase, wander, look, fight back and hunt players. */
     static void meleeGoals(PathfinderMob mob, double chase, @Nullable Predicate<LivingEntity> huntWhen) {
         mob.goalSelector.addGoal(0, new FloatGoal(mob));
-        mob.goalSelector.addGoal(3, new MeleeAttackGoal(mob, chase, false));
+        mob.goalSelector.addGoal(3, new SmartMeleeGoal(mob, chase, false));
         wander(mob);
         mob.targetSelector.addGoal(1, new HurtByTargetGoal(mob));
         mob.targetSelector.addGoal(2, huntWhen == null
@@ -279,7 +279,7 @@ public final class Wilds {
         @Override
         protected void registerGoals() {
             this.goalSelector.addGoal(0, new FloatGoal(this));
-            this.goalSelector.addGoal(2, new RangedAttackGoal(this, 1.0, 60, 10.0f));
+            this.goalSelector.addGoal(2, new SmartRangedGoal<>(this, 1.0, 60, 10.0f));
             wander(this);
             this.targetSelector.addGoal(1, new HurtByTargetGoal(this));
             this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
@@ -564,7 +564,7 @@ public final class Wilds {
         @Override
         protected void registerGoals() {
             this.goalSelector.addGoal(0, new FloatGoal(this));
-            this.goalSelector.addGoal(2, new RangedAttackGoal(this, 1.0, 30, 12.0f));
+            this.goalSelector.addGoal(2, new SmartRangedGoal<>(this, 1.0, 30, 12.0f));
             wander(this);
             this.targetSelector.addGoal(1, new HurtByTargetGoal(this));
             this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
