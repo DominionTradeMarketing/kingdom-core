@@ -96,12 +96,16 @@ public final class KingdomWalls {
             // 2026-12-19 the rebuild read the old wall's top as the ground, so the new ring stood on it and was left
             // hanging in the air once the old one came down
             java.util.Set<Long> away = new java.util.HashSet<>();
+            // the old ring's ground layer stays (as grass) but is no player's block in the new ring's way
+            java.util.Set<Long> oldRing = new java.util.HashSet<>();
             List<ModuleBuilder.Op> removals = new ArrayList<>();
             for (Clan.PlacedModule old : clan.walls) {
                 Map<BlockPos, BlockState> blocks = ModuleBlocks.blocks(old);
                 // its ground layer turns to grass and stays as ground; everything above it goes
                 for (Map.Entry<BlockPos, BlockState> e : blocks.entrySet()) {
-                    if (!e.getValue().isAir() && e.getKey().getY() > old.origin.getY()) away.add(e.getKey().asLong());
+                    if (e.getValue().isAir()) continue;
+                    oldRing.add(e.getKey().asLong());
+                    if (e.getKey().getY() > old.origin.getY()) away.add(e.getKey().asLong());
                 }
                 removals.addAll(ModuleBuilder.removeOps(level, blocks, old.origin.getY()));
                 // only a ring from the broken rebuild (BUILD 2) can be left hanging; any other ring over air stands
@@ -137,7 +141,7 @@ public final class KingdomWalls {
                 int lv = Math.min(def.maxLevel(), level0);
                 int y = ys[i];
                 int height = Planner.height(def, lv);
-                if (blocked(level, clan, f, y, height, away)) {
+                if (blocked(level, clan, f, y, height, q -> oldRing.contains(q) || away.contains(q))) {
                     skipped++;
                     continue;
                 }
@@ -245,14 +249,14 @@ public final class KingdomWalls {
         return ops;
     }
 
-    static boolean blocked(ServerLevel level, Clan clan, Area f, int y, int height, java.util.Set<Long> away) {
+    static boolean blocked(ServerLevel level, Clan clan, Area f, int y, int height, java.util.function.LongPredicate ours) {
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
         for (int x = f.minX(); x <= f.maxX(); x++) {
             for (int z = f.minZ(); z <= f.maxZ(); z++) {
                 for (int yy = y; yy <= y + height; yy++) {
                     p.set(x, yy, z);
                     BlockState s = level.getBlockState(p);
-                    if (ModuleBuilder.natural(s) || clan.roads.containsKey(p.asLong()) || away.contains(p.asLong())) continue;
+                    if (ModuleBuilder.natural(s) || clan.roads.containsKey(p.asLong()) || ours.test(p.asLong())) continue;
                     return true;
                 }
             }
