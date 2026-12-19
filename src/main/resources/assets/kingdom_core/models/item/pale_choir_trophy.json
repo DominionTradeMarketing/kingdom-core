@@ -1,6 +1,12 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "kingdom_core:item/pale_choir_trophy"
+  "loader": "neoforge:separate_transforms",
+  "gui_light": "front",
+  "base": {
+    "parent": "kingdom_core:block/pale_choir_trophy"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "kingdom_core:item/pale_choir_trophy_icon"
+    }
   }
 }
