@@ -72,6 +72,8 @@ public final class WildRoads {
     static final int CAVE_KEEP_OUT = 46;
     /** Outside spots of the marked cave entrances, read on the main thread before each plan. */
     private static volatile List<BlockPos> caveSpots = List.of();
+    /** Watchtower middles: a road keeps 12 blocks off them except where it ends, in front of the door. */
+    private static volatile List<BlockPos> towerSpots = List.of();
     static final int PLAYER_GAP = 40;
     /**
      * Routes are searched on a coarse grid with a greedy lean: every generator height costs milliseconds, and the
@@ -125,7 +127,11 @@ public final class WildRoads {
     static List<Node> nodes(MinecraftServer server) {
         List<Node> out = new ArrayList<>();
         for (RoadKit.End e : RoadKit.roadEnds(server)) out.add(new Node("Town", "end", e.x(), e.z()));
-        for (Watchtowers.Tower t : Watchtowers.towers(server)) out.add(new Node(t.name(), "tower", t.x(), t.z()));
+        // a tower's road ends straight out from its door, on the steps up to it (Watchtowers.approach)
+        for (Watchtowers.Tower t : Watchtowers.towers(server)) {
+            int[] e = Watchtowers.roadEnd(server, t);
+            out.add(new Node(t.name(), "tower", e[0], e[1]));
+        }
         for (Map.Entry<String, GlobalPos> g : FastTravel.orderedGates(server).entrySet()) {
             out.add(new Node(Kingdoms.bossName(g.getKey()) + " Gate", "gate", g.getValue().pos().getX(), g.getValue().pos().getZ()));
         }
@@ -138,6 +144,9 @@ public final class WildRoads {
         List<Node> nodes = nodes(server);
         BlockPos town = RoadKit.townMiddle(server);
         caveSpots = EntranceBook.all(server);
+        List<BlockPos> tw = new ArrayList<>();
+        for (Watchtowers.Tower o : Watchtowers.towers(server)) tw.add(new BlockPos(o.x(), 0, o.z()));
+        towerSpots = tw;
         Thread t = new Thread(() -> {
             List<Road> plan;
             try {
@@ -199,11 +208,15 @@ public final class WildRoads {
             planProgress = out.size() + " roads so far, " + off.size() + " places to go, " + heights.cache.size() + " heights read";
             List<int[]> line = route(heights, bestA.x(), bestA.z(), bestB.x(), bestB.z(), town);
             // stop short of the place itself: a tower's walls, a gate's arena
-            int keep = bestB.kind().equals("gate") ? 19 : 9;
+            int keep = bestB.kind().equals("gate") ? 19 : 0;   // a tower's node is already its road end
             while (line.size() > 2 && Math.hypot(line.get(line.size() - 1)[0] - bestB.x(), line.get(line.size() - 1)[1] - bestB.z()) < keep) {
                 line.remove(line.size() - 1);
             }
-            int startKeep = bestA.kind().equals("end") ? 0 : bestA.kind().equals("gate") ? 19 : 9;
+            int startKeep = bestA.kind().equals("gate") ? 19 : 0;
+            if (bestB.kind().equals("tower")) {
+                int[] last = line.get(line.size() - 1);
+                if (last[0] != bestB.x() || last[1] != bestB.z()) line.add(new int[] {bestB.x(), bestB.z()});
+            }
             while (line.size() > 2 && Math.hypot(line.get(0)[0] - bestA.x(), line.get(0)[1] - bestA.z()) < startKeep) line.remove(0);
             int[] xs = new int[line.size()], zs = new int[line.size()];
             for (int i = 0; i < xs.length; i++) {
@@ -278,6 +291,7 @@ public final class WildRoads {
                     int wx = nx * ROUTE + ROUTE / 2, wz = nz * ROUTE + ROUTE / 2;
                     long nk = BlockPos.asLong(nx, 0, nz);
                     if (town != null && nk != goal && Math.hypot(wx - town.getX(), wz - town.getZ()) < TOWN_KEEP_OUT) continue;
+                    if (nk != goal && nearAny(towerSpots, wx, wz, 12)) continue;
                     // around marked cave entrances, except right by the road's own two ends (which must get out somehow)
                     if (nk != goal && nearCave(wx, wz, CAVE_KEEP_OUT) && Math.hypot(wx - ax, wz - az) > CAVE_KEEP_OUT
                             && Math.hypot(wx - bx, wz - bz) > CAVE_KEEP_OUT) continue;
@@ -371,6 +385,14 @@ public final class WildRoads {
         }
         ServerLevel level = server.overworld();
         long end = System.nanoTime() + BUDGET_NANOS;
+        if (tick % 1200 == 0 || caveSpots.isEmpty() && tick % 200 == 0) {
+            // the plan's snapshot is gone after a restart: building checks these too
+            caveSpots = EntranceBook.all(server);
+            List<BlockPos> tw = new ArrayList<>();
+            for (Watchtowers.Tower o : Watchtowers.towers(server)) tw.add(new BlockPos(o.x(), 0, o.z()));
+            towerSpots = tw;
+        }
+        if (!s.towerEnds) fixTowerEnds(server, s);
         if (!s.bridgesFixed) fixBridges(server, level, s, end);
         for (ServerPlayer p : level.players()) {
             for (Road r : s.roads) {
@@ -396,6 +418,52 @@ public final class WildRoads {
      * (a patchwork of planks, gravel and cobbles; person's screenshot 2026-12-19) become timber bridges, a stretch at
      * a time as its land is loaded and nobody stands on it. Only crossings an older road paved over are touched.
      */
+    /**
+     * One time, on the live world: roads to watchtowers planned before the towers had steps ended 9 blocks off the
+     * tower on whatever side the road came from, often below the door on a cliff (person 2026-12-19 at Wrenwood
+     * Lookout: "I can't climb it"). Each such road gets carried on, round the tower if it came from behind, to the
+     * foot of the door's steps, and its last stretches are built again when someone comes near.
+     */
+    private static void fixTowerEnds(MinecraftServer server, Saved s) {
+        for (int i = 0; i < s.roads.size(); i++) {
+            Road r = s.roads.get(i);
+            if (!r.toKind().equals("tower")) continue;
+            Watchtowers.Tower t = towerNamed(server, r.to());
+            if (t == null) continue;
+            int[] f = Watchtowers.roadEnd(server, t);
+            int n = r.xs().length, lx = r.xs()[n - 1], lz = r.zs()[n - 1];
+            if (Math.hypot(lx - f[0], lz - f[1]) <= 3) continue;
+            Direction face = Watchtowers.facing(server, t);
+            int fx = face.getStepX(), fz = face.getStepZ(), px = -fz, pz = fx;
+            int rx = lx - t.x(), rz = lz - t.z();
+            List<int[]> add = new ArrayList<>();
+            if (rx * fx + rz * fz < 4) {
+                // from beside or behind: round the side it is on, then in front of the door
+                int side = rx * px + rz * pz >= 0 ? 1 : -1;
+                add.add(new int[] {t.x() + px * side * 13, t.z() + pz * side * 13});
+                add.add(new int[] {t.x() + px * side * 13 + fx * Watchtowers.ROAD_END, t.z() + pz * side * 13 + fz * Watchtowers.ROAD_END});
+            }
+            add.add(f);
+            int[] xs = java.util.Arrays.copyOf(r.xs(), n + add.size()), zs = java.util.Arrays.copyOf(r.zs(), n + add.size());
+            for (int k = 0; k < add.size(); k++) {
+                xs[n + k] = add.get(k)[0];
+                zs[n + k] = add.get(k)[1];
+            }
+            int oldCells = cells(r).size();
+            Road nr = new Road(r.id(), r.from(), r.to(), r.toKind(), xs, zs);
+            s.roads.set(i, nr);
+            CELLS.remove(r.id());
+            // the stretch the old end was in, and everything after it, are built again
+            int firstSeg = Math.max(0, (oldCells - 1) / SEG - 0);
+            int newSegs = (cells(nr).size() + SEG - 1) / SEG;
+            for (int seg = firstSeg; seg < newSegs + 1; seg++) s.done.remove(r.id() + ":" + seg);
+            s.heights.keySet().removeIf(k -> k.startsWith(r.id() + ":") && Integer.parseInt(k.substring(k.indexOf(':') + 1)) >= firstSeg * SEG);
+            KingdomCore.LOGGER.info("Wild road to {} carried on to the foot of the door's steps ({} more points)", t.name(), add.size());
+        }
+        s.towerEnds = true;
+        s.setDirty();
+    }
+
     private static List<List<int[]>> fixTown;
     private static int fixTownHalf = 1;
     private static BoundingBox fixTownBox;
@@ -528,6 +596,143 @@ public final class WildRoads {
         return null;
     }
 
+
+    // ------------------------------------------------------------ reach check
+
+    /** Operators waiting for /kingdom admin wild roads reach. */
+    private static final Set<UUID> ADMIN_REACH = new HashSet<>();
+
+    /**
+     * /kingdom admin wild roads reach: builds the far end of the road to the watchtower nearest the player's road
+     * start (the tower too, if it isn't up yet), then walks it the way a player would, from 60 blocks down the road
+     * up the tower's steps to its door: no step over one block, room to stand all the way. Prints "REACH ...".
+     */
+    public static Component adminReach(ServerPlayer p) {
+        if (!Saved.get(p.server).planned) return Chat.error("No wild roads planned yet: run /kingdom admin wild roads build first.");
+        ADMIN_REACH.add(p.getUUID());
+        return Chat.info("Loading the far end of the road and its tower...");
+    }
+
+    private static void tickReach(MinecraftServer server) {
+        if (ADMIN_REACH.isEmpty()) return;
+        ServerLevel level = server.overworld();
+        Saved s = Saved.get(server);
+        boolean say = tick % 100 == 0;
+        for (var it = ADMIN_REACH.iterator(); it.hasNext();) {
+            ServerPlayer p = server.getPlayerList().getPlayer(it.next());
+            if (p == null) {
+                it.remove();
+                continue;
+            }
+            Road best = null;
+            double bd = Double.MAX_VALUE;
+            for (Road r : s.roads) {
+                if (!r.toKind().equals("tower")) continue;
+                Watchtowers.Tower t = towerNamed(server, r.to());
+                if (t == null || Watchtowers.isSkipped(server, t)) continue;
+                double d = Math.hypot(r.xs()[0] - p.getX(), r.zs()[0] - p.getZ());
+                if (d < bd) {
+                    bd = d;
+                    best = r;
+                }
+            }
+            if (best == null) {
+                it.remove();
+                p.sendSystemMessage(Chat.error("REACH: no road leads to a watchtower."));
+                continue;
+            }
+            Watchtowers.Tower t = towerNamed(server, best.to());
+            List<int[]> cells = cells(best);
+            int n = cells.size(), lastSeg = (n - 1) / SEG, firstSeg = Math.max(0, lastSeg - 1);
+            Set<Long> need = new HashSet<>();
+            for (int i = Math.max(0, firstSeg * SEG - 8); i < n; i++) {
+                for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) need.add(ChunkPos.asLong((cells.get(i)[0] >> 4) + dx, (cells.get(i)[1] >> 4) + dz));
+            }
+            ChunkPos tc = new ChunkPos(new BlockPos(t.x(), 0, t.z()));
+            for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) need.add(ChunkPos.asLong(tc.x + dx, tc.z + dz));
+            int have = 0;
+            for (long c : need) {
+                ChunkPos cp = new ChunkPos(c);
+                level.getChunkSource().addRegionTicket(TicketType.POST_TELEPORT, cp, 1, p.getId());
+                if (level.getChunkSource().getChunkNow(cp.x, cp.z) != null) have++;
+            }
+            if (have < need.size()) {
+                if (say) p.sendSystemMessage(Chat.info("Loading the road's far end at " + t.name() + ": " + have + " of " + need.size() + " chunks"));
+                continue;
+            }
+            it.remove();
+            BlockPos door = Watchtowers.buildNow(level, t);
+            if (door == null) {
+                p.sendSystemMessage(Chat.error("REACH " + t.name() + ": the tower can't stand on its hilltop."));
+                continue;
+            }
+            for (int seg = firstSeg; seg <= lastSeg; seg++) {
+                s.done.remove(best.id() + ":" + seg);
+                Result res = buildSegment(level, s, best, seg, true);
+                RESULTS.put(best.id() + ":" + seg, res == Result.BUILT ? "built" : "skipped: " + lastSkip);
+                s.done.add(best.id() + ":" + seg);
+            }
+            s.setDirty();
+            p.sendSystemMessage(walkToDoor(p, level, t, door, cells));
+        }
+    }
+
+    /**
+     * Walks from 60 cells down the road to the tower's door: each block's standing height (in half blocks, a slab
+     * counts half) may differ from the last by at most one block, with two blocks of room above.
+     */
+    private static Component walkToDoor(ServerPlayer p, ServerLevel level, Watchtowers.Tower t, BlockPos door, List<int[]> cells) {
+        MinecraftServer server = level.getServer();
+        Direction face = Watchtowers.facing(server, t);
+        List<int[]> walk = new ArrayList<>();
+        for (int i = Math.max(0, cells.size() - 60); i < cells.size(); i++) walk.add(new int[] {cells.get(i)[0], cells.get(i)[1]});
+        for (int r = Watchtowers.ROAD_END - 1; r >= 3; r--) walk.add(new int[] {t.x() + face.getStepX() * r, t.z() + face.getStepZ() * r});
+        int prev = Integer.MIN_VALUE, step = 0;
+        String bad = null;
+        for (int[] c : walk) {
+            int hint = prev == Integer.MIN_VALUE ? door.getY() + 40 : prev / 2 + 3;
+            int st = standAt(level, c[0], c[1], hint);
+            if (st == Integer.MIN_VALUE) {
+                bad = "no room to stand at " + c[0] + " " + c[1];
+                break;
+            }
+            if (prev != Integer.MIN_VALUE) {
+                int d = Math.abs(st - prev);
+                step = Math.max(step, d);
+                if (d > 2) {
+                    bad = "a step of " + (d / 2.0) + " blocks at " + c[0] + " " + (st / 2) + " " + c[1];
+                    break;
+                }
+            }
+            prev = st;
+        }
+        int[] e = cells.get(cells.size() - 1);
+        float yaw = (float) Math.toDegrees(Math.atan2(-(t.x() - e[0]), t.z() - e[1]));
+        int ey = RoadKit.naturalTop(level, e[0], e[1]) + 1;
+        p.teleportTo(level, e[0] + 0.5 + face.getStepX() * 6, ey + 3, e[1] + 0.5 + face.getStepZ() * 6, yaw, 20f);
+        if (bad == null && door.getY() * 2 - prev > 2) bad = "the steps end " + ((door.getY() * 2 - prev) / 2.0) + " blocks below the door";
+        return Chat.info("REACH " + t.name() + ": " + (bad == null ? "walkable from the road to the door, " + walk.size() + " blocks, biggest step " + (step / 2.0)
+                : "BLOCKED, " + bad) + " (door " + door.getX() + " " + door.getY() + " " + door.getZ() + ")");
+    }
+
+    /**
+     * Twice the height a player stands at in this column, searching down from {@code fromY}: on the first block
+     * with a top to stand on and two clear blocks above it (a bottom slab counts half), or MIN_VALUE.
+     */
+    private static int standAt(ServerLevel level, int x, int z, int fromY) {
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (int y = fromY; y > fromY - 48; y--) {
+            BlockState b = level.getBlockState(m.set(x, y, z));
+            if (b.getCollisionShape(level, m).isEmpty()) continue;
+            if (!level.getBlockState(m.set(x, y + 1, z)).getCollisionShape(level, m).isEmpty()
+                    || !level.getBlockState(m.set(x, y + 2, z)).getCollisionShape(level, m).isEmpty()) return Integer.MIN_VALUE;
+            boolean half = b.getBlock() instanceof net.minecraft.world.level.block.SlabBlock
+                    && b.getValue(BlockStateProperties.SLAB_TYPE) == net.minecraft.world.level.block.state.properties.SlabType.BOTTOM;
+            return 2 * y + (half ? 1 : 2);
+        }
+        return Integer.MIN_VALUE;
+    }
+
     /** The land of cells c0..c1 (plus a margin) is loaded, and no player stands within 24 blocks of it. */
     private static boolean loadedAndClear(ServerLevel level, List<int[]> cells, int c0, int c1) {
         int minX = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
@@ -600,6 +805,8 @@ public final class WildRoads {
         for (int i = from; i < to; i += 3) {
             int[] c = cells.get(i);
             if (fromTown && Math.hypot(c[0] - r.xs()[0], c[1] - r.zs()[0]) < 32) continue;
+            // the tower and its steps at the far end are ours
+            if (r.toKind().equals("tower") && Math.hypot(c[0] - r.xs()[r.xs().length - 1], c[1] - r.zs()[r.zs().length - 1]) < 20) continue;
             int y = nat[i - c0];
             if (OldLandSites.playerMade(level, new BoundingBox(c[0] - 4, y, c[1] - 4, c[0] + 4, y, c[1] + 4), y, y)) {
                 lastSkip = "someone's build beside the road at " + c[0] + " " + y + " " + c[1];
@@ -625,6 +832,22 @@ public final class WildRoads {
         if (before != null && from - 1 >= c0) h[from - 1 - c0] = before;
         if (after != null && to < c1) h[to - c0] = after;
         int pinA = before != null ? from - 1 - c0 : -1, pinB = after != null ? to - c0 : -1;
+        // a road to a watchtower ends on the tower's steps, at their height (they lead on up to the door)
+        boolean towerEnd = r.toKind().equals("tower") && to == n;
+        if (towerEnd) {
+            Watchtowers.Tower tw = towerNamed(level.getServer(), r.to());
+            if (tw != null && !Watchtowers.isSkipped(level.getServer(), tw)) {
+                if (!Watchtowers.isBuilt(level.getServer(), tw)) {
+                    lastSkip = "waiting for " + tw.name() + " to be built";
+                    return Result.WAIT;
+                }
+                int[] e = cells.get(n - 1);
+                if (towerStone(level, e[0], e[1])) {
+                    h[n - 1 - c0] = RoadKit.naturalTop(level, e[0], e[1]);
+                    pinB = n - 1 - c0;
+                }
+            }
+        }
         for (int pass = 0; pass < 2; pass++) {
             for (int i = 1; i < m; i++) if (i != pinA && i != pinB) h[i] = Math.max(h[i - 1] - 1, Math.min(h[i - 1] + 1, h[i]));
             for (int i = m - 2; i >= 0; i--) if (i != pinA && i != pinB) h[i] = Math.max(h[i + 1] - 1, Math.min(h[i + 1] + 1, h[i]));
@@ -678,6 +901,7 @@ public final class WildRoads {
                 int a = Math.abs(k);
                 if (a >= 2 && core.contains(BlockPos.asLong(x, 0, z))) continue;
                 if (!free(level, server, p.set(x, y, z))) continue;
+                if (towerEnd && towerStone(level, x, z)) continue;   // the tower's own steps stay
                 if (a <= 1) lay(level, x, z, y, false, false, half[i - c0], stair[i - c0]);
                 else if (a == 2) edge(level, x, z, y, false);
                 else shoulder(level, x, z, y, a - 2);
@@ -710,6 +934,25 @@ public final class WildRoads {
             out.add(new int[] {c[0], c[1], px, pz});
         }
         return out;
+    }
+
+    /** The top of a column is a watchtower's stone steps (Watchtowers.approach). */
+    static boolean towerStone(ServerLevel level, int x, int z) {
+        BlockState s = level.getBlockState(new BlockPos(x, RoadKit.naturalTop(level, x, z), z));
+        return s.is(Blocks.STONE_BRICKS) || s.is(Blocks.MOSSY_STONE_BRICKS) || s.is(Blocks.STONE_BRICK_STAIRS);
+    }
+
+    @Nullable
+    static Watchtowers.Tower towerNamed(MinecraftServer server, String name) {
+        for (Watchtowers.Tower t : Watchtowers.towers(server)) if (t.name().equals(name)) return t;
+        return null;
+    }
+
+    static boolean nearAny(List<BlockPos> spots, int x, int z, int r) {
+        for (BlockPos c : spots) {
+            if (Math.abs(c.getX() - x) <= r && Math.abs(c.getZ() - z) <= r && Math.hypot(c.getX() - x, c.getZ() - z) <= r) return true;
+        }
+        return false;
     }
 
     static boolean nearCave(int x, int z, int r) {
@@ -745,7 +988,7 @@ public final class WildRoads {
      */
     private static boolean free(ServerLevel level, MinecraftServer server, BlockPos pos) {
         if (Land.ownerAt(server, level.dimension(), pos) != null) return false;
-        if (nearCaveWork(level, pos)) return false;
+        if (nearCave(pos.getX(), pos.getZ(), CAVE_KEEP_OUT) && nearCaveWork(level, pos)) return false;
         // inside a piece of a structure, not merely in a chunk some structure touches: hasAnyStructureAt is true for
         // every chunk over a mineshaft, which left 56 cells of the first test road unbuilt
         var sm = level.structureManager();
@@ -897,6 +1140,7 @@ public final class WildRoads {
     private static final Map<UUID, int[]> ADMIN_BUILDS = new HashMap<>();
 
     private static void tickAdminBuilds(MinecraftServer server) {
+        tickReach(server);
         if (ADMIN_BUILDS.isEmpty()) return;
         ServerLevel level = server.overworld();
         Saved s = Saved.get(server);
@@ -1124,6 +1368,8 @@ public final class WildRoads {
         /** One-time fix of the roads' flat water crossings into bridges: stretches done ("t0:3" town, "w12:1" wild). */
         final Set<String> bridgeFix = new HashSet<>();
         boolean bridgesFixed;
+        /** Roads to towers carried on to the foot of the door's steps (fixTowerEnds). */
+        boolean towerEnds;
 
         static Saved get(MinecraftServer server) {
             return server.overworld().getDataStorage().computeIfAbsent(new SavedData.Factory<>(Saved::new, Saved::load, null), FILE);
@@ -1143,6 +1389,7 @@ public final class WildRoads {
             CompoundTag heights = tag.getCompound("heights");
             for (String k : heights.getAllKeys()) s.heights.put(k, heights.getInt(k));
             s.bridgesFixed = tag.getBoolean("bridgesFixed");
+            s.towerEnds = tag.getBoolean("towerEnds");
             ListTag fix = tag.getList("bridgeFix", Tag.TAG_STRING);
             for (int i = 0; i < fix.size(); i++) s.bridgeFix.add(fix.getString(i));
             return s;
@@ -1170,6 +1417,7 @@ public final class WildRoads {
             for (Map.Entry<String, Integer> e : heights.entrySet()) h.putInt(e.getKey(), e.getValue());
             tag.put("heights", h);
             tag.putBoolean("bridgesFixed", bridgesFixed);
+            tag.putBoolean("towerEnds", towerEnds);
             ListTag fix = new ListTag();
             for (String k : bridgeFix) fix.add(net.minecraft.nbt.StringTag.valueOf(k));
             tag.put("bridgeFix", fix);

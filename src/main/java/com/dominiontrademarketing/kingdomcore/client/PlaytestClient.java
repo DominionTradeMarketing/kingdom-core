@@ -2693,6 +2693,16 @@ public final class PlaytestClient {
             waitTicks(x, 60);
             shot(x, "road-bridge-night");
             cmd(x, "time set noon");
+            // the far end: the road carries on up the tower's steps to its door, walkable all the way
+            run(x, () -> chatMark = CHAT.size());
+            cmd(x, "gamemode survival");
+            cmd(x, "kingdom admin wild roads reach");
+            waitFor(x, "the walk to a tower door", () -> chatSince().contains("REACH "), 20 * 240);
+            check(x, () -> chatSince().contains("REACH ") && chatSince().contains("walkable") ? null
+                    : "a player can't walk from the road up to the tower door (chat: " + chatSince() + ")");
+            cmd(x, "gamemode spectator");
+            waitTicks(x, 80);
+            shot(x, "road-tower-steps");
             later(x, y -> {
                 cmd(y, String.format(java.util.Locale.ROOT, "tp @s %.2f %.2f %.2f", at[0], at[1], at[2]));
                 cmd(y, "gamemode survival");
