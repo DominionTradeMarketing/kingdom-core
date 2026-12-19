@@ -918,8 +918,8 @@ public class KingdomScreen extends Screen implements LayoutCheck {
         text(lx, y + 2, "Clan bank: " + data.get("bank").getAsLong() + " coins", 0xFFFFD84A,
                 "Buildings, upgrades, new tiers, themes and wages are paid from here, in coins only. When the bank is short for a building, "
                         + "upgrade or new tier, whoever builds pays the rest from their own coins.", lw);
-        text(lx, y + 12, "Your coins: " + fmt(ClientState.integer(data, "carried")) + " carried + " + fmt(ClientState.integer(data, "banked")) + " banked",
-                0xFFB0B0B0, "Chipping in takes your carried coins first, then your bank.", lw);
+        text(lx, y + 12, "Your coins: " + fmt(ClientState.integer(data, "carried")) + " + " + fmt(ClientState.integer(data, "banked")) + " banked",
+                0xFFB0B0B0, "Carried coins + your bank. Chipping in takes carried coins first, then your bank.", lw);
         int bw = (lw - 8) / 3;
         int[] amounts = {10, 100, 1000};
         for (int i = 0; i < amounts.length; i++) {
