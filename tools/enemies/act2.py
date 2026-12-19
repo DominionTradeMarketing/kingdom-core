@@ -236,7 +236,175 @@ def make_drowned_bishop(name="drowned_bishop", seed=48):
     return g.img
 
 
-ACT2 = ["drowned_bishop"]
+
+FORGE_IRON = Ramp("141416", "24262a", "383c42", "52585e", "727a80")      # blackened forge iron
+BRASS = Ramp("3a240c", "6a4616", "9a6e24", "c89a3c", "e8c870")
+EMBER = Ramp("5a1004", "a82a06", "f0620e", "ffa22a", "ffe08a")
+SOOT = Ramp("0c0c0e", "18181c", "26262c", "34343c")
+
+
+def _rivets(mat, ramp, every=4):
+    """Paint fn: plate material with a rivet every few pixels along the edges of each side face."""
+    def fn(geo, f):
+        mat(geo, f)
+        for face in ("north", "south", "east", "west"):
+            fx, fy, w, h = f[face]
+            if w < 3 or h < 3:
+                continue
+            for x in range(1, w - 1, every):
+                put(geo, f, face, x, 1, ramp[4]); put(geo, f, face, x, h - 2, ramp[3])
+    return fn
+
+
+def make_forge_titan(name="forge_titan", seed=50):
+    """Kharzul, the Forge Titan (Act 2 boss 10): a giant dwarf-built war automaton from the molten foundry. Squat,
+    massive and top-heavy: a riveted iron barrel torso with a furnace glowing through a grate in the chest, a small
+    helmed head sunk between huge shoulders, brass trim, twin smokestacks on the back, a sledgehammer fused to the
+    right arm and a clawed chain-hand on the left. The armor plates on both arms and the back are their own bones
+    (plate_*) so they can come off when broken (the fight's weak-spot rule).
+    Refs: Mowzie's Mobs Ferrous Wroughtnaut (plated golem), Dwarf Fortress / Deep Rock steampunk machines,
+    Iron's Spells keeper silhouette; kept original."""
+    g = S.Model(name, 256, 256, seed)
+    iron = Mat(FORGE_IRON, seed=seed, scale=2.2, lo=0.3, hi=0.72)
+    iron_d = Mat(FORGE_IRON, mid=1, seed=seed + 1, scale=2.2, lo=0.3, hi=0.72)
+    plate = _rivets(Mat(FORGE_IRON, mid=3, seed=seed + 2, scale=2.6, lo=0.3, hi=0.72), BRASS)
+    brass = Mat(BRASS, seed=seed + 3, scale=1.4, lo=0.35, hi=0.65)
+    soot = Mat(SOOT, seed=seed + 4, scale=1.6)
+
+    def grate(geo, f):
+        iron_d(geo, f)
+        fx, fy, w, h = f["north"]
+        for y in range(1, h - 1):
+            for x in range(1, w - 1):
+                hot = EMBER[4 if (y > h // 2 and abs(x - w // 2) < 2) else 3 if y > h // 3 else 2]
+                put(geo, f, "north", x, y, FORGE_IRON[0] if x % 2 == 0 else hot)
+
+    def visor(geo, f):
+        iron(geo, f)
+        fx, fy, w, h = f["north"]
+        rect(geo, f, "north", 1, 2, w - 2, 1, EMBER[3])          # glowing eye slit
+        put(geo, f, "north", w // 2, 2, EMBER[4])
+        rect(geo, f, "north", 0, 0, w, 1, BRASS[3])
+        for x in range(1, w - 1, 2):
+            put(geo, f, "north", x, h - 1, FORGE_IRON[0])        # breathing holes
+
+    def stack_top(geo, f):
+        soot(geo, f)
+        rect(geo, f, "top", 1, 1, f["top"][2] - 2, f["top"][3] - 2, EMBER[1])
+
+    root = g.bone("root", (0, 0, 0))
+    for side, sx in (("right", -1), ("left", 1)):
+        xo = lambda a, w: (a if sx > 0 else -a - w)  # noqa: E731
+        leg = g.bone(f"{side}_leg", (6 * sx, 16, 0), root)
+        g.cube(leg, (xo(2, 9), 8, -4.5), (9, 9, 9), iron)                                    # thigh
+        g.cube(leg, (xo(1.5, 10), 0, -6), (10, 9, 11), plate)                                # boot
+        g.cube(leg, (xo(1.5, 10), 9, -5), (10, 2, 10), brass)                                # knee ring
+
+    body = g.bone("body", (0, 17, 0), root)
+    g.cube(body, (-10, 15, -7), (20, 6, 14), iron_d)                                          # hips
+    chest = g.bone("chest", (0, 21, 0), body, rotation=(8, 0, 0))
+    g.cube(chest, (-12, 21, -9), (24, 18, 18), iron)                                          # barrel torso
+    g.cube(chest, (-5, 25, -10), (10, 10, 1), grate)                                          # furnace grate
+    g.cube(chest, (-12.5, 37, -9.5), (25, 2, 19), brass)                                      # collar ring
+    g.cube(chest, (-12.5, 22, -9.5), (25, 2, 19), brass)                                      # belly ring
+    back = g.bone("plate_back", (0, 30, 9), chest)
+    g.cube(back, (-10, 23, 9), (20, 14, 3), plate)                                            # back armor plate
+    for sx in (-1, 1):
+        st = g.bone(f"stack_{'right' if sx < 0 else 'left'}", (5 * sx, 37, 10), chest)
+        g.cube(st, (5 * sx - 2, 36, 9), (4, 12, 4), soot)                                     # smokestacks
+        g.cube(st, (5 * sx - 2.5, 48, 8.5), (5, 2, 5), stack_top)
+    head = g.bone("head", (0, 39, -3), chest)
+    g.cube(head, (-4, 38, -8), (8, 7, 8), visor)                                              # helm sunk low
+    g.cube(head, (-5, 44, -8.5), (10, 2, 9), brass)                                           # helm crest ring
+    g.cube(head, (-1, 46, -8), (2, 3, 8), plate)                                              # crest
+
+    # right arm: the hammer
+    arm_r = g.bone("right_arm", (-14, 35, 0), chest, rotation=(0, 0, 6))
+    g.cube(arm_r, (-22, 29, -6), (10, 10, 12), iron)                                          # shoulder
+    pr = g.bone("plate_right_arm", (-17, 39, 0), arm_r)
+    g.cube(pr, (-23, 33, -7), (12, 8, 14), plate)                                             # shoulder plate
+    fore_r = g.bone("right_forearm", (-17, 29, 0), arm_r, rotation=(-20, 0, 0))
+    g.cube(fore_r, (-21, 16, -4.5), (8, 13, 9), iron_d)
+    g.cube(fore_r, (-21.5, 15, -5), (9, 3, 10), brass)
+    hammer = g.bone("hammer", (-17, 14, 0), fore_r)
+    g.cube(hammer, (-18, 2, -1), (2, 13, 2), iron_d)                                          # haft
+    g.cube(hammer, (-23, -6, -6), (12, 9, 12), plate)                                         # head
+    g.cube(hammer, (-23.5, -3.5, -6.5), (13, 2, 13), brass)
+
+    # left arm: the claw and chain
+    arm_l = g.bone("left_arm", (14, 35, 0), chest, rotation=(0, 0, -6))
+    g.cube(arm_l, (12, 29, -6), (10, 10, 12), iron)
+    pl = g.bone("plate_left_arm", (17, 39, 0), arm_l)
+    g.cube(pl, (11, 33, -7), (12, 8, 14), plate)
+    fore_l = g.bone("left_forearm", (17, 29, 0), arm_l, rotation=(-24, 0, 0))
+    g.cube(fore_l, (13, 16, -4.5), (8, 13, 9), iron_d)
+    g.cube(fore_l, (12.5, 15, -5), (9, 3, 10), brass)
+    claw = g.bone("claw", (17, 14, 0), fore_l)
+    for dx, rz in ((13, 12), (16.5, 0), (20, -12)):
+        g.cube(claw, (dx, 6, -2.5), (2, 9, 3), iron_d, rot=(-18, 0, rz), pivot=(dx + 1, 14, -1))   # claw fingers
+
+    # ---- animations (ForgeTitan.java: idle, walk, attack, slam, pour, grab, dazed) ----
+    I = 3.0
+    idle = {
+        "root": {"position": osc(I, (0, 0.3, 0))},
+        "chest": {"rotation": osc(I, (1.5, 2, 0))},
+        "head": {"rotation": osc(I, (2, 10, 0), (0, 0, 0), 0.8)},
+        "right_arm": {"rotation": osc(I, (2, 0, 1), (0, 0, 0), 0.4)},
+        "left_arm": {"rotation": osc(I, (2, 0, -1), (0, 0, 0), 0.4)},
+        "claw": {"rotation": osc(I / 2, (4, 0, 0))},
+    }
+    W = 1.6
+    walk = {  # heavy stomp: root dips on each footfall, torso rolls
+        "root": {"position": osc(W, (0, -0.8, 0), (0, 0, 0), 0, 2)},
+        "body": {"rotation": osc(W, (0, 3, 4))},
+        "right_leg": {"rotation": osc(W, (20, 0, 0))}, "left_leg": {"rotation": osc(W, (-20, 0, 0))},
+        "right_arm": {"rotation": osc(W, (-12, 0, 0))}, "left_arm": {"rotation": osc(W, (12, 0, 0))},
+        "head": {"rotation": osc(W, (0, -3, -3), (0, 0, 0), 0.6)},
+    }
+    attack = {  # backhand hammer swing
+        "chest": {"rotation": keys((0, [0, 0, 0]), (0.3, [0, 30, 0]), (0.55, [6, -30, 0]), (0.9, [0, 0, 0]))},
+        "right_arm": {"rotation": keys((0, [0, 0, 0]), (0.3, [-60, 0, -50]), (0.55, [-80, 0, 30]), (0.9, [0, 0, 0]))},
+        "right_forearm": {"rotation": keys((0, [0, 0, 0]), (0.3, [-30, 0, 0]), (0.55, [0, 0, 0]), (0.9, [0, 0, 0]))},
+    }
+    slam = {  # raise the hammer over the head (1.25 s), then drive it into the floor
+        "chest": {"rotation": keys((0, [0, 0, 0]), (0.9, [-18, 0, 0]), (1.25, [-18, 0, 0]), (1.4, [24, 0, 0]), (2.0, [24, 0, 0]), (2.4, [0, 0, 0]))},
+        "right_arm": {"rotation": keys((0, [0, 0, 0]), (0.9, [-175, 0, 20]), (1.25, [-175, 0, 20]), (1.4, [-60, 0, 0]), (2.0, [-60, 0, 0]), (2.4, [0, 0, 0]))},
+        "left_arm": {"rotation": keys((0, [0, 0, 0]), (0.9, [-160, 0, -20]), (1.25, [-160, 0, -20]), (1.4, [-55, 0, 0]), (2.0, [-55, 0, 0]), (2.4, [0, 0, 0]))},
+        "root": {"position": keys((0, [0, 0, 0]), (1.25, [0, 1.5, 0]), (1.4, [0, -1.5, 0]), (2.4, [0, 0, 0]))},
+    }
+    pour = {  # hunch forward, furnace flares and pours along the floor
+        "chest": {"rotation": keys((0, [0, 0, 0]), (0.6, [30, 0, 0]), (1.8, [30, 0, 0]), (2.2, [0, 0, 0]))},
+        "head": {"rotation": keys((0, [0, 0, 0]), (0.6, [-20, 0, 0]), (1.8, [-20, 0, 0]), (2.2, [0, 0, 0]))},
+        "right_arm": {"rotation": keys((0, [0, 0, 0]), (0.6, [-30, 0, -30]), (1.8, [-30, 0, -30]), (2.2, [0, 0, 0]))},
+        "left_arm": {"rotation": keys((0, [0, 0, 0]), (0.6, [-30, 0, 30]), (1.8, [-30, 0, 30]), (2.2, [0, 0, 0]))},
+    }
+    grab = {  # fire the claw out on its chain and drag it back
+        "left_arm": {"rotation": keys((0, [0, 0, 0]), (0.5, [-40, 0, 40]), (0.7, [-95, 0, 0]), (1.1, [-80, 0, 0]), (1.5, [0, 0, 0]))},
+        "claw": {"rotation": keys((0, [0, 0, 0]), (0.6, [-40, 0, 0]), (0.75, [20, 0, 0]), (1.5, [0, 0, 0]))},
+        "chest": {"rotation": keys((0, [0, 0, 0]), (0.5, [0, -20, 0]), (0.7, [0, 15, 0]), (1.5, [0, 0, 0]))},
+    }
+    D = 1.2
+    dazed = {  # overheated: vents open, slumped, arms hanging
+        "chest": {"rotation": osc(D, (2, 0, 4), (22, 0, 0))},
+        "head": {"rotation": osc(D, (3, 0, 6), (18, 0, 0), 0.5)},
+        "right_arm": {"rotation": osc(D, (3, 0, 2), (20, 0, 10), 0.3)},
+        "left_arm": {"rotation": osc(D, (3, 0, -2), (20, 0, -10), 0.3)},
+        "root": {"position": osc(D, (0, 0.3, 0), (0, -2, 0))},
+        "stack_right": {"rotation": osc(D / 2, (0, 0, 4))}, "stack_left": {"rotation": osc(D / 2, (0, 0, -4))},
+    }
+    g.write({
+        "idle": {"loop": True, "animation_length": I, "bones": idle},
+        "walk": {"loop": True, "animation_length": W, "bones": walk},
+        "attack": {"loop": False, "animation_length": 0.9, "bones": attack},
+        "slam": {"loop": False, "animation_length": 2.4, "bones": slam},
+        "pour": {"loop": False, "animation_length": 2.2, "bones": pour},
+        "grab": {"loop": False, "animation_length": 1.5, "bones": grab},
+        "dazed": {"loop": True, "animation_length": D, "bones": dazed},
+    }, bounds=(6, 6))
+    return g.img
+
+
+ACT2 = ["drowned_bishop", "forge_titan"]
 
 
 if __name__ == "__main__":

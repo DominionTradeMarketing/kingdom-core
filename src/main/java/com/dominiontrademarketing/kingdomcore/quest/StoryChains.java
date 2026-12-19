@@ -102,6 +102,81 @@ public final class StoryChains {
         return null;
     }
 
+    /** The story chain that leads to this boss, or null when it has none. */
+    @Nullable
+    public static Chain chainFor(String bossId) {
+        for (Chain c : chains()) {
+            if (c.boss().equals(bossId)) return c;
+        }
+        return null;
+    }
+
+    /**
+     * The story lock on a boss fight (rules/StoryLock): the story part the player still has to finish before they may
+     * fight this boss, or null when the fight is open to them (lead-up done, or the boss already beaten).
+     */
+    @Nullable
+    public static QuestDefinition blocking(PlayerRecord r, String bossId) {
+        Chain c = chainFor(bossId);
+        String id = com.dominiontrademarketing.kingdomcore.rules.StoryLock.blocking(c == null ? null : c.quests(),
+                r.completedQuests, r.bossClears.contains(bossId));
+        return id == null ? null : Definitions.quests().get(id);
+    }
+
+    /**
+     * What a player at a locked gate is told: which story part is next, how far along they are, and a button to it.
+     * Null when the fight is open to them.
+     */
+    @Nullable
+    public static Component lockedMessage(ServerPlayer player, DungeonDefinition def) {
+        PlayerRecord r = KingdomData.get(player.server).player(player.getUUID());
+        QuestDefinition need = blocking(r, def.id());
+        if (need == null) return null;
+        Place p = place(need.id());
+        QuestDefinition.Status st = QuestManager.status(player, r, need);
+        String next = "\"" + need.name() + "\"" + (p != null ? " (" + p.label() + ")" : "");
+        String how = switch (st) {
+            case ACTIVE -> "You're on " + next + ". Finish it and the rest of the story to open this gate.";
+            case LOCKED -> "Next is " + next + ", but " + QuestManager.lockedReason(need) + ".";
+            default -> "Next is " + next + ".";
+        };
+        var msg = Component.literal("The " + def.name() + "'s gate is sealed until you finish its story. ").withStyle(ChatFormatting.RED)
+                .append(Component.literal(how + " ").withStyle(ChatFormatting.GRAY));
+        if (st == QuestDefinition.Status.AVAILABLE) {
+            msg.append(com.dominiontrademarketing.kingdomcore.util.Chat.button("Start the quest", "/kingdom quest accept " + need.id(),
+                    "Start " + need.name() + " right here", ChatFormatting.GREEN)).append(" ");
+        }
+        return msg.append(com.dominiontrademarketing.kingdomcore.util.Chat.button("Open Journey", "/kingdom bosses",
+                "Every step on the road to this boss", ChatFormatting.AQUA));
+    }
+
+    /**
+     * Admin: hands in the lead-up story parts of a boss for a player without the quests' rewards, so the fight is
+     * open to them (a friend who joined late, or a play test). The fight quest then starts by itself. "all" as the boss
+     * does it for every boss.
+     */
+    public static Component adminUnlock(ServerPlayer target, String bossId) {
+        if (bossId.equals("all")) {
+            // every boss at once: play tests that enter several dungeons, or an admin's test character
+            for (Chain each : chains()) adminUnlock(target, each.boss());
+            return com.dominiontrademarketing.kingdomcore.util.Chat.info(target.getGameProfile().getName()
+                    + ": every boss story's lead-up is done. They can fight any boss now.");
+        }
+        Chain c = chainFor(bossId);
+        if (c == null) return com.dominiontrademarketing.kingdomcore.util.Chat.error("No boss story for '" + bossId + "'.");
+        KingdomData data = KingdomData.get(target.server);
+        PlayerRecord r = data.player(target.getUUID());
+        int done = 0;
+        for (String id : c.quests().subList(0, c.parts() - 1)) {
+            r.activeQuests.remove(id);
+            if (r.completedQuests.add(id)) done++;
+        }
+        data.setDirty();
+        com.dominiontrademarketing.kingdomcore.network.ClientSync.sync(target, true);
+        return com.dominiontrademarketing.kingdomcore.util.Chat.info(target.getGameProfile().getName() + ": " + c.title() + " lead-up done ("
+                + done + " parts skipped). They can fight the boss now.");
+    }
+
     /** The first part of the chain the player hasn't finished, or null when it's all done. */
     @Nullable
     public static QuestDefinition nextPart(PlayerRecord r, Chain c) {

@@ -20,7 +20,7 @@
       "tier": 1,
       "type": "active",
       "cooldown": 6,
-      "description": "Quick dodge backwards with a moment of protection.",
+      "description": "Quick dodge the way you're moving (backwards if standing still) with a moment of protection.",
       "icon": "minecraft:feather"
     },
     {
@@ -55,7 +55,7 @@
       "tier": 3,
       "type": "active",
       "cooldown": 30,
-      "description": "Rain arrows on the spot you look at for 3s.",
+      "description": "Rain arrows on the enemy or spot you look at for 3s. Arrows seek enemies in the circle. Works under roofs.",
       "icon": "minecraft:spectral_arrow"
     },
     {
@@ -64,7 +64,7 @@
       "tier": 3,
       "type": "active",
       "cooldown": 15,
-      "description": "A shot that passes through every enemy in a 30 block line.",
+      "description": "A shot that passes through every enemy in a 30 block line. Walls stop it.",
       "icon": "minecraft:crossbow"
     },
     {
