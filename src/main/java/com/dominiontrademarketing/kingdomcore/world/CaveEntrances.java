@@ -567,7 +567,9 @@ public final class CaveEntrances {
                     m.setY(y);
                     BlockState st = level.getBlockState(m);
                     // bricks and cobble only over the cut itself (a mossy boulder beside it stays)
-                    boolean trace = (Math.abs(w) <= 2 && ours(st)) || st.is(Blocks.COARSE_DIRT) || st.is(Blocks.DIRT_PATH);
+                    boolean trace = (Math.abs(w) <= 2 && ours(st)) || st.is(Blocks.COARSE_DIRT) || st.is(Blocks.DIRT_PATH)
+                            // bare earth on top where a lamp post stood or the cut was filled (the 2026-12-19 picture's dirt squares)
+                            || (y == top && st.is(Blocks.DIRT) && !topLike.is(Blocks.DIRT));
                     if (!trace) continue;
                     boolean open = y == top;
                     for (Direction h : Direction.Plane.HORIZONTAL) {
