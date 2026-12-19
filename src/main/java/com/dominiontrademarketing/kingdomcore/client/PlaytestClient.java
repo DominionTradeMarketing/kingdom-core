@@ -2587,7 +2587,7 @@ public final class PlaytestClient {
             faceNearest(x, "a glowing node", st -> st.is(net.minecraft.world.level.block.Blocks.SHROOMLIGHT) || st.is(net.minecraft.world.level.block.Blocks.SEA_LANTERN)
                     || st.is(net.minecraft.world.level.block.Blocks.PEARLESCENT_FROGLIGHT) || st.is(net.minecraft.world.level.block.Blocks.CRYING_OBSIDIAN)
                     || st.is(net.minecraft.world.level.block.Blocks.GLOW_LICHEN), 28);
-            waitTicks(x, 10);
+            waitTicks(x, 30);
             shot(x, "cave-glow");
             // an underground find (Miner Camp: lanterns, rails, its cache) built in this cave, and a look at it
             cmd(x, "kingdom admin wild place miner_camp");
@@ -3743,6 +3743,23 @@ public final class PlaytestClient {
             if (face == null) {
                 note("no " + what + " within " + r + " blocks to look at");
                 return;
+            }
+            if (bestSeen == null) {
+                // behind rock: stand in the open air a few blocks from it, where it is in sight (a 2026-12-19 cave-glow
+                // shot faced a wall)
+                net.minecraft.world.phys.Vec3 c = net.minecraft.world.phys.Vec3.atCenterOf(face);
+                for (net.minecraft.core.BlockPos q : net.minecraft.core.BlockPos.betweenClosed(face.offset(-5, -3, -5), face.offset(5, 3, 5))) {
+                    double dist = q.distToCenterSqr(c);
+                    if (dist < 9 || !lv.getBlockState(q).isAir() || !lv.getBlockState(q.above()).isAir() || !lv.getBlockState(q.below()).isSolid()) continue;
+                    net.minecraft.world.phys.Vec3 from = new net.minecraft.world.phys.Vec3(q.getX() + 0.5, q.getY() + 1.6, q.getZ() + 0.5);
+                    var hit = lv.clip(new net.minecraft.world.level.ClipContext(from, c, net.minecraft.world.level.ClipContext.Block.OUTLINE,
+                            net.minecraft.world.level.ClipContext.Fluid.NONE, p));
+                    if (hit.getType() != net.minecraft.world.phys.HitResult.Type.MISS && !hit.getBlockPos().equals(face)) continue;
+                    p.connection.sendCommand(String.format(Locale.ROOT, "tp @s %.1f %d %.1f facing %.1f %.1f %.1f",
+                            q.getX() + 0.5, q.getY(), q.getZ() + 0.5, c.x, c.y, c.z));
+                    note("facing " + what + " at " + face.toShortString() + " from " + q.toShortString());
+                    return;
+                }
             }
             p.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, net.minecraft.world.phys.Vec3.atCenterOf(face));
             note("facing " + what + " at " + face.toShortString() + (bestSeen != null ? " (in sight)" : " (behind rock)"));
