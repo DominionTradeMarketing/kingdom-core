@@ -883,10 +883,61 @@ public final class PlaytestClient {
             return bosses == 0 ? "no Naga in the arena (chat: " + chatSince() + ")" : null;
         });
         shot(s, "naga-arena-fight");
+        nagaKite(s);
         fallEndsSoloRun(s);
         waitTicks(s, 40);
         raidWin(s, gates, g);
         waitTicks(s, 40);
+    }
+
+    /**
+     * The person's bow fight (2026-12-19): staying far away and shooting kept the Naga "staggered 24/7", because every
+     * charge that hit nobody counted as dodged. Here we keep away from it for 20 seconds (jumping between two spots
+     * 28 blocks apart whenever it gets within 10) and check it is almost never dazed, and that it spits at us.
+     */
+    private static void nagaKite(List<Step> s) {
+        double[] home = new double[3];
+        int[] dazedTicks = {0};
+        int[] seen = {0};
+        int[] hops = {0};
+        run(s, () -> {
+            var p = Minecraft.getInstance().player;
+            home[0] = p.getX();
+            home[1] = p.getY();
+            home[2] = p.getZ();
+            chatMark = CHAT.size();
+        });
+        s.add((mc, t) -> {
+            Entity naga = null;
+            for (Entity e : mc.level.entitiesForRendering()) {
+                if (BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString().equals("twilightforest:naga")) naga = e;
+            }
+            if (naga != null) {
+                seen[0]++;
+                try {
+                    if (Boolean.TRUE.equals(naga.getClass().getMethod("isDazed").invoke(naga))) dazedTicks[0]++;
+                } catch (ReflectiveOperationException ignored) {
+                    // no handle: counted as not dazed, and the boot check's fight=FAIL names it
+                }
+                if (t % 4 == 0 && naga.distanceTo(mc.player) < 10) {
+                    double ax = home[0] + 14, bx = home[0] - 14;
+                    double x = Math.abs(naga.getX() - ax) > Math.abs(naga.getX() - bx) ? ax : bx;
+                    hops[0]++;
+                    mc.player.connection.sendCommand(String.format(Locale.ROOT, "tp @s %.1f %.1f %.1f", x, home[1], home[2]));
+                }
+            }
+            return t >= 400;
+        });
+        check(s, () -> {
+            boolean spat = CHAT.stream().anyMatch(l -> l.contains("spits at anyone who keeps away")); // told once per fight, maybe before this step
+            note("Naga kite test: dazed " + dazedTicks[0] + " of " + seen[0] + " ticks seen, " + hops[0] + " hops away, spat at: " + spat);
+            if (seen[0] < 100) return null; // it wasn't in view long enough to tell
+            if (dazedTicks[0] * 4 > seen[0]) return "kiting from range kept the Naga dazed " + dazedTicks[0] + " of " + seen[0] + " ticks (stun lock)";
+            return spat ? null : "the Naga never spat at a player keeping 10+ blocks away (chat: " + chatSince() + ")";
+        });
+        cmd(s, "effect give @s minecraft:instant_health 1 5 true");
+        run(s, () -> Minecraft.getInstance().player.connection.sendCommand(String.format(Locale.ROOT, "tp @s %.1f %.1f %.1f", home[0], home[1], home[2])));
+        waitTicks(s, 20);
     }
 
     private static int hydras() {

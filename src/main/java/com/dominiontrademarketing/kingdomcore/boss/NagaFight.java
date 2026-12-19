@@ -1,5 +1,6 @@
 package com.dominiontrademarketing.kingdomcore.boss;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -42,7 +43,12 @@ import net.neoforged.neoforge.event.tick.EntityTickEvent;
  * <ul>
  * <li><b>Wind-up</b>: while it rattles, a red lane shows where the charge will go.</li>
  * <li><b>Make it miss</b> (sidestep, dodge, roll, blink) and it crashes: dazed for {@link #dazeTicks} ticks, every
- *     hit does {@link #DAZED_BONUS}x. Blocking the charge with a shield still dazes it too (Twilight Forest's rule).</li>
+ *     hit does {@link #DAZED_BONUS}x. Blocking the charge with a shield still dazes it too (Twilight Forest's rule).
+ *     Only a <b>close</b> miss counts: the charge must pass within {@link #NEAR_MISS} blocks of a player. A charge
+ *     that never got near anyone (a bow user far away) just ends, so you can't stun-lock it from range
+ *     (person 2026-12-19: "He would get staggered 24/7 whenever shot").</li>
+ * <li><b>Keeping your distance</b>: every {@link #SPIT_EVERY} ticks it spits a venom ring under each player more
+ *     than {@link #SPIT_RANGE} blocks away, at any health.</li>
  * <li><b>Red-eyed charges</b> (Twilight Forest's "stunless" charge, more common at low health) can't be made to
  *     crash: just get out of the way.</li>
  * <li><b>Below 66%</b> it spits venom at every player: a green ring, then a pool that poisons for a few seconds.
@@ -62,6 +68,11 @@ public final class NagaFight {
     static final double VENOM_RADIUS = 2.5;
     static final float VENOM_DAMAGE = 2f;
     static final double ARENA = 40;
+    /** A charge counts as dodged only if it came this close (blocks, flat) to a player it didn't hit. */
+    static final double NEAR_MISS = 4.5;
+    /** Players farther than this get spat at every {@link #SPIT_EVERY} ticks. */
+    static final double SPIT_RANGE = 10;
+    static final int SPIT_EVERY = 70;
 
     private static final DustParticleOptions RED = new DustParticleOptions(new Vector3f(0.9f, 0.1f, 0.05f), 2.0f);
     private static final DustParticleOptions GREEN = new DustParticleOptions(new Vector3f(0.3f, 0.85f, 0.1f), 1.8f);
@@ -89,6 +100,9 @@ public final class NagaFight {
         int charging;
         boolean chargeHit;
         boolean chargeStunless;
+        boolean nearMiss;
+        int spitIn = SPIT_EVERY;
+        boolean spitTold;
         int dazed;
         int venomIn = VENOM_EVERY;
         boolean briefed;
@@ -98,6 +112,9 @@ public final class NagaFight {
 
     private static final Map<UUID, State> STATES = new HashMap<>();
     private static final Map<String, Method> METHODS = new HashMap<>();
+    @Nullable
+    private static Field stunDamage;
+    private static boolean stunDamageLooked;
 
     public static boolean isNaga(Entity e) {
         return BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString().equals(NAGA);
@@ -145,6 +162,9 @@ public final class NagaFight {
                 call(pattern(boss), "forceCircle");
                 tell(players, Component.literal("The Naga shakes it off!").withStyle(ChatFormatting.RED));
             } else {
+                // Twilight Forest drops its daze after 15 damage and jerks back into circling, which looked like a
+                // fresh stagger on every arrow. We own this daze, so keep its counter at 0.
+                clearStunDamage(boss);
                 if (!"DAZE".equals(stateName(boss))) call(pattern(boss), "doDaze");
                 boss.getNavigation().stop();
                 if (s.dazed % 10 == 0) level.sendParticles(ParticleTypes.CRIT, boss.getX(), boss.getY() + 2.4, boss.getZ(), 12, 0.8, 0.2, 0.8, 0.1);
@@ -174,16 +194,39 @@ public final class NagaFight {
             if (s.charging == 0) {
                 s.chargeHit = false;
                 s.chargeStunless = flag(boss, "isStunlessCharging");
+                s.nearMiss = false;
             }
             s.charging++;
+            for (ServerPlayer p : players) {
+                if (p.position().subtract(boss.position()).horizontalDistanceSqr() <= NEAR_MISS * NEAR_MISS) s.nearMiss = true;
+            }
         } else if (s.charging > 0) {
             // The charge is over. It hit nobody and it wasn't a red-eyed one: it crashes.
-            boolean crashed = s.charging >= MIN_CHARGE_TICKS && !s.chargeHit && !s.chargeStunless && !"DAZE".equals(state);
+            boolean crashed = crashes(s.charging, s.chargeHit, s.chargeStunless, s.nearMiss) && !"DAZE".equals(state);
             s.charging = 0;
             s.redTold = false;
             if (crashed) {
                 crash(level, boss, s, players);
                 return;
+            }
+        }
+
+        // Players who keep their distance get spat at (any health), so standing back and shooting isn't the answer.
+        if (--s.spitIn <= 0) {
+            s.spitIn = SPIT_EVERY;
+            boolean any = false;
+            for (ServerPlayer p : players) {
+                if (p.distanceToSqr(boss) <= SPIT_RANGE * SPIT_RANGE) continue;
+                any = true;
+                s.pools.add(new Pool(p.position(), VENOM_RADIUS, now + VENOM_WINDUP));
+                if (!s.spitTold) {
+                    p.sendSystemMessage(Component.literal("The Naga spits at anyone who keeps away. Get close, make its charge miss, then strike.")
+                            .withStyle(ChatFormatting.GOLD));
+                }
+            }
+            if (any) {
+                s.spitTold = true;
+                level.playSound(null, boss.getX(), boss.getY(), boss.getZ(), SoundEvents.LLAMA_SPIT, SoundSource.HOSTILE, 4f, 0.7f);
             }
         }
 
@@ -212,6 +255,35 @@ public final class NagaFight {
                 p.hurt(boss.damageSources().mobAttack(boss), VENOM_DAMAGE);
                 p.addEffect(new MobEffectInstance(MobEffects.POISON, 60, 0));
             }
+        }
+    }
+
+    /**
+     * Whether a finished charge crashes: it got going, hit nobody, wasn't red-eyed, and came close to a player (a
+     * real dodge, not a far-off archer it never reached).
+     */
+    static boolean crashes(int chargeTicks, boolean hit, boolean stunless, boolean nearMiss) {
+        return chargeTicks >= MIN_CHARGE_TICKS && !hit && !stunless && nearMiss;
+    }
+
+    private static void clearStunDamage(Mob boss) {
+        if (!stunDamageLooked) {
+            stunDamageLooked = true;
+            for (Class<?> c = boss.getClass(); c != null && stunDamage == null; c = c.getSuperclass()) {
+                try {
+                    Field f = c.getDeclaredField("damageDuringCurrentStun");
+                    f.setAccessible(true);
+                    stunDamage = f;
+                } catch (ReflectiveOperationException | RuntimeException ignored) {
+                    // keep looking up the class chain
+                }
+            }
+        }
+        if (stunDamage == null) return;
+        try {
+            stunDamage.setInt(boss, 0);
+        } catch (ReflectiveOperationException | RuntimeException ignored) {
+            // Twilight Forest changed: its own daze cap applies again
         }
     }
 
@@ -339,12 +411,24 @@ public final class NagaFight {
             if (method(boss, name) == null) bad.add("naga." + name + " missing");
         }
         if (stateName(boss).isEmpty()) bad.add("no movement state");
+        clearStunDamage(boss);
+        if (stunDamage == null) bad.add("naga.damageDuringCurrentStun missing");
+        if (!crashes(20, false, false, true)) bad.add("a close dodge didn't crash it");
+        if (crashes(20, false, false, false)) bad.add("a charge that never came near anyone crashed it (ranged stun lock)");
+        if (crashes(20, true, false, true) || crashes(20, false, true, true)) bad.add("a hit or red-eyed charge crashed it");
         if (dazeTicks(1) <= dazeTicks(4)) bad.add("party daze rule");
         State s = STATES.computeIfAbsent(boss.getUUID(), k -> new State());
         crash(level, boss, s, List.of());
         tick(level, boss);
         if (!dazed(boss) || !"DAZE".equals(stateName(boss))) bad.add("a missed charge didn't daze it (state " + stateName(boss) + ")");
-        // A charge that ran its course untouched crashes; one that hit someone, or a red-eyed one, doesn't.
+        // Arrows on the dazed Naga must not end our daze early (Twilight Forest's 15 damage cap).
+        for (int i = 0; i < 4; i++) {
+            boss.invulnerableTime = 0;
+            boss.hurt(boss.damageSources().generic(), 6f);
+            tick(level, boss);
+        }
+        if (!dazed(boss) || !"DAZE".equals(stateName(boss))) bad.add("hits ended the daze early (state " + stateName(boss) + ")");
+        boss.setHealth(boss.getMaxHealth());
         s.dazed = 0;
         Pool pool = new Pool(boss.position(), VENOM_RADIUS, 0);
         if (!pool.holds(boss.position().add(VENOM_RADIUS - 0.5, 0, 0)) || pool.holds(boss.position().add(VENOM_RADIUS + 0.5, 0, 0))) bad.add("venom pool size");
