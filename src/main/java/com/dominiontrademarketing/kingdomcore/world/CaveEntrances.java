@@ -557,6 +557,26 @@ public final class CaveEntrances {
     private static int tidy(ServerLevel level, int sx, int sz, Direction d, Direction side, int steps) {
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(), n = new BlockPos.MutableBlockPos();
         int changed = 0;
+        // first the timber, fences and lanterns standing on the ground (lamp posts, portal), so the ground's top is
+        // read below them; their footings are dealt with next
+        int gy = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, sx - d.getStepX() * 2, sz - d.getStepZ() * 2) - 1;
+        for (int i = -4; i <= steps + 1; i++) {
+            for (int w = -4; w <= 4; w++) {
+                at(m, sx, sz, d, side, i, w, 0);
+                if (!level.hasChunk(m.getX() >> 4, m.getZ() >> 4)) continue;
+                for (int y = gy - 6; y <= gy + 8; y++) {
+                    m.setY(y);
+                    BlockState st = level.getBlockState(m);
+                    if (st.is(Blocks.STRIPPED_SPRUCE_LOG) || st.is(Blocks.SPRUCE_FENCE) || st.is(Blocks.LANTERN)
+                            || (st.is(Blocks.SPRUCE_LOG) && Math.abs(w) <= 2)) {
+                        if (level.canSeeSky(m) || !level.getBlockState(m.above()).isSolid()) {
+                            level.setBlock(m, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                            changed++;
+                        }
+                    }
+                }
+            }
+        }
         for (int i = -4; i <= steps + 1; i++) {
             for (int w = -4; w <= 4; w++) {
                 at(m, sx, sz, d, side, i, w, 0);
@@ -569,7 +589,7 @@ public final class CaveEntrances {
                     // bricks and cobble only over the cut itself (a mossy boulder beside it stays)
                     boolean trace = (Math.abs(w) <= 2 && ours(st)) || st.is(Blocks.COARSE_DIRT) || st.is(Blocks.DIRT_PATH)
                             // bare earth on top where a lamp post stood or the cut was filled (the 2026-12-19 picture's dirt squares)
-                            || (y == top && st.is(Blocks.DIRT) && !topLike.is(Blocks.DIRT));
+                            || (y == top && (st.is(Blocks.DIRT) || st.is(Blocks.ROOTED_DIRT) || st.is(Blocks.PODZOL) || st.is(Blocks.MUD)) && !topLike.is(st.getBlock()));
                     if (!trace) continue;
                     boolean open = y == top;
                     for (Direction h : Direction.Plane.HORIZONTAL) {
@@ -595,7 +615,7 @@ public final class CaveEntrances {
                 if (!level.hasChunk(q.getX() >> 4, q.getZ() >> 4)) continue;
                 q.setY(level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, q.getX(), q.getZ()) - 1);
                 BlockState t = level.getBlockState(q);
-                if (t.isSolid() && !ours(t) && !t.is(Blocks.COARSE_DIRT) && !t.is(Blocks.DIRT_PATH) && !RavineFill.playerMade(t, false)
+                if (t.isSolid() && !ours(t) && !t.is(Blocks.COARSE_DIRT) && !t.is(Blocks.DIRT_PATH) && !t.is(Blocks.DIRT) && !RavineFill.playerMade(t, false)
                         && !t.is(BlockTags.LOGS) && !t.is(BlockTags.LEAVES)) return t;
             }
         }
