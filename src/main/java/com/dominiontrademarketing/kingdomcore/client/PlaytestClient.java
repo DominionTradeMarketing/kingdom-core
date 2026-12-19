@@ -2172,6 +2172,23 @@ public final class PlaytestClient {
             });
             shot(x, "cave-back-out");
             waitFor(x, "the underground chip to go away back outside", () -> DepthHud.layer().isEmpty(), 200);
+            // what an unwanted old entrance looks like once it is closed up: the same view before and after
+            double vx = e[0] + 0.5 - e[3] * 7, vz = e[2] + 0.5 - e[4] * 7;
+            double mx = e[0] + 0.5 + e[3] * 4, mz = e[2] + 0.5 + e[4] * 4;
+            tp(x, vx, e[1] + 6, vz, mx, e[1] - 2, mz);
+            waitTicks(x, 30);
+            shot(x, "cave-open");
+            cmd(x, "kingdom admin caves close " + e[0] + " " + e[1] + " " + e[2]);
+            waitFor(x, "the entrance to be closed up", () -> chatAll().contains("CAVE_CLOSED "), 100);
+            run(x, () -> {
+                String chat = chatAll();
+                int at = chat.indexOf("CAVE_CLOSED ");
+                String line = chat.substring(at, Math.min(chat.length(), at + 60)).split("\n")[0];
+                note("closed up: " + line);
+                if (line.contains("none")) problem("couldn't close up the entrance it walked (" + line + ")");
+            });
+            waitTicks(x, 40);
+            shot(x, "cave-closed");
         });
     }
 

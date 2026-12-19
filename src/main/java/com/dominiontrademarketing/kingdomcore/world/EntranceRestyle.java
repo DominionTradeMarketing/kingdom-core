@@ -97,6 +97,22 @@ public final class EntranceRestyle {
     }
 
     /** Whether an entrance is in the ring round town where none should be (built before that rule, or the town moved). */
+    /**
+     * Admin/play test: closes up the entrance whose outside spot is {@code outside} the way an unwanted old one is
+     * closed ("CAVE_CLOSED x y z blocks=N", or "CAVE_CLOSED none ..." when no entrance starts there).
+     */
+    public static String closeAt(ServerLevel level, BlockPos outside) {
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            CaveEntrances.Entrance e = CaveEntrances.inferFromStair(level, outside.relative(d, 5).below(4));
+            if (e == null || !e.outside().equals(outside)) continue;
+            int changed = CaveEntrances.remove(level, e);
+            EntranceBook.forget(level.getServer(), e.outside());
+            REMOVED.incrementAndGet();
+            return "CAVE_CLOSED " + outside.getX() + " " + outside.getY() + " " + outside.getZ() + " blocks=" + changed;
+        }
+        return "CAVE_CLOSED none at " + outside.toShortString();
+    }
+
     static boolean nearTown(ServerLevel level, BlockPos outside) {
         BlockPos town = com.dominiontrademarketing.kingdomcore.enemy.EnemySpawns.center(level.getServer());
         return Math.hypot(outside.getX() - town.getX(), outside.getZ() - town.getZ()) < CaveEntrances.TOWN_GAP;
