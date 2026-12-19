@@ -83,6 +83,7 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.qol.QolItems.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.mining.MiningContent.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.wild.WildBlocks.register(modEventBus);
+        com.dominiontrademarketing.kingdomcore.relic.Relics.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.world.WorldGen.register(modEventBus);
         SkillRegistry.init();
         modEventBus.addListener(KingdomPayloads::register);
@@ -90,6 +91,7 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.look.SheathedWeapons.register(modEventBus);
         com.dominiontrademarketing.kingdomcore.look.GearLooks.register(modEventBus);
         if (FMLEnvironment.dist == Dist.CLIENT) {
+            com.dominiontrademarketing.kingdomcore.anim.MageCastFx.configure(modContainer);
             KingdomClient.init(modEventBus);
         }
 
@@ -117,7 +119,11 @@ public class KingdomCore {
         bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownMobs::onLivingDeath);
         bus.addListener(com.dominiontrademarketing.kingdomcore.town.TownMobs::onFinalizeSpawn);
         bus.addListener(com.dominiontrademarketing.kingdomcore.enemy.VanillaSpawns::onFinalizeSpawn);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.enemy.VanillaSpawns::onJoin);
         bus.addListener(com.dominiontrademarketing.kingdomcore.enemy.AntiKite::onIncomingDamage);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.enemy.ai.EnemyBrain::onJoin);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.enemy.ai.EnemyBrain::onIncomingDamage);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.enemy.ai.EnemyBrain::onTick);
         bus.addListener(com.dominiontrademarketing.kingdomcore.enemy.VanillaSpawns::onServerStarted);
         bus.addListener(com.dominiontrademarketing.kingdomcore.dungeon.BossGates::onServerStarted);
         bus.addListener(com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner::onFinalizeSpawn);
@@ -136,6 +142,9 @@ public class KingdomCore {
         bus.addListener(EventPriority.LOWEST, DungeonManager::onLivingDeath);
         bus.addListener(DungeonManager::onExperienceDrop);
         bus.addListener(com.dominiontrademarketing.kingdomcore.dungeon.BossLoot::onDrops);
+        // Dungeon enemy drops go straight into the bag (lowest: after quest items and weapon rolls are added).
+        bus.addListener(EventPriority.LOWEST, com.dominiontrademarketing.kingdomcore.dungeon.DungeonFloor::onDrops);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.dungeon.DungeonFloor::onProjectileImpact);
         bus.addListener(com.dominiontrademarketing.kingdomcore.qol.SharedLoot::onLivingDeath);
         bus.addListener(DungeonManager::onClone);
         bus.addListener(net.neoforged.bus.api.EventPriority.LOWEST, com.dominiontrademarketing.kingdomcore.rules.KeepGear::onDeath);
@@ -146,6 +155,27 @@ public class KingdomCore {
         bus.addListener(com.dominiontrademarketing.kingdomcore.dungeon.PowerScaling::onIncomingDamage);
         bus.addListener(DungeonManager::onLogin);
         bus.addListener(DungeonManager::onIncomingDamage);
+        // Gate boss fight rules on top of Twilight Forest: the Hydra moves, telegraphs and opens up; archers can provoke the Alpha Yeti.
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.HydraFight::onEntityTick);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.HydraFight::onAttack);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.HydraFight::onProjectileImpact);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.AlphaYetiRules::onProjectileImpact);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.LichFight::onEntityTick);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.LichFight::onAttack);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.LichFight::onProjectileImpact);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.LichFight::onDeath);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.MinoshroomFight::onEntityTick);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.MinoshroomFight::onIncomingDamage);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.FrostFights::onEntityTick);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.FrostFights::onIncomingDamage);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.KnightPhantomFight::onEntityTick);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.NagaFight::onEntityTick);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.NagaFight::onIncomingDamage);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.UrGhastFight::onEntityTick);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.UrGhastFight::onDeath);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.UrGhastFight::onIncomingDamage);
+        // Before dungeon protection: the trap lever is the fight's own switch.
+        bus.addListener(net.neoforged.bus.api.EventPriority.HIGH, com.dominiontrademarketing.kingdomcore.boss.UrGhastFight::onRightClickBlock);
         bus.addListener(DungeonManager::onEntityJoin);
         // Land protection: town, spawn, boss gates, dungeons and clan kingdoms.
         bus.addListener(Land::onBreak);
@@ -192,17 +222,20 @@ public class KingdomCore {
         bus.addListener(KingdomCore::onServerStopped);
         DiscordBridge.register(bus);
         com.dominiontrademarketing.kingdomcore.discord.PlayerCommandList.register(bus);
+        com.dominiontrademarketing.kingdomcore.discord.XelaAsk.register(bus);
         com.dominiontrademarketing.kingdomcore.update.ClientVersion.register(bus);
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) com.dominiontrademarketing.kingdomcore.client.ClientVersionClient.init();
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) com.dominiontrademarketing.kingdomcore.client.TwilightTooltips.init();
         com.dominiontrademarketing.kingdomcore.travel.FastTravel.register(bus);
         com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.register(bus);
         com.dominiontrademarketing.kingdomcore.qol.Qol.register(bus);
+        com.dominiontrademarketing.kingdomcore.qol.PotionStacks.register(modEventBus, bus);
         com.dominiontrademarketing.kingdomcore.qol.VanillaCuts.register(bus);
         com.dominiontrademarketing.kingdomcore.wild.Wild.register(bus);
         com.dominiontrademarketing.kingdomcore.combat.Combat.register(bus);
         com.dominiontrademarketing.kingdomcore.qol.Pets.register(bus);
         com.dominiontrademarketing.kingdomcore.level.Levels.register(bus);
+        com.dominiontrademarketing.kingdomcore.skills.ClassStatHooks.register(bus);
         com.dominiontrademarketing.kingdomcore.mining.Mining.register(bus);
         com.dominiontrademarketing.kingdomcore.economy.Bank.register(bus);
         com.dominiontrademarketing.kingdomcore.storage.Storage.register(bus);
@@ -226,6 +259,7 @@ public class KingdomCore {
         Passives.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.skills.SpinOffs.tick(event.getServer());
         DungeonManager.tick(event.getServer());
+        com.dominiontrademarketing.kingdomcore.dungeon.DungeonFloor.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.dungeon.BossGates.tick(event.getServer());
         CompanionManager.tick(event.getServer());
         TownBuilder.tick(event.getServer());
@@ -240,6 +274,7 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.kingdom.Raids.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.kingdom.HeartCrystals.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.kingdom.KingdomCrests.tick(event.getServer());
+        com.dominiontrademarketing.kingdomcore.kingdom.KingdomClearing.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.kingdom.WarCamps.tick(event.getServer());
         com.dominiontrademarketing.kingdomcore.kingdom.KingdomGuide.tick(event.getServer());
         Land.tick(event.getServer());
@@ -280,6 +315,14 @@ public class KingdomCore {
     private static void onServerStopped(ServerStoppedEvent event) {
         DungeonManager.reset();
         com.dominiontrademarketing.kingdomcore.travel.FastTravel.reset();
+        com.dominiontrademarketing.kingdomcore.boss.HydraFight.reset();
+        com.dominiontrademarketing.kingdomcore.boss.AlphaYetiRules.reset();
+        com.dominiontrademarketing.kingdomcore.boss.UrGhastFight.reset();
+        com.dominiontrademarketing.kingdomcore.boss.NagaFight.reset();
+        com.dominiontrademarketing.kingdomcore.boss.KnightPhantomFight.reset();
+        com.dominiontrademarketing.kingdomcore.boss.FrostFights.reset();
+        com.dominiontrademarketing.kingdomcore.boss.MinoshroomFight.reset();
+        com.dominiontrademarketing.kingdomcore.boss.LichFight.reset();
         com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.reset();
         com.dominiontrademarketing.kingdomcore.dungeon.BossGates.reset();
         TownBuilder.reset();

@@ -68,6 +68,7 @@ public final class SmokeTest {
         // Xela (tools/xela) reads the player command list; it must hold player commands and no op-only ones.
         List<String> playerCommands = com.dominiontrademarketing.kingdomcore.discord.PlayerCommandList.list(server);
         check(failures, "player command list for Xela", playerCommands.contains("/hub") && playerCommands.stream().anyMatch(c -> c.startsWith("/tpa "))
+                && playerCommands.contains("/ask <question>")
                 && playerCommands.stream().noneMatch(c -> c.startsWith("/kingdom admin") || c.startsWith("/op ")));
         check(failures, "5 base classes", Definitions.classes().values().stream().filter(c -> !c.spinOff()).count() == 5);
         // spin-off classes: every one has a base class, a trait, a way to unlock it and a hint saying how
@@ -87,7 +88,7 @@ public final class SmokeTest {
         badSpinOffs.addAll(com.dominiontrademarketing.kingdomcore.skills.SpinOffSkills.selfCheckPublic());
         KingdomCore.LOGGER.info("{}spin-off classes: {} bad {}", RESULT_PREFIX,
                 Definitions.classes().values().stream().filter(c -> c.spinOff()).map(c -> c.id()).toList(), badSpinOffs);
-        check(failures, "spin-off classes", badSpinOffs.isEmpty() && Definitions.classes().containsKey("werewolf") && Definitions.classes().containsKey("berserker"));
+        check(failures, "spin-off classes", badSpinOffs.isEmpty() && Definitions.classes().keySet().containsAll(java.util.List.of("werewolf", "berserker", "vampire", "hexblade")));
         // biome names for the world map: enough named areas, and every label points at a real biome
         var regions = com.dominiontrademarketing.kingdomcore.world.BiomeRegions.build(server, 0, 0);
         int regionCount = regions.getAsJsonArray("labels").size();
@@ -104,6 +105,10 @@ public final class SmokeTest {
         }
         KingdomCore.LOGGER.info("{}skills without code: {}", RESULT_PREFIX, missing);
         check(failures, "every skill has code", missing.isEmpty());
+        // class stats: no class without a strength and a weakness (kingdom_settings/class_stats.json)
+        List<String> noStats = com.dominiontrademarketing.kingdomcore.skills.ClassStatHooks.stats().problems(Definitions.classes().keySet());
+        KingdomCore.LOGGER.info("{}class stats problems: {}", RESULT_PREFIX, noStats);
+        check(failures, "every class has stats with a strength and a weakness", noStats.isEmpty());
         // Shops, bestiary and town NPC spots: every item, potion and icon must exist.
         check(failures, "market, alchemist and blacksmith shops", Definitions.shops().containsKey("market") && Definitions.shops().containsKey("alchemist") && Definitions.shops().containsKey("blacksmith"));
         List<String> badShop = new ArrayList<>();
@@ -188,7 +193,7 @@ public final class SmokeTest {
         check(failures, "progress_naga advancement", server.getAdvancements().get(ResourceLocation.parse("twilightforest:progress_naga")) != null);
 
         // Every boss dungeon: its file, its advancement, its arena (each theme) and its boss spawning with a home point.
-        check(failures, "9 boss dungeons", Definitions.dungeons().size() == 9);
+        check(failures, "11 boss dungeons", Definitions.dungeons().size() == 11);
         List<String> arenas = new ArrayList<>();
         int slot = 0;
         for (var def : Definitions.dungeons().values()) {
@@ -319,6 +324,9 @@ public final class SmokeTest {
         String looks = com.dominiontrademarketing.kingdomcore.look.GearLooks.selfTest();
         KingdomCore.LOGGER.info("{}gear looks: {}", RESULT_PREFIX, looks);
         check(failures, "every class gear set wears a Fantasy Armor look and a Fantasy Weapons model that exist", looks.startsWith("OK"));
+        String costumes = com.dominiontrademarketing.kingdomcore.look.Costumes.selfTest();
+        KingdomCore.LOGGER.info("{}costumes: {}", RESULT_PREFIX, costumes);
+        check(failures, "every costume's pieces, boss and level exist and no two look the same", costumes.startsWith("OK"));
 
         // Play the main loops with fake players, then let the server tick so delayed skill effects run.
         for (GameplaySelfTest.Result r : GameplaySelfTest.run(server)) {
@@ -642,6 +650,41 @@ public final class SmokeTest {
         if (!testMobs.get(1).isAlive()) problems.add("named monster at the wall removed");
         if (!testMobs.get(2).isAlive()) problems.add("monster far out removed");
         for (var t : testMobs) t.discard();
+        // inside the walls nothing hostile stays, even named and persistent (event waves, raiders, quest mobs)
+        int midZ = (zone.minZ() + zone.maxZ()) / 2;
+        var named = net.minecraft.world.entity.EntityType.ZOMBIE.create(lvl);
+        named.moveTo(cx + 0.5, wallY + 40, midZ + 0.5, 0, 0);
+        named.setNoGravity(true);
+        named.setPersistenceRequired();
+        named.setCustomName(net.minecraft.network.chat.Component.literal("Raider"));
+        named.addTag("kingdom_core_world_event");
+        var allowed = net.minecraft.world.entity.EntityType.ZOMBIE.create(lvl);
+        allowed.moveTo(cx + 3.5, wallY + 40, midZ + 0.5, 0, 0);
+        allowed.setNoGravity(true);
+        allowed.addTag(com.dominiontrademarketing.kingdomcore.town.TownMobs.ALLOWED_TAG);
+        var boss = net.minecraft.world.entity.EntityType.ZOMBIE.create(lvl);
+        boss.moveTo(cx + 6.5, wallY + 40, midZ + 0.5, 0, 0);
+        boss.setNoGravity(true);
+        boss.setPersistenceRequired();
+        boss.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(300);
+        var golem = net.minecraft.world.entity.EntityType.IRON_GOLEM.create(lvl);
+        golem.moveTo(cx + 9.5, wallY + 40, midZ + 0.5, 0, 0);
+        golem.setNoGravity(true);
+        for (var t : java.util.List.of(named, allowed, boss, golem)) lvl.addFreshEntity(t);
+        int inside = com.dominiontrademarketing.kingdomcore.town.TownMobs.clearInside(lvl);
+        if (named.isAlive()) problems.add("named, persistent hostile inside town not removed");
+        if (!allowed.isAlive()) problems.add("hostile an admin allowed in town was removed");
+        if (!golem.isAlive()) problems.add("an iron golem inside town was removed");
+        if (boss.isAlive() && zone.contains(com.dominiontrademarketing.kingdomcore.rules.Area.OVERWORLD, boss.getBlockX(), boss.getBlockZ())) {
+            problems.add("boss still inside town at " + boss.blockPosition().toShortString());
+        }
+        for (var e : lvl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class,
+                new net.minecraft.world.phys.AABB(zone.minX(), lvl.getMinBuildHeight(), zone.minZ(), zone.maxX() + 1, lvl.getMaxBuildHeight(), zone.maxZ() + 1),
+                com.dominiontrademarketing.kingdomcore.town.TownMobs::hostileInTown)) {
+            if (e != allowed) problems.add("hostile left inside town: " + e.getType().getDescriptionId() + " at " + e.blockPosition().toShortString());
+        }
+        for (var t : java.util.List.of(named, allowed, boss, golem)) t.discard();
+        if (inside < 2) problems.add("only " + inside + " hostiles handled inside town");
         if (oldZone == null) data.zones().remove("town");
         else data.zones().put("town", oldZone);
         return (problems.isEmpty() ? "OK" : "FAIL " + problems) + " penAnimals=" + penned + " wallCleared=" + cleared;
@@ -822,6 +865,7 @@ public final class SmokeTest {
             for (int i = 0; i < 40 && night == 0; i++) night += com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.trySpawn(level, wild, random);
             seen.append(" night=").append(names(level, wild));
             clearOurs(level, wild);
+            gloomSlimes(level, wild, random, problems, seen);
             if (day == 0 && group) problems.add("nothing spawned by day in the wilds");
             if (night == 0) problems.add("nothing spawned at night in the wilds");
             // Never in the safe ring around town.
@@ -976,6 +1020,61 @@ public final class SmokeTest {
         List<String> out = mobs.stream().map(m -> net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(m.getType()).getPath()).distinct().toList();
         if (clear) mobs.forEach(net.minecraft.world.entity.Entity::discard);
         return out;
+    }
+
+    /**
+     * Gloom Slimes carry the mage's tier 3 gear part, so they must be easy to meet (a mage found none in an hour,
+     * 2026-12-18): under any roof at any height in any light, on open ground at night but not by day, and every
+     * kill drops Gloom Gel.
+     */
+    private static void gloomSlimes(net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos wild,
+                                    net.minecraft.util.RandomSource random, List<String> problems, StringBuilder seen) {
+        var type = com.dominiontrademarketing.kingdomcore.registry.ModEnemies.GLOOM_SLIME.get();
+        // A stone room in the sky: floor, 4 blocks of air, a wide roof (well above Y 40, where they used to be banned).
+        net.minecraft.core.BlockPos floor = wild.above(30);
+        List<net.minecraft.core.BlockPos> placed = new ArrayList<>();
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                placed.add(floor.offset(dx, 0, dz));
+                placed.add(floor.offset(dx, 5, dz));
+            }
+        }
+        long time = level.getDayTime();
+        try {
+            for (var p : placed) level.setBlockAndUpdate(p, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            net.minecraft.core.BlockPos inside = floor.above(), onRoof = floor.above(6);
+            level.setDayTime(24_000L * 10 + 6_000);
+            level.updateSkyBrightness(); // the sky's darkness is only refreshed once a tick
+            boolean roofDay = com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.fits(type, level, inside, random);
+            boolean openDay = com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.fits(type, level, onRoof, random);
+            level.setDayTime(24_000L * 10 + 18_000);
+            level.updateSkyBrightness();
+            boolean openNight = com.dominiontrademarketing.kingdomcore.enemy.WildsSpawner.fits(type, level, onRoof, random);
+            if (!roofDay) problems.add("Gloom Slimes can't spawn under a roof above Y 40");
+            if (openDay) problems.add("Gloom Slimes spawn on open ground by day");
+            if (!openNight) problems.add("Gloom Slimes can't spawn on open ground at night");
+            seen.append(" gloom=").append(roofDay).append('/').append(openDay).append('/').append(openNight);
+        } finally {
+            level.setDayTime(time);
+            level.updateSkyBrightness();
+            for (var p : placed) level.setBlockAndUpdate(p, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        }
+        var table = level.getServer().reloadableRegistries().getLootTable(type.getDefaultLootTable());
+        var mob = type.create(level);
+        if (mob == null) return;
+        mob.moveTo(wild.getX() + 0.5, wild.getY(), wild.getZ() + 0.5);
+        var gel = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "gloom_gel"));
+        int empty = 0;
+        for (int i = 0; i < 50; i++) {
+            var params = new net.minecraft.world.level.storage.loot.LootParams.Builder(level)
+                    .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.THIS_ENTITY, mob)
+                    .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN, mob.position())
+                    .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.DAMAGE_SOURCE, level.damageSources().generic())
+                    .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.ENTITY);
+            if (table.getRandomItems(params).stream().noneMatch(s -> s.is(gel))) empty++;
+        }
+        mob.discard();
+        if (empty > 0) problems.add("Gloom Slime dropped no Gloom Gel in " + empty + " of 50 kills");
     }
 
     private static String names(net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos at) {

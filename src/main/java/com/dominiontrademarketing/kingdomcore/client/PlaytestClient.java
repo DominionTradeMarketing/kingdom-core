@@ -112,6 +112,7 @@ public final class PlaytestClient {
         SECTION_KEYS.put("Caves: marked cave entrances you can walk down", "caves");
         SECTION_KEYS.put("World ambience: fireflies, falling leaves, pollen, birds", "ambience");
         SECTION_KEYS.put("Watchtowers: a tower on a hilltop, the view from the top, ringing the bell", "towers");
+        SECTION_KEYS.put("Wild roads: the road on from a town road's end", "roads");
         SECTION_KEYS.put("Lighting: how bright the town, the night, the wilds and an unlit cave room look", "lighting");
     }
     /** Sections that need another one first in a targeted run (fast travel needs the Naga gate visited). */
@@ -277,7 +278,7 @@ public final class PlaytestClient {
         // Six groups on top; a group with several screens shows them on a second row. Every screen is reached by
         // clicking its group, then its tab.
         String[][] menu = {{"Journey", "Bosses"}, {"Journey", "Gear"}, {"Journey", "Level"}, {"Journey", "Guide"},
-                {"Quests", "Quests"}, {"Character", "Skills"}, {"Character", "Pouch"}, {"Character", "Vault"}, {"Character", "Mounts"}, {"Character", "Party"},
+                {"Quests", "Quests"}, {"Character", "Skills"}, {"Character", "Pouch"}, {"Character", "Vault"}, {"Character", "Mounts"}, {"Character", "Companions"}, {"Character", "Party"},
                 {"World", "Town"}, {"World", "Travel"}, {"Journal", "Lore"}, {"Journal", "Bestiary"}, {"Kingdom", "Kingdom"}};
         for (String[] gt : menu) {
             String group = gt[0], tab = gt[1];
@@ -308,6 +309,41 @@ public final class PlaytestClient {
             return t != null && t.group() == KingdomMenu.Group.CHARACTER;
         }, 40);
         close(s);
+        // Companions tab: open a companion's page, call it, give it a look and a name; both show on it in the world.
+        cmd(s, "kingdom admin companion give wolfhound");
+        cmd(s, "kingdom companion");
+        waitFor(s, "the Companions tab", () -> KingdomMenu.tabOf(Minecraft.getInstance().screen) == KingdomMenu.Tab.COMPANIONS, 60);
+        click(s, "the Wolfhound's row", l -> l.startsWith("Wolfhound"));
+        waitFor(s, "the Wolfhound's page", () -> widget(Minecraft.getInstance().screen, l -> l.equals("Give a name")) != null, 60);
+        check(s, () -> KingdomMenu.tabOf(Minecraft.getInstance().screen) == KingdomMenu.Tab.COMPANIONS ? null : "a companion's page lost the menu tabs");
+        // (the look rows can be below the fold on a small window, so this looks at every row, shown or not)
+        check(s, () -> ("| " + widgetsText(Minecraft.getInstance().screen) + " |").contains("| Snow |") ? null
+                : "no Snow look on the Wolfhound's page (buttons: " + widgetsText(Minecraft.getInstance().screen) + ")");
+        layout(s, "companion page");
+        shot(s, "companion-page");
+        // "Give a name" opens the chat with the command typed in, ready for the name
+        click(s, "Give a name", l -> l.equals("Give a name"));
+        waitFor(s, "the chat ready for a name", () -> Minecraft.getInstance().screen instanceof net.minecraft.client.gui.screens.ChatScreen, 40);
+        close(s);
+        cmd(s, "kingdom companion summon wolfhound");
+        waitFor(s, "the Wolfhound beside me", () -> myCompanion() != null, 100);
+        cmd(s, "kingdom companion look wolfhound snow");
+        waitFor(s, "the Snow coat on the Wolfhound", () -> myCompanion() instanceof com.dominiontrademarketing.kingdomcore.companion.AnimalCompanionEntity a
+                && a.texture().endsWith("companion_wolfhound_snow.png"), 60);
+        cmd(s, "kingdom companion name wolfhound Biscuit");
+        waitFor(s, "the name Biscuit on its name tag", () -> myCompanion() != null && myCompanion().getCustomName() != null
+                && myCompanion().getCustomName().getString().startsWith("Biscuit"), 60);
+        waitFor(s, "the page again, with the name", () -> Minecraft.getInstance().screen instanceof DialogScreen
+                && widget(Minecraft.getInstance().screen, l -> l.equals("Change the name")) != null, 60);
+        layout(s, "companion page, named");
+        shot(s, "companion-page-named");
+        close(s);
+        run(s, () -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT));
+        waitTicks(s, 20);
+        shot(s, "companion-renamed-snow");
+        run(s, () -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+        cmd(s, "kingdom admin companion take wolfhound");
+        waitFor(s, "the Wolfhound to go home", () -> myCompanion() == null, 60);
 
         section(s, "Player levels: XP, level up, HUD bar, Level screen");
         cmd(s, "kingdom admin level 1");
@@ -376,6 +412,9 @@ public final class PlaytestClient {
         section(s, "Watchtowers: a tower on a hilltop, the view from the top, ringing the bell");
         later(s, PlaytestClient::towers);
 
+        section(s, "Wild roads: the road on from a town road's end");
+        later(s, PlaytestClient::roads);
+
         section(s, "Lighting: how bright the town, the night, the wilds and an unlit cave room look");
         later(s, PlaytestClient::lighting);
 
@@ -412,7 +451,39 @@ public final class PlaytestClient {
             double gs = Minecraft.getInstance().getWindow().getGuiScale();
             return gs <= Nav.hudScale() ? null : "the HUD is drawn at GUI scale " + gs + " (should be at most " + Nav.hudScale() + ")";
         });
+        // the bottom cluster (hotbar, health, level, coins, skills) and the Tab list are one step bigger than the rest
+        check(s, () -> {
+            double px = Nav.bottomScale() * Minecraft.getInstance().getWindow().getGuiScale();
+            if (Math.abs(px - Math.round(px)) > 0.001) return "the hotbar and bars are drawn at " + px + " screen px per font px (would smear)";
+            return px >= Nav.hudScale() ? null : "the hotbar and bars are drawn smaller (" + px + ") than the rest of the HUD";
+        });
         shot(s, "hud-after-join");
+        // the health bar itself is on screen, not only its "20 / 20" (person, 2026-12-19: "Healthbar glitched": the
+        // scaled bottom HUD clipped the bar away). Counts red bar pixels in the strip left of the numbers.
+        check(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            double k = mc.getWindow().getGuiScale();
+            float bs = Nav.bottomScale();
+            int w = mc.getWindow().getGuiScaledWidth(), h = mc.getWindow().getGuiScaledHeight();
+            // the bar's GUI box (VitalsHud: left = w/2-91, 10 px above the XP bar), then scaled about the bottom middle
+            // (inside of the red fill only: the bar is BAR_H 17 tall, 18 px above the XP bar's top at h - 31)
+            double bx0 = w / 2.0 - 70, bx1 = w / 2.0 + 20, by0 = h - 31 - 18 + 6, by1 = h - 31 - 18 + 12;
+            int x0 = (int) ((w / 2.0 + (bx0 - w / 2.0) * bs) * k), x1 = (int) ((w / 2.0 + (bx1 - w / 2.0) * bs) * k);
+            int y0 = (int) ((h - (h - by0) * bs) * k), y1 = (int) ((h - (h - by1) * bs) * k);
+            int red = 0, n = 0;
+            try (NativeImage img = Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
+                for (int y = Math.max(0, y0); y < Math.min(img.getHeight(), y1); y += 2) {
+                    for (int x = Math.max(0, x0); x < Math.min(img.getWidth(), x1); x += 2) {
+                        int p = img.getPixelRGBA(x, y);
+                        int r = p & 0xFF, gr = p >> 8 & 0xFF, b = p >> 16 & 0xFF;
+                        n++;
+                        if (r > 120 && r > gr * 2 && r > b * 2) red++;
+                    }
+                }
+            }
+            note("health bar: " + red + " red of " + n + " pixels (bottom scale " + bs + ")");
+            return n > 0 && red * 3 >= n ? null : "the health bar isn't drawn (only " + red + " red of " + n + " pixels where it should be)";
+        });
         run(s, () -> {
             Minecraft mc = Minecraft.getInstance();
             if (!ClientState.hasData()) problem("no Kingdom Core data reached the client");
@@ -447,6 +518,7 @@ public final class PlaytestClient {
                     return null;
                 });
                 close(s);
+                blacksmithMenu(s, p);
                 talkTo(s, role.title(), p);
             }
             // shops: the button that opens one, or the NPC opens it straight away
@@ -486,6 +558,48 @@ public final class PlaytestClient {
             });
             close(s);
         }
+    }
+
+    /**
+     * With a class the Blacksmith is the tabbed workbench (person 2026-12-18: upgrades "all at the bottom", More rows
+     * "hidden", "remake the blacksmith menu"): Upgrade is the first tab and already open, every other job is one
+     * labelled tab away, and each tab passes the layout and readability checks. The class is cleared again after.
+     */
+    private static void blacksmithMenu(List<Step> s, int[] p) {
+        final String[] classBefore = new String[1];
+        run(s, () -> classBefore[0] = ClientState.classId());
+        cmd(s, "kingdom admin class warrior");
+        waitFor(s, "class warrior to be chosen", () -> "warrior".equals(ClientState.classId()), 100);
+        talkTo(s, NpcManager.Role.BLACKSMITH.title(), p);
+        waitFor(s, "the Blacksmith's workbench", () -> Minecraft.getInstance().screen instanceof WorkbenchScreen, 100);
+        check(s, () -> {
+            if (!(Minecraft.getInstance().screen instanceof WorkbenchScreen w)) return "the Blacksmith didn't open the tabbed workbench for a Warrior";
+            List<String> tabs = w.tabNames();
+            note("Blacksmith tabs: " + tabs + ", rows on the first: " + w.rowCount());
+            if (tabs.isEmpty() || !tabs.get(0).equals("Upgrade")) return "the Blacksmith's first tab isn't Upgrade: " + tabs;
+            for (String need : List.of("Alloys", "Extras", "Salvage", "Shop")) {
+                if (!tabs.contains(need)) return "the Blacksmith has no " + need + " tab: " + tabs;
+            }
+            return w.rowCount() == 0 ? "the Upgrade tab lists no gear pieces" : null;
+        });
+        layout(s, "Blacksmith workbench");
+        shot(s, "npc-blacksmith-workbench");
+        for (String tab : List.of("Alloys", "Extras")) {
+            run(s, () -> {
+                if (Minecraft.getInstance().screen instanceof WorkbenchScreen w) w.openTab(tab);
+            });
+            waitTicks(s, 5);
+            check(s, () -> Minecraft.getInstance().screen instanceof WorkbenchScreen w && w.rowCount() > 0 ? null
+                    : "the Blacksmith's " + tab + " tab is empty");
+            layout(s, "Blacksmith workbench " + tab);
+            shot(s, "npc-blacksmith-workbench-" + tab.toLowerCase(Locale.ROOT));
+        }
+        close(s);
+        later(s, x -> {
+            String back = classBefore[0] == null || classBefore[0].isEmpty() ? "none" : classBefore[0];
+            cmd(x, "kingdom admin class " + back);
+            waitFor(x, "the class to be put back", () -> ClientState.classId().equals("none".equals(back) ? "" : back), 100);
+        });
     }
 
     /**
@@ -718,6 +832,21 @@ public final class PlaytestClient {
         // Stand 3 blocks from the gate stone: inside the enter range (6), clear of the shrine's posts, stumps and frame.
         tp(s, g[0] + 0.5, g[1], g[2] + 3.5, g[0], g[1] + 2, g[2]);
         shot(s, "naga-gate");
+        // The story lock: with the Naga story not done, the gate refuses and says which story part is next.
+        run(s, () -> chatMark = CHAT.size());
+        cmd(s, "kingdom dungeon enter naga private");
+        waitTicks(s, 40);
+        check(s, () -> {
+            boolean inside = Minecraft.getInstance().level.dimension().location().toString().equals("kingdom_core:dungeons");
+            boolean told = CHAT.subList(Math.min(chatMark, CHAT.size()), CHAT.size()).stream()
+                    .anyMatch(l -> l.contains("sealed until you finish its story") && l.contains("Venom Tracks"));
+            if (inside) return "the Naga gate let a player in who hasn't done the Naga story";
+            return told ? null : "the sealed Naga gate didn't say which story part is next (chat: " + chatSince() + ")";
+        });
+        shot(s, "naga-gate-sealed");
+        // every boss, not just the Naga: later steps and sections enter other bosses' gates too (the Hydra raid win)
+        cmd(s, "kingdom admin story unlock @s all");
+        waitTicks(s, 10);
         cmd(s, "kingdom dungeon enter naga private");
         waitFor(s, "the Naga arena", () -> Minecraft.getInstance().level.dimension().location().toString().equals("kingdom_core:dungeons"), 400);
         waitTicks(s, 60);
@@ -725,6 +854,7 @@ public final class PlaytestClient {
         shot(s, "naga-halls-entry");
         check(s, () -> nagas() == 0 ? null : "the Naga is awake before the halls are cleared");
         cmd(s, "effect give @s minecraft:resistance infinite 4 true");
+        cleanFloor(s);
         cmd(s, "kingdom admin dungeon skip"); // wakes room 1 and puts us at its entrance
         waitTicks(s, 60);
         check(s, () -> {
@@ -830,6 +960,56 @@ public final class PlaytestClient {
         tp(s, nagaGate[0] + 0.5, nagaGate[1], nagaGate[2] + 3.5, nagaGate[0], nagaGate[1] + 2, nagaGate[2]);
     }
 
+    /**
+     * Dungeon floors stay clean (person 2026-12-18): an enemy's drops go straight into the bag (here a guaranteed bow
+     * from a skeleton nobody landed the kill on, so it goes to the nearest fighter), and an arrow stuck in the floor
+     * vanishes after two seconds. Done in the quiet entry room so no hall archers are shooting.
+     */
+    private static void cleanFloor(List<Step> s) {
+        int[] bowsBefore = new int[1];
+        check(s, () -> {
+            bowsBefore[0] = Minecraft.getInstance().player.getInventory().countItem(net.minecraft.world.item.Items.BOW);
+            return null;
+        });
+        cmd(s, "summon minecraft:skeleton ~2 ~ ~2 {NoAI:1b,HandItems:[{id:\"minecraft:bow\",count:1},{}],HandDropChances:[2.0f,0.0f]}");
+        cmd(s, "summon minecraft:arrow ~-2 ~2 ~-2 {pickup:0b,Motion:[0.0,-1.5,0.0]}");
+        waitTicks(s, 10);
+        cmd(s, "kill @e[type=minecraft:skeleton,distance=..8]");
+        waitTicks(s, 20);
+        check(s, () -> {
+            int items = 0;
+            for (Entity e : Minecraft.getInstance().level.entitiesForRendering()) {
+                if (e instanceof net.minecraft.world.entity.item.ItemEntity && e.distanceTo(Minecraft.getInstance().player) < 12) items++;
+            }
+            int bows = Minecraft.getInstance().player.getInventory().countItem(net.minecraft.world.item.Items.BOW);
+            note("dungeon floor: items on the floor " + items + ", bows in bag " + bowsBefore[0] + " -> " + bows);
+            // the bow may go to the bag or the pouch (or be turned into coins): what matters is the floor
+            return items > 0 ? items + " dropped item(s) lying on the dungeon floor" : null;
+        });
+        // anything else that lands on the floor (boss minions' drops, a full bag spilling) is swept up within seconds
+        cmd(s, "summon minecraft:item ~3 ~1 ~ {Item:{id:\"minecraft:rotten_flesh\",count:3},PickupDelay:32767s}");
+        cmd(s, "summon minecraft:experience_orb ~-3 ~1 ~ {Value:5s}");
+        waitTicks(s, 110);
+        check(s, () -> {
+            int loose = 0;
+            for (Entity e : Minecraft.getInstance().level.entitiesForRendering()) {
+                if ((e instanceof net.minecraft.world.entity.item.ItemEntity || e instanceof net.minecraft.world.entity.ExperienceOrb)
+                        && e.distanceTo(Minecraft.getInstance().player) < 12) loose++;
+            }
+            note("dungeon floor: loose items and orbs left after the sweep " + loose);
+            return loose == 0 ? null : loose + " loose item(s) or orb(s) still on the dungeon floor after 5 seconds";
+        });
+        waitTicks(s, 80);
+        check(s, () -> {
+            int arrows = 0;
+            for (Entity e : Minecraft.getInstance().level.entitiesForRendering()) {
+                if (e instanceof net.minecraft.world.entity.projectile.AbstractArrow && e.distanceTo(Minecraft.getInstance().player) < 12) arrows++;
+            }
+            note("dungeon floor: arrows left " + arrows);
+            return arrows == 0 ? null : arrows + " arrow(s) still stuck in the dungeon floor";
+        });
+    }
+
     private static int nagas() {
         int n = 0;
         for (Entity e : Minecraft.getInstance().level.entitiesForRendering()) {
@@ -929,6 +1109,27 @@ public final class PlaytestClient {
                 : "cobblestone still in the inventory after clicking it in");
         check(s, () -> Minecraft.getInstance().player.getInventory().countItem(net.minecraft.world.item.Items.IRON_PICKAXE) == 1 ? null
                 : "the pickaxe went in the pouch");
+        // search: the grid narrows to the matching items, a search with no match says so, and clearing brings all back
+        run(s, () -> {
+            if (Minecraft.getInstance().screen instanceof PouchScreen p) p.search("cobble");
+        });
+        waitTicks(s, 4);
+        check(s, () -> Minecraft.getInstance().screen instanceof PouchScreen p && p.shownIds().equals(java.util.List.of("minecraft:cobblestone")) ? null
+                : "searching the pouch for \"cobble\" shows " + (Minecraft.getInstance().screen instanceof PouchScreen q ? q.shownIds() : "no pouch"));
+        layout(s, "pouch-search");
+        shot(s, "pouch-search");
+        run(s, () -> {
+            if (Minecraft.getInstance().screen instanceof PouchScreen p) p.search("no such thing");
+        });
+        waitTicks(s, 4);
+        check(s, () -> Minecraft.getInstance().screen instanceof PouchScreen p && p.shownIds().isEmpty() ? null : "a search with no match still shows items");
+        shot(s, "pouch-search-empty");
+        run(s, () -> {
+            if (Minecraft.getInstance().screen instanceof PouchScreen p) p.search("");
+        });
+        waitTicks(s, 4);
+        check(s, () -> Minecraft.getInstance().screen instanceof PouchScreen p && p.shownIds().contains("minecraft:cobblestone") && p.shownIds().size() >= 1 ? null
+                : "clearing the search didn't bring the pouch items back");
         cmd(s, "kingdom pouch take minecraft:cobblestone 0");
         waitTicks(s, 10);
         check(s, () -> Minecraft.getInstance().player.getInventory().countItem(net.minecraft.world.item.Items.COBBLESTONE) == 40 ? null
@@ -968,6 +1169,11 @@ public final class PlaytestClient {
         // dying in town: the grave
         cmd(s, "give @s minecraft:torch 20");
         cmd(s, "give @s minecraft:oak_log 16");
+        // jewelry is worn gear: it stays on through a death (it used to fall on the ground as loose items)
+        cmd(s, "curios replace ring 0 @s with kingdom_core:ruby_ring 1");
+        cmd(s, "curios replace necklace 0 @s with kingdom_core:valor_amulet 1");
+        cmd(s, "curios replace charm 0 @s with kingdom_core:misers_charm 1");
+        waitFor(s, "the ring, amulet and charm on", () -> wornAccessories().size() == 3, 100);
         cmd(s, "kill @s");
         waitFor(s, "the death screen", () -> Minecraft.getInstance().screen instanceof net.minecraft.client.gui.screens.DeathScreen, 100);
         run(s, () -> {
@@ -988,6 +1194,16 @@ public final class PlaytestClient {
             return g != null && ClientState.str(g, "text").contains("grave") && g.has("x") ? null : "the HUD doesn't point at the grave (" + g + ")";
         });
         shot(s, "grave-compass-hud");
+        check(s, () -> {
+            List<String> worn = wornAccessories();
+            return worn.size() == 3 ? null : "after dying only these accessories are still worn: " + worn + " (want ring, amulet, charm)";
+        });
+        check(s, () -> {
+            for (ItemStack st : Minecraft.getInstance().player.getInventory().items)
+                if (PLAYTEST_JEWELRY.contains(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).getPath())) return "an accessory came back in the bag, not worn: " + st;
+            return null;
+        });
+        cmd(s, "curios clear @s");
         later(s, x -> {
             JsonObject g = ClientState.goal();
             if (g == null || !g.has("x")) return;
@@ -1353,7 +1569,108 @@ public final class PlaytestClient {
      */
     private static int lookArmorMark;
 
+    private static int costumeMark, hiddenMark;
+
+    /** The Wardrobe page: opens as a tab of the menu, shows a try-on with its Buy row, and fits at every GUI scale. */
+    private static void wardrobePage(List<Step> s) {
+        cmd(s, "kingdom wardrobe");
+        waitFor(s, "the Wardrobe tab", () -> KingdomMenu.tabOf(Minecraft.getInstance().screen) == KingdomMenu.Tab.WARDROBE, 60);
+        layout(s, "wardrobe");
+        shot(s, "wardrobe");
+        cmd(s, "kingdom wardrobe try crimson_duelist");
+        waitFor(s, "Crimson Duelist tried on", () -> {
+            com.dominiontrademarketing.kingdomcore.look.WardrobeClient.Look look =
+                    com.dominiontrademarketing.kingdomcore.look.WardrobeClient.of(Minecraft.getInstance().player);
+            return look != null && look.costume() != null && look.costume().id().equals("crimson_duelist")
+                    && KingdomMenu.tabOf(Minecraft.getInstance().screen) == KingdomMenu.Tab.WARDROBE;
+        }, 60);
+        waitTicks(s, 10);
+        layout(s, "wardrobe trying on");
+        shot(s, "wardrobe-try-on");
+        cmd(s, "kingdom wardrobe wear none");
+        waitFor(s, "the try-on taken off", () ->
+                com.dominiontrademarketing.kingdomcore.look.WardrobeClient.of(Minecraft.getInstance().player) == null, 60);
+        waitTicks(s, 10);
+        close(s);
+    }
+
+    /**
+     * Every costume from the front (costume-<id>.png), on top of the armor still worn from the gear lookbook; the last
+     * one again with no armor at all (a costume needs none under it); then the armor back on with all four pieces
+     * hidden (armor-hidden.png: bare skin, arms showing).
+     */
+    private static void costumeLookbook(List<Step> s) {
+        run(s, () -> {
+            Minecraft.getInstance().player.getInventory().selected = 0;
+            Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
+        });
+        String last = "";
+        for (com.dominiontrademarketing.kingdomcore.look.Costumes.Costume c : com.dominiontrademarketing.kingdomcore.look.Costumes.named()) {
+            String id = c.id();
+            last = id;
+            run(s, () -> costumeMark = com.dominiontrademarketing.kingdomcore.look.WardrobeClient.costumeDrawn());
+            cmd(s, "kingdom admin wardrobe show @s " + id);
+            waitFor(s, "costume " + id + " drawn on all four pieces", () -> {
+                com.dominiontrademarketing.kingdomcore.look.WardrobeClient.Look look =
+                        com.dominiontrademarketing.kingdomcore.look.WardrobeClient.of(Minecraft.getInstance().player);
+                return look != null && look.costume() != null && look.costume().id().equals(id)
+                        && com.dominiontrademarketing.kingdomcore.look.WardrobeClient.costumeDrawn() >= costumeMark + 16;
+            }, 20 * 8);
+            waitTicks(s, 5);
+            shot(s, "costume-" + id);
+        }
+        String worn = last;
+        cmd(s, "clear @s");
+        waitFor(s, "the armor gone", () -> Minecraft.getInstance().player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).isEmpty(), 20 * 5);
+        run(s, () -> {
+            costumeMark = com.dominiontrademarketing.kingdomcore.look.WardrobeClient.costumeDrawn();
+            lookArmorMark = com.dominiontrademarketing.kingdomcore.look.GearLookClient.armorDrawn();
+        });
+        waitFor(s, "costume " + worn + " drawn with no armor under it", () ->
+                com.dominiontrademarketing.kingdomcore.look.WardrobeClient.costumeDrawn() >= costumeMark + 16, 20 * 5);
+        shot(s, "costume-" + worn + "-no-armor");
+        cmd(s, "kingdom admin wardrobe show @s none");
+        waitFor(s, "the costume off", () ->
+                com.dominiontrademarketing.kingdomcore.look.WardrobeClient.of(Minecraft.getInstance().player) == null, 20 * 5);
+        // armor back on, then hidden: nothing of it may be drawn
+        String set = "";
+        for (com.dominiontrademarketing.kingdomcore.gear.GearDefinition d : com.dominiontrademarketing.kingdomcore.gear.Gear.definitions()) {
+            if (d.classId().equals("warrior") && d.tier() == 1) set = d.id();
+        }
+        cmd(s, "item replace entity @s armor.head with kingdom_core:" + set + "_helmet");
+        cmd(s, "item replace entity @s armor.chest with kingdom_core:" + set + "_chestplate");
+        cmd(s, "item replace entity @s armor.legs with kingdom_core:" + set + "_leggings");
+        cmd(s, "item replace entity @s armor.feet with kingdom_core:" + set + "_boots");
+        waitFor(s, "the armor back on", () -> !Minecraft.getInstance().player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).isEmpty(), 20 * 5);
+        cmd(s, "kingdom wardrobe toggle all");
+        waitFor(s, "all four pieces hidden", () -> {
+            com.dominiontrademarketing.kingdomcore.look.WardrobeClient.Look look =
+                    com.dominiontrademarketing.kingdomcore.look.WardrobeClient.of(Minecraft.getInstance().player);
+            return look != null && look.hidden() == 15 && KingdomMenu.tabOf(Minecraft.getInstance().screen) == KingdomMenu.Tab.WARDROBE;
+        }, 20 * 5);
+        close(s);
+        waitTicks(s, 5);
+        run(s, () -> {
+            hiddenMark = com.dominiontrademarketing.kingdomcore.look.WardrobeClient.hiddenSkipped();
+            lookArmorMark = com.dominiontrademarketing.kingdomcore.look.GearLookClient.armorDrawn();
+        });
+        waitFor(s, "hidden armor pieces skipped", () ->
+                com.dominiontrademarketing.kingdomcore.look.WardrobeClient.hiddenSkipped() >= hiddenMark + 16, 20 * 5);
+        check(s, () -> com.dominiontrademarketing.kingdomcore.look.GearLookClient.armorDrawn() == lookArmorMark ? null
+                : "hidden armor was still drawn (" + (com.dominiontrademarketing.kingdomcore.look.GearLookClient.armorDrawn() - lookArmorMark) + " pieces)");
+        shot(s, "armor-hidden");
+        cmd(s, "kingdom wardrobe toggle none");
+        waitFor(s, "all four pieces showing again", () ->
+                com.dominiontrademarketing.kingdomcore.look.WardrobeClient.of(Minecraft.getInstance().player) == null
+                        && KingdomMenu.tabOf(Minecraft.getInstance().screen) == KingdomMenu.Tab.WARDROBE, 20 * 5);
+        close(s);
+        run(s, () -> lookArmorMark = com.dominiontrademarketing.kingdomcore.look.GearLookClient.armorDrawn());
+        waitFor(s, "the armor drawn again once shown", () ->
+                com.dominiontrademarketing.kingdomcore.look.GearLookClient.armorDrawn() >= lookArmorMark + 16, 20 * 5);
+    }
+
     private static void gearLookbook(List<Step> s) {
+        wardrobePage(s);
         // One tier from each armor look step (look/GearLooks: tiers 2-3, 4-5, 6-7 and 8-9 share a look).
         int[] tiers = {1, 2, 4, 6, 8, 10};
         check(s, () -> com.dominiontrademarketing.kingdomcore.look.GearLookClient.weaponModels() >= 40
@@ -1440,6 +1757,7 @@ public final class PlaytestClient {
                 shot(s, name + "-front");
             }
         }
+        costumeLookbook(s);
         run(s, () -> {
             Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
             Minecraft.getInstance().options.hideGui = false;
@@ -1592,10 +1910,20 @@ public final class PlaytestClient {
             Minecraft.getInstance().player.setXRot(3);
             Minecraft.getInstance().options.keyUse.setDown(true);
         });
-        waitTicks(s, 16);
+        final int[] autoBefore = new int[1];
+        run(s, () -> autoBefore[0] = RangedFeelClient.autoShots);
+        waitTicks(s, 8);
+        shot(s, "combat-archer-fast-draw");
+        // hold to fire: 45 ticks of holding is 4 shots at 11 ticks each; one arrow alone shows the aim help
+        waitTicks(s, 37);
         run(s, () -> Minecraft.getInstance().options.keyUse.setDown(false));
         waitTicks(s, 25);
         shot(s, "combat-archer-aim-help");
+        check(s, () -> {
+            int fired = RangedFeelClient.autoShots - autoBefore[0];
+            note("archer shots from holding the button 45 ticks: " + fired);
+            return fired >= 3 ? null : "holding the bow button only fired " + fired + " shots in 45 ticks";
+        });
         check(s, () -> {
             Entity d = dummyAt(home[0], home[2] + 12);
             if (d == null) return "no dummy for the aim-help shot";
@@ -1825,6 +2153,11 @@ public final class PlaytestClient {
         waitTicks(s, 60);
         // the wild spot's y is the first air block above the ground, so the floor goes one below it
         fillYard(s, x1, x2, w[1] - 1, z1, z2, 1);
+        // A chunk can take blocks well before it holds entities the game can see: 2026-12-18 on main, 8 of 37
+        // enemies summoned into the two far-west chunks were "Summoned" and then on nobody's list (not the
+        // client's, not /kill's), because those chunks were still loading their neighbours. Wait until every
+        // corner of the yard is fully loaded (entity ticking) before summoning.
+        yardLoaded(s, x1, x2, w[1], z1, z2, 1);
         for (int i = 0; i < ids.size(); i++) {
             int col = i % 7, row = i / 7;
             cmd(s, "summon " + ids.get(i) + " " + (w[0] + col * 3 - 9) + " " + w[1] + " " + (w[2] - 8 - row * 5)
@@ -1945,27 +2278,167 @@ public final class PlaytestClient {
         });
     }
 
+    /** Waits (up to about a minute) until all four corners of the yard are fully loaded for entities. */
+    private static void yardLoaded(List<Step> s, int x1, int x2, int y, int z1, int z2, int attempt) {
+        run(s, () -> {
+            chatMark = CHAT.size();
+            Minecraft.getInstance().player.connection.sendCommand("execute if loaded " + x1 + " " + y + " " + z1
+                    + " if loaded " + x2 + " " + y + " " + z1 + " if loaded " + x1 + " " + y + " " + z2
+                    + " if loaded " + x2 + " " + y + " " + z2);
+        });
+        // The reply can take a while when the server is busy loading the yard (batch run 2026-12-19: 25 s), so a
+        // slow reply is not a failure: wait up to a minute, then check again.
+        s.add((mc, t) -> CHAT.size() - chatMark >= 1 || t >= 1200);
+        later(s, x -> {
+            String reply = chatSince();
+            if (reply.contains("Test passed")) return;
+            if (reply.isEmpty() && attempt < 12) {
+                note("no reply to the yard loaded check yet (attempt " + attempt + "), asking again");
+                yardLoaded(x, x1, x2, y, z1, z2, attempt + 1);
+                return;
+            }
+            if (attempt >= 12) {
+                problem("the enemy yard never finished loading (chat: " + reply + ")");
+                return;
+            }
+            note("yard not ready for entities yet (attempt " + attempt + "), waiting");
+            waitTicks(x, 100);
+            yardLoaded(x, x1, x2, y, z1, z2, attempt + 1);
+        });
+    }
+
     private static void rareBosses(List<Step> s) {
         // out in the wilds (bosses can't spawn in town); the same spot the World enemies section uses,
         // so this section also works on its own in a targeted run
         int[] w = wild();
         tp(s, w[0] + 0.5, w[1] + 1, w[2] + 0.5, w[0], w[1] + 1, w[2] - 12);
+        // A boss spawned before the client has the land around it is sent late (run 50428643756: the first two
+        // took over a minute to show up), so wait for the land, then a few seconds for the server to settle.
+        waitFor(s, "the wilds around the rare boss spot to load", PlaytestClient::landLoaded, 20 * 60);
+        waitTicks(s, 60);
+
         for (RareBosses.Boss boss : RareBosses.BOSSES) {
             if (boss.nightOnly()) cmd(s, "time set midnight");
             cmd(s, "kingdom admin rareboss spawn " + boss.id());
-            waitTicks(s, 80);
-            check(s, () -> {
-                boolean seen = false;
+            // In a targeted run this is the first visit to the wilds: the server is still making the land around
+            // the player, so the boss can take longer than a fixed few seconds to reach the client. Wait for it.
+            waitFor(s, boss.name() + " to appear", () -> {
                 for (Entity e : Minecraft.getInstance().level.entitiesForRendering()) {
-                    if (e.getType() == boss.type().get()) seen = true;
+                    if (e.getType() == boss.type().get()) return true;
                 }
-                return seen ? null : boss.name() + " didn't appear (chat: " + chatSince() + ")";
-            });
+                return false;
+            }, 20 * 30);
+            waitTicks(s, 20);
             shot(s, "rareboss-" + boss.id());
             cmd(s, "kingdom admin rareboss clear");
             cmd(s, "time set noon");
             waitTicks(s, 20);
         }
+        hydraFight(s, w);
+    }
+
+    private static double hydraStartDist;
+    private static double hydraFastest;
+    private static int hydraSwings;
+    private static net.minecraft.world.phys.Vec3 hydraLast;
+
+    @Nullable
+    private static Entity hydra() {
+        for (Entity e : Minecraft.getInstance().level.entitiesForRendering()) {
+            if (BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString().equals("twilightforest:hydra")) return e;
+        }
+        return null;
+    }
+
+    /**
+     * The Hydra (play test 2026-12-18: "doesn't move, couldn't hit him"): it crawls after a player who keeps away,
+     * charges down a telegraphed lane, and a real sword swing on one of its parts takes health off it.
+     */
+    private static void hydraFight(List<Step> s, int[] w) {
+        cmd(s, "effect give @s minecraft:fire_resistance infinite 0 true");
+        cmd(s, "item replace entity @s weapon.mainhand with minecraft:diamond_sword");
+        // Start where the Hydra can see us: earlier steps leave us anywhere.
+        cmd(s, String.format(Locale.ROOT, "tp @s %d %d %d facing %d %d %d", w[0], w[1], w[2], w[0], w[1], w[2] - 24));
+        cmd(s, String.format(Locale.ROOT, "summon twilightforest:hydra %d %d %d", w[0], w[1] + 1, w[2] - 24));
+        waitFor(s, "the Hydra", () -> hydra() != null, 200);
+        waitTicks(s, 20);
+        run(s, () -> {
+            Entity h = hydra();
+            hydraStartDist = h == null ? 0 : h.distanceTo(Minecraft.getInstance().player);
+            hydraFastest = 0;
+            hydraLast = h == null ? null : h.position();
+        });
+        shot(s, "hydra-start");
+        // Watch it for 15 s: it should crawl closer, then charge (a burst of speed) once its charge is ready.
+        s.add((mc, t) -> {
+            Entity h = hydra();
+            if (h != null && hydraLast != null) {
+                hydraFastest = Math.max(hydraFastest, h.position().subtract(hydraLast).horizontalDistance());
+                hydraLast = h.position();
+            }
+            return t >= 300;
+        });
+        check(s, () -> {
+            Entity h = hydra();
+            if (h == null) return "the Hydra vanished";
+            double now = h.distanceTo(Minecraft.getInstance().player);
+            note(String.format(Locale.ROOT, "Hydra distance %.1f -> %.1f, fastest step %.2f blocks/tick", hydraStartDist, now, hydraFastest));
+            if (hydraStartDist - now < 2) return String.format(Locale.ROOT, "the Hydra didn't come after us (%.1f -> %.1f blocks)", hydraStartDist, now);
+            return hydraFastest < 0.5 ? String.format(Locale.ROOT, "the Hydra never charged (fastest step %.2f)", hydraFastest) : null;
+        });
+        shot(s, "hydra-after-charge");
+        // A real swing on the part nearest to us (a neck or the body), from 3 blocks out, outside its body. It keeps
+        // moving, so step next to it again until a part is in reach, then swing. A second full swing a second later
+        // if the first didn't show (it can land on the Hydra's hurt flash: batch run 50422872467 read 0.0).
+        run(s, () -> hydraSwings = 0);
+        s.add((mc, t) -> {
+            Entity h = hydra();
+            if (h == null || h.getParts() == null || t > 340) return true;
+            Entity near = null;
+            for (Entity part : h.getParts()) {
+                // Heads that haven't grown yet park far away (at the world origin): only parts on the body count.
+                // Not a head: an open mouth is Twilight Forest's own rule; this checks our body hits.
+                if (part.getBbWidth() > 0.1f && part.distanceTo(h) < 12 && !part.getClass().getSimpleName().contains("Head")
+                        && (near == null || part.getBoundingBox().distanceToSqr(mc.player.getEyePosition()) < near.getBoundingBox().distanceToSqr(mc.player.getEyePosition()))) near = part;
+            }
+            if (near == null) return true;
+            double reach = Math.sqrt(near.getBoundingBox().distanceToSqr(mc.player.getEyePosition()));
+            // A fully charged swing, like a player's (a half-charged one chips almost nothing).
+            if (t >= 30 && reach < 2.8 && mc.player.getAttackStrengthScale(0f) >= 1f) {
+                float health = ((net.minecraft.world.entity.LivingEntity) h).getHealth();
+                if (hydraSwings == 0) hydraStartDist = health;
+                else if (health < hydraStartDist) return true; // the first swing landed once the health synced
+                if (hydraSwings >= 2) return true;
+                hydraSwings++;
+                note(String.format(Locale.ROOT, "swing %d at a Hydra %s %.1f blocks away after %d ticks", hydraSwings, near.getClass().getSimpleName(), reach, t));
+                mc.gameMode.attack(mc.player, near);
+                mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+                return false;
+            }
+            if (t % 10 == 0) {
+                net.minecraft.world.phys.Vec3 c = near.getBoundingBox().getCenter();
+                net.minecraft.world.phys.Vec3 out = c.subtract(h.position()).multiply(1, 0, 1);
+                out = out.lengthSqr() < 0.01 ? new net.minecraft.world.phys.Vec3(1, 0, 0) : out.normalize();
+                net.minecraft.world.phys.Vec3 at = c.add(out.scale(near.getBbWidth() / 2 + 1.2));
+                mc.player.connection.sendCommand(String.format(Locale.ROOT, "tp @s %.1f %.1f %.1f facing %.1f %.1f %.1f",
+                        at.x, Math.max(near.getY(), h.getY()), at.z, c.x, c.y, c.z));
+            }
+            return false;
+        });
+        waitTicks(s, 10);
+        check(s, () -> {
+            Entity h = hydra();
+            if (!(h instanceof net.minecraft.world.entity.LivingEntity le)) return "the Hydra vanished before the swing";
+            float lost = (float) hydraStartDist - le.getHealth();
+            note("Hydra lost " + lost + " health to " + hydraSwings + " sword swing(s) on its body");
+            return lost > 0 ? null : "a sword swing on the Hydra's body did nothing (chat: " + chatSince() + ")";
+        });
+        shot(s, "hydra-swing");
+        // Out of the world, not /kill: a killed Hydra leaves its treasure chest where the clan's Keep goes next.
+        cmd(s, "tp @e[type=twilightforest:hydra] ~ -200 ~");
+        cmd(s, "kill @e[type=twilightforest:hydra]");
+        cmd(s, "item replace entity @s weapon.mainhand with minecraft:air");
+        waitTicks(s, 20);
     }
 
     /** Chat lines since {@link #chatMark}, all of them. */
@@ -2361,6 +2834,62 @@ public final class PlaytestClient {
             shot(x, "tower-survey-done");
             check(x, () -> chatAll().contains("Fast travel here is unlocked") ? null : "ringing the bell didn't finish a survey (chat: " + chatSince() + ")");
             run(x, () -> note("watchtower: " + name + " at " + bell.toShortString()));
+        });
+    }
+
+    /** Builds the start of the wild road nearest the town's south gate, stands on it and walks along it. */
+    private static void roads(List<Step> s) {
+        cmd(s, "time set noon");
+        cmd(s, "weather clear");
+        cmd(s, "gamemode survival");
+        later(s, x -> {
+            int[] c = pos("spawn");
+            // the town's south road ends about 320 blocks south of the main gate
+            tp(x, c[0] + 0.5, c[1] + 40, c[2] + 300.5, c[0], c[1], c[2] + 400);
+            run(x, () -> chatMark = CHAT.size());
+            cmd(x, "kingdom admin wild roads build");
+            waitFor(x, "a wild road", () -> chatSince().contains("ROAD ") || chatSince().contains("No wild roads") || chatSince().contains("No town roads"), 20 * 240);
+            check(x, () -> chatSince().contains("ROAD ") ? null : "no wild road was built (chat: " + chatSince() + ")");
+            // the road must really be there: most cells of the first stretches paved, no step over one block
+            check(x, () -> {
+                var m = java.util.regex.Pattern.compile("paved (\\d+) of (\\d+) cells, blocked \\d+.*?, biggest step ([0-9.]+), jumps (\\d+)").matcher(chatSince());
+                if (!m.find()) return chatSince().contains("ROAD ") ? "the road report has no paved count (chat: " + chatSince() + ")" : null;
+                int paved = Integer.parseInt(m.group(1)), cells = Integer.parseInt(m.group(2)), jumps = Integer.parseInt(m.group(4));
+                double step = Double.parseDouble(m.group(3));
+                if (paved * 10 < cells * 7) return "only " + paved + " of " + cells + " road cells are paved (chat: " + chatSince() + ")";
+                if (step > 1) return "the road has a step of " + step + " blocks (chat: " + chatSince() + ")";
+                if (chatSince().contains("NO route")) return "the road is a straight line, no route was found (chat: " + chatSince() + ")";
+                // a full-block step every other cell is a staircase to jump up, not a road
+                return jumps * 4 > paved ? "the road is a staircase: " + jumps + " jumps in " + paved + " paved cells (chat: " + chatSince() + ")" : null;
+            });
+            waitTicks(x, 100);
+            shot(x, "road-start");
+            double[] at = new double[3];
+            run(x, () -> {
+                var pl = Minecraft.getInstance().player;
+                var p = pl.blockPosition();
+                at[0] = pl.getX();
+                at[1] = pl.getY();
+                at[2] = pl.getZ();
+                var under = Minecraft.getInstance().level.getBlockState(p.below());
+                var feet = Minecraft.getInstance().level.getBlockState(p);
+                note("standing on " + under.getBlock().getName().getString() + " / " + feet.getBlock().getName().getString() + " at " + p.toShortString());
+            });
+            cmd(x, "time set 13000");
+            waitTicks(x, 60);
+            shot(x, "road-dusk-lanterns");
+            cmd(x, "time set noon");
+            // from above and behind, along the road
+            cmd(x, "gamemode spectator");
+            cmd(x, "tp @s ^ ^10 ^-8");
+            cmd(x, "tp @s ~ ~ ~ ~ 30");
+            waitTicks(x, 80);
+            shot(x, "road-overview");
+            later(x, y -> {
+                cmd(y, String.format(java.util.Locale.ROOT, "tp @s %.2f %.2f %.2f", at[0], at[1], at[2]));
+                cmd(y, "gamemode survival");
+            });
+            cmd(x, "time set noon");
         });
     }
 
@@ -2998,13 +3527,25 @@ public final class PlaytestClient {
             waitFor(x, "the land outside the gate", PlaytestClient::landLoaded, 20 * 60);
             cmd(x, "execute at @s run tp @s ~ ~ ~ facing ~ ~-1 ~" + (dz * 20));
             waitTicks(x, 200);
-            lightShot(x, "wilds-midnight", LIGHT_MIN_NIGHT);
-            cmd(x, "time set noon");
-            // a closed stone room high above the town: no sky light and no lamp, like a cave before you place a torch
+            // only a picture and a number for the report: the spot is random, so a tree or a slope in view moved the
+            // average between 32 and 52 on the same code (it failed an unrelated pull request once, 2026-12-18)
+            lightShot(x, "wilds-midnight", LIGHT_NOT_CHECKED);
             int rx = c[0], ry = Math.min(c[1] + 120, 300), rz = c[2];
-            // go there first, flying: the room can only be built where the world is loaded
+            // go there first, flying: things can only be built where the world is loaded
             cmd(x, "gamemode spectator");
             tp(x, rx + 0.5, ry + 1, rz + 4.5, rx + 0.5, ry + 1.5, rz - 6);
+            // the checked night picture: the same grass field and wall every run, high above the town's lamps, moon only
+            cmd(x, "fill " + (rx - 12) + " " + ry + " " + (rz - 12) + " " + (rx + 12) + " " + ry + " " + (rz + 12) + " minecraft:grass_block");
+            cmd(x, "fill " + (rx - 12) + " " + (ry + 1) + " " + (rz - 10) + " " + (rx + 12) + " " + (ry + 4) + " " + (rz - 10) + " minecraft:cobblestone");
+            cmd(x, "gamemode survival");
+            tp(x, rx + 0.5, ry + 1, rz + 6.5, rx + 0.5, ry + 1.5, rz - 10);
+            waitTicks(x, 100);
+            lightShot(x, "open-ground-midnight", LIGHT_MIN_NIGHT);
+            cmd(x, "time set noon");
+            // a closed stone room in the same place: no sky light and no lamp, like a cave before you place a torch
+            cmd(x, "gamemode spectator");
+            tp(x, rx + 0.5, ry + 1, rz + 4.5, rx + 0.5, ry + 1.5, rz - 6);
+            cmd(x, "fill " + (rx - 12) + " " + ry + " " + (rz - 12) + " " + (rx + 12) + " " + (ry + 4) + " " + (rz + 12) + " minecraft:air");
             cmd(x, "fill " + (rx - 6) + " " + ry + " " + (rz - 6) + " " + (rx + 6) + " " + (ry + 6) + " " + (rz + 6) + " minecraft:stone hollow");
             cmd(x, "fill " + (rx - 5) + " " + ry + " " + (rz - 5) + " " + (rx + 5) + " " + ry + " " + (rz + 5) + " minecraft:stone_bricks");
             cmd(x, "fill " + (rx - 5) + " " + (ry + 1) + " " + (rz - 6) + " " + (rx + 5) + " " + (ry + 5) + " " + (rz - 6) + " minecraft:oak_planks");
@@ -3028,18 +3569,62 @@ public final class PlaytestClient {
             cmd(x, "setblock " + (rx + 4) + " " + (ry + 1) + " " + rz + " minecraft:torch");
             waitTicks(x, 40);
             lightShot(x, "cave-room-one-torch", LIGHT_MIN_CAVE);
+            oreWall(x, rx, ry, rz);
             tp(x, sp[0] + 0.5, sp[1], sp[2] + 0.5, c[0], c[1] + 4, c[2]);
             cmd(x, "fill " + (rx - 6) + " " + ry + " " + (rz - 6) + " " + (rx + 6) + " " + (ry + 6) + " " + (rz + 6) + " minecraft:air");
         });
     }
 
+    /** Our ores, in the order of the picture {@code ore-wall} (left to right). */
+    private static final String[] OUR_ORES = {"silver", "deepsteel", "ruby", "sapphire", "topaz", "jade", "onyx", "moonstone"};
+    private static final String[] VANILLA_ORES = {"coal", "iron", "copper", "gold", "redstone", "lapis", "emerald", "diamond"};
+
+    /**
+     * Every ore a player can meet, side by side on the test room's back wall by torch light (picture {@code ore-wall}):
+     * our ores below (in stone, and in deepslate above it), Minecraft's own above them. For checking by eye that no two
+     * look alike with the server's texture pack; the shapes themselves are checked in OreLooksTest.
+     */
+    private static void oreWall(List<Step> s, int rx, int ry, int rz) {
+        int z = rz - 6;
+        for (int i = 0; i < 8; i++) {
+            int bx = rx - 4 + i;
+            String ours = OUR_ORES[i];
+            String stone = ours.equals("deepsteel") ? "deepsteel_ore" : ours + "_ore";
+            String deep = ours.equals("deepsteel") ? "deepsteel_ore" : "deepslate_" + ours + "_ore";
+            cmd(s, "setblock " + bx + " " + (ry + 1) + " " + z + " kingdom_core:" + stone);
+            cmd(s, "setblock " + bx + " " + (ry + 2) + " " + z + " kingdom_core:" + deep);
+            cmd(s, "setblock " + bx + " " + (ry + 3) + " " + z + " minecraft:" + VANILLA_ORES[i] + "_ore");
+            cmd(s, "setblock " + bx + " " + (ry + 4) + " " + z + " minecraft:deepslate_" + VANILLA_ORES[i] + "_ore");
+        }
+        cmd(s, "fill " + (rx - 5) + " " + (ry + 1) + " " + z + " " + (rx - 5) + " " + (ry + 2) + " " + z + " minecraft:stone");
+        cmd(s, "fill " + (rx + 4) + " " + (ry + 1) + " " + z + " " + (rx + 5) + " " + (ry + 2) + " " + z + " minecraft:stone");
+        cmd(s, "setblock " + (rx - 2) + " " + (ry + 1) + " " + (rz - 3) + " minecraft:torch");
+        cmd(s, "setblock " + (rx + 2) + " " + (ry + 1) + " " + (rz - 3) + " minecraft:torch");
+        tp(s, rx + 0.5, ry + 1, rz + 0.5, rx, ry + 3, z);
+        waitTicks(s, 60);
+        check(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            for (int i = 0; i < 8; i++) {
+                String id = BuiltInRegistries.BLOCK.getKey(mc.level.getBlockState(new net.minecraft.core.BlockPos(rx - 4 + i, ry + 1, z)).getBlock()).getPath();
+                if (!id.contains(OUR_ORES[i])) return "the ore wall has " + id + " where " + OUR_ORES[i] + " ore should be";
+            }
+            return null;
+        });
+        run(s, () -> Minecraft.getInstance().options.hideGui = true);
+        waitTicks(s, 5);
+        shot(s, "ore-wall");
+        run(s, () -> Minecraft.getInstance().options.hideGui = false);
+    }
+
     /**
      * Lowest brightness (0 to 255, average of the ground half of the picture) a place may have: by day, at night, and in a
      * room with no light at all. Under these a player can't tell the floor from a wall or see an enemy coming. With
-     * shaders, without shaders. Measured 2026-12-18 with these settings: day 127 and 88, night 48 to 86 and 50 to 84, unlit
+     * shaders, without shaders. Measured 2026-12-18 with these settings: day 127 and 88, night (the test field) 46 and 33, unlit
      * room 32 with shaders; before them the wilds at night were 21 with shaders and an unlit room 11 without.
      */
-    private static final double[] LIGHT_MIN_DAY = {90, 65}, LIGHT_MIN_NIGHT = {35, 35}, LIGHT_MIN_CAVE = {22, 20};
+    private static final double[] LIGHT_MIN_DAY = {90, 65}, LIGHT_MIN_NIGHT = {32, 24}, LIGHT_MIN_CAVE = {22, 20};
+    /** For a place whose picture changes from run to run: reported, never failed. */
+    private static final double[] LIGHT_NOT_CHECKED = {0, 0};
     /** Brightness measured per place in this run. */
     private static final Map<String, Double> LIGHT_SEEN = new java.util.HashMap<>();
 
@@ -3185,6 +3770,10 @@ public final class PlaytestClient {
                 clashes.add(ours.getName() + " = " + other.getName() + " (" + ours.getDefaultKey().getDisplayName().getString() + ")");
             }
         }
+        // another mod's key on one of ours fires with it (Curios' G opened accessories on the companion key)
+        for (net.minecraft.client.KeyMapping other : OtherModKeys.clashing(all)) {
+            clashes.add(other.getName() + " (another mod) is on " + other.getTranslatedKeyMessage().getString());
+        }
         return clashes.isEmpty() ? null : "key bindings clash: " + clashes;
     }
 
@@ -3208,6 +3797,19 @@ public final class PlaytestClient {
             }
             return false;
         });
+    }
+
+    private static final java.util.Set<String> PLAYTEST_JEWELRY = java.util.Set.of("ruby_ring", "valor_amulet", "misers_charm");
+
+    /** The play test's ring, amulet and charm in the player's Curios slots, as the client sees them. */
+    private static List<String> wornAccessories() {
+        List<String> out = new java.util.ArrayList<>();
+        var p = Minecraft.getInstance().player;
+        if (p == null) return out;
+        top.theillusivec4.curios.api.CuriosApi.getCuriosInventory(p).ifPresent(h -> h
+                .findCurios(st -> PLAYTEST_JEWELRY.contains(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).getPath()))
+                .forEach(r -> out.add(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(r.stack().getItem()).getPath())));
+        return out;
     }
 
     private static void cmd(List<Step> s, String command) {
@@ -3293,6 +3895,17 @@ public final class PlaytestClient {
             mc.resizeDisplay();
         });
         close(s);
+    }
+
+    /** The companion entity near the player (the bot is alone, so it is the bot's own), or null. */
+    @Nullable
+    private static com.dominiontrademarketing.kingdomcore.companion.CompanionEntity myCompanion() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) return null;
+        for (Entity e : mc.level.entitiesForRendering()) {
+            if (e instanceof com.dominiontrademarketing.kingdomcore.companion.CompanionEntity c && c.isAlive() && c.distanceTo(mc.player) < 24) return c;
+        }
+        return null;
     }
 
     private static void press(List<Step> s, String name) {

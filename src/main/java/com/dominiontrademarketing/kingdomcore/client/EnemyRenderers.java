@@ -73,6 +73,8 @@ public final class EnemyRenderers {
         event.registerEntityRenderer(ModBosses.CINDERWING.get(), c -> new BossGeoRenderer<>(c, "cinderwing", 1.6f, 1.6f));
         // Act 2 gate bosses
         event.registerEntityRenderer(com.dominiontrademarketing.kingdomcore.registry.ModGateBosses.DROWNED_BISHOP.get(), c -> scaledGeo(c, "drowned_bishop", 1.0f, 1.4f));
+        event.registerEntityRenderer(com.dominiontrademarketing.kingdomcore.registry.ModGateBosses.FORGE_TITAN.get(), ForgeTitanRenderer::new);
+        event.registerEntityRenderer(com.dominiontrademarketing.kingdomcore.registry.ModGateBosses.ROOTMOTHER.get(), c -> scaledGeo(c, "rootmother", 1.0f, 1.8f));
     }
 
     static <T extends net.minecraft.world.entity.Entity & software.bernie.geckolib.animatable.GeoAnimatable> ScaledGeoRenderer<T> scaledGeo(
@@ -97,6 +99,24 @@ public final class EnemyRenderers {
         BossGeoRenderer(EntityRendererProvider.Context context, String name, float scale, float shadow) {
             super(context, name, scale, shadow);
             addRenderLayer(new software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer<>(this));
+        }
+    }
+
+    /** Kharzul the Forge Titan: his armor plates disappear as they break. */
+    static class ForgeTitanRenderer extends GeoEntityRenderer<com.dominiontrademarketing.kingdomcore.boss.gate.ForgeTitan> {
+        ForgeTitanRenderer(EntityRendererProvider.Context context) {
+            super(context, new LookingGeoModel<com.dominiontrademarketing.kingdomcore.boss.gate.ForgeTitan>(id("forge_titan")) {
+                @Override
+                public void setCustomAnimations(com.dominiontrademarketing.kingdomcore.boss.gate.ForgeTitan titan, long instanceId,
+                                                software.bernie.geckolib.animation.AnimationState<com.dominiontrademarketing.kingdomcore.boss.gate.ForgeTitan> state) {
+                    super.setCustomAnimations(titan, instanceId, state);
+                    for (int i = 0; i < com.dominiontrademarketing.kingdomcore.boss.gate.ForgeTitan.PLATES; i++) {
+                        boolean gone = titan.plateBroken(i);
+                        getBone(com.dominiontrademarketing.kingdomcore.boss.gate.ForgeTitan.PLATE_BONES.get(i)).ifPresent(b -> b.setHidden(gone));
+                    }
+                }
+            });
+            this.shadowRadius = 1.8f;
         }
     }
 

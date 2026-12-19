@@ -236,7 +236,358 @@ def make_drowned_bishop(name="drowned_bishop", seed=48):
     return g.img
 
 
-ACT2 = ["drowned_bishop"]
+
+FORGE_IRON = Ramp("141416", "24262a", "383c42", "52585e", "727a80")      # blackened forge iron
+BRASS = Ramp("3a240c", "6a4616", "9a6e24", "c89a3c", "e8c870")
+EMBER = Ramp("5a1004", "a82a06", "f0620e", "ffa22a", "ffe08a")
+SOOT = Ramp("0c0c0e", "18181c", "26262c", "34343c")
+
+
+def _rivets(mat, ramp, every=4):
+    """Paint fn: plate material with a rivet every few pixels along the edges of each side face."""
+    def fn(geo, f):
+        mat(geo, f)
+        for face in ("north", "south", "east", "west"):
+            fx, fy, w, h = f[face]
+            if w < 3 or h < 3:
+                continue
+            for x in range(1, w - 1, every):
+                put(geo, f, face, x, 1, ramp[4]); put(geo, f, face, x, h - 2, ramp[3])
+    return fn
+
+
+def make_forge_titan(name="forge_titan", seed=50):
+    """Kharzul, the Forge Titan (Act 2 boss 10): a giant dwarf-built war automaton from the molten foundry. Squat,
+    massive and top-heavy: a riveted iron barrel torso with a furnace glowing through a grate in the chest, a small
+    helmed head sunk between huge shoulders, brass trim, twin smokestacks on the back, a sledgehammer fused to the
+    right arm and a clawed chain-hand on the left. The armor plates on both arms and the back are their own bones
+    (plate_*) so they can come off when broken (the fight's weak-spot rule).
+    Refs: Mowzie's Mobs Ferrous Wroughtnaut (plated golem), Dwarf Fortress / Deep Rock steampunk machines,
+    Iron's Spells keeper silhouette; kept original."""
+    g = S.Model(name, 256, 256, seed)
+    iron = Mat(FORGE_IRON, seed=seed, scale=2.2, lo=0.3, hi=0.72)
+    iron_d = Mat(FORGE_IRON, mid=1, seed=seed + 1, scale=2.2, lo=0.3, hi=0.72)
+    plate = _rivets(Mat(FORGE_IRON, mid=3, seed=seed + 2, scale=2.6, lo=0.3, hi=0.72), BRASS)
+    brass = Mat(BRASS, seed=seed + 3, scale=1.4, lo=0.35, hi=0.65)
+    soot = Mat(SOOT, seed=seed + 4, scale=1.6)
+
+    def grate(geo, f):
+        iron_d(geo, f)
+        fx, fy, w, h = f["north"]
+        for y in range(1, h - 1):
+            for x in range(1, w - 1):
+                hot = EMBER[4 if (y > h // 2 and abs(x - w // 2) < 2) else 3 if y > h // 3 else 2]
+                put(geo, f, "north", x, y, FORGE_IRON[0] if x % 2 == 0 else hot)
+
+    def visor(geo, f):
+        iron(geo, f)
+        fx, fy, w, h = f["north"]
+        rect(geo, f, "north", 1, 2, w - 2, 1, EMBER[3])          # glowing eye slit
+        put(geo, f, "north", w // 2, 2, EMBER[4])
+        rect(geo, f, "north", 0, 0, w, 1, BRASS[3])
+        for x in range(1, w - 1, 2):
+            put(geo, f, "north", x, h - 1, FORGE_IRON[0])        # breathing holes
+
+    def stack_top(geo, f):
+        soot(geo, f)
+        rect(geo, f, "top", 1, 1, f["top"][2] - 2, f["top"][3] - 2, EMBER[1])
+
+    root = g.bone("root", (0, 0, 0))
+    for side, sx in (("right", -1), ("left", 1)):
+        xo = lambda a, w: (a if sx > 0 else -a - w)  # noqa: E731
+        leg = g.bone(f"{side}_leg", (6 * sx, 16, 0), root)
+        g.cube(leg, (xo(2, 9), 8, -4.5), (9, 9, 9), iron)                                    # thigh
+        g.cube(leg, (xo(1.5, 10), 0, -6), (10, 9, 11), plate)                                # boot
+        g.cube(leg, (xo(1.5, 10), 9, -5), (10, 2, 10), brass)                                # knee ring
+
+    body = g.bone("body", (0, 17, 0), root)
+    g.cube(body, (-10, 15, -7), (20, 6, 14), iron_d)                                          # hips
+    chest = g.bone("chest", (0, 21, 0), body, rotation=(8, 0, 0))
+    g.cube(chest, (-12, 21, -9), (24, 18, 18), iron)                                          # barrel torso
+    g.cube(chest, (-5, 25, -10), (10, 10, 1), grate)                                          # furnace grate
+    g.cube(chest, (-12.5, 37, -9.5), (25, 2, 19), brass)                                      # collar ring
+    g.cube(chest, (-12.5, 22, -9.5), (25, 2, 19), brass)                                      # belly ring
+    back = g.bone("plate_back", (0, 30, 9), chest)
+    g.cube(back, (-10, 23, 9), (20, 14, 3), plate)                                            # back armor plate
+    for sx in (-1, 1):
+        st = g.bone(f"stack_{'right' if sx < 0 else 'left'}", (5 * sx, 37, 10), chest)
+        g.cube(st, (5 * sx - 2, 36, 9), (4, 12, 4), soot)                                     # smokestacks
+        g.cube(st, (5 * sx - 2.5, 48, 8.5), (5, 2, 5), stack_top)
+    head = g.bone("head", (0, 39, -3), chest)
+    g.cube(head, (-4, 38, -8), (8, 7, 8), visor)                                              # helm sunk low
+    g.cube(head, (-5, 44, -8.5), (10, 2, 9), brass)                                           # helm crest ring
+    g.cube(head, (-1, 46, -8), (2, 3, 8), plate)                                              # crest
+
+    # right arm: the hammer
+    arm_r = g.bone("right_arm", (-14, 35, 0), chest, rotation=(0, 0, 6))
+    g.cube(arm_r, (-22, 29, -6), (10, 10, 12), iron)                                          # shoulder
+    pr = g.bone("plate_right_arm", (-17, 39, 0), arm_r)
+    g.cube(pr, (-23, 33, -7), (12, 8, 14), plate)                                             # shoulder plate
+    fore_r = g.bone("right_forearm", (-17, 29, 0), arm_r, rotation=(-20, 0, 0))
+    g.cube(fore_r, (-21, 16, -4.5), (8, 13, 9), iron_d)
+    g.cube(fore_r, (-21.5, 15, -5), (9, 3, 10), brass)
+    hammer = g.bone("hammer", (-17, 14, 0), fore_r)
+    g.cube(hammer, (-18, 2, -1), (2, 13, 2), iron_d)                                          # haft
+    g.cube(hammer, (-23, -6, -6), (12, 9, 12), plate)                                         # head
+    g.cube(hammer, (-23.5, -3.5, -6.5), (13, 2, 13), brass)
+
+    # left arm: the claw and chain
+    arm_l = g.bone("left_arm", (14, 35, 0), chest, rotation=(0, 0, -6))
+    g.cube(arm_l, (12, 29, -6), (10, 10, 12), iron)
+    pl = g.bone("plate_left_arm", (17, 39, 0), arm_l)
+    g.cube(pl, (11, 33, -7), (12, 8, 14), plate)
+    fore_l = g.bone("left_forearm", (17, 29, 0), arm_l, rotation=(-24, 0, 0))
+    g.cube(fore_l, (13, 16, -4.5), (8, 13, 9), iron_d)
+    g.cube(fore_l, (12.5, 15, -5), (9, 3, 10), brass)
+    claw = g.bone("claw", (17, 14, 0), fore_l)
+    for dx, rz in ((13, 12), (16.5, 0), (20, -12)):
+        g.cube(claw, (dx, 6, -2.5), (2, 9, 3), iron_d, rot=(-18, 0, rz), pivot=(dx + 1, 14, -1))   # claw fingers
+
+    # ---- animations (ForgeTitan.java: idle, walk, attack, slam, pour, grab, dazed) ----
+    I = 3.0
+    idle = {
+        "root": {"position": osc(I, (0, 0.3, 0))},
+        "chest": {"rotation": osc(I, (1.5, 2, 0))},
+        "head": {"rotation": osc(I, (2, 10, 0), (0, 0, 0), 0.8)},
+        "right_arm": {"rotation": osc(I, (2, 0, 1), (0, 0, 0), 0.4)},
+        "left_arm": {"rotation": osc(I, (2, 0, -1), (0, 0, 0), 0.4)},
+        "claw": {"rotation": osc(I / 2, (4, 0, 0))},
+    }
+    W = 1.6
+    walk = {  # heavy stomp: root dips on each footfall, torso rolls
+        "root": {"position": osc(W, (0, -0.8, 0), (0, 0, 0), 0, 2)},
+        "body": {"rotation": osc(W, (0, 3, 4))},
+        "right_leg": {"rotation": osc(W, (20, 0, 0))}, "left_leg": {"rotation": osc(W, (-20, 0, 0))},
+        "right_arm": {"rotation": osc(W, (-12, 0, 0))}, "left_arm": {"rotation": osc(W, (12, 0, 0))},
+        "head": {"rotation": osc(W, (0, -3, -3), (0, 0, 0), 0.6)},
+    }
+    attack = {  # backhand hammer swing
+        "chest": {"rotation": keys((0, [0, 0, 0]), (0.3, [0, 30, 0]), (0.55, [6, -30, 0]), (0.9, [0, 0, 0]))},
+        "right_arm": {"rotation": keys((0, [0, 0, 0]), (0.3, [-60, 0, -50]), (0.55, [-80, 0, 30]), (0.9, [0, 0, 0]))},
+        "right_forearm": {"rotation": keys((0, [0, 0, 0]), (0.3, [-30, 0, 0]), (0.55, [0, 0, 0]), (0.9, [0, 0, 0]))},
+    }
+    slam = {  # raise the hammer over the head (1.25 s), then drive it into the floor
+        "chest": {"rotation": keys((0, [0, 0, 0]), (0.9, [-18, 0, 0]), (1.25, [-18, 0, 0]), (1.4, [24, 0, 0]), (2.0, [24, 0, 0]), (2.4, [0, 0, 0]))},
+        "right_arm": {"rotation": keys((0, [0, 0, 0]), (0.9, [-175, 0, 20]), (1.25, [-175, 0, 20]), (1.4, [-60, 0, 0]), (2.0, [-60, 0, 0]), (2.4, [0, 0, 0]))},
+        "left_arm": {"rotation": keys((0, [0, 0, 0]), (0.9, [-160, 0, -20]), (1.25, [-160, 0, -20]), (1.4, [-55, 0, 0]), (2.0, [-55, 0, 0]), (2.4, [0, 0, 0]))},
+        "root": {"position": keys((0, [0, 0, 0]), (1.25, [0, 1.5, 0]), (1.4, [0, -1.5, 0]), (2.4, [0, 0, 0]))},
+    }
+    pour = {  # hunch forward, furnace flares and pours along the floor
+        "chest": {"rotation": keys((0, [0, 0, 0]), (0.6, [30, 0, 0]), (1.8, [30, 0, 0]), (2.2, [0, 0, 0]))},
+        "head": {"rotation": keys((0, [0, 0, 0]), (0.6, [-20, 0, 0]), (1.8, [-20, 0, 0]), (2.2, [0, 0, 0]))},
+        "right_arm": {"rotation": keys((0, [0, 0, 0]), (0.6, [-30, 0, -30]), (1.8, [-30, 0, -30]), (2.2, [0, 0, 0]))},
+        "left_arm": {"rotation": keys((0, [0, 0, 0]), (0.6, [-30, 0, 30]), (1.8, [-30, 0, 30]), (2.2, [0, 0, 0]))},
+    }
+    grab = {  # fire the claw out on its chain and drag it back
+        "left_arm": {"rotation": keys((0, [0, 0, 0]), (0.5, [-40, 0, 40]), (0.7, [-95, 0, 0]), (1.1, [-80, 0, 0]), (1.5, [0, 0, 0]))},
+        "claw": {"rotation": keys((0, [0, 0, 0]), (0.6, [-40, 0, 0]), (0.75, [20, 0, 0]), (1.5, [0, 0, 0]))},
+        "chest": {"rotation": keys((0, [0, 0, 0]), (0.5, [0, -20, 0]), (0.7, [0, 15, 0]), (1.5, [0, 0, 0]))},
+    }
+    D = 1.2
+    dazed = {  # overheated: vents open, slumped, arms hanging
+        "chest": {"rotation": osc(D, (2, 0, 4), (22, 0, 0))},
+        "head": {"rotation": osc(D, (3, 0, 6), (18, 0, 0), 0.5)},
+        "right_arm": {"rotation": osc(D, (3, 0, 2), (20, 0, 10), 0.3)},
+        "left_arm": {"rotation": osc(D, (3, 0, -2), (20, 0, -10), 0.3)},
+        "root": {"position": osc(D, (0, 0.3, 0), (0, -2, 0))},
+        "stack_right": {"rotation": osc(D / 2, (0, 0, 4))}, "stack_left": {"rotation": osc(D / 2, (0, 0, -4))},
+    }
+    g.write({
+        "idle": {"loop": True, "animation_length": I, "bones": idle},
+        "walk": {"loop": True, "animation_length": W, "bones": walk},
+        "attack": {"loop": False, "animation_length": 0.9, "bones": attack},
+        "slam": {"loop": False, "animation_length": 2.4, "bones": slam},
+        "pour": {"loop": False, "animation_length": 2.2, "bones": pour},
+        "grab": {"loop": False, "animation_length": 1.5, "bones": grab},
+        "dazed": {"loop": True, "animation_length": D, "bones": dazed},
+    }, bounds=(6, 6))
+    return g.img
+
+
+# ---- Vorath the Rootmother -----------------------------------------------------------------------------------------
+BARK = Ramp("1c120c", "32201a", "4c3226", "684634", "866046")           # blighted bark
+BLIGHT = Ramp("241a2e", "3a2a48", "56406a", "76588e")                   # purple rot in the cracks
+MOSS = Ramp("14220e", "22381a", "365426", "4e7436", "6c944a")
+AMBER = Ramp("5a2a04", "9a4e08", "d88a14", "ffc23a", "ffe89a")          # the heart-sap glow
+
+
+def _cracked(mat, ramp, glow, seed, every=6):
+    """Paint fn: bark with blight-purple cracks running down the side faces, a few lit from inside."""
+    def fn(geo, f):
+        mat(geo, f)
+        for face in ("north", "south", "east", "west"):
+            fx, fy, w, h = f[face]
+            for i in range(max(1, w // every)):
+                x = int(S._h(fx, fy, i, seed) * w)
+                y0 = int(S._h(fy, fx, i, seed + 1) * max(1, h // 2))
+                n = 2 + int(S._h(fx + i, fy, i, seed + 2) * max(1, h // 2))
+                for k in range(n):
+                    if y0 + k >= h:
+                        break
+                    put(geo, f, face, x + (1 if k % 3 == 2 else 0), y0 + k, glow if (glow and k == n // 2 and i % 2 == 0) else ramp[1 + (k % 2)])
+    return fn
+
+
+def make_rootmother(name="rootmother", seed=52):
+    """Vorath, the Rootmother (Act 2 boss 11): a hag grown into a blighted tree at the heart of a dying grove. A
+    wide skirt of roots instead of legs, a twisted trunk body split down the chest around a glowing amber heart, long
+    branch arms ending in three thorn claws, a bark face with amber eyes under a crown of antler branches, moss and
+    purple rot hanging off her. She leans and sways rather than walks.
+    Refs: Twilight Forest's (unused) Druid/ents, Dark Souls' Curse-Rotted Greatwood (tree with a heart), Mowzie's Mobs
+    foliaath for the plant motion; kept original."""
+    g = S.Model(name, 256, 256, seed)
+    bark = _cracked(Mat(BARK, seed=seed, scale=2.6, streak=True, lo=0.28, hi=0.72), BLIGHT, None, seed)
+    bark_d = _cracked(Mat(BARK, mid=1, seed=seed + 1, scale=2.6, streak=True, lo=0.28, hi=0.72), BLIGHT, None, seed + 1)
+    bark_glow = _cracked(Mat(BARK, seed=seed + 2, scale=2.6, streak=True, lo=0.28, hi=0.72), BLIGHT, AMBER[3], seed + 2, every=4)
+    bark_l = Mat(BARK, mid=3, seed=seed + 3, scale=2.0, streak=True, lo=0.3, hi=0.7)
+    moss = Mat(MOSS, seed=seed + 4, scale=1.6, lo=0.3, hi=0.7)
+    thorn = Mat(BLIGHT, mid=1, seed=seed + 5, scale=1.2)
+    hang = S.ragged_plane(Mat(MOSS, mid=1, seed=seed + 6, scale=1.2, streak=True, ao=False), var=5, holes=0.08, seed=seed)
+    hang_s = S.ragged_plane(Mat(MOSS, seed=seed + 7, scale=1.2, streak=True, ao=False), var=3, holes=0.05, seed=seed + 2)
+
+    def heart(geo, f):
+        fx, fy, w, h = f["north"]
+        for face in ("north", "south", "east", "west", "top", "bottom"):
+            x0, y0, fw, fh = f[face]
+            for y in range(fh):
+                for x in range(fw):
+                    edge = x in (0, fw - 1) or y in (0, fh - 1)
+                    put(geo, f, face, x, y, AMBER[2] if edge else AMBER[4] if (x + y) % 3 == 0 else AMBER[3])
+
+    def face_paint(geo, f):
+        bark_l(geo, f)
+        fx, fy, w, h = f["north"]                                  # 10 x 10
+        rect(geo, f, "north", 0, 0, w, 2, BARK[1])                 # brow shadow
+        for ex in (1, w - 4):                                      # slanted amber eyes
+            rect(geo, f, "north", ex, 3, 3, 1, AMBER[3])
+            put(geo, f, "north", ex + 1, 3, AMBER[4])
+            put(geo, f, "north", ex + (0 if ex == 1 else 2), 2, AMBER[2])
+            rect(geo, f, "north", ex, 4, 3, 1, BARK[0])
+        rect(geo, f, "north", w // 2 - 1, 4, 2, 3, BARK[2])        # long nose knot
+        rect(geo, f, "north", 2, 8, w - 4, 1, BARK[0])             # split mouth
+        for x in range(2, w - 2, 2):
+            put(geo, f, "north", x, 8, AMBER[1])                   # sap between the teeth
+        put(geo, f, "north", 1, 7, BLIGHT[2]); put(geo, f, "north", w - 2, 6, BLIGHT[2])
+
+    root = g.bone("root", (0, 0, 0))
+    # skirt of roots: a wide mound plus four splayed root limbs
+    skirt = g.bone("skirt", (0, 6, 0), root)
+    g.cube(skirt, (-11, 0, -10), (22, 7, 20), bark_d)
+    g.cube(skirt, (-9, 7, -8), (18, 6, 16), bark)
+    g.cube(skirt, (-12, 6, -11), (24, 1, 22), moss)
+    for i, (nm, px, pz, ry) in enumerate((("root_front_right", -9, -8, 35), ("root_front_left", 9, -8, -35),
+                                          ("root_back_right", -9, 8, 145), ("root_back_left", 9, 8, -145))):
+        rb = g.bone(nm, (px, 3, pz), skirt, rotation=(0, ry, 0))
+        g.cube(rb, (px - 2, 0, pz - 12), (4, 4, 12), bark_d, rot=(-8, 0, 0), pivot=(px, 2, pz))
+        g.cube(rb, (px - 1.5, 0, pz - 20), (3, 3, 9), bark, rot=(6, 0, 0), pivot=(px, 1, pz - 12))
+        g.cube(rb, (px - 1, 0, pz - 25), (2, 2, 6), thorn)
+
+    body = g.bone("body", (0, 13, 0), root)
+    g.cube(body, (-7, 13, -6), (14, 12, 12), bark)                                           # lower trunk
+    g.plane(body, (-7.5, 13, -6.2), 15, 9, hang)                                 # moss apron
+    chest = g.bone("chest", (0, 25, 0), body, rotation=(10, 0, 0))
+    g.cube(chest, (-10, 25, -7), (8, 14, 13), bark_glow)                                     # split chest, right half
+    g.cube(chest, (2, 25, -7), (8, 14, 13), bark_glow)                                       # left half
+    g.cube(chest, (-2, 25, -3), (4, 14, 9), bark_d)                                          # back of the split
+    hb = g.bone("heart", (0, 32, -5), chest)
+    g.cube(hb, (-2, 29, -7), (4, 6, 4), heart)                                               # amber heart in the split
+    g.cube(chest, (-11, 38, -7.5), (22, 3, 14), moss)                                        # mossy shoulders
+    g.plane(chest, (-11, 30, 6.2), 22, 12, hang)                                 # moss down the back
+    head = g.bone("head", (0, 41, -2), chest, rotation=(-6, 0, 0))
+    g.cube(head, (-5, 40, -8), (10, 10, 9), face_paint)
+    g.plane(head, (-11, 36, 1.5), 11, 8, hang_s, rot=(0, 90, 0), pivot=(-5.5, 36, 1.5))                                 # hair of moss (right)
+    g.plane(head, (0, 36, 1.5), 11, 8, hang_s, rot=(0, 90, 0), pivot=(5.5, 36, 1.5))                                  # (left)
+    crown = g.bone("crown", (0, 50, -3), head)
+    for dx, rz, hgt in ((-4, -30, 12), (-1.5, -9, 15), (1.5, 9, 14), (4, 30, 12)):
+        g.cube(crown, (dx - 1, 49, -5), (2, hgt, 2), bark_d, rot=(-6, 0, rz), pivot=(dx, 49, -4))
+        g.cube(crown, (dx - 0.5, 49 + hgt - 1, -4.5), (1, 6, 1), thorn, rot=(-6, 0, rz), pivot=(dx, 49, -4))
+
+    for side, sx in (("right", -1), ("left", 1)):
+        xo = lambda a, w: (a if sx > 0 else -a - w)  # noqa: E731
+        arm = g.bone(f"{side}_arm", (11 * sx, 37, 0), chest, rotation=(0, 0, 12 * sx * -1))
+        g.cube(arm, (xo(10, 5), 26, -2.5), (5, 13, 5), bark)                                 # upper branch
+        g.plane(arm, (xo(10, 5), 20, 2.7), 5, 8, hang_s)
+        fore = g.bone(f"{side}_forearm", (12.5 * sx, 26, 0), arm, rotation=(-28, 0, 0))
+        g.cube(fore, (xo(10.5, 4), 11, -2), (4, 15, 4), bark_d)                              # long forearm
+        claws = g.bone(f"{side}_claws", (12.5 * sx, 11, 0), fore)
+        for k, (dz, rx) in enumerate(((-2, -14), (0, 0), (2, 14))):
+            g.cube(claws, (xo(11.5, 2), 2, dz - 0.75), (2, 9, 1.5), thorn, rot=(rx, 0, 0), pivot=(12.5 * sx, 11, dz))
+
+    # ---- animations (Rootmother.java: idle, walk, attack, erupt, lash, pull, bloom, dazed) ----
+    I = 3.6
+    idle = {
+        "body": {"rotation": osc(I, (2, 0, 2))},
+        "chest": {"rotation": osc(I, (2, 3, 0), (0, 0, 0), 0.3)},
+        "head": {"rotation": osc(I, (3, 8, 2), (0, 0, 0), 0.9)},
+        "heart": {"scale": osc(I / 3, (0.12, 0.12, 0.12), (1, 1, 1))},
+        "right_arm": {"rotation": osc(I, (3, 0, 3), (0, 0, 0), 0.5)},
+        "left_arm": {"rotation": osc(I, (3, 0, -3), (0, 0, 0), 1.1)},
+        "right_claws": {"rotation": osc(I / 2, (6, 0, 0))}, "left_claws": {"rotation": osc(I / 2, (6, 0, 0), (0, 0, 0), 0.7)},
+        "crown": {"rotation": osc(I, (0, 0, 2))},
+    }
+    W = 1.8
+    walk = {  # drags herself on her roots: the skirt rocks, root limbs reach in pairs
+        "root": {"position": osc(W, (0, 0.5, 0), (0, 0, 0), 0, 2)},
+        "skirt": {"rotation": osc(W, (0, 0, 4))},
+        "root_front_right": {"rotation": osc(W, (0, 18, 0))}, "root_back_left": {"rotation": osc(W, (0, 18, 0))},
+        "root_front_left": {"rotation": osc(W, (0, -18, 0))}, "root_back_right": {"rotation": osc(W, (0, -18, 0))},
+        "body": {"rotation": osc(W, (0, 0, -5), (6, 0, 0))},
+        "right_arm": {"rotation": osc(W, (-10, 0, 0))}, "left_arm": {"rotation": osc(W, (10, 0, 0))},
+        "head": {"rotation": osc(W, (0, 0, 4), (0, 0, 0), 0.5)},
+    }
+    attack = {  # raking claw swipe
+        "chest": {"rotation": keys((0, [0, 0, 0]), (0.3, [0, 28, 0]), (0.5, [10, -30, 0]), (0.9, [0, 0, 0]))},
+        "right_arm": {"rotation": keys((0, [0, 0, 0]), (0.3, [-70, 0, -40]), (0.5, [-60, 0, 40]), (0.9, [0, 0, 0]))},
+        "right_forearm": {"rotation": keys((0, [0, 0, 0]), (0.3, [-20, 0, 0]), (0.5, [20, 0, 0]), (0.9, [0, 0, 0]))},
+    }
+    erupt = {  # both arms up, then plunged into the ground (hit at 1.2 s)
+        "chest": {"rotation": keys((0, [0, 0, 0]), (0.7, [-16, 0, 0]), (1.05, [-16, 0, 0]), (1.2, [34, 0, 0]), (1.7, [34, 0, 0]), (2.0, [0, 0, 0]))},
+        "right_arm": {"rotation": keys((0, [0, 0, 0]), (0.7, [-165, 0, 25]), (1.05, [-165, 0, 25]), (1.2, [-40, 0, 0]), (1.7, [-40, 0, 0]), (2.0, [0, 0, 0]))},
+        "left_arm": {"rotation": keys((0, [0, 0, 0]), (0.7, [-165, 0, -25]), (1.05, [-165, 0, -25]), (1.2, [-40, 0, 0]), (1.7, [-40, 0, 0]), (2.0, [0, 0, 0]))},
+        "head": {"rotation": keys((0, [0, 0, 0]), (0.7, [-20, 0, 0]), (1.2, [10, 0, 0]), (2.0, [0, 0, 0]))},
+        "heart": {"scale": keys((0, [1, 1, 1]), (1.0, [1.5, 1.5, 1.5]), (1.3, [1, 1, 1]))},
+    }
+    lash = {  # wide thorn sweep from her right to her left (hit at 1.0 s)
+        "chest": {"rotation": keys((0, [0, 0, 0]), (0.8, [0, 55, 0]), (1.0, [0, 55, 0]), (1.2, [8, -60, 0]), (1.5, [0, 0, 0]))},
+        "right_arm": {"rotation": keys((0, [0, 0, 0]), (0.8, [-80, 0, -60]), (1.0, [-80, 0, -60]), (1.2, [-85, 0, 40]), (1.5, [0, 0, 0]))},
+        "right_forearm": {"rotation": keys((0, [0, 0, 0]), (0.8, [28, 0, 0]), (1.2, [28, 0, 0]), (1.5, [0, 0, 0]))},
+        "left_arm": {"rotation": keys((0, [0, 0, 0]), (0.8, [-20, 0, 30]), (1.2, [-20, 0, 30]), (1.5, [0, 0, 0]))},
+    }
+    pull = {  # throws a vine with the left arm, then hauls it back
+        "left_arm": {"rotation": keys((0, [0, 0, 0]), (0.5, [-50, 0, 45]), (0.9, [-100, 0, 0]), (1.2, [-70, 0, 0]), (1.5, [0, 0, 0]))},
+        "left_forearm": {"rotation": keys((0, [0, 0, 0]), (0.9, [28, 0, 0]), (1.2, [-10, 0, 0]), (1.5, [0, 0, 0]))},
+        "chest": {"rotation": keys((0, [0, 0, 0]), (0.5, [0, -20, 0]), (0.9, [0, 18, 0]), (1.5, [0, 0, 0]))},
+    }
+    bloom = {  # arms spread wide and raised, heart flares: the grove answers
+        "chest": {"rotation": keys((0, [0, 0, 0]), (0.6, [-14, 0, 0]), (1.6, [-14, 0, 0]), (2.0, [0, 0, 0]))},
+        "right_arm": {"rotation": keys((0, [0, 0, 0]), (0.6, [-120, 0, 50]), (1.6, [-120, 0, 50]), (2.0, [0, 0, 0]))},
+        "left_arm": {"rotation": keys((0, [0, 0, 0]), (0.6, [-120, 0, -50]), (1.6, [-120, 0, -50]), (2.0, [0, 0, 0]))},
+        "head": {"rotation": keys((0, [0, 0, 0]), (0.6, [-24, 0, 0]), (1.6, [-24, 0, 0]), (2.0, [0, 0, 0]))},
+        "heart": {"scale": keys((0, [1, 1, 1]), (0.6, [1.6, 1.6, 1.6]), (1.6, [1.6, 1.6, 1.6]), (2.0, [1, 1, 1]))},
+    }
+    D = 1.4
+    dazed = {  # roots torn: slumped forward, arms dragging, heart exposed and pulsing fast
+        "body": {"rotation": osc(D, (2, 0, 3), (14, 0, 0))},
+        "chest": {"rotation": osc(D, (2, 0, 4), (20, 0, 0))},
+        "head": {"rotation": osc(D, (3, 0, 8), (22, 0, 0), 0.5)},
+        "right_arm": {"rotation": osc(D, (3, 0, 2), (24, 0, 14), 0.3)},
+        "left_arm": {"rotation": osc(D, (3, 0, -2), (24, 0, -14), 0.6)},
+        "heart": {"scale": osc(D / 4, (0.25, 0.25, 0.25), (1.2, 1.2, 1.2))},
+    }
+    g.write({
+        "idle": {"loop": True, "animation_length": I, "bones": idle},
+        "walk": {"loop": True, "animation_length": W, "bones": walk},
+        "attack": {"loop": False, "animation_length": 0.9, "bones": attack},
+        "erupt": {"loop": False, "animation_length": 2.0, "bones": erupt},
+        "lash": {"loop": False, "animation_length": 1.5, "bones": lash},
+        "pull": {"loop": False, "animation_length": 1.5, "bones": pull},
+        "bloom": {"loop": False, "animation_length": 2.0, "bones": bloom},
+        "dazed": {"loop": True, "animation_length": D, "bones": dazed},
+    }, bounds=(6, 6))
+    return g.img
+
+
+ACT2 = ["drowned_bishop", "forge_titan", "rootmother"]
 
 
 if __name__ == "__main__":

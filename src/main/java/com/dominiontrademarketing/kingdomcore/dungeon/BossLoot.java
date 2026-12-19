@@ -92,10 +92,9 @@ public final class BossLoot {
                 if (stack.isEmpty()) continue;
                 count += stack.getCount();
                 com.dominiontrademarketing.kingdomcore.qol.LootNotes.picked(p, null, stack, stack.getCount());
-                ItemStack copy = stack.copy();
-                if (!p.getInventory().add(copy) && !copy.isEmpty()) p.drop(copy, false);
+                com.dominiontrademarketing.kingdomcore.qol.Pouch.give(p, stack);
             }
-            p.sendSystemMessage(Component.literal("Boss loot: " + count + (count == 1 ? " item" : " items") + " added to your bag.")
+            p.sendSystemMessage(Component.literal("Boss loot: " + count + (count == 1 ? " item" : " items") + " added to your bag and pouch.")
                     .withStyle(ChatFormatting.GOLD));
             p.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.8f, 1.4f);
         }

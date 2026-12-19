@@ -31,11 +31,12 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
  * bows let you move while drawing and use aim assist/bullet magnetism near the crosshair (Destiny, Horizon, Skyrim's
  * faster arrows); ranged classes get breathing room (Diablo's knockback shots, WoW's disengage); a skill-shot reward
  * (headshots) and a primary that builds to a bigger hit (Diablo). Multi-projectile skills must land every projectile.
- * Damage per shot is unchanged. Numbers are Draft.
+ * Damage per shot is never raised. Numbers are Draft.
  * <ul>
  * <li><b>Walk while drawing:</b> Archers keep 60% of their speed while drawing a bow (vanilla: 20%). Client side,
  * see {@code client.RangedFeelClient}.</li>
- * <li><b>Faster draw:</b> a full-power Archer shot takes 0.75 s instead of 1 s.</li>
+ * <li><b>Fast draw, hold to fire:</b> a full-power Archer shot takes 0.5 s instead of 1 s, and holding the button keeps
+ * shooting (client). Each shot does 85% of the old damage.</li>
  * <li><b>Flatter arrows with aim help:</b> Archer arrows fly 30% faster (same damage, less drop) and gently curve
  * (up to 4 degrees a tick) toward the enemy closest to where they were aimed (within 7 degrees).</li>
  * <li><b>Point blank:</b> an arrow from 5 blocks or closer knocks the enemy back hard.</li>
@@ -47,8 +48,16 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
  * </ul>
  */
 public final class RangedFeel {
-    /** Archer bow draw speed (1.3 = full power after about 15 ticks instead of 20). Draft. */
-    public static final float ARCHER_DRAW_SPEED = 1.3f;
+    /**
+     * Archer bow draw speed (2 = full power after 10 ticks instead of 20). 1.3 "still too tedious" (person 2026-12-18
+     * 20:23 UTC). References: hold-to-fire bows in action RPGs (Diablo's Hungering Arrow, Hades' bow, Terraria autofire)
+     * and quick-draw bow mods: shots come fast and each is a little lighter. Draft.
+     */
+    public static final float ARCHER_DRAW_SPEED = 2.0f;
+    /** Ticks of drawing for a full-power Archer shot; holding the button fires and draws again (client). */
+    public static final int FULL_DRAW_TICKS = (int) Math.ceil(20 / ARCHER_DRAW_SPEED);
+    /** Each Archer bow shot does this share of its old damage, so twice the shots isn't twice the damage. Draft. */
+    public static final double SHOT_DAMAGE = 0.85;
     /** Move input kept while an Archer draws, as a multiple of vanilla's 20% (3 = 60%). Draft. */
     public static final float DRAW_MOVE_FACTOR = 3.0f;
     /** Archer arrow speed multiplier; base damage is divided by it, so hits do the same damage. Draft. */
@@ -117,7 +126,8 @@ public final class RangedFeel {
 
     /** The charge an Archer's bow counts for after {@code ticks} of drawing. */
     public static int drawCharge(int ticks) {
-        return Math.round(ticks * ARCHER_DRAW_SPEED);
+        // One tick of grace: the server often counts a tick less than the client that let go at full draw.
+        return Math.round((ticks + 1) * ARCHER_DRAW_SPEED);
     }
 
     // ------------------------------------------------------------ flatter arrows, aim help
@@ -135,7 +145,7 @@ public final class RangedFeel {
         if (arrow.getTags().contains(AIMED)) return;
         arrow.addTag(AIMED);
         arrow.setDeltaMovement(arrow.getDeltaMovement().scale(ARROW_SPEED));
-        arrow.setBaseDamage(arrow.getBaseDamage() / ARROW_SPEED);
+        arrow.setBaseDamage(arrow.getBaseDamage() / ARROW_SPEED * SHOT_DAMAGE);
         LivingEntity target = aimTarget(p, arrow.position(), arrow.getDeltaMovement());
         if (target != null) {
             arrow.getPersistentData().putInt(AIM_TARGET, target.getId());

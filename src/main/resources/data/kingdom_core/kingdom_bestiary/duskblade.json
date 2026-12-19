@@ -6,7 +6,7 @@
   "icon": "kingdom_core:dusk_silk",
   "order": 129,
   "tier": 4,
-  "where": "Caves below Y 40, in the dark. Tier 4: from about 1,700 blocks out from town.",
+  "where": "Deep caves: the Deeprock (y 0) and below, in the dark. From about 1,000 blocks out from town (the deep layers are a tier harder).",
   "description": "A grey-skinned dark elf with two poison daggers, trailing shadow. Blinks behind you, and its hits blind and poison. Rival of the Greenwood elves.",
   "tips": [
     "When it vanishes, turn around: it's behind you.",

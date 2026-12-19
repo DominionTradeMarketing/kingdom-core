@@ -42,7 +42,7 @@ ROOT_METHODS = {"mapNames": "map", "townNpcs": "npcs", "mounts": "mounts", "clas
                 "qualityOfLife": "qol", "heldWeapons": "weapons", "nagaGate": "naga", "fastTravel": "travel",
                 "enemies": "enemies", "rareBosses": "bosses", "clan": "clan",
                 "combat": "combat", "wildSites": "wild", "ambience": "ambience", "towers": "towers",
-                "lighting": "lighting"}
+                "roads": "roads", "lighting": "lighting"}
 
 
 def playtest_client_sections(text, changed_lines, rules):

@@ -34,9 +34,6 @@ import net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent;
  * Spawn eggs, spawners and commands ignore the rings.
  */
 public final class EnemySpawns {
-    /** Caves and the deep: below this height, under a roof. */
-    public static final int CAVE_MAX_Y = 40;
-
     private static int centerX, centerZ;
     private static long centerCheckedAt = Long.MIN_VALUE;
     private static final Map<UUID, Integer> LAST_TIER = new HashMap<>();
@@ -50,6 +47,27 @@ public final class EnemySpawns {
 
     private static final Extra ANYWHERE = (l, p, r) -> true;
     private static final Extra SURFACE = (l, p, r) -> l.canSeeSky(p);
+    /**
+     * Gloom Slimes (the mage's tier 3 gear part): any cave or roofed spot at any depth and in any light, and open
+     * ground once it's dark. They used to need a dark cave below Y 40 (the Hollows), and a mage spent an hour
+     * finding none (2026-12-18). The other cave enemies keep their depth layers (rules/DepthLayers): their
+     * hints say how deep.
+     */
+    private static final Extra GLOOM = (l, p, r) -> roofed(l, p) || l.getMaxLocalRawBrightness(p) <= 4;
+
+    /** Under at least a few blocks of roof (caves, overhangs), going by the terrain height so it needs no light data. */
+    public static boolean roofed(ServerLevelAccessor level, BlockPos pos) {
+        return pos.getY() < level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, pos.getX(), pos.getZ()) - 3;
+    }
+
+    /** Extra words for the "where" hints of enemies whose rule isn't plain caves or plain night. */
+    private static final Map<EntityType<?>, String> NOTES = new HashMap<>();
+
+    /** "in caves, or anywhere at night" for enemies with a special rule, else null. */
+    @javax.annotation.Nullable
+    public static String note(EntityType<?> type) {
+        return NOTES.get(type);
+    }
 
     /**
      * Underground only (no sky, a few blocks under the ground top: world/Depths), at or below {@code maxY}. The
@@ -109,7 +127,8 @@ public final class EnemySpawns {
         monster(event, ModEnemies.WEREWOLF.get(), 3, SURFACE, true);
         slime(event, ModEnemies.BOG_SLIME.get(), 1, ANYWHERE, false);
         slime(event, ModEnemies.SHALE_SLIME.get(), 2, ANYWHERE, false);
-        slime(event, ModEnemies.GLOOM_SLIME.get(), 2, HOLLOWS_DOWN, false);
+        slime(event, ModEnemies.GLOOM_SLIME.get(), 2, GLOOM, false);
+        NOTES.put(ModEnemies.GLOOM_SLIME.get(), "in any cave, or anywhere at night");
         monster(event, ModEnemies.ROAD_BANDIT.get(), 1, SURFACE, false);
         monster(event, ModEnemies.TUNNEL_GOBLIN.get(), 1, UNDERGROUND, false);
         monster(event, ModEnemies.CARRION_GHOUL.get(), 2, SURFACE, true);

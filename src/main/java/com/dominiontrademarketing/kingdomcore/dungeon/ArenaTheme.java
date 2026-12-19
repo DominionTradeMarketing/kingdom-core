@@ -69,7 +69,7 @@ public final class ArenaTheme {
     }
 
     public static final List<String> IDS = List.of("naga", "lich", "minoshroom", "hydra", "knight_phantom", "ur_ghast", "alpha_yeti", "snow_queen",
-            "drowned_bishop");
+            "drowned_bishop", "forge_titan", "rootmother");
 
     /** The theme with this id, or the Naga's courtyard if unknown. Built fresh each time so blocks resolve after mods load. */
     public static ArenaTheme get(String id) {
@@ -82,6 +82,8 @@ public final class ArenaTheme {
             case "alpha_yeti" -> alphaYeti();
             case "snow_queen" -> snowQueen();
             case "drowned_bishop" -> drownedBishop();
+            case "forge_titan" -> forgeTitan();
+            case "rootmother" -> rootmother();
             default -> naga();
         };
     }
@@ -397,6 +399,73 @@ public final class ArenaTheme {
         t.sceneryLogs = of(b(Blocks.MANGROVE_LOG), b(Blocks.MANGROVE_LOG), b(Blocks.DARK_OAK_LOG));
         t.sceneryLeaves = new BlockState[] {b(Blocks.MANGROVE_LEAVES), null, null};
         t.plants = of(b(Blocks.SEA_PICKLE), b(Blocks.SEA_PICKLE), b(Blocks.BROWN_MUSHROOM), b(Blocks.MOSS_CARPET));
+        return t;
+    }
+
+    /** Kharzul's molten foundry: basalt and blackstone floors, iron and copper trim, lava glow, red badlands outside. */
+    private static ArenaTheme forgeTitan() {
+        ArenaTheme t = new ArenaTheme("forge_titan", "Forge Titan's molten foundry");
+        BlockState basalt = b(Blocks.SMOOTH_BASALT), black = b(Blocks.POLISHED_BLACKSTONE), bricks = b(Blocks.POLISHED_BLACKSTONE_BRICKS);
+        t.top = of(b(Blocks.RED_SAND), b(Blocks.RED_SAND), b(Blocks.TERRACOTTA), b(Blocks.ORANGE_TERRACOTTA), b(Blocks.RED_TERRACOTTA),
+                b(Blocks.COARSE_DIRT), basalt);
+        t.under = b(Blocks.TERRACOTTA);
+        t.base = b(Blocks.DEEPSLATE);
+        t.plaza = of(black, black, bricks, basalt, b(Blocks.DEEPSLATE_TILES));
+        t.plazaEdge = b(Blocks.WAXED_CUT_COPPER);
+        t.path = of(bricks, b(Blocks.CRACKED_POLISHED_BLACKSTONE_BRICKS), basalt, b(Blocks.COBBLED_DEEPSLATE));
+        t.pillar = b(Blocks.POLISHED_BLACKSTONE_WALL);
+        t.pillarAlt = b(Blocks.DEEPSLATE_BRICK_WALL);
+        t.pillarBroken = b(Blocks.BLACKSTONE_WALL);
+        t.pillarHead = b(Blocks.SHROOMLIGHT);
+        t.pillarBase = b(Blocks.CHISELED_POLISHED_BLACKSTONE);
+        t.pillarSlabs = of(b(Blocks.POLISHED_BLACKSTONE_SLAB), b(Blocks.DEEPSLATE_TILE_SLAB));
+        t.light = b(Blocks.LANTERN);
+        t.wallLight = b(Blocks.LANTERN);
+        t.wall = of(bricks, b(Blocks.BLACKSTONE), b(Blocks.CRACKED_POLISHED_BLACKSTONE_BRICKS), b(Blocks.IRON_BLOCK), b(Blocks.DEEPSLATE_BRICKS));
+        t.wallSlab = b(Blocks.POLISHED_BLACKSTONE_BRICK_SLAB);
+        t.wallCarpet = b(Blocks.BLACK_CARPET);
+        t.bush = null; // a foundry floor: no shrubs
+        t.smallTreeLog = null;
+        t.edge = b(Blocks.POLISHED_BLACKSTONE_BRICKS);
+        t.edgeTop = b(Blocks.IRON_BARS);
+        t.edgeHeight = 6;
+        t.scenery = Scenery.DEAD_TREES;
+        t.sceneryLogs = of(b(Blocks.DARK_OAK_LOG), b(Blocks.BASALT), b(Blocks.BLACKSTONE));
+        t.sceneryLeaves = new BlockState[] {null, null, null};
+        t.plants = of(b(Blocks.CHAIN), b(Blocks.LANTERN), b(Blocks.CHAIN));
+        t.magmaPools = true;
+        return t;
+    }
+
+    /** Vorath's blighted grove: podzol and rooted dirt, mossy old stone, dark oak and mangrove roots, amber froglights. */
+    private static ArenaTheme rootmother() {
+        ArenaTheme t = new ArenaTheme("rootmother", "Rootmother's blighted grove");
+        BlockState mossy = b(Blocks.MOSSY_STONE_BRICKS), cobble = b(Blocks.MOSSY_COBBLESTONE), mud = b(Blocks.MUD_BRICKS);
+        t.top = of(b(Blocks.PODZOL), b(Blocks.PODZOL), b(Blocks.ROOTED_DIRT), b(Blocks.COARSE_DIRT), b(Blocks.MOSS_BLOCK), b(Blocks.MYCELIUM));
+        t.under = b(Blocks.ROOTED_DIRT);
+        t.base = b(Blocks.DEEPSLATE);
+        t.plaza = of(b(Blocks.MOSS_BLOCK), b(Blocks.MOSS_BLOCK), mud, cobble, b(Blocks.ROOTED_DIRT));
+        t.plazaEdge = b(Blocks.MUDDY_MANGROVE_ROOTS);
+        t.path = of(mud, cobble, b(Blocks.PACKED_MUD), b(Blocks.COARSE_DIRT));
+        t.pillar = b(Blocks.MOSSY_STONE_BRICK_WALL);
+        t.pillarAlt = b(Blocks.MUD_BRICK_WALL);
+        t.pillarBroken = b(Blocks.MOSSY_COBBLESTONE_WALL);
+        t.pillarHead = b(Blocks.OCHRE_FROGLIGHT);
+        t.pillarBase = b(Blocks.CHISELED_STONE_BRICKS);
+        t.pillarSlabs = of(b(Blocks.MOSSY_STONE_BRICK_SLAB), b(Blocks.MUD_BRICK_SLAB));
+        t.wall = of(mossy, cobble, mud, b(Blocks.DARK_OAK_WOOD), b(Blocks.CRACKED_STONE_BRICKS));
+        t.wallSlab = b(Blocks.MOSSY_STONE_BRICK_SLAB);
+        t.wallCarpet = b(Blocks.MOSS_CARPET);
+        t.bush = b(Blocks.AZALEA_LEAVES);
+        t.smallTreeLog = b(Blocks.DARK_OAK_LOG);
+        t.smallTreeLeaves = b(Blocks.DARK_OAK_LEAVES);
+        t.edge = cobble;
+        t.edgeTop = b(Blocks.MOSSY_COBBLESTONE_WALL);
+        t.edgeHeight = 6;
+        t.scenery = Scenery.DEAD_TREES;
+        t.sceneryLogs = of(b(Blocks.DARK_OAK_LOG), b(Blocks.DARK_OAK_LOG), b(Blocks.MANGROVE_ROOTS));
+        t.sceneryLeaves = new BlockState[] {b(Blocks.DARK_OAK_LEAVES), null, null};
+        t.plants = of(b(Blocks.FERN), b(Blocks.BROWN_MUSHROOM), b(Blocks.MOSS_CARPET), b(Blocks.SHORT_GRASS));
         return t;
     }
 }

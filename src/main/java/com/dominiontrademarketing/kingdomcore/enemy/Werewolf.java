@@ -1,5 +1,6 @@
 package com.dominiontrademarketing.kingdomcore.enemy;
 
+import com.dominiontrademarketing.kingdomcore.enemy.ai.SmartMeleeGoal;
 import javax.annotation.Nullable;
 
 import com.dominiontrademarketing.kingdomcore.KingdomCore;
@@ -32,7 +33,6 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.LeapAtTargetGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
-import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
@@ -100,7 +100,7 @@ public class Werewolf extends HumanoidEnemy implements GeoEntity {
                 return isBeast() && super.canUse();
             }
         });
-        this.goalSelector.addGoal(3, new MeleeAttackGoal(this, 1.2, false));
+        this.goalSelector.addGoal(3, new SmartMeleeGoal(this, 1.2, false));
         this.goalSelector.addGoal(5, new WaterAvoidingRandomStrollGoal(this, 0.8));
         this.goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 8.0f));
         this.goalSelector.addGoal(6, new RandomLookAroundGoal(this));
@@ -162,7 +162,7 @@ public class Werewolf extends HumanoidEnemy implements GeoEntity {
     public boolean doHurtTarget(Entity target) {
         boolean hit = super.doHurtTarget(target);
         if (hit && isBeast()) {
-            triggerAnim("main", "attack");
+            if (!com.dominiontrademarketing.kingdomcore.enemy.ai.EnemyBrain.windUpAnimated(this)) triggerAnim("main", "attack");
             if (target instanceof LivingEntity living) {
                 living.addEffect(new MobEffectInstance(ModEffects.BLEEDING, 100), this);
             }

@@ -101,14 +101,13 @@ public final class SharedLoot {
         return new java.util.ArrayList<>(table.getRandomItems(params));
     }
 
-    /** Into the bag; anything that doesn't fit drops at their feet. */
+    /** Pouch items into the pouch, the rest into the bag; anything that doesn't fit drops at their feet. */
     public static void give(ServerPlayer player, List<ItemStack> items) {
         boolean any = false;
         for (ItemStack stack : items) {
             if (stack.isEmpty()) continue;
             any = true;
-            ItemStack copy = stack.copy();
-            if (!player.getInventory().add(copy) && !copy.isEmpty()) player.drop(copy, false);
+            Pouch.give(player, stack);
         }
         if (any) player.playNotifySound(SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 0.3f, 1.6f);
     }

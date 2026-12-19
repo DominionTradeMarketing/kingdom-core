@@ -17,6 +17,8 @@ import net.minecraft.world.phys.Vec3;
 /** Archer: ranged. Skill arrows need no ammo and can't be picked up. Numbers are Draft. */
 final class ArcherSkills {
     static final String EXPLOSIVE = "kingdom_core_explosive";
+    /** Tag on Arrow Rain arrows. */
+    static final String RAIN = "kingdom_core_rain";
 
     private ArcherSkills() {}
 
@@ -87,36 +89,86 @@ final class ArcherSkills {
         level.playSound(null, at.x, at.y, at.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.7f, 1.4f);
     }
 
+    /** Arrow Rain (Draft numbers): 6 waves half a second apart on a circle 4 blocks wide. */
+    static final int RAIN_WAVES = 6;
+    static final int RAIN_ARROWS = 6;
+    /** Arrows per wave that fall on enemies standing in the circle; the rest scatter. */
+    static final int RAIN_AIMED = 3;
+    static final double RAIN_RADIUS = 4;
+    /** A falling rain arrow lands for 3 (speed 2 x this, rounded up). */
+    static final double RAIN_BASE_DAMAGE = 1.4;
+    /** The same hit dealt directly when the ceiling is too low for an arrow to fall. */
+    static final float RAIN_DIRECT_DAMAGE = 3f;
+
     private static boolean arrowRain(ServerPlayer p) {
-        Vec3 target = Abilities.lookPoint(p, 30);
+        Vec3 target = Abilities.groundTarget(p, 30);
         ServerLevel level = p.serverLevel();
-        Abilities.repeat(p.server, 6, 10, () -> {
-            for (int i = 0; i < 6; i++) {
-                double x = target.x + (p.getRandom().nextDouble() - 0.5) * 8;
-                double z = target.z + (p.getRandom().nextDouble() - 0.5) * 8;
-                Arrow a = new Arrow(level, p, new ItemStack(Items.ARROW), null);
-                a.setPos(x, target.y + 12, z);
-                a.setDeltaMovement(0, -2.0, 0);
-                a.setBaseDamage(2.5);
-                a.pickup = AbstractArrow.Pickup.DISALLOWED;
-                a.addTag(Abilities.SKILL_PROJECTILE);
-                level.addFreshEntity(a);
-            }
-        });
-        Abilities.ring(level, ParticleTypes.CRIT, target, 4, 20);
+        Abilities.repeat(p.server, RAIN_WAVES, 10, () -> rainWave(p, level, target));
+        Abilities.ring(level, ParticleTypes.CRIT, target, RAIN_RADIUS, 20);
         shootSound(p, 0.5f);
         return true;
     }
 
-    private static boolean piercingShot(ServerPlayer p) {
+    /**
+     * One wave of Arrow Rain. Arrows start under the ceiling (or 12 blocks up in the open), never inside or above it,
+     * so the skill works in caves, dungeons and houses. Up to {@link #RAIN_AIMED} arrows fall on enemies in the circle.
+     */
+    static void rainWave(ServerPlayer p, ServerLevel level, Vec3 target) {
+        int left = RAIN_ARROWS;
+        for (LivingEntity t : Abilities.enemiesNear(p, target, RAIN_RADIUS)) {
+            if (left <= RAIN_ARROWS - RAIN_AIMED) break;
+            rainOn(p, level, t);
+            left--;
+        }
+        for (; left > 0; left--) {
+            double angle = p.getRandom().nextDouble() * Math.PI * 2;
+            double dist = Math.sqrt(p.getRandom().nextDouble()) * RAIN_RADIUS;
+            Vec3 foot = new Vec3(target.x + Math.cos(angle) * dist, target.y + 0.5, target.z + Math.sin(angle) * dist);
+            double room = Abilities.headroom(level, foot, 12);
+            if (room >= 1) rainArrow(p, level, foot.x, foot.y + room - 0.3, foot.z);
+        }
+    }
+
+    /**
+     * One arrow onto an enemy, from at most 3 blocks over its head so it lands within 2 ticks and a walking enemy
+     * can't step out from under it. With no room overhead the enemy is hit directly.
+     */
+    private static void rainOn(ServerPlayer p, ServerLevel level, LivingEntity t) {
+        double top = t.getY() + t.getBbHeight();
+        Vec3 head = new Vec3(t.getX(), top + 0.05, t.getZ());
+        double room = Abilities.headroom(level, head, 3.3);
+        if (room < 0.9) {
+            Abilities.hit(p, t, RAIN_DIRECT_DAMAGE);
+            level.sendParticles(ParticleTypes.CRIT, t.getX(), top, t.getZ(), 6, 0.2, 0.2, 0.2, 0.1);
+            return;
+        }
+        rainArrow(p, level, head.x, head.y + room - 0.3, head.z);
+    }
+
+    private static void rainArrow(ServerPlayer p, ServerLevel level, double x, double y, double z) {
+        Arrow a = new Arrow(level, p, new ItemStack(Items.ARROW), null);
+        a.setPos(x, y, z);
+        a.setDeltaMovement(0, -2.0, 0);
+        a.setBaseDamage(RAIN_BASE_DAMAGE);
+        a.pickup = AbstractArrow.Pickup.DISALLOWED;
+        a.addTag(Abilities.SKILL_PROJECTILE);
+        a.addTag(RAIN);
+        level.addFreshEntity(a);
+        // Spent arrows don't pile up on the floor.
+        Abilities.later(p.server, 60, a::discard);
+    }
+
+    static boolean piercingShot(ServerPlayer p) {
         Vec3 eye = p.getEyePosition();
-        Vec3 end = eye.add(p.getViewVector(1f).scale(30));
-        Vec3 dir = end.subtract(eye).normalize();
+        // Stops at the first wall: it goes through enemies, not through stone.
+        double reach = Abilities.sightReach(p, 30);
+        Vec3 dir = p.getViewVector(1f).normalize();
+        Vec3 end = eye.add(dir.scale(reach));
         ServerLevel level = p.serverLevel();
         for (LivingEntity t : Abilities.enemiesNear(p, eye.add(dir.scale(15)), 16)) {
             Vec3 mid = t.position().add(0, t.getBbHeight() / 2, 0);
             double along = mid.subtract(eye).dot(dir);
-            if (along < 0 || along > 30) continue;
+            if (along < 0 || along > reach + t.getBbWidth() / 2) continue;
             Vec3 closest = eye.add(dir.scale(along));
             if (closest.distanceTo(mid) <= t.getBbWidth() / 2 + 0.8) Abilities.hit(p, t, 9f);
         }

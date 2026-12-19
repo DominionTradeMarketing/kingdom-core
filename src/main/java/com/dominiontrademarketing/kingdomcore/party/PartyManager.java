@@ -219,7 +219,7 @@ public final class PartyManager {
         var r = com.dominiontrademarketing.kingdomcore.data.KingdomData.get(player.server).player(player.getUUID());
         d.action("minecraft:totem_of_undying", "Companions", r.companions.isEmpty()
                 ? "Allies who fight beside you. Your first: the Cleric, after the Naga"
-                : "What each one does, and call one (G key)", "kingdom companion");
+                : "Call one, name it, change its look (Companions tab)", "kingdom companion");
         d.close("Close");
         ClientSync.openDialog(player, d);
     }

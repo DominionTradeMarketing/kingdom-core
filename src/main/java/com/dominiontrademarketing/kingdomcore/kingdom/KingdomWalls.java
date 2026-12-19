@@ -63,7 +63,7 @@ public final class KingdomWalls {
         Clan.PlacedModule keep = clan.firstOf("keep");
         if (keep == null || keep.blueprint == 0) return false; // wait until the Keep is finished
         String theme = theme(clan);
-        return theme != null && (clan.wallTier != clan.tier || !theme.equals(clan.wallTheme));
+        return theme != null && (clan.wallTier != clan.tier || !theme.equals(clan.wallTheme) || clan.wallBuild != BUILD);
     }
 
     /**
@@ -83,7 +83,7 @@ public final class KingdomWalls {
         }
         int level0 = WallLayout.level(clan.tier);
         List<ModuleBuilder.Op> ops = new ArrayList<>();
-        boolean sameSpot = clan.wallTier == clan.tier && !clan.walls.isEmpty();
+        boolean sameSpot = clan.wallTier == clan.tier && !clan.walls.isEmpty() && clan.wallBuild == BUILD;
         if (sameSpot) {
             // only the theme changed: swap each piece's blocks in place, player-changed blocks stay
             for (Clan.PlacedModule m : clan.walls) {
@@ -95,16 +95,30 @@ public final class KingdomWalls {
             for (Clan.PlacedModule old : clan.walls) ops.addAll(ModuleBuilder.removeOps(level, ModuleBlocks.blocks(old), old.origin.getY()));
             clan.walls.clear();
             int skipped = 0;
+            // every piece and the ground under it
+            List<WallLayout.Piece> pieces = new ArrayList<>();
+            List<ModuleDefinition> defs = new ArrayList<>();
+            List<Area> spots = new ArrayList<>();
             for (WallLayout.Piece p : WallLayout.layout(land)) {
                 ModuleDefinition def = Definitions.modules().get(p.module());
                 if (def == null) continue;
-                int lv = Math.min(def.maxLevel(), level0);
                 Area f = WallLayout.footprint(clan.heartDim, p, def.sizeX(), def.sizeZ());
                 if (otherKingdom(level, clan, f)) {
                     skipped++;
                     continue;
                 }
-                int y = groundY(level, f);
+                pieces.add(p);
+                defs.add(def);
+                spots.add(f);
+            }
+            int[] ys = heights(level, pieces, spots, level0 <= 1 ? 2 : 3);
+            int deep = Math.max(Definitions.kingdom().maxFoundation(), FOUNDATION);
+            for (int i = 0; i < pieces.size(); i++) {
+                WallLayout.Piece p = pieces.get(i);
+                ModuleDefinition def = defs.get(i);
+                Area f = spots.get(i);
+                int lv = Math.min(def.maxLevel(), level0);
+                int y = ys[i];
                 int height = Planner.height(def, lv);
                 if (blocked(level, clan, f, y, height)) {
                     skipped++;
@@ -115,13 +129,14 @@ public final class KingdomWalls {
                 clan.walls.add(m);
                 ModuleBuilder.evacuate(level, f.minX(), f.minZ(), f.maxX(), f.maxZ(), y - 2, y + height + 6, inside(level, clan, f));
                 ops.addAll(ModuleBuilder.placeOps(level, ModuleBlocks.blocks(m), m.origin, f.maxX() - f.minX() + 1, f.maxZ() - f.minZ() + 1,
-                        height, true, ModuleBlocks.state(theme, "FOUNDATION", 0), Definitions.kingdom().maxFoundation()));
+                        height, true, ModuleBlocks.state(theme, "FOUNDATION", 0), deep));
             }
             if (skipped > 0) KingdomCore.LOGGER.info("Clan {}: {} wall pieces skipped (player blocks or a neighbour in the way)", clan.name, skipped);
         }
         boolean first = clan.wallTier < 0;
         clan.wallTier = clan.tier;
         clan.wallTheme = themeId;
+        clan.wallBuild = BUILD;
         KingdomData.get(level.getServer()).setDirty();
         MinecraftServer server = level.getServer();
         KingdomCore.LOGGER.info("Clan {}: building the wall ring ({} pieces, level {}, {} blocks)", clan.name, clan.walls.size(), level0, ops.size());
@@ -139,6 +154,23 @@ public final class KingdomWalls {
     static Area footprint(Clan.PlacedModule m) {
         ModuleDefinition def = Definitions.modules().get(m.module);
         return def == null ? null : Planner.footprint(m, def, Area.OVERWORLD);
+    }
+
+    /** The way the ring is built now. Raise it when the ring's shape or heights change: standing rings are rebuilt once. */
+    static final int BUILD = 2;
+    /** How far down a wall's foundation reaches where the ground falls away under it. */
+    static final int FOUNDATION = 24;
+
+    /**
+     * The height each piece stands at, so the ring reads as one wall on rolling ground (play test 2026-12-18: wall
+     * sections didn't meet each other): every piece starts on its own ground, then a piece more than {@code step}
+     * blocks below a neighbour is raised to within a step of it (its foundation reaches down to the ground).
+     */
+    static int[] heights(ServerLevel level, List<WallLayout.Piece> pieces, List<Area> spots, int step) {
+        int n = pieces.size();
+        int[] raw = new int[n];
+        for (int i = 0; i < n; i++) raw[i] = groundY(level, spots.get(i));
+        return WallLayout.level(raw, spots, step);
     }
 
     /** The middle ground height under a footprint (corners and centre, like the Planner). */

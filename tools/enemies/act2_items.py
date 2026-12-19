@@ -68,4 +68,89 @@ BISHOP_TROPHY = [
 ]
 draw(BISHOP_TROPHY, {"o": "101418", "R": "3a5e62", "D": "1a2e36", "G": "d0aa48", "Y": "a07c28",
                      "b": "8a5e2a", "B": "b88a44", "d": "5a3a1a", "k": "1e1208", "y": "6aae8c"}, "drowned_bishop_trophy")
+# Emberiron: a dark iron ingot with glowing orange seams (Kharzul the Forge Titan, gear tier 12 part).
+EMBERIRON = [
+    "................",
+    "................",
+    "................",
+    "................",
+    "......oooooooo..",
+    ".....oLLHHHHMo..",
+    "....oLHHEHHMDo..",
+    "...oLHHEYEMMDo..",
+    "..oLHHHHEMMDDo..",
+    "..oHMMEMMMDDo...",
+    "..oMMEYEMDDo....",
+    "..oDDDEDDDo.....",
+    "..ooooooooo.....",
+    "................",
+    "................",
+    "................",
+]
+draw(EMBERIRON, {"o": "121214", "L": "8a8e96", "H": "5c6068", "M": "3e4148", "D": "24262b", "E": "ff7a1e", "Y": "ffd25a"}, "emberiron")
+
+# Forge Titan trophy: his iron visor with the glowing eye slit and a brass crest.
+TITAN_TROPHY = [
+    "................",
+    "......oooo......",
+    ".....oGGGGo.....",
+    "....oYGGGGYo....",
+    "...oooooooooo...",
+    "..oLHHHHHHHHMo..",
+    "..oHHMMMMMMHDo..",
+    "..oHoEEYYEEoDo..",
+    "..oHMMMMMMMMDo..",
+    "..oHMbMMMMbMDo..",
+    "..oMMMMMMMMDDo..",
+    "..oMbMoooMbDDo..",
+    "...oMMoEEoDDo...",
+    "....ooooooooo...",
+    "................",
+    "................",
+]
+draw(TITAN_TROPHY, {"o": "101012", "L": "8a8e96", "H": "5c6068", "M": "3e4148", "D": "24262b", "E": "ff7a1e", "Y": "ffd25a",
+                    "G": "c8962e", "b": "d0aa48"}, "forge_titan_trophy")
+# Heartwood: a chunk of dark blighted wood with a glowing amber heart (Vorath the Rootmother, gear tier 13 part).
+HEARTWOOD = [
+    "................",
+    "................",
+    ".....oooooo.....",
+    "....oLLHHHMo....",
+    "...oLHHMMMMDo...",
+    "..oLHMAAAMMDo...",
+    "..oHMAAYYAMDDo..",
+    "..oHMAYWYAMPDo..",
+    "..oHMAAYYAMDDo..",
+    "..oMPMAAAMDDo...",
+    "...oMMMMMDDDo...",
+    "....oDDPDDDo....",
+    ".....oooooo.....",
+    "................",
+    "................",
+    "................",
+]
+draw(HEARTWOOD, {"o": "140c08", "L": "7a5236", "H": "5e3e28", "M": "44291a", "D": "2c1a10", "P": "6a3a8e",
+                 "A": "c8781a", "Y": "ffc23a", "W": "fff0b0"}, "heartwood")
+
+# Rootmother trophy: her bark face with amber eyes under a crown of thorn branches.
+ROOT_TROPHY = [
+    "..p....p....p...",
+    "..oP..oPo..Po...",
+    "...oB.oBo.Bo....",
+    "...oBBoBoBBo....",
+    "....oBBBBBo.....",
+    "...oLHHHHHMo....",
+    "..oLHHMMMMMDo...",
+    "..oHoYYMMYYoDo..",
+    "..oHMooMMooMDo..",
+    "..oHMMMDDMMMDo..",
+    "..oMMPMMMMPDDo..",
+    "...oMMoAAoMDo...",
+    "...oDMMooMDDo...",
+    "....oDDDDDDo....",
+    ".....oooooo.....",
+    "................",
+]
+draw(ROOT_TROPHY, {"o": "140c08", "L": "7a5236", "H": "5e3e28", "M": "44291a", "D": "2c1a10", "P": "6a3a8e", "p": "9a62c0",
+                   "B": "3a2416", "A": "c8781a", "Y": "ffc23a"}, "rootmother_trophy")
 print("wrote item icons")

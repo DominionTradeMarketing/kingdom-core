@@ -83,7 +83,7 @@ public final class WildsSpawner {
             if (player.isSpectator() || player.isCreative() || !player.isAlive()) continue;
             // caves are where you go to fight: checked twice as often down there
             if (level.getRandom().nextDouble() < (underground(level, player.blockPosition()) ? CAVE_CHANCE : CHANCE)) trySpawn(level, player.blockPosition(), level.getRandom(),
-                    com.dominiontrademarketing.kingdomcore.quest.QuestHunt.targets(player));
+                    com.dominiontrademarketing.kingdomcore.quest.QuestHunt.prey(player));
             if (level.getRandom().nextDouble() < ANIMAL_CHANCE) tryWildlife(level, player.blockPosition(), level.getRandom());
         }
     }

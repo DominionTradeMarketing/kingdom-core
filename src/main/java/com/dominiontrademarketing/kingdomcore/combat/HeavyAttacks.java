@@ -55,7 +55,7 @@ public final class HeavyAttacks {
     }
 
     /** True if the player's melee hit happening now is heavy. */
-    static boolean isHeavyNow(ServerPlayer p) {
+    public static boolean isHeavyNow(ServerPlayer p) {
         return !following && Long.valueOf(p.server.getTickCount()).equals(HEAVY_TICK.get(p.getUUID()));
     }
 

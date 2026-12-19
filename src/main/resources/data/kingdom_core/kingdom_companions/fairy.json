@@ -7,6 +7,12 @@
   "scale": 1.0,
   "flies": true,
   "icon": "minecraft:glow_berries",
+  "look_name": "Violet",
+  "looks": {
+    "rose": { "name": "Rose", "texture": "kingdom_core:textures/entity/companion_fairy_rose.png" },
+    "leaf": { "name": "Leaf", "texture": "kingdom_core:textures/entity/companion_fairy_leaf.png" },
+    "frost": { "name": "Frost", "texture": "kingdom_core:textures/entity/companion_fairy_frost.png" }
+  },
   "summary": "A tiny glowing fairy that rides on your shoulder. Zaps monsters with sparkles, tosses the one you fight into the air for a moment, and mends you a little when you're low.",
   "ability": "fairy",
   "amount": 8,

@@ -88,6 +88,16 @@ rebuilt; until then their problems are reported as notes.
   still open at scale 3 or more; vanilla screens use the player's scale. Code: `Nav.wantedScale`.
 - **Titles** ("Hall cleared", "Wave 2", "Raid!") are a small banner near the top (2x text, subtitle 1x, thin strip),
   gone within about two seconds, never giant letters across the middle of a fight. Code: `TitleBanner`.
+- **The bottom cluster and the Tab player list are one step bigger** than the rest of the HUD: 3 screen pixels per font
+  pixel at 1080p (1.5x). That covers the hotbar, health and level bars, coin and counter chips, skill slots, held item
+  name, mount bars and the player list rows. They are what a player reads mid-fight, and at 2 px they were too small
+  (person, 2026-12-18). Always a whole number of screen pixels, never more than the player's own GUI scale. Code:
+  `Nav.bottomScale`, `Nav.pushBottom`, `Nav.pushTop`.
+- **The held item's name sits above the chips**, not across them (vanilla's spot is where the counter and coin chips
+  are). Chat lifts above that line too.
+- **Riding keeps our HUD.** Health, level bar, chips and skill slots stay; vanilla's hearts, armor, mount icons and jump
+  meter never come back. The mount gets one row above the chips: "Mount" health on the left and "Wings" (flying
+  mounts) or "Jump" charge (the others) on the right. Code: `VitalsHud.mountRow`.
 
 ## Clan crests (added 2026-12-18)
 
@@ -95,3 +105,10 @@ A clan's crest (picked in the Kingdom Book) is shown small wherever the clan or 
 name tags and in the player list (a 9 px glyph in the `kingdom_core:icons` font), on the corner of the face in party
 frames (10 px), in the header of a player's profile (22 px), in the Kingdom Book header, and as the kingdom's icon on
 the minimap and world map. Code: `client/Crest`; the HUD sync sends `crests` and `clanCrests`.
+
+## Crafting NPC screens (added 2026-12-18)
+- Asked by the person on the Blacksmith: "Why is this all at the bottom?", "This is hidden", "remake the blacksmith menu to be better". The old screen was one long dialog list: ten tiers first, the pieces you can upgrade last, the rest behind "More".
+- An NPC with several jobs gets `client/WorkbenchScreen` instead of a dialog, after the tabbed crafting windows of other RPGs (Diablo 4 blacksmith, WoW crafting): header with coins, one progress strip (a pip per tier), a tab per job, the tab's choices as a list on the left, the chosen one's details and one big button on the right.
+- Rules: the first tab is the thing players come for and opens on the first row that is ready; a number on the tab says how many are ready; nothing is behind "More"; every need shows have / need in green or red and where it comes from; keys 1-9 pick a tab, Up/Down a row, Enter presses the button.
+- The Blacksmith (`npc/BlacksmithMenu`): Upgrade, Alloys, Reforge, Extras (amulet, Silver Edge), Salvage, Shop. Rows that other systems add with `ClientSync.Dialog` are converted as they are, so those systems need no change. Without a class he is still the short dialog that sends you to the Class Master.
+- The play test opens it as a Warrior and runs the layout and readability checks on the Upgrade, Alloys and Extras tabs.

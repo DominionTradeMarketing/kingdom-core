@@ -2,6 +2,12 @@
   "_comment": "Ranged damage. Every interval calls lightning on the monster it fights (amount = damage, no fire). Rebalanced 2026-12-18 (8 every 6 s). Draft numbers.",
   "name": "Stormcaller",
   "role": "Damage (ranged)",
+  "look_name": "Traveler",
+  "looks": {
+    "storm_robes": { "name": "Storm Robes", "texture": "kingdom_core:textures/entity/companion/stormcaller_storm_robes.png" },
+    "thunder_sage": { "name": "Thunder Sage", "texture": "kingdom_core:textures/entity/companion/stormcaller_thunder_sage.png" },
+    "tempest": { "name": "Tempest", "texture": "kingdom_core:textures/entity/companion/stormcaller_tempest.png" }
+  },
   "summary": "Stays back and throws spark bolts at whatever you fight, and calls lightning on a monster every few seconds. No fires, never hits friends.",
   "ability": "lightning",
   "amount": 6,

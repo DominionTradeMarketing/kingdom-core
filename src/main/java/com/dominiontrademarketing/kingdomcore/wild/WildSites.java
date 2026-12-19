@@ -410,7 +410,7 @@ public final class WildSites {
         for (ItemStack st : loot) {
             if (st.isEmpty()) continue;
             if (next < slots.size()) share.set(slots.get(next++), st);
-            else if (!p.getInventory().add(st)) p.drop(st, false);
+            else com.dominiontrademarketing.kingdomcore.qol.Pouch.give(p, st);
         }
         be.looted.add(p.getUUID());
         be.setChanged();
@@ -426,6 +426,7 @@ public final class WildSites {
                     .append(Chat.button("Read", "/kingdom journal", "Open your journal", ChatFormatting.GOLD)));
         }
         data.setDirty();
+        com.dominiontrademarketing.kingdomcore.relic.Relics.onCacheOpened(p);
         level.playSound(null, be.getBlockPos(), SoundEvents.CHEST_OPEN, SoundSource.BLOCKS, 0.7f, 0.9f);
         p.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.4f, 1.4f);
         ClientSync.sync(p, true);
@@ -519,6 +520,7 @@ public final class WildSites {
             }
             if (!hints.isEmpty()) d.line("§8Look in: " + String.join(", ", hints) + ".");
         }
+        d.button("Legendary relics", "kingdom relics", "Seven relics rest in the world. See your clues.");
         d.close("Close");
         ClientSync.openDialog(p, d);
         return Component.empty();

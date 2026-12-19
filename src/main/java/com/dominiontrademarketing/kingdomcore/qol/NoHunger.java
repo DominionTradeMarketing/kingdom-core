@@ -86,7 +86,7 @@ public final class NoHunger {
         if (food == null) return;
         float heal = healFor(food.nutrition(), player.getMaxHealth());
         if (player.hasEffect(MobEffects.HUNGER)) heal *= 0.5f;
-        if (Curses.VAMPIRE.equals(Curses.curseOf(player))) heal *= 0.5f;
+        if (Curses.foodHalved(player)) heal *= 0.5f;
         heal *= (float) com.dominiontrademarketing.kingdomcore.accessory.Accessories.charmValue(player, "herbalists_charm", "herbalist_heal", 1.0);
         if (heal > 0) player.heal(heal);
         hold(player.getFoodData());
