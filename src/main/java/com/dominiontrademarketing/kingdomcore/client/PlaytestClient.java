@@ -2645,6 +2645,8 @@ public final class PlaytestClient {
                 if (paved * 10 < cells * 7) return "only " + paved + " of " + cells + " road cells are paved (chat: " + chatSince() + ")";
                 if (step > 1) return "the road has a step of " + step + " blocks (chat: " + chatSince() + ")";
                 if (chatSince().contains("NO route")) return "the road is a straight line, no route was found (chat: " + chatSince() + ")";
+                var cut = java.util.regex.Pattern.compile("deepest cut (\\d+)").matcher(chatSince());
+                if (cut.find() && Integer.parseInt(cut.group(1)) > 4) return "the road cuts " + cut.group(1) + " blocks deep into the land: a pit beside it (chat: " + chatSince() + ")";
                 // a full-block step every other cell is a staircase to jump up, not a road
                 return jumps * 4 > paved ? "the road is a staircase: " + jumps + " jumps in " + paved + " paved cells (chat: " + chatSince() + ")" : null;
             });

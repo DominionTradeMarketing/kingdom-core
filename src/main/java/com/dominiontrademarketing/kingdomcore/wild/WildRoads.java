@@ -65,6 +65,10 @@ public final class WildRoads {
     static final int LAMP_EVERY = 40;
     /** No routing closer than this to the town's middle: that land and its roads belong to the town. */
     static final int TOWN_KEEP_OUT = 285;
+    /** The deepest a road cuts into the land, and the highest bank it is built up on. */
+    static final int CUT_MAX = 4, FILL_MAX = 5;
+    /** The deepest cut of the stretches built since the last reset (for the report). */
+    static int lastCut;
     /**
      * Roads stay this far from a marked cave entrance's outside spot: its stairway runs up to 40 blocks on from there,
      * plus 6 blocks clear around it (a road once filled an old stairwell with dirt and put a post in it).
@@ -393,6 +397,16 @@ public final class WildRoads {
             towerSpots = tw;
         }
         if (!s.towerEnds) fixTowerEnds(server, s);
+        if (!s.trenchesChecked) {
+            // one time: every stretch built before cuts were capped is laid again when someone comes near
+            // (a stretch skipped for someone's build is skipped again by the same check)
+            for (String k : new ArrayList<>(s.done)) {
+                s.done.remove(k);
+                s.rebuild.add(k);
+            }
+            s.trenchesChecked = true;
+            s.setDirty();
+        }
         if (!s.bridgesFixed) fixBridges(server, level, s, end);
         for (ServerPlayer p : level.players()) {
             for (Road r : s.roads) {
@@ -404,6 +418,7 @@ public final class WildRoads {
                     if (Math.hypot(mid[0] - p.getX(), mid[1] - p.getZ()) > 200) continue;
                     Result res = buildSegment(level, s, r, seg, false);
                     if (res == Result.WAIT) continue;
+                    s.rebuild.remove(key);
                     RESULTS.put(key, res == Result.BUILT ? "built (" + (lastPath + lastBridge + lastFord) + " blocks)" : "skipped: " + lastSkip);
                     s.done.add(key);
                     s.setDirty();
@@ -790,6 +805,14 @@ public final class WildRoads {
         for (int i = 0; i < m; i++) {
             int[] c = cells.get(c0 + i);
             nat[i] = RoadKit.naturalTop(level, c[0], c[1]);
+            // a road laid before: the land it was cut into is the land beside the cut (an older build cut trenches
+            // twenty deep through ridges, person 2026-12-19: "random holes I keep falling in")
+            if (roadMade(level.getBlockState(new BlockPos(c[0], nat[i], c[1])))) {
+                int sx = -Integer.signum(c[3]), sz = Integer.signum(c[2]);
+                if (sx == 0 && sz == 0) sx = 1;
+                int side = Math.min(RoadKit.naturalTop(level, c[0] + sx * 7, c[1] + sz * 7), RoadKit.naturalTop(level, c[0] - sx * 7, c[1] - sz * 7));
+                if (side > nat[i] + CUT_MAX) nat[i] = side;
+            }
             // water anywhere across the paved width (the centre alone let marsh pools through as a patchwork causeway)
             int px = -Integer.signum(c[3]), pz = Integer.signum(c[2]);
             if (px == 0 && pz == 0) px = 1;
@@ -805,8 +828,8 @@ public final class WildRoads {
         for (int i = from; i < to; i += 3) {
             int[] c = cells.get(i);
             if (fromTown && Math.hypot(c[0] - r.xs()[0], c[1] - r.zs()[0]) < 32) continue;
-            // the tower and its steps at the far end are ours
-            if (r.toKind().equals("tower") && Math.hypot(c[0] - r.xs()[r.xs().length - 1], c[1] - r.zs()[r.zs().length - 1]) < 20) continue;
+            // the far end's own signpost, and a tower and its steps, are ours
+            if (Math.hypot(c[0] - r.xs()[r.xs().length - 1], c[1] - r.zs()[r.zs().length - 1]) < 20) continue;
             int y = nat[i - c0];
             if (OldLandSites.playerMade(level, new BoundingBox(c[0] - 4, y, c[1] - 4, c[0] + 4, y, c[1] + 4), y, y)) {
                 lastSkip = "someone's build beside the road at " + c[0] + " " + y + " " + c[1];
@@ -852,6 +875,17 @@ public final class WildRoads {
             for (int i = 1; i < m; i++) if (i != pinA && i != pinB) h[i] = Math.max(h[i - 1] - 1, Math.min(h[i - 1] + 1, h[i]));
             for (int i = m - 2; i >= 0; i--) if (i != pinA && i != pinB) h[i] = Math.max(h[i + 1] - 1, Math.min(h[i + 1] + 1, h[i]));
         }
+        // never a deep cut or a tall bank: where the land climbs faster than a block a block for long, the passes
+        // above dragged the road far under it and cut a trench as deep as the hill (holes players fell into). The
+        // land wins there: a step bigger than a block is better than a pit (the route keeps such places rare).
+        for (int pass = 0; pass < 2; pass++) {
+            for (int i = 0; i < m; i++) {
+                if (i == pinA || i == pinB || wet[i]) continue;
+                if (i > 0) h[i] = Math.max(h[i - 1] - 1, Math.min(h[i - 1] + 1, h[i]));
+                h[i] = Math.max(nat[i] - CUT_MAX, Math.min(nat[i] + FILL_MAX, h[i]));
+            }
+        }
+        for (int i = 0; i < m; i++) if (!wet[i]) lastCut = Math.max(lastCut, nat[i] - h[i]);
         // a half step: the cell below a one-block step gets a slab when the cell before it is level with it
         boolean[] half = new boolean[m];
         for (int i = 0; i < m; i++) {
@@ -934,6 +968,12 @@ public final class WildRoads {
             out.add(new int[] {c[0], c[1], px, pz});
         }
         return out;
+    }
+
+    /** A block a road lays on top: path, stone steps and slabs. */
+    static boolean roadMade(BlockState s) {
+        return s.is(Blocks.DIRT_PATH) || s.is(Blocks.COBBLESTONE_STAIRS) || s.is(Blocks.MOSSY_COBBLESTONE_STAIRS)
+                || s.is(Blocks.COBBLESTONE_SLAB) || s.is(Blocks.MOSSY_COBBLESTONE_SLAB);
     }
 
     /** The top of a column is a watchtower's stone steps (Watchtowers.approach). */
@@ -1204,6 +1244,7 @@ public final class WildRoads {
 
     private static Component finishAdminBuild(ServerPlayer p, ServerLevel level, Saved s, Road best, List<int[]> cells, int segs) {
         StringBuilder what = new StringBuilder();
+        lastCut = 0;
         for (int seg = 0; seg < segs; seg++) {
             String key = best.id() + ":" + seg;
             if (!s.done.contains(key)) {
@@ -1256,7 +1297,7 @@ public final class WildRoads {
         p.teleportTo(level, c[0] + 0.5, y, c[1] + 0.5, yaw, 12f);
         return Chat.info("ROAD " + best.from() + " to " + best.to() + ", " + best.length() + " blocks, start " + c[0] + " " + y + " " + c[1]
                 + ", paved " + paved + " of " + (n - blocked) + " cells, blocked " + blocked + (blocked > 0 ? " by " + blocker : "") + ", biggest step " + (step / 2.0) + ", jumps " + jumps + ", half steps and stairs " + halves
-                + " (" + ROUTES.getOrDefault(best.id(), "route planned before this start") + "; " + what + ")");
+                + ", deepest cut " + lastCut + " (" + ROUTES.getOrDefault(best.id(), "route planned before this start") + "; " + what + ")");
     }
 
     /**
@@ -1370,6 +1411,9 @@ public final class WildRoads {
         boolean bridgesFixed;
         /** Roads to towers carried on to the foot of the door's steps (fixTowerEnds). */
         boolean towerEnds;
+        /** Stretches being laid again once (trench fix), until they are. */
+        final Set<String> rebuild = new HashSet<>();
+        boolean trenchesChecked;
 
         static Saved get(MinecraftServer server) {
             return server.overworld().getDataStorage().computeIfAbsent(new SavedData.Factory<>(Saved::new, Saved::load, null), FILE);
@@ -1390,6 +1434,9 @@ public final class WildRoads {
             for (String k : heights.getAllKeys()) s.heights.put(k, heights.getInt(k));
             s.bridgesFixed = tag.getBoolean("bridgesFixed");
             s.towerEnds = tag.getBoolean("towerEnds");
+            s.trenchesChecked = tag.getBoolean("trenchesChecked");
+            ListTag rb = tag.getList("rebuild", Tag.TAG_STRING);
+            for (int i = 0; i < rb.size(); i++) s.rebuild.add(rb.getString(i));
             ListTag fix = tag.getList("bridgeFix", Tag.TAG_STRING);
             for (int i = 0; i < fix.size(); i++) s.bridgeFix.add(fix.getString(i));
             return s;
@@ -1418,6 +1465,10 @@ public final class WildRoads {
             tag.put("heights", h);
             tag.putBoolean("bridgesFixed", bridgesFixed);
             tag.putBoolean("towerEnds", towerEnds);
+            tag.putBoolean("trenchesChecked", trenchesChecked);
+            ListTag rb = new ListTag();
+            for (String k : rebuild) rb.add(net.minecraft.nbt.StringTag.valueOf(k));
+            tag.put("rebuild", rb);
             ListTag fix = new ListTag();
             for (String k : bridgeFix) fix.add(net.minecraft.nbt.StringTag.valueOf(k));
             tag.put("bridgeFix", fix);
