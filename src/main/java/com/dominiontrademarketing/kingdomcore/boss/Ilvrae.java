@@ -141,7 +141,7 @@ public class Ilvrae extends HumanoidEnemy {
         if (blinkCooldown == 0 && distanceTo(target) > 3 && distanceTo(target) < 24) {
             blinkCooldown = BLINK_COOLDOWN;
             blinkWindup = BLINK_WINDUP;
-            playSound(SoundEvents.ILLUSIONER_PREPARE_BLINDNESS, 2.0f, 0.7f);
+            playSound(SoundEvents.ILLUSIONER_PREPARE_MIRROR, 2.0f, 0.7f);
             Telegraphs.tell(level, this, Component.literal("⚠ Ilvrae melts into the shadows: watch your back!")
                     .withStyle(ChatFormatting.RED));
         }
