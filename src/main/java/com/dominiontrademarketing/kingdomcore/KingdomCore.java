@@ -151,6 +151,17 @@ public class KingdomCore {
         bus.addListener(com.dominiontrademarketing.kingdomcore.boss.HydraFight::onAttack);
         bus.addListener(com.dominiontrademarketing.kingdomcore.boss.HydraFight::onProjectileImpact);
         bus.addListener(com.dominiontrademarketing.kingdomcore.boss.AlphaYetiRules::onProjectileImpact);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.LichFight::onEntityTick);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.LichFight::onAttack);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.LichFight::onProjectileImpact);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.LichFight::onDeath);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.NagaFight::onEntityTick);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.NagaFight::onIncomingDamage);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.UrGhastFight::onEntityTick);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.UrGhastFight::onDeath);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.UrGhastFight::onIncomingDamage);
+        // Before dungeon protection: the trap lever is the fight's own switch.
+        bus.addListener(net.neoforged.bus.api.EventPriority.HIGH, com.dominiontrademarketing.kingdomcore.boss.UrGhastFight::onRightClickBlock);
         bus.addListener(DungeonManager::onEntityJoin);
         // Land protection: town, spawn, boss gates, dungeons and clan kingdoms.
         bus.addListener(Land::onBreak);
@@ -290,6 +301,9 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.travel.FastTravel.reset();
         com.dominiontrademarketing.kingdomcore.boss.HydraFight.reset();
         com.dominiontrademarketing.kingdomcore.boss.AlphaYetiRules.reset();
+        com.dominiontrademarketing.kingdomcore.boss.UrGhastFight.reset();
+        com.dominiontrademarketing.kingdomcore.boss.NagaFight.reset();
+        com.dominiontrademarketing.kingdomcore.boss.LichFight.reset();
         com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.reset();
         com.dominiontrademarketing.kingdomcore.dungeon.BossGates.reset();
         TownBuilder.reset();

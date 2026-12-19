@@ -8,9 +8,10 @@
   "where": "A skull-topped stone shrine in a dark wood, north of town. The Dungeon Scout can point the way.",
   "description": "A sorcerer-king who refused to die. He hides behind spinning shields and splits into shadow copies of himself.",
   "tips": [
-    "Break his shields before you can hurt him.",
-    "Only the real Lich drops loot: ignore the shadow copies when you can.",
-    "Stay mobile once he starts throwing bolts."
+    "Every hit cracks his shield. A skill breaks a whole layer, and so does a bolt knocked back at him.",
+    "Only the real Lich matters: ignore the shadow copies when you can.",
+    "Kill his minions: each one that falls staggers him.",
+    "In the sword duel, step out of the red death circle, then strike while he is spent."
   ],
   "drops": [
     "A Lich wand or scepter",
