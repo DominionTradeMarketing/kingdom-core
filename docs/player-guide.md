@@ -58,7 +58,7 @@ Each `## ` heading becomes one page in Xela's notes.
 - **Pouch** (menu > Pouch): loot and materials go in by themselves, whether you pick them up or the game hands them to you (party loot, boss loot, raid rewards, chests that open into your bag, things you make at a kingdom station). No size limit. Start typing to search it by name; right-click the search box to clear it. The **Stash** button under your inventory sends any loot still in your bag there in one click.
 - **Potions stack** to 16 of the same kind in one slot. The empty bottle goes to your pouch.
 - **Archers** shoot free arrows, so arrows they get go to the pouch instead of the bag, and raid supplies skip them.
-- **Vault** (menu > Character > Vault, Alt+V, the Vault button under your inventory, or /vault): your own storage for gear and anything else, anywhere out of combat. Search, filter (weapons, armor, tools) and sort by tier, rarity or name. Hover or click an item to compare it with what you wear: green numbers are better, red worse. Right-click puts it on, Shift-click takes it out. "Store gear" moves the spare gear in your bag (not your hotbar) in one go. It starts with 45 slots; buy 45 more at a time with coins, up to 180. Nothing in it is lost when you die.
+- **Vault** (menu > Character > Vault, Alt+V, the Vault button under your inventory, or /vault): your own storage for gear and anything else, anywhere out of combat. Search, filter (weapons, armor, tools) and sort by tier, rarity or name. Hover or click an item to compare it with what you wear or hold: the same verdict and green/red numbers as item tooltips (see Getting stronger). Right-click puts it on, Shift-click takes it out. "Store gear" moves the spare gear in your bag (not your hotbar) in one go. It starts with 45 slots; buy 45 more at a time with coins, up to 180. Nothing in it is lost when you die.
 - **Clan storage** (Vault > Clan storage, or the Kingdom Book): your clan's shared materials, from anywhere, no chests. Click items in your inventory or pouch to put them in; "Deposit materials" puts in every kingdom material you carry. Any clan member can take things out, and the log shows who put in or took what. The Storehouse sets how much of each item it holds; upgrade it for more space.
 
 ## Health, food and dying
@@ -78,8 +78,12 @@ Each `## ` heading becomes one page in Xela's notes.
   - **Archer**: +8% movement speed, dodge cooldown 25% shorter. -1 heart, melee damage -25%.
   - **Mage**: skill cooldowns 10% shorter, fire and magic hurt 20% less. -2 hearts, melee damage -30%.
   - **Bastion**: +3 hearts, enemy hits hurt 8% less, shrugs off 40% of knockback, +15% healing received. -5% movement speed, melee damage -10%, dodge cooldown 20% longer.
-- **Bows and staffs aim for you a little.** An Archer's bow fires on a single click or keeps firing while you hold right-click (sneak to hold a shot), and arrows curve onto an enemy near your crosshair. Mage bolts do the same. Archer and Mage skills (Triple Shot, Arrow Rain, Piercing Shot, Fireball, Chain Lightning, Meteor, Blizzard and the rest) snap onto the enemy nearest your crosshair too, so you don't need a perfect aim.
+- **Bows and staffs aim for you a little.** An Archer's bow fires on a single click or keeps firing while you hold right-click (sneak to hold a shot), and arrows curve onto an enemy near your crosshair. Mage bolts do the same. Archer and Mage skills (Triple Shot, Arrow Rain, Piercing Shot, Fireball, Chain Lightning, Meteor, Blizzard and the rest) snap onto the enemy nearest your crosshair too, so you don't need a perfect aim. Shadow Step, Death Mark, Feral Leap and Curse Brand work the same way; an enemy behind a wall or far off your crosshair is never picked.
 - Better gear comes from the Blacksmith and from bosses. Beating bosses in order opens the next tier.
+- **Is this drop better?** Hover any weapon or armor piece. The first line under its name tells you: green **▲ Upgrade** or red **▼ Weaker**, by how much, and against which of your items (the bow or weapon in your hand, else your best one of that kind on the hotbar; for armor, what you wear in that slot). Below it are the real numbers, each with a green ▲ or red ▼ change:
+  - **Weapons**: damage per second (the number the verdict goes by), damage per hit and attacks per second; bows show arrow damage (low to high, as full-power arrows can crit) and draw time (0.5 s for Archers, 1 s for everyone else); staffs show bolt damage. The Hollowhorn's 2 homing ghost arrows are counted too: they land on the same enemy as the main arrow. Rolls (crit chance, life steal, extra damage or speed), ruby gems and runes are all counted.
+  - **Armor**: a defense rating (armor + half of toughness + half of extra health), then armor, toughness, health and anything else the piece gives.
+  - A weapon above your tier shows what it does for you now, so a locked drop can read "Weaker" until you unlock its tier. The Vault's compare pane shows the same numbers.
 - Every weapon has its own rarity and perks. The Blacksmith can **reforge** one for coins: he makes 2 new versions at the same rarity and you take one or keep yours, so a weapon never gets worse by accident. He can also **raise its rarity** for coins once you have the level (Rare at 10, Epic at 20, Legendary at 30); that keeps everything and adds more. A clan's own Blacksmith does your first reforge each day for free.
 - Boss dungeons go in this order: Naga, Lich, Minoshroom, Hydra, Knight Phantoms, Ur-Ghast, Alpha Yeti, Snow Queen. The Dungeon Scout points the way, and each gate unlocks fast travel once you find it.
 
@@ -97,6 +101,14 @@ Each `## ` heading becomes one page in Xela's notes.
 - Mounts: buy or earn one at the Stablemaster, then whistle for it with Alt+R. Ctrl+R opens the Mount Journal.
 - Companions: the **Companions** tab (beside Mounts in the ` menu, or `/kingdom companion`) lists your companions. Click one to call it, give it a name of your own (up to 16 letters) or change its look: each companion has 4 looks, all free. G calls or dismisses your companion.
 
+## Camera: first and third person
+
+- **F5** switches to third person. The camera sits over your right shoulder and the crosshair shows exactly what you will hit (it turns red with a ring on an enemy), so you can fight, mine, build and use skills the whole game in third person.
+- **U** swaps the camera to your left shoulder, then centered, then back. Your choice is remembered.
+- Walls and tunnels pull the camera in; it glides back out in the open. Sprinting and riding pull it back a little further.
+- First person: the view tilts a little when you strafe or turn fast, dips when you land, and your weapon sways. Turn **View Bobbing** off in Video Settings to switch all of that off.
+- Press F5 twice for the front view (good for looking at your costume).
+
 ## Playing with friends
 
 - O opens your party. Party members near a kill share its XP and coins, and kills count for everyone's quests.
@@ -104,13 +116,13 @@ Each `## ` heading becomes one page in Xela's notes.
 - I opens the Kingdom Book (blueprints) once your clan has a kingdom.
 
 ## Wardrobe: costumes and hiding armor
-- Open it from the ` menu (Character, **Looks**) or type `/kingdom wardrobe`. Your character is shown beside the list.
+- Open it from the ` menu (Character, **Looks**) or type `/kingdom wardrobe`. It stays open while you wear, buy and hide things.
+- Tabs across the top sort the costumes: **All, Mine, Coins, Bosses, Journey, Clan, Gear** (keys 1-7; Gear holds the class armor looks you unlocked). Click a costume (or use the arrow keys) and you see yourself wearing it right away, before you own it. Only you see that preview.
 - A **costume** shows instead of your armor. It only changes how you look: your armor keeps protecting you and your stats stay the same. Everyone else sees it too.
 - Costumes are not items and never fill your bag. A few cost coins (buy them right in the Wardrobe). The rest you earn by playing: every gate boss and rare world boss gives one, and so do levels 20, 40 and 60, titles (bestiary, world events, Daily Chests, wild sites, lore), mining ranks, quests and bounties, companions, mounts, and your clan kingdom and its sieges. A banner tells you the moment you earn one, and it is yours for good.
-- The Wardrobe lists what is left to get, grouped by where it comes from, with your progress.
-- Click a costume you don't have to **try it on** for 30 seconds before you buy or earn it.
+- One button under the preview does the rest: **Wear it**, **Buy for N coins**, or **Take it off**. A costume you don't have yet says how to get it and how far along you are.
 - Every class's armor look unlocks with its gear tier, so you can keep a look you like over stronger armor.
-- **Armor pieces**: hide or show your helmet, chest, legs and boots one by one, or all four at once. A hidden piece still protects you. Hiding works on costume pieces too.
+- **Armor pieces**: the Helmet, Chest, Legs and Boots switches under the preview hide or show each piece (gold means shown). `/kingdom wardrobe toggle all` or `none` does all four at once. A hidden piece still protects you. Hiding works on costume pieces too.
 
 ## Titles and collections
 
@@ -156,7 +168,7 @@ Each `## ` heading becomes one page in Xela's notes.
 - Assassin: **Hexblade** (reach level 15 as an Assassin, then finish 30 enemies with Assassin skills). **Vampire** (carry the vampire curse and slay the Crimson Countess).
 - Mage: **Necromancer** (reach level 15 as a Mage, then finish 30 enemies with Mage skills). **Witch** (slay Mother Gloam).
 - Archer: **Beastmaster** (reach level 15 as an Archer, then finish 30 enemies with Archer skills). **Spirit Hunter** (slay the Hollow Stag).
-- Bastion: its spin-off classes are not in the game yet.
+- Bastion: **Paladin** (reach level 15 as a Bastion, then finish 15 enemies with Bastion skills, like Shield Bash). **Grave Knight** (slay Ilvrae, the Dusk Matriarch).
 - For the boss ones, helping to slay the rare boss counts. The 30 enemies only count once you are level 15 and playing the starting class.
 
 ## Werewolf and vampire curses

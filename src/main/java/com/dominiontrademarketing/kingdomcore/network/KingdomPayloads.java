@@ -128,6 +128,7 @@ public final class KingdomPayloads {
     /** Sends a Kingdom Core packet to one player. Every screen and sync goes through here. */
     public static void send(net.minecraft.server.level.ServerPlayer player, CustomPacketPayload payload) {
         if (recorder != null && player instanceof net.neoforged.neoforge.common.util.FakePlayer) recorder.accept(payload);
+        if (payload instanceof OpenScreen open) StayOpen.sent(player, open.screen());
         net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, payload);
     }
 

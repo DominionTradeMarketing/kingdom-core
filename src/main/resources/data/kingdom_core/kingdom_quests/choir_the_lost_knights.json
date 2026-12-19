@@ -1,0 +1,18 @@
+{
+  "name": "The Lost Knights",
+  "giver": "tavern",
+  "requires_quest": "choir_a_song_in_the_dark",
+  "description": "Knights sent to find the singers came back as grave knights, still marching to the song. Free them.",
+  "objectives": [
+    {
+      "type": "kill",
+      "target": "kingdom_core:grave_knight",
+      "text": "Lost knights freed",
+      "hint": "Follow the arrow. Heavy hitters: dodge, then strike.",
+      "count": 6
+    }
+  ],
+  "rewards": {
+    "coins": 440
+  }
+}

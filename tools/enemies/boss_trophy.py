@@ -16,7 +16,8 @@ SIZE = 64  # trophy texture, square
 # boss id -> (bone(s) with the head, y of the neck in the model, z of the head's middle)
 BOSSES = {"drowned_bishop": ("head", 30.0, -3.0), "forge_titan": ("head", 38.0, -4.0),
           "rootmother": (("head", "crown"), 36.0, -3.0),
-          "storm_wyrm": (("head", "jaw"), 16.0, -38.0)}
+          "storm_wyrm": (("head", "jaw"), 16.0, -38.0),
+          "pale_choir": (("head", "face"), 28.0, 0.0)}
 
 
 def snap(angle):

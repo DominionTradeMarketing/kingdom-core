@@ -202,6 +202,7 @@ public class WorkbenchScreen extends Screen implements LayoutCheck {
             Nav.leaving(this);
             onClose();
         }
+        if (stay) Notice.acting(this);
         mc.player.connection.sendCommand(command);
     }
 
@@ -366,7 +367,9 @@ public class WorkbenchScreen extends Screen implements LayoutCheck {
         }
         hints.add("Esc");
         hints.add("Close");
-        HudStyle.keyHints(g, font, left + 8, fy, left + panelW - 8, hints.toArray(new String[0]));
+        if (!Notice.draw(g, font, left + 8, fy, left + panelW - 8)) {
+            HudStyle.keyHints(g, font, left + 8, fy, left + panelW - 8, hints.toArray(new String[0]));
+        }
     }
 
     /** A choice in the list: icon, name, a short second line, and a tag on the right ("Ready", "Locked", a price). */

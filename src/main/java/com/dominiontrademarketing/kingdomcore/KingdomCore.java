@@ -230,6 +230,7 @@ public class KingdomCore {
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) com.dominiontrademarketing.kingdomcore.client.ClientVersionClient.init();
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) com.dominiontrademarketing.kingdomcore.client.TwilightTooltips.init();
         com.dominiontrademarketing.kingdomcore.travel.FastTravel.register(bus);
+        com.dominiontrademarketing.kingdomcore.network.StayOpen.register(bus);
         com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.register(bus);
         com.dominiontrademarketing.kingdomcore.qol.Qol.register(bus);
         com.dominiontrademarketing.kingdomcore.qol.PotionStacks.register(modEventBus, bus);

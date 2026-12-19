@@ -69,7 +69,7 @@ public final class ArenaTheme {
     }
 
     public static final List<String> IDS = List.of("naga", "lich", "minoshroom", "hydra", "knight_phantom", "ur_ghast", "alpha_yeti", "snow_queen",
-            "drowned_bishop", "forge_titan", "rootmother", "storm_wyrm");
+            "drowned_bishop", "forge_titan", "rootmother", "storm_wyrm", "pale_choir");
 
     /** The theme with this id, or the Naga's courtyard if unknown. Built fresh each time so blocks resolve after mods load. */
     public static ArenaTheme get(String id) {
@@ -85,6 +85,7 @@ public final class ArenaTheme {
             case "forge_titan" -> forgeTitan();
             case "rootmother" -> rootmother();
             case "storm_wyrm" -> stormWyrm();
+            case "pale_choir" -> paleChoir();
             default -> naga();
         };
     }
@@ -498,6 +499,40 @@ public final class ArenaTheme {
         t.sceneryLogs = of(b(Blocks.SPRUCE_LOG), b(Blocks.STONE), b(Blocks.TUFF));
         t.sceneryLeaves = new BlockState[] {null, null, null};
         t.plants = of(b(Blocks.LIGHTNING_ROD), b(Blocks.SNOW), b(Blocks.SNOW));
+        return t;
+    }
+
+    /** The Pale Choir's hall of echoes: pale quartz and calcite, deepslate tiles, soul lanterns, amethyst. */
+    private static ArenaTheme paleChoir() {
+        ArenaTheme t = new ArenaTheme("pale_choir", "Pale Choir's hall of echoes");
+        BlockState quartz = b(Blocks.SMOOTH_QUARTZ), calcite = b(Blocks.CALCITE), tiles = b(Blocks.DEEPSLATE_TILES);
+        t.top = of(b(Blocks.GRASS_BLOCK), b(Blocks.GRASS_BLOCK), b(Blocks.COARSE_DIRT), b(Blocks.PODZOL), calcite, b(Blocks.GRAVEL));
+        t.under = b(Blocks.DIRT);
+        t.base = b(Blocks.DEEPSLATE);
+        t.plaza = of(quartz, quartz, b(Blocks.QUARTZ_BRICKS), calcite, tiles);
+        t.plazaEdge = b(Blocks.POLISHED_DEEPSLATE);
+        t.path = of(b(Blocks.QUARTZ_BRICKS), tiles, b(Blocks.CRACKED_DEEPSLATE_TILES), calcite);
+        t.pillar = b(Blocks.QUARTZ_PILLAR);
+        t.pillarAlt = b(Blocks.DEEPSLATE_TILE_WALL);
+        t.pillarBroken = b(Blocks.POLISHED_DEEPSLATE_WALL);
+        t.pillarHead = b(Blocks.SOUL_LANTERN);
+        t.pillarBase = b(Blocks.CHISELED_QUARTZ_BLOCK);
+        t.pillarSlabs = of(b(Blocks.QUARTZ_SLAB), b(Blocks.DEEPSLATE_TILE_SLAB));
+        t.light = b(Blocks.SOUL_LANTERN);
+        t.wallLight = b(Blocks.SOUL_LANTERN);
+        t.wall = of(b(Blocks.QUARTZ_BRICKS), tiles, b(Blocks.CRACKED_DEEPSLATE_TILES), calcite, b(Blocks.POLISHED_DEEPSLATE));
+        t.wallSlab = b(Blocks.QUARTZ_SLAB);
+        t.wallCarpet = b(Blocks.PURPLE_CARPET);
+        t.bush = b(Blocks.SPRUCE_LEAVES);
+        t.smallTreeLog = b(Blocks.STRIPPED_BIRCH_LOG);
+        t.smallTreeLeaves = null;
+        t.edge = b(Blocks.QUARTZ_BRICKS);
+        t.edgeTop = b(Blocks.DEEPSLATE_TILE_WALL);
+        t.edgeHeight = 6;
+        t.scenery = Scenery.DEAD_TREES;
+        t.sceneryLogs = of(b(Blocks.STRIPPED_BIRCH_LOG), b(Blocks.BIRCH_LOG), b(Blocks.CALCITE));
+        t.sceneryLeaves = new BlockState[] {null, null, null};
+        t.plants = of(b(Blocks.SMALL_AMETHYST_BUD), b(Blocks.SHORT_GRASS), b(Blocks.FERN), b(Blocks.SHORT_GRASS));
         return t;
     }
 }

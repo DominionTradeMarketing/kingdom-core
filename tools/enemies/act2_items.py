@@ -113,4 +113,25 @@ STORMSCALE = [
     "................",
 ]
 draw(STORMSCALE, {"o": "0c101a", "L": "5a7090", "H": "40546e", "M": "2c3a50", "D": "1e2838", "B": "3aa6e0", "W": "e6f8ff"}, "stormscale")
+
+# Echo Silver: a pale silver tuning fork glowing faintly blue (The Pale Choir, gear tier 15 part).
+ECHO_SILVER = [
+    "................",
+    "....oo....oo....",
+    "....oLo..oLo....",
+    "....oHo..oHo....",
+    "....oHo..oMo....",
+    "....oHo..oMo....",
+    "....oHoooHMo....",
+    ".....oHHHMMo....",
+    "......oHMDo.....",
+    ".......oHo......",
+    ".......oMo......",
+    "......gogog.....",
+    ".......oDo......",
+    "......gogog.....",
+    ".......ooo......",
+    "................",
+]
+draw(ECHO_SILVER, {"o": "16181e", "L": "e6ecf2", "H": "bcc2ca", "M": "8e939c", "D": "62666e", "g": "8ad0e0"}, "echo_silver")
 print("wrote item icons")

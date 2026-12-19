@@ -88,7 +88,7 @@ public final class SmokeTest {
         badSpinOffs.addAll(com.dominiontrademarketing.kingdomcore.skills.SpinOffSkills.selfCheckPublic());
         KingdomCore.LOGGER.info("{}spin-off classes: {} bad {}", RESULT_PREFIX,
                 Definitions.classes().values().stream().filter(c -> c.spinOff()).map(c -> c.id()).toList(), badSpinOffs);
-        check(failures, "spin-off classes", badSpinOffs.isEmpty() && Definitions.classes().keySet().containsAll(java.util.List.of("werewolf", "berserker", "vampire", "hexblade", "witch", "necromancer", "beastmaster", "spirit_hunter")));
+        check(failures, "spin-off classes", badSpinOffs.isEmpty() && Definitions.classes().keySet().containsAll(java.util.List.of("werewolf", "berserker", "vampire", "hexblade", "witch", "necromancer", "beastmaster", "spirit_hunter", "paladin", "grave_knight")));
         // biome names for the world map: enough named areas, and every label points at a real biome
         var regions = com.dominiontrademarketing.kingdomcore.world.BiomeRegions.build(server, 0, 0);
         int regionCount = regions.getAsJsonArray("labels").size();
@@ -193,7 +193,7 @@ public final class SmokeTest {
         check(failures, "progress_naga advancement", server.getAdvancements().get(ResourceLocation.parse("twilightforest:progress_naga")) != null);
 
         // Every boss dungeon: its file, its advancement, its arena (each theme) and its boss spawning with a home point.
-        check(failures, "12 boss dungeons", Definitions.dungeons().size() == 12);
+        check(failures, "13 boss dungeons", Definitions.dungeons().size() == 13);
         List<String> arenas = new ArrayList<>();
         int slot = 0;
         for (var def : Definitions.dungeons().values()) {

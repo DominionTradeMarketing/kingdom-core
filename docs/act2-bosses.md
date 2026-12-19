@@ -10,7 +10,7 @@ fought as dungeon raids like the first 8 gates.
 | 10 | Kharzul, the Forge Titan | Lv 50 | Molten foundry, badlands E, 3000 blocks | built |
 | 11 | Vorath, the Rootmother | Lv 52 | Blighted grove, forests SW, 3250 blocks | built |
 | 12 | Sereth, the Storm Wyrm | Lv 54 | Thunder peak, mountains NW, 3500 blocks | built |
-| 13 | The Pale Choir | Lv 56 | Hall of echoes | planned |
+| 13 | The Pale Choir | Lv 56 | Hall of echoes, NE, 3750 blocks | built |
 | 14 | Sir Aldric the Oathbreaker | Lv 58 | Black citadel | planned |
 | 15 | The Hollow King (final) | Lv 60 | Throne of Ash | planned |
 
@@ -76,6 +76,17 @@ and channels for 8 s without moving; bolts land on marked spots across the arena
 blocks around it), so the answer is to get in close and hit it. Enraged below 25%: dives chain twice, lightning
 comes faster. Walks 0.3. Immune to lightning. Drops Stormscale (gear tier 14 part) and the trophy. Hall enemies:
 harpies, slimes, golems, duskblades, bats, wisps, wraiths, trolls; guardians The Lodestone and Old Galebeard.
+
+## The Pale Choir (13)
+
+Chord: three rings around it (0-4, 4-8, 8-12 blocks) are marked for 1.3 s; two purple, one pale. The purple ones
+hit (1.0x + slow); stand in the pale one. Echo: a ghost ring under each fighter, 1.2 s later the song repeats there
+(0.7x); twice when enraged. Blink: every 3.5 s anyone over 9 blocks away sees a ghost mark beside them for 0.9 s,
+then the Choir appears there and shrieks in a cone (6.5 blocks, 0.8x + throw). Crescendo at 66% and 33%: warded
+(0.3x) while three voice circles (8 blocks out) glow; standing in one for 2 s silences it; all three silenced = 4 s
+punish window. A pulse hurts everyone (0.25x) every 2 s until then (20 s max). Moves 0.3. Drops Echo Silver (gear
+tier 15 part) and the trophy. Hall enemies: ghouls, banshees, grave knights, bone callers, bats, crones, wisps,
+vampires; guardians Sister Lull and The Precentor.
 
 ## Still to do
 

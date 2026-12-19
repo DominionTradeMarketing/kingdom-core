@@ -201,6 +201,11 @@ final class StorageUi {
         return ItemStack.EMPTY;
     }
 
+    /** Whose numbers the Vault shows: this player's class family and top gear tier (same as item tooltips). */
+    static com.dominiontrademarketing.kingdomcore.gear.ItemStats.Viewer viewer() {
+        return new com.dominiontrademarketing.kingdomcore.gear.ItemStats.Viewer(ClientState.family(), Math.max(1, ClientState.gearTier()));
+    }
+
     /** One stat line: name, value, and the change against the worn item (NaN when there's nothing to compare). */
     record Stat(String name, double value, double change, boolean percent) {}
 

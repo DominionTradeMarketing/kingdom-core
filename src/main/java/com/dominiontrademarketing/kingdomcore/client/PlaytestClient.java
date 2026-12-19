@@ -397,6 +397,7 @@ public final class PlaytestClient {
 
         section(s, "Held weapons");
         heldWeapons(s);
+        gearTooltips(s);
         gearLookbook(s);
 
         section(s, "Combat: Better Combat swings, dodge, damage numbers, heavy attack");
@@ -540,6 +541,39 @@ public final class PlaytestClient {
                 close(s);
                 blacksmithMenu(s, p);
                 talkTo(s, role.title(), p);
+            }
+            if (role == NpcManager.Role.BANKER) {
+                // menus stay open after an action and show the new state (person, 2026-12-19: "I hate how a menu
+                // closes everytime you do an action"): deposit a little, then take it all back, without leaving
+                for (String[] step : new String[][] {{"Deposit ", "Withdraw"}, {"Withdraw everything", "Deposit"}}) {
+                    s.add((mc, t) -> {
+                        Predicate<String> want = l -> l.startsWith(step[0]) && !l.contains("everything") || l.equals(step[0]) || l.startsWith(step[0] + " (");
+                        AbstractWidget b = widgetAny(mc.screen, want);
+                        if (b == null && t < 40) return false;
+                        if (b == null) {
+                            problem("Banker: no '" + step[0] + "' button (buttons: " + widgetsText(mc.screen) + ")");
+                            return true;
+                        }
+                        // a long list scrolls: scroll down to the button the way a player does, then press it
+                        if (!b.visible && t < 60) {
+                            mc.screen.mouseScrolled(mc.screen.width / 2.0, mc.screen.height / 2.0, 0, -1);
+                            return false;
+                        }
+                        if (!b.visible) problem("Banker: '" + step[0] + "' stays scrolled out of view");
+                        else clickWidget(b);
+                        return true;
+                    });
+                    waitTicks(s, 30);
+                    check(s, () -> {
+                        Screen sc = Minecraft.getInstance().screen;
+                        if (!(sc instanceof DialogScreen) || !sc.getTitle().getString().equals(role.title())) {
+                            return "Banker: the menu closed after '" + step[0] + "' (screen " + screenName() + ")";
+                        }
+                        return widgetAny(sc, l -> l.startsWith(step[1])) != null ? null
+                                : "Banker: after '" + step[0] + "' the menu didn't show the new state (no '" + step[1] + "' button)";
+                    });
+                }
+                shot(s, "npc-banker-after-actions");
             }
             // shops: the button that opens one, or the NPC opens it straight away
             s.add((mc, t) -> {
@@ -1584,6 +1618,105 @@ public final class PlaytestClient {
     }
 
     /**
+     * Gear tooltips show real numbers and a better/worse verdict (person 2026-12-19: the Hollow Stag's bow showed no
+     * stats). As an Archer holding a Fletcher Shortbow: the Hollowhorn and a Greenwood Longbow each get "Damage per
+     * second", "Arrow damage" and a verdict against the shortbow; a melee weapon and an armor piece get theirs too;
+     * vanilla's "When in Main Hand" lines are gone. Each tooltip is shot on its own (gear-tooltip-*.png).
+     */
+    private static void gearTooltips(List<Step> s) {
+        String[] classBefore = {null};
+        run(s, () -> classBefore[0] = ClientState.classId());
+        cmd(s, "kingdom admin class archer");
+        waitFor(s, "the Archer class", () -> ClientState.family().equals("archer"), 100);
+        cmd(s, "clear @s");
+        cmd(s, "give @s kingdom_core:fletcher_shortbow");
+        cmd(s, "give @s kingdom_core:levy_longsword");
+        cmd(s, "give @s kingdom_core:hollowhorn");
+        cmd(s, "give @s kingdom_core:greenwood_longbow");
+        cmd(s, "give @s kingdom_core:trollhewn_cleaver");
+        cmd(s, "give @s kingdom_core:levy_helmet");
+        cmd(s, "item replace entity @s armor.head with kingdom_core:gatekeeper_helmet");
+        run(s, () -> Minecraft.getInstance().player.getInventory().selected = 0);
+        waitTicks(s, 40); // weapons roll when carried
+        String[][] shots = {{"hollowhorn", "fletcher"}, {"greenwood_longbow", "fletcher"}, {"fletcher_shortbow", ""},
+                {"trollhewn_cleaver", "levy"}, {"levy_helmet", "gatekeeper"}};
+        for (String[] shot : shots) {
+            String id = shot[0];
+            run(s, () -> Minecraft.getInstance().setScreen(new TooltipShot(find("kingdom_core:" + id))));
+            waitTicks(s, 5);
+            check(s, () -> {
+                List<String> tip = TooltipShot.lines(find("kingdom_core:" + id));
+                String all = String.join(" | ", tip);
+                if (all.contains("When in Main Hand") || all.contains("When on Head")) return id + ": vanilla attribute lines still show: " + all;
+                if (id.equals("levy_helmet")) {
+                    if (!all.contains("Defense rating") || !all.contains("Armor:")) return id + ": no armor stats: " + all;
+                } else if (!all.contains("Damage per second")) return id + ": no damage per second: " + all;
+                if (id.contains("bow") || id.equals("hollowhorn")) {
+                    if (!all.contains("Arrow damage") || !all.contains("Full draw")) return id + ": no arrow stats: " + all;
+                }
+                if (id.equals("hollowhorn") && !all.contains("Homing ghost arrows")) return "hollowhorn: ghost arrows not listed: " + all;
+                if (!shot[1].isEmpty() && !(all.contains("Upgrade:") || all.contains("Weaker:") || all.contains("About the same"))) {
+                    return id + ": no better/worse verdict against the " + shot[1] + " item: " + all;
+                }
+                if (!shot[1].isEmpty() && !all.contains("\u25B2") && !all.contains("\u25BC")) return id + ": no green/red arrows: " + all;
+                if (id.equals("fletcher_shortbow") && !all.contains("Your current bow")) return "the held bow doesn't say it's the current one: " + all;
+                if (id.equals("fletcher_shortbow") && (all.contains("\u25B2") || all.contains("\u25BC"))) return "the held bow is compared with itself: " + all;
+                note("tooltip " + id + ": " + all);
+                return null;
+            });
+            shot(s, "gear-tooltip-" + id.replace('_', '-'));
+        }
+        close(s);
+        cmd(s, "clear @s");
+        later(s, x -> {
+            String back = classBefore[0] == null || classBefore[0].isEmpty() ? "none" : classBefore[0];
+            cmd(x, "kingdom admin class " + back);
+            waitFor(x, "the class to be put back", () -> ClientState.classId().equals("none".equals(back) ? "" : back), 100);
+        });
+    }
+
+    /** The first stack of an item in the player's inventory or armor, or EMPTY. */
+    private static ItemStack find(String itemId) {
+        var p = Minecraft.getInstance().player;
+        for (ItemStack st : p.getInventory().items) {
+            if (net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).toString().equals(itemId)) return st;
+        }
+        for (ItemStack st : p.getInventory().armor) {
+            if (net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).toString().equals(itemId)) return st;
+        }
+        return ItemStack.EMPTY;
+    }
+
+    /** A bare screen showing one item's tooltip, built the same way as hovering it in the inventory. */
+    static final class TooltipShot extends net.minecraft.client.gui.screens.Screen {
+        private final ItemStack stack;
+
+        TooltipShot(ItemStack stack) {
+            super(net.minecraft.network.chat.Component.literal("Tooltip"));
+            this.stack = stack;
+        }
+
+        static List<String> lines(ItemStack stack) {
+            List<String> out = new ArrayList<>();
+            for (net.minecraft.network.chat.Component c : getTooltipFromItem(Minecraft.getInstance(), stack)) out.add(c.getString());
+            return out;
+        }
+
+        @Override
+        public void render(net.minecraft.client.gui.GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+            super.render(g, mouseX, mouseY, partialTick);
+            if (stack.isEmpty()) return;
+            g.renderItem(stack, 8, 8);
+            g.renderTooltip(font, getTooltipFromItem(Minecraft.getInstance(), stack), stack.getTooltipImage(), 18, 30);
+        }
+
+        @Override
+        public boolean isPauseScreen() {
+            return false;
+        }
+    }
+
+    /**
      * The lookbook: every class in its tier 1, 6 and 10 set, seen from behind with the weapon put away (it must show
      * on the back) and from the front with it in the hand. These are the pictures gear looks are judged from.
      */
@@ -1591,26 +1724,53 @@ public final class PlaytestClient {
 
     private static int costumeMark, hiddenMark;
 
-    /** The Wardrobe page: opens as a tab of the menu, shows a try-on with its Buy row, and fits at every GUI scale. */
+    private static WardrobeScreen wardrobeOpen;
+
+    private static com.dominiontrademarketing.kingdomcore.look.WardrobeClient.Look myLook() {
+        return com.dominiontrademarketing.kingdomcore.look.WardrobeClient.of(Minecraft.getInstance().player);
+    }
+
+    /** True while the very same Wardrobe screen is still open (an action refreshed it instead of closing it). */
+    private static boolean sameWardrobe() {
+        return wardrobeOpen != null && Minecraft.getInstance().screen == wardrobeOpen;
+    }
+
+    /**
+     * The Wardrobe screen: opens as a tab of the menu and fits at every GUI scale; picking a costume previews it on you
+     * without putting it on; hiding a piece, wearing and taking off all leave the same screen open (person 2026-12-19:
+     * "I hate how a menu closes everytime you do an action").
+     */
     private static void wardrobePage(List<Step> s) {
+        cmd(s, "kingdom admin wardrobe give @s crimson_duelist");
         cmd(s, "kingdom wardrobe");
-        waitFor(s, "the Wardrobe tab", () -> KingdomMenu.tabOf(Minecraft.getInstance().screen) == KingdomMenu.Tab.WARDROBE, 60);
+        waitFor(s, "the Wardrobe tab", () -> Minecraft.getInstance().screen instanceof WardrobeScreen
+                && KingdomMenu.tabOf(Minecraft.getInstance().screen) == KingdomMenu.Tab.WARDROBE, 60);
+        run(s, () -> wardrobeOpen = (WardrobeScreen) Minecraft.getInstance().screen);
         layout(s, "wardrobe");
         shot(s, "wardrobe");
-        cmd(s, "kingdom wardrobe try crimson_duelist");
-        waitFor(s, "Crimson Duelist tried on", () -> {
-            com.dominiontrademarketing.kingdomcore.look.WardrobeClient.Look look =
-                    com.dominiontrademarketing.kingdomcore.look.WardrobeClient.of(Minecraft.getInstance().player);
-            return look != null && look.costume() != null && look.costume().id().equals("crimson_duelist")
-                    && KingdomMenu.tabOf(Minecraft.getInstance().screen) == KingdomMenu.Tab.WARDROBE;
-        }, 60);
+        run(s, () -> wardrobeOpen.pick("horned_reaper"));
         waitTicks(s, 10);
-        layout(s, "wardrobe trying on");
-        shot(s, "wardrobe-try-on");
-        cmd(s, "kingdom wardrobe wear none");
-        waitFor(s, "the try-on taken off", () ->
-                com.dominiontrademarketing.kingdomcore.look.WardrobeClient.of(Minecraft.getInstance().player) == null, 60);
+        check(s, () -> "horned_reaper".equals(wardrobeOpen.picked()) ? null : "picking Horned Reaper picked " + wardrobeOpen.picked());
+        check(s, () -> myLook() == null ? null : "a preview was put on in the world");
+        layout(s, "wardrobe preview");
+        shot(s, "wardrobe-preview");
+        // hide the helmet: the screen stays, and shows it
+        run(s, () -> wardrobeOpen.toggle("head"));
+        waitFor(s, "the helmet hidden with the Wardrobe still open", () -> myLook() != null && myLook().hidden() == 1 && sameWardrobe(), 60);
+        run(s, () -> wardrobeOpen.toggle("head"));
+        waitFor(s, "the helmet shown again with the Wardrobe still open", () -> myLook() == null && sameWardrobe(), 60);
+        // wear an owned costume with its button, then take it off: still the same screen
+        run(s, () -> wardrobeOpen.pick("crimson_duelist"));
+        waitTicks(s, 5);
+        run(s, () -> wardrobeOpen.pressPrimary());
+        waitFor(s, "Crimson Duelist worn with the Wardrobe still open", () -> myLook() != null && myLook().costume() != null
+                && myLook().costume().id().equals("crimson_duelist") && sameWardrobe(), 60);
         waitTicks(s, 10);
+        layout(s, "wardrobe wearing");
+        shot(s, "wardrobe-wearing");
+        run(s, () -> wardrobeOpen.pressPrimary());
+        waitFor(s, "the costume taken off with the Wardrobe still open", () -> myLook() == null && sameWardrobe(), 60);
+        waitTicks(s, 5);
         close(s);
     }
 
@@ -1868,6 +2028,7 @@ public final class PlaytestClient {
         check(s, () -> CombatFxClient.heavyShown() > heavyMark ? null : "a sneaking full swing wasn't a heavy attack");
         cmd(s, "kill @e[tag=pt_dummy]");
         rangedFeel(s, home);
+        cameraFeel(s, home);
         cmd(s, "clear @s");
         later(s, x -> cmd(x, String.format(Locale.ROOT, "tp @s %.1f %.1f %.1f", home[0], home[1], home[2])));
         // out of combat again before the next section (boss gates refuse players in combat)
@@ -2006,6 +2167,142 @@ public final class PlaytestClient {
         later(s, x -> {
             if (classBefore[0] != null && !classBefore[0].isEmpty()) cmd(x, "kingdom admin class " + classBefore[0]);
         });
+    }
+
+    /**
+     * Third person you can play in, first person that feels alive (person 2026-12-19). Over-the-shoulder F5 view: the
+     * camera sits behind and to the right, the crosshair is drawn on what the aim ray really hits (a dummy 2.5 blocks
+     * out, inside the 3-block reach), U swaps shoulders, a wall right behind pulls the camera in without showing the inside of a block, and a
+     * hit lands in third person. First person: strafing tilts the view. On the stone pad {@link #combat} built.
+     */
+    private static void cameraFeel(List<Step> s, double[] home) {
+        cmd(s, "clear @s");
+        cmd(s, "give @s kingdom_core:levy_longsword");
+        later(s, x -> {
+            cmd(x, String.format(Locale.ROOT, "tp @s %.1f 181 %.1f 0 0", home[0], home[2]));
+            cmd(x, String.format(Locale.ROOT, "summon minecraft:husk %.1f 181 %.1f {NoAI:1b,NoGravity:1b,PersistenceRequired:1b,Tags:[\"pt_dummy\"],"
+                    + "Health:1000f,attributes:[{id:\"minecraft:generic.max_health\",base:1000}]}", home[0], home[2] + 2.5));
+        });
+        waitTicks(s, 30);
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            mc.player.getInventory().selected = 0;
+            mc.player.setYRot(0);
+            mc.player.setXRot(8);
+            while (ShoulderCam.shoulder() != 1) ShoulderCam.cycle();
+            ShoulderCam.enabled = false;
+            mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+        });
+        waitTicks(s, 20);
+        shot(s, "camera-before-vanilla-f5");
+        run(s, () -> ShoulderCam.enabled = true);
+        waitTicks(s, 30);
+        shot(s, "camera-third-person-shoulder");
+        check(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            Entity d = dummyAt(home[0], home[2] + 2.5);
+            note(String.format(Locale.ROOT, "shoulder cam: %.2f blocks from the eyes, %.2f to the right; crosshair at %.0f,%.0f of %dx%d (%d frames), on enemy %s, aim hits %s",
+                    ShoulderCam.lastDistance, ShoulderCam.lastRight, ShoulderCam.crossX, ShoulderCam.crossY,
+                    mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight(), ShoulderCam.crosshairFrames,
+                    ShoulderCam.crosshairOnEnemy, mc.hitResult == null ? "-" : mc.hitResult.getType()));
+            List<String> bad = new ArrayList<>();
+            if (ShoulderCam.lastDistance < 2.5 || ShoulderCam.lastDistance > 4.5) bad.add("camera isn't 2.5 to 4.5 blocks behind (" + ShoulderCam.lastDistance + ")");
+            if (ShoulderCam.lastRight < 0.4) bad.add("camera isn't over the right shoulder (" + ShoulderCam.lastRight + " to the right)");
+            if (ShoulderCam.crosshairFrames == 0) bad.add("no crosshair drawn in third person");
+            if (d == null) bad.add("no dummy");
+            else {
+                float[] p = WorldToScreen.project(d.getBoundingBox().getCenter(), mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
+                if (p == null) bad.add("dummy not on screen");
+                else {
+                    double off = Math.hypot(p[0] - ShoulderCam.crossX, p[1] - ShoulderCam.crossY);
+                    note(String.format(Locale.ROOT, "dummy center on screen %.0f,%.0f: %.0f GUI px from the crosshair", p[0], p[1], off));
+                    if (!(mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult eh) || eh.getEntity() != d) bad.add("the aim ray doesn't hit the dummy straight ahead");
+                    else if (off > 40) bad.add("third-person crosshair is " + Math.round(off) + " GUI px off the dummy the aim ray hits");
+                    if (!ShoulderCam.crosshairOnEnemy) bad.add("crosshair didn't show it's on an enemy");
+                }
+            }
+            return bad.isEmpty() ? null : String.join("; ", bad);
+        });
+        // a hit lands in third person
+        run(s, () -> heavyMark = CombatFxClient.shown());
+        run(s, PlaytestClient::attackDummy);
+        waitTicks(s, 4);
+        shot(s, "camera-third-person-hit");
+        check(s, () -> CombatFxClient.shown() > heavyMark ? null : "hitting the dummy in third person showed no damage number");
+        // U: left shoulder
+        run(s, () -> {
+            KeyMapping k = key("key.kingdom_core.shoulder");
+            if (k == null) problem("no shoulder key");
+            else KeyMapping.click(k.getKey());
+        });
+        waitTicks(s, 30);
+        shot(s, "camera-left-shoulder");
+        check(s, () -> ShoulderCam.shoulder() == -1 && ShoulderCam.lastRight < -0.4 ? null
+                : "the shoulder key didn't move the camera to the left shoulder (shoulder " + ShoulderCam.shoulder() + ", " + ShoulderCam.lastRight + " to the right)");
+        run(s, () -> {
+            while (ShoulderCam.shoulder() != 1) ShoulderCam.cycle();
+        });
+        // a wall right behind: the camera comes in and never ends up inside the stone
+        later(s, x -> {
+            cmd(x, String.format(Locale.ROOT, "fill %d 181 %d %d 186 %d minecraft:stone", (int) Math.floor(home[0]) - 3, (int) Math.floor(home[2]) - 3,
+                    (int) Math.floor(home[0]) + 3, (int) Math.floor(home[2]) - 3));
+            cmd(x, String.format(Locale.ROOT, "tp @s %.1f 181 %.1f 0 0", home[0], home[2]));
+        });
+        waitTicks(s, 5);
+        run(s, () -> {
+            Minecraft.getInstance().player.setYRot(0);
+            Minecraft.getInstance().player.setXRot(0);
+        });
+        waitTicks(s, 25);
+        shot(s, "camera-wall-behind");
+        check(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            var cam = mc.gameRenderer.getMainCamera().getPosition();
+            var state = mc.level.getBlockState(net.minecraft.core.BlockPos.containing(cam));
+            var eye = mc.player.getEyePosition(1f);
+            var clip = mc.level.clip(new net.minecraft.world.level.ClipContext(eye, cam, net.minecraft.world.level.ClipContext.Block.VISUAL,
+                    net.minecraft.world.level.ClipContext.Fluid.NONE, mc.player));
+            note(String.format(Locale.ROOT, "wall behind: camera %.2f blocks from the eyes (pitch %.1f), in %s, line of sight %s", ShoulderCam.lastDistance,
+                    mc.player.getXRot(), state.getBlock(), clip.getType()));
+            if (state.isSolidRender(mc.level, net.minecraft.core.BlockPos.containing(cam))) return "camera ended up inside the wall";
+            if (clip.getType() != net.minecraft.world.phys.HitResult.Type.MISS) return "camera is behind the wall (a block between it and the player)";
+            return ShoulderCam.lastDistance > 2.95 ? "the wall behind didn't pull the camera in (" + ShoulderCam.lastDistance + " blocks)" : null;
+        });
+        later(s, x -> cmd(x, String.format(Locale.ROOT, "fill %d 181 %d %d 186 %d minecraft:air", (int) Math.floor(home[0]) - 3, (int) Math.floor(home[2]) - 3,
+                (int) Math.floor(home[0]) + 3, (int) Math.floor(home[2]) - 3)));
+        // first person: strafing right tilts the view
+        final float[] most = new float[1];
+        run(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+            mc.player.setYRot(90);
+            most[0] = 0;
+            mc.options.keyRight.setDown(true);
+        });
+        final double[] start = new double[2];
+        run(s, () -> {
+            start[0] = Minecraft.getInstance().player.getX();
+            start[1] = Minecraft.getInstance().player.getZ();
+        });
+        waitTicks(s, 4); // the turn to face west settles first, so only the strafe tilts the view
+        run(s, () -> most[0] = 0);
+        s.add((mc, t) -> {
+            mc.options.keyRight.setDown(true);
+            most[0] = Math.max(most[0], Math.abs(CameraFeel.lastRoll));
+            return t >= 14;
+        });
+        shot(s, "camera-first-person-strafe");
+        run(s, () -> Minecraft.getInstance().options.keyRight.setDown(false));
+        check(s, () -> {
+            var pl = Minecraft.getInstance().player;
+            double moved = Math.hypot(pl.getX() - start[0], pl.getZ() - start[1]);
+            note(String.format(Locale.ROOT, "first person strafe tilt: %.2f degrees at most, view bobbing %s, strafed %.2f blocks", most[0],
+                    Minecraft.getInstance().options.bobView().get(), moved));
+            if (moved < 0.5) return "the strafe step didn't move the player (" + moved + " blocks)";
+            if (!Minecraft.getInstance().options.bobView().get()) return null;
+            return most[0] >= 0.8f ? null : "strafing didn't tilt the first-person view (" + most[0] + " degrees)";
+        });
+        cmd(s, "kill @e[tag=pt_dummy]");
     }
 
     /** The husk standing within half a block of x, z (entity tags don't reach the client). */
@@ -3924,6 +4221,15 @@ public final class PlaytestClient {
         if (screen == null) return null;
         for (GuiEventListener c : screen.children()) {
             if (c instanceof AbstractWidget w && w.visible && w.active && label.test(w.getMessage().getString())) return w;
+        }
+        return null;
+    }
+
+    /** A usable button with this label, also one scrolled out of view in a long list. */
+    private static AbstractWidget widgetAny(@Nullable Screen screen, Predicate<String> label) {
+        if (screen == null) return null;
+        for (GuiEventListener c : screen.children()) {
+            if (c instanceof AbstractWidget w && w.active && label.test(w.getMessage().getString())) return w;
         }
         return null;
     }

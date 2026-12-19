@@ -1,0 +1,87 @@
+{
+  "_comment": "Spin-off of the Bastion (person 2026-12-17/18). Skills with \"from\" are the Bastion's own (same code, and what a player bought as a Bastion carries over). Numbers are Draft.",
+  "name": "Grave Knight",
+  "role": "Undying wall",
+  "icon": "minecraft:wither_skeleton_skull",
+  "order": 20,
+  "parent": "bastion",
+  "trait": {
+    "name": "Soul Armor",
+    "description": "Every enemy you hit gives you a stack of Soul Armor for 6s, up to 5. Each stack takes 4% off the damage you take."
+  },
+  "unlock": {
+    "boss": "kingdom_core:ilvrae",
+    "boss_name": "Ilvrae, the Dusk Matriarch",
+    "hint": "Slay Ilvrae, the Dusk Matriarch, the dark elf queen who walks at dusk. Helping slay her counts."
+  },
+  "skills": [
+    {
+      "id": "taunt",
+      "from": "bastion"
+    },
+    {
+      "id": "shield_wall",
+      "from": "bastion"
+    },
+    {
+      "id": "grave_strike",
+      "name": "Grave Strike",
+      "tier": 1,
+      "type": "active",
+      "cooldown": 6,
+      "description": "Strike the enemy in front of you: 7 damage, it withers for 4s, and you heal 2.",
+      "icon": "minecraft:stone_sword"
+    },
+    {
+      "id": "guardian_link",
+      "from": "bastion"
+    },
+    {
+      "id": "fortitude",
+      "from": "bastion"
+    },
+    {
+      "id": "chains_of_the_dead",
+      "name": "Chains of the Dead",
+      "tier": 2,
+      "type": "active",
+      "cooldown": 18,
+      "description": "Chains pull every enemy within 10 blocks to you and slow them for 3s (bosses and big brutes are only slowed).",
+      "icon": "minecraft:chain"
+    },
+    {
+      "id": "thorns",
+      "from": "bastion"
+    },
+    {
+      "id": "death_shroud",
+      "name": "Death Shroud",
+      "tier": 3,
+      "type": "active",
+      "cooldown": 30,
+      "description": "For 6s you take 20% less damage, and anything that hits you withers for 3s.",
+      "icon": "minecraft:soul_lantern"
+    },
+    {
+      "id": "dread_presence",
+      "name": "Dread Presence",
+      "tier": 3,
+      "type": "passive",
+      "description": "Enemies that hit you are weakened for 3s.",
+      "icon": "minecraft:wither_rose"
+    },
+    {
+      "id": "bulwark",
+      "from": "bastion"
+    },
+    {
+      "id": "unholy_ground",
+      "name": "Unholy Ground",
+      "tier": 4,
+      "type": "active",
+      "cooldown": 60,
+      "description": "Rot the ground around you for 8s (6 blocks): enemies on it take 3 damage a second, and you heal 1 for each one hit (up to 4).",
+      "icon": "minecraft:soul_soil"
+    }
+  ]
+}
