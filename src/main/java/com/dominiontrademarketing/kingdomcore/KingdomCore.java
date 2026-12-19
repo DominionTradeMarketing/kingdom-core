@@ -87,6 +87,8 @@ public class KingdomCore {
         SkillRegistry.init();
         modEventBus.addListener(KingdomPayloads::register);
         com.dominiontrademarketing.kingdomcore.anim.SkillAnims.register(modEventBus);
+        com.dominiontrademarketing.kingdomcore.look.SheathedWeapons.register(modEventBus);
+        com.dominiontrademarketing.kingdomcore.look.GearLooks.register(modEventBus);
         if (FMLEnvironment.dist == Dist.CLIENT) {
             KingdomClient.init(modEventBus);
         }
@@ -267,6 +269,7 @@ public class KingdomCore {
             Blueprints.forget(player.getUUID());
             EnemySpawns.forget(player.getUUID());
             com.dominiontrademarketing.kingdomcore.quest.QuestHunt.forget(player.getUUID());
+            com.dominiontrademarketing.kingdomcore.quest.QuestWhere.forget(player.getUUID());
             SecretItems.forget(player.getUUID());
             com.dominiontrademarketing.kingdomcore.curse.Curses.forget(player.getUUID());
         }

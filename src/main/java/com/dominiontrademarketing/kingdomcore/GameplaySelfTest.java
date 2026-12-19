@@ -98,6 +98,7 @@ public final class GameplaySelfTest {
         out.add(part("coins", () -> coins(hero)));
         out.add(part("shops", () -> shops(level, hero, center)));
         out.add(part("quests and bounties", () -> quests(level, hero, center)));
+        out.add(part("every quest objective and daily contract shows where to go (arrow or Where line)", () -> questWhere(level, hero, center)));
         out.add(part("Getting started path: steps, HUD arrow, rewards, skip", () -> starterPath(level, hero, center)));
         out.add(part("town services: repair, cleanse, royal bounty", () -> townServices(level, hero, center)));
         out.add(part("mining: Jeweler sells, cuts, cracks geodes; vein mining, rich ore, ranks, Ore Sense, Frenzy", () -> jeweler(level, hero, center)));
@@ -176,6 +177,69 @@ public final class GameplaySelfTest {
     private static String verdict(List<String> bad, String notes) {
         return (bad.isEmpty() ? "OK" : "FAIL " + bad.subList(0, Math.min(25, bad.size())) + (bad.size() > 25 ? " +" + (bad.size() - 25) + " more" : ""))
                 + (notes.isEmpty() ? "" : " " + notes);
+    }
+
+    // ------------------------------------------------------------ quest guidance
+
+    /**
+     * Every objective of every quest (story, bounty, request, companion, mount) and every daily contract can tell a
+     * player where to go: quest/QuestWhere has a plan for it, and the HUD step built from it has an arrow or a "Where:"
+     * line. Play test 2026-12-18: a companion quest asked for Twilight Forest redcaps and boss scales with no arrow.
+     */
+    private static String questWhere(ServerLevel level, FakePlayer hero, BlockPos center) {
+        List<String> bad = new ArrayList<>(com.dominiontrademarketing.kingdomcore.quest.QuestWhere.problems());
+        home(hero, center);
+        com.dominiontrademarketing.kingdomcore.data.KingdomData data = com.dominiontrademarketing.kingdomcore.data.KingdomData.get(level.getServer());
+        int steps = 0;
+        for (QuestDefinition q : Definitions.quests().values()) {
+            for (int i = 0; i < q.objectives().size(); i++) {
+                QuestDefinition.Objective o = q.objectives().get(i);
+                var plan = com.dominiontrademarketing.kingdomcore.quest.QuestWhere.plan(o);
+                if (plan == null) continue; // already listed by problems()
+                if (plan.where().isBlank()) bad.add(q.id() + " #" + (i + 1) + " has an empty Where line");
+                if (o.type() == QuestDefinition.ObjectiveType.BOSS || o.type() == QuestDefinition.ObjectiveType.VISIT) continue; // the gate arrow: checked by the quest and boss path parts
+                var step = com.dominiontrademarketing.kingdomcore.network.ClientSync.whereStep(hero, data, q.id() + "#" + i, o, "x");
+                if (!step.has("x") && (!step.has("where") || step.get("where").getAsString().isBlank()))
+                    bad.add(q.id() + " #" + (i + 1) + " HUD step has neither an arrow nor a Where line");
+                steps++;
+            }
+        }
+        // The companion quest from the play test: no Twilight Forest-only creatures, and the scales come from a creature.
+        QuestDefinition cleric = Definitions.quests().get("cleric");
+        if (cleric != null) {
+            for (QuestDefinition.Objective o : cleric.objectives()) {
+                var plan = com.dominiontrademarketing.kingdomcore.quest.QuestWhere.plan(o);
+                if (plan == null || plan.kind() != com.dominiontrademarketing.kingdomcore.quest.QuestWhere.Kind.PREY)
+                    bad.add("cleric objective " + o.target() + " isn't a hunt with an arrow");
+            }
+        }
+        // Ore and logs: the block finder points at the nearest one.
+        BlockPos ore = center.offset(5, -2, 3);
+        net.minecraft.world.level.block.state.BlockState before = level.getBlockState(ore);
+        try {
+            level.setBlock(ore, Blocks.COAL_ORE.defaultBlockState(), 3);
+            BlockPos found = com.dominiontrademarketing.kingdomcore.quest.QuestWhere.find(level, center,
+                    s -> s.is(Blocks.COAL_ORE) || s.is(Blocks.DEEPSLATE_COAL_ORE), 8);
+            if (found == null) bad.add("block finder missed coal ore 6 blocks away");
+            else if (found.distSqr(center) > ore.distSqr(center)) bad.add("block finder found " + found + ", nearer coal ore is at " + ore);
+            var coal = new QuestDefinition.Objective(QuestDefinition.ObjectiveType.DELIVER, "minecraft:coal", 4, "Coal", "");
+            com.dominiontrademarketing.kingdomcore.quest.QuestWhere.forget(hero.getUUID());
+            var step = com.dominiontrademarketing.kingdomcore.network.ClientSync.whereStep(hero, data, "selftest#coal", coal, "Get 4 Coal");
+            if (!step.has("x")) bad.add("coal objective has no arrow with coal ore 6 blocks away");
+        } finally {
+            level.setBlock(ore, before, 3);
+            com.dominiontrademarketing.kingdomcore.quest.QuestWhere.forget(hero.getUUID());
+        }
+        // A shop item points at the NPC who sells it.
+        var bread = com.dominiontrademarketing.kingdomcore.quest.QuestWhere.plan(
+                new QuestDefinition.Objective(QuestDefinition.ObjectiveType.DELIVER, "minecraft:bread", 4, "Bread", ""));
+        if (bread == null || bread.kind() != com.dominiontrademarketing.kingdomcore.quest.QuestWhere.Kind.NPC)
+            bad.add("bread isn't pointed at the Market Trader");
+        // A quest asking for a creature that never spawns in our wilds is caught.
+        if (com.dominiontrademarketing.kingdomcore.quest.QuestWhere.plan(
+                new QuestDefinition.Objective(QuestDefinition.ObjectiveType.KILL, "minecraft:enderman", 1, "Endermen", "")) != null)
+            bad.add("an objective for endermen (not in our wilds) counted as guided");
+        return verdict(bad, steps + " quest steps checked, " + Definitions.contracts().contracts().size() + " contracts");
     }
 
     // ------------------------------------------------------------ classes and skills

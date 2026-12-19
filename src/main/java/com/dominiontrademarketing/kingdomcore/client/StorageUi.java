@@ -40,7 +40,8 @@ final class StorageUi {
 
     // ------------------------------------------------------------ header tabs
 
-    static final String[][] TABS = {{"Vault", "kingdom vault"}, {"Pouch", "kingdom pouch"}, {"Clan storage", "kingdom clan storage"}};
+    // the pouch has its own tab in the Kingdom menu, right beside the Vault
+    static final String[][] TABS = {{"Vault", "kingdom vault"}, {"Clan storage", "kingdom clan storage"}};
 
     /** Adds the header's tab buttons from {@code x}; returns the x after the last one. */
     static int addTabs(java.util.function.Consumer<AbstractWidget> add, net.minecraft.client.gui.screens.Screen screen, int x, int y, String current) {

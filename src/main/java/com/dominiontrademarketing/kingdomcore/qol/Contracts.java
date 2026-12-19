@@ -221,6 +221,7 @@ public final class Contracts {
             j.addProperty("count", d.count());
             j.addProperty("coins", d.template().coins());
             j.addProperty("done", r.contractProgress[i] >= d.count());
+            j.addProperty("where", com.dominiontrademarketing.kingdomcore.quest.QuestWhere.contractWhere(d.template()));
             arr.add(j);
         }
         o.add("list", arr);
