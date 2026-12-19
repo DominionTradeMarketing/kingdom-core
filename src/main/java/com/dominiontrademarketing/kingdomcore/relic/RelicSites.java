@@ -79,7 +79,7 @@ public final class RelicSites {
 
     static final String GUARD_TAG = "kc_relic_guard";
     static final String DISPLAY_TAG = "kc_relic_display";
-    private static final ResourceLocation GUARD_HEALTH = ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "relic_guardian");
+    static final ResourceLocation GUARD_HEALTH = ResourceLocation.fromNamespaceAndPath(KingdomCore.MODID, "relic_guardian");
     private static final Random RANDOM = new Random();
     /** Relic sites keep this far from each other. */
     static final int SPACING = 200;
@@ -739,6 +739,8 @@ public final class RelicSites {
             mob.setCustomNameVisible(true);
         }
         if (!level.addFreshEntity(mob)) return null;
+        // enemy scaling may raise max health as the guardian joins the world: it starts the fight whole
+        mob.setHealth(mob.getMaxHealth());
         t.alive.add(mob.getUUID());
         ServerPlayer target = null;
         for (ServerPlayer p : players(level)) {

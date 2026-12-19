@@ -273,10 +273,15 @@ public final class RelicSelfTest {
                 if (guards.size() != want) bad.add("Fleece guardians can't be found (" + guards.size() + " of " + want + ")");
                 if (guards.stream().anyMatch(g -> !g.getTags().contains(RelicSites.GUARD_TAG) || !g.isPersistenceRequired())) bad.add("a guardian isn't tagged or would despawn");
                 Mob named = guards.stream().filter(Entity::hasCustomName).findFirst().orElse(null);
-                Mob plain = mobOf(level, "kingdom_core:greenwood_warden");
-                if (named == null) bad.add("no named guardian");
-                else if (plain != null && Math.abs(named.getMaxHealth() / plain.getMaxHealth() - 3.0) > 0.05) bad.add("the Sleepless Warden has " + named.getMaxHealth() + " health, plain " + plain.getMaxHealth());
-                if (plain != null) plain.discard();
+                if (named == null) {
+                    bad.add("no named guardian");
+                } else {
+                    // read the guardian's own bonus: enemy scaling (ring tier, player level) changes health on top of it
+                    var health = named.getAttribute(Attributes.MAX_HEALTH);
+                    var mod = health == null ? null : health.getModifier(RelicSites.GUARD_HEALTH);
+                    if (mod == null || Math.abs(mod.amount() - 2.0) > 0.001) bad.add("the Sleepless Warden's health bonus is " + (mod == null ? "missing" : mod.amount()) + ", expected x3");
+                    if (named.getHealth() < named.getMaxHealth()) bad.add("the Sleepless Warden came out hurt");
+                }
                 RelicSites.click(hero, fp);
                 if (Relics.held(hero) != null) bad.add("took the Fleece with guardians alive");
                 RelicSites.tickTrials(server, 100);
