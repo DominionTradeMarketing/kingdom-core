@@ -725,7 +725,8 @@ public final class WildRoads {
         int prev = Integer.MIN_VALUE, step = 0;
         String bad = null;
         for (int[] c : walk) {
-            int hint = prev == Integer.MIN_VALUE ? door.getY() + 40 : prev / 2 + 3;
+            // the first spot from just over its own ground (from the door's height it met treetops and gave up)
+            int hint = prev == Integer.MIN_VALUE ? RoadKit.naturalTop(level, c[0], c[1]) + 3 : prev / 2 + 3;
             int st = standAt(level, c[0], c[1], hint);
             if (st == Integer.MIN_VALUE) {
                 bad = "no room to stand at " + c[0] + " " + c[1];
@@ -747,7 +748,7 @@ public final class WildRoads {
         p.teleportTo(level, e[0] + 0.5 + face.getStepX() * 6, ey + 3, e[1] + 0.5 + face.getStepZ() * 6, yaw, 20f);
         if (bad == null && door.getY() * 2 - prev > 2) bad = "the steps end " + ((door.getY() * 2 - prev) / 2.0) + " blocks below the door";
         return Chat.info("REACH " + t.name() + ": " + (bad == null ? "walkable from the road to the door, " + walk.size() + " blocks, biggest step " + (step / 2.0)
-                : "BLOCKED, " + bad) + " (door " + door.getX() + " " + door.getY() + " " + door.getZ() + ")");
+                : "BLOCKED, " + bad) + " (door " + door.getX() + " " + door.getY() + " " + door.getZ() + "; " + RESULTS + ")");
     }
 
     /**
@@ -945,8 +946,10 @@ public final class WildRoads {
         saved.heights.put(r.id() + ":" + (to - 1), h[to - 1 - c0]);
 
         MinecraftServer server = level.getServer();
+        // the paved width of the whole road, not only this stretch: banks and edges never cut into or pile onto road
+        // already laid (the stretch before, or the same road where it bends back), which left steps at the joins
         Set<Long> core = new HashSet<>();
-        for (int i = from; i < to; i++) {
+        for (int i = 0; i < n; i++) {
             int[] c = cells.get(i);
             int px = -Integer.signum(c[3]), pz = Integer.signum(c[2]);
             if (px == 0 && pz == 0) px = 1;
@@ -1367,8 +1370,8 @@ public final class WildRoads {
         float yaw = (float) Math.toDegrees(Math.atan2(-(ahead[0] - c[0]), ahead[1] - c[1]));
         p.teleportTo(level, c[0] + 0.5, y, c[1] + 0.5, yaw, 12f);
         return Chat.info("ROAD " + best.from() + " to " + best.to() + ", " + best.length() + " blocks, start " + c[0] + " " + y + " " + c[1]
-                + ", paved " + paved + " of " + (n - blocked) + " cells, blocked " + blocked + (blocked > 0 ? " by " + blocker : "")  + ", biggest step " + (step / 2.0) + (step > 2 ? " at " + stepAt : "") + ", jumps " + jumps + ", half steps and stairs " + halves
-                + ", deepest cut " + lastCut + ", pillars " + lastPillars + " (" + ROUTES.getOrDefault(best.id(), "route planned before this start") + "; " + what + ")");
+                + ", paved " + paved + " of " + (n - blocked) + " cells, blocked " + blocked + (blocked > 0 ? " by " + blocker : "")  + ", biggest step " + (step / 2.0) + ", jumps " + jumps + ", half steps and stairs " + halves
+                + ", deepest cut " + lastCut + ", pillars " + lastPillars + (step > 2 ? ", step at " + stepAt : "") + " (" + ROUTES.getOrDefault(best.id(), "route planned before this start") + "; " + what + ")");
     }
 
     /**
