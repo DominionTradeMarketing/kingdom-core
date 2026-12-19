@@ -764,7 +764,8 @@ public final class WildRoads {
                 int d = Math.abs(st - prev);
                 step = Math.max(step, d);
                 if (d > 2) {
-                    bad = "a step of " + (d / 2.0) + " blocks at " + c[0] + " " + (st / 2) + " " + c[1];
+                    bad = "a step of " + (d / 2.0) + " blocks at " + c[0] + " " + (st / 2) + " " + c[1] + " (" + column(level, c)
+                            + " | before " + column(level, walk.get(walk.indexOf(c) - 1)) + ")";
                     break;
                 }
             }
@@ -1053,6 +1054,9 @@ public final class WildRoads {
             if (RoadKit.bridge(level, side, run[0], run[1], 1, (x, z) -> free(level, server, new BlockPos(x, RoadKit.naturalTop(level, x, z), z)))
                     != Integer.MIN_VALUE) lastBridge += run[1] - run[0] + 1;
         }
+        // last, what is really there: wherever two paved cells in a row still differ by two blocks or more (the
+        // road crossing its own earlier cells, a neighbour's work), the lower one is built up to a block below
+        evenSteps(level, server, cells, from, to);
         // a signpost near each end of the road: where it goes and how far
         int len = r.length();
         if (from <= 6 && 6 < to && n > 40) signpost(level, server, cells.get(6), true, r.to(), len);
@@ -1414,6 +1418,33 @@ public final class WildRoads {
      * Twice the height of the top of the road surface in this column (path, bridge planks, ford gravel, or a slab half
      * step), or Integer.MIN_VALUE where there is no road.
      */
+    /** Raises the lower of two neighbouring paved cells to one block under the other, until no 2-block step is left. */
+    private static void evenSteps(ServerLevel level, MinecraftServer server, List<int[]> cells, int from, int to) {
+        for (int pass = 0; pass < 4; pass++) {
+            boolean changed = false;
+            for (int i = Math.max(1, from); i < Math.min(cells.size(), to); i++) {
+                int[] a = cells.get(i - 1), b = cells.get(i);
+                int ya = pavedTop(level, a[0], a[1]), yb = pavedTop(level, b[0], b[1]);
+                if (ya == Integer.MIN_VALUE || yb == Integer.MIN_VALUE || Math.abs(ya - yb) < 4) continue;
+                int[] low = ya < yb ? a : b;
+                int target = (Math.max(ya, yb) - 4) / 2;   // half blocks: the path block that stands a block under the other
+                int px = -Integer.signum(low[3]), pz = Integer.signum(low[2]);
+                if (px == 0 && pz == 0) px = 1;
+                for (int k = -1; k <= 1; k++) {
+                    int x = low[0] + px * k, z = low[1] + pz * k;
+                    BlockPos at = new BlockPos(x, target, z);
+                    if (!free(level, server, at) || towerStone(level, x, z)) continue;
+                    int nat = RoadKit.naturalTop(level, x, z);
+                    for (int y = nat + 1; y < target; y++) RoadKit.set(level, new BlockPos(x, y, z), Blocks.DIRT.defaultBlockState());
+                    RoadKit.set(level, at, Blocks.DIRT_PATH.defaultBlockState());
+                    RoadKit.clearAbove(level, x, target, z, 4);
+                }
+                changed = true;
+            }
+            if (!changed) return;
+        }
+    }
+
     /** The top few blocks of a road cell's column, for a report: "y name, ..." from the surface down. */
     private static String column(ServerLevel level, int[] c) {
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
