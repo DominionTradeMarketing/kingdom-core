@@ -8,8 +8,9 @@
   "where": "An old stronghold gate deep in the forest, north-west of town. The Dungeon Scout can point the way.",
   "description": "Six ghostly knights who never left their stronghold. They fight together, in waves, with swords, axes and pickaxes.",
   "tips": [
-    "Fight back to back with your party.",
-    "They come in waves: save your big skills for the last ones."
+    "Only the knight that is charging can be hit. He glows, and a red lane shows where he is going.",
+    "Step out of the lane, then strike him as he passes.",
+    "Fight back to back with your party."
   ],
   "drops": [
     "Phantom armor pieces",

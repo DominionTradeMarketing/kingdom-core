@@ -55,6 +55,8 @@ public final class Clan {
     /** The tier and theme the wall ring was last built for (-1 / "" = none yet). */
     public int wallTier = -1;
     public String wallTheme = "";
+    /** Which way of building the ring it was last built with (KingdomWalls.BUILD): an older ring is rebuilt once. */
+    public int wallBuild;
     /** Road and lamp blocks the builders laid (kingdom/KingdomRoads): packed position to what was laid there. */
     public final Map<Long, Byte> roads = new LinkedHashMap<>();
     public int nextModuleId = 1;
@@ -269,6 +271,7 @@ public final class Clan {
         t.put("walls", ws);
         t.putInt("wallTier", wallTier);
         t.putString("wallTheme", wallTheme);
+        t.putInt("wallBuild", wallBuild);
         long[] rp = new long[roads.size()];
         byte[] rk = new byte[roads.size()];
         int ri = 0;
@@ -315,6 +318,7 @@ public final class Clan {
         for (Tag x : t.getList("walls", Tag.TAG_COMPOUND)) c.walls.add(PlacedModule.load((CompoundTag) x));
         c.wallTier = t.contains("wallTier") ? t.getInt("wallTier") : -1;
         c.wallTheme = t.getString("wallTheme");
+        c.wallBuild = t.getInt("wallBuild");
         long[] rp = t.getLongArray("roadPos");
         byte[] rk = t.getByteArray("roadKind");
         for (int i = 0; i < rp.length && i < rk.length; i++) c.roads.put(rp[i], rk[i]);

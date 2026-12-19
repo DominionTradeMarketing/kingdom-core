@@ -95,6 +95,8 @@ public final class GameplaySelfTest {
         out.add(part("classes and skills", () -> classesAndSkills(level, hero, center)));
         out.add(part("spin-off classes: locked until earned, trial, free family switch, shared skills, Blood Frenzy, Moonblood",
                 () -> spinOffs(level, hero, center)));
+        out.add(part("skills indoors and on rough ground: Arrow Rain under ceilings, aim at walls, Piercing Shot, Shadow Step, Earthshatter, Taunt",
+                () -> com.dominiontrademarketing.kingdomcore.skills.SkillTerrainSelfTest.run(level, hero, center)));
         out.add(part("coins", () -> coins(hero)));
         out.add(part("shops", () -> shops(level, hero, center)));
         out.add(part("quests and bounties", () -> quests(level, hero, center)));
@@ -126,6 +128,8 @@ public final class GameplaySelfTest {
         out.add(part("daily contracts: progress, coins once, Daily Chest, reset next day", () -> com.dominiontrademarketing.kingdomcore.qol.Contracts.selfTest(hero)));
         out.add(part("optional world events: opt-in only, waves, elite, rewards, fade", () -> com.dominiontrademarketing.kingdomcore.qol.WorldEvents.selfTest(level, hero, friend, center)));
         out.add(part("titles and collections: tiers pay once, titles earned and worn", () -> com.dominiontrademarketing.kingdomcore.qol.Titles.selfTest(hero)));
+        out.add(part("wardrobe: costumes bought once, boss and level costumes only when earned, try-on never stays, armor pieces hide",
+                () -> com.dominiontrademarketing.kingdomcore.look.Wardrobe.selfTest(hero)));
         out.add(part("profile: own and a friend's, clan, titles, stats, coins kept private", () -> com.dominiontrademarketing.kingdomcore.qol.Profile.selfTest(hero, friend)));
         out.add(part("underground: depth layers, +1 tier deep (not under town), way-out trail", () -> com.dominiontrademarketing.kingdomcore.world.Depths.worldTest(level, center)));
         out.add(part("old land ores: gems, silver and Deepsteel added to land explored before mining (not town, not twice)", () -> com.dominiontrademarketing.kingdomcore.world.OldLandOres.selfTest(level, center)));
@@ -136,6 +140,7 @@ public final class GameplaySelfTest {
                 () -> com.dominiontrademarketing.kingdomcore.relic.RelicSelfTest.run(level, hero, friend, center)));
         out.add(part("underground finds: Delver's Caches, Miner Camps, Crystal Grottos built in caves (one per square per layer, never under town)", () -> com.dominiontrademarketing.kingdomcore.wild.CaveFinds.worldTest(level, center)));
         out.add(part("player levels: XP, level ups, rewards, stats, powers, name badge, Level screen", () -> com.dominiontrademarketing.kingdomcore.level.LevelSelfTest.run(level, hero)));
+        out.add(part("class stats: every class has strengths and a weakness, and each one changes the player", () -> com.dominiontrademarketing.kingdomcore.skills.ClassStatHooks.selfTest(level, hero)));
         out.add(part("companions", () -> companions(level, hero, center)));
         out.add(part("companions fight: each one attacks in real AI ticks; Cleric heals and blesses, Vanguard taunts, Alchemist weakens; peaceful mobs left alone",
                 () -> companionsFight(level, hero, center)));
@@ -146,6 +151,8 @@ public final class GameplaySelfTest {
         out.add(part("no kiting: shot melee enemies leap and rush, trolls throw rocks", () -> antiKite(level, hero, center)));
         out.add(part("screens and HUD data", () -> screens(level, hero, center)));
         out.add(part("discord bridge off without a config", GameplaySelfTest::discord));
+        out.add(part("/ask in game: question reaches Xela's helper, answer becomes chat with clickable commands, helper off is friendly",
+                com.dominiontrademarketing.kingdomcore.discord.XelaAsk::selfTest));
         out.add(part("pistons and monsters can't grief protected land", () -> landGuards(level, center)));
         out.add(part("cave spiders find cave mouths", () -> caveMouths(level)));
         out.add(part("town building names", () -> townLabels(level)));
@@ -905,6 +912,44 @@ public final class GameplaySelfTest {
                 if (started == null || first == null || !started.id().equals(first.id()))
                     bad.add("after " + prevEnd + " the story goes to " + (started == null ? "nothing" : started.id()));
             }
+            // The story lock (rules/StoryLock, person 2026-12-18): every boss fight is sealed until the lead-up parts of
+            // its story are handed in, the sealed gate names the next part, and a boss already beaten stays open.
+            {
+                var savedDone = new java.util.HashSet<>(r.completedQuests);
+                var savedClears = new java.util.HashSet<>(r.bossClears);
+                try {
+                    for (var c : chains) {
+                        var def = Definitions.dungeon(c.boss());
+                        if (def == null) continue;
+                        if (c.parts() < 2) bad.add(c.title() + " has no lead-up quest, so nothing locks the fight");
+                        r.completedQuests.clear();
+                        r.bossClears.clear();
+                        var sealed = com.dominiontrademarketing.kingdomcore.quest.StoryChains.lockedMessage(hero, def);
+                        QuestDefinition firstPart = Definitions.quests().get(c.quests().get(0));
+                        if (sealed == null) bad.add("the " + c.boss() + " fight is open with none of its story done");
+                        else if (firstPart != null && !sealed.getString().contains(firstPart.name()))
+                            bad.add("sealed " + c.boss() + " gate doesn't name " + firstPart.name() + ": '" + sealed.getString() + "'");
+                        if (c.parts() >= 2) {
+                            r.completedQuests.addAll(c.quests().subList(0, c.parts() - 2));
+                            var almost = com.dominiontrademarketing.kingdomcore.quest.StoryChains.blocking(r, c.boss());
+                            if (almost == null || !almost.id().equals(c.quests().get(c.parts() - 2)))
+                                bad.add("the " + c.boss() + " fight opens with a story part still to do");
+                            r.completedQuests.add(c.quests().get(c.parts() - 2));
+                            if (com.dominiontrademarketing.kingdomcore.quest.StoryChains.lockedMessage(hero, def) != null)
+                                bad.add("the " + c.boss() + " fight is still sealed after its whole lead-up story");
+                        }
+                        r.completedQuests.clear();
+                        r.bossClears.add(c.boss());
+                        if (com.dominiontrademarketing.kingdomcore.quest.StoryChains.lockedMessage(hero, def) != null)
+                            bad.add("the " + c.boss() + " fight is sealed for a player who already beat it");
+                    }
+                } finally {
+                    r.completedQuests.clear();
+                    r.completedQuests.addAll(savedDone);
+                    r.bossClears.clear();
+                    r.bossClears.addAll(savedClears);
+                }
+            }
             // Quest log groups (quest/QuestGuide): every quest sorts into a kind, and a new player is pointed at the story.
             java.util.Map<String, String> kinds = java.util.Map.of("venom_tracks", "story", "zombie_cull", "bounty",
                     "bread_for_the_watch", "request", "stable_moss_pup", "mount", "alchemist", "companion");
@@ -1135,6 +1180,7 @@ public final class GameplaySelfTest {
             if (r.coins != 100_000) bad.add("charged for a repair");
             hero.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
             bad.addAll(com.dominiontrademarketing.kingdomcore.qol.Salvage.selfTest(hero));
+            bad.addAll(com.dominiontrademarketing.kingdomcore.npc.Reforge.selfTest(hero));
             var silverWolf = com.dominiontrademarketing.kingdomcore.registry.ModEnemies.WEREWOLF.get().create(level);
             var silverBandit = com.dominiontrademarketing.kingdomcore.registry.ModEnemies.ROAD_BANDIT.get().create(level);
             if (silverWolf == null || silverBandit == null) bad.add("silver bane: could not make test enemies");

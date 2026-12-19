@@ -32,7 +32,10 @@ Each `## ` heading becomes one page in Xela's notes.
 ## Asking Xela
 
 - Xela is the server's helper. Ask her about the game in Discord with `/ask`, `!ask your question`, or by mentioning the bot.
-- Reply to her answer to ask a follow-up.
+- In game, type `/ask your question` in chat, like `/ask how do I get a mount?`. Her answer shows up in your chat about 15 seconds later; keep playing while she thinks. Only you see your question and her answer.
+- Commands in her in-game answer are clickable: click one and it lands in your chat box.
+- One question at a time, with a few seconds between questions.
+- In Discord, reply to her answer to ask a follow-up.
 - She only knows what's in the game's data and this guide. If she isn't sure, check the ` menu or the guide (H) in game.
 
 ## Your first hour
@@ -69,8 +72,21 @@ Each `## ` heading becomes one page in Xela's notes.
 
 - You gain XP and levels from kills, bosses, quests, bounties, events and finding new places. Levels raise your damage, speed and hearts on their own; there are no points to spend.
 - New skills are bought at the Class Master (K opens your skills). Abilities go on Z, X, C and V.
+- Every class has its own stats, always on, with strengths and a weakness. The Class Master screen shows them under the skill tree (or hover the class name at the top):
+  - **Warrior**: +2 hearts, +10% melee damage, shrugs off 25% of knockback. Bow damage -25%, fire and magic hurt 10% more.
+  - **Assassin**: +10% attack speed, +6% movement speed. -1 heart, bow damage -15%.
+  - **Archer**: +8% movement speed, dodge cooldown 25% shorter. -1 heart, melee damage -25%.
+  - **Mage**: skill cooldowns 10% shorter, fire and magic hurt 20% less. -2 hearts, melee damage -30%.
+  - **Bastion**: +3 hearts, enemy hits hurt 8% less, shrugs off 40% of knockback, +15% healing received. -5% movement speed, melee damage -10%, dodge cooldown 20% longer.
 - Better gear comes from the Blacksmith and from bosses. Beating bosses in order opens the next tier.
+- Every weapon has its own rarity and perks. The Blacksmith can **reforge** one for coins: he makes 2 new versions at the same rarity and you take one or keep yours, so a weapon never gets worse by accident. He can also **raise its rarity** for coins once you have the level (Rare at 10, Epic at 20, Legendary at 30); that keeps everything and adds more. A clan's own Blacksmith does your first reforge each day for free.
 - Boss dungeons go in this order: Naga, Lich, Minoshroom, Hydra, Knight Phantoms, Ur-Ghast, Alpha Yeti, Snow Queen. The Dungeon Scout points the way, and each gate unlocks fast travel once you find it.
+
+## Gear tiers and boss alloys
+
+- Gear has 10 tiers. Tier 1 is bought from the Blacksmith. Every later piece is forged by the Blacksmith from your piece of the tier below, plus that tier's part (iron, then a boss alloy such as Naga Steel or Lichbound Silver, or a mined ingot) and one monster material for your class. The Gear tab (` menu, under Journey) lists your next piece and what you still need.
+- Boss alloys (Naga Steel, Lichbound Silver, Hydrafire Bronze and so on) are made by the Blacksmith for a fee, or free at a clan's Forge, from what that boss drops. You don't find them lying around.
+- Not sure where something comes from? Ask about it by name: every item has its own page in Xela's notes (where it drops, who sells or makes it, what it's for).
 
 ## Getting around
 
@@ -84,6 +100,15 @@ Each `## ` heading becomes one page in Xela's notes.
 - O opens your party. Party members near a kill share its XP and coins, and kills count for everyone's quests.
 - Clans and clan kingdoms start at the Clan Registrar in town. A clan needs to beat the Naga before it can found a kingdom.
 - I opens the Kingdom Book (blueprints) once your clan has a kingdom.
+
+## Wardrobe: costumes and hiding armor
+- Open it from the ` menu (Character, **Looks**) or type `/kingdom wardrobe`. Your character is shown beside the list.
+- A **costume** shows instead of your armor. It only changes how you look: your armor keeps protecting you and your stats stay the same. Everyone else sees it too.
+- Costumes are not items and never fill your bag. A few cost coins (buy them right in the Wardrobe). The rest you earn by playing: every gate boss and rare world boss gives one, and so do levels 20, 40 and 60, titles (bestiary, world events, Daily Chests, wild sites, lore), mining ranks, quests and bounties, companions, mounts, and your clan kingdom and its sieges. A banner tells you the moment you earn one, and it is yours for good.
+- The Wardrobe lists what is left to get, grouped by where it comes from, with your progress.
+- Click a costume you don't have to **try it on** for 30 seconds before you buy or earn it.
+- Every class's armor look unlocks with its gear tier, so you can keep a look you like over stronger armor.
+- **Armor pieces**: hide or show your helmet, chest, legs and boots one by one, or all four at once. A hidden piece still protects you. Hiding works on costume pieces too.
 
 ## Titles and collections
 
@@ -106,13 +131,13 @@ Each `## ` heading becomes one page in Xela's notes.
 
 ## Where to find things (menu)
 
-- Press ` (the key under Esc) for the Kingdom menu. Every screen is a tab there: Profile, Quests, Bosses, Skills, Level, Stronger, Pouch, Bestiary, Town, World map, Travel, Mounts, Party, Kingdom, Journal, Guide.
+- Press ` (the key under Esc) for the Kingdom menu. Every screen is a tab there: Profile, Looks, Quests, Bosses, Skills, Level, Stronger, Pouch, Bestiary, Town, World map, Travel, Mounts, Party, Kingdom, Journal, Guide.
 - Not sure what to do next? The box on the right of your screen always shows your next step with an arrow. The **Stronger** tab lists every way to grow and who helps. The **Bosses** tab shows the boss path.
 - Most things in town are done by right-clicking the NPC who handles them (see the town NPC list).
 
 ## Things that are not in the menu (companions, mining, shops, bank)
 
-- These things have **no tab** of their own: companions (open the **Party** tab and click Companions, or type `/kingdom companion`; G calls or dismisses your companion), mining rank and perks (type `/kingdom mining`), shops, the Blacksmith and the bank (talk to the NPC in town, or type `/blacksmith`, `/market`, `/bank` to go there).
+- These things have **no tab** of their own: companions (open the **Party** tab and click Companions, or type `/kingdom companion`; G calls or dismisses your companion, and only that: rings, amulet and charm slots open from the small button beside your character in the inventory), mining rank and perks (type `/kingdom mining`), shops, the Blacksmith and the bank (talk to the NPC in town, or type `/blacksmith`, `/market`, `/bank` to go there).
 
 ## Sending coins to a friend
 
@@ -147,6 +172,7 @@ Each `## ` heading becomes one page in Xela's notes.
 ## Boss dungeons: how to enter
 
 - Each boss has a gate out in the world. The Dungeon Scout (`/scout`) shows where each one is, and the Bosses tab in the ` menu shows which boss is next.
+- You have to finish a boss's story quests before you can fight it (see "Am I ready for a boss?").
 - Walk up to the gate to enter; you have to be standing at it. Entering opens a lobby for a short time so friends at the gate can join, then the run starts.
 - A run is a few rooms of enemies and then the boss. Each gate inside opens when its room is clear. Clearing a room heals everyone, and if you fall you come back at the room you're on.
 - Once you have found a gate, you can fast travel to it (Alt+M).
@@ -156,9 +182,12 @@ Each `## ` heading becomes one page in Xela's notes.
 - Your mining rank goes up as your **total of ores mined** with a pickaxe grows; it takes many ores to reach each new rank, not one. Ores mined with Silk Touch don't count.
 - Each new rank pays coins once and adds perks (such as Ore Sense and Miner's Frenzy).
 - There is no Mining tab in the menu. Type `/kingdom mining` to see your rank, progress and perks.
+- **Telling ores apart:** every Kingdom Core ore has its own shape as well as its colour. Silver: white slanted streaks. Deepsteel: dark bars with a glowing blue edge. Ruby: one big pink-red stone on its point. Sapphire: tall thin blue crystals. Topaz: orange triangles. Jade: round green beads. Onyx: black stones in a violet frame. Moonstone: pale blue crescent moons.
 
 ## Am I ready for a boss?
 
-- No level is needed to **enter** a boss dungeon. The only lock is the boss order: you must have beaten the boss before it.
+- No level is needed to **enter** a boss dungeon. The lock is the boss's story: finish the story quests that lead up to it (Tavern Keeper, or the Bosses tab) and its gate opens. Each boss's story starts once you beat the boss before it.
+- This goes for joining a friend's fight too: everyone needs that boss's story done. A boss you have already beaten stays open, so you can always go back and help.
+- At a sealed gate the game tells you which story part is next, with a button to start it.
 - The levels in the gear tiers are for **wearing** that gear. Gear named after a boss is unlocked by beating that boss; you never need it to get in.
 - The Bosses tab in the ` menu shows which boss is next for you.

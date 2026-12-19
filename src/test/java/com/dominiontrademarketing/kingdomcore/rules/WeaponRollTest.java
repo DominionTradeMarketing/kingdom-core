@@ -109,4 +109,103 @@ class WeaponRollTest {
                 .getAsJsonObject();
         assertThrows(IllegalArgumentException.class, () -> WeaponRollSettings.fromJson("x", flipped));
     }
+
+    /** A reforge never changes rarity, never hands back the same weapon twice, and offers something better when it can. */
+    @Test
+    void reforgeOffersKeepRarityAndAreWorthALook() throws IOException {
+        WeaponRollSettings s = settings();
+        Random random = new Random(5);
+        int better = 0;
+        int total = 0;
+        for (int i = 0; i < 2_000; i++) {
+            boolean melee = i % 2 == 0;
+            Roll current = s.roll(random, null, melee);
+            java.util.List<Roll> offers = s.offers(current, random, melee);
+            assertEquals(s.reforge().offers(), offers.size());
+            for (Roll o : offers) {
+                assertEquals(current.rarity(), o.rarity(), "a reforge changed the rarity");
+                assertEquals(current.title(), o.title(), "a reforge changed a legendary's title");
+                assertFalse(o.prefix().isEmpty());
+                if (!melee) assertFalse(o.perks().containsKey("speed") || o.perks().containsKey("reach"));
+                total++;
+                if (!WeaponRollSettings.noBetter(current, o)) better++;
+            }
+            if (!current.rarity().equals("common")) {
+                assertFalse(offers.get(0).perks().equals(offers.get(1).perks()) && offers.get(0).element().equals(offers.get(1).element())
+                        && offers.get(0).damage() == offers.get(1).damage(), "both offers are the same weapon");
+            }
+        }
+        assertTrue(better > total * 0.95, "only " + better + " of " + total + " offers beat the weapon in anything");
+    }
+
+    @Test
+    void noBetterMeansNothingToGain() {
+        Roll mine = new Roll("rare", 0.10, Map.of("crit", 0.10), "fire", 0.20, "Searing", "");
+        assertTrue(WeaponRollSettings.noBetter(mine, new Roll("rare", 0.08, Map.of("crit", 0.07), "fire", 0.15, "Searing", "")));
+        assertTrue(WeaponRollSettings.noBetter(mine, new Roll("rare", 0.10, Map.of(), "", 0, "Trusty", "")));
+        assertFalse(WeaponRollSettings.noBetter(mine, new Roll("rare", 0.11, Map.of(), "", 0, "Brutal", "")));
+        assertFalse(WeaponRollSettings.noBetter(mine, new Roll("rare", 0.06, Map.of("leech", 0.03), "", 0, "Hungry", "")));
+        assertFalse(WeaponRollSettings.noBetter(mine, new Roll("rare", 0.06, Map.of(), "frost", 0.15, "Wintry", "")));
+    }
+
+    /** Raising rarity is a sure upgrade: nothing the weapon had gets worse, and it lands inside the new rarity. */
+    @Test
+    void raisingRarityKeepsEverythingAndAddsTheNewRaritysExtras() throws IOException {
+        WeaponRollSettings s = settings();
+        Random random = new Random(9);
+        for (int i = 0; i < 3_000; i++) {
+            boolean melee = i % 2 == 0;
+            Roll current = s.roll(random, null, melee);
+            long seed = random.nextLong();
+            Roll up = s.raise(current, new Random(seed), melee);
+            if (current.rarity().equals("legendary")) {
+                assertNull(up, "nothing is above legendary");
+                continue;
+            }
+            assertEquals(s.nextRarity(current.rarity()), up.rarity());
+            assertEquals(up, s.raise(current, new Random(seed), melee), "the preview and the result differ");
+            WeaponRollSettings.Rarity to = s.rarity(up.rarity());
+            assertTrue(up.damage() >= current.damage(), "damage went down");
+            assertTrue(up.damage() >= to.damage()[0] - 1e-9 && up.damage() <= to.damage()[1] + 1e-9, "damage outside " + up.rarity());
+            current.perks().forEach((id, v) -> assertEquals(v, up.perks().get(id), "lost or changed perk " + id));
+            assertEquals(Math.min(to.perks(), melee ? 4 : 2), up.perks().size(), "perk count after raising to " + up.rarity());
+            if (!melee) assertFalse(up.perks().containsKey("speed") || up.perks().containsKey("reach"));
+            if (!current.element().isEmpty()) {
+                assertEquals(current.element(), up.element());
+                assertEquals(current.elementChance(), up.elementChance());
+            }
+            assertFalse(up.prefix().isEmpty());
+            assertEquals(up.rarity().equals("legendary"), !up.title().isEmpty());
+            if (up.rarity().equals("legendary")) assertFalse(up.element().isEmpty(), "legendaries always have an element");
+        }
+    }
+
+    /** Draft prices: dearer for rarer weapons, every step above common can be bought, and levels never go down. */
+    @Test
+    void reforgePricesLoadAndClimb() throws IOException {
+        WeaponRollSettings s = settings();
+        WeaponRollSettings.Reforge f = s.reforge();
+        assertEquals(2, f.offers());
+        int last = 0;
+        int lastCoins = 0;
+        int lastLevel = 0;
+        for (String id : s.rarityOrder()) {
+            assertTrue(f.cost(id) > last, "reforge cost for " + id);
+            last = f.cost(id);
+            if (id.equals("common")) {
+                assertFalse(f.raise().containsKey(id));
+                continue;
+            }
+            WeaponRollSettings.Raise r = f.raise().get(id);
+            assertNotNull(r, "no price to raise a weapon to " + id);
+            assertTrue(r.coins() > lastCoins && r.level() >= lastLevel, "raise to " + id);
+            assertTrue(r.coins() > f.cost(id), "raising to " + id + " should cost more than a reforge");
+            lastCoins = r.coins();
+            lastLevel = r.level();
+        }
+        JsonObject bad = JsonParser.parseString("""
+                {"rarities": {"common": {"name": "C", "color": "white", "weight": 1, "damage": [0, 0.1], "perks": 0, "element_chance": 0}},
+                 "reforge": {"raise": {"common": {"coins": 5}}}}""").getAsJsonObject();
+        assertThrows(IllegalArgumentException.class, () -> WeaponRollSettings.fromJson("x", bad));
+    }
 }

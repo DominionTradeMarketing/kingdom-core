@@ -85,6 +85,7 @@
       "src/main/java/com/dominiontrademarketing/kingdomcore/rules/ShopDefinition.java",
       "src/main/resources/data/kingdom_core/kingdom_shops/**",
       "src/main/java/com/dominiontrademarketing/kingdomcore/client/DialogScreen.java",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/client/WorkbenchScreen.java",
       "src/main/java/com/dominiontrademarketing/kingdomcore/client/ShopScreen.java",
       "src/main/java/com/dominiontrademarketing/kingdomcore/client/BountyBoardScreen.java",
       "src/main/java/com/dominiontrademarketing/kingdomcore/client/SkinnedHumanoidRenderer.java",
@@ -163,6 +164,7 @@
       "src/main/java/com/dominiontrademarketing/kingdomcore/qol/**",
       "src/main/resources/data/kingdom_core/curios/**",
       "src/main/java/com/dominiontrademarketing/kingdomcore/client/LootBeams.java",
+      "src/main/java/com/dominiontrademarketing/kingdomcore/client/OtherModKeys.java",
       "src/main/java/com/dominiontrademarketing/kingdomcore/client/PouchScreen.java",
       "src/main/java/com/dominiontrademarketing/kingdomcore/rules/ContractSettings.java",
       "src/main/java/com/dominiontrademarketing/kingdomcore/rules/SalvageSettings.java",
@@ -182,6 +184,7 @@
       "src/main/java/com/dominiontrademarketing/kingdomcore/gear/**",
       "src/main/java/com/dominiontrademarketing/kingdomcore/look/**",
       "src/main/resources/data/kingdom_core/kingdom_settings/gear_looks.json",
+      "src/main/resources/data/kingdom_core/kingdom_settings/costumes.json",
       "src/main/java/com/dominiontrademarketing/kingdomcore/item/**",
       "src/main/java/com/dominiontrademarketing/kingdomcore/registry/ModItems.java",
       "src/main/resources/data/kingdom_core/kingdom_gear/**",
@@ -224,6 +227,7 @@
     ],
     "bosses": [
       "src/main/java/com/dominiontrademarketing/kingdomcore/boss/**",
+      "src/main/resources/data/kingdom_core/damage_type/**",
       "src/main/java/com/dominiontrademarketing/kingdomcore/curse/**",
       "src/main/java/com/dominiontrademarketing/kingdomcore/registry/ModBosses.java",
       "src/main/java/com/dominiontrademarketing/kingdomcore/registry/ModEffects.java",
@@ -330,6 +334,8 @@
       "src/main/java/com/dominiontrademarketing/kingdomcore/client/Brightness.java",
       "src/main/java/com/dominiontrademarketing/kingdomcore/mixin/client/LightTextureMixin.java",
       "tools/clientpack/files/shaderpacks/**",
+      "src/main/resources/assets/kingdom_core/textures/block/*_ore_overlay.png",
+      "tools/mining/make_mining.py",
       "src/main/resources/data/kingdom_core/dimension_type/**"
     ]
   },

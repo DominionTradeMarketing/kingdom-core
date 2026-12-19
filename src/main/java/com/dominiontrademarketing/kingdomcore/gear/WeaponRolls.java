@@ -109,7 +109,7 @@ public final class WeaponRolls {
     }
 
     /** Bows, crossbows and staffs can't roll melee-only perks (attack speed, reach). */
-    static boolean isMelee(Item item) {
+    public static boolean isMelee(Item item) {
         return !(item instanceof ProjectileWeaponItem) && !(item instanceof GearWeapons.Staff);
     }
 
@@ -131,12 +131,7 @@ public final class WeaponRolls {
         if (data == null) return null;
         CompoundTag root = data.getUnsafe();
         if (!root.contains(TAG)) return null;
-        CompoundTag t = root.getCompound(TAG);
-        Map<String, Double> perks = new LinkedHashMap<>();
-        CompoundTag p = t.getCompound("perks");
-        for (String k : p.getAllKeys()) perks.put(k, p.getDouble(k));
-        return new Roll(t.getString("rarity"), t.getDouble("damage"), perks, t.getString("element"), t.getDouble("element_chance"),
-                t.getString("prefix"), t.getString("title"));
+        return fromTag(root.getCompound(TAG));
     }
 
     public static boolean isRolled(ItemStack stack) {
@@ -163,6 +158,12 @@ public final class WeaponRolls {
 
     /** Stores a roll on a weapon and gives it the matching name and lore. Replaces any older roll. */
     public static void write(ItemStack stack, Roll r) {
+        CompoundTag t = toTag(r);
+        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.put(TAG, t));
+        refreshName(stack);
+    }
+
+    private static CompoundTag toTag(Roll r) {
         CompoundTag t = new CompoundTag();
         t.putString("rarity", r.rarity());
         t.putDouble("damage", r.damage());
@@ -173,8 +174,43 @@ public final class WeaponRolls {
         t.putDouble("element_chance", r.elementChance());
         t.putString("prefix", r.prefix());
         t.putString("title", r.title());
-        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.put(TAG, t));
-        refreshName(stack);
+        return t;
+    }
+
+    private static Roll fromTag(CompoundTag t) {
+        Map<String, Double> perks = new LinkedHashMap<>();
+        CompoundTag p = t.getCompound("perks");
+        for (String k : p.getAllKeys()) perks.put(k, p.getDouble(k));
+        return new Roll(t.getString("rarity"), t.getDouble("damage"), perks, t.getString("element"), t.getDouble("element_chance"),
+                t.getString("prefix"), t.getString("title"));
+    }
+
+    // ------------------------------------------------------------ reforge offers
+
+    /** Where a weapon keeps the new versions a Blacksmith made for it, until the player takes one or keeps their own. */
+    public static final String OFFERS_TAG = "kingdom_reforge";
+
+    /** The reforge offers waiting on this weapon (paid for, not yet chosen). Empty when there are none. */
+    @SuppressWarnings("deprecation")
+    public static List<Roll> offers(ItemStack stack) {
+        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+        if (data == null || !data.getUnsafe().contains(OFFERS_TAG)) return List.of();
+        List<Roll> out = new ArrayList<>();
+        net.minecraft.nbt.ListTag list = data.getUnsafe().getList(OFFERS_TAG, net.minecraft.nbt.Tag.TAG_COMPOUND);
+        for (int i = 0; i < list.size(); i++) out.add(fromTag(list.getCompound(i)));
+        return out;
+    }
+
+    /** Saves reforge offers on the weapon, so closing the Blacksmith's screen never wastes what was paid. Empty clears them. */
+    public static void setOffers(ItemStack stack, List<Roll> offers) {
+        if (offers.isEmpty()) {
+            if (stack.get(DataComponents.CUSTOM_DATA) == null) return;
+            CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.remove(OFFERS_TAG));
+            return;
+        }
+        net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
+        for (Roll r : offers) list.add(toTag(r));
+        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.put(OFFERS_TAG, list));
     }
 
     /** Rebuilds a rolled weapon's name and lore, e.g. after a smithing upgrade changed the base item. */
@@ -223,7 +259,7 @@ public final class WeaponRolls {
         return Component.literal(text).setStyle(Style.EMPTY.withItalic(false).withColor(color));
     }
 
-    static String pct(double share) {
+    public static String pct(double share) {
         return Math.round(share * 100) + "%";
     }
 
@@ -351,13 +387,13 @@ public final class WeaponRolls {
         }
     }
 
-    // ------------------------------------------------------------ clan Blacksmith reforge
+    // ------------------------------------------------------------ clan Blacksmith's free reforge
 
     private static final String REFORGE_KEY = "kingdom_core_reforge_at";
-    /** Real time between free reforges per player. Draft: once a day. */
+    /** Real time between a clan Blacksmith's free reforges per player. Draft: once a day. */
     static final long REFORGE_COOLDOWN_MS = 20L * 60 * 60 * 1000;
 
-    /** How long until this player can reforge again ("3h 20m"), or null if now. */
+    /** How long until this player's next free reforge at their clan Blacksmith ("3h 20m"), or null if it's ready. */
     @Nullable
     public static String reforgeWait(ServerPlayer p) {
         long next = p.getPersistentData().getCompound(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG).getLong(REFORGE_KEY);
@@ -367,23 +403,12 @@ public final class WeaponRolls {
         return mins >= 60 ? (mins / 60) + "h " + (mins % 60) + "m" : mins + "m";
     }
 
-    /** Re-rolls the held weapon (rarity can't drop) and starts the player's cooldown. Returns a problem, or null when done. */
-    @Nullable
-    public static String reforge(ServerPlayer p) {
-        ItemStack held = p.getMainHandItem();
-        if (!isWeapon(held)) return "Hold the weapon you want reforged.";
-        String wait = reforgeWait(p);
-        if (wait != null) return "The Blacksmith can reforge for you again in " + wait + ".";
-        Roll old = roll(held);
-        WeaponRollSettings s = Definitions.weaponRolls();
-        String floor = old != null && s.rarity(old.rarity()) != null ? old.rarity() : null;
-        String itemFloor = held.getRarity() == Rarity.EPIC && s.rarity("epic") != null ? "epic" : null;
-        if (itemFloor != null && (floor == null || s.rank(itemFloor) > s.rank(floor))) floor = itemFloor;
-        write(held, s.roll(new Random(p.getRandom().nextLong()), floor, isMelee(held.getItem())));
+    /** Uses up today's free clan reforge ({@code used} false gives it back, for tests). The reforge itself is npc/Reforge. */
+    public static void freeReforgeUsed(ServerPlayer p, boolean used) {
         CompoundTag persisted = p.getPersistentData().getCompound(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG);
-        persisted.putLong(REFORGE_KEY, System.currentTimeMillis() + REFORGE_COOLDOWN_MS);
+        if (used) persisted.putLong(REFORGE_KEY, System.currentTimeMillis() + REFORGE_COOLDOWN_MS);
+        else persisted.remove(REFORGE_KEY);
         p.getPersistentData().put(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG, persisted);
-        return null;
     }
 
     // ------------------------------------------------------------ tooltip and admin

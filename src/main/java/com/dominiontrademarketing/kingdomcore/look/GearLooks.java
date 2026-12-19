@@ -71,6 +71,7 @@ public final class GearLooks {
     }
 
     public static void register(IEventBus modBus) {
+        Wardrobe.register();
         if (FMLEnvironment.dist.isClient()) GearLookClient.init(modBus);
     }
 
@@ -79,6 +80,19 @@ public final class GearLooks {
         int step = 0;
         for (int i = 0; i < STEPS.length; i++) if (tier >= STEPS[i]) step = i;
         return step;
+    }
+
+    /** One armor look of one class: {@code tier} is the first gear tier that wears {@code set}. */
+    @FunctionalInterface
+    public interface ArmorLook {
+        void accept(String classId, int tier, String set);
+    }
+
+    /** Every class's armor looks, class by class, lowest tier first ({@link Costumes} offers them in the Wardrobe). */
+    public static void eachArmorLook(ArmorLook each) {
+        for (Map.Entry<String, List<String>> e : ARMOR.entrySet()) {
+            for (int i = 0; i < e.getValue().size() && i < STEPS.length; i++) each.accept(e.getKey(), STEPS[i], e.getValue().get(i));
+        }
     }
 
     /** The Fantasy Armor set this gear set looks like ("silver_knight"), or null if it keeps its own look. */
