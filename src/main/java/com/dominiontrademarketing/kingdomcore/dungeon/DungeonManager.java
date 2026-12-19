@@ -248,6 +248,12 @@ public final class DungeonManager {
             LAST_GATE_PROMPT.put(player.getUUID(), at);
             DungeonDefinition def = Definitions.dungeon(at);
             if (def == null) continue;
+            // sealed by the story lock: say what's left instead of offering buttons that would refuse
+            Component sealed = com.dominiontrademarketing.kingdomcore.quest.StoryChains.lockedMessage(player, def);
+            if (sealed != null) {
+                player.sendSystemMessage(sealed);
+                continue;
+            }
             player.sendSystemMessage(Component.literal("The " + ArenaTheme.get(def.theme()).lairName + ". ").withStyle(ChatFormatting.DARK_PURPLE)
                     .append(Chat.button("Enter: Public", "/kingdom dungeon enter " + at + " public", "Post a JOIN button in chat. 60 second lobby.", ChatFormatting.GREEN))
                     .append(" ")
@@ -265,6 +271,9 @@ public final class DungeonManager {
         if (!nearGate(player, dungeonId)) return Chat.error("Walk up to the " + def.name() + "'s gate to enter.");
         Component blocked = cantJoinReason(player);
         if (blocked != null) return blocked;
+        // the story lock: the boss's story comes first (person 2026-12-18), unless you've beaten it before
+        Component sealed = com.dominiontrademarketing.kingdomcore.quest.StoryChains.lockedMessage(player, def);
+        if (sealed != null) return sealed;
         warnUnderLevel(player, def);
 
         long now = now(player.server);
@@ -301,6 +310,9 @@ public final class DungeonManager {
         if (ar.run.isMember(player.getUUID())) return Chat.info("You're already in this one.");
         Component blocked = cantJoinReason(player);
         if (blocked != null) return blocked;
+        // joining a friend's fight needs the boss's story too: everyone in the fight has earned it
+        Component sealed = com.dominiontrademarketing.kingdomcore.quest.StoryChains.lockedMessage(player, ar.def);
+        if (sealed != null) return sealed;
         return switch (ar.run.join(player.getUUID())) {
             case OK -> {
                 broadcastLobby(player.server, ar, player.getGameProfile().getName() + " joined the fight against the " + ar.def.name());
@@ -678,8 +690,8 @@ public final class DungeonManager {
         KingdomData data = KingdomData.get(server);
         List<String> names = new ArrayList<>();
         // Everyone who took part gets the full clear (play test 2026-12-18: a friend got the Hydra, the person didn't):
-        // every fighter of the run, fallen or not, plus their party members watching in the arena. Helping always
-        // counts, even ahead of your own story.
+        // every fighter of the run, fallen or not, plus their party members watching in the arena. Every fighter
+        // has done this boss's story (or beaten it before): the story lock in enter/join sees to that.
         for (UUID id : creditedFor(server, ar)) {
             ServerPlayer p = server.getPlayerList().getPlayer(id);
             if (p != null) names.add(p.getGameProfile().getName());
@@ -1184,7 +1196,8 @@ public final class DungeonManager {
                 parts++;
                 var hit = new net.neoforged.neoforge.event.entity.player.AttackEntityEvent(tester, part);
                 net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(hit);
-                if (hit.isCanceled()) blocked.add("part " + EntityType.getKey(part.getType()));
+                // The Hydra's own handler takes every swing on its parts and deals the damage itself (BossSoloSelfTest checks it lands).
+                if (hit.isCanceled() && !com.dominiontrademarketing.kingdomcore.boss.BossParts.isHydra(boss)) blocked.add("part " + EntityType.getKey(part.getType()));
                 break;
             }
         }
@@ -1195,8 +1208,44 @@ public final class DungeonManager {
             }
             if (levers < 4) blocked.add("only " + levers + " ghast trap levers");
         }
+        // Every class can hurt it: sword, arrow, skill or staff bolt (the Hydra's parts, the Lich unshielded, the Alpha
+        // Yeti provoked by arrows).
+        String solo = com.dominiontrademarketing.kingdomcore.boss.BossSoloSelfTest.run(level, bosses, center);
+        if (!solo.startsWith("ok")) blocked.add("class damage " + solo);
+        // The Ur-Ghast's own fight: ghastling kills charge a trap, the lever grounds it, grounded hits land harder.
+        String fight = "";
+        if (bosses.get(0) instanceof net.minecraft.world.entity.Mob mob && com.dominiontrademarketing.kingdomcore.boss.UrGhastFight.isUrGhast(mob)) {
+            fight = com.dominiontrademarketing.kingdomcore.boss.UrGhastFight.selfTest(level, mob);
+            if (!fight.startsWith("ok")) blocked.add("ur-ghast fight " + fight);
+            fight = " fight=" + fight;
+        } else if (bosses.get(0) instanceof net.minecraft.world.entity.Mob mob && com.dominiontrademarketing.kingdomcore.boss.NagaFight.isNaga(mob)) {
+            // The Naga's: a charge that misses dazes it, and dazed it takes more.
+            fight = com.dominiontrademarketing.kingdomcore.boss.NagaFight.selfTest(level, mob);
+            if (!fight.startsWith("ok")) blocked.add("naga fight " + fight);
+            fight = " fight=" + fight;
+        } else if (bosses.get(0) instanceof net.minecraft.world.entity.Mob mob && com.dominiontrademarketing.kingdomcore.boss.LichFight.isLich(mob)) {
+            // The Lich's: every class cracks the shield.
+            fight = com.dominiontrademarketing.kingdomcore.boss.LichFight.selfTest(level, mob);
+            if (!fight.startsWith("ok")) blocked.add("lich fight " + fight);
+            fight = " fight=" + fight;
+        } else if (bosses.get(0) instanceof net.minecraft.world.entity.Mob mob && com.dominiontrademarketing.kingdomcore.boss.MinoshroomFight.isMinoshroom(mob)) {
+            // The Minoshroom's: a missed charge leaves it winded.
+            fight = com.dominiontrademarketing.kingdomcore.boss.MinoshroomFight.selfTest(level, mob);
+            if (!fight.startsWith("ok")) blocked.add("minoshroom fight " + fight);
+            fight = " fight=" + fight;
+        } else if (bosses.get(0) instanceof net.minecraft.world.entity.Mob mob
+                && (com.dominiontrademarketing.kingdomcore.boss.FrostFights.isYeti(mob) || com.dominiontrademarketing.kingdomcore.boss.FrostFights.isQueen(mob))) {
+            // The snow bosses': tired Yeti takes more, a dodged Snow Queen drop staggers her.
+            fight = com.dominiontrademarketing.kingdomcore.boss.FrostFights.selfTest(level, mob);
+            if (!fight.startsWith("ok")) blocked.add("frost fight " + fight);
+            fight = " fight=" + fight;
+        } else if (bosses.get(0) instanceof net.minecraft.world.entity.Mob mob && com.dominiontrademarketing.kingdomcore.boss.KnightPhantomFight.isKnight(mob)) {
+            fight = com.dominiontrademarketing.kingdomcore.boss.KnightPhantomFight.selfTest(mob);
+            if (!fight.startsWith("ok")) blocked.add("knight fight " + fight);
+            fight = " fight=" + fight;
+        }
         String result = "boss=" + EntityType.getKey(bosses.get(0).getType()) + " x" + bosses.size() + " homePos=" + allHome + " scaled=" + scaled
-                + " mechanics=" + (blocked.isEmpty() ? "ok(parts " + parts + ")" : "blocked" + blocked)
+                + " mechanics=" + (blocked.isEmpty() ? "ok(parts " + parts + ")" : "blocked" + blocked) + " classes=" + solo + fight
                 + " loot=" + loot[0] + "+" + loot[1]
                 + " floor=" + floor.getBlock() + " barrier=" + barrier.getBlock();
         bosses.forEach(Entity::discard);

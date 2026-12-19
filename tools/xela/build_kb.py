@@ -20,6 +20,9 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import items  # noqa: E402
+
 DATA = "src/main/resources/data/kingdom_core"
 LANG = "src/main/resources/assets/kingdom_core/lang/en_us.json"
 JAVA = "src/main/java/com/dominiontrademarketing/kingdomcore"
@@ -440,7 +443,8 @@ def message_chunks(repo: Path) -> list[dict]:
     return out
 
 
-TAB_RE = re.compile(r'^\s*([A-Z_]+)\("([^"]+)",\s*"[^"]*",\s*"([^"]*)"\)', re.M)
+TAB_RE = re.compile(r'^\s*[A-Z_]+\((?:Group\.([A-Z_]+),\s*)?"([^"]+)",\s*"[^"]*",\s*"([^"]*)"\)', re.M)
+GROUP_RE = re.compile(r'^\s*([A-Z_]+)\("([^"]+)",\s*"[^"]*"\)[,;]', re.M)
 
 
 def menu_chunk(repo: Path, lang: dict[str, str]) -> list[dict]:
@@ -448,12 +452,18 @@ def menu_chunk(repo: Path, lang: dict[str, str]) -> list[dict]:
     if not f.exists():
         return []
     src = f.read_text(encoding="utf-8")
+    group_names = dict(GROUP_RE.findall(src))
     rows = []
-    for _, label, key in TAB_RE.findall(src):
-        rows.append(f"- {label}" + (f" (old shortcut: {lang.get(key, '')})" if key and lang.get(key) else ""))
+    for group, label, key in TAB_RE.findall(src):
+        notes = []
+        if group_names.get(group) and group_names[group] != label:
+            notes.append(f"under {group_names[group]}")
+        if key and lang.get(key):
+            notes.append(f"old shortcut: {lang[key]}")
+        rows.append(f"- {label}" + (f" ({', '.join(notes)})" if notes else ""))
     if not rows:
         return []
-    groups = re.findall(r'new Group\("([^"]+)"', src)
+    groups = list(group_names.values()) or re.findall(r'new Group\("([^"]+)"', src)
     text = ("The Kingdom menu holds every screen. Open it with the ` key (the key under Esc); press it again to close. "
             "Tabs run along the top; click one to switch screen. These are ALL the tabs; nothing else has a tab of "
             "its own (shops, the bank, mining and companions are reached through an NPC, a key or a chat command)."
@@ -525,7 +535,7 @@ def build(repo: Path, commands: Path | None = None) -> list[dict]:
     names = Names(lang)
     chunks = guide_chunks(repo) + controls_chunk(repo, lang) + menu_chunk(repo, lang) + npc_chunk(repo) \
         + commands_chunk(commands) + screen_chunks(repo) + message_chunks(repo) \
-        + overview_chunks(repo) + data_chunks(repo, names) + system_chunks(repo)
+        + overview_chunks(repo) + items.item_chunks(repo, lang, names) + data_chunks(repo, names) + system_chunks(repo)
     seen = set()
     for c in chunks:
         assert c["id"] not in seen, c["id"]
