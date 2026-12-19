@@ -34,7 +34,7 @@ public final class Dodge {
         CombatSettings.Dodge s = Combat.settings().dodge();
         long now = p.server.getTickCount();
         if (now < READY_AT.getOrDefault(p.getUUID(), 0L)) return false;
-        READY_AT.put(p.getUUID(), now + s.cooldownTicks());
+        READY_AT.put(p.getUUID(), now + Math.round(s.cooldownTicks() * com.dominiontrademarketing.kingdomcore.skills.ClassStatHooks.dodgeScale(p)));
         SAFE_UNTIL.put(p.getUUID(), now + s.safeTicks());
 
         Vec3 dir = Abilities.moveDirection(p.getYRot(), input, Abilities.flatLook(p).scale(-1));

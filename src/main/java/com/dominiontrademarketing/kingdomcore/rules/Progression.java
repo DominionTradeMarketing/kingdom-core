@@ -3,8 +3,8 @@ package com.dominiontrademarketing.kingdomcore.rules;
 import java.util.Set;
 
 /**
- * Boss order rules. Anyone can help with any boss, but a clear only counts
- * if the player has already beaten the boss before it.
+ * Boss order rules: what a clear opens only counts if the player has already beaten the boss before it. Who may
+ * fight a boss at all is the story lock ({@link StoryLock}).
  */
 public final class Progression {
     private Progression() {}

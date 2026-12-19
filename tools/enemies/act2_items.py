@@ -68,4 +68,46 @@ BISHOP_TROPHY = [
 ]
 draw(BISHOP_TROPHY, {"o": "101418", "R": "3a5e62", "D": "1a2e36", "G": "d0aa48", "Y": "a07c28",
                      "b": "8a5e2a", "B": "b88a44", "d": "5a3a1a", "k": "1e1208", "y": "6aae8c"}, "drowned_bishop_trophy")
+# Emberiron: a dark iron ingot with glowing orange seams (Kharzul the Forge Titan, gear tier 12 part).
+EMBERIRON = [
+    "................",
+    "................",
+    "................",
+    "................",
+    "......oooooooo..",
+    ".....oLLHHHHMo..",
+    "....oLHHEHHMDo..",
+    "...oLHHEYEMMDo..",
+    "..oLHHHHEMMDDo..",
+    "..oHMMEMMMDDo...",
+    "..oMMEYEMDDo....",
+    "..oDDDEDDDo.....",
+    "..ooooooooo.....",
+    "................",
+    "................",
+    "................",
+]
+draw(EMBERIRON, {"o": "121214", "L": "8a8e96", "H": "5c6068", "M": "3e4148", "D": "24262b", "E": "ff7a1e", "Y": "ffd25a"}, "emberiron")
+
+# Forge Titan trophy: his iron visor with the glowing eye slit and a brass crest.
+TITAN_TROPHY = [
+    "................",
+    "......oooo......",
+    ".....oGGGGo.....",
+    "....oYGGGGYo....",
+    "...oooooooooo...",
+    "..oLHHHHHHHHMo..",
+    "..oHHMMMMMMHDo..",
+    "..oHoEEYYEEoDo..",
+    "..oHMMMMMMMMDo..",
+    "..oHMbMMMMbMDo..",
+    "..oMMMMMMMMDDo..",
+    "..oMbMoooMbDDo..",
+    "...oMMoEEoDDo...",
+    "....ooooooooo...",
+    "................",
+    "................",
+]
+draw(TITAN_TROPHY, {"o": "101012", "L": "8a8e96", "H": "5c6068", "M": "3e4148", "D": "24262b", "E": "ff7a1e", "Y": "ffd25a",
+                    "G": "c8962e", "b": "d0aa48"}, "forge_titan_trophy")
 print("wrote item icons")

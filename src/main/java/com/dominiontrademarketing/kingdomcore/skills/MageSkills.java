@@ -144,12 +144,14 @@ final class MageSkills {
     }
 
     private static boolean meteor(ServerPlayer p) {
-        Vec3 target = Abilities.lookPoint(p, 32);
+        Vec3 target = Abilities.groundTarget(p, 32);
         ServerLevel level = p.serverLevel();
         MageEffect.send(level, Kind.FALL, target);
+        // The falling smoke stays under the ceiling indoors.
+        double smoke = Math.max(0.5, Abilities.headroom(level, target.add(0, 0.2, 0), 8) - 0.3);
         Abilities.repeat(p.server, 6, 5, () -> {
             Abilities.ring(level, ParticleTypes.FLAME, target, 4, 24);
-            level.sendParticles(ParticleTypes.LARGE_SMOKE, target.x, target.y + 8, target.z, 4, 0.5, 0.5, 0.5, 0);
+            level.sendParticles(ParticleTypes.LARGE_SMOKE, target.x, target.y + smoke, target.z, 4, 0.5, 0.5, 0.5, 0);
         });
         Abilities.later(p.server, 30, () -> {
             for (LivingEntity t : Abilities.enemiesNear(p, target, 4)) {
@@ -176,17 +178,20 @@ final class MageSkills {
     }
 
     private static boolean blizzard(ServerPlayer p) {
-        Vec3 center = Abilities.lookPoint(p, 24);
+        Vec3 center = Abilities.groundTarget(p, 24);
         ServerLevel level = p.serverLevel();
         MageEffect.send(level, Kind.STORM, center);
+        // Snow and cloud stay under the ceiling indoors.
+        double room = Abilities.headroom(level, center.add(0, 0.2, 0), 5.3);
+        double snowAt = Math.min(3, room * 0.6), cloudAt = Math.max(0.5, room - 0.3);
         Abilities.repeat(p.server, 12, 10, () -> {
             for (LivingEntity t : Abilities.enemiesNear(p, center, 5)) {
                 Abilities.hit(p, t, 2f);
                 t.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 30, 2), p);
                 freeze(t, 40);
             }
-            level.sendParticles(ParticleTypes.SNOWFLAKE, center.x, center.y + 3, center.z, 26, 3, 1.5, 3, 0.05);
-            level.sendParticles(ParticleTypes.CLOUD, center.x, center.y + 5, center.z, 5, 3, 0.3, 3, 0);
+            level.sendParticles(ParticleTypes.SNOWFLAKE, center.x, center.y + snowAt, center.z, 26, 3, Math.min(1.5, snowAt / 2), 3, 0.05);
+            level.sendParticles(ParticleTypes.CLOUD, center.x, center.y + cloudAt, center.z, 5, 3, 0.3, 3, 0);
         });
         level.playSound(null, center.x, center.y, center.z, SoundEvents.POWDER_SNOW_STEP, SoundSource.PLAYERS, 1.5f, 0.5f);
         return true;

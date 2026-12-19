@@ -36,18 +36,18 @@ final class BastionSkills {
         p.serverLevel().playSound(null, p.getX(), p.getY(), p.getZ(), s, SoundSource.PLAYERS, vol, pitch);
     }
 
-    private static boolean taunt(ServerPlayer p) {
-        int n = 0;
-        for (LivingEntity t : Abilities.enemiesNear(p, p.position(), 12)) {
-            if (t instanceof Mob mob) {
-                mob.setTarget(p);
-                p.serverLevel().sendParticles(ParticleTypes.ANGRY_VILLAGER, t.getX(), t.getY(1.0) + 0.3, t.getZ(), 2, 0.2, 0.2, 0.2, 0);
-                n++;
-            }
+    static boolean taunt(ServerPlayer p) {
+        java.util.List<LivingEntity> near = Abilities.enemiesNear(p, p.position(), 12);
+        near.removeIf(t -> !(t instanceof Mob));
+        // Nothing to taunt: no free Resistance, no cooldown.
+        if (near.isEmpty()) return Skills.noTarget(p);
+        for (LivingEntity t : near) {
+            ((Mob) t).setTarget(p);
+            p.serverLevel().sendParticles(ParticleTypes.ANGRY_VILLAGER, t.getX(), t.getY(1.0) + 0.3, t.getZ(), 2, 0.2, 0.2, 0.2, 0);
         }
         p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 80, 0));
         sound(p, SoundEvents.RAVAGER_ROAR, 0.8f, 0.7f);
-        return n > 0 || Skills.noTarget(p);
+        return true;
     }
 
     private static boolean shieldWall(ServerPlayer p) {

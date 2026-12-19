@@ -58,6 +58,9 @@ public class DialogScreen extends Screen implements LayoutCheck {
     private int left, top, panelW, panelH, contentH, introH, notesTop, afterTop;
     private int scroll;
     private boolean dragging;
+    /** Width and height of the "this is you" pane beside the panel (the Wardrobe), 0 when not asked for or no room. */
+    private int previewW, previewH;
+    private static final int PREVIEW_W = 96, PREVIEW_GAP = 8;
     /** Optional painted picture (like the expedition map) at the top, with pins. */
     private ResourceLocation picture;
     private int picW, picH, picBlock;
@@ -191,6 +194,12 @@ public class DialogScreen extends Screen implements LayoutCheck {
         int inset = KingdomMenu.inset(this);
         panelH = Math.min(HEADER + contentH + FOOTER + 4, height - inset - 12);
         left = (width - panelW) / 2;
+        previewW = 0;
+        if (ClientState.bool(data, "preview") && width >= panelW + PREVIEW_GAP + PREVIEW_W + 12) {
+            previewW = PREVIEW_W;
+            previewH = Math.min(150, height - inset - 12);
+            left = (width - panelW - PREVIEW_GAP - PREVIEW_W) / 2;
+        }
         top = inset + Math.max(6, (height - inset - panelH) / 2);
         if (Nav.canBack()) addRenderableWidget(Nav.backButton(left + panelW - 8 - Nav.backWidth(), top + 9));
         for (Row r : rows) {
@@ -280,12 +289,19 @@ public class DialogScreen extends Screen implements LayoutCheck {
         HudStyle.screenPanel(g, left, top, panelW, panelH);
         HudStyle.headerBar(g, left, top, panelW, HEADER - 2);
         HudStyle.footerBar(g, left, top + panelH - HudStyle.FOOTER_H, panelW);
+        if (previewW > 0) HudStyle.screenPanel(g, left + panelW + PREVIEW_GAP, top, previewW, previewH);
     }
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
         Font font = this.font;
+        if (previewW > 0 && Minecraft.getInstance().player != null) {
+            // the player as others see them right now: costume, hidden pieces and all
+            int px = left + panelW + PREVIEW_GAP;
+            net.minecraft.client.gui.screens.inventory.InventoryScreen.renderEntityInInventoryFollowsMouse(g, px + 2, top + 2, px + previewW - 2,
+                    top + previewH - 2, 44, 0.0625f, mouseX, mouseY, Minecraft.getInstance().player);
+        }
         // Header: painted portrait (or item icon), name, role.
         ResourceLocation face = portrait();
         net.minecraft.client.multiplayer.PlayerInfo player = playerFace();
