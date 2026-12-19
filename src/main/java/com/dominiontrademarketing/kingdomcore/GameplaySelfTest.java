@@ -126,8 +126,12 @@ public final class GameplaySelfTest {
         out.add(part("optional world events: opt-in only, waves, elite, rewards, fade", () -> com.dominiontrademarketing.kingdomcore.qol.WorldEvents.selfTest(level, hero, friend, center)));
         out.add(part("titles and collections: tiers pay once, titles earned and worn", () -> com.dominiontrademarketing.kingdomcore.qol.Titles.selfTest(hero)));
         out.add(part("profile: own and a friend's, clan, titles, stats, coins kept private", () -> com.dominiontrademarketing.kingdomcore.qol.Profile.selfTest(hero, friend)));
+        out.add(part("underground: depth layers, +1 tier deep (not under town), way-out trail", () -> com.dominiontrademarketing.kingdomcore.world.Depths.worldTest(level, center)));
+        out.add(part("old land ores: gems, silver and Deepsteel added to land explored before mining (not town, not twice)", () -> com.dominiontrademarketing.kingdomcore.world.OldLandOres.selfTest(level, center)));
         out.add(part("old land: ravines filled back to the ground (not with player blocks in them), marked cave entrances you can walk down", () -> com.dominiontrademarketing.kingdomcore.world.RavineFill.selfTest(level, center)));
+        out.add(part("cave entrances: lined walls (no dirt pit), old ones found again from their lamp posts", () -> com.dominiontrademarketing.kingdomcore.world.EntranceRestyle.selfTest(level)));
         out.add(part("wild sites: all 10 generate, guards lock the cache, own share each, journal pages", () -> com.dominiontrademarketing.kingdomcore.wild.WildSelfTest.run(level, hero, friend, center)));
+        out.add(part("underground finds: Delver's Caches, Miner Camps, Crystal Grottos built in caves (one per square per layer, never under town)", () -> com.dominiontrademarketing.kingdomcore.wild.CaveFinds.worldTest(level, center)));
         out.add(part("player levels: XP, level ups, rewards, stats, powers, name badge, Level screen", () -> com.dominiontrademarketing.kingdomcore.level.LevelSelfTest.run(level, hero)));
         out.add(part("companions", () -> companions(level, hero, center)));
         out.add(part("companions fight: each one attacks in real AI ticks; Cleric heals and blesses, Vanguard taunts, Alchemist weakens; peaceful mobs left alone",

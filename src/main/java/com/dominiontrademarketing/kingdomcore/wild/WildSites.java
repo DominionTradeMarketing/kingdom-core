@@ -335,6 +335,8 @@ public final class WildSites {
                 }
             }
         }
+        // an underground find's guards stay in its cave, never on the ground far above it
+        if (com.dominiontrademarketing.kingdomcore.world.Depths.underground(level, cache)) return cache.above();
         for (int i = 0; i < 16; i++) {
             int x = cache.getX() + RANDOM.nextInt(17) - 8, z = cache.getZ() + RANDOM.nextInt(17) - 8;
             BlockPos top = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, new BlockPos(x, 0, z));
@@ -680,6 +682,7 @@ public final class WildSites {
      */
     public static Component adminFind(ServerPlayer p, String siteId) {
         if (settings().site(siteId) == null) return Chat.error("No wild site " + siteId + ".");
+        if (settings().site(siteId).underground()) return Chat.error(settings().site(siteId).name() + " is an underground find: caves get them as players explore. Use place.");
         ServerLevel level = p.serverLevel();
         var holder = structure(level, siteId);
         var set = level.registryAccess().registryOrThrow(Registries.STRUCTURE_SET)
@@ -805,6 +808,13 @@ public final class WildSites {
             if (!ready) level.getChunkSource().addRegionTicket(FIND_TICKET, s.hit, 3, s.hit);
             if (!ready && level.getGameTime() - s.hitAt < 1200) continue;
             WildCacheBlockEntity be = ready ? cacheIn(level, s.siteId, s.box) : null;
+            if (be == null) {
+                // why a site the generator should have put here has no cache (old land, a broken cache, land that
+                // never finished loading): the play test timed out on this twice with no way to tell which
+                KingdomCore.LOGGER.info("Wild find {}: site at chunk {} (box {}) has no cache: land {}, caches of other sites within 48: {}, candidate {} of {}",
+                        s.siteId, s.hit, s.box, ready ? "loaded" : "not loaded after 60 s", ready ? cachesNear(level, s.box.getCenter(), 48).size() : -1,
+                        s.next, s.candidates.size());
+            }
             if (be == null && s.next < s.candidates.size()) {
                 // land made before the wild sites existed (or a cache someone broke): keep looking
                 s.hit = null;
@@ -852,6 +862,7 @@ public final class WildSites {
     /** Builds a site in front of an operator (whatever the biome), for testing and showing off. */
     public static Component adminPlace(ServerPlayer p, String siteId) {
         if (settings().site(siteId) == null) return Chat.error("No wild site " + siteId + ".");
+        if (settings().site(siteId).underground()) return CaveFinds.adminPlace(p, settings().site(siteId));
         BlockPos at = p.blockPosition().relative(p.getDirection(), 24);
         var bb = place(p.serverLevel(), siteId, at);
         if (bb == null) return Chat.error("Couldn't build " + siteId + " there.");

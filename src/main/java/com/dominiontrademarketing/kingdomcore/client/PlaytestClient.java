@@ -1958,19 +1958,25 @@ public final class PlaytestClient {
                 problem("no cave entrance found or built (chat: " + chatAll() + ")");
                 return;
             }
+            int brokenAt = chatAll().indexOf("CAVE_ENTRANCE_BROKEN");
+            if (brokenAt >= 0) problem("a built cave entrance can't be walked: " + chatAll().substring(brokenAt, Math.min(chatAll().length(), brokenAt + 300)));
             int depth = e[5] + e[8];
             note("entrance at " + e[0] + " " + e[1] + " " + e[2] + ", " + depth + " blocks down" + (e[8] > 0 ? " (switchback)" : ""));
             double ox = e[0] + 0.5, oz = e[2] + 0.5;
             // a few steps back and a bit up: how it looks walking up to it
             tp(x, ox - e[3] * 4, e[1] + 2, oz - e[4] * 4, ox + e[3] * 5, e[1] - 2, oz + e[4] * 5);
             shot(x, "cave-entrance");
+            // on the fourth stair, looking down the flight: the lined walls, supports and lanterns
+            tp(x, ox + e[3] * 6, e[1] - 4, oz + e[4] * 6, ox + e[3] * 14, e[1] - 11, oz + e[4] * 14);
+            shot(x, "cave-tunnel");
             tp(x, ox, e[1], oz, ox + e[3] * 10, e[1] - 3, oz + e[4] * 10);
             waitFor(x, "the land around the entrance to load", PlaytestClient::landLoaded, 20 * 60);
             // nothing to push us off the steps: a 2026-12-18 run drifted sideways onto the ground beside the cut with
             // 8 creatures (clan helpers, animals) around
             cmd(x, "kill @e[type=!minecraft:player,type=!minecraft:item_frame,distance=..32]");
-            // back on the middle of the path: siege raiders around us had pushed us two blocks sideways before they
-            // were killed, and W then walked along the ground beside the cut (batch 2026-12-18 at 807 111 -23)
+            // and back onto the middle of the path: in the seconds before the kill they can already have pushed us two
+            // blocks aside, and the walk then went along the ground beside the cut (batch 2026-12-18 16:41 UTC at
+            // 807 111 -23, 11 creatures: "walk 0 -1 ended at 805, 111, -34", 0 blocks down)
             tp(x, ox, e[1], oz, ox + e[3] * 10, e[1] - 3, oz + e[4] * 10);
             // the server has caught up with us before the walk: it answers commands in order, so an answer to this one
             // means the kill and the move above are done. (Batch 2026-12-18 21:28 UTC, caves first in its group, on
@@ -2007,7 +2013,41 @@ public final class PlaytestClient {
                         + String.format(Locale.ROOT, ", exactly %.2f %.2f %.2f", p.getX(), p.getY(), p.getZ()) + ";" + blocksAround(p.blockPosition()) + ")");
                 if (Minecraft.getInstance().level.canSeeSky(p.blockPosition().above())) problem("still under the open sky after walking in");
             });
+            // the underground chip: layer name and the way out along our own trail
+            waitFor(x, "the underground chip (layer and way out)", () -> !DepthHud.layer().isEmpty() && !DepthHud.lastLine.isEmpty(), 200);
+            run(x, () -> {
+                note("underground chip: " + DepthHud.layer() + " / " + DepthHud.lastLine);
+                if (!DepthHud.lastLine.startsWith("Way out") && !DepthHud.lastLine.startsWith("The way out")) {
+                    problem("walked in from the surface but the chip has no way out: " + DepthHud.lastLine);
+                }
+            });
             shot(x, "cave-inside");
+            // an underground find (Miner Camp: lanterns, rails, its cache) built in this cave, and a look at it
+            cmd(x, "kingdom admin wild place miner_camp");
+            waitFor(x, "a Miner Camp in the cave", () -> chatAll().contains("CAVE_FIND ") || chatAll().contains("No flat cave floor"), 100);
+            run(x, () -> {
+                String chat = chatAll();
+                int at = chat.indexOf("CAVE_FIND ");
+                if (at < 0) {
+                    note("no flat floor for a Miner Camp near the bottom of this entrance (chat: " + chat + ")");
+                    return;
+                }
+                String[] w = chat.substring(at).split("[ :]+");
+                try {
+                    double fx = Integer.parseInt(w[2]) + 0.5, fy = Integer.parseInt(w[3]), fz = Integer.parseInt(w[4]) + 0.5;
+                    note("Miner Camp built at " + w[2] + " " + w[3] + " " + w[4]);
+                    var p = Minecraft.getInstance().player;
+                    double dx = p.getX() - fx, dz = p.getZ() - fz, len = Math.max(1, Math.sqrt(dx * dx + dz * dz));
+                    // stand on the camp's own clear floor, at its edge on our side, and look at it
+                    p.connection.sendCommand(String.format(Locale.ROOT, "tp @s %.1f %.1f %.1f facing %.1f %.1f %.1f",
+                            fx + dx / len * 2.5, fy, fz + dz / len * 2.5, fx, fy + 0.5, fz));
+                } catch (RuntimeException ex) {
+                    problem("couldn't read the Miner Camp reply: " + chat.substring(at, Math.min(chat.length(), at + 80)));
+                }
+            });
+            waitTicks(x, 30);
+            shot(x, "cave-find");
+            cmd(x, "kill @e[tag=kingdom_wild_guard]");
             // nothing in the way of the walk back: no screen left open, no mob on the steps (a run on 2026-12-18 got
             // stuck at the bottom step), and stand in the middle of the bottom step facing up
             run(x, () -> Minecraft.getInstance().setScreen(null));
@@ -2046,6 +2086,7 @@ public final class PlaytestClient {
                 }
             });
             shot(x, "cave-back-out");
+            waitFor(x, "the underground chip to go away back outside", () -> DepthHud.layer().isEmpty(), 200);
         });
     }
 
