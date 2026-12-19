@@ -261,10 +261,70 @@ public class MountEntity extends AbstractHorse {
         return super.getFlyingSpeed();
     }
 
-    /** Flyers don't use the horse's charge-up jump: holding jump climbs instead. */
+    // ------------------------------------------------------------ riding feel
+    // Person 2026-12-19, in game: "riding a mount feels awkward still". Vanilla horse handling is the cause: it is at
+    // full speed the instant you press forward and dead stopped the instant you let go, the whole body snaps to every
+    // mouse flick, it crab-walks sideways at half speed, and jumping means holding space to charge a meter. Riding in
+    // RPGs (Zelda: Breath of the Wild, World of Warcraft, Red Dead) and the well-liked horse mods (Horse Buff, Mythic
+    // Mounts' handling) instead: a quick but felt build-up of pace, the head leading into a turn with the body
+    // following, little sideways drift, and jump on a tap. All of it runs where a ridden mount moves: its rider's client.
+
+    /** Draft: share of full pace the moment you press forward, and ticks to build up to full pace (10 = half a second). */
+    static final float START_PACE = 0.45f, ACCEL_TICKS = 10f;
+    /** Draft: ticks to fall back to the start pace after letting go of forward. */
+    static final float EASE_TICKS = 4f;
+    /** Draft: share of the rider's turn the body catches up each tick (the head turns at once). */
+    static final float BODY_FOLLOW = 0.35f;
+    /** Draft: sideways speed (vanilla horses: 0.5). */
+    static final float STRAFE = 0.3f;
+
+    /** Pace from 0 to 1 (full speed), on the rider's client. */
+    public float pace = START_PACE;
+    private boolean jumpHeld;
+
+    /** The next tick's pace: builds up while forward is held, eases back when it's let go. */
+    static float nextPace(float pace, boolean forward) {
+        float p = forward ? pace + (1f - START_PACE) / ACCEL_TICKS : pace - (1f - START_PACE) / EASE_TICKS;
+        return net.minecraft.util.Mth.clamp(p, START_PACE, 1f);
+    }
+
+    @Override
+    protected Vec3 getRiddenInput(Player player, Vec3 travelVector) {
+        Vec3 in = super.getRiddenInput(player, travelVector);
+        pace = nextPace(pace, player.zza > 0);
+        return new Vec3(in.x * (STRAFE / 0.5f), in.y, in.z);
+    }
+
+    @Override
+    protected float getRiddenSpeed(Player player) {
+        return super.getRiddenSpeed(player) * pace;
+    }
+
+    @Override
+    protected void tickRidden(Player player, Vec3 travelVector) {
+        if (isControlledByLocalInstance() && !flies()) {
+            // tap jump: a full jump at once, no charge meter (one jump per press)
+            boolean down = climbKey.getAsBoolean();
+            if (down && !jumpHeld && onGround() && playerJumpPendingScale <= 0) {
+                playerJumpPendingScale = 1.0f;
+                playSound(SoundEvents.HORSE_JUMP, 0.4f, 1.0f);
+            }
+            jumpHeld = down;
+        }
+        float body = yBodyRot;
+        super.tickRidden(player, travelVector); // turns the mount to where its rider looks, jumps
+        if (level().isClientSide) yBodyRot = net.minecraft.util.Mth.rotLerp(BODY_FOLLOW, body, getYRot());
+    }
+
+    /** No charge-up jump: a tap of jump jumps ({@link #tickRidden}), and flyers climb while it's held. */
     @Override
     public boolean canJump() {
-        return !flies() && super.canJump();
+        return false;
+    }
+
+    /** The vanilla charge jump (sent when the jump key is let go) is off: tap jump already jumped. */
+    @Override
+    public void onPlayerJump(int jumpPower) {
     }
 
     @Override

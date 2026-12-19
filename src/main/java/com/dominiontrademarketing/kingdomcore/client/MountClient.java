@@ -32,10 +32,31 @@ public final class MountClient {
         modBus.addListener(MountClient::onRegisterKeys);
         modBus.addListener(MountClient::onRegisterRenderers);
         NeoForge.EVENT_BUS.addListener(MountClient::onClientTick);
+        NeoForge.EVENT_BUS.addListener(MountClient::onCameraDistance);
         com.dominiontrademarketing.kingdomcore.mount.MountEntity.climbKey = () -> {
             Minecraft mc = Minecraft.getInstance();
             return mc.screen == null && mc.options.keyJump.isDown();
         };
+    }
+
+    /** Extra third-person camera distance while riding, eased in and out (blocks). */
+    private static float rideCamExtra;
+    private static long rideCamNanos;
+
+    /**
+     * Third person on a mount: the camera pulls back by about the mount's size (RPGs do the same), so the rider and
+     * the mount no longer fill the bottom of the screen and you see where you're going. Eases over about half a second.
+     */
+    private static void onCameraDistance(net.neoforged.neoforge.client.event.CalculateDetachedCameraDistanceEvent event) {
+        Minecraft mc = Minecraft.getInstance();
+        float target = 0;
+        if (mc.player != null && mc.player.getVehicle() instanceof com.dominiontrademarketing.kingdomcore.mount.MountEntity m)
+            target = Math.min(3.5f, m.getBbHeight() * 0.9f + m.getBbWidth() * 0.6f);
+        long now = System.nanoTime();
+        float dt = rideCamNanos == 0 ? 1f : Math.min(1f, (now - rideCamNanos) / 1e9f);
+        rideCamNanos = now;
+        rideCamExtra += (target - rideCamExtra) * Math.min(1f, dt * 6f);
+        event.setDistance(event.getDistance() + rideCamExtra);
     }
 
     private static void onRegisterKeys(RegisterKeyMappingsEvent event) {
