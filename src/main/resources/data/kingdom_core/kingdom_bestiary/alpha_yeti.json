@@ -9,7 +9,8 @@
   "description": "The great white beast of the snow caves. It throws ice and shakes the ground until the ceiling falls.",
   "tips": [
     "Watch the ceiling: falling ice hurts.",
-    "Get it tired, then strike."
+    "Arrows bounce off while it throws ice. Hit it, or land 3 arrows, to start its rampage.",
+    "After a rampage it is tired: every hit does 1.5x then."
   ],
   "drops": [
     "Alpha Yeti fur",

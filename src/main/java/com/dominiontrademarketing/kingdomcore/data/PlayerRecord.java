@@ -83,6 +83,10 @@ public final class PlayerRecord {
     public final Map<String, Long> collected = new LinkedHashMap<>();
     public final Set<String> titles = new LinkedHashSet<>();
     public String title = "";
+    /** Wardrobe (look/Wardrobe): costumes bought or earned, the one worn ("" = show the armor), hidden armor slots (bit per look/Costumes.SLOTS). */
+    public final Set<String> costumes = new LinkedHashSet<>();
+    public String costume = "";
+    public int hiddenArmor = 0;
     /** World events won and Daily Chests earned, for titles. */
     public int eventsWon = 0;
     /** Wild sites found and looted, and the journal pages found (ids in kingdom_settings/wild.json). */
@@ -219,6 +223,9 @@ public final class PlayerRecord {
         t.put("collected", collectedTag);
         t.put("titles", strings(titles));
         t.putString("title", title);
+        t.put("costumes", strings(costumes));
+        t.putString("costume", costume);
+        t.putInt("hiddenArmor", hiddenArmor);
         t.putInt("eventsWon", eventsWon);
         t.putInt("sitesFound", sitesFound);
         t.put("sitesMapped", strings(sitesMapped));
@@ -302,6 +309,9 @@ public final class PlayerRecord {
         for (String id : collectedTag.getAllKeys()) r.collected.put(id, collectedTag.getLong(id));
         readStrings(t.getList("titles", Tag.TAG_STRING), r.titles);
         r.title = t.getString("title");
+        readStrings(t.getList("costumes", Tag.TAG_STRING), r.costumes);
+        r.costume = t.getString("costume");
+        r.hiddenArmor = t.getInt("hiddenArmor");
         r.eventsWon = t.getInt("eventsWon");
         r.sitesFound = t.getInt("sitesFound");
         readStrings(t.getList("sitesMapped", Tag.TAG_STRING), r.sitesMapped);

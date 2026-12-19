@@ -36,7 +36,7 @@ import net.minecraft.world.item.ItemStack;
  * <ul>
  * <li>Market Trader: coin shop (gear, potions, supplies)</li>
  * <li>Alchemist: potion shop, and removes bad effects for coins</li>
- * <li>Blacksmith: sells class gear sets (gear never wears out, so there's nothing to repair)</li>
+ * <li>Blacksmith: sells class gear sets and reforges weapons (gear never wears out, so there's nothing to repair)</li>
  * <li>King: pays a one-time royal bounty for each boss you've beaten</li>
  * <li>Dungeon Scout: boss gates (with a HUD arrow to each) and the bestiary</li>
  * <li>Clan Registrar: parties and clan kingdoms (Blueprint book)</li>
@@ -188,6 +188,11 @@ public final class TownNpcs {
         d.subtitle("Stronger gear for your class");
         d.greet(greeting(NpcManager.Role.BLACKSMITH, player));
         var cls = com.dominiontrademarketing.kingdomcore.skills.Skills.classOf(player);
+        if (cls != null) {
+            // with a class the Blacksmith is a tabbed screen: upgrades first, every other job one tab away
+            BlacksmithMenu.open(player, cls);
+            return;
+        }
         if (cls == null) {
             d.chip("No class yet", "warn");
             d.action("minecraft:iron_sword", "Pick a class first", "The Class Master is next door. Then I'll show you your gear", "kingdom town track npc class_master");
@@ -200,6 +205,7 @@ public final class TownNpcs {
         }
         com.dominiontrademarketing.kingdomcore.accessory.AccessoryShop.blacksmithRows(player, d);
         if (cls != null) com.dominiontrademarketing.kingdomcore.enemy.SilverBane.blacksmithRow(player, d);
+        d.action("minecraft:anvil", "Reforge a weapon", "New perks or a higher rarity for coins · you see it before you choose", "kingdom town reforge");
         d.action("minecraft:grindstone", "Salvage weapons and armor", "Coins for what you don't want · armor from tier 3 gives a part back", "kingdom town salvage");
         d.close("Goodbye");
         ClientSync.openDialog(player, d);
@@ -214,44 +220,47 @@ public final class TownNpcs {
         int goal = GearPath.goalTier(player, sets);
         d.chip(cls.name(), "info");
         d.chip(goal == 0 ? "Best gear: done" : "Working on: tier " + goal, goal == 0 ? "good" : "warn");
+        List<GearPath.Step> next = GearPath.next(player, cls);
+        // what you can do now comes first: it is why you opened the Blacksmith (person, 2026-12-18: "Why is this all
+        // at the bottom?"). The ten-tier ladder is the overview below it.
+        if (!next.isEmpty()) {
+            d.section(next.get(0).bought() ? "Buy your next pieces" : "Your next pieces");
+            long coins = Coins.balance(player.server, player.getUUID());
+            for (GearPath.Step s : next) {
+                String id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.item()).toString();
+                if (s.bought()) {
+                    if (coins >= s.price()) {
+                        d.action(id, "Buy " + s.name(), s.price() + " coins", "kingdom town gear buy " + s.shopIndex());
+                    } else {
+                        d.locked(id, s.name(), s.price() + " coins · you have " + coins + ". Bounties and mining pay well");
+                    }
+                } else if (s.lock() != null) {
+                    d.locked(id, s.name(), "Tier " + s.set().tier() + " " + s.lock());
+                } else if (s.ready()) {
+                    d.action(id, "Upgrade to " + s.name(), "Uses " + GearPath.strip(GearPath.needText(s.needs())), "kingdom town gear forge " + id);
+                    d.tag("Ready");
+                } else {
+                    d.info(id, s.name(), "Need: " + GearPath.needText(s.needs()));
+                }
+            }
+            alloyRows(player, next, d);
+        }
         d.section("Your " + cls.name() + " gear: " + sets.size() + " tiers");
         for (var set : sets) {
             int have = GearPath.owned(player, set);
             d.info(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(GearPath.item(set, 2)).toString(),
                     "Tier " + set.tier() + " · " + set.name() + "  " + have + "/" + GearPath.PIECES.length,
-                    // where each part comes from is on the next-piece rows below; here it would wrap past 3 lines
+                    // where each part comes from is on the next-piece rows above; here it would wrap past 3 lines
                     GearPath.howTo(set).replaceAll(" \\([^)]*\\)", "") + " · full set: " + set.bonus().text());
             d.tag(GearPath.tag(player, set, goal));
         }
-        List<GearPath.Step> next = GearPath.next(player, cls);
-        if (next.isEmpty()) return;
-        d.section(next.get(0).bought() ? "Buy your next pieces" : "Your next pieces");
-        long coins = Coins.balance(player.server, player.getUUID());
-        for (GearPath.Step s : next) {
-            String id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.item()).toString();
-            if (s.bought()) {
-                if (coins >= s.price()) {
-                    d.action(id, "Buy " + s.name(), s.price() + " coins", "kingdom town gear buy " + s.shopIndex());
-                } else {
-                    d.locked(id, s.name(), s.price() + " coins · you have " + coins + ". Bounties and mining pay well");
-                }
-            } else if (s.lock() != null) {
-                d.locked(id, s.name(), "Tier " + s.set().tier() + " " + s.lock());
-            } else if (s.ready()) {
-                d.action(id, "Upgrade to " + s.name(), "Uses " + GearPath.strip(GearPath.needText(s.needs())), "kingdom town gear forge " + id);
-                d.tag("Ready");
-            } else {
-                d.info(id, s.name(), "Need: " + GearPath.needText(s.needs()));
-            }
-        }
-        alloyRows(player, next, d);
     }
 
     /**
      * Alloys the next pieces still need, as rows: the Blacksmith smelts them from the same parts as a clan Forge, for
      * a fee, so players without a kingdom (or without a Forge yet) are never stuck on the gear ladder.
      */
-    private static void alloyRows(ServerPlayer player, List<GearPath.Step> next, ClientSync.Dialog d) {
+    static void alloyRows(ServerPlayer player, List<GearPath.Step> next, ClientSync.Dialog d) {
         java.util.Set<net.minecraft.world.item.Item> shown = new java.util.HashSet<>();
         for (GearPath.Step s : next) {
             if (s.lock() != null) continue;

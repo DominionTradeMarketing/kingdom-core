@@ -179,25 +179,24 @@ final class WeaponRollSelfTest {
         }
     }
 
-    /** The clan Blacksmith's free reforge: new roll, rarity never drops, then a cooldown. */
+    /** Reforge offers wait on the weapon without touching its roll, and the clan's free reforge has a cooldown. */
     private static void reforge(List<String> bad, FakePlayer player) {
         ItemStack sword = new ItemStack(Items.IRON_SWORD);
         WeaponRolls.rollIfNew(sword, new Random(4), "epic");
         Roll before = WeaponRolls.roll(sword);
-        player.setItemInHand(InteractionHand.MAIN_HAND, sword);
-        var tag = player.getPersistentData().getCompound(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG);
-        tag.remove("kingdom_core_reforge_at");
-        player.getPersistentData().put(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG, tag);
-        String problem = WeaponRolls.reforge(player);
-        Roll after = WeaponRolls.roll(player.getMainHandItem());
         WeaponRollSettings s = Definitions.weaponRolls();
-        if (problem != null) bad.add("reforge: " + problem);
-        else if (after == null || after.equals(before) || s.rank(after.rarity()) < s.rank("epic")) bad.add("reforge gave " + after);
-        if (WeaponRolls.reforge(player) == null || WeaponRolls.reforgeWait(player) == null) bad.add("reforge has no cooldown");
-        tag = player.getPersistentData().getCompound(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG);
-        tag.remove("kingdom_core_reforge_at");
-        player.getPersistentData().put(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG, tag);
-        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        if (!WeaponRolls.offers(sword).isEmpty()) bad.add("a fresh weapon has reforge offers");
+        List<Roll> offers = s.offers(before, new Random(5), true);
+        WeaponRolls.setOffers(sword, offers);
+        if (!WeaponRolls.offers(sword).equals(offers)) bad.add("reforge offers changed when saved on the weapon: " + WeaponRolls.offers(sword));
+        if (!before.equals(WeaponRolls.roll(sword))) bad.add("saving reforge offers changed the weapon's roll");
+        WeaponRolls.setOffers(sword, List.of());
+        if (!WeaponRolls.offers(sword).isEmpty() || !before.equals(WeaponRolls.roll(sword))) bad.add("clearing reforge offers failed");
+        WeaponRolls.freeReforgeUsed(player, false);
+        if (WeaponRolls.reforgeWait(player) != null) bad.add("free reforge not ready for a new player");
+        WeaponRolls.freeReforgeUsed(player, true);
+        if (WeaponRolls.reforgeWait(player) == null) bad.add("free reforge has no cooldown");
+        WeaponRolls.freeReforgeUsed(player, false);
     }
 
     private static Monster spawn(ServerLevel level, BlockPos pos) {

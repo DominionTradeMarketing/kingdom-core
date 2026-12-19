@@ -81,6 +81,12 @@ public final class ClientSync {
         KingdomPayloads.send(player, new KingdomPayloads.OpenScreen("skills", o.toString()));
     }
 
+    /** Opens a client screen by name with its data (ClientState.create knows the names). */
+    public static void openScreen(ServerPlayer player, String screen, JsonObject data) {
+        sync(player, true);
+        KingdomPayloads.send(player, new KingdomPayloads.OpenScreen(screen, data.toString()));
+    }
+
     public static void openDialog(ServerPlayer player, Dialog dialog) {
         sync(player, true);
         KingdomPayloads.send(player, new KingdomPayloads.OpenScreen("dialog", dialog.json.toString()));
@@ -241,6 +247,12 @@ public final class ClientSync {
             return this;
         }
 
+        /** Shows the player's own character beside the dialog (the Wardrobe), when the window has room. */
+        public Dialog preview() {
+            json.addProperty("preview", true);
+            return this;
+        }
+
         /** Marks the dialog as a tab of the Kingdom menu ("party", "guide", "kingdom"), so it gets the menu's tab bar. */
         public Dialog tab(String tab) {
             json.addProperty("tab", tab);
@@ -325,6 +337,11 @@ public final class ClientSync {
             return this;
         }
 
+        /** The dialog as data ("buttons", "lines", ...), for a screen that lays the same rows out another way. */
+        public JsonObject data() {
+            return json;
+        }
+
         public boolean hasButtons() {
             return !buttons.isEmpty();
         }
@@ -391,6 +408,7 @@ public final class ClientSync {
         for (ClassDefinition def : Definitions.classes().values()) {
             JsonObject c = new JsonObject();
             c.addProperty("id", def.id());
+            c.add("stats", com.dominiontrademarketing.kingdomcore.skills.ClassStatHooks.json(def.id()));
             c.addProperty("name", def.name());
             c.addProperty("role", def.role());
             c.addProperty("icon", def.icon());
@@ -585,6 +603,8 @@ public final class ClientSync {
             clanCrests.addProperty(theirs.name, theirs.crest);
         }
         if (clan != null && !clan.crest.isEmpty()) clanCrests.addProperty(clan.name, clan.crest);
+        // what every online player shows instead of their armor (look/WardrobeClient)
+        o.add("looks", com.dominiontrademarketing.kingdomcore.look.Wardrobe.looksJson(player.server));
         o.add("crests", crests);
         o.add("clanCrests", clanCrests);
         return o;

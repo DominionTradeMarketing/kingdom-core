@@ -71,6 +71,8 @@ public final class KingdomMenu {
         QUESTS(Group.QUESTS, "Quests", "minecraft:writable_book", "key.kingdom_core.quests"),
         SKILLS(Group.CHARACTER, "Skills", "minecraft:iron_sword", "key.kingdom_core.skills"),
         PROFILE(Group.CHARACTER, "Profile", "minecraft:player_head", ""),
+        // "Looks", not "Wardrobe": a longer name pushes the whole row to icons only at GUI scale 4 (play test 2026-12-18)
+        WARDROBE(Group.CHARACTER, "Looks", "minecraft:leather_chestplate", ""),
         POUCH(Group.CHARACTER, "Pouch", "minecraft:bundle", "key.kingdom_core.pouch"),
         VAULT(Group.CHARACTER, "Vault", "minecraft:ender_chest", "key.kingdom_core.vault"),
         MOUNTS(Group.CHARACTER, "Mounts", "minecraft:saddle", "key.kingdom_core.mount_journal"),
@@ -162,6 +164,7 @@ public final class KingdomMenu {
         if (screen instanceof DialogScreen d) {
             return switch (d.menuTab()) {
                 case "profile" -> Tab.PROFILE;
+                case "wardrobe" -> Tab.WARDROBE;
                 case "party" -> Tab.PARTY;
                 case "level" -> Tab.LEVEL;
                 case "stronger" -> Tab.STRONGER;
@@ -230,6 +233,7 @@ public final class KingdomMenu {
         if (tab != Tab.WORLD) LAST_IN.put(tab.group, tab);
         switch (tab) {
             case PROFILE -> mc.player.connection.sendCommand("kingdom profile");
+            case WARDROBE -> mc.player.connection.sendCommand("kingdom wardrobe");
             case QUESTS -> mc.setScreen(new QuestLogScreen());
             case BOSSES -> mc.player.connection.sendCommand("kingdom bosses");
             case SKILLS -> mc.setScreen(new SkillScreen(false));
