@@ -3260,6 +3260,7 @@ public final class PlaytestClient {
             if (!(mc.player.getVehicle() instanceof com.dominiontrademarketing.kingdomcore.mount.MountEntity)) problem("thrown off the mount while riding");
         });
         shot(s, "mount-riding");
+        ridingHudCheck(s);
         run(s, () -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
         // the "stays put" setting keeps each mount standing for the pictures below (default: home 3s after stepping off)
         cmd(s, "kingdom mount stay on");
@@ -3289,6 +3290,15 @@ public final class PlaytestClient {
             close(s);
             waitFor(s, "riding the " + m, () -> Minecraft.getInstance().player.getVehicle() instanceof com.dominiontrademarketing.kingdomcore.mount.MountEntity me
                     && me.getType().toShortString().equals("mount_" + m), 100);
+            // the riding HUD in first person: a horse holds jump (charge bar), the drake shows its wings
+            if (m.equals("trail_horse") || m.equals("cinder_drake")) {
+                if (m.equals("trail_horse")) run(s, () -> Minecraft.getInstance().options.keyJump.setDown(true));
+                waitTicks(s, 10);
+                ridingHudCheck(s);
+                shot(s, "hud-riding-" + m);
+                if (m.equals("trail_horse")) run(s, () -> Minecraft.getInstance().options.keyJump.setDown(false));
+                waitTicks(s, 20);
+            }
             // the rider on it, seen from the front (seat height and size check)
             run(s, () -> {
                 Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
@@ -3713,6 +3723,17 @@ public final class PlaytestClient {
             clashes.add(other.getName() + " (another mod) is on " + other.getTranslatedKeyMessage().getString());
         }
         return clashes.isEmpty() ? null : "key bindings clash: " + clashes;
+    }
+
+    /** The riding plate is drawn and sits clear above the armor and coin chips (person 2026-12-19: it overlapped them). */
+    private static void ridingHudCheck(List<Step> s) {
+        check(s, () -> {
+            int[] m = VitalsHud.lastMountBox, c = VitalsHud.lastChipsBox;
+            if (m == null) return "the riding HUD (mount health plate) wasn't drawn while riding";
+            if (c == null) return null;
+            note("riding plate " + java.util.Arrays.toString(m) + ", chips " + java.util.Arrays.toString(c));
+            return m[3] + 2 > c[1] ? "the riding plate (bottom " + m[3] + ") touches the chips (top " + c[1] + ")" : null;
+        });
     }
 
     private static void check(List<Step> s, java.util.function.Supplier<String> problemOrNull) {

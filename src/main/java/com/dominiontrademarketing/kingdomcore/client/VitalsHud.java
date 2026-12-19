@@ -78,7 +78,7 @@ public final class VitalsHud {
     /** Where the bottom of the chat goes when it has to clear the bars. */
     static int chatY(int guiHeight) {
         var p = Minecraft.getInstance().player;
-        int top = HUD_TOP_FROM_BOTTOM + 12 + (p != null && p.getVehicle() instanceof LivingEntity ? MOUNT_ROW_H + 1 : 0);
+        int top = HUD_TOP_FROM_BOTTOM + 12 + (p != null && p.getVehicle() instanceof LivingEntity ? MOUNT_ROW_SPACE : 0);
         return guiHeight - (int) Math.ceil(top * Nav.bottomScale());
     }
 
@@ -113,7 +113,7 @@ public final class VitalsHud {
         // (person, 2026-12-18: "Hungry Tollbreaker Maul" ran across the coin box)
         if (event.getName().equals(VanillaGuiLayers.SELECTED_ITEM_NAME) && active(Minecraft.getInstance())) {
             var p = Minecraft.getInstance().player;
-            int lift = HUD_TOP_FROM_BOTTOM + 3 - 59 + (p != null && p.getVehicle() instanceof LivingEntity ? MOUNT_ROW_H + 1 : 0);
+            int lift = HUD_TOP_FROM_BOTTOM + 3 - 59 + (p != null && p.getVehicle() instanceof LivingEntity ? MOUNT_ROW_SPACE : 0);
             event.getGuiGraphics().pose().translate(0, -lift, 0);
         }
         pushed = true;
@@ -218,38 +218,83 @@ public final class VitalsHud {
             HudArt.icon(g, "air", chipX + 1, chipY + 1, 8);
         }
         coins(g, font, left + BAR_W, chipY);
-        if (p.getVehicle() instanceof LivingEntity mount) mountRow(g, font, p, mount, left, chipY - MOUNT_ROW_H - 1);
+        lastChipsBox = new int[] {left - 2, chipY - 2, left + BAR_W + 2, chipY + 12};
+        if (p.getVehicle() instanceof LivingEntity mount) mountRow(g, font, p, mount, left, chipY);
+        else lastMountBox = null;
     }
 
-    private static final int MOUNT_ROW_H = 9;
+    /** Height of the riding plate's inside; the plate's rim adds 2 px on each side. */
+    private static final int MOUNT_ROW_H = 11;
+    /** GUI pixels the riding plate takes above the chips, gap included (chips' rim 2, gap 3, plate rim 2 + 11 + 2). */
+    static final int MOUNT_ROW_SPACE = 20;
+    /** Where the riding plate and the chips were last drawn (x0, y0, x1, y1 in GUI pixels, rims included), for the play test. */
+    public static int[] lastMountBox = null, lastChipsBox = null;
 
     /**
-     * While riding: one row above the chips with the mount's health on the left and, on the right, its wings (flying
-     * mounts) or the jump charge (the others). Replaces vanilla's mount hearts and jump meter and the old free-floating
-     * Wings bar, which overlapped each other.
+     * While riding: one framed plate above the chips, in the chips' look. Left half: the mount's health (horseshoe icon,
+     * bevelled bar, "18 / 20"); right half: its wings (flying mounts) or the jump charge (the others). Replaces
+     * vanilla's mount hearts and jump meter. Person 2026-12-19: the old row (plain "Mount"/"Jump" words, flat bars,
+     * touching the chips) "looks awful".
      */
-    private static void mountRow(GuiGraphics g, Font font, LocalPlayer p, LivingEntity mount, int left, int y) {
-        int half = (BAR_W - 6) / 2;
-        float health = mount.getHealth() / Math.max(1f, mount.getMaxHealth());
-        meter(g, font, "Mount", left, y, half, health, health <= 0.25f ? 0xFFFF6050 : 0xFFE05048);
-        int rx = left + BAR_W - half;
+    private static void mountRow(GuiGraphics g, Font font, LocalPlayer p, LivingEntity mount, int left, int chipY) {
+        int y = chipY - MOUNT_ROW_SPACE + 2;
+        String rightIcon = null;
+        float rightFill = 0;
+        int rightColor = 0;
+        String rightText = null;
         if (mount instanceof com.dominiontrademarketing.kingdomcore.mount.MountEntity m && m.flies()) {
             int max = Math.max(1, m.maxWingStamina());
-            float wings = (m.wingStamina < 0 ? max : m.wingStamina) / max;
-            meter(g, font, wings <= 0 ? "Gliding" : "Wings", rx, y, half, wings, wings <= 0.2f ? 0xFFFF6050 : 0xFFF0A030);
+            rightFill = (m.wingStamina < 0 ? max : m.wingStamina) / (float) max;
+            rightIcon = "wings";
+            rightColor = rightFill <= 0.2f ? 0xFFE04A3A : 0xFFF0B040;
+            if (rightFill <= 0) rightText = "Gliding";
         } else if (p.jumpableVehicle() != null) {
-            meter(g, font, "Jump", rx, y, half, p.getJumpRidingScale(), 0xFF8CC8FF);
+            rightIcon = "jump";
+            rightFill = p.getJumpRidingScale();
+            rightColor = 0xFF6AB8F0;
+        }
+        int w = rightIcon == null ? BAR_W / 2 - 2 : BAR_W;
+        HudStyle.plate(g, left, y, w, MOUNT_ROW_H);
+        lastMountBox = new int[] {left - 2, y - 2, left + w + 2, y + MOUNT_ROW_H + 2};
+        int half = rightIcon == null ? w : (BAR_W - 1) / 2;
+        float health = Mth.clamp(mount.getHealth() / Math.max(1f, mount.getMaxHealth()), 0, 1);
+        String hpText = fmt(Math.max(0, mount.getHealth())) + " / " + fmt(mount.getMaxHealth());
+        meter(g, font, "mount", left, y, half, health, health <= 0.25f ? 0xFFF05A40 : 0xFFD8423A, hpText);
+        if (rightIcon != null) {
+            int mid = left + half;
+            g.fill(mid, y + 1, mid + 1, y + MOUNT_ROW_H - 1, HudStyle.TRIM);
+            meter(g, font, rightIcon, mid + 1, y, left + BAR_W - mid - 1, rightFill, rightColor, rightText);
         }
     }
 
-    /** A labelled thin bar: the label at 1x, then the bar filling the rest of {@code w}. */
-    private static void meter(GuiGraphics g, Font font, String label, int x, int y, int w, float fill, int color) {
-        outlined(g, font, label, x, y, 0xFFF0ECE4);
-        int bx = x + font.width(label) + 4;
-        int bw = x + w - bx;
-        g.fill(bx - 1, y + 1, bx + bw + 1, y + 8, TRIM);
-        g.fill(bx, y + 2, bx + bw, y + 7, 0xFF1A1512);
-        g.fill(bx, y + 2, bx + Math.round(bw * Mth.clamp(fill, 0, 1)), y + 7, color);
+    /** One meter inside the riding plate: an icon, then a bevelled bar to the end of {@code w}, with optional text on it. */
+    private static void meter(GuiGraphics g, Font font, String icon, int x, int y, int w, float fill, int color, String text) {
+        HudArt.icon(g, icon, x + 2, y + 1, 9);
+        int bx = x + 14, bx1 = x + w - 3;
+        int by = y + 2, by1 = y + MOUNT_ROW_H - 2;
+        g.fill(bx - 1, by - 1, bx1 + 1, by1 + 1, HudStyle.OUTLINE);
+        g.fill(bx, by, bx1, by1, HudStyle.BAR);
+        g.fill(bx, by1 - 1, bx1, by1, 0x40000000);
+        int fx = bx + Math.round((bx1 - bx) * Mth.clamp(fill, 0, 1));
+        if (fx > bx) {
+            g.fill(bx, by, fx, by1, color);
+            g.fill(bx, by, fx, by + 1, lighter(color));
+            g.fill(bx, by1 - 2, fx, by1, darker(color));
+            if (fx - bx > 2) g.fill(fx - 1, by, fx, by1, lighter(color));
+        }
+        if (text != null && font.width(text) <= bx1 - bx - 2) {
+            HudStyle.outlined(g, font, text, bx1 - 2 - font.width(text), by - 1 + (by1 - by - 7) / 2 + 1, 0xFFFFFFFF);
+        }
+    }
+
+    private static int lighter(int c) {
+        int r = Math.min(255, ((c >> 16) & 255) + 60), gr = Math.min(255, ((c >> 8) & 255) + 60), b = Math.min(255, (c & 255) + 60);
+        return 0xFF000000 | r << 16 | gr << 8 | b;
+    }
+
+    private static int darker(int c) {
+        int r = ((c >> 16) & 255) * 7 / 10, gr = ((c >> 8) & 255) * 7 / 10, b = (c & 255) * 7 / 10;
+        return 0xFF000000 | r << 16 | gr << 8 | b;
     }
 
     /** Coins the HUD last saw, and a "+N" that floats up from the purse for a moment after earning. */
