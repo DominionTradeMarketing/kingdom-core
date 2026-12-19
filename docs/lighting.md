@@ -46,3 +46,10 @@ ground around a held torch.
 Change the numbers in the settings file, run the shader play test, and look at the pictures and the brightness lines
 in the report. Players who already have a settings file keep theirs: tell them to delete
 `shaderpacks/<shader pack>.txt` in their game folder (or use Shader Packs, Shader Pack Settings in game).
+
+## Ores
+
+- A friend couldn't tell the ores apart (2026-12-19). Cause: all eight of our ores were the same scatter of small dots in another colour, and several colours sit close to one of Minecraft's (silver, moonstone and diamond; ruby and redstone; sapphire and lapis; jade and emerald; topaz and gold).
+- Now each ore has its own shape too, the way Minecraft redrew its own ores in 1.17 so colour-blind players can read them. The shapes are drawn in `tools/mining/make_mining.py` (`ORE_SHAPES`, block colours in `ORE_COLOURS`); it refuses to write two ores that are close in both shape and colour, and the unit test `OreLooksTest` checks the shipped textures the same way.
+- The Lighting play test builds every ore (ours and Minecraft's, stone and deepslate) on a wall by torch light: picture `ore-wall`.
+- Minecraft's own ores are drawn by the server's texture pack (Excalibur). Its coal ore is faint; the mod can't change a texture the server pack supplies.

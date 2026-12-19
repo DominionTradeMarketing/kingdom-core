@@ -142,6 +142,7 @@ Each `## ` heading becomes one page in Xela's notes.
 - Your mining rank goes up as your **total of ores mined** with a pickaxe grows; it takes many ores to reach each new rank, not one. Ores mined with Silk Touch don't count.
 - Each new rank pays coins once and adds perks (such as Ore Sense and Miner's Frenzy).
 - There is no Mining tab in the menu. Type `/kingdom mining` to see your rank, progress and perks.
+- **Telling ores apart:** every Kingdom Core ore has its own shape as well as its colour. Silver: white slanted streaks. Deepsteel: dark bars with a glowing blue edge. Ruby: one big pink-red stone on its point. Sapphire: tall thin blue crystals. Topaz: orange triangles. Jade: round green beads. Onyx: black stones in a violet frame. Moonstone: pale blue crescent moons.
 
 ## Am I ready for a boss?
 

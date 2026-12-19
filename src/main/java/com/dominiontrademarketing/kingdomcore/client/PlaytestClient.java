@@ -2853,9 +2853,51 @@ public final class PlaytestClient {
             cmd(x, "setblock " + (rx + 4) + " " + (ry + 1) + " " + rz + " minecraft:torch");
             waitTicks(x, 40);
             lightShot(x, "cave-room-one-torch", LIGHT_MIN_CAVE);
+            oreWall(x, rx, ry, rz);
             tp(x, sp[0] + 0.5, sp[1], sp[2] + 0.5, c[0], c[1] + 4, c[2]);
             cmd(x, "fill " + (rx - 6) + " " + ry + " " + (rz - 6) + " " + (rx + 6) + " " + (ry + 6) + " " + (rz + 6) + " minecraft:air");
         });
+    }
+
+    /** Our ores, in the order of the picture {@code ore-wall} (left to right). */
+    private static final String[] OUR_ORES = {"silver", "deepsteel", "ruby", "sapphire", "topaz", "jade", "onyx", "moonstone"};
+    private static final String[] VANILLA_ORES = {"coal", "iron", "copper", "gold", "redstone", "lapis", "emerald", "diamond"};
+
+    /**
+     * Every ore a player can meet, side by side on the test room's back wall by torch light (picture {@code ore-wall}):
+     * our ores below (in stone, and in deepslate above it), Minecraft's own above them. For checking by eye that no two
+     * look alike with the server's texture pack; the shapes themselves are checked in OreLooksTest.
+     */
+    private static void oreWall(List<Step> s, int rx, int ry, int rz) {
+        int z = rz - 6;
+        for (int i = 0; i < 8; i++) {
+            int bx = rx - 4 + i;
+            String ours = OUR_ORES[i];
+            String stone = ours.equals("deepsteel") ? "deepsteel_ore" : ours + "_ore";
+            String deep = ours.equals("deepsteel") ? "deepsteel_ore" : "deepslate_" + ours + "_ore";
+            cmd(s, "setblock " + bx + " " + (ry + 1) + " " + z + " kingdom_core:" + stone);
+            cmd(s, "setblock " + bx + " " + (ry + 2) + " " + z + " kingdom_core:" + deep);
+            cmd(s, "setblock " + bx + " " + (ry + 3) + " " + z + " minecraft:" + VANILLA_ORES[i] + "_ore");
+            cmd(s, "setblock " + bx + " " + (ry + 4) + " " + z + " minecraft:deepslate_" + VANILLA_ORES[i] + "_ore");
+        }
+        cmd(s, "fill " + (rx - 5) + " " + (ry + 1) + " " + z + " " + (rx - 5) + " " + (ry + 2) + " " + z + " minecraft:stone");
+        cmd(s, "fill " + (rx + 4) + " " + (ry + 1) + " " + z + " " + (rx + 5) + " " + (ry + 2) + " " + z + " minecraft:stone");
+        cmd(s, "setblock " + (rx - 2) + " " + (ry + 1) + " " + (rz - 3) + " minecraft:torch");
+        cmd(s, "setblock " + (rx + 2) + " " + (ry + 1) + " " + (rz - 3) + " minecraft:torch");
+        tp(s, rx + 0.5, ry + 1, rz + 0.5, rx, ry + 3, z);
+        waitTicks(s, 60);
+        check(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            for (int i = 0; i < 8; i++) {
+                String id = BuiltInRegistries.BLOCK.getKey(mc.level.getBlockState(new net.minecraft.core.BlockPos(rx - 4 + i, ry + 1, z)).getBlock()).getPath();
+                if (!id.contains(OUR_ORES[i])) return "the ore wall has " + id + " where " + OUR_ORES[i] + " ore should be";
+            }
+            return null;
+        });
+        run(s, () -> Minecraft.getInstance().options.hideGui = true);
+        waitTicks(s, 5);
+        shot(s, "ore-wall");
+        run(s, () -> Minecraft.getInstance().options.hideGui = false);
     }
 
     /**
