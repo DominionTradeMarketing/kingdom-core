@@ -110,4 +110,47 @@ TITAN_TROPHY = [
 ]
 draw(TITAN_TROPHY, {"o": "101012", "L": "8a8e96", "H": "5c6068", "M": "3e4148", "D": "24262b", "E": "ff7a1e", "Y": "ffd25a",
                     "G": "c8962e", "b": "d0aa48"}, "forge_titan_trophy")
+# Heartwood: a chunk of dark blighted wood with a glowing amber heart (Vorath the Rootmother, gear tier 13 part).
+HEARTWOOD = [
+    "................",
+    "................",
+    ".....oooooo.....",
+    "....oLLHHHMo....",
+    "...oLHHMMMMDo...",
+    "..oLHMAAAMMDo...",
+    "..oHMAAYYAMDDo..",
+    "..oHMAYWYAMPDo..",
+    "..oHMAAYYAMDDo..",
+    "..oMPMAAAMDDo...",
+    "...oMMMMMDDDo...",
+    "....oDDPDDDo....",
+    ".....oooooo.....",
+    "................",
+    "................",
+    "................",
+]
+draw(HEARTWOOD, {"o": "140c08", "L": "7a5236", "H": "5e3e28", "M": "44291a", "D": "2c1a10", "P": "6a3a8e",
+                 "A": "c8781a", "Y": "ffc23a", "W": "fff0b0"}, "heartwood")
+
+# Rootmother trophy: her bark face with amber eyes under a crown of thorn branches.
+ROOT_TROPHY = [
+    "..p....p....p...",
+    "..oP..oPo..Po...",
+    "...oB.oBo.Bo....",
+    "...oBBoBoBBo....",
+    "....oBBBBBo.....",
+    "...oLHHHHHMo....",
+    "..oLHHMMMMMDo...",
+    "..oHoYYMMYYoDo..",
+    "..oHMooMMooMDo..",
+    "..oHMMMDDMMMDo..",
+    "..oMMPMMMMPDDo..",
+    "...oMMoAAoMDo...",
+    "...oDMMooMDDo...",
+    "....oDDDDDDo....",
+    ".....oooooo.....",
+    "................",
+]
+draw(ROOT_TROPHY, {"o": "140c08", "L": "7a5236", "H": "5e3e28", "M": "44291a", "D": "2c1a10", "P": "6a3a8e", "p": "9a62c0",
+                   "B": "3a2416", "A": "c8781a", "Y": "ffc23a"}, "rootmother_trophy")
 print("wrote item icons")

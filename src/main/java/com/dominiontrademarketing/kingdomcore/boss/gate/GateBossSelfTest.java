@@ -13,7 +13,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Boot check for the Act 2 gate bosses (the dungeon arena check already spawns each one with its home point and
- * rolls its loot). This checks the fight rules: punish windows double the damage, wards cut it, the Drowned Bishop's
+ * rolls its loot). This checks the fight rules (the Rootmother's thornlings feed her, up to a cap): punish windows double the damage, wards cut it, the Drowned Bishop's
  * wave hits only on its front, his tide brings servants and wards him until they fall.
  */
 public final class GateBossSelfTest {
@@ -63,7 +63,8 @@ public final class GateBossSelfTest {
             for (int x = -12; x <= 12; x++) for (int z = -12; z <= 12; z++) level.setBlock(at.offset(x, -1, z), Blocks.AIR.defaultBlockState(), 2);
         }
         String titan = forgeTitan(level, at, bad);
-        return bad.isEmpty() ? "OK drowned bishop: stun x2, ward x0.3, wave front, tide servants + ward; " + titan : "FAIL " + String.join("; ", bad);
+        String roots = rootmother(level, at, bad);
+        return bad.isEmpty() ? "OK drowned bishop: stun x2, ward x0.3, wave front, tide servants + ward; " + titan + "; " + roots : "FAIL " + String.join("; ", bad);
     }
 
     /** Kharzul the Forge Titan: plates soak hits, the back plate only from behind, broken plates expose the core. */
@@ -106,6 +107,64 @@ public final class GateBossSelfTest {
             return "titan plates x" + ForgeTitan.PLATED + " (back from behind), core exposed, slam/lanes";
         } finally {
             if (titan != null) titan.discard();
+            for (int x = -12; x <= 12; x++) for (int z = -12; z <= 12; z++) level.setBlock(at.offset(x, -1, z), Blocks.AIR.defaultBlockState(), 2);
+        }
+    }
+
+    /** Vorath the Rootmother: lash cone, bloom thresholds, thornlings feed her up to the cap and stop when they fall. */
+    private static String rootmother(ServerLevel level, BlockPos at, List<String> bad) {
+        Vec3 north = new Vec3(0, 0, -1);
+        double r = Rootmother.LASH_RANGE, cos = Rootmother.LASH_HALF_ANGLE_COS;
+        if (!Rootmother.inCone(Vec3.ZERO, north, new Vec3(0, 0, -5), r, cos) || !Rootmother.inCone(Vec3.ZERO, north, new Vec3(3, 0, -4), r, cos)
+                || Rootmother.inCone(Vec3.ZERO, north, new Vec3(0, 0, 4), r, cos) || Rootmother.inCone(Vec3.ZERO, north, new Vec3(5, 0, 0.5), r, cos)
+                || Rootmother.inCone(Vec3.ZERO, north, new Vec3(0, 0, -(r + 1)), r, cos)) {
+            bad.add("rootmother lash cone");
+        }
+        if (Rootmother.bloomAt(0) <= Rootmother.bloomAt(1) || Rootmother.bloomAt(1) <= Rootmother.bloomAt(2) || Rootmother.bloomAt(3) != 0f) bad.add("bloom thresholds");
+        if (Rootmother.thornlingsFor(1) < 3 || Rootmother.thornlingsFor(4) <= Rootmother.thornlingsFor(1)) bad.add("thornlings by party size");
+        float cap = 250 * Rootmother.REGROW_CAP;
+        if (Rootmother.regrow(250, 0, 0) != 0f || Rootmother.regrow(250, 3, 0) <= 0f || Rootmother.regrow(250, 3, cap) != 0f
+                || Rootmother.regrow(250, 50, cap - 1f) > 1.001f) {
+            bad.add("regrow rule");
+        }
+        for (int x = -12; x <= 12; x++) for (int z = -12; z <= 12; z++) level.setBlock(at.offset(x, -1, z), Blocks.STONE.defaultBlockState(), 2);
+        Rootmother mother = ModGateBosses.ROOTMOTHER.get().create(level);
+        try {
+            if (mother == null) {
+                bad.add("rootmother didn't create");
+                return "";
+            }
+            mother.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+            level.addFreshEntity(mother);
+            float plain = hit(level, mother);
+            if (plain <= 0 || plain > 10f * mother.hitShare() + 0.01f) bad.add("rootmother plain hit " + plain);
+            int came = mother.testBloom(level);
+            if (came < 3) bad.add("bloom brought " + came + " thornlings");
+            if (mother.warded()) bad.add("rootmother warded during a bloom (she should only regrow)");
+            mother.setHealth(mother.getMaxHealth() * 0.85f); // above the first bloom's 75%, so no second bloom starts
+            float before = mother.getHealth();
+            for (int i = 0; i < 40; i++) {
+                mother.tickCount++; // the level counts ticks, not tick() itself
+                mother.tick();
+            }
+            float fed = mother.getHealth() - before;
+            if (fed <= 0) bad.add("thornlings didn't feed her");
+            if (fed > mother.getMaxHealth() * Rootmother.REGROW_CAP + 0.01f) bad.add("regrew past the cap: " + fed);
+            mother.killThornlings(level);
+            mother.tick();
+            if (mother.thornlingsAlive() != 0) bad.add("fallen thornlings still counted");
+            float after = mother.getHealth();
+            for (int i = 0; i < 40; i++) {
+                mother.tickCount++; // the level counts ticks, not tick() itself
+                mother.tick();
+            }
+            if (mother.getHealth() > after + 0.01f) bad.add("she regrew with no thornlings");
+            return "rootmother lash cone, blooms 75/50/25, thornlings feed (cap " + Rootmother.REGROW_CAP + ") and stop";
+        } finally {
+            if (mother != null) {
+                mother.killThornlings(level);
+                mother.discard();
+            }
             for (int x = -12; x <= 12; x++) for (int z = -12; z <= 12; z++) level.setBlock(at.offset(x, -1, z), Blocks.AIR.defaultBlockState(), 2);
         }
     }
