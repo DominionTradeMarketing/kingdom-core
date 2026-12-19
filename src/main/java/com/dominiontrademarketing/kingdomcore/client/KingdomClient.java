@@ -83,6 +83,7 @@ public final class KingdomClient {
         Ambience.init(modBus);
         Brightness.init();
         NeoForge.EVENT_BUS.addListener(KingdomClient::onKey);
+        Notice.init();
         NeoForge.EVENT_BUS.addListener(KingdomClient::onScreenInit);
         NeoForge.EVENT_BUS.addListener(KingdomClient::onScreenClick);
         com.dominiontrademarketing.kingdomcore.skills.ArcherAmmo.clientIsArcher =
