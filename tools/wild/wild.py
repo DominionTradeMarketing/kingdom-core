@@ -216,13 +216,15 @@ def log_cabin(s, x0, z0, x1, z1, y, h, log="spruce_log", fill="spruce_planks", f
     s.put(dx, y, dz, AIR)
     s.put(dx, y + 1, dz, AIR)
     if windows:
+        # windows sit flush in the wall, never in or beside the door gap (person 2026-12-18: "Stop doing this
+        # with windows"); checked by WildWindowsTest
         for x in range(x0 + 2, x1 - 1, 3):
             for z in (z0, z1):
-                if (x, z) != (dx, dz):
+                if not (z == dz and abs(x - dx) <= 1):
                     s.put(x, y + 1, z, "glass_pane")
         for z in range(z0 + 2, z1 - 1, 3):
             for x in (x0, x1):
-                if (x, z) != (dx, dz):
+                if not (x == dx and abs(z - dz) <= 1):
                     s.put(x, y + 1, z, "glass_pane")
     return dx, dz
 
