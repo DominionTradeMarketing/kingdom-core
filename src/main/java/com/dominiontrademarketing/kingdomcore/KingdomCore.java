@@ -155,6 +155,11 @@ public class KingdomCore {
         bus.addListener(com.dominiontrademarketing.kingdomcore.boss.LichFight::onAttack);
         bus.addListener(com.dominiontrademarketing.kingdomcore.boss.LichFight::onProjectileImpact);
         bus.addListener(com.dominiontrademarketing.kingdomcore.boss.LichFight::onDeath);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.MinoshroomFight::onEntityTick);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.MinoshroomFight::onIncomingDamage);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.FrostFights::onEntityTick);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.FrostFights::onIncomingDamage);
+        bus.addListener(com.dominiontrademarketing.kingdomcore.boss.KnightPhantomFight::onEntityTick);
         bus.addListener(com.dominiontrademarketing.kingdomcore.boss.NagaFight::onEntityTick);
         bus.addListener(com.dominiontrademarketing.kingdomcore.boss.NagaFight::onIncomingDamage);
         bus.addListener(com.dominiontrademarketing.kingdomcore.boss.UrGhastFight::onEntityTick);
@@ -303,6 +308,9 @@ public class KingdomCore {
         com.dominiontrademarketing.kingdomcore.boss.AlphaYetiRules.reset();
         com.dominiontrademarketing.kingdomcore.boss.UrGhastFight.reset();
         com.dominiontrademarketing.kingdomcore.boss.NagaFight.reset();
+        com.dominiontrademarketing.kingdomcore.boss.KnightPhantomFight.reset();
+        com.dominiontrademarketing.kingdomcore.boss.FrostFights.reset();
+        com.dominiontrademarketing.kingdomcore.boss.MinoshroomFight.reset();
         com.dominiontrademarketing.kingdomcore.boss.LichFight.reset();
         com.dominiontrademarketing.kingdomcore.travel.TeleportRequests.reset();
         com.dominiontrademarketing.kingdomcore.dungeon.BossGates.reset();

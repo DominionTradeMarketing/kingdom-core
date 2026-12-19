@@ -1228,6 +1228,21 @@ public final class DungeonManager {
             fight = com.dominiontrademarketing.kingdomcore.boss.LichFight.selfTest(level, mob);
             if (!fight.startsWith("ok")) blocked.add("lich fight " + fight);
             fight = " fight=" + fight;
+        } else if (bosses.get(0) instanceof net.minecraft.world.entity.Mob mob && com.dominiontrademarketing.kingdomcore.boss.MinoshroomFight.isMinoshroom(mob)) {
+            // The Minoshroom's: a missed charge leaves it winded.
+            fight = com.dominiontrademarketing.kingdomcore.boss.MinoshroomFight.selfTest(level, mob);
+            if (!fight.startsWith("ok")) blocked.add("minoshroom fight " + fight);
+            fight = " fight=" + fight;
+        } else if (bosses.get(0) instanceof net.minecraft.world.entity.Mob mob
+                && (com.dominiontrademarketing.kingdomcore.boss.FrostFights.isYeti(mob) || com.dominiontrademarketing.kingdomcore.boss.FrostFights.isQueen(mob))) {
+            // The snow bosses': tired Yeti takes more, a dodged Snow Queen drop staggers her.
+            fight = com.dominiontrademarketing.kingdomcore.boss.FrostFights.selfTest(level, mob);
+            if (!fight.startsWith("ok")) blocked.add("frost fight " + fight);
+            fight = " fight=" + fight;
+        } else if (bosses.get(0) instanceof net.minecraft.world.entity.Mob mob && com.dominiontrademarketing.kingdomcore.boss.KnightPhantomFight.isKnight(mob)) {
+            fight = com.dominiontrademarketing.kingdomcore.boss.KnightPhantomFight.selfTest(mob);
+            if (!fight.startsWith("ok")) blocked.add("knight fight " + fight);
+            fight = " fight=" + fight;
         }
         String result = "boss=" + EntityType.getKey(bosses.get(0).getType()) + " x" + bosses.size() + " homePos=" + allHome + " scaled=" + scaled
                 + " mechanics=" + (blocked.isEmpty() ? "ok(parts " + parts + ")" : "blocked" + blocked) + " classes=" + solo + fight
