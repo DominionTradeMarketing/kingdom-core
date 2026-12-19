@@ -278,7 +278,7 @@ public final class PlaytestClient {
         // Six groups on top; a group with several screens shows them on a second row. Every screen is reached by
         // clicking its group, then its tab.
         String[][] menu = {{"Journey", "Bosses"}, {"Journey", "Gear"}, {"Journey", "Level"}, {"Journey", "Guide"},
-                {"Quests", "Quests"}, {"Character", "Skills"}, {"Character", "Pouch"}, {"Character", "Vault"}, {"Character", "Mounts"}, {"Character", "Party"},
+                {"Quests", "Quests"}, {"Character", "Skills"}, {"Character", "Pouch"}, {"Character", "Vault"}, {"Character", "Mounts"}, {"Character", "Companions"}, {"Character", "Party"},
                 {"World", "Town"}, {"World", "Travel"}, {"Journal", "Lore"}, {"Journal", "Bestiary"}, {"Kingdom", "Kingdom"}};
         for (String[] gt : menu) {
             String group = gt[0], tab = gt[1];
@@ -309,6 +309,41 @@ public final class PlaytestClient {
             return t != null && t.group() == KingdomMenu.Group.CHARACTER;
         }, 40);
         close(s);
+        // Companions tab: open a companion's page, call it, give it a look and a name; both show on it in the world.
+        cmd(s, "kingdom admin companion give wolfhound");
+        cmd(s, "kingdom companion");
+        waitFor(s, "the Companions tab", () -> KingdomMenu.tabOf(Minecraft.getInstance().screen) == KingdomMenu.Tab.COMPANIONS, 60);
+        click(s, "the Wolfhound's row", l -> l.startsWith("Wolfhound"));
+        waitFor(s, "the Wolfhound's page", () -> widget(Minecraft.getInstance().screen, l -> l.equals("Give a name")) != null, 60);
+        check(s, () -> KingdomMenu.tabOf(Minecraft.getInstance().screen) == KingdomMenu.Tab.COMPANIONS ? null : "a companion's page lost the menu tabs");
+        // (the look rows can be below the fold on a small window, so this looks at every row, shown or not)
+        check(s, () -> ("| " + widgetsText(Minecraft.getInstance().screen) + " |").contains("| Snow |") ? null
+                : "no Snow look on the Wolfhound's page (buttons: " + widgetsText(Minecraft.getInstance().screen) + ")");
+        layout(s, "companion page");
+        shot(s, "companion-page");
+        // "Give a name" opens the chat with the command typed in, ready for the name
+        click(s, "Give a name", l -> l.equals("Give a name"));
+        waitFor(s, "the chat ready for a name", () -> Minecraft.getInstance().screen instanceof net.minecraft.client.gui.screens.ChatScreen, 40);
+        close(s);
+        cmd(s, "kingdom companion summon wolfhound");
+        waitFor(s, "the Wolfhound beside me", () -> myCompanion() != null, 100);
+        cmd(s, "kingdom companion look wolfhound snow");
+        waitFor(s, "the Snow coat on the Wolfhound", () -> myCompanion() instanceof com.dominiontrademarketing.kingdomcore.companion.AnimalCompanionEntity a
+                && a.texture().endsWith("companion_wolfhound_snow.png"), 60);
+        cmd(s, "kingdom companion name wolfhound Biscuit");
+        waitFor(s, "the name Biscuit on its name tag", () -> myCompanion() != null && myCompanion().getCustomName() != null
+                && myCompanion().getCustomName().getString().startsWith("Biscuit"), 60);
+        waitFor(s, "the page again, with the name", () -> Minecraft.getInstance().screen instanceof DialogScreen
+                && widget(Minecraft.getInstance().screen, l -> l.equals("Change the name")) != null, 60);
+        layout(s, "companion page, named");
+        shot(s, "companion-page-named");
+        close(s);
+        run(s, () -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT));
+        waitTicks(s, 20);
+        shot(s, "companion-renamed-snow");
+        run(s, () -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+        cmd(s, "kingdom admin companion take wolfhound");
+        waitFor(s, "the Wolfhound to go home", () -> myCompanion() == null, 60);
 
         section(s, "Player levels: XP, level up, HUD bar, Level screen");
         cmd(s, "kingdom admin level 1");
@@ -423,6 +458,32 @@ public final class PlaytestClient {
             return px >= Nav.hudScale() ? null : "the hotbar and bars are drawn smaller (" + px + ") than the rest of the HUD";
         });
         shot(s, "hud-after-join");
+        // the health bar itself is on screen, not only its "20 / 20" (person, 2026-12-19: "Healthbar glitched": the
+        // scaled bottom HUD clipped the bar away). Counts red bar pixels in the strip left of the numbers.
+        check(s, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            double k = mc.getWindow().getGuiScale();
+            float bs = Nav.bottomScale();
+            int w = mc.getWindow().getGuiScaledWidth(), h = mc.getWindow().getGuiScaledHeight();
+            // the bar's GUI box (VitalsHud: left = w/2-91, 10 px above the XP bar), then scaled about the bottom middle
+            // (inside of the red fill only: the bar is BAR_H 17 tall, 18 px above the XP bar's top at h - 31)
+            double bx0 = w / 2.0 - 70, bx1 = w / 2.0 + 20, by0 = h - 31 - 18 + 6, by1 = h - 31 - 18 + 12;
+            int x0 = (int) ((w / 2.0 + (bx0 - w / 2.0) * bs) * k), x1 = (int) ((w / 2.0 + (bx1 - w / 2.0) * bs) * k);
+            int y0 = (int) ((h - (h - by0) * bs) * k), y1 = (int) ((h - (h - by1) * bs) * k);
+            int red = 0, n = 0;
+            try (NativeImage img = Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
+                for (int y = Math.max(0, y0); y < Math.min(img.getHeight(), y1); y += 2) {
+                    for (int x = Math.max(0, x0); x < Math.min(img.getWidth(), x1); x += 2) {
+                        int p = img.getPixelRGBA(x, y);
+                        int r = p & 0xFF, gr = p >> 8 & 0xFF, b = p >> 16 & 0xFF;
+                        n++;
+                        if (r > 120 && r > gr * 2 && r > b * 2) red++;
+                    }
+                }
+            }
+            note("health bar: " + red + " red of " + n + " pixels (bottom scale " + bs + ")");
+            return n > 0 && red * 3 >= n ? null : "the health bar isn't drawn (only " + red + " red of " + n + " pixels where it should be)";
+        });
         run(s, () -> {
             Minecraft mc = Minecraft.getInstance();
             if (!ClientState.hasData()) problem("no Kingdom Core data reached the client");
@@ -3676,6 +3737,17 @@ public final class PlaytestClient {
             mc.resizeDisplay();
         });
         close(s);
+    }
+
+    /** The companion entity near the player (the bot is alone, so it is the bot's own), or null. */
+    @Nullable
+    private static com.dominiontrademarketing.kingdomcore.companion.CompanionEntity myCompanion() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) return null;
+        for (Entity e : mc.level.entitiesForRendering()) {
+            if (e instanceof com.dominiontrademarketing.kingdomcore.companion.CompanionEntity c && c.isAlive() && c.distanceTo(mc.player) < 24) return c;
+        }
+        return null;
     }
 
     private static void press(List<Step> s, String name) {

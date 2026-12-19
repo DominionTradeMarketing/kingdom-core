@@ -6,6 +6,12 @@
   "model": "companion_war_boar",
   "scale": 0.85,
   "icon": "minecraft:iron_chestplate",
+  "look_name": "Chestnut",
+  "looks": {
+    "ironback": { "name": "Ironback", "texture": "kingdom_core:textures/entity/companion_war_boar_ironback.png" },
+    "snowtusk": { "name": "Snowtusk", "texture": "kingdom_core:textures/entity/companion_war_boar_snowtusk.png" },
+    "ember": { "name": "Ember", "texture": "kingdom_core:textures/entity/companion_war_boar_ember.png" }
+  },
   "summary": "An armored boar that squeals and charges so monsters turn on it instead of you, giving everyone near a moment of Resistance when it does. Tough as a wall.",
   "ability": "taunt",
   "amount": 1,

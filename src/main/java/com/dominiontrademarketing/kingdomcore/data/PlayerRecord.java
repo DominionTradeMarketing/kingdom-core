@@ -33,6 +33,10 @@ public final class PlayerRecord {
     public long companionReadyAt = 0;
     /** Companion training level per companion id (missing = level 1). */
     public final Map<String, Integer> companionLevels = new LinkedHashMap<>();
+    /** The name the player gave a companion, per companion id (missing = its own name, like "Cleric"). */
+    public final Map<String, String> companionNames = new LinkedHashMap<>();
+    /** The look the player picked for a companion, per companion id (missing = its starting look). */
+    public final Map<String, String> companionLooks = new LinkedHashMap<>();
     /** Companion being trained at a clan Barracks or Training Grounds, or empty. */
     public String training = "";
     /** Real time (ms) the training ends. */
@@ -182,6 +186,12 @@ public final class PlayerRecord {
         CompoundTag cl = new CompoundTag();
         companionLevels.forEach(cl::putInt);
         t.put("companionLevels", cl);
+        CompoundTag cn = new CompoundTag();
+        companionNames.forEach(cn::putString);
+        t.put("companionNames", cn);
+        CompoundTag clk = new CompoundTag();
+        companionLooks.forEach(clk::putString);
+        t.put("companionLooks", clk);
         t.putString("training", training);
         t.putLong("trainingDoneAt", trainingDoneAt);
         CompoundTag quests = new CompoundTag();
@@ -265,6 +275,10 @@ public final class PlayerRecord {
         r.companionReadyAt = t.getLong("companionReadyAt");
         CompoundTag cl = t.getCompound("companionLevels");
         for (String id : cl.getAllKeys()) r.companionLevels.put(id, cl.getInt(id));
+        CompoundTag cn = t.getCompound("companionNames");
+        for (String id : cn.getAllKeys()) r.companionNames.put(id, cn.getString(id));
+        CompoundTag clk = t.getCompound("companionLooks");
+        for (String id : clk.getAllKeys()) r.companionLooks.put(id, clk.getString(id));
         r.training = t.getString("training");
         r.trainingDoneAt = t.getLong("trainingDoneAt");
         CompoundTag quests = t.getCompound("activeQuests");

@@ -176,7 +176,7 @@ public final class QuestManager {
             d.section("Companions (G to call)");
             for (String id : record.companions) {
                 CompanionDefinition def = Definitions.companions().get(id);
-                String name = def != null ? def.name() : id;
+                String name = def != null ? com.dominiontrademarketing.kingdomcore.companion.CompanionManager.nameOf(record, def) : id;
                 d.action("minecraft:lead", "Call " + name, "Fights beside you", "kingdom companion summon " + id);
             }
             d.action("minecraft:barrier", "Dismiss companion", "Sends them back to the tavern", "kingdom companion dismiss");

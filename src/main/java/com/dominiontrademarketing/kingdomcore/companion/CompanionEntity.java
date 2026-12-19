@@ -139,7 +139,6 @@ public class CompanionEntity extends PathfinderMob implements com.dominiontradem
         this.ownerId = owner.getUUID();
         this.fakeOwner = owner instanceof net.neoforged.neoforge.common.util.FakePlayer ? owner : null;
         this.entityData.set(COMPANION_ID, def.id());
-        this.entityData.set(SKIN, def.skin());
         // clan training: more health and a stronger ability per level, a wider one once empowered
         int trained = KingdomData.get(owner.server).player(owner.getUUID()).companionLevel(def.id());
         var training = Definitions.clanNpcs().training();
@@ -148,8 +147,10 @@ public class CompanionEntity extends PathfinderMob implements com.dominiontradem
         // keeps up with the owner: +3% damage and +4% health per player level (Lv 45: about x2.3 / x2.8)
         int lv = Math.max(1, com.dominiontrademarketing.kingdomcore.level.Levels.level(owner));
         this.levelScale = 1f + 0.03f * (lv - 1);
-        this.setCustomName(Component.literal(owner.getGameProfile().getName() + "'s " + def.name()
-                + (trained > 1 ? " (Lv " + trained + ")" : "")).append(Component.literal(" · " + def.role()).withStyle(ChatFormatting.GRAY)));
+        // the name and look its owner gave it on the Companions tab
+        var record = KingdomData.get(owner.server).player(owner.getUUID());
+        showLook(def.look(record.companionLooks.get(def.id())).texture());
+        showName(owner.getGameProfile().getName(), def, record.companionNames.get(def.id()), trained);
         this.setCustomNameVisible(true);
         float health = (float) (def.maxHealth() * training.health(trained) * (1 + 0.04 * (lv - 1)));
         this.getAttribute(Attributes.MAX_HEALTH).setBaseValue(health);
@@ -159,6 +160,37 @@ public class CompanionEntity extends PathfinderMob implements com.dominiontradem
         this.abilityCooldown = 20;
         this.attackCooldown = 10;
     }
+
+    /** Wears a look: {@code texture} is a player skin for a person (an animal's coat is set by its own class). */
+    void showLook(String texture) {
+        if (!texture.isEmpty()) this.entityData.set(SKIN, texture);
+    }
+
+    /**
+     * The name tag: "H0rizin's Cleric · Healer", or with a name from its owner "Biscuit · H0rizin's Wolfhound", so
+     * friends still see whose it is and what it is.
+     */
+    void showName(String ownerName, CompanionDefinition def, @Nullable String custom, int trained) {
+        String lv = trained > 1 ? " (Lv " + trained + ")" : "";
+        boolean named = custom != null && !custom.isEmpty();
+        this.calledName = named ? custom : def.name();
+        if (named) {
+            this.setCustomName(Component.literal(custom + lv)
+                    .append(Component.literal(" · " + ownerName + "'s " + def.name()).withStyle(ChatFormatting.GRAY)));
+        } else {
+            this.setCustomName(Component.literal(ownerName + "'s " + def.name() + lv)
+                    .append(Component.literal(" · " + def.role()).withStyle(ChatFormatting.GRAY)));
+        }
+    }
+
+    /** What its owner calls it: the name they gave it, else the companion's own ("Cleric"). */
+    public String calledName() {
+        CompanionDefinition def = definition();
+        return calledName != null ? calledName : def != null ? def.name() : "Companion";
+    }
+
+    @Nullable
+    private String calledName;
 
     private void equip(EquipmentSlot slot, String item) {
         if (item.isEmpty()) return;
@@ -698,7 +730,7 @@ public class CompanionEntity extends PathfinderMob implements com.dominiontradem
         if (lines.isEmpty() || (!always && barkCooldown > 0)) return;
         barkCooldown = BARK_GAP;
         String line = lines.get(getRandom().nextInt(lines.size()));
-        owner.displayClientMessage(Component.literal(def.name() + ": ").withStyle(ChatFormatting.AQUA)
+        owner.displayClientMessage(Component.literal(calledName() + ": ").withStyle(ChatFormatting.AQUA)
                 .append(Component.literal(line).withStyle(ChatFormatting.WHITE)), true);
     }
 

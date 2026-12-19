@@ -1,0 +1,18 @@
+{
+  "name": "The Grey Leaves",
+  "giver": "tavern",
+  "requires_quest": "slay_the_forge_titan",
+  "description": "With the foundry cold, word comes from the southwest: the greenwood is turning grey, and thornlings pour out of it in numbers nobody has seen. Thin them out.",
+  "objectives": [
+    {
+      "type": "kill",
+      "target": "kingdom_core:thornling",
+      "text": "Thornlings cut down",
+      "hint": "Follow the arrow. They prick back: keep moving.",
+      "count": 10
+    }
+  ],
+  "rewards": {
+    "coins": 340
+  }
+}
