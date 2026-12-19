@@ -86,6 +86,7 @@ Each `## ` heading becomes one page in Xela's notes.
   - A weapon above your tier shows what it does for you now, so a locked drop can read "Weaker" until you unlock its tier. The Vault's compare pane shows the same numbers.
 - Every weapon has its own rarity and perks. The Blacksmith can **reforge** one for coins: he makes 2 new versions at the same rarity and you take one or keep yours, so a weapon never gets worse by accident. He can also **raise its rarity** for coins once you have the level (Rare at 10, Epic at 20, Legendary at 30); that keeps everything and adds more. A clan's own Blacksmith does your first reforge each day for free.
 - Boss dungeons go in this order: Naga, Lich, Minoshroom, Hydra, Knight Phantoms, Ur-Ghast, Alpha Yeti, Snow Queen. The Dungeon Scout points the way, and each gate unlocks fast travel once you find it.
+- **Naga**: when it rattles, a red lane shows its charge. Let it come close, then sidestep or dodge: it crashes and is dazed (extra damage) for a few seconds. A charge that never gets near anyone doesn't daze it, and it spits venom rings at anyone more than 10 blocks away, so a bow user has to get in close too.
 
 ## Gear tiers and boss alloys
 
