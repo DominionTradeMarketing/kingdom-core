@@ -93,7 +93,7 @@ public final class GameplaySelfTest {
         com.dominiontrademarketing.kingdomcore.level.Levels.holdForTest = true;
         com.dominiontrademarketing.kingdomcore.network.KingdomPayloads.recorder = GameplaySelfTest::record;
         out.add(part("classes and skills", () -> classesAndSkills(level, hero, center)));
-        out.add(part("spin-off classes: locked until earned, trial, free family switch, shared skills, Blood Frenzy, Moonblood",
+        out.add(part("spin-off classes: locked until earned, trial, free family switch, shared skills, Blood Frenzy, Moonblood, Hex, Nightblood",
                 () -> spinOffs(level, hero, center)));
         out.add(part("skills indoors and on rough ground: Arrow Rain under ceilings, aim at walls, Piercing Shot, Shadow Step, Earthshatter, Taunt",
                 () -> com.dominiontrademarketing.kingdomcore.skills.SkillTerrainSelfTest.run(level, hero, center)));
@@ -121,6 +121,8 @@ public final class GameplaySelfTest {
         out.add(part("no hunger: food heals, no eating at full health, out-of-combat regen", () -> com.dominiontrademarketing.kingdomcore.qol.NoHunger.selfTest(hero)));
         out.add(part("lean loot: no vanilla XP orbs, no chicken eggs, no cut item in any enemy/cache/chest loot",
                 () -> com.dominiontrademarketing.kingdomcore.qol.LeanLoot.selfTest(level, hero)));
+        out.add(part("findable: every enemy can be met and says where it lives, every enemy drop a recipe needs drops on every kill",
+                () -> com.dominiontrademarketing.kingdomcore.qol.Findable.selfTest(level, hero)));
         out.add(part("loot notes: one chat line for gear, gems and rare drops, junk stays quiet",
                 () -> com.dominiontrademarketing.kingdomcore.qol.LootNotes.selfTest(hero)));
         out.add(part("item magnet pulls nearby loot", () -> com.dominiontrademarketing.kingdomcore.qol.Magnet.selfTest(hero)));
@@ -136,10 +138,18 @@ public final class GameplaySelfTest {
         out.add(part("old land: ravines filled back to the ground (not with player blocks in them), marked cave entrances you can walk down", () -> com.dominiontrademarketing.kingdomcore.world.RavineFill.selfTest(level, center)));
         out.add(part("cave entrances: lined walls (no dirt pit), old ones found again from their lamp posts", () -> com.dominiontrademarketing.kingdomcore.world.EntranceRestyle.selfTest(level)));
         out.add(part("wild sites: all 10 generate, guards lock the cache, own share each, journal pages", () -> com.dominiontrademarketing.kingdomcore.wild.WildSelfTest.run(level, hero, friend, center)));
+        out.add(part("legendary relics: seven sites build, trials, one holder each, one relic per player, the item stays with its holder, going home, clues, powers",
+                () -> com.dominiontrademarketing.kingdomcore.relic.RelicSelfTest.run(level, hero, friend, center)));
         out.add(part("underground finds: Delver's Caches, Miner Camps, Crystal Grottos built in caves (one per square per layer, never under town)", () -> com.dominiontrademarketing.kingdomcore.wild.CaveFinds.worldTest(level, center)));
         out.add(part("player levels: XP, level ups, rewards, stats, powers, name badge, Level screen", () -> com.dominiontrademarketing.kingdomcore.level.LevelSelfTest.run(level, hero)));
         out.add(part("class stats: every class has strengths and a weakness, and each one changes the player", () -> com.dominiontrademarketing.kingdomcore.skills.ClassStatHooks.selfTest(level, hero)));
         out.add(part("companions", () -> companions(level, hero, center)));
+        out.add(part("companions tab: name a companion, change its look, shows on the one that is out and on the next call",
+                () -> {
+                    home(hero, center);
+                    return verdict(CompanionManager.selfTestNamesAndLooks(hero), "looks="
+                            + Definitions.companions().values().stream().mapToInt(d -> d.looks().size()).sum());
+                }));
         out.add(part("companions fight: each one attacks in real AI ticks; Cleric heals and blesses, Vanguard taunts, Alchemist weakens; peaceful mobs left alone",
                 () -> companionsFight(level, hero, center)));
         out.add(part("pets: tamed dogs never target or bite players, players can't hurt pets, the town keeps pets, a pet nobody is shown is tracked again",
@@ -147,6 +157,8 @@ public final class GameplaySelfTest {
         out.add(part("mounts: whistle, Stablemaster, buy, coats, knock out", () -> com.dominiontrademarketing.kingdomcore.mount.MountSelfTest.run(level, hero, center)));
         out.add(part("bestiary", () -> bestiary(hero)));
         out.add(part("no kiting: shot melee enemies leap and rush, trolls throw rocks", () -> antiKite(level, hero, center)));
+        out.add(part("enemy AI: power scaling, attack turns + wind-ups, pack alert, ledge leap, casters keep distance",
+                () -> com.dominiontrademarketing.kingdomcore.enemy.ai.EnemyAiSelfTest.run(level, hero, center)));
         out.add(part("screens and HUD data", () -> screens(level, hero, center)));
         out.add(part("discord bridge off without a config", GameplaySelfTest::discord));
         out.add(part("/ask in game: question reaches Xela's helper, answer becomes chat with clickable commands, helper off is friendly",
@@ -506,7 +518,72 @@ public final class GameplaySelfTest {
             com.dominiontrademarketing.kingdomcore.curse.Curses.usePower(hero);
             if (com.dominiontrademarketing.kingdomcore.curse.Curses.inWolfForm(hero)) bad.add("Y didn't turn the Werewolf back");
             if (!r.classUnlocks.contains("werewolf")) bad.add("lifting the curse took the class away");
+
+            // ---- the Assassin's pair
+            ClassDefinition hexblade = Definitions.classes().get("hexblade");
+            ClassDefinition vampire = Definitions.classes().get("vampire");
+            if (hexblade == null || vampire == null) {
+                bad.add("vampire or hexblade class missing");
+            } else {
+                Skills.choose(hero, "assassin");
+                if (!"assassin".equals(r.classId)) bad.add("couldn't pick Assassin");
+                if (com.dominiontrademarketing.kingdomcore.skills.SpinOffs.requirements(hero, hexblade).size() != 2) bad.add("Hexblade should need a level and a trial");
+                if (com.dominiontrademarketing.kingdomcore.skills.SpinOffs.requirements(hero, vampire).size() != 2) bad.add("Vampire should need the curse and the Countess");
+                Skills.choose(hero, "hexblade");
+                if ("hexblade".equals(r.classId)) bad.add("picked the Hexblade while locked");
+                r.trialKills.put("hexblade", hexblade.unlock().trialKills());
+                com.dominiontrademarketing.kingdomcore.skills.SpinOffs.checkUnlocks(hero);
+                if (!r.classUnlocks.contains("hexblade")) bad.add("Hexblade didn't unlock after the trial");
+                long before = r.coins;
+                Skills.choose(hero, "hexblade");
+                if (!"hexblade".equals(r.classId)) bad.add("couldn't pick the unlocked Hexblade");
+                if (r.coins != before) bad.add("Assassin to Hexblade cost " + (before - r.coins));
+                if (!"assassin".equals(Definitions.family("hexblade"))) bad.add("Hexblade isn't in the Assassin family");
+
+                // Hex: a skill hit hexes, and a hexed enemy takes more from the Hexblade
+                hero.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                hero.setHealth(hero.getMaxHealth());
+                dummy.setHealth(1000);
+                h0 = dummy.getHealth();
+                dummy.invulnerableTime = 0;
+                dummy.hurt(level.damageSources().playerAttack(hero), 10);
+                float plain = h0 - dummy.getHealth();
+                dummy.invulnerableTime = 0;
+                com.dominiontrademarketing.kingdomcore.skills.Abilities.hit(hero, dummy, 1f);
+                h0 = dummy.getHealth();
+                dummy.invulnerableTime = 0;
+                dummy.hurt(level.damageSources().playerAttack(hero), 10);
+                float hexed = h0 - dummy.getHealth();
+                if (!(hexed > plain * 1.08f)) bad.add("Hex: " + plain + " before, " + hexed + " on a hexed enemy");
+
+                // Vampire: the curse and the Crimson Countess unlock it; it keeps the gifts when cured
+                Skills.choose(hero, "vampire");
+                if ("vampire".equals(r.classId)) bad.add("picked the Vampire while locked");
+                com.dominiontrademarketing.kingdomcore.curse.Curses.set(hero, com.dominiontrademarketing.kingdomcore.curse.Curses.VAMPIRE);
+                com.dominiontrademarketing.kingdomcore.skills.SpinOffs.checkUnlocks(hero);
+                if (r.classUnlocks.contains("vampire")) bad.add("Vampire unlocked without the Crimson Countess");
+                if (!com.dominiontrademarketing.kingdomcore.curse.Curses.foodHalved(hero)) bad.add("a cursed vampire's food isn't halved any more");
+                com.dominiontrademarketing.kingdomcore.skills.SpinOffs.onRareBossKilled(hero, "kingdom_core:crimson_countess");
+                if (!r.classUnlocks.contains("vampire")) bad.add("Vampire didn't unlock with the curse and the Crimson Countess");
+                Skills.choose(hero, "vampire");
+                if (!"vampire".equals(r.classId)) bad.add("couldn't pick the unlocked Vampire");
+                if (com.dominiontrademarketing.kingdomcore.curse.Curses.foodHalved(hero)) bad.add("Nightblood: food is still halved");
+                com.dominiontrademarketing.kingdomcore.curse.Curses.set(hero, "");
+                hero.setHealth(6f);
+                dummy.invulnerableTime = 0;
+                dummy.hurt(level.damageSources().playerAttack(hero), 10);
+                if (!(hero.getHealth() > 6.5f)) bad.add("Nightblood: a hit healed nothing once the curse was lifted (" + hero.getHealth() + ")");
+                level.setDayTime(24_000L * 3 + 6_000); // noon
+                hero.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+                com.dominiontrademarketing.kingdomcore.curse.Curses.forget(hero.getUUID()); // no dash cooldown left from another part
+                com.dominiontrademarketing.kingdomcore.curse.Curses.usePower(hero);
+                if (hero.getDeltaMovement().lengthSqr() < 0.05) bad.add("Nightblood: no bat dash by day");
+                hero.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+                com.dominiontrademarketing.kingdomcore.curse.Curses.forget(hero.getUUID());
+                if (!com.dominiontrademarketing.kingdomcore.curse.Curses.status(hero).getString().contains("Nightblood")) bad.add("curse status doesn't know the Vampire class");
+            }
         } finally {
+            com.dominiontrademarketing.kingdomcore.skills.SpinOffSkills.clear(hero.getUUID());
             com.dominiontrademarketing.kingdomcore.curse.Curses.set(hero, "");
             master.discard();
             dummy.discard();
@@ -2241,6 +2318,15 @@ public final class GameplaySelfTest {
                     if (!rung.boss().isEmpty()) r.bossClears.add(rung.boss());
                     steps = com.dominiontrademarketing.kingdomcore.npc.GearPath.next(hero, cls);
                     if (steps.get(0).lock() != null) bad.add(cls.id() + ": tier " + tier + " still locked: " + steps.get(0).lock());
+                    // The mage's tier 3 part (Gloom Gel): the Need line says where Gloom Slimes live, and the hunt
+                    // helper treats them as prey while a piece still needs gel (a mage looked for an hour, 2026-12-18).
+                    if (tier == 3 && cls.id().equals("mage")) {
+                        var gloom = com.dominiontrademarketing.kingdomcore.registry.ModEnemies.GLOOM_SLIME.get();
+                        if (!com.dominiontrademarketing.kingdomcore.npc.GearPath.prey(hero).contains(gloom)) bad.add("mage: Gloom Slimes aren't hunt prey while tier 3 needs Gloom Gel");
+                        if (!com.dominiontrademarketing.kingdomcore.quest.QuestHunt.prey(hero).contains(gloom)) bad.add("mage: the spawner doesn't favour Gloom Slimes for tier 3");
+                        String need = com.dominiontrademarketing.kingdomcore.npc.GearPath.strip(com.dominiontrademarketing.kingdomcore.npc.GearPath.needText(steps.get(0).needs()));
+                        if (!need.contains("Gloom Slime: 600+ blocks from town, in any cave, or anywhere at night")) bad.add("mage: tier 3 doesn't say where Gloom Slimes live: " + need);
+                    }
                     for (var s : steps) {
                         if (s.bought() || s.needs().isEmpty()) { bad.add(cls.id() + ": " + s.name() + " has no recipe"); continue; }
                         if (s.ready()) bad.add(cls.id() + ": " + s.name() + " ready before having the parts");

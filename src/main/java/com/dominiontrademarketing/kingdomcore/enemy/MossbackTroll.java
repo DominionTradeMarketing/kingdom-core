@@ -1,5 +1,6 @@
 package com.dominiontrademarketing.kingdomcore.enemy;
 
+import com.dominiontrademarketing.kingdomcore.enemy.ai.SmartMeleeGoal;
 import javax.annotation.Nullable;
 
 import net.minecraft.core.particles.ParticleTypes;
@@ -22,7 +23,6 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
-import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
@@ -105,7 +105,7 @@ public class MossbackTroll extends Monster implements GeoEntity {
     @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
-        this.goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.0, true) {
+        this.goalSelector.addGoal(2, new SmartMeleeGoal(this, 1.0, true) {
             @Override
             public boolean canUse() {
                 return !isAsleep() && super.canUse();
@@ -184,7 +184,7 @@ public class MossbackTroll extends Monster implements GeoEntity {
     @Override
     public boolean doHurtTarget(Entity target) {
         boolean hit = super.doHurtTarget(target);
-        if (hit) triggerAnim("main", "attack");
+        if (hit && !com.dominiontrademarketing.kingdomcore.enemy.ai.EnemyBrain.windUpAnimated(this)) triggerAnim("main", "attack");
         return hit;
     }
 

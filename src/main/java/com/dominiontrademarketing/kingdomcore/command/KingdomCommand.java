@@ -119,7 +119,24 @@ public final class KingdomCommand {
                                 .executes(c -> reply(c, p -> CompanionManager.summon(p, "")))
                                 .then(Commands.argument("id", StringArgumentType.word()).suggests(COMPANIONS)
                                         .executes(c -> reply(c, p -> CompanionManager.summon(p, StringArgumentType.getString(c, "id"))))))
-                        .then(Commands.literal("dismiss").executes(c -> reply(c, CompanionManager::dismiss))))
+                        .then(Commands.literal("dismiss").executes(c -> reply(c, CompanionManager::dismiss)))
+                        // the Companions tab: one companion's page, its name and its look
+                        .then(Commands.literal("page").then(Commands.argument("id", StringArgumentType.word()).suggests(COMPANIONS)
+                                .executes(c -> reply(c, p -> { CompanionManager.openPage(p, StringArgumentType.getString(c, "id")); return Component.empty(); }))))
+                        .then(Commands.literal("name").then(Commands.argument("id", StringArgumentType.word()).suggests(COMPANIONS)
+                                .executes(c -> reply(c, p -> Chat.error("Type a name after it, like /kingdom companion name "
+                                        + StringArgumentType.getString(c, "id") + " Biscuit")))
+                                .then(Commands.argument("name", StringArgumentType.greedyString())
+                                        .executes(c -> reply(c, p -> CompanionManager.rename(p, StringArgumentType.getString(c, "id"), StringArgumentType.getString(c, "name")))))))
+                        .then(Commands.literal("unname").then(Commands.argument("id", StringArgumentType.word()).suggests(COMPANIONS)
+                                .executes(c -> reply(c, p -> CompanionManager.resetName(p, StringArgumentType.getString(c, "id"))))))
+                        .then(Commands.literal("look").then(Commands.argument("id", StringArgumentType.word()).suggests(COMPANIONS)
+                                .then(Commands.argument("look", StringArgumentType.word())
+                                        .suggests((c, b) -> {
+                                            var def = Definitions.companions().get(StringArgumentType.getString(c, "id"));
+                                            return SharedSuggestionProvider.suggest(def == null ? java.util.List.<String>of() : def.looks().keySet(), b);
+                                        })
+                                        .executes(c -> reply(c, p -> CompanionManager.look(p, StringArgumentType.getString(c, "id"), StringArgumentType.getString(c, "look"))))))))
                 .then(admin()));
     }
 
@@ -430,6 +447,23 @@ public final class KingdomCommand {
                         }))))
                 .then(Commands.literal("class").then(Commands.argument("id", StringArgumentType.word()).suggests(CLASSES)
                         .executes(c -> reply(c, p -> Skills.adminSetClass(p, StringArgumentType.getString(c, "id"))))))
+                // Test helper for the Companions tab: give or take a companion without doing its quest.
+                .then(Commands.literal("companion")
+                        .then(Commands.literal("give").then(Commands.argument("id", StringArgumentType.word()).suggests(COMPANIONS)
+                                .executes(c -> reply(c, p -> Definitions.companions().containsKey(StringArgumentType.getString(c, "id"))
+                                        ? CompanionManager.unlock(p, StringArgumentType.getString(c, "id")) : Chat.error("No such companion.")))))
+                        .then(Commands.literal("take").then(Commands.argument("id", StringArgumentType.word()).suggests(COMPANIONS)
+                                .executes(c -> reply(c, p -> {
+                                    String id = StringArgumentType.getString(c, "id");
+                                    CompanionManager.dismiss(p);
+                                    return editRecord(p, r -> {
+                                        r.companions.remove(id);
+                                        r.companionNames.remove(id);
+                                        r.companionLooks.remove(id);
+                                        if (r.activeCompanion.equals(id)) r.activeCompanion = "";
+                                        return true;
+                                    }, "Companion taken.");
+                                })))))
                 // Test helpers for play testing the quest without fighting the boss again.
                 .then(Commands.literal("grantclear").then(Commands.argument("id", StringArgumentType.word()).suggests(DUNGEONS)
                         .executes(c -> reply(c, p -> editRecord(p, r -> r.bossClears.add(StringArgumentType.getString(c, "id")), "Clear granted.")))))
@@ -444,6 +478,8 @@ public final class KingdomCommand {
                     r.activeCompanion = "";
                     r.companionOut = false;
                     r.companionReadyAt = 0;
+                    r.companionNames.clear();
+                    r.companionLooks.clear();
                     r.activeQuests.clear();
                     r.completedQuests.clear();
                     return true;

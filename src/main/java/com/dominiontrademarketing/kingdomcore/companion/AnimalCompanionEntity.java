@@ -55,13 +55,18 @@ public class AnimalCompanionEntity extends CompanionEntity implements GeoEntity 
     void setup(CompanionDefinition def, ServerPlayer owner) {
         super.setup(def, owner);
         if (!def.model().isEmpty()) this.entityData.set(MODEL, def.model());
-        this.entityData.set(TEXTURE, def.texture());
         this.entityData.set(FLIES, def.flies());
         this.entityData.set(SCALE, Math.max(0.2f, def.scale()));
         if (def.flies()) {
             setNoGravity(true);
             this.noPhysics = true;
         }
+    }
+
+    /** An animal's look is its coat: the model's texture ("" = the model's own). */
+    @Override
+    void showLook(String texture) {
+        this.entityData.set(TEXTURE, texture);
     }
 
     /** Fairy, Ember Whelp, Moss Owl: hovers by its owner's shoulder, never walks. */

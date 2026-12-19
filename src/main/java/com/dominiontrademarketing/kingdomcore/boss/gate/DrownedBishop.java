@@ -41,17 +41,19 @@ import net.minecraft.world.phys.Vec3;
  * <ul>
  * <li><b>Bell toll</b>: he lifts the bell (1.5 s, a ring of bubbles marks it), then a wave rolls out across the floor.
  * Jump it as it passes. Every third toll cracks the bell and he reels for {@link #REEL_TICKS} (double damage).</li>
- * <li><b>Anchor hook</b> (no kiting): someone far away gets a chain line drawn to them for 1.2 s, then is hauled in,
- * unless they close the gap first.</li>
+ * <li><b>Anchor hook</b> (no kiting): someone far away gets a chain line drawn to them for 0.9 s, then is hauled in to
+ * his feet and slowed, with a bell toll right behind it, unless they close the gap first.</li>
  * <li><b>The tide</b> at 66% and 33% health: he calls drowned servants and is warded (30% damage) until they fall
  * or 20 s pass.</li>
  * <li>Below 25%: tolls come faster and the wave rolls quicker.</li>
  * </ul>
  */
 public class DrownedBishop extends GateBoss {
-    public static final int TOLL_WINDUP = 30, TOLL_EVERY = 160, TOLL_EVERY_ENRAGED = 110, REEL_TICKS = 70;
+    public static final int TOLL_WINDUP = 30, TOLL_EVERY = 120, TOLL_EVERY_ENRAGED = 80, REEL_TICKS = 70;
     public static final double WAVE_MAX = 18, WAVE_SPEED = 0.55, WAVE_SPEED_ENRAGED = 0.75;
-    public static final int HOOK_WINDUP = 24, HOOK_EVERY = 140;
+    // Pace (person 2026-12-19, a friend's fight: "too slow... could've just stayed at range and shot at him to win"):
+    // he walks faster, the anchor comes twice as often, hauls its target all the way in and holds them there.
+    public static final int HOOK_WINDUP = 18, HOOK_EVERY = 70, HOOK_SLOW_TICKS = 60;
     public static final double HOOK_FROM = 10, HOOK_SAFE = 7;
     public static final int TIDE_WINDUP = 40, TIDE_WARD = 400;
     public static final List<String> TIDE_SERVANTS = List.of("kingdom_core:carrion_ghoul", "kingdom_core:mire_grabber");
@@ -73,7 +75,7 @@ public class DrownedBishop extends GateBoss {
     }
 
     public static AttributeSupplier.Builder createAttributes() {
-        return gateAttributes(13, 0.24);
+        return gateAttributes(13, 0.31);
     }
 
     @Override
@@ -241,9 +243,11 @@ public class DrownedBishop extends GateBoss {
             p.displayClientMessage(Component.literal("The anchor misses.").withStyle(ChatFormatting.GRAY), true);
             return;
         }
-        haulIn(p);
+        haulIn(p, 3.4, 0.2); // all the way to its feet: the toll follows
         strike(p, 0.45f);
-        p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 1));
+        p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, HOOK_SLOW_TICKS, 2));
+        // Hauled in, then the bell: no walking straight back out.
+        tollCooldown = Math.min(tollCooldown, 15);
         level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.CHAIN_BREAK, SoundSource.HOSTILE, 2f, 0.6f);
     }
 

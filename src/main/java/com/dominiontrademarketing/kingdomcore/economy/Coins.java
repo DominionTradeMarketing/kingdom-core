@@ -26,6 +26,8 @@ public final class Coins {
 
     public static void give(ServerPlayer player, long amount, String reason) {
         if (amount <= 0) return;
+        // the Golden Fleece: its holder's party earns a little more
+        amount += com.dominiontrademarketing.kingdomcore.relic.Relics.coinBonus(player, amount);
         KingdomData data = KingdomData.get(player.server);
         PlayerRecord r = data.player(player.getUUID());
         r.coins = Wallet.add(r.coins, amount);

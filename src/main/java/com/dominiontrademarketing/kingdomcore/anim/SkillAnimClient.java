@@ -17,6 +17,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 
@@ -39,6 +40,11 @@ public final class SkillAnimClient {
     }
 
     static void init(IEventBus modBus) {
+        modBus.addListener(MageHand::register);
+        NeoForge.EVENT_BUS.addListener(MageCastFx::tick);
+        NeoForge.EVENT_BUS.addListener(MageCastFx::render);
+        ArcherFx.register();
+        modBus.addListener(ArcherPose::register);
         modBus.addListener((FMLClientSetupEvent event) -> {
             if (available()) event.enqueueWork(Layer::register);
             else KingdomCore.LOGGER.warn("Player Animator is not loaded: class skill animations are off");
@@ -49,6 +55,10 @@ public final class SkillAnimClient {
         Minecraft mc = Minecraft.getInstance();
         if (!available() || mc.level == null) return;
         if (mc.level.getEntity(entityId) instanceof AbstractClientPlayer player) {
+            if (ArcherPose.receive(player, animation)) return;
+            if (animation.equals("archer_roll")) ArcherFx.roll(player);
+            if (mc.player == player) MageHand.play(mc.player, animation);
+            MageCastFx.replace(player, animation);
             if (animation.isEmpty()) Layer.stop(player);
             else if (Layer.play(player, animation)) played++;
         }
@@ -61,6 +71,8 @@ public final class SkillAnimClient {
     /** Everything that names a Player Animator class. */
     private static final class Layer {
         static void register() {
+            MageMotion.register();
+            ArcherMotion.register();
             PlayerAnimationFactory.ANIMATION_DATA_FACTORY.registerFactory(LAYER_ID, PRIORITY, player -> new ModifierLayer<>());
         }
 
@@ -77,7 +89,16 @@ public final class SkillAnimClient {
                 if (WARNED.add(animation)) KingdomCore.LOGGER.warn("Skill animation {} can't play (layer {}, animation {})", animation, layer != null, playable != null);
                 return false;
             }
-            layer.replaceAnimationWithFade(AbstractFadeModifier.standardFadeIn(2, Ease.OUTSINE), playable.playAnimation());
+            IAnimation clip = playable.playAnimation();
+            int fade = 2;
+            if (animation.startsWith("archer_")) {
+                clip = new ArcherMotion(player, animation, clip);
+                fade = layer.isActive() ? 2 : 1;
+            } else if (animation.startsWith("mage_")) {
+                clip = new MageMotion(player, animation, clip);
+                fade = layer.isActive() ? 4 : 2;
+            }
+            layer.replaceAnimationWithFade(AbstractFadeModifier.standardFadeIn(fade, Ease.OUTSINE), clip);
             return true;
         }
 

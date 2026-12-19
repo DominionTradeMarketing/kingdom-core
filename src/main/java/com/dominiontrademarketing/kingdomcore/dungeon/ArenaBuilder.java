@@ -2,6 +2,8 @@ package com.dominiontrademarketing.kingdomcore.dungeon;
 
 import java.util.List;
 
+import com.dominiontrademarketing.kingdomcore.rules.HallDecor;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -278,10 +280,12 @@ public final class ArenaBuilder {
                 int d2 = d2(dx, dz);
                 if (d2 > o2 || d2 < 100) continue;
                 if (!get(dx, FLOOR_Y, dz).isAir()) continue;
-                // Sparse inside the arena so the floor stays readable, thicker outside.
-                int chance = d2 <= radius * radius ? 22 : 45;
-                if (random.nextInt(100) >= chance) continue;
+                // Nothing on the fighting floor, a thin fringe at the arena's edge, thicker scenery outside
+                // (person 2026-12-18: too much random stuff on dungeon floors).
+                int chance = HallDecor.arenaPlantPercent(d2, radius);
+                if (chance == 0 || random.nextInt(100) >= chance) continue;
                 BlockState plant = pick(t.plants);
+                if (plant.is(Blocks.COBWEB) && d2 <= radius * radius) continue; // webs in a fight are no fun
                 pos.set(c.getX() + dx, FLOOR_Y, c.getZ() + dz);
                 if (plant.canSurvive(level, pos)) level.setBlock(pos, plant, FLAGS);
             }

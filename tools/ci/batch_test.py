@@ -74,12 +74,16 @@ def job_log(job_id):
     """A finished job's whole log. Right after a run ends the log can be missing or cut short (it then has no
     "FAIL in" lines yet, which made the blame step treat a whole group as failed), so ask until its last lines
     are there."""
-    text = ""
+    text, err = "", ""
     for _ in range(18):
-        text = gh(f"repos/{REPO}/actions/jobs/{job_id}/logs", parse=False, check=False) or ""
+        out = subprocess.run(["gh", "api", f"repos/{REPO}/actions/jobs/{job_id}/logs"], capture_output=True, text=True,
+                             errors="replace")
+        text, err = (out.stdout or ""), (out.stderr or "").strip()
         if "Cleaning up orphan processes" in text or "Post job cleanup" in text:
             return text
         time.sleep(10)
+    # say why, so a blame of a whole group can be traced (2026-12-19: every log came back without its FAIL lines)
+    print(f"Log of job {job_id} not readable in full: {len(text)} characters, exit message: {err[:300] or '-'}")
     return text
 
 
@@ -89,10 +93,11 @@ def group_of(name):
     return m.group(1).split(",") if m else []
 
 
-def sections_failed_in(job, names):
-    """Keys of the sections a play test job failed in. An unreadable log blames the job's whole group."""
+def sections_failed_in(job, names, whole_group=True):
+    """Keys of the sections a play test job failed in. An unreadable log blames the job's whole group, unless
+    whole_group is False (the main check: a section is only called red on main when its FAIL line is seen)."""
     keys = {names[n] for n in FAIL_IN.findall(job_log(job["id"])) if n in names}
-    return keys or set(group_of(job["name"]))
+    return keys or (set(group_of(job["name"])) if whole_group else set())
 
 
 def failures(job_list, names):
@@ -152,7 +157,7 @@ def main_check_failed(groups, since, names, minutes=35):
                 if j["name"].startswith(PLAY) and g in left and j["status"] == "completed":
                     left.discard(g)
                     if j["conclusion"] != "success":
-                        got = sections_failed_in(j, names)
+                        got = sections_failed_in(j, names, whole_group=False)
                         print(f"Main check [{g}] failed without the batch: {sorted(got)} ({run_url(r['id'])})")
                         failed |= got
                     else:
@@ -173,6 +178,7 @@ def main():
     conclusion = wait_run(run, 1)
     print(f"Batch run finished: {conclusion}")
     blamed, other, flaky, red = set(), False, set(), set()
+    second, attempt = set(), 1
 
     if conclusion == "failure":
         first, groups, other = failures(jobs(run, 1), names)
@@ -185,11 +191,28 @@ def main():
         gh("-X", "POST", f"repos/{REPO}/actions/runs/{run}/rerun-failed-jobs", check=False)
         time.sleep(30)
         conclusion = wait_run(run, 2)
+        attempt = 2
         print(f"Retry finished: {conclusion}")
-        if conclusion == "success":
-            flaky = first
-        else:
+        if conclusion != "success":
             second, groups2, other = failures(jobs(run, 2), names)
+            fresh = [g for g in groups2 if g not in groups]
+            if fresh:
+                # These groups first ran in the retry (the first attempt died before them, e.g. a network timeout in
+                # the build), so they got no main check and no retry yet: give them both now, as for a first failure.
+                print(f"Play test groups that first ran in the retry: {fresh}. Checking them on main and retrying once more.")
+                for g in fresh:
+                    gh("-X", "POST", f"repos/{REPO}/actions/workflows/build.yml/dispatches", "-f", "ref=main",
+                       "-f", f"inputs[playtest_group]={g}", check=False)
+                gh("-X", "POST", f"repos/{REPO}/actions/runs/{run}/rerun-failed-jobs", check=False)
+                time.sleep(30)
+                conclusion = wait_run(run, 3)
+                attempt = 3
+                print(f"Second retry finished: {conclusion}")
+                if conclusion != "success":
+                    second, groups2, other = failures(jobs(run, 3), names)
+        if conclusion == "success":
+            flaky = first | second
+        else:
             blamed = second
             on_main = main_check_failed(groups2, since, names) if groups2 else set()
             if on_main is None:
@@ -208,17 +231,18 @@ def main():
                 print(f"Only sections that are red on main failed ({sorted(second)}): running the failed jobs once more under that rule.")
                 gh("-X", "POST", f"repos/{REPO}/actions/runs/{run}/rerun-failed-jobs", check=False)
                 time.sleep(30)
-                conclusion = wait_run(run, 3)
+                attempt += 1
+                conclusion = wait_run(run, attempt)
                 print(f"Run under the red-on-main rule finished: {conclusion}")
                 if conclusion != "success":
-                    blamed, _, other = failures(jobs(run, 3), names)
+                    blamed, _, other = failures(jobs(run, attempt), names)
             blamed = blamed - red if conclusion != "success" else set()
 
     if conclusion == "success":
         for key in sorted(flaky):
             note("flaky-test", f"Flaky play test: {key} ({title_of.get(key, key)})", key,
                  f"The play test section **{title_of.get(key, key)}** (`{key}`) failed in a batch and then **passed on a retry "
-                 f"of the same code**: {run_url(run, 1)} (failed), {run_url(run, 2)} (passed). The batch was merged.\n\n"
+                 f"of the same code**: {run_url(run, 1)} (failed), {run_url(run, attempt)} (passed). The batch was merged.\n\n"
                  f"A test that fails at random costs every update about 15 minutes each time. Each new case is added here.")
         # a red-on-main section that passed again in this run: the fix is in, close its issue
         open_red = bot_issues("red-on-main")

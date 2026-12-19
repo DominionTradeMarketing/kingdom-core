@@ -29,17 +29,20 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 /**
  * Class skill animations. When a skill is cast the server tells the caster and everyone who can see them to play
  * the skill's animation (assets/kingdom_core/player_animations/&lt;class&gt;_&lt;skill&gt;.json, made by
- * tools/anim/make_warrior_anims.py). Player Animator (shipped with Better Combat) plays it on the client, above
+ * tools/anim/make_*_anims.py). Player Animator (shipped with Better Combat) plays it on the client, above
  * Better Combat's swings, then hands back. A dodge cuts it short.
  */
 public final class SkillAnims {
     /** Classes whose active skills all have animations. The boot check holds every one of them to that. */
-    public static final Set<String> ANIMATED_CLASSES = Set.of("warrior");
+    public static final Set<String> ANIMATED_CLASSES = Set.of("warrior", "mage", "archer");
 
     private SkillAnims() {}
 
     public static void register(IEventBus modBus) {
+        ArcherSync.register();
+        ArcherSignal.register(modBus);
         modBus.addListener(SkillAnims::registerPayload);
+        modBus.addListener(MageEffect::register);
         if (FMLEnvironment.dist.isClient()) SkillAnimClient.init(modBus);
     }
 
@@ -60,7 +63,7 @@ public final class SkillAnims {
         send(player, "");
     }
 
-    private static void send(ServerPlayer player, String animation) {
+    static void send(ServerPlayer player, String animation) {
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new Payload(player.getId(), animation));
     }
 

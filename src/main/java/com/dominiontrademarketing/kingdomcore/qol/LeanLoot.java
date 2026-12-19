@@ -241,7 +241,7 @@ public final class LeanLoot {
         return bad.isEmpty() ? "OK " + tables + " tables, " + rolls + " rolls" : "FAIL " + bad.subList(0, Math.min(20, bad.size()));
     }
 
-    private static LootParams params(ServerLevel level, ServerPlayer hero, boolean entity) {
+    static LootParams params(ServerLevel level, ServerPlayer hero, boolean entity) {
         if (!entity) {
             return new LootParams.Builder(level)
                     .withParameter(LootContextParams.ORIGIN, hero.position())

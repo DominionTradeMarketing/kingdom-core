@@ -55,7 +55,7 @@ Each `## ` heading becomes one page in Xela's notes.
 
 ## Storing your things
 
-- **Pouch** (menu > Pouch): loot and materials go in by themselves, whether you pick them up or the game hands them to you (party loot, boss loot, raid rewards, chests that open into your bag, things you make at a kingdom station). No size limit. The **Stash** button under your inventory sends any loot still in your bag there in one click.
+- **Pouch** (menu > Pouch): loot and materials go in by themselves, whether you pick them up or the game hands them to you (party loot, boss loot, raid rewards, chests that open into your bag, things you make at a kingdom station). No size limit. Start typing to search it by name; right-click the search box to clear it. The **Stash** button under your inventory sends any loot still in your bag there in one click.
 - **Potions stack** to 16 of the same kind in one slot. The empty bottle goes to your pouch.
 - **Archers** shoot free arrows, so arrows they get go to the pouch instead of the bag, and raid supplies skip them.
 - **Vault** (menu > Character > Vault, Alt+V, the Vault button under your inventory, or /vault): your own storage for gear and anything else, anywhere out of combat. Search, filter (weapons, armor, tools) and sort by tier, rarity or name. Hover or click an item to compare it with what you wear: green numbers are better, red worse. Right-click puts it on, Shift-click takes it out. "Store gear" moves the spare gear in your bag (not your hotbar) in one go. It starts with 45 slots; buy 45 more at a time with coins, up to 180. Nothing in it is lost when you die.
@@ -78,6 +78,7 @@ Each `## ` heading becomes one page in Xela's notes.
   - **Archer**: +8% movement speed, dodge cooldown 25% shorter. -1 heart, melee damage -25%.
   - **Mage**: skill cooldowns 10% shorter, fire and magic hurt 20% less. -2 hearts, melee damage -30%.
   - **Bastion**: +3 hearts, enemy hits hurt 8% less, shrugs off 40% of knockback, +15% healing received. -5% movement speed, melee damage -10%, dodge cooldown 20% longer.
+- **Bows and staffs aim for you a little.** An Archer's bow fires on a single click or keeps firing while you hold right-click (sneak to hold a shot), and arrows curve onto an enemy near your crosshair. Mage bolts do the same. Archer and Mage skills (Triple Shot, Arrow Rain, Piercing Shot, Fireball, Chain Lightning, Meteor, Blizzard and the rest) snap onto the enemy nearest your crosshair too, so you don't need a perfect aim.
 - Better gear comes from the Blacksmith and from bosses. Beating bosses in order opens the next tier.
 - Every weapon has its own rarity and perks. The Blacksmith can **reforge** one for coins: he makes 2 new versions at the same rarity and you take one or keep yours, so a weapon never gets worse by accident. He can also **raise its rarity** for coins once you have the level (Rare at 10, Epic at 20, Legendary at 30); that keeps everything and adds more. A clan's own Blacksmith does your first reforge each day for free.
 - Boss dungeons go in this order: Naga, Lich, Minoshroom, Hydra, Knight Phantoms, Ur-Ghast, Alpha Yeti, Snow Queen. The Dungeon Scout points the way, and each gate unlocks fast travel once you find it.
@@ -94,6 +95,7 @@ Each `## ` heading becomes one page in Xela's notes.
 - `/hub` takes you to town. `/sethome` and `/home` for your own home point.
 - `/tpa <player>` asks to teleport to a friend, `/tpahere <player>` asks them to come to you.
 - Mounts: buy or earn one at the Stablemaster, then whistle for it with Alt+R. Ctrl+R opens the Mount Journal.
+- Companions: the **Companions** tab (beside Mounts in the ` menu, or `/kingdom companion`) lists your companions. Click one to call it, give it a name of your own (up to 16 letters) or change its look: each companion has 4 looks, all free. G calls or dismisses your companion.
 
 ## Camera: first and third person
 
@@ -126,15 +128,26 @@ Each `## ` heading becomes one page in Xela's notes.
 - Titles come from bosses, hunts, the bestiary, world events, Daily Chests and finished collections.
 - Collections count what you gather (bones, ores, logs, crops, monster trophies). Each tier pays coins once.
 
+## Legendary relics
+
+- Seven relics from old myths rest in the world: the Golden Fleece, Excalibur, the Holy Grail, Mjölnir, Pandora's Box, the Philosopher's Stone and Gjallarhorn. **Only one of each exists**, and you can carry **one relic** at a time.
+- Open the Relics page with `/relics`, or from the **Legendary relics** button in your Journal. It shows where each relic is, who holds it and your clues.
+- Each relic opens after a boss: Fleece after the Naga, Excalibur after the Lich (and level 15), Grail after the Minoshroom, Mjölnir after the Hydra, Pandora's Box after the Knight Phantoms, the Stone after the Ur-Ghast, Gjallarhorn after the Alpha Yeti.
+- **Finding one:** Wild Caches sometimes hold a relic clue page. Three pages lead you there: the legend, then how far and which way from town, then the exact X and Z. You are never more than three caches from the next page.
+- **Earning one:** right-click the pedestal at the relic's resting place. Excalibur only asks that you are worthy. The Stone asks for a royal gem. The others have guardians to beat first (bring friends: everyone in the fight may take it, the first to take it holds it). At the Lost Chapel you also choose a cup. Choose humbly.
+- A relic gives one new trick, not bigger numbers. Excalibur and Mjölnir hit like the best weapon tier you have unlocked, whatever your class.
+- A relic **can't be dropped, stored, traded or lost on death**. If it leaves your bag it comes back.
+- To earn a different relic, give yours back first on the Relics page. A relic also goes home by itself if its holder doesn't play for 14 days. Then anyone worthy can earn it.
+
 ## Where to find things (menu)
 
-- Press ` (the key under Esc) for the Kingdom menu. Every screen is a tab there: Profile, Looks, Quests, Bosses, Skills, Level, Stronger, Pouch, Bestiary, Town, World map, Travel, Mounts, Party, Kingdom, Journal, Guide.
+- Press ` (the key under Esc) for the Kingdom menu. Every screen is a tab there: Profile, Looks, Quests, Bosses, Skills, Level, Stronger, Pouch, Bestiary, Town, World map, Travel, Mounts, Companions, Party, Kingdom, Journal, Guide.
 - Not sure what to do next? The box on the right of your screen always shows your next step with an arrow. The **Stronger** tab lists every way to grow and who helps. The **Bosses** tab shows the boss path.
 - Most things in town are done by right-clicking the NPC who handles them (see the town NPC list).
 
-## Things that are not in the menu (companions, mining, shops, bank)
+## Things that are not in the menu (mining, shops, bank)
 
-- These things have **no tab** of their own: companions (open the **Party** tab and click Companions, or type `/kingdom companion`; G calls or dismisses your companion, and only that: rings, amulet and charm slots open from the small button beside your character in the inventory), mining rank and perks (type `/kingdom mining`), shops, the Blacksmith and the bank (talk to the NPC in town, or type `/blacksmith`, `/market`, `/bank` to go there).
+- These things have **no tab** of their own: rings, amulet and charm slots (the small button beside your character in the inventory; the G key only calls or dismisses your companion), mining rank and perks (type `/kingdom mining`), shops, the Blacksmith and the bank (talk to the NPC in town, or type `/blacksmith`, `/market`, `/bank` to go there).
 
 ## Sending coins to a friend
 

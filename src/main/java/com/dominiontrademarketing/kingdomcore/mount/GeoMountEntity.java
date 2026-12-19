@@ -48,8 +48,14 @@ public class GeoMountEntity extends MountEntity implements GeoEntity {
         super.tick();
         airTicks = onGround() || isInWater() ? 0 : Math.min(airTicks + 1, 100);
         double dx = getX() - xo, dz = getZ() - zo;
-        groundSpeed = groundSpeed * 0.6 + Math.sqrt(dx * dx + dz * dz) * 0.4;
+        groundSpeed = groundSpeed * 0.5 + Math.sqrt(dx * dx + dz * dz) * 0.5;
         gait = nextGait(gait, groundSpeed);
+        // On the rider's own screen the legs follow the keys, not the speed: they start the moment you press
+        // forward and settle the moment you let go, instead of waiting for the mount to speed up or slow down.
+        if (level().isClientSide && getControllingPassenger() instanceof net.minecraft.world.entity.player.Player rider
+                && isControlledByLocalInstance()) {
+            gait = gaitForInput(gait, rider.zza, rider.xxa, groundSpeed);
+        }
     }
 
     /**
@@ -63,6 +69,14 @@ public class GeoMountEntity extends MountEntity implements GeoEntity {
         return speed < 0.16 ? 1 : 2;
     }
 
+    /** The gait the rider's keys ask for: any movement key walks at once, at speed it gallops, no key stops. */
+    static int gaitForInput(int gait, float forward, float strafe, double speed) {
+        boolean moving = Math.abs(forward) > 0.01f || Math.abs(strafe) > 0.01f;
+        if (!moving) return speed > 0.12 ? 1 : 0;
+        if (forward > 0.01f) return nextGait(Math.max(gait, 1), Math.max(speed, 0.031));
+        return 1;
+    }
+
     private PlayState animate(AnimationState<GeoMountEntity> state) {
         // The animation speed stays at 1 on purpose. GeckoLib multiplies the whole time an animation has been playing
         // by its speed, so changing the speed while it plays (it used to follow the mount's pace every frame) made the
@@ -74,7 +88,7 @@ public class GeoMountEntity extends MountEntity implements GeoEntity {
 
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-        controllers.add(new AnimationController<>(this, "move", 4, this::animate));
+        controllers.add(new AnimationController<>(this, "move", 2, this::animate));
     }
 
     @Override

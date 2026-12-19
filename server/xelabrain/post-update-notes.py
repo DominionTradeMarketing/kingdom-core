@@ -39,6 +39,10 @@ INTERNAL = re.compile(
     r"|batch[- ]merge\b|workflow\b|build\b|deploy\b|docs?\b|test\b|tests\b)",
     re.I,
 )
+# The subject before the colon is a test ("Caves play test: ..."), or the title is about these notes.
+INTERNAL_ANY = re.compile(r"^[^:]*\b(play ?tests?|batch tests?|boot check)\b[^:]*:|discord #updates", re.I)
+# ", lighting play test" at the end of a player-facing title.
+INTERNAL_TAIL = re.compile(r",(?:\s+and)?\s+[\w -]*\b(play ?tests?|boot check)\s*$", re.I)
 # "(fixes the caves play test at 968 9)": true, but noise for players.
 INTERNAL_ASIDE = re.compile(r"\s*\((?=[^)]*\b(play ?tests?|boot check|ci|main)\b)[^)]*\)", re.I)
 FOOTER = ("To get it: close Minecraft and start it again from the **Kingdom Core desktop shortcut**. "
@@ -64,9 +68,9 @@ def merged_titles(repo, old, new):
 def player_notes(titles):
     notes = []
     for title in titles:
-        if INTERNAL.match(title):
+        if INTERNAL.match(title) or INTERNAL_ANY.search(title):
             continue
-        note = INTERNAL_ASIDE.sub("", title).strip()
+        note = INTERNAL_TAIL.sub("", INTERNAL_ASIDE.sub("", title)).strip()
         # no pings and no surprise formatting from a title
         note = note.replace("@", "@\u200b")
         if note and note not in notes:

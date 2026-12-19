@@ -73,6 +73,8 @@ public final class Profile {
         Clan clan = data.clanOf(who.getUUID());
         d.chip(clan == null ? "No clan" : "Clan " + clan.name, clan == null ? "info" : "good");
         if (!r.curse.isEmpty()) d.chip(Curses.title(r.curse), "warn");
+        String relic = com.dominiontrademarketing.kingdomcore.relic.Relics.heldName(who);
+        if (relic != null) d.chip("✦ " + relic, "good");
 
         // ---- titles
         d.section("Title");
@@ -150,7 +152,7 @@ public final class Profile {
                 : r.skillsFor(cls.id()).size() + " of " + cls.skills().size() + " skills learned";
         d.info(cls == null ? "minecraft:iron_sword" : cls.icon(), "Class: " + (cls == null ? "none" : cls.name()), skills);
         CompanionDefinition comp = r.activeCompanion.isEmpty() ? null : Definitions.companions().get(r.activeCompanion);
-        d.info("minecraft:bone", comp == null ? "No companion" : "Companion: " + comp.name(),
+        d.info("minecraft:bone", comp == null ? "No companion" : "Companion: " + com.dominiontrademarketing.kingdomcore.companion.CompanionManager.nameOf(r, comp),
                 comp == null ? (r.companions.isEmpty() ? "Earn one from Tavern quests" : r.companions.size() + " earned, none chosen")
                         : "Lv " + r.companionLevel(comp.id()) + " · " + r.companions.size() + " earned");
         String mountId = Mounts.stable(who).active;

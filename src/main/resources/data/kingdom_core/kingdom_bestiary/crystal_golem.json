@@ -6,7 +6,7 @@
   "icon": "kingdom_core:golem_crystal",
   "order": 128,
   "tier": 4,
-  "where": "Deep caves below Y 40, in the dark. Tier 4: from about 1,700 blocks out from town.",
+  "where": "The Abyss (y -32 and below), in the dark. From about 1,000 blocks out from town (the deep layers are a tier harder).",
   "description": "A slow dark-stone golem grown with crystals. Shrugs off swords.",
   "tips": [
     "Swords barely scratch it. Use a pickaxe or a mace.",

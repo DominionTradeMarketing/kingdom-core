@@ -1,0 +1,22 @@
+{
+  "_comment": "Bestiary entry. Text is Draft. dungeon links to kingdom_dungeons; king_bounty is the King's one-time reward.",
+  "name": "Rootmother",
+  "entity": "kingdom_core:rootmother",
+  "icon": "kingdom_core:rootmother_trophy",
+  "order": 11,
+  "dungeon": "rootmother",
+  "where": "A blighted grove deep in the forests far to the southwest, past the Forge Titan's foundry. The Dungeon Scout can point the way.",
+  "description": "The oldest heart-tree of the greenwood, gone to blight. Vorath drags herself on her roots, grows thornlings to feed on, and pulls back anyone who runs.",
+  "tips": [
+    "A purple ring on the ground means roots are about to burst up there. Step out of it.",
+    "Every third eruption tears her roots loose: hit hard while she reels.",
+    "When she rears back, a purple fan marks her thorn lash. Get behind her or out of reach.",
+    "At 75%, 50% and 25% health thornlings sprout and feed her. Cut them down fast or she regrows.",
+    "Stay close. Her vines drag back anyone who keeps their distance."
+  ],
+  "drops": [
+    "Heartwood (gear tier 13 part)",
+    "Rootmother trophy (first clear)"
+  ],
+  "king_bounty": 240
+}
