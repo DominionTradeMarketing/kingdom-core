@@ -543,8 +543,61 @@ public final class CaveEntrances {
                 }
             }
         }
+        changed += tidy(level, sx, sz, d, side, e.steps());
         forget(e.outside());
         return changed;
+    }
+
+    /**
+     * Last pass of {@link #remove}: no trace of the entrance left in sight. Over the mouth, the forecourt and the cut,
+     * any of the entrance's blocks (lining bricks, path, the forecourt's coarse dirt) in the top few blocks of the
+     * ground, or open to the air at a side, becomes the land's own: its top block on top, dirt below. A 2026-12-19 play
+     * test picture of a closed entrance still showed the forecourt's coarse dirt and a brick of the face over the mouth.
+     */
+    private static int tidy(ServerLevel level, int sx, int sz, Direction d, Direction side, int steps) {
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(), n = new BlockPos.MutableBlockPos();
+        int changed = 0;
+        for (int i = -4; i <= steps + 1; i++) {
+            for (int w = -4; w <= 4; w++) {
+                at(m, sx, sz, d, side, i, w, 0);
+                if (!level.hasChunk(m.getX() >> 4, m.getZ() >> 4)) continue;
+                int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, m.getX(), m.getZ()) - 1;
+                BlockState topLike = landTop(level, m.getX(), m.getZ());
+                for (int y = top; y >= top - 4; y--) {
+                    m.setY(y);
+                    BlockState st = level.getBlockState(m);
+                    // bricks and cobble only over the cut itself (a mossy boulder beside it stays)
+                    boolean trace = (Math.abs(w) <= 2 && ours(st)) || st.is(Blocks.COARSE_DIRT) || st.is(Blocks.DIRT_PATH);
+                    if (!trace) continue;
+                    boolean open = y == top;
+                    for (Direction h : Direction.Plane.HORIZONTAL) {
+                        if (!level.getBlockState(n.setWithOffset(m, h)).isSolid()) open = true;
+                    }
+                    if (!open && y < top - 2) continue;
+                    BlockState fill = y == top ? topLike : topLike.is(BlockTags.SAND) || topLike.is(BlockTags.BASE_STONE_OVERWORLD) ? topLike : Blocks.DIRT.defaultBlockState();
+                    if (st.is(Blocks.LANTERN) || st.is(Blocks.SPRUCE_FENCE)) fill = Blocks.AIR.defaultBlockState();
+                    level.setBlock(m, fill, Block.UPDATE_CLIENTS);
+                    changed++;
+                }
+            }
+        }
+        return changed;
+    }
+
+    /** The land's own top block near a column (grass, snow, sand...), looked up a few blocks around it. */
+    private static BlockState landTop(ServerLevel level, int x, int z) {
+        BlockPos.MutableBlockPos q = new BlockPos.MutableBlockPos();
+        for (int r = 5; r <= 9; r += 2) {
+            for (int[] o : new int[][] {{r, 0}, {-r, 0}, {0, r}, {0, -r}}) {
+                q.set(x + o[0], 0, z + o[1]);
+                if (!level.hasChunk(q.getX() >> 4, q.getZ() >> 4)) continue;
+                q.setY(level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, q.getX(), q.getZ()) - 1);
+                BlockState t = level.getBlockState(q);
+                if (t.isSolid() && !ours(t) && !t.is(Blocks.COARSE_DIRT) && !t.is(Blocks.DIRT_PATH) && !RavineFill.playerMade(t, false)
+                        && !t.is(BlockTags.LOGS) && !t.is(BlockTags.LEAVES)) return t;
+            }
+        }
+        return Blocks.GRASS_BLOCK.defaultBlockState();
     }
 
     /** Takes a closed-up entrance off the lists (the book forgets it on the main thread: {@link EntranceBook#forget}). */
