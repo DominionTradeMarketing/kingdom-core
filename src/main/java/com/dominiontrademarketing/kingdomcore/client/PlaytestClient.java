@@ -2676,6 +2676,27 @@ public final class PlaytestClient {
                 cmd(y, "gamemode survival");
             });
             cmd(x, "time set noon");
+            // a road bridge over water: raised plank deck, rails, lanterns, piles, stair ramps (RoadKit.bridge)
+            run(x, () -> chatMark = CHAT.size());
+            cmd(x, "kingdom admin wild roads bridge");
+            waitFor(x, "a road bridge", () -> chatSince().contains("BRIDGE demo"), 20 * 30);
+            check(x, () -> {
+                var m = java.util.regex.Pattern.compile("BRIDGE demo .*?deck y (-?\\d+), water y (-?\\d+)").matcher(chatSince());
+                if (!m.find()) return "no road bridge was built (chat: " + chatSince() + ")";
+                int deck = Integer.parseInt(m.group(1)), water = Integer.parseInt(m.group(2));
+                return deck - water < 1 ? "the bridge deck lies on the water (deck y " + deck + ", water y " + water + ")" : null;
+            });
+            cmd(x, "gamemode spectator");
+            waitTicks(x, 80);
+            shot(x, "road-bridge");
+            cmd(x, "time set 13000");
+            waitTicks(x, 60);
+            shot(x, "road-bridge-night");
+            cmd(x, "time set noon");
+            later(x, y -> {
+                cmd(y, String.format(java.util.Locale.ROOT, "tp @s %.2f %.2f %.2f", at[0], at[1], at[2]));
+                cmd(y, "gamemode survival");
+            });
         });
     }
 

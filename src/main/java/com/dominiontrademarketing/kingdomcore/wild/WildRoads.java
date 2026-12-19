@@ -51,7 +51,7 @@ import java.util.UUID;
  * and keep water crossings short. Planned once, off the main thread, and saved.</li>
  * <li>Build: in stretches of {@link #SEG} blocks as the land loads, away from players. The same look as the town's
  * roads (3-wide dirt path, edging in the land's look), lantern posts, plank bridges with rails and piers over water
- * (asked by the water thread), a gravel ford where the water is one deep, and a signpost at each end naming where the
+ * (asked by the water thread; now one timber bridge style everywhere, RoadKit.bridge), and a signpost at each end naming where the
  * road goes and how far. Claimed land, structures and player builds are left alone.</li>
  * </ul>
  */
@@ -371,6 +371,7 @@ public final class WildRoads {
         }
         ServerLevel level = server.overworld();
         long end = System.nanoTime() + BUDGET_NANOS;
+        if (!s.bridgesFixed) fixBridges(server, level, s, end);
         for (ServerPlayer p : level.players()) {
             for (Road r : s.roads) {
                 List<int[]> cells = cells(r);
@@ -388,6 +389,163 @@ public final class WildRoads {
                 }
             }
         }
+    }
+
+    /**
+     * One time, on the live world: the water crossings that the town's and the wild roads paved flat on the water
+     * (a patchwork of planks, gravel and cobbles; person's screenshot 2026-12-19) become timber bridges, a stretch at
+     * a time as its land is loaded and nobody stands on it. Only crossings an older road paved over are touched.
+     */
+    private static List<List<int[]>> fixTown;
+    private static int fixTownHalf = 1;
+    private static BoundingBox fixTownBox;
+
+    private static void fixBridges(MinecraftServer server, ServerLevel level, Saved s, long end) {
+        if (fixTown == null) {
+            // read once: the town files are large
+            fixTown = RoadKit.townRoadCells(server);
+            fixTownHalf = RoadKit.townRoadHalf(server);
+            fixTownBox = RoadKit.townFootprint(server);
+        }
+        var box = fixTownBox;
+        List<Object[]> jobs = new ArrayList<>();   // key, cells (sideways form), from, half, wild?
+        for (int t = 0; t < fixTown.size(); t++) {
+            for (int seg = 0; seg * SEG < fixTown.get(t).size(); seg++) jobs.add(new Object[] {"t" + t + ":" + seg, fixTown.get(t), seg * SEG, fixTownHalf, false});
+        }
+        for (Road r : s.roads) {
+            List<int[]> side = sideways(cells(r));
+            for (int seg = 0; seg * SEG < side.size(); seg++) {
+                if (s.done.contains(r.id() + ":" + seg)) jobs.add(new Object[] {"w" + r.id() + ":" + seg, side, seg * SEG, 1, true});
+            }
+        }
+        boolean left = false;
+        for (Object[] j : jobs) {
+            String key = (String) j[0];
+            if (s.bridgeFix.contains(key)) continue;
+            @SuppressWarnings("unchecked") List<int[]> cells = (List<int[]>) j[1];
+            int from = (int) j[2], to = Math.min(cells.size(), from + SEG), half = (int) j[3];
+            boolean wild = (boolean) j[4];
+            int c0 = Math.max(0, from - 6), c1 = Math.min(cells.size(), to + 6);
+            if (!loadedAndClear(level, cells, c0, c1)) {
+                left = true;
+                continue;
+            }
+            for (int[] run : RoadKit.crossings(level, cells, c0, c1, half)) {
+                if (run[1] < from || run[0] >= to || !RoadKit.pavedOver(level, cells, run[0], run[1], half)) continue;
+                int deck = RoadKit.bridge(level, cells, run[0], run[1], half, wild
+                        ? (x, z) -> free(level, server, new BlockPos(x, RoadKit.naturalTop(level, x, z), z))
+                        : (x, z) -> box == null || x < box.minX() || x > box.maxX() || z < box.minZ() || z > box.maxZ());
+                KingdomCore.LOGGER.info("ROAD BRIDGE fixed {} cells at {} {} (deck y {})", run[1] - run[0] + 1,
+                        cells.get(run[0])[0], cells.get(run[0])[1], deck);
+            }
+            s.bridgeFix.add(key);
+            s.setDirty();
+            if (System.nanoTime() > end) return;
+        }
+        if (!left) {
+            s.bridgesFixed = true;
+            s.setDirty();
+            KingdomCore.LOGGER.info("ROAD BRIDGE fix done ({} stretches)", jobs.size());
+        }
+    }
+
+    /**
+     * /kingdom admin wild roads bridge: builds a road bridge over water near the player, to look at (play test). A
+     * stretch of real water 5 to 14 blocks across in loaded land if there is one, else a pool dug for it on open
+     * ground; the player is put beside it, looking at it. Prints "BRIDGE demo ...".
+     */
+    static Component adminBridge(ServerPlayer p) {
+        ServerLevel level = p.serverLevel();
+        int px = p.getBlockX(), pz = p.getBlockZ();
+        int[] found = null;   // x0 (last dry before), x1 (first dry after), z, water top
+        for (int r = 0; r <= 96 && found == null; r += 4) {
+            for (int sgn : new int[] {1, -1}) {
+                int z = pz + sgn * r;
+                found = waterAcross(level, px - 96, px + 96, z);
+                if (found != null || r == 0) break;
+            }
+        }
+        boolean dug = found == null;
+        if (dug) {
+            // open ground ahead: a pool ten across and three deep
+            int x0 = px + 6, z = pz + 12, g = RoadKit.naturalTop(level, x0, z);
+            BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+            for (int x = x0 + 1; x <= x0 + 10; x++) {
+                for (int dz = -5; dz <= 5; dz++) {
+                    RoadKit.clearAbove(level, x, g - 3, z + dz, 12);
+                    for (int y = g - 2; y <= g - 1; y++) RoadKit.set(level, m.set(x, y, z + dz), Blocks.WATER.defaultBlockState());
+                    RoadKit.set(level, m.set(x, g - 3, z + dz), Blocks.MUD.defaultBlockState());
+                }
+            }
+            found = new int[] {x0, x0 + 11, z, g - 1};
+        }
+        List<int[]> cells = new ArrayList<>();
+        for (int x = found[0] - 5; x <= found[1] + 5; x++) cells.add(new int[] {x, found[2], 0, 1});
+        int a = 6, b = cells.size() - 7;
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        // the road up to it on both banks
+        for (int i = 0; i < cells.size(); i++) {
+            if (i >= a && i <= b) continue;
+            int[] c = cells.get(i);
+            for (int k = -1; k <= 1; k++) {
+                int x = c[0], z = c[1] + k, y = RoadKit.naturalTop(level, x, z);
+                if (!level.getFluidState(m.set(x, y, z)).isEmpty()) continue;
+                RoadKit.set(level, m, Blocks.DIRT_PATH.defaultBlockState());
+                RoadKit.clearAbove(level, x, y, z, 4);
+            }
+        }
+        int deck = RoadKit.bridge(level, cells, a, b, 1, (x, z) -> true);
+        int mx = (found[0] + found[1]) / 2, mz = found[2];
+        p.teleportTo(level, mx + 0.5, deck + 4, mz + 11.5, 180f, 18f);
+        return Chat.info("BRIDGE demo at " + mx + " " + deck + " " + mz + ": " + (b - a + 1) + " cells over "
+                + (dug ? "a dug pool" : "real water") + ", deck y " + deck + ", water y " + found[3]);
+    }
+
+    /** Along row z from x0 to x1 (loaded land only): dry ground, 5 to 14 blocks of water, dry ground; or null. */
+    private static int[] waterAcross(ServerLevel level, int x0, int x1, int z) {
+        int dryEnd = Integer.MIN_VALUE, wetFrom = Integer.MIN_VALUE, w = Integer.MIN_VALUE;
+        for (int x = x0; x <= x1; x++) {
+            if (level.getChunkSource().getChunkNow(x >> 4, z >> 4) == null) {
+                dryEnd = wetFrom = Integer.MIN_VALUE;
+                continue;
+            }
+            int wt = RoadKit.waterTop(level, x, z);
+            if (wt != Integer.MIN_VALUE) {
+                if (wetFrom == Integer.MIN_VALUE && dryEnd == x - 1) {
+                    wetFrom = x;
+                    w = wt;
+                }
+                continue;
+            }
+            if (wetFrom != Integer.MIN_VALUE) {
+                int len = x - wetFrom;
+                if (len >= 5 && len <= 14 && Math.abs(RoadKit.naturalTop(level, x, z) - w) <= 3
+                        && Math.abs(RoadKit.naturalTop(level, wetFrom - 1, z) - w) <= 3) return new int[] {wetFrom - 1, x, z, w};
+                wetFrom = Integer.MIN_VALUE;
+            }
+            dryEnd = x;
+        }
+        return null;
+    }
+
+    /** The land of cells c0..c1 (plus a margin) is loaded, and no player stands within 24 blocks of it. */
+    private static boolean loadedAndClear(ServerLevel level, List<int[]> cells, int c0, int c1) {
+        int minX = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
+        for (int i = c0; i < c1; i++) {
+            minX = Math.min(minX, cells.get(i)[0]);
+            maxX = Math.max(maxX, cells.get(i)[0]);
+            minZ = Math.min(minZ, cells.get(i)[1]);
+            maxZ = Math.max(maxZ, cells.get(i)[1]);
+        }
+        for (int cx = (minX - 8) >> 4; cx <= (maxX + 8) >> 4; cx++) {
+            for (int cz = (minZ - 8) >> 4; cz <= (maxZ + 8) >> 4; cz++) {
+                if (level.getChunkSource().getChunkNow(cx, cz) == null) return false;
+            }
+        }
+        for (ServerPlayer p : level.players()) {
+            if (p.getX() > minX - 24 && p.getX() < maxX + 24 && p.getZ() > minZ - 24 && p.getZ() < maxZ + 24) return false;
+        }
+        return true;
     }
 
     /** Builds one stretch of a road if its land is loaded and no player stands close. {@code test} skips the player check. */
@@ -427,7 +585,10 @@ public final class WildRoads {
         for (int i = 0; i < m; i++) {
             int[] c = cells.get(c0 + i);
             nat[i] = RoadKit.naturalTop(level, c[0], c[1]);
-            wet[i] = !level.getFluidState(new BlockPos(c[0], nat[i], c[1])).isEmpty();
+            // water anywhere across the paved width (the centre alone let marsh pools through as a patchwork causeway)
+            int px = -Integer.signum(c[3]), pz = Integer.signum(c[2]);
+            if (px == 0 && pz == 0) px = 1;
+            for (int k = -1; k <= 1 && !wet[i]; k++) wet[i] = RoadKit.waterTop(level, c[0] + px * k, c[1] + pz * k) != Integer.MIN_VALUE;
             lo = Math.min(lo, nat[i]);
             hi = Math.max(hi, nat[i]);
         }
@@ -511,32 +672,44 @@ public final class WildRoads {
             boolean water = wet[i - c0];
             int px = -Integer.signum(c[3]), pz = Integer.signum(c[2]);
             if (px == 0 && pz == 0) px = 1;
-            boolean ford = water && level.getFluidState(p.set(c[0], y - 1, c[1])).isEmpty();
+            if (water) continue;   // the bridges go up after the dry road, below
             for (int k = -5; k <= 5; k++) {
                 int x = c[0] + px * k, z = c[1] + pz * k;
                 int a = Math.abs(k);
                 if (a >= 2 && core.contains(BlockPos.asLong(x, 0, z))) continue;
                 if (!free(level, server, p.set(x, y, z))) continue;
-                if (a <= 1) lay(level, x, z, y, water, ford, half[i - c0], stair[i - c0]);
-                else if (a == 2) edge(level, x, z, y, water && !ford);
-                else if (!water) shoulder(level, x, z, y, a - 2);
-            }
-            // a pier under every sixth bridge cell, down to the bed
-            if (water && !ford && i % 6 == 0 && free(level, server, p.set(c[0], y, c[1]))) {
-                for (int yy = y - 1; yy > y - 14 && !level.getFluidState(p.set(c[0], yy, c[1])).isEmpty(); yy--) {
-                    RoadKit.set(level, p, Blocks.SPRUCE_LOG.defaultBlockState());
-                }
+                if (a <= 1) lay(level, x, z, y, false, false, half[i - c0], stair[i - c0]);
+                else if (a == 2) edge(level, x, z, y, false);
+                else shoulder(level, x, z, y, a - 2);
             }
             if (i > 0 && i % LAMP_EVERY == 0 && !water) {
                 int side = (i / LAMP_EVERY) % 2 == 0 ? 1 : -1;
                 lamp(level, server, c[0] + px * side * 3, c[1] + pz * side * 3);
             }
         }
+        // timber bridges over the water crossings, with stair ramps up from the banks (RoadKit.bridge)
+        List<int[]> side = sideways(cells);
+        for (int[] run : RoadKit.crossings(level, side, c0, c1, 1)) {
+            if (run[1] < from || run[0] >= to) continue;
+            if (RoadKit.bridge(level, side, run[0], run[1], 1, (x, z) -> free(level, server, new BlockPos(x, RoadKit.naturalTop(level, x, z), z)))
+                    != Integer.MIN_VALUE) lastBridge += run[1] - run[0] + 1;
+        }
         // a signpost near each end of the road: where it goes and how far
         int len = r.length();
         if (from <= 6 && 6 < to && n > 40) signpost(level, server, cells.get(6), true, r.to(), len);
         if (from <= n - 7 && n - 7 < to && n > 40) signpost(level, server, cells.get(n - 7), false, r.from(), len);
         return Result.BUILT;
+    }
+
+    /** The road's cells as x, z and the sideways step across it (what RoadKit's bridges take). */
+    static List<int[]> sideways(List<int[]> cells) {
+        List<int[]> out = new ArrayList<>(cells.size());
+        for (int[] c : cells) {
+            int px = -Integer.signum(c[3]), pz = Integer.signum(c[2]);
+            if (px == 0 && pz == 0) px = 1;
+            out.add(new int[] {c[0], c[1], px, pz});
+        }
+        return out;
     }
 
     static boolean nearCave(int x, int z, int r) {
@@ -826,7 +999,7 @@ public final class WildRoads {
                 // a stair block as the upper cell is a ramp, not a jump
                 int[] up = cells.get(ys[i] > prev ? i : i - 1);
                 BlockState top = level.getBlockState(new BlockPos(up[0], Math.max(ys[i], prev) / 2 - 1, up[1]));
-                boolean ramp = top.is(Blocks.COBBLESTONE_STAIRS) || top.is(Blocks.MOSSY_COBBLESTONE_STAIRS);
+                boolean ramp = top.is(Blocks.COBBLESTONE_STAIRS) || top.is(Blocks.MOSSY_COBBLESTONE_STAIRS) || top.is(Blocks.SPRUCE_STAIRS);
                 if (d >= 2 && !ramp) jumps++;
                 else if (d >= 1) halves++;
             }
@@ -853,7 +1026,7 @@ public final class WildRoads {
             BlockState b = level.getBlockState(m.set(x, y, z));
             if (b.is(Blocks.COBBLESTONE_SLAB) || b.is(Blocks.MOSSY_COBBLESTONE_SLAB)) return 2 * y + 1;
             if (b.is(Blocks.DIRT_PATH) || b.is(Blocks.SPRUCE_PLANKS) || b.is(Blocks.GRAVEL) || b.is(Blocks.COBBLESTONE_STAIRS)
-                    || b.is(Blocks.MOSSY_COBBLESTONE_STAIRS)) return 2 * y + 2;
+                    || b.is(Blocks.MOSSY_COBBLESTONE_STAIRS) || b.is(Blocks.SPRUCE_STAIRS)) return 2 * y + 2;
         }
         return Integer.MIN_VALUE;
     }
@@ -915,7 +1088,8 @@ public final class WildRoads {
                     continue;
                 }
                 BlockState top = level.getBlockState(new BlockPos(c[0], y, c[1]));
-                if (!(top.is(Blocks.DIRT_PATH) || top.is(Blocks.SPRUCE_PLANKS) || top.is(Blocks.GRAVEL))) {
+                if (!(RoadKit.isRoadTop(top) || top.is(Blocks.COBBLESTONE_STAIRS) || top.is(Blocks.MOSSY_COBBLESTONE_STAIRS)
+                        || top.is(Blocks.COBBLESTONE_SLAB) || top.is(Blocks.MOSSY_COBBLESTONE_SLAB))) {
                     return "road cell " + i + " at " + c[0] + " " + y + " " + c[1] + " is " + top.getBlock().getName().getString() + ", not road";
                 }
                 if (prev != Integer.MIN_VALUE && Math.abs(y - prev) > 1) return "the road steps " + Math.abs(y - prev) + " blocks at " + c[0] + " " + y + " " + c[1];
@@ -947,6 +1121,9 @@ public final class WildRoads {
         /** The road height at the first and last cell of each built stretch: "roadId:cell". */
         final Map<String, Integer> heights = new HashMap<>();
         boolean planned;
+        /** One-time fix of the roads' flat water crossings into bridges: stretches done ("t0:3" town, "w12:1" wild). */
+        final Set<String> bridgeFix = new HashSet<>();
+        boolean bridgesFixed;
 
         static Saved get(MinecraftServer server) {
             return server.overworld().getDataStorage().computeIfAbsent(new SavedData.Factory<>(Saved::new, Saved::load, null), FILE);
@@ -965,6 +1142,9 @@ public final class WildRoads {
             for (int i = 0; i < done.size(); i++) s.done.add(done.getString(i));
             CompoundTag heights = tag.getCompound("heights");
             for (String k : heights.getAllKeys()) s.heights.put(k, heights.getInt(k));
+            s.bridgesFixed = tag.getBoolean("bridgesFixed");
+            ListTag fix = tag.getList("bridgeFix", Tag.TAG_STRING);
+            for (int i = 0; i < fix.size(); i++) s.bridgeFix.add(fix.getString(i));
             return s;
         }
 
@@ -989,6 +1169,10 @@ public final class WildRoads {
             CompoundTag h = new CompoundTag();
             for (Map.Entry<String, Integer> e : heights.entrySet()) h.putInt(e.getKey(), e.getValue());
             tag.put("heights", h);
+            tag.putBoolean("bridgesFixed", bridgesFixed);
+            ListTag fix = new ListTag();
+            for (String k : bridgeFix) fix.add(net.minecraft.nbt.StringTag.valueOf(k));
+            tag.put("bridgeFix", fix);
             return tag;
         }
     }
