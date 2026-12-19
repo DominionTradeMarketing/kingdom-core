@@ -146,7 +146,7 @@ public final class Bank {
         r.coins -= n;
         r.bank = Wallet.add(r.bank, n);
         KingdomData.get(p.server).setDirty();
-        com.dominiontrademarketing.kingdomcore.network.Toasts.reward(p, "Banked " + coins(n), "safe in the bank, still spendable");
+        com.dominiontrademarketing.kingdomcore.network.Toasts.reward(p, "Banked " + coins(n), "safe in the bank");
         p.level().playSound(null, p.blockPosition(), SoundEvents.CHAIN_PLACE, SoundSource.PLAYERS, 0.5f, 1.6f);
         ClientSync.sync(p, false);
         return n;
